@@ -265,7 +265,11 @@ impl Traductor {
             Modo::Plan | Modo::Preguntar => ("read-only", json!({"type": "readOnly", "networkAccess": false})),
             Modo::Auto => (
                 "workspace-write",
-                json!({"type": "workspaceWrite", "networkAccess": false, "writableRoots": []}),
+                // Sin esto Codex puede escribir en toda la carpeta temporal del equipo.
+                json!({
+                    "type": "workspaceWrite", "networkAccess": false, "writableRoots": [],
+                    "excludeSlashTmp": true, "excludeTmpdirEnvVar": true,
+                }),
             ),
             Modo::SinFreno => ("danger-full-access", json!({"type": "dangerFullAccess"})),
         }
@@ -563,6 +567,8 @@ impl crate::sesion::Traductor for Traductor {
                 format!(r#"sandbox_mode="{}""#, self.sandbox().0),
                 "sandbox_workspace_write.network_access=false".into(),
                 "sandbox_workspace_write.writable_roots=[]".into(),
+                "sandbox_workspace_write.exclude_slash_tmp=true".into(),
+                "sandbox_workspace_write.exclude_tmpdir_env_var=true".into(),
             ]);
         }
         if let Some(a) = &self.pedido.ayudantes {
@@ -701,6 +707,8 @@ mod pruebas {
             assert_eq!(lleva("hooks"), frenado);
             assert_eq!(lleva(r#"approvals_reviewer="user""#), frenado);
             assert_eq!(lleva("sandbox_workspace_write.network_access=false"), frenado);
+            assert_eq!(lleva("sandbox_workspace_write.exclude_slash_tmp=true"), frenado);
+            assert_eq!(lleva("sandbox_workspace_write.exclude_tmpdir_env_var=true"), frenado);
 
             let abrir = t.abrir();
             assert_eq!(abrir[0]["method"], "initialize");

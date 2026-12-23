@@ -120,6 +120,9 @@ impl Proceso {
 
     /// Cierra la entrada, espera un momento y termina lo que quede.
     pub fn despedir(&mut self) {
+        // Al cerrar la CLI sus hijos quedan huérfanos: hay que anotarlos antes.
+        #[cfg(unix)]
+        let hijos = descendientes(self.hijo.id());
         self.entrada = None;
         let hasta = Instant::now() + DESPEDIDA;
         while Instant::now() < hasta && matches!(self.hijo.try_wait(), Ok(None)) {
@@ -128,15 +131,24 @@ impl Proceso {
             thread::sleep(RESPIRO);
         }
         self.matar();
+        #[cfg(unix)]
+        {
+            let vivos = procesos();
+            terminar(hijos.iter().filter(|h| vivos.iter().any(|v| v.id == h.id && v.grupo == h.grupo)));
+        }
     }
 
     fn matar(&mut self) {
         let id = self.hijo.id();
+        // Claude abre cada comando en su propio grupo, así que no basta con el de la CLI.
         #[cfg(unix)]
-        let (programa, argumentos) = ("kill", ["-KILL".to_string(), "--".into(), format!("-{id}")]);
+        {
+            let hijos = descendientes(id);
+            callado("kill", &["-KILL".into(), "--".into(), format!("-{id}")]);
+            terminar(hijos.iter());
+        }
         #[cfg(windows)]
-        let (programa, argumentos) = ("taskkill", ["/T".to_string(), "/F".into(), "/PID".into(), id.to_string()]);
-        let _ = Command::new(programa).args(argumentos).stdout(Stdio::null()).stderr(Stdio::null()).status();
+        callado("taskkill", &["/T".into(), "/F".into(), "/PID".into(), id.to_string()]);
         let _ = self.hijo.kill();
         let _ = self.hijo.wait();
     }
@@ -145,6 +157,53 @@ impl Proceso {
 impl Drop for Proceso {
     fn drop(&mut self) {
         self.matar();
+    }
+}
+
+fn callado(programa: &str, argumentos: &[String]) {
+    let _ = Command::new(programa).args(argumentos).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+#[cfg(unix)]
+struct EnMarcha {
+    id: u32,
+    padre: u32,
+    grupo: u32,
+}
+
+#[cfg(unix)]
+fn procesos() -> Vec<EnMarcha> {
+    let salida = Command::new("ps").args(["-A", "-o", "pid=,ppid=,pgid="]).output().map(|s| s.stdout).unwrap_or_default();
+    String::from_utf8_lossy(&salida)
+        .lines()
+        .filter_map(|linea| {
+            let mut n = linea.split_whitespace().map(|n| n.parse().ok());
+            Some(EnMarcha { id: n.next()??, padre: n.next()??, grupo: n.next()?? })
+        })
+        .collect()
+}
+
+/// Todo lo que cuelga de un proceso, sin contarlo a él.
+#[cfg(unix)]
+fn descendientes(raiz: u32) -> Vec<EnMarcha> {
+    let mut familia = vec![raiz];
+    let (mut hallados, mut resto) = (Vec::new(), procesos());
+    loop {
+        let (nuevos, otros): (Vec<_>, Vec<_>) = resto.into_iter().partition(|p| familia.contains(&p.padre));
+        if nuevos.is_empty() {
+            return hallados;
+        }
+        familia.extend(nuevos.iter().map(|p| p.id));
+        hallados.extend(nuevos);
+        resto = otros;
+    }
+}
+
+#[cfg(unix)]
+fn terminar<'a>(procesos: impl Iterator<Item = &'a EnMarcha>) {
+    let ids: Vec<String> = procesos.map(|p| p.id.to_string()).collect();
+    if !ids.is_empty() {
+        callado("kill", &[vec!["-KILL".to_string(), "--".into()], ids].concat());
     }
 }
 

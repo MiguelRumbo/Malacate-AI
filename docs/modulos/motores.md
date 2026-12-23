@@ -15,12 +15,18 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `disponibles` | nada | lista de `Motor`: IA, versión, capacidades, cuenta | ninguno propio |
-| `modelos` | IA | lista de `Modelo`: nombre, empresa, esfuerzos que admite y si admite Auto | `NoInstalado`, `SinSesion` |
-| `iniciar` | IA, modelo, esfuerzo, modo, carpeta, paquete, sesión previa opcional, llave de ayudantes opcional | flujo de `EventoMotor` | `NoInstalado`, `SinSesion`, `VersionNoSoportada` |
-| `responder` | sesión, decisión sobre un permiso | nada | `SesionCerrada` |
-| `interrumpir` | sesión | nada | `SesionCerrada` |
-| `cuota` | cuenta | `Cuota`: ventanas, porcentaje, reinicio y si es dato informado | `NoDisponible` |
+| `version` | nada | versión instalada | `NoInstalado` |
+| `modelos` | nada | lista de `Modelo`: id, nombre y esfuerzos que admite | `NoInstalado`, `SinSesion`, `NoDisponible` |
+| `cuota` | nada | lista de `Ventana`: grupo, duración, porcentaje usado y reinicio | `NoDisponible` |
+| `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes | `Sesion` | `NoInstalado`, `Falla` |
+
+Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
+
+| Método | Recibe | Devuelve | Errores |
+|---|---|---|---|
+| `siguiente` | cuánto esperar | `EventoMotor`, o nada si no hubo novedades | `SesionCerrada` |
+| `responder` | id del permiso, decisión | nada | `SesionCerrada`, `PermisoVencido` |
+| `interrumpir` | nada | nada | `SesionCerrada` |
 
 ### Eventos que emite
 

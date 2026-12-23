@@ -33,6 +33,7 @@ pub struct SesionCli<T: Traductor> {
     traductor: T,
     proceso: Option<Proceso>,
     pendientes: VecDeque<EventoMotor>,
+    terminada: bool,
 }
 
 impl<T: Traductor> SesionCli<T> {
@@ -47,7 +48,13 @@ impl<T: Traductor> SesionCli<T> {
         for mensaje in traductor.abrir() {
             proceso.enviar(&mensaje);
         }
-        Ok(Self { traductor, proceso: Some(proceso), pendientes: VecDeque::new() })
+        Ok(Self { traductor, proceso: Some(proceso), pendientes: VecDeque::new(), terminada: false })
+    }
+
+    fn cerrar(&mut self) {
+        if let Some(mut proceso) = self.proceso.take() {
+            proceso.despedir();
+        }
     }
 
     fn enviar(&self, mensajes: Vec<Value>) -> Result<(), ErrorMotor> {
@@ -57,16 +64,27 @@ impl<T: Traductor> SesionCli<T> {
     }
 }
 
+impl<T: Traductor> Drop for SesionCli<T> {
+    fn drop(&mut self) {
+        // A medias se corta de inmediato; si ya terminó, se le da tiempo de guardar.
+        if self.terminada {
+            self.cerrar();
+        }
+    }
+}
+
 impl<T: Traductor> Sesion for SesionCli<T> {
     fn siguiente(&mut self, espera: Duration) -> Result<Option<EventoMotor>, ErrorMotor> {
+        if self.terminada {
+            self.cerrar();
+            return Err(ErrorMotor::SesionCerrada);
+        }
         let hasta = Instant::now() + espera;
         loop {
             if let Some(evento) = self.pendientes.pop_front() {
                 if evento.termina() {
                     self.pendientes.clear();
-                    if let Some(mut proceso) = self.proceso.take() {
-                        proceso.despedir();
-                    }
+                    self.terminada = true;
                 }
                 return Ok(Some(evento));
             }
@@ -90,7 +108,7 @@ impl<T: Traductor> Sesion for SesionCli<T> {
     }
 
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
-        if self.proceso.is_none() {
+        if self.terminada {
             return Err(ErrorMotor::SesionCerrada);
         }
         let mensajes = self.traductor.responder(permiso, &decision);
@@ -101,6 +119,9 @@ impl<T: Traductor> Sesion for SesionCli<T> {
     }
 
     fn interrumpir(&mut self) -> Result<(), ErrorMotor> {
+        if self.terminada {
+            return Err(ErrorMotor::SesionCerrada);
+        }
         let mensajes = self.traductor.interrumpir();
         self.enviar(mensajes)
     }
@@ -199,6 +220,21 @@ mod pruebas {
         assert!(vive(&id));
         drop(s);
         assert!(espera_que_muera(&id));
+    }
+
+    #[test]
+    fn cierra_tambien_lo_que_se_fue_a_otra_sesion() {
+        let guion = r#"setsid sleep 300 & sleep 0.2; echo "{\"t\":\"texto\",\"v\":$!}"; "#;
+        let mut a_medias = sesion(Box::leak(format!("{guion} wait").into_boxed_str()));
+        let Ok(Some(EventoMotor::Texto(id))) = a_medias.siguiente(Duration::from_secs(10)) else { panic!() };
+        assert!(vive(&id));
+        drop(a_medias);
+        assert!(espera_que_muera(&id));
+
+        let mut completa = sesion(Box::leak(format!(r#"{guion} echo '{{"t":"fin"}}'; read a; read b"#).into_boxed_str()));
+        let eventos = todo(&mut completa);
+        let EventoMotor::Texto(id) = &eventos[0] else { panic!() };
+        assert!(espera_que_muera(id));
     }
 
     #[test]
