@@ -179,13 +179,13 @@ fn que_hace(item: &Value) -> Option<String> {
     })
 }
 
-/// Rutas de un cambio, incluido el destino si mueve un archivo.
+/// Rutas de un cambio. Vacío si borra o mueve: eso no es solo escribir.
 fn rutas_de(cambios: &Value) -> Vec<PathBuf> {
-    lista(cambios)
-        .iter()
-        .flat_map(|c| [&c["path"], &c["kind"]["move_path"]])
-        .filter_map(|r| r.as_str().map(PathBuf::from))
-        .collect()
+    let cambios = lista(cambios);
+    if cambios.iter().any(|c| c["kind"]["type"] == "delete" || !c["kind"]["move_path"].is_null()) {
+        return Vec::new();
+    }
+    cambios.iter().filter_map(|c| c["path"].as_str().map(PathBuf::from)).collect()
 }
 
 fn accion_de_comando(p: &Value) -> Accion {
@@ -429,7 +429,7 @@ impl Traductor {
                         Accion::Escribir { rutas: rutas.clone() }
                     }
                     _ => Accion::Desconocida {
-                        que: format!("cambio de archivos sin rutas claras {}", texto_de(&p["grantRoot"])),
+                        que: format!("cambio que borra, mueve o no dice sus archivos {}", texto_de(&p["grantRoot"])),
                     },
                 };
                 (accion, Respuesta::Decision)
@@ -567,6 +567,8 @@ impl crate::sesion::Traductor for Traductor {
                 format!(r#"sandbox_mode="{}""#, self.sandbox().0),
                 "sandbox_workspace_write.network_access=false".into(),
                 "sandbox_workspace_write.writable_roots=[]".into(),
+                // Su búsqueda web no consulta.
+                r#"web_search="disabled""#.into(),
                 "sandbox_workspace_write.exclude_slash_tmp=true".into(),
                 "sandbox_workspace_write.exclude_tmpdir_env_var=true".into(),
             ]);
@@ -947,16 +949,18 @@ mod pruebas {
         let mut t = en_turno(pedido(Modo::Preguntar));
         let item = json!({"type": "fileChange", "id": "f1", "status": "inProgress", "changes": [
             {"path": "/tmp/proyecto/a.rs", "kind": {"type": "add"}, "diff": ""},
-            {"path": "/tmp/proyecto/b.rs", "kind": {"type": "update", "move_path": "/etc/b.rs"}, "diff": ""}]});
+            {"path": "/tmp/proyecto/b.rs", "kind": {"type": "update", "move_path": null}, "diff": ""}]});
         assert_eq!(aviso(&mut t, "item/started", json!({"item": item})).len(), 1);
         let paso = pide(&mut t, json!(1), "item/fileChange/requestApproval", json!({"threadId": "h1", "itemId": "f1"}));
-        let rutas = ["/tmp/proyecto/a.rs", "/tmp/proyecto/b.rs", "/etc/b.rs"].map(PathBuf::from).to_vec();
+        let rutas = ["/tmp/proyecto/a.rs", "/tmp/proyecto/b.rs"].map(PathBuf::from).to_vec();
         assert_eq!(accion(&paso), Accion::Escribir { rutas });
 
-        let cambios = json!([{"path": "/tmp/otra", "kind": {"type": "delete"}, "diff": ""}]);
-        aviso(&mut t, "item/fileChange/patchUpdated", json!({"itemId": "f1", "changes": cambios}));
-        let paso = pide(&mut t, json!(2), "item/fileChange/requestApproval", json!({"threadId": "h1", "itemId": "f1"}));
-        assert_eq!(accion(&paso), Accion::Escribir { rutas: vec!["/tmp/otra".into()] });
+        for clase in [json!({"type": "delete"}), json!({"type": "update", "move_path": "/tmp/proyecto/c.rs"})] {
+            let cambios = json!([{"path": "/tmp/proyecto/a.rs", "kind": clase, "diff": ""}]);
+            aviso(&mut t, "item/fileChange/patchUpdated", json!({"itemId": "f1", "changes": cambios}));
+            let paso = pide(&mut t, json!(2), "item/fileChange/requestApproval", json!({"threadId": "h1", "itemId": "f1"}));
+            assert!(matches!(accion(&paso), Accion::Desconocida { .. }), "{paso:?}");
+        }
 
         for params in [
             json!({"threadId": "h1", "itemId": "nada"}),

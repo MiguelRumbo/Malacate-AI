@@ -94,6 +94,9 @@ impl<T: Traductor> Sesion for SesionCli<T> {
                     let paso = self.traductor.leer(&mensaje);
                     paso.enviar.iter().for_each(|m| proceso.enviar(m));
                     self.pendientes.extend(paso.eventos);
+                    if self.pendientes.is_empty() && Instant::now() >= hasta {
+                        return Ok(None);
+                    }
                 }
                 Llegada::Nada => return Ok(None),
                 Llegada::Cerro => {
@@ -235,6 +238,22 @@ mod pruebas {
         let eventos = todo(&mut completa);
         let EventoMotor::Texto(id) = &eventos[0] else { panic!() };
         assert!(espera_que_muera(id));
+    }
+
+    #[test]
+    fn respeta_la_espera_aunque_lleguen_mensajes_sin_novedades() {
+        let mut s = sesion(r#"while :; do echo '{"t":"nada"}'; done"#);
+        let inicio = Instant::now();
+        assert_eq!(s.siguiente(Duration::from_millis(300)), Ok(None));
+        assert!(inicio.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn una_linea_sin_fin_acaba_el_turno() {
+        let mut s = sesion("head -c 40000000 /dev/zero | tr '\\0' x; sleep 300");
+        let inicio = Instant::now();
+        assert!(matches!(s.siguiente(Duration::from_secs(20)), Ok(Some(EventoMotor::Error(_)))));
+        assert!(inicio.elapsed() < Duration::from_secs(15));
     }
 
     #[test]

@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 /// Tiempo para que la CLI guarde su sesión antes de cerrarla a la fuerza.
 const DESPEDIDA: Duration = Duration::from_secs(3);
 const RESPIRO: Duration = Duration::from_millis(20);
+const LINEA_MAXIMA: u64 = 16 * 1024 * 1024;
 
 pub struct Arranque<'a> {
     pub programa: &'a str,
@@ -69,7 +70,11 @@ impl Proceso {
         thread::spawn(move || {
             let mut lector = BufReader::new(salida);
             let mut linea = Vec::new();
-            while lector.read_until(b'\n', &mut linea).is_ok_and(|n| n > 0) {
+            while lector.by_ref().take(LINEA_MAXIMA).read_until(b'\n', &mut linea).is_ok_and(|n| n > 0) {
+                // Una línea sin fin agotaría la memoria: se deja de leer y el turno acaba.
+                if linea.len() as u64 == LINEA_MAXIMA {
+                    break;
+                }
                 if enviar.send(String::from_utf8_lossy(&linea).into_owned()).is_err() {
                     break;
                 }
@@ -247,9 +252,13 @@ pub fn ejecutar(arranque: &Arranque<'_>, limite: Duration) -> Result<String, Err
             }
         }
     }
-    match proceso.hijo.wait() {
-        Ok(estado) if estado.success() => Ok(salida),
-        _ => Err(ErrorMotor::NoDisponible(proceso.motivo())),
+    loop {
+        match proceso.hijo.try_wait() {
+            Ok(Some(estado)) if estado.success() => return Ok(salida),
+            Ok(None) if Instant::now() < hasta => thread::sleep(RESPIRO),
+            Ok(None) => return Err(ErrorMotor::NoDisponible(format!("{} no terminó", arranque.programa))),
+            _ => return Err(ErrorMotor::NoDisponible(proceso.motivo())),
+        }
     }
 }
 

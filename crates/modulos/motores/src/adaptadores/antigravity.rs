@@ -384,8 +384,14 @@ impl Traductor {
                     eventos.push(EventoMotor::Contexto { usados, ventana: dato["size"].as_u64() });
                 }
             }
-            Some("current_mode_update") => {
-                let modo = dato["currentModeId"].as_str().unwrap_or_default();
+            Some(cambio @ ("current_mode_update" | "config_option_update")) => {
+                let opciones = dato["configOptions"].as_array().into_iter().flatten();
+                let de_modo = opciones.filter(|o| o["id"] == "mode" || o["category"] == "mode").next();
+                let modo = match de_modo {
+                    Some(opcion) => opcion["currentValue"].as_str().unwrap_or_default(),
+                    None if cambio == "config_option_update" => return Paso::default(),
+                    None => dato["currentModeId"].as_str().unwrap_or_default(),
+                };
                 if modo != self.modo_pedido() && modo != "plan" {
                     let detalle = format!("Antigravity cambió solo al modo «{modo}»; detuve el turno");
                     enviar = self.interrumpir();
@@ -452,7 +458,12 @@ impl Traductor {
         }
         let parametros = &mensaje["params"];
         let llamada = &parametros["toolCall"];
-        let llamada = self.recordar(llamada).map(|(_, l)| Value::Object(l)).unwrap_or_else(|| llamada.clone());
+        // Un id repetido por un subagente, o de una acción ya terminada, no hereda lo que se sabía.
+        let ajena = parametros["sessionId"].as_str().is_some_and(|s| s != self.sesion);
+        let previa = llamada["toolCallId"].as_str().and_then(|id| self.llamadas.get(id)).and_then(|l| l.get("status"));
+        let vencida = previa.is_some_and(|s| s == "completed" || s == "failed");
+        let recordada = if ajena || vencida { None } else { self.recordar(llamada) };
+        let llamada = recordada.map(|(_, l)| Value::Object(l)).unwrap_or_else(|| llamada.clone());
         let clave = id.to_string();
         self.permisos.push((clave.clone(), id.clone(), parametros["options"].clone()));
         let mut eventos: Vec<EventoMotor> = self.soltar_texto().into_iter().collect();
@@ -835,6 +846,32 @@ mod pruebas {
         t.leer(&nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute","rawInput":{"command":"ls"}})));
         let paso = t.leer(&solicitud(json!({"toolCallId":"a"})));
         assert!(matches!(&paso.eventos[..], [E::Permiso(s)] if s.accion == Accion::Ejecutar { comando: "ls".into(), carpeta: None }));
+    }
+
+    #[test]
+    fn un_id_repetido_no_hereda_otra_accion() {
+        let anuncia = |estado: &str| nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute",
+            "status":estado,"rawInput":{"command":"ls"}}));
+        let desconocida = |paso: Paso| matches!(&paso.eventos[..], [.., E::Permiso(s)] if matches!(s.accion, Accion::Desconocida { .. }));
+        let mut t = en_turno(pedido(Modo::Auto));
+        t.leer(&anuncia("pending"));
+        let mut ajena = solicitud(json!({"toolCallId":"a","kind":"execute"}));
+        ajena["params"]["sessionId"] = "subagente".into();
+        assert!(desconocida(t.leer(&ajena)));
+
+        let mut t = en_turno(pedido(Modo::Auto));
+        t.leer(&anuncia("completed"));
+        assert!(desconocida(t.leer(&solicitud(json!({"toolCallId":"a","kind":"execute"})))));
+    }
+
+    #[test]
+    fn detiene_el_turno_si_una_opcion_cambia_el_modo() {
+        let cambia = |id: &str, valor: &str| nuevo(json!({"sessionUpdate":"config_option_update",
+            "configOptions":[{"id":id,"category":id,"currentValue":valor}]}));
+        let mut t = en_turno(pedido(Modo::Auto));
+        assert_eq!(t.leer(&cambia("model", "otro")), Paso::default());
+        assert_eq!(t.leer(&cambia("mode", "default")), Paso::default());
+        assert!(matches!(&t.leer(&cambia("mode", "auto")).eventos[..], [.., E::Error(_)]));
     }
 
     #[test]

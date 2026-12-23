@@ -195,6 +195,10 @@ impl Traductor {
                 {"subtype":"error","request_id":id,"error":"Malacate no atiende esta petición"}}));
             return;
         }
+        if self.pendientes.remove(id).is_some() {
+            paso.enviar.push(respuesta(id, json!({"behavior":"deny","message":"Petición repetida"})));
+            return;
+        }
         let herramienta = pide["tool_name"].as_str().unwrap_or_default();
         let motivo = match herramienta {
             "AskUserQuestion" => Some("Haz la pregunta en tu respuesta."),
@@ -376,14 +380,19 @@ impl crate::sesion::Traductor for Traductor {
             ajustes["permissions"] = json!({"ask":CONSULTAR,"disableBypassPermissionsMode":"disable"});
             // Un hook puede contestar la consulta, o correr comandos del repositorio sin pasar por Malacate.
             ajustes["disableAllHooks"] = true.into();
+            ajustes["disableSkillShellExecution"] = true.into();
             ajustes["sandbox"] = json!({"autoAllowBashIfSandboxed":false});
             ajustes["useAutoModeDuringPlan"] = false.into();
         }
         let mut argumentos = base();
         // Solo los servidores de este turno: uno ajeno arranca programas sin consultar.
         argumentos.extend(
-            ["--permission-mode", modo, "--permission-prompt-tool", "stdio", "--strict-mcp-config", "--settings"]
-                .map(String::from),
+            // Cambiar de copia dejaría al freno mirando la carpeta equivocada.
+            [
+                "--disallowedTools", "EnterWorktree", "--permission-mode", modo, "--permission-prompt-tool", "stdio",
+                "--strict-mcp-config", "--settings",
+            ]
+            .map(String::from),
         );
         argumentos.push(ajustes.to_string());
         for (bandera, valor) in
@@ -665,7 +674,18 @@ mod pruebas {
         for (herramienta, entrada, accion) in casos {
             let eventos = t.leer(&pide("r", herramienta, entrada)).eventos;
             assert_eq!(eventos, vec![EventoMotor::Permiso(SolicitudPermiso { id: "r".into(), accion })]);
+            t.responder("r", &Decision::Permitir);
         }
+    }
+
+    #[test]
+    fn un_permiso_repetido_se_niega() {
+        let mut t = traductor(Modo::Auto);
+        t.leer(&pide("r", "Bash", json!({"command":"ls"})));
+        let paso = t.leer(&pide("r", "Bash", json!({"command":"git push"})));
+        assert!(paso.eventos.is_empty());
+        assert_eq!(paso.enviar[0]["response"]["response"]["behavior"], "deny");
+        assert!(t.responder("r", &Decision::Permitir).is_empty());
     }
 
     #[test]
