@@ -10,8 +10,8 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md) y [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md)
-- [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md)
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md) y [0009, consumo local](adr/0009-consumo-local.md)
+- [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md), [telemetría y precios](investigacion/telemetria.md)
 - [Planes](planes/) — planes de implementación por tema
 
 ## Módulos
@@ -25,6 +25,7 @@
 | cuotas | planeado, etapa 1 | 0.1.0 borrador | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/reparto.md](modulos/reparto.md) |
 | delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |
+| consumo | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | planeado, etapa 1 | 0.1.0 borrador | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | planeado, etapa 1 | 0.1.0 borrador | [modulos/permisos.md](modulos/permisos.md) |

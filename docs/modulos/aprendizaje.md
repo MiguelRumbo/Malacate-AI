@@ -37,7 +37,7 @@ Cada ajuste dice qué cambió, qué se observó, con cuántos casos y desde cuá
 ## Dependencias
 
 - Del núcleo: base de datos, eventos, reloj, configuración.
-- De otros contratos: `hilos` (qué pasó), `cuotas` (cuánto queda), `proyectos` (guardar el ajuste como regla).
+- De otros contratos: `hilos` (qué pasó), `consumo` (cuánto gastó y tardó), `cuotas` (cuánto queda), `proyectos` (guardar el ajuste como regla).
 
 `reparto` no lo conoce: recibe las reglas del proyecto como siempre.
 

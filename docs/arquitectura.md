@@ -15,9 +15,10 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
 | Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
 | Cuánta cuota queda y cuándo vuelve | [`cuotas`](modulos/cuotas.md) |
+| Cuántos tokens y cuánto tiempo se usaron, y su equivalente por API | [`consumo`](modulos/consumo.md) |
 | Cómo una IA pide ayudantes | [`delegacion`](modulos/delegacion.md) |
 | Qué aprende la app de tu uso y qué ajusta sola | [`aprendizaje`](modulos/aprendizaje.md) |
-| Qué sabe una IA al empezar; la memoria compartida | [`contexto`](modulos/contexto.md) |
+| Qué sabe una IA al empezar; archivos adjuntos, instrucciones y memoria | [`contexto`](modulos/contexto.md) |
 | Qué puede hacer una IA sin preguntar | [`permisos`](modulos/permisos.md) |
 | Ramas, worktrees, cambios y rescates | [`git`](modulos/git.md) |
 | Pull requests e issues | `github` (etapa 3) |
@@ -70,6 +71,7 @@ malacate-ai/
 │       ├── reparto/
 │       ├── delegacion/
 │       ├── aprendizaje/
+│       ├── consumo/
 │       ├── contexto/
 │       ├── permisos/
 │       └── git/
@@ -110,6 +112,8 @@ flowchart LR
   cuotas --> motores
   delegacion --> hilos
   aprendizaje --> hilos
+  aprendizaje --> consumo
+  consumo --> hilos
   aprendizaje --> cuotas
   aprendizaje --> proyectos
   github -.-> git
@@ -133,7 +137,8 @@ Las líneas punteadas son etapas posteriores.
 | `reparto` | quién trabaja y por qué | `cuotas`, `motores` | no; el relevo automático sí | 1–2 |
 | `hilos` | conversación, turnos, hilos y ayudantes | los anteriores | no | 1–2 |
 | `delegacion` | `delegar`, `estado` y `resultado` para las IAs | `hilos` | sí | 2 |
-| `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `cuotas`, `proyectos` | sí | 2 |
+| `consumo` | tokens, tiempos y equivalente por API | `hilos` | sí | 1–2 |
+| `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `consumo`, `cuotas`, `proyectos` | sí | 2 |
 | `github` | pull requests e issues | `git` | sí | 3 |
 | `capacidades` | MCP, skills, plugins y agentes | `motores` | sí | 4 |
 | `pipelines` | flujos y comparaciones | `hilos` | sí | 5 |
@@ -237,3 +242,4 @@ stateDiagram-v2
 - [0006: permisos automáticos con freno propio](adr/0006-permisos-automaticos.md)
 - [0007: reparto por reglas y agentes de varias IAs](adr/0007-reparto-y-delegacion.md)
 - [0008: aprendizaje continuo con conteos y límites](adr/0008-aprendizaje-continuo.md)
+- [0009: medir consumo y tiempo en este equipo](adr/0009-consumo-local.md)

@@ -48,7 +48,7 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 
 1. Comprueba que la CLI existe, su versión y su sesión, sin leer credenciales.
 2. La ejecuta en la carpeta del hilo.
-3. Traduce cada línea a `EventoMotor`: texto, acción, permiso, límite, uso de contexto, error o fin.
+3. Traduce cada línea a `EventoMotor`: texto, acción, permiso, límite, uso de contexto, consumo del turno, error o fin. El consumo sale ya en la [forma común](consumo.md#la-medición).
 4. Al terminar o detener, cierra el proceso y todos sus hijos.
 
 ## Modelos, esfuerzo y modo

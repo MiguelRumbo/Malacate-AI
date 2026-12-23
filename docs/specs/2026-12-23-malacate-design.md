@@ -89,7 +89,9 @@ El diseño vive en [`diseno/malacate.fig`](../../diseno/) y sus reglas en [`.int
 | Navegador | ¿Cómo se ve y qué quiero cambiar? | 3; control por una IA en 6 |
 | Trabajo: nube | ¿Qué trabaja fuera de mi equipo y qué puedo traer? | 6 |
 | Equipo: reparto, agentes e integraciones | ¿Quién hace qué, por qué y qué puede usar? | 2 y 4 |
-| Equipo: memoria | ¿Qué saben todas las IAs y de dónde salió? | 1 |
+| Contexto: archivos y memoria | ¿Qué sabe el proyecto, de dónde salió y quién lo recibe? | 1 |
+| Contexto usado | ¿Qué ocupa la conversación y cómo libero espacio? | 1 |
+| Consumo: resumen, tiempo y detalle | ¿Cuánto se usó, en qué y cuánto tardó? | 2; se mide desde la 1 |
 | Equipo: aprendizaje | ¿Qué notó la app de mi forma de trabajar y qué cambió? | 2 |
 | Pipelines | ¿Qué trabajo se repite y en qué paso va? | 5 |
 | Ajustes | ¿Cómo quiero que se comporte? | 1 |

@@ -35,6 +35,12 @@
 | RF-27 | Ver las ventanas de 5 horas y semanal de cada IA | cuotas | Se ven, con su reinicio, las que el motor informe; no se inventan las que no |
 | RF-28 | Seguir solo al volver la cuota, con opción de cancelar | hilos | Se ve la hora; el hilo continúa solo y, si se cancela, no continúa |
 | RF-29 | Cambiar los ajustes desde una pantalla | nucleo | Un cambio sigue ahí al cerrar y abrir la app |
+| RF-54 | Adjuntar archivos, carpetas y enlaces al proyecto y elegir qué IAs los reciben | contexto | Una IA apagada para un archivo no lo recibe ni ve su nombre |
+| RF-55 | Fijar lo que viaja siempre y ver cuánto ocupa | contexto | Lo fijado llega en cada hilo nuevo; el tamaño aparece antes de fijarlo |
+| RF-56 | Ver qué ocupa la conversación y liberar espacio | contexto | Las partes suman el total; lo estimado se marca; si no hay desglose se ve solo el total |
+| RF-64 | Ver el entorno y los resultados del proyecto | hilos | Se ven carpeta, rama, conectores y archivos creados, con la IA que los hizo |
+| RF-57 | Medir tokens de entrada, salida y caché por turno, IA y modelo | consumo | El mismo turno nunca se cuenta dos veces; un dato ausente dice «No disponible» |
+| RF-59 | Medir cuánto trabaja cada IA, cuánto tarda y cuánto espera | consumo | Trabajo más esperas suman el turno; el tiempo de reloj cuenta una vez lo simultáneo |
 | RF-47 | Animaciones que respetan «reducir movimiento» | app/src/ui | Con esa opción del sistema activa, nada se mueve solo |
 
 ## Etapa 2: hilos
@@ -55,6 +61,9 @@
 | RF-48 | Aprender del uso y ajustar solo el reparto donde las IAs empatan | aprendizaje | Con Antigravity encendida y cuota libre, pasa a documentar; se avisa el motivo; apagada en el proyecto, nunca recibe nada |
 | RF-49 | Preguntar una vez antes de un ajuste que pueda bajar la calidad | aprendizaje | Sin respuesta no cambia nada; aceptado, sigue solo |
 | RF-53 | Ver, deshacer, pausar y borrar lo aprendido | aprendizaje | Al deshacer vuelve la conducta anterior; al borrar no queda ningún conteo del proyecto |
+| RF-58 | Comparar el consumo con su equivalente por API | consumo | Usa el precio de la fecha del turno, aclara que no es lo pagado y dice qué quedó sin precio |
+| RF-62 | Ver el consumo global, por proyecto o hilo, y por IA, modelo, esfuerzo, tarea y horario | consumo | Las partes de cada agrupación suman el total; se exporta sin nombres de hilos ni rutas |
+| RF-63 | Pausar y borrar lo medido | consumo | En pausa no se guarda nada; al borrar no queda ninguna fila |
 
 ## Etapas 3 a 6: en grandes rasgos
 
@@ -68,6 +77,7 @@ Se detallan antes de empezar cada etapa.
 | RF-44 | Varios repositorios en un proyecto. Se cumple cuando dos repositorios se ven y se trabajan dentro del mismo | proyectos | 3 |
 | RF-45 | GitHub con veredicto. Se cumple cuando cada pull request dice «listo para unir» o qué falta | github | 3 |
 | RF-46 | Vista previa con notas sobre elementos. Se cumple cuando la IA recibe el elemento señalado y su nota | navegador | 3 |
+| RF-65 | Importar el consumo anterior a Malacate. Se cumple cuando se eligen los proyectos, solo se leen números y se dice qué falta | consumo | 3 |
 | RF-50 | Administrar MCP, skills y plugins de todas las IAs en una vista | capacidades | 4 |
 | RF-51 | Definir agentes reutilizables que funcionen con varias IAs | capacidades | 4 |
 | RF-52 | Buscar, corregir y borrar la memoria compartida | contexto | 4 |

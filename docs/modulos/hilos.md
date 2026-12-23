@@ -36,6 +36,7 @@ Es el corazón: guarda la conversación y dirige cada turno. El chat principal e
 | `hilo.evento` | hilo, `Evento` | se agrega algo a la conversación |
 | `hilo.nudo` | hilo, IA que sale, IA que entra, motivo | ocurre un relevo |
 | `hilo.terminado` | hilo, `Resumen` | entrega su resultado |
+| `hilo.turno_medido` | medición del turno: tokens, tiempos y esperas | termina un turno |
 
 ### Puertos que necesita
 
@@ -69,7 +70,7 @@ No se apaga: es parte del corazón de la app.
 
 ## Cómo probarlo
 
-RF-12 a RF-14, RF-24, RF-28, RF-30, RF-32, RF-34 y RF-39 con el motor simulado. Incluye cerrar el proceso a mitad de un turno.
+RF-12 a RF-14, RF-24, RF-28, RF-30, RF-32, RF-34, RF-39 y RF-64 con el motor simulado. Incluye cerrar el proceso a mitad de un turno.
 
 ## Pendientes y riesgos
 
