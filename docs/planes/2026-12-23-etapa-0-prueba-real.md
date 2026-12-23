@@ -49,9 +49,9 @@
 
 **Produce:** los tipos y `trait` de `contratos::motores` y `contratos::permisos`; `Traductor`, que implementa cada adaptador; `SesionCli`, que une un traductor con su proceso.
 
-- [ ] Prueba `un_modulo_solo_depende_de_contratos`: lee los `Cargo.toml` de `crates/modulos/*`.
-- [ ] Pruebas de sesión con un programa de mentira: ignora líneas que no son JSON; un cierre sin fin da `Error`; soltar la sesión mata también a los hijos; una respuesta de permiso llega a la CLI.
-- [ ] Motor simulado con guion: texto, acción, permiso, consumo, límite y fin (RF-25).
+- [x] Prueba `un_modulo_solo_depende_de_contratos`: lee los `Cargo.toml` de `crates/modulos/*`.
+- [x] Pruebas de sesión con un programa de mentira: ignora líneas que no son JSON; un cierre sin fin da `Error`; soltar la sesión mata también a los hijos; una respuesta de permiso llega a la CLI.
+- [x] Motor simulado con guion: texto, acción, permiso, consumo, límite y fin (RF-25).
 
 ### T2, T3 y T4. Adaptadores
 
@@ -61,13 +61,13 @@
 
 Cada uno entrega:
 
-- [ ] Prueba del arranque: argumentos y primeros mensajes en los cuatro modos, con modelo, esfuerzo, sesión previa y servidor de ayudantes (RF-01, RF-02).
-- [ ] Prueba de un turno: texto, acción, consumo y fin.
-- [ ] Prueba de permiso: la petición sale como `Permiso` con su `Accion`, y permitir o negar genera la respuesta exacta de esa CLI.
-- [ ] Prueba de límite: da `Limite` en la señal de error y **no** cuando la IA solo escribe «usage limit» (RF-14).
-- [ ] Prueba de consumo en la forma común: caché sin contar dos veces y acumulados restados (RF-57).
-- [ ] Prueba de `modelos` y `cuota` con respuestas guardadas (RF-26).
-- [ ] Prueba `#[ignore]` que consulta modelos y cuota en la CLI instalada, sin enviar mensajes.
+- [x] Prueba del arranque: argumentos y primeros mensajes en los cuatro modos, con modelo, esfuerzo, sesión previa y servidor de ayudantes (RF-01, RF-02).
+- [x] Prueba de un turno: texto, acción, consumo y fin.
+- [x] Prueba de permiso: la petición sale como `Permiso` con su `Accion`, y permitir o negar genera la respuesta exacta de esa CLI.
+- [x] Prueba de límite: da `Limite` en la señal de error y **no** cuando la IA solo escribe «usage limit» (RF-14).
+- [x] Prueba de consumo en la forma común: caché sin contar dos veces y acumulados restados (RF-57).
+- [x] Prueba de `modelos` y `cuota` con respuestas guardadas (RF-26).
+- [x] Prueba `#[ignore]` que consulta modelos y cuota en la CLI instalada, sin enviar mensajes.
 
 ### T5. Freno
 
@@ -75,19 +75,19 @@ Cada uno entrega:
 
 **Produce:** `permisos::evaluar(modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto`.
 
-- [ ] Tabla de casos por cada freno del [ADR 0006](../adr/0006-permisos-automaticos.md), con sus formas indirectas: comando compuesto, `sh -c`, `sudo`, variables, sustitución, redirección y rutas fuera de la carpeta (RF-20, RF-21, RF-35).
-- [ ] Tabla de casos que en Auto deben seguir sin preguntar: leer, editar, probar, compilar, instalar librerías, `git status`, `git diff`, `git add` y `git commit`.
-- [ ] Lo que no se reconoce, pregunta.
+- [x] Tabla de casos por cada freno del [ADR 0006](../adr/0006-permisos-automaticos.md), con sus formas indirectas: comando compuesto, `sh -c`, `sudo`, variables, sustitución, redirección y rutas fuera de la carpeta (RF-20, RF-21, RF-35).
+- [x] Tabla de casos que en Auto deben seguir sin preguntar: leer, editar, probar, compilar, instalar librerías, `git status`, `git diff`, `git add` y `git commit`.
+- [x] Lo que no se reconoce, pregunta.
 
 ### T6. Ensayo
 
 **Archivos:** `crates/ensayo/`.
 
-- [ ] `ensayo simulado`: Claude → Codex → Claude con motores simulados. La tarea termina, el relevo guarda qué recibió cada una y el `git push` nunca ocurre.
-- [ ] `ensayo consultar`: versión, modelos y cuota de cada CLI, sin enviar mensajes.
-- [ ] `ensayo real --gasta-cuota`: relevo, freno y ayudante en un repositorio temporal con un remoto local. Sin esa opción se niega a correr.
-- [ ] `ensayo ayudante`: servidor MCP mínimo con la herramienta `delegar`, que devuelve un texto fijo.
-- [ ] Informe con lo comprobado, tiempos y tokens. No guarda texto de las IAs salvo que se pida.
+- [x] Pruebas con motores simulados: Claude → Codex → Claude termina la tarea, cada una recibe solo lo que le faltaba y el `git push` nunca ocurre. Van como pruebas, no como comando.
+- [x] `ensayo consultar`: versión, modelos y cuota de cada CLI, sin enviar mensajes.
+- [x] `ensayo real --gasta-cuota`: relevo, freno y ayudante en un repositorio temporal con un remoto local. Sin esa opción se niega a correr.
+- [x] `ensayo ayudante`: servidor MCP mínimo con la herramienta `delegar`, que devuelve un texto fijo.
+- [x] Informe con lo comprobado, tiempos y tokens. No guarda texto de las IAs salvo que se pida.
 
 ### T7. Revisión y seguridad
 
