@@ -40,10 +40,10 @@ En Auto solo procede lo que se reconoce por completo como seguro. Si una parte d
 
 | Procede solo en Auto | Pregunta aunque parezca normal |
 |---|---|
-| Leer, buscar, crear, copiar y mover dentro de la copia | Copiar o mover encima de un archivo que ya existe |
+| Leer, buscar, crear, copiar y mover dentro de la copia | Copiar, mover o redirigir (`>`) encima de un archivo que ya existe |
 | `cargo`, `npm`, `pnpm`, `yarn`, `pytest`, `go` y `make` para probar, compilar o revisar | Ejecutar un programa suelto (`python x.py`, `./x.sh`): su nombre no dice si publica o borra |
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
-| Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo |
+| Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo; usar después, en el mismo comando, una ruta que aún no existe |
 | Git local: ver, agregar, guardar cambios y crear una rama | `--amend`, `--no-verify`, cambiar de rama, `fetch`, `pull`, `push` |
 | `malacate/delegar`, `malacate/estado` y `malacate/resultado` | Toda conexión a internet y cualquier otra herramienta |
 
@@ -51,7 +51,10 @@ También pregunta por:
 
 - Rutas que salen de la copia, también con `..` o enlaces simbólicos.
 - Contraseñas y llaves (`.env`, `*.pem`, `id_rsa`…), también si una búsqueda en toda una carpeta las alcanza.
-- Cambios en `.git`, `.claude`, `.codex`, `.github/workflows` y otros archivos que dan permisos o lanzan programas.
+- Un token guardado en `.git/config`, si la búsqueda lo alcanza.
+- Comandos en segundo plano (`&`), porque seguirían vivos tras el turno.
+- Un comodín inicial (`*`, `?`, `[`) después de que el comando ya cambió algo: un archivo recién creado podría volverse una opción.
+- Cambios en `.git`, `.claude`, `.codex`, `.vscode`, `.cargo`, `.github/workflows` y otros archivos que dan permisos o lanzan programas.
 - Todo, si la carpeta del hilo es la raíz del disco o la carpeta personal.
 
 En Plan proceden las lecturas y los comandos que solo leen; un comando que cambia algo pregunta y editar un archivo se niega.

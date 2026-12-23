@@ -539,7 +539,7 @@ fn protege_lo_que_lanza_programas_y_mas_credenciales() {
     ] {
         assert!(matches!(auto(Accion::Escribir { rutas: vec![ruta.into()] }), Veredicto::Preguntar { .. }), "{ruta}");
     }
-    for ruta in [" /etc/passwd", "a.txt ", "prod.env", ".pgpass", "id_dsa", ".docker/config.json", "terraform.tfstate"] {
+    for ruta in [" /etc/passwd", "a.txt ", "prod.env", ".pgpass", "id_dsa", ".docker/config.json", "terraform.tfstate", ".git/modules/x/config"] {
         assert!(matches!(auto(Accion::Leer { rutas: vec![ruta.into()] }), Veredicto::Preguntar { .. }), "{ruta}");
     }
 }

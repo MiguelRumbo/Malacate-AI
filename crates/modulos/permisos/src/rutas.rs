@@ -166,8 +166,9 @@ fn permitida(nombres: &[String], escribe: bool) -> R {
             return Err(PROTEGIDA);
         }
     }
-    // `.git/config` puede guardar un token en la dirección del remoto.
-    if nombres.iter().any(|n| es_credencial(n)) || pareja(".git", "config") || pareja(".docker", "config.json") {
+    // `.git/config`, también el de un submódulo, puede guardar un token en la dirección del remoto.
+    let en_git_config = nombres.iter().any(|n| n == ".git") && nombres.last().is_some_and(|n| n == "config");
+    if nombres.iter().any(|n| es_credencial(n)) || en_git_config || pareja(".docker", "config.json") {
         return Err(CREDENCIAL);
     }
     Ok(())
