@@ -102,11 +102,7 @@ fn real(argumentos: &[String]) -> Result<bool, String> {
     if !acepta {
         return Err("Esto envía mensajes y gasta cuota. Agrega --gasta-cuota para aceptarlo.".into());
     }
-    let opciones = Opciones {
-        limite: Duration::from_secs(300),
-        modelo: |ia, modelos| modelos.iter().find(|(de, _)| *de == ia).map(|(_, modelo)| modelo.clone()),
-        modelos,
-    };
+    let opciones = Opciones { limite: Duration::from_secs(300), modelos };
     let programa = std::env::current_exe().map_err(|e| e.to_string())?;
     let elegidos: Vec<&dyn Motor> = motores().into_iter().filter(|m| solo.contains(&m.ia())).collect();
     let mut resultados = Vec::new();
@@ -115,7 +111,13 @@ fn real(argumentos: &[String]) -> Result<bool, String> {
         resultados.push(resultado.bien);
     };
     let carpeta = || tempfile::Builder::new().prefix("malacate-ensayo-").tempdir().map_err(|e| e.to_string());
-    if let [a, b, ..] = elegidos[..] {
+    // La que empieza también retoma su sesión, así que cada par prueba más a la primera.
+    let pares = match elegidos[..] {
+        [a, b] => vec![(a, b)],
+        [a, b, c] => vec![(a, b), (c, b)],
+        _ => vec![],
+    };
+    for (a, b) in pares {
         let raiz = carpeta()?;
         anotar(pruebas::relevo(a, b, &opciones, &pruebas::preparar(raiz.path())?.0));
     }

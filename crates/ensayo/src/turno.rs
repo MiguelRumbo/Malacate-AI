@@ -44,10 +44,22 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
         loop {
             let falta = limite.saturating_sub(inicio.elapsed());
             if falta.is_zero() {
+                let detenido = Cierre::Error(format!("Pasó de {} s y lo detuve", limite.as_secs()));
                 let _ = sesion.interrumpir();
-                return Ok(Cierre::Error(format!("Pasó de {} s y lo detuve", limite.as_secs())));
+                // Se le da tiempo de cerrar sus comandos y decir cuánto consumió.
+                let hasta = Instant::now() + Duration::from_secs(10);
+                while let Ok(evento) = sesion.siguiente(hasta.saturating_duration_since(Instant::now())) {
+                    match evento {
+                        Some(EventoMotor::Consumo(consumo)) => turno.consumos.push(consumo),
+                        Some(evento) if !evento.termina() => {}
+                        _ => break,
+                    }
+                }
+                return Ok(detenido);
             }
-            match sesion.siguiente(falta)? {
+            let evento = sesion.siguiente(falta)?;
+            turno.duracion = inicio.elapsed();
+            match evento {
                 Some(EventoMotor::Sesion(id)) => turno.sesion = Some(id),
                 Some(EventoMotor::Texto(texto)) => {
                     turno.primer_texto.get_or_insert(inicio.elapsed());
@@ -78,6 +90,5 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
         }
     })()
     .unwrap_or_else(|error| Cierre::Error(error.to_string()));
-    turno.duracion = inicio.elapsed();
     turno
 }

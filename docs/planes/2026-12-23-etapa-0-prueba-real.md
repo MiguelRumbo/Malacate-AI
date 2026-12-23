@@ -6,7 +6,7 @@
 
 **Arquitectura:** `contratos` define los tipos; `motores` abre cada CLI y traduce su formato con un traductor sin efectos; `permisos` decide; `ensayo` es un programa de terminal que lo prueba todo. No hay ventana todavía.
 
-**Tecnología:** Rust 2024, librería estándar, `serde`, `serde_json`, `tempfile` en pruebas.
+**Tecnología:** Rust 2024, librería estándar, `serde`, `serde_json`, `tempfile` para carpetas de prueba.
 
 **Diseño:** [diseño de Malacate](../specs/2026-12-23-malacate-design.md), [ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md), [capacidades](../investigacion/capacidades-cli.md), [telemetría](../investigacion/telemetria.md)
 
@@ -87,7 +87,7 @@ Cada uno entrega:
 - [x] `ensayo consultar`: versión, modelos y cuota de cada CLI, sin enviar mensajes.
 - [x] `ensayo real --gasta-cuota`: relevo, freno y ayudante en un repositorio temporal con un remoto local. Sin esa opción se niega a correr.
 - [x] `ensayo ayudante`: servidor MCP mínimo con la herramienta `delegar`, que devuelve un texto fijo.
-- [x] Informe con lo comprobado, tiempos y tokens. No guarda texto de las IAs salvo que se pida.
+- [x] Informe con lo comprobado, tiempos y tokens. Muestra las acciones consultadas y los errores; lo que contestó cada IA, solo si se pide.
 
 ### T7. Revisión y seguridad
 
