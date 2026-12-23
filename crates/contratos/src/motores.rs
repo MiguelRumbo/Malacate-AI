@@ -1,0 +1,146 @@
+//! Contrato de `motores`, versión 0.2.0.
+
+use crate::permisos::{Accion, Modo};
+use serde::{Deserialize, Serialize};
+use std::fmt;
+use std::path::PathBuf;
+use std::time::Duration;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum Ia {
+    Claude,
+    Codex,
+    Antigravity,
+}
+
+impl fmt::Display for Ia {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Debug::fmt(self, f)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Modelo {
+    pub id: String,
+    pub nombre: String,
+    /// Vacío si la CLI no informa esfuerzos para este modelo.
+    pub esfuerzos: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Ventana {
+    /// Modelos que comparten el límite, si la CLI los separa.
+    pub grupo: Option<String>,
+    pub minutos: Option<u32>,
+    /// De 0 a 100.
+    pub usado: f64,
+    /// Segundos Unix.
+    pub reinicio: Option<i64>,
+}
+
+/// Servidor MCP que se entrega a la IA solo durante este turno.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServidorAyudantes {
+    pub nombre: String,
+    pub programa: PathBuf,
+    pub argumentos: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Pedido {
+    pub carpeta: PathBuf,
+    pub mensaje: String,
+    pub modo: Modo,
+    pub modelo: Option<String>,
+    pub esfuerzo: Option<String>,
+    /// Id que entregó antes `EventoMotor::Sesion` de la misma IA.
+    pub sesion_previa: Option<String>,
+    pub ayudantes: Option<ServidorAyudantes>,
+}
+
+/// Tokens de un turno. Las partes no se repiten entre sí. `None` es «no informado».
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Consumo {
+    pub modelo: Option<String>,
+    pub entrada_nueva: Option<u64>,
+    pub cache_leida: Option<u64>,
+    pub cache_escrita: Option<u64>,
+    pub salida: Option<u64>,
+    /// Ya va dentro de `salida`.
+    pub razonamiento: Option<u64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SolicitudPermiso {
+    pub id: String,
+    pub accion: Accion,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub enum EventoMotor {
+    Sesion(String),
+    Texto(String),
+    AccionInicia { id: String, que: String },
+    AccionTermina { id: String, bien: bool, salida: String },
+    /// El turno queda detenido hasta `Sesion::responder`.
+    Permiso(SolicitudPermiso),
+    Cuota(Vec<Ventana>),
+    Contexto { usados: u64, ventana: Option<u64> },
+    /// Uno por modelo, justo antes de terminar.
+    Consumo(Consumo),
+    Limite { reinicio: Option<i64>, detalle: String },
+    Error(String),
+    Fin,
+}
+
+impl EventoMotor {
+    pub fn termina(&self) -> bool {
+        matches!(self, Self::Limite { .. } | Self::Error(_) | Self::Fin)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Decision {
+    Permitir,
+    Negar { motivo: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ErrorMotor {
+    NoInstalado(String),
+    SinSesion,
+    SesionCerrada,
+    /// La CLI no informa este dato o no respondió.
+    NoDisponible(String),
+    Falla(String),
+}
+
+impl fmt::Display for ErrorMotor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoInstalado(programa) => write!(f, "No encontré «{programa}». ¿Está instalado?"),
+            Self::SinSesion => write!(f, "Falta iniciar sesión en esta IA"),
+            Self::SesionCerrada => write!(f, "El turno ya terminó"),
+            Self::NoDisponible(que) => write!(f, "No disponible: {que}"),
+            Self::Falla(detalle) => write!(f, "{detalle}"),
+        }
+    }
+}
+
+impl std::error::Error for ErrorMotor {}
+
+pub trait Motor: Send + Sync {
+    fn ia(&self) -> Ia;
+    fn version(&self) -> Result<String, ErrorMotor>;
+    fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;
+    fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor>;
+    fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor>;
+}
+
+/// Un turno en marcha. Al soltarla se cierra la CLI con todo lo que abrió.
+pub trait Sesion: Send {
+    /// `None` si no hubo novedades en ese tiempo. Tras un evento que termina, `SesionCerrada`.
+    fn siguiente(&mut self, espera: Duration) -> Result<Option<EventoMotor>, ErrorMotor>;
+    fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor>;
+    fn interrumpir(&mut self) -> Result<(), ErrorMotor>;
+}

@@ -1,0 +1,211 @@
+//! Une el proceso de una CLI con el traductor de su formato.
+
+use crate::proceso::{Arranque, Llegada, Proceso};
+use contratos::motores::{Decision, ErrorMotor, EventoMotor, Sesion};
+use serde_json::Value;
+use std::collections::VecDeque;
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+/// Lo que resulta de leer un mensaje: novedades para la app y respuestas para la CLI.
+#[derive(Debug, Default, PartialEq)]
+pub struct Paso {
+    pub eventos: Vec<EventoMotor>,
+    pub enviar: Vec<Value>,
+}
+
+/// Lo único que cambia entre una IA y otra. No toca procesos, archivos ni reloj.
+pub trait Traductor: Send {
+    fn argumentos(&self) -> Vec<String>;
+    /// Primeros mensajes, en cuanto abre la CLI.
+    fn abrir(&mut self) -> Vec<Value>;
+    fn leer(&mut self, mensaje: &Value) -> Paso;
+    /// Vacío si ese permiso no está pendiente.
+    fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value>;
+    fn interrumpir(&mut self) -> Vec<Value>;
+    /// Lo que quedaba a medias cuando la CLI cerró.
+    fn al_cerrar(&mut self) -> Vec<EventoMotor> {
+        Vec::new()
+    }
+}
+
+pub struct SesionCli<T: Traductor> {
+    traductor: T,
+    proceso: Option<Proceso>,
+    pendientes: VecDeque<EventoMotor>,
+}
+
+impl<T: Traductor> SesionCli<T> {
+    pub fn abrir(
+        programa: &str,
+        carpeta: &Path,
+        quitar_entorno: &[&str],
+        mut traductor: T,
+    ) -> Result<Self, ErrorMotor> {
+        let argumentos = traductor.argumentos();
+        let proceso = Proceso::abrir(&Arranque { programa, argumentos, carpeta, quitar_entorno })?;
+        for mensaje in traductor.abrir() {
+            proceso.enviar(&mensaje);
+        }
+        Ok(Self { traductor, proceso: Some(proceso), pendientes: VecDeque::new() })
+    }
+
+    fn enviar(&self, mensajes: Vec<Value>) -> Result<(), ErrorMotor> {
+        let proceso = self.proceso.as_ref().ok_or(ErrorMotor::SesionCerrada)?;
+        mensajes.iter().for_each(|m| proceso.enviar(m));
+        Ok(())
+    }
+}
+
+impl<T: Traductor> Sesion for SesionCli<T> {
+    fn siguiente(&mut self, espera: Duration) -> Result<Option<EventoMotor>, ErrorMotor> {
+        let hasta = Instant::now() + espera;
+        loop {
+            if let Some(evento) = self.pendientes.pop_front() {
+                if evento.termina() {
+                    self.pendientes.clear();
+                    if let Some(mut proceso) = self.proceso.take() {
+                        proceso.despedir();
+                    }
+                }
+                return Ok(Some(evento));
+            }
+            let proceso = self.proceso.as_mut().ok_or(ErrorMotor::SesionCerrada)?;
+            match proceso.recibir(hasta.saturating_duration_since(Instant::now())) {
+                Llegada::Mensaje(mensaje) => {
+                    let paso = self.traductor.leer(&mensaje);
+                    paso.enviar.iter().for_each(|m| proceso.enviar(m));
+                    self.pendientes.extend(paso.eventos);
+                }
+                Llegada::Nada => return Ok(None),
+                Llegada::Cerro => {
+                    let motivo = proceso.motivo();
+                    self.pendientes.extend(self.traductor.al_cerrar());
+                    if !self.pendientes.iter().any(EventoMotor::termina) {
+                        self.pendientes.push_back(EventoMotor::Error(format!("La IA se cerró sin terminar. {motivo}")));
+                    }
+                }
+            }
+        }
+    }
+
+    fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
+        if self.proceso.is_none() {
+            return Err(ErrorMotor::SesionCerrada);
+        }
+        let mensajes = self.traductor.responder(permiso, &decision);
+        if mensajes.is_empty() {
+            return Err(ErrorMotor::Falla("Ese permiso ya no está pendiente".into()));
+        }
+        self.enviar(mensajes)
+    }
+
+    fn interrumpir(&mut self) -> Result<(), ErrorMotor> {
+        let mensajes = self.traductor.interrumpir();
+        self.enviar(mensajes)
+    }
+}
+
+#[cfg(all(test, unix))]
+mod pruebas {
+    use super::*;
+    use contratos::motores::SolicitudPermiso;
+    use contratos::permisos::Accion;
+    use serde_json::json;
+    use std::process::Command;
+
+    struct Eco(&'static str);
+
+    impl Traductor for Eco {
+        fn argumentos(&self) -> Vec<String> {
+            vec!["-c".into(), self.0.into()]
+        }
+        fn abrir(&mut self) -> Vec<Value> {
+            vec![json!({"hola": 1})]
+        }
+        fn leer(&mut self, m: &Value) -> Paso {
+            let evento = match m["t"].as_str() {
+                Some("texto") => EventoMotor::Texto(m["v"].to_string()),
+                Some("permiso") => EventoMotor::Permiso(SolicitudPermiso {
+                    id: "p".into(),
+                    accion: Accion::Desconocida { que: "x".into() },
+                }),
+                Some("fin") => EventoMotor::Fin,
+                _ => return Paso::default(),
+            };
+            Paso { eventos: vec![evento], enviar: vec![] }
+        }
+        fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value> {
+            if permiso == "p" { vec![json!({"si": *decision == Decision::Permitir})] } else { vec![] }
+        }
+        fn interrumpir(&mut self) -> Vec<Value> {
+            vec![json!({"alto": true})]
+        }
+    }
+
+    fn sesion(guion: &'static str) -> SesionCli<Eco> {
+        SesionCli::abrir("sh", Path::new("/"), &[], Eco(guion)).unwrap()
+    }
+
+    fn todo(sesion: &mut SesionCli<Eco>) -> Vec<EventoMotor> {
+        std::iter::from_fn(|| sesion.siguiente(Duration::from_secs(10)).ok().flatten()).collect()
+    }
+
+    #[test]
+    fn ignora_lo_que_no_es_json() {
+        let mut s = sesion(r#"echo aviso; echo '{"t":"nuevo"}'; echo '{"t":"texto","v":1}'; echo '{"t":"fin"}'"#);
+        assert_eq!(todo(&mut s), vec![EventoMotor::Texto("1".into()), EventoMotor::Fin]);
+        assert_eq!(s.siguiente(Duration::ZERO), Err(ErrorMotor::SesionCerrada));
+    }
+
+    #[test]
+    fn cerrarse_sin_terminar_es_un_error_con_motivo() {
+        let mut s = sesion("echo se rompió >&2; exit 3");
+        let eventos = todo(&mut s);
+        assert!(matches!(&eventos[..], [EventoMotor::Error(d)] if d.contains("se rompió")), "{eventos:?}");
+    }
+
+    #[test]
+    fn el_permiso_va_y_viene() {
+        let guion = r#"read a; echo '{"t":"permiso"}'; read r; case "$r" in *true*) echo '{"t":"texto","v":"dejaron"}';; esac; echo '{"t":"fin"}'"#;
+        let mut s = sesion(guion);
+        assert!(matches!(s.siguiente(Duration::from_secs(10)), Ok(Some(EventoMotor::Permiso(_)))));
+        assert!(s.responder("otro", Decision::Permitir).is_err());
+        s.responder("p", Decision::Permitir).unwrap();
+        assert_eq!(todo(&mut s).len(), 2);
+    }
+
+    #[test]
+    fn sin_novedades_no_es_un_error() {
+        assert_eq!(sesion("sleep 30").siguiente(Duration::from_millis(50)), Ok(None));
+    }
+
+    fn vive(id: &str) -> bool {
+        let salida = Command::new("ps").args(["-o", "stat=", "-p", id]).output().unwrap().stdout;
+        !salida.is_empty() && !salida.starts_with(b"Z")
+    }
+
+    fn espera_que_muera(id: &str) -> bool {
+        (0..100).any(|_| {
+            std::thread::sleep(Duration::from_millis(20));
+            !vive(id)
+        })
+    }
+
+    #[test]
+    fn al_soltarla_no_queda_nada_abierto() {
+        let mut s = sesion(r#"sleep 300 & echo "{\"t\":\"texto\",\"v\":$!}"; wait"#);
+        let Ok(Some(EventoMotor::Texto(id))) = s.siguiente(Duration::from_secs(10)) else { panic!() };
+        assert!(vive(&id));
+        drop(s);
+        assert!(espera_que_muera(&id));
+    }
+
+    #[test]
+    fn terminar_tambien_cierra_lo_que_quedo_de_fondo() {
+        let mut s = sesion(r#"sleep 300 & echo "{\"t\":\"texto\",\"v\":$!}"; echo '{"t":"fin"}'"#);
+        let eventos = todo(&mut s);
+        let EventoMotor::Texto(id) = &eventos[0] else { panic!() };
+        assert!(espera_que_muera(id));
+    }
+}
