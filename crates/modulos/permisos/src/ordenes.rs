@@ -1,7 +1,7 @@
 //! Las órdenes que se reconocen como seguras, con sus opciones. Todo lo demás es un error.
 
 use crate::DUDOSO;
-use crate::rutas::{Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, es_credencial, recorrer, sin_credenciales};
+use crate::rutas::{Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, es_credencial, recorrer, sin_credenciales};
 use crate::separador::{Orden, Palabra, Union, separar};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -29,6 +29,10 @@ pub struct Revision<'a> {
     pub motivos: Vec<&'static str>,
     /// Hace algo más que leer.
     pub cambia: bool,
+    /// Ya corrió código del proyecto, que pudo crear enlaces.
+    ejecuto: bool,
+    /// Un comodín del tubo en curso podría volverse opción.
+    comodin_en_tubo: bool,
 }
 
 struct Args<'a> {
@@ -101,10 +105,17 @@ fn numero(texto: &str) -> bool {
 
 /// Un nombre del registro de paquetes, nunca una ruta, dirección o repositorio.
 fn paquete(nombre: &str) -> bool {
-    let barras = usize::from(nombre.starts_with('@'));
-    nombre.matches('/').count() == barras
-        && nombre.starts_with(|c: char| c == '@' || c.is_ascii_alphanumeric())
-        && nombre.chars().all(|c| c.is_ascii_alphanumeric() || "@/._-^~".contains(c))
+    let simple = |t: &str| {
+        t.starts_with(|c: char| c.is_ascii_alphanumeric()) && t.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+    };
+    let sin_ambito = match nombre.strip_prefix('@').map(|r| r.split_once('/')) {
+        None => nombre,
+        Some(Some((ambito, resto))) if simple(ambito) => resto,
+        _ => return false,
+    };
+    let (propio, version) = sin_ambito.split_once('@').unwrap_or((sin_ambito, "1"));
+    simple(propio)
+        && simple(version.trim_start_matches(['^', '~']))
         && ![".tgz", ".tar.gz", ".tar"].iter().any(|f| nombre.ends_with(f))
 }
 
@@ -146,6 +157,8 @@ impl<'a> Revision<'a> {
             presupuesto: 50_000,
             motivos: vec![],
             cambia: false,
+            ejecuto: false,
+            comodin_en_tubo: false,
         }
     }
 
@@ -157,8 +170,15 @@ impl<'a> Revision<'a> {
         };
         for (i, orden) in ordenes.iter().enumerate() {
             let en_tubo = orden.antes == Union::Tubo || ordenes.get(i + 1).is_some_and(|o| o.antes == Union::Tubo);
+            self.comodin_en_tubo &= orden.antes == Union::Tubo;
             if let Err(motivo) = self.orden(orden, en_tubo, nivel) {
                 self.anotar(motivo);
+            }
+            let inicial = |p: &Palabra| p.comodin && p.texto.starts_with(['*', '?', '[']);
+            self.comodin_en_tubo |= en_tubo && orden.palabras.iter().any(inicial);
+            // Las partes de un tubo corren a la vez: una puede crear el archivo que otra expande.
+            if self.comodin_en_tubo && self.cambia {
+                self.anotar(DUDOSO);
             }
         }
     }
@@ -178,8 +198,9 @@ impl<'a> Revision<'a> {
         for p in &orden.entradas {
             self.leer(&p.texto)?;
         }
-        for p in orden.salidas.iter().filter(|p| p.texto != "/dev/null") {
-            self.escribir(&p.texto)?;
+        let cambiaba = self.cambia;
+        for (p, agrega) in orden.salidas.iter().filter(|(p, _)| p.texto != "/dev/null") {
+            if *agrega { self.escribir(&p.texto)? } else { self.vaciar(&p.texto)? }
         }
 
         let mut palabras = orden.palabras.as_slice();
@@ -205,7 +226,7 @@ impl<'a> Revision<'a> {
         externo |= corto.is_some();
         let programa = corto.unwrap_or(programa);
 
-        let args = self.expandir(programa, palabras)?;
+        let args = self.expandir(programa, palabras, cambiaba)?;
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
         if programa == "cd" {
             // En un tubo o lanzado por otro programa no cambia la carpeta de lo que sigue.
@@ -215,7 +236,7 @@ impl<'a> Revision<'a> {
         self.programa(programa, &args, nivel)
     }
 
-    fn expandir(&mut self, programa: &str, palabras: &[Palabra]) -> R<Vec<String>> {
+    fn expandir(&mut self, programa: &str, palabras: &[Palabra], cambiaba: bool) -> R<Vec<String>> {
         let mut args = vec![];
         for (i, p) in palabras.iter().enumerate() {
             exige(!p.variable || matches!(programa, "echo" | "printf"))?;
@@ -224,6 +245,8 @@ impl<'a> Revision<'a> {
                 continue;
             }
             exige(CON_COMODIN.contains(&programa))?;
+            // Lo que ya hizo este comando pudo crear un archivo llamado como una opción.
+            exige(!cambiaba || !p.texto.starts_with(['*', '?', '[']))?;
             // Un comodín no puede elegir la suborden de git ni el destino de una copia.
             exige(programa != "git" || (i > 0 && !palabras[0].texto.starts_with('-')))?;
             exige(!matches!(programa, "cp" | "mv") || i + 1 < palabras.len())?;
@@ -231,7 +254,7 @@ impl<'a> Revision<'a> {
             for base in &self.bases {
                 for h in self.carpeta.expandir(base, &p.texto, &mut self.presupuesto)? {
                     exige(!h.starts_with('-'))?;
-                    self.carpeta.leer(base, Path::new(&h))?;
+                    self.resolver(base, &h, false)?;
                     hallados.push(h);
                 }
             }
@@ -248,7 +271,7 @@ impl<'a> Revision<'a> {
         exige(!destino.starts_with('-'))?;
         let mut nuevas = vec![];
         for base in &self.bases {
-            let r = self.carpeta.leer(base, Path::new(destino))?;
+            let r = self.resolver(base, destino, false)?;
             // El shell recuerda el camino del enlace, y `cd ..` vuelve por él.
             if r.por_enlace {
                 return Err(RUTA_DUDOSA);
@@ -274,8 +297,18 @@ impl<'a> Revision<'a> {
         Ok(())
     }
 
+    fn resolver(&self, base: &Path, ruta: &str, escribe: bool) -> R<Ruta> {
+        let ruta = Path::new(ruta);
+        let r = if escribe { self.carpeta.escribir(base, ruta) } else { self.carpeta.leer(base, ruta) }?;
+        // Una instalación puede dejar ahí un enlace hacia afuera.
+        if self.ejecuto && !r.real.exists() {
+            return Err(RUTA_DUDOSA);
+        }
+        Ok(r)
+    }
+
     fn leer(&self, ruta: &str) -> R {
-        self.bases.iter().try_for_each(|b| self.carpeta.leer(b, Path::new(ruta)).map(drop))
+        self.bases.iter().try_for_each(|b| self.resolver(b, ruta, false).map(drop))
     }
 
     fn leer_todas(&self, rutas: &[&str]) -> R {
@@ -285,15 +318,27 @@ impl<'a> Revision<'a> {
     fn escribir(&mut self, ruta: &str) -> R {
         self.cambia = true;
         for b in &self.bases {
-            self.creados.insert(self.carpeta.escribir(b, Path::new(ruta))?.real);
+            let real = self.resolver(b, ruta, true)?.real;
+            self.creados.insert(real);
         }
         Ok(())
+    }
+
+    /// Escribir desde cero: no puede llevarse algo que ya estaba.
+    fn vaciar(&mut self, ruta: &str) -> R {
+        for b in &self.bases {
+            let real = self.resolver(b, ruta, true)?.real;
+            if real.exists() || self.creados.contains(&real) {
+                return Err(PISA);
+            }
+        }
+        self.escribir(ruta)
     }
 
     fn leer_dentro(&mut self, rutas: &[&str], que: &Alcanza) -> R {
         for ruta in if rutas.is_empty() { &["."] } else { rutas } {
             for b in &self.bases {
-                let r = self.carpeta.leer(b, Path::new(ruta))?;
+                let r = self.resolver(b, ruta, false)?;
                 sin_credenciales(&r.real, que, &mut self.presupuesto)?;
             }
         }
@@ -343,15 +388,16 @@ impl<'a> Revision<'a> {
                 for ruta in opciones(args, "pv", "", &["parents", "verbose"])?.sueltos {
                     self.escribir(ruta)?;
                     for b in &self.bases {
-                        let r = self.carpeta.escribir(b, Path::new(ruta))?.real;
+                        let r = self.resolver(b, ruta, true)?.real;
                         self.carpetas_nuevas.extend(r.ancestors().map(PathBuf::from));
                     }
                 }
                 Ok(())
             }
-            "touch" | "tee" => {
-                let cortas = if programa == "tee" { "a" } else { "c" };
-                opciones(args, cortas, "", &[])?.sueltos.iter().try_for_each(|r| self.escribir(r))
+            "touch" => opciones(args, "c", "", &[])?.sueltos.iter().try_for_each(|r| self.escribir(r)),
+            "tee" => {
+                let a = opciones(args, "a", "", &[])?;
+                a.sueltos.iter().try_for_each(|r| if a.tiene(&["a"]) { self.escribir(r) } else { self.vaciar(r) })
             }
             "cp" => {
                 let largas = ["recursive", "archive", "verbose", "no-clobber", "force"];
@@ -374,7 +420,9 @@ impl<'a> Revision<'a> {
             }
             _ => {
                 self.cambia = true;
-                self.proyecto(programa, args)
+                let r = self.proyecto(programa, args);
+                self.ejecuto = true;
+                r
             }
         }
     }
@@ -433,12 +481,11 @@ impl<'a> Revision<'a> {
         exige(!origenes.is_empty())?;
         self.cambia = true;
         for base in self.bases.clone() {
-            let hacia = self.carpeta.escribir(&base, Path::new(destino))?;
+            let hacia = self.resolver(&base, destino, true)?;
             let es_carpeta = hacia.real.is_dir() || self.carpetas_nuevas.contains(&hacia.real);
             exige(!hacia.por_enlace && (es_carpeta || origenes.len() == 1))?;
             for origen in origenes {
-                let ruta = Path::new(origen);
-                let de = if mueve { self.carpeta.escribir(&base, ruta) } else { self.carpeta.leer(&base, ruta) }?;
+                let de = self.resolver(&base, origen, mueve)?;
                 // Mover o copiar un enlace relativo cambia a dónde apunta.
                 if de.por_enlace {
                     return Err(RUTA_DUDOSA);
@@ -491,7 +538,7 @@ impl<'a> Revision<'a> {
                 ["-C", donde, resto @ ..] => {
                     let mut bases = vec![];
                     for b in &self.bases {
-                        bases.push(self.carpeta.leer(b, Path::new(donde))?.real);
+                        bases.push(self.resolver(b, donde, false)?.real);
                     }
                     (self.bases, args) = (bases, resto);
                 }
@@ -542,10 +589,12 @@ impl<'a> Revision<'a> {
             "stash" => return exige(resto == ["list"]),
             _ => return Err(DUDOSO),
         };
+        // Puede ser una rama en vez de una ruta, así que no tiene que existir.
         for s in sueltos {
-            self.leer(s)?;
-            for parte in s.split(':').filter(|p| !p.is_empty()) {
-                self.leer(parte)?;
+            for parte in [s].into_iter().chain(s.split(':').filter(|p| !p.is_empty())) {
+                for b in &self.bases {
+                    self.carpeta.leer(b, Path::new(parte))?;
+                }
             }
         }
         Ok(())
@@ -578,7 +627,8 @@ impl<'a> Revision<'a> {
             ("npm" | "pnpm" | "yarn", ["test", resto @ ..]) => self.tarea(resto, extra),
             ("pnpm" | "yarn", [tarea, resto @ ..]) if TAREAS.contains(tarea) => self.tarea(resto, extra),
             ("yarn", []) => exige(extra.is_empty()),
-            ("npm" | "pnpm" | "yarn", ["install" | "i" | "ci" | "add", resto @ ..]) => {
+            // En yarn, `ci` e `i` son scripts del proyecto.
+            ("npm" | "pnpm" | "yarn", ["install" | "add", resto @ ..]) | ("npm" | "pnpm", ["i", resto @ ..]) | ("npm", ["ci", resto @ ..]) => {
                 let largas = [
                     "save-dev", "save", "save-exact", "no-audit", "no-fund", "ignore-scripts", "frozen-lockfile", "immutable", "prefer-offline",
                     "legacy-peer-deps", "dev", "exact",

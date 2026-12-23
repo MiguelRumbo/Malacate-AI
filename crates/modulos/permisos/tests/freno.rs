@@ -81,7 +81,7 @@ fn en_auto_procede_leer_y_editar_en_la_copia() {
         "mkdir -p nueva/dentro", "touch nuevo.txt", "cp a.txt c.txt", "cp a.txt docs/", "cp -r src src2",
         "mv a.txt docs/a.txt", "mkdir d && mv a.txt d/ && mv b.txt d/", "echo hola > nota.txt",
         "cat a.txt >> nota.txt 2>/dev/null", "ls 2>&1 | head -n 3", "ls &>/dev/null", "sed -n '1,20p' a.txt",
-        "cat .env.example", "ls || true", "ls; pwd\nls &", "ls # comentario; rm x", "cat < a.txt", "ls | tee lista.txt",
+        "cat .env.example", "ls || true", "ls; pwd\nls", "ls # comentario; rm x", "cat < a.txt", "ls | tee lista.txt",
         "ls &&\n pwd", "l\\s", "'ls' \"src\"", "/bin/ls", "cat \"con espacio.txt\"",
     ]);
 }
@@ -466,4 +466,80 @@ fn ataques_encontrados_al_revisar_el_propio_freno() {
     preguntan(&e, &["env cd src && cat ../a.txt", "/usr/bin/cd src && cat ../a.txt", "timeout 1 cd src && cat ../a.txt"]);
     // El valor de `-j` es opcional.
     preguntan(&e, &["make -j release", "make -j x test"]);
+}
+
+// Auditoría de la etapa 0
+
+#[test]
+fn un_archivo_recien_creado_no_se_vuelve_opcion() {
+    let e = escena();
+    preguntan(&e, &[
+        "touch -- -delete && find src [-]*", "touch -- --amend && git commit -m x [-]*", "touch -- --pre=bash && rg uno [-]* .",
+        "touch -- --target-directory=.. && cp a.txt [-]-target-directory=?. src", "mkdir -- -delete; find src *",
+        "echo > ./-delete; find src ?delete", "bash -c 'touch -- -delete && find src [-]*'", "find src [-]* | touch -- -delete",
+        "touch -- -delete | find src [-]*",
+    ]);
+    proceden(&e, &["ls *.txt | head", "touch nuevo && cp src/*.rs docs", "cat *.txt > junto"]);
+}
+
+#[test]
+fn instalar_no_abre_una_puerta_hacia_afuera() {
+    let e = escena();
+    preguntan(&e, &[
+        "npm install foo@..", "npm install foo@.", "npm install @a/foo@..", "npm install @a@~/x", "npm install foo@~/x",
+        "npm install && cat node_modules/foo/secreto.txt", "npm install && echo x > node_modules/foo/f",
+        "npm install && cd node_modules/foo", "npm install && git -C node_modules/foo status", "yarn ci", "yarn i",
+    ]);
+    proceden(&e, &[
+        "npm install foo@1.2.3 bar@^2 @a/b@~3.1 left-pad@latest", "npm ci", "pnpm i", "yarn install",
+        "npm install && cat a.txt", "cargo test && git log main && git commit -m x",
+    ]);
+}
+
+#[test]
+fn una_redireccion_no_vacia_ni_sale() {
+    let e = escena();
+    preguntan(&e, &[
+        "echo x >! ../ajena/f", "echo x >>! ../ajena/f", "echo x &>! f", "true > a.txt", "sort b.txt > a.txt", "cat a.txt >| a.txt",
+        "ls | tee a.txt", "mv a.txt n.txt && true > n.txt", "sleep 9 & ls",
+    ]);
+    proceden(&e, &["ls > nuevo.txt", "echo x >> a.txt", "ls | tee -a a.txt", "ls | tee otro.txt", "cargo test 2>&1", "ls 2>/dev/null"]);
+}
+
+#[test]
+fn buscar_no_muestra_el_token_del_remoto() {
+    let e = escena();
+    let config = e.carpeta.join(".git/config");
+    let buscan = ["grep -rn x .", "rg url .git", "rg --hidden x", "diff -r .git docs"];
+    fs::remove_file(e.carpeta.join("conf/.env")).unwrap();
+    for inocente in ["url = https://github.com/a/b.git", "url = ssh://git@github.com/a/b", "url = git@github.com:a/b"] {
+        fs::write(&config, inocente).unwrap();
+        proceden(&e, &buscan);
+    }
+    for secreto in ["url = https://TOKEN@github.com/a/b", "url = https://a:b@x.com/c", "\textraheader = AUTHORIZATION: x"] {
+        fs::write(&config, secreto).unwrap();
+        preguntan_por(&e, "contraseñas", &buscan);
+        assert_ne!(evaluar(Modo::Auto, &Accion::Leer { rutas: vec![".git".into()] }, &e.carpeta), Veredicto::Permitir);
+        proceden(&e, &["rg x", "grep -rn x src", "grep -rn --include=*.rs x ."]);
+    }
+    fs::write(&config, "x").unwrap();
+    fs::create_dir_all(e.carpeta.join("target")).unwrap();
+    fs::write(e.carpeta.join("target/.env"), "x").unwrap();
+    preguntan_por(&e, "contraseñas", &["grep -rn x ."]);
+}
+
+#[test]
+fn protege_lo_que_lanza_programas_y_mas_credenciales() {
+    let e = escena();
+    let auto = |accion| evaluar(Modo::Auto, &accion, &e.carpeta);
+    for ruta in [
+        ".vscode/tasks.json", ".cursor/mcp.json", ".idea/x.xml", ".devcontainer/devcontainer.json", ".circleci/config.yml",
+        "Jenkinsfile", "azure-pipelines.yml", ".github/actions/a/action.yml", ".cargo/config.toml", ".yarnrc.yml",
+        ".pnpmfile.cjs", "lefthook.yml", "mise.toml", "opencode.json",
+    ] {
+        assert!(matches!(auto(Accion::Escribir { rutas: vec![ruta.into()] }), Veredicto::Preguntar { .. }), "{ruta}");
+    }
+    for ruta in [" /etc/passwd", "a.txt ", "prod.env", ".pgpass", "id_dsa", ".docker/config.json", "terraform.tfstate"] {
+        assert!(matches!(auto(Accion::Leer { rutas: vec![ruta.into()] }), Veredicto::Preguntar { .. }), "{ruta}");
+    }
 }

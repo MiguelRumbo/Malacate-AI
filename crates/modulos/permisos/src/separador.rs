@@ -25,7 +25,8 @@ pub struct Orden {
     pub antes: Union,
     pub palabras: Vec<Palabra>,
     pub entradas: Vec<Palabra>,
-    pub salidas: Vec<Palabra>,
+    /// Con `true` agrega al final en vez de vaciar.
+    pub salidas: Vec<(Palabra, bool)>,
 }
 
 impl Orden {
@@ -65,7 +66,8 @@ pub fn separar(comando: &str) -> Result<Vec<Orden>, &'static str> {
                     ('&', true) => Union::Y,
                     ('|', true) => Union::O,
                     ('|', false) if lector.ver(1) != Some('&') => Union::Tubo,
-                    ('|', false) => return Err(DUDOSO),
+                    // Con un solo `&` seguiría corriendo después del turno.
+                    ('|' | '&', false) => return Err(DUDOSO),
                     _ => Union::Fin,
                 };
                 lector.i += if matches!(union, Union::Y | Union::O) { 2 } else { 1 };
@@ -109,6 +111,7 @@ impl Lector {
 
     fn redirigir(&mut self, orden: &mut Orden) -> Result<(), &'static str> {
         let entrada = self.ver(0) == Some('<');
+        let mut agrega = false;
         self.i += 1;
         match (entrada, self.ver(0)) {
             (true, Some('<' | '>' | '&' | '(')) | (false, Some('(')) => return Err(DUDOSO),
@@ -120,20 +123,24 @@ impl Lector {
                 }
                 return if self.i > inicio && separa(self.ver(0)) { Ok(()) } else { Err(DUDOSO) };
             }
-            (false, Some('>' | '|')) => self.i += 1,
+            (false, Some(c @ ('>' | '|'))) => {
+                agrega = c == '>';
+                self.i += 1;
+            }
             _ => {}
         }
         while matches!(self.ver(0), Some(' ' | '\t')) {
             self.i += 1;
         }
-        if separa(self.ver(0)) {
+        // En zsh, `>!` escribe en el archivo que sigue.
+        if separa(self.ver(0)) || self.ver(0) == Some('!') {
             return Err(DUDOSO);
         }
         let destino = self.palabra()?;
         if destino.comodin || destino.variable {
             return Err(DUDOSO);
         }
-        if entrada { orden.entradas.push(destino) } else { orden.salidas.push(destino) }
+        if entrada { orden.entradas.push(destino) } else { orden.salidas.push((destino, agrega)) }
         Ok(())
     }
 

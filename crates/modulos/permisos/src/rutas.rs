@@ -48,6 +48,7 @@ impl Carpeta {
     fn resolver(&self, base: &Path, ruta: &Path, escribe: bool) -> R<Ruta> {
         let texto = ruta.to_str().ok_or(RUTA_DUDOSA)?;
         if texto.is_empty()
+            || texto.trim() != texto
             || texto.len() > 4096
             || texto.starts_with(['~', '$'])
             || texto.starts_with("file:")
@@ -142,28 +143,31 @@ pub fn es_credencial(nombre: &str) -> bool {
     if n == ".env.example" {
         return false;
     }
-    [".env", "id_rsa", "id_ed25519", "id_ecdsa", "credentials"].iter().any(|p| n.starts_with(p))
-        || [".pem", ".key", ".p12", ".pfx"].iter().any(|s| n.ends_with(s))
-        || [".npmrc", ".netrc", ".pypirc", ".git-credentials", ".ssh", ".aws"].contains(&n.as_str())
+    [".env", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa", "credentials", "terraform.tfstate"].iter().any(|p| n.starts_with(p))
+        || [".pem", ".key", ".p12", ".pfx", ".env"].iter().any(|s| n.ends_with(s))
+        || [".npmrc", ".netrc", ".pypirc", ".git-credentials", ".ssh", ".aws", ".pgpass"].contains(&n.as_str())
 }
 
 fn permitida(nombres: &[String], escribe: bool) -> R {
     let pareja = |a: &str, b: &str| nombres.windows(2).any(|p| p[0] == a && p[1] == b);
     if escribe {
-        const PROPIOS: [&str; 12] = [
+        const PROPIOS: &[&str] = &[
             ".git", ".claude", ".codex", ".agents", ".gemini", ".mcp.json", ".husky", ".githooks", ".gitmodules", ".envrc",
-            ".pre-commit-config.yaml", ".gitlab-ci.yml",
+            ".pre-commit-config.yaml", ".gitlab-ci.yml", ".vscode", ".cursor", ".idea", ".devcontainer", ".circleci", "jenkinsfile",
+            "azure-pipelines.yml", ".cargo", "rust-toolchain", "rust-toolchain.toml", ".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs",
+            "lefthook.yml", "lefthook.yaml", "mise.toml", ".mise.toml", "opencode.json",
         ];
         // Una carpeta con `HEAD` y `config` es un repositorio, y su configuración ejecuta programas.
         if nombres.iter().any(|n| PROPIOS.contains(&n.as_str()))
             || pareja(".github", "workflows")
+            || pareja(".github", "actions")
             || nombres.last().is_some_and(|n| n == "head")
         {
             return Err(PROTEGIDA);
         }
     }
     // `.git/config` puede guardar un token en la dirección del remoto.
-    if nombres.iter().any(|n| es_credencial(n)) || pareja(".git", "config") {
+    if nombres.iter().any(|n| es_credencial(n)) || pareja(".git", "config") || pareja(".docker", "config.json") {
         return Err(CREDENCIAL);
     }
     Ok(())
@@ -195,6 +199,21 @@ pub struct Alcanza<'a> {
     pub finales: Vec<&'a str>,
 }
 
+/// La dirección de un remoto puede llevar el token dentro.
+fn guarda_token(config: &Path) -> bool {
+    let Ok(texto) = fs::read(config) else { return true };
+    let texto = String::from_utf8_lossy(&texto).to_lowercase();
+    let mut partes = texto.split("://");
+    let mut esquema = partes.next().unwrap_or_default();
+    texto.contains("extraheader")
+        || partes.any(|resto| {
+            let usuario = resto.split(['/', '\n']).next().and_then(|r| r.rsplit_once('@')).map(|(u, _)| u);
+            let secreto = usuario.is_some_and(|u| !esquema.ends_with("ssh") || u.contains(':'));
+            esquema = resto;
+            secreto
+        })
+}
+
 /// Falla si leer todo lo que hay bajo `desde` alcanza una credencial.
 pub fn sin_credenciales(desde: &Path, que: &Alcanza, presupuesto: &mut usize) -> R {
     if !desde.is_dir() {
@@ -212,7 +231,22 @@ pub fn sin_credenciales(desde: &Path, que: &Alcanza, presupuesto: &mut usize) ->
         if que.sigue_enlaces && tipo.is_symlink() {
             return Err(FUERA);
         }
-        // Lo de terceros trae llaves de ejemplo, no las de la persona.
-        Ok(!["node_modules", "target", ".git", ".venv"].contains(&&*nombre))
+        let completa = desde.join(ruta);
+        let en_git = completa.components().any(|c| c.as_os_str() == ".git");
+        if incluida && en_git && nombre == "config" && tipo.is_file() && guarda_token(&completa) {
+            return Err(CREDENCIAL);
+        }
+        // Lo de terceros trae llaves de ejemplo, no las de la persona: ahí solo se mira la entrada.
+        if tipo.is_dir() && ["node_modules", "target", ".venv"].contains(&&*nombre) {
+            for entrada in fs::read_dir(&completa).map_err(|_| RUTA_DUDOSA)?.flatten() {
+                let dentro = entrada.file_name().to_string_lossy().into_owned();
+                let busca = que.finales.is_empty() || que.finales.iter().any(|f| dentro.ends_with(f));
+                if busca && dentro.starts_with(".env") && es_credencial(&dentro) {
+                    return Err(CREDENCIAL);
+                }
+            }
+            return Ok(false);
+        }
+        Ok(!(en_git && nombre == "objects"))
     })
 }
