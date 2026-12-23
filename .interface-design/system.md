@@ -81,13 +81,25 @@ Contraste calculado en ambos modos: texto de 4.5 o más; hilos sobre la superfic
 | Medidor de cuota | nombre de la ventana, barra, porcentaje usado y reinicio; sin dato dice «No disponible», nunca 0 % |
 | Anillo de contexto | cuánto de la conversación cabe todavía; es distinto de la cuota |
 | Motivo | por qué se eligió una IA y qué regla se aplicó |
+| Desglose | qué ocupa la conversación, en tonos de tinta y con etiqueta; lo estimado se dice |
+| Línea de tiempo | un renglón por IA, nudos donde cambia y huecos de espera en grana |
+| Mapa de actividad | días por horas en un solo tono de tinta |
 | Vistas | cambio entre partes de una pestaña, a la derecha de la cabecera |
 
-Estados de un hilo: trabajando, te necesita, listo sin ver, en pausa, terminado y atascado. Los de cada pieza están en la lámina «18 Piezas».
+Estados de un hilo: trabajando, te necesita, listo sin ver, en pausa, terminado y atascado. Los de cada pieza están en la lámina «26 Piezas».
+
+## Cifras y gráficas
+
+- El título de cada gráfica dice la respuesta, no el nombre del dato.
+- Barras para comparar; líneas solo para el tiempo. Una escala por gráfica, sin donas ni ejes dobles.
+- Coma de miles y punto decimal: `114,000`, `56.5 M`, `49.93 USD`.
+- Vacío no es cero: «No disponible». Lo calculado dice «estimado».
+- El equivalente por API siempre aclara que no es lo que se pagó.
+- Contexto, cuota y consumo son cosas distintas y nunca comparten medidor.
 
 ## Movimiento
 
-Solo se mueve lo que explica algo. Los valores son decisiones de Malacate. Los cuadros están en la lámina «19 Movimiento».
+Solo se mueve lo que explica algo. Los valores son decisiones de Malacate. Los cuadros están en la lámina «27 Movimiento».
 
 | Qué | Tiempo |
 |---|---|
