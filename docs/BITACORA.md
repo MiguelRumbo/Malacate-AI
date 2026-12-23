@@ -85,3 +85,26 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Confirmar las etapas asignadas a los requisitos nuevos y la división del navegador (etapas 3 y 6).
 
 **Siguiente paso sugerido:** con el diseño del producto aprobado, escribir el plan de la etapa 0.
+
+## 2026-12-23: Contexto compartido, entorno y consumo
+
+**Contexto:** MiguelRumbo aprobó el diseño visual y pidió sumar un panel de contexto del proyecto, el entorno, el desglose de la conversación y telemetría local de tokens, caché, costo por API y tiempos, global y por IA. Dio como referencia tres capturas de la app de Claude.
+
+**Hecho:**
+- docs: ADR 0009, módulo `consumo`, ampliación de `contexto`, requisitos RF-54 a RF-59 y RF-62 a RF-65, y [telemetría](investigacion/telemetria.md) con precios del día.
+- Diseño: `diseno/malacate.fig` pasa de 23 a 32 láminas. Las cifras son inventadas y salen de un ejemplo cuyas sumas cuadran.
+
+**Decisiones:**
+- [MiguelRumbo] El contexto del proyecto se comparte entre todas las IAs.
+- [MiguelRumbo] Medir consumo y tiempo, sumados y por IA, y compararlos con el precio por API.
+- [Claude→MiguelRumbo] Memoria pasa de Equipo a la pestaña Contexto; Consumo va en la barra lateral.
+- [Claude→MiguelRumbo] Medir desde la etapa 1, con una forma común para las tres IAs → [ADR 0009](adr/0009-consumo-local.md) (propuesto)
+
+**Aprendizaje:** «entrada» no significa lo mismo en cada CLI. Codex incluye la caché; Claude y Antigravity no. Sumarlas sin traducir da totales falsos.
+
+**Pendientes:**
+- [ ] Comprobar las mediciones con turnos reales en la etapa 0; gasta cuota y se pide permiso antes.
+- [ ] Definir de dónde se actualizan los precios.
+- [ ] Aprobar el diseño del producto y los ADR 0007 a 0009.
+
+**Siguiente paso sugerido:** con el diseño del producto aprobado, escribir el plan de la etapa 0.
