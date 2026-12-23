@@ -17,8 +17,9 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 |---|---|---|---|
 | `registrar` | carpeta, nombre | `Proyecto` | `CarpetaEnUso`, `CarpetaInvalida` |
 | `listar` | nada | lista de `Proyecto` | ninguno propio |
-| `reglas` | id de proyecto | `Reglas`: IAs permitidas y su orden, relevo automático, tope de hilos | `NoExiste` |
+| `reglas` | id de proyecto | `Reglas`: IAs permitidas y su orden, modo inicial (Auto), reglas de reparto, relevo automático, tope de hilos | `NoExiste` |
 | `cambiar_reglas` | id, `Reglas` | `Reglas` | `NoExiste`, `ReglaInvalida` |
+| `agregar_repositorio` | id, carpeta | `Proyecto` | `NoExiste`, `CarpetaEnUso`, `CarpetaInvalida` |
 | `archivar` | id | nada | `NoExiste`, `HilosActivos` |
 
 ### Eventos que emite
@@ -46,16 +47,19 @@ No se apaga: es parte del corazón de la app.
 1. La persona elige una carpeta.
 2. Se resuelve su ruta real, sin enlaces simbólicos.
 3. Si ya es de otro proyecto, se rechaza.
-4. Se guarda con solo una IA permitida; las demás las agrega la persona.
+4. Se guarda con solo una IA permitida; las demás las agrega la persona. El modo inicial es Auto.
 
 ## Decisiones de diseño
 
+- Un proyecto puede tener varios repositorios; cada carpeta pertenece a un solo proyecto.
+- Sin freno se enciende por proyecto, con aviso ([ADR 0006](../adr/0006-permisos-automaticos.md)).
+- Las [reglas de reparto](reparto.md) del proyecto se guardan aquí; las de fábrica se pueden editar, ordenar o apagar.
 - La ruta real es única en la base de datos, no solo en la pantalla: dos proyectos sobre la misma carpeta permitirían saltarse la lista de IAs.
 - Archivar nunca borra archivos del proyecto.
 
 ## Cómo probarlo
 
-RF-10 y RF-11. Incluye el caso de llegar a la misma carpeta por un enlace simbólico.
+RF-10, RF-11 y RF-44. Incluye el caso de llegar a la misma carpeta por un enlace simbólico.
 
 ## Pendientes y riesgos
 

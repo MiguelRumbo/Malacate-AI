@@ -3,7 +3,7 @@
 - Estado: propuesto
 - Fecha: 2026-12-23
 - Decisores: [Claude→MiguelRumbo], falta confirmar
-- Afecta a: motores, relevo, permisos
+- Afecta a: motores, cuotas, permisos
 
 ## Contexto y problema
 

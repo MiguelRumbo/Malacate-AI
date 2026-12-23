@@ -10,7 +10,8 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md) y [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md)
+- [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md)
 - [Planes](planes/) — planes de implementación por tema
 
 ## Módulos
@@ -21,7 +22,10 @@
 | proyectos | planeado, etapa 1 | 0.1.0 borrador | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/hilos.md](modulos/hilos.md) |
 | motores | planeado, etapa 0 | 0.1.0 borrador | [modulos/motores.md](modulos/motores.md) |
-| relevo | planeado, etapa 1 | 0.1.0 borrador | [modulos/relevo.md](modulos/relevo.md) |
+| cuotas | planeado, etapa 1 | 0.1.0 borrador | [modulos/cuotas.md](modulos/cuotas.md) |
+| reparto | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/reparto.md](modulos/reparto.md) |
+| delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |
+| aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | planeado, etapa 1 | 0.1.0 borrador | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | planeado, etapa 1 | 0.1.0 borrador | [modulos/permisos.md](modulos/permisos.md) |
 | git | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/git.md](modulos/git.md) |

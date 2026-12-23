@@ -25,7 +25,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Relevo | El contexto llega a una IA no permitida | Una sola función elige y relee las reglas en cada relevo | RF-11 |
 | Registrar proyecto | La misma carpeta registrada dos veces evita las reglas | Ruta real única en la base de datos | RF-10 |
 | Paquete de contexto | Un archivo o una IA mete instrucciones falsas | Todo lo externo va delimitado como dato | RF-17 |
-| Acciones de la IA | Borra, publica o sale de la carpeta | Permiso cerrado por defecto; publicar y borrar siempre preguntan | RF-20 |
+| Acciones de la IA | Borra, publica o sale de la carpeta | En Auto, la lista de frenos siempre pregunta; ante un error no se ejecuta | RF-20 |
+| Ayudantes | Un ayudante hace más de lo que podía quien lo pidió, o pide más ayudantes | Sin más permisos que el padre, sin delegar, tres a la vez, nunca dos en la misma copia | RF-37 |
+| Servidor MCP local | Otro programa u otro equipo pide ayudantes | Solo atiende a este equipo; una llave por hilo que caduca con el turno | RF-37 |
+| Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
+| Hábitos guardados | Se conserva más de lo que la persona espera | Solo conteos, en este equipo, visibles y borrables | RF-53 |
+| Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app | RF-46 |
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Desactivar ganchos y monitores al leer | RF-23 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |
 | Abrir un repo ajeno | Sus ganchos o MCP corren sin aviso | Pedir confianza la primera vez | RF-20 |
@@ -39,7 +44,8 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 
 - La base local no va cifrada. Quien entre a la sesión del equipo puede leerla.
 - La detección de secretos nunca es completa.
-- Alguna CLI podría actuar sin consultar a la app, según su propia configuración. Se comprueba en la etapa 0.
+- Alguna CLI podría no dejar interceptar una acción delicada, o actuar sin consultar a la app según su propia configuración. Se comprueba en la etapa 0; mientras no se resuelva, no se ofrece Auto con ese motor ([ADR 0006](adr/0006-permisos-automaticos.md)).
+- Una IA podría saltarse los límites de los ayudantes ejecutando otra CLI desde la terminal.
 
 ## Cumplimiento
 

@@ -1,6 +1,6 @@
 # Diseño de Malacate AI
 
-- Estado: **propuesto**, espera la aprobación de MiguelRumbo
+- Estado: producto **propuesto**, espera la aprobación de MiguelRumbo; estilo visual **aprobado** por MiguelRumbo
 - Fecha: 2026-12-23
 - Alcance: visión completa en grandes rasgos; etapas 0 a 2 con detalle
 
@@ -23,6 +23,8 @@ Consecuencia: la pantalla habla de trabajo, no de herramientas. Los términos de
 3. Que ningún worktree se quede atascado sin que se note ni se pueda rescatar.
 4. Que Git, GitHub, memoria, permisos y conectores se vean igual con cualquier IA.
 5. Que cada parte de la app tenga un solo lugar en el código y se pueda cambiar sin tocar las demás.
+6. Que la IA principal pueda pedir ayudantes de otras IAs, con reglas que se ven y se cambian.
+7. Que las IAs trabajen solas y la app solo detenga lo delicado.
 
 ## Lo que no es
 
@@ -62,13 +64,13 @@ Cada etapa termina con algo que se puede usar. No se empieza la siguiente sin ha
 
 | Etapa | Entrega | Se da por buena cuando… |
 |---|---|---|
-| **0. Prueba real** | Comprobar cada CLI de verdad | Claude → Codex → Claude continúan una tarea en un proyecto personal |
-| **1. Continuidad** | Chat principal, permisos, cuotas, relevo y rescate de worktrees | Un hilo sobrevive a un límite real y a cerrar la app a la mitad |
-| **2. Hilos** | El chat reparte trabajo en paralelo | Tres hilos trabajan a la vez y entregan su resumen sin pisarse |
-| 3. Git y GitHub | Cambios, ramas, worktrees y pull requests a la vista | Se revisa y publica un cambio sin salir de la app |
+| **0. Prueba real** | Comprobar cada CLI de verdad, incluidos el freno en modo automático, la delegación real y el error de cuota | Claude → Codex → Claude continúan una tarea en un proyecto personal y las [comprobaciones pendientes](../investigacion/capacidades-cli.md#7-pendiente-para-la-etapa-0) tienen respuesta |
+| **1. Continuidad** | Chat principal, permisos, modelo y modo, cuotas, relevo y rescate de worktrees | Un hilo sobrevive a un límite real y a cerrar la app a la mitad |
+| **2. Hilos** | El chat reparte trabajo en paralelo y la IA principal pide ayudantes | Tres hilos trabajan a la vez y entregan su resumen sin pisarse |
+| 3. Git y GitHub | Cambios, mapa de ramas y worktrees, pull requests y vista previa con señalado | Se revisa y publica un cambio sin salir de la app |
 | 4. Capacidades | Memoria editable, MCP, skills, plugins y agentes en un lugar | Un conector se configura una vez y lo usan las IAs elegidas |
 | 5. Pipelines | Pasos repetibles con revisión humana | Un flujo completo corre dos veces con el mismo resultado |
-| 6. Alcance | Navegador controlado, nube por IA y, al final, escritorio | Se define al llegar |
+| 6. Alcance | Navegador controlado por una IA, nube por IA y, al final, escritorio | Se define al llegar |
 
 **Primer corte: etapas 0 a 2.** Las demás se tienen en cuenta en los contratos, pero no se construyen antes.
 
@@ -80,10 +82,18 @@ El diseño vive en [`diseno/malacate.fig`](../../diseno/) y sus reglas en [`.int
 |---|---|---|
 | Proyecto | ¿Qué está pasando y qué me necesita? | 1–2 |
 | Hilo | ¿Qué hizo cada IA y por qué cambió? | 1 |
+| Modelo, esfuerzo y modo | ¿Con qué va a trabajar y cuánto puede hacer solo? | 1 |
+| Trabajo: mapa y cambios | ¿Qué está en marcha, qué cambió y qué falta por unir? | 3 |
 | Motores | ¿Con qué IAs cuento y cuánta cuota queda? | 1 |
-| Cambios | ¿Qué cambió y está listo para publicarse? | 3 |
-| Integraciones | ¿Qué puede usar cada IA? | 4 |
+| GitHub | ¿Está listo para unir o qué falta? | 3 |
+| Navegador | ¿Cómo se ve y qué quiero cambiar? | 3; control por una IA en 6 |
+| Trabajo: nube | ¿Qué trabaja fuera de mi equipo y qué puedo traer? | 6 |
+| Equipo: reparto, agentes e integraciones | ¿Quién hace qué, por qué y qué puede usar? | 2 y 4 |
+| Equipo: memoria | ¿Qué saben todas las IAs y de dónde salió? | 1 |
+| Equipo: aprendizaje | ¿Qué notó la app de mi forma de trabajar y qué cambió? | 2 |
 | Pipelines | ¿Qué trabajo se repite y en qué paso va? | 5 |
+| Ajustes | ¿Cómo quiero que se comporte? | 1 |
+| Estados | ¿Qué pasa cuando algo se detiene o no hay nada? | 1–2 |
 
 ## Límites conocidos
 
@@ -97,6 +107,5 @@ El diseño vive en [`diseno/malacate.fig`](../../diseno/) y sus reglas en [`.int
 | # | Decisión | Quién | Bloquea |
 |---|---|---|---|
 | 1 | Aprobar este diseño y la opción A | MiguelRumbo | El plan de la etapa 0 |
-| 2 | Aprobar la dirección visual | MiguelRumbo | Los componentes de pantalla |
 | 3 | Si la app se usará con código del trabajo | MiguelRumbo | Ese uso; mientras, solo proyectos personales |
 | 4 | Licencia y si el repo será público | MiguelRumbo | La distribución |

@@ -20,16 +20,22 @@
 | RF-12 | Conversar en el chat principal | hilos | La respuesta se ve conforme llega y queda guardada |
 | RF-13 | Conservar todo mensaje enviado | hilos | Si la IA está ocupada o sin cuota, queda en cola y nunca se pierde |
 | RF-14 | Detener una respuesta | hilos | Se conserva lo hecho y no quedan procesos vivos |
-| RF-15 | Pasar el hilo a otra IA al llegar al límite | relevo | La siguiente continúa sin que la persona escriba nada |
-| RF-16 | Pasar el hilo a otra IA a petición | relevo | Funciona igual que el automático |
+| RF-15 | Pasar el hilo a otra IA al llegar al límite | reparto | La siguiente continúa sin que la persona escriba nada |
+| RF-16 | Pasar el hilo a otra IA a petición | reparto | Funciona igual que el automático |
 | RF-17 | Mostrar qué recibió la IA que entra | contexto | Desde el nudo se abre el paquete exacto que se envió |
-| RF-18 | Esperar si ninguna IA permitida tiene cuota | relevo | Se ve la hora del reinicio y el hilo sigue solo |
-| RF-19 | Mostrar cuota por cuenta y por ventana de tiempo | relevo | Distingue dato informado, estimado y desconocido |
-| RF-20 | Pedir permiso antes de una acción delicada | permisos | La acción no ocurre hasta que se aprueba |
-| RF-21 | Guardar reglas de permiso por proyecto | permisos | Aplican igual a cualquier IA; se ven y se quitan |
+| RF-18 | Esperar si ninguna IA permitida tiene cuota | reparto | Se ve la hora del reinicio y el hilo sigue solo |
+| RF-19 | Mostrar cuota por cuenta, ventana y grupo de modelos | cuotas | Distingue dato informado, estimado y no disponible, y dice su antigüedad |
+| RF-20 | Trabajar en Auto por defecto y detenerse siempre en las acciones delicadas de la [lista](modulos/permisos.md#lo-que-en-auto-siempre-se-detiene) | permisos | En Auto, cada acción de la lista no ocurre hasta que se aprueba y no ofrece «recordar»; el resto sigue sin preguntar |
+| RF-21 | Guardar reglas de permiso por proyecto: más frenos o comandos permitidos | permisos | Aplican igual a cualquier IA; se ven y se quitan; ninguna permite algo de la lista |
 | RF-22 | Guardar decisiones que toda IA debe conocer | contexto | Aparecen en cada paquete y se pueden editar |
 | RF-23 | Encontrar y retomar worktrees a medias | git | Los lista con su estado y abre un hilo sobre el elegido |
 | RF-24 | Recuperarse de un cierre inesperado | hilos | Al abrir, todo turno interrumpido queda marcado y se puede continuar |
+| RF-25 | Elegir modelo, esfuerzo y modo | motores | Las opciones son las que informa cada CLI y el siguiente turno usa las elegidas |
+| RF-26 | Ver cuánto contexto lleva usado un hilo | motores | Un medidor aparte de la cuota; sin dato dice «no disponible» |
+| RF-27 | Ver las ventanas de 5 horas y semanal de cada IA | cuotas | Se ven, con su reinicio, las que el motor informe; no se inventan las que no |
+| RF-28 | Seguir solo al volver la cuota, con opción de cancelar | hilos | Se ve la hora; el hilo continúa solo y, si se cancela, no continúa |
+| RF-29 | Cambiar los ajustes desde una pantalla | nucleo | Un cambio sigue ahí al cerrar y abrir la app |
+| RF-47 | Animaciones que respetan «reducir movimiento» | app/src/ui | Con esa opción del sistema activa, nada se mueve solo |
 
 ## Etapa 2: hilos
 
@@ -42,6 +48,13 @@
 | RF-34 | Entregar un resumen al terminar | hilos | Aparece en el chat principal con enlace a sus cambios |
 | RF-35 | Reunir lo que necesita a la persona | permisos | Una sola lista junta permisos y preguntas de todos los hilos |
 | RF-36 | Cerrar un hilo sin perder trabajo | git | No se borra un worktree con cambios sin guardar |
+| RF-37 | Que la IA principal pida ayudantes de otras IAs y se vea por qué se eligió cada una | delegacion | Cada ayudante muestra IA, modelo y motivo; no puede delegar ni tener más permisos que quien lo pidió |
+| RF-38 | Editar, ordenar y apagar las reglas de reparto | reparto | Cambiar una regla cambia la siguiente elección, y se ve cuál se aplicó |
+| RF-39 | Detener un ayudante o cambiar su IA | hilos | Al detenerlo no quedan procesos; al cambiarlo queda un nudo |
+| RF-43 | Archivar, borrar con copia de seguridad y restaurar un worktree | git | Lo borrado se restaura con los mismos archivos |
+| RF-48 | Aprender del uso y ajustar solo el reparto donde las IAs empatan | aprendizaje | Con Antigravity encendida y cuota libre, pasa a documentar; se avisa el motivo; apagada en el proyecto, nunca recibe nada |
+| RF-49 | Preguntar una vez antes de un ajuste que pueda bajar la calidad | aprendizaje | Sin respuesta no cambia nada; aceptado, sigue solo |
+| RF-53 | Ver, deshacer, pausar y borrar lo aprendido | aprendizaje | Al deshacer vuelve la conducta anterior; al borrar no queda ningún conteo del proyecto |
 
 ## Etapas 3 a 6: en grandes rasgos
 
@@ -51,6 +64,10 @@ Se detallan antes de empezar cada etapa.
 |---|---|---|---|
 | RF-40 | Ver cambios, ramas, commits y worktrees | git | 3 |
 | RF-41 | Ver, crear y actualizar pull requests, revisiones e issues | github | 3 |
+| RF-42 | Mapa visual de worktrees y ramas. Se cumple cuando cada worktree aparece con su rama, hilo y estado | git | 3 |
+| RF-44 | Varios repositorios en un proyecto. Se cumple cuando dos repositorios se ven y se trabajan dentro del mismo | proyectos | 3 |
+| RF-45 | GitHub con veredicto. Se cumple cuando cada pull request dice «listo para unir» o qué falta | github | 3 |
+| RF-46 | Vista previa con notas sobre elementos. Se cumple cuando la IA recibe el elemento señalado y su nota | navegador | 3 |
 | RF-50 | Administrar MCP, skills y plugins de todas las IAs en una vista | capacidades | 4 |
 | RF-51 | Definir agentes reutilizables que funcionen con varias IAs | capacidades | 4 |
 | RF-52 | Buscar, corregir y borrar la memoria compartida | contexto | 4 |
@@ -66,7 +83,7 @@ Se detallan antes de empezar cada etapa.
 |---|---|---|
 | RNF-01 | **Local primero:** conversación, memoria y configuración viven en la computadora | Prueba sin red: todo se puede consultar |
 | RNF-02 | **Sin credenciales:** la app no lee, guarda ni transmite claves de las IAs | Revisión de seguridad por etapa |
-| RNF-03 | **Permiso cerrado por defecto:** ante la duda o un error, no se ejecuta | Pruebas negativas en `permisos` |
+| RNF-03 | **Fallo cerrado en lo delicado:** una acción de la lista de frenos, o una comprobación con error, no se ejecuta sin aprobación | Pruebas negativas en `permisos` |
 | RNF-04 | **Nada se pierde:** se guarda antes de actuar | Pruebas que cierran el proceso a mitad del turno |
 | RNF-05 | **Módulos aislados:** ninguno depende de las tripas de otro | Revisión automática de dependencias |
 | RNF-06 | **Módulos apagables:** los opcionales se apagan sin romper la app | La app arranca con cada uno apagado |

@@ -13,14 +13,18 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Qué carpeta o qué IAs usa un proyecto | [`proyectos`](modulos/proyectos.md) |
 | El chat, los hilos, la cola de mensajes o los resúmenes | [`hilos`](modulos/hilos.md) |
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
-| Cuándo y a qué IA se pasa el trabajo; las cuotas | [`relevo`](modulos/relevo.md) |
+| Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
+| Cuánta cuota queda y cuándo vuelve | [`cuotas`](modulos/cuotas.md) |
+| Cómo una IA pide ayudantes | [`delegacion`](modulos/delegacion.md) |
+| Qué aprende la app de tu uso y qué ajusta sola | [`aprendizaje`](modulos/aprendizaje.md) |
 | Qué sabe una IA al empezar; la memoria compartida | [`contexto`](modulos/contexto.md) |
 | Qué puede hacer una IA sin preguntar | [`permisos`](modulos/permisos.md) |
 | Ramas, worktrees, cambios y rescates | [`git`](modulos/git.md) |
 | Pull requests e issues | `github` (etapa 3) |
 | MCP, skills, plugins y agentes | `capacidades` (etapa 4) |
 | Flujos repetibles y comparaciones | `pipelines` (etapa 5) |
-| Navegador, nube o escritorio | `navegador`, `nube`, `escritorio` (etapa 6) |
+| Vista previa y señalar elementos; más adelante, que una IA la controle | `navegador` (etapas 3 y 6) |
+| Nube o escritorio | `nube`, `escritorio` (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
 
@@ -62,7 +66,10 @@ malacate-ai/
 │       ├── hilos/
 │       ├── motores/
 │       │   └── src/adaptadores/   claude, codex, antigravity, simulado
-│       ├── relevo/
+│       ├── cuotas/
+│       ├── reparto/
+│       ├── delegacion/
+│       ├── aprendizaje/
 │       ├── contexto/
 │       ├── permisos/
 │       └── git/
@@ -76,7 +83,7 @@ malacate-ai/
 └── docs/
 ```
 
-El mismo nombre se usa en Rust, en la pantalla, en los documentos y en los commits. Quien busque «relevo» encuentra todo con esa palabra.
+El mismo nombre se usa en Rust, en la pantalla, en los documentos y en los commits. Quien busque «reparto» encuentra todo con esa palabra.
 
 ## Reglas de dependencia
 
@@ -92,12 +99,19 @@ La regla 1 se vigilará con una prueba que lee los `Cargo.toml`; la 4, con una r
 ```mermaid
 flowchart LR
   hilos --> proyectos
-  hilos --> relevo
+  hilos --> reparto
+  hilos --> cuotas
   hilos --> contexto
   hilos --> permisos
   hilos --> git
   hilos --> motores
-  relevo --> motores
+  reparto --> cuotas
+  reparto --> motores
+  cuotas --> motores
+  delegacion --> hilos
+  aprendizaje --> hilos
+  aprendizaje --> cuotas
+  aprendizaje --> proyectos
   github -.-> git
   pipelines -.-> hilos
   capacidades -.-> motores
@@ -115,19 +129,23 @@ Las líneas punteadas son etapas posteriores.
 | `permisos` | decidir si una acción procede | nada | no | 1 |
 | `contexto` | paquete de contexto y memoria | nada | no | 1 |
 | `git` | worktrees, cambios y rescate | nada | no | 1 |
-| `relevo` | elección de IA y cuotas | `motores` | no; el relevo automático sí | 1 |
-| `hilos` | conversación, turnos e hilos | los anteriores | no | 1–2 |
+| `cuotas` | cuánto queda | `motores` | no | 1 |
+| `reparto` | quién trabaja y por qué | `cuotas`, `motores` | no; el relevo automático sí | 1–2 |
+| `hilos` | conversación, turnos, hilos y ayudantes | los anteriores | no | 1–2 |
+| `delegacion` | `delegar`, `estado` y `resultado` para las IAs | `hilos` | sí | 2 |
+| `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `cuotas`, `proyectos` | sí | 2 |
 | `github` | pull requests e issues | `git` | sí | 3 |
 | `capacidades` | MCP, skills, plugins y agentes | `motores` | sí | 4 |
 | `pipelines` | flujos y comparaciones | `hilos` | sí | 5 |
-| `navegador`, `nube`, `escritorio` | por definir | por definir | sí | 6 |
+| `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
+| `nube`, `escritorio` | por definir | por definir | sí | 6 |
 
 ## Contratos
 
 Un contrato es un archivo en `crates/contratos` con tipos de entrada y salida, un `trait` por servicio, eventos y versión. Los tipos de la pantalla se generan desde ahí para que ambos lados no se desajusten.
 
 - **Llamada:** cuando se necesita la respuesta ahora. `hilos` pregunta a `permisos` si puede seguir.
-- **Evento:** cuando algo ya pasó y quien avisa no necesita saber quién escucha. `relevo.ocurrido` actualiza la pantalla.
+- **Evento:** cuando algo ya pasó y quien avisa no necesita saber quién escucha. `hilo.nudo` actualiza la pantalla.
 - **Cambiar un contrato** exige un ADR corto, subir su versión, actualizar a quienes lo usan y el documento del módulo, todo en el mismo cambio.
 
 ## Recorrido de un mensaje
@@ -136,14 +154,17 @@ Un contrato es un archivo en `crates/contratos` con tipos de entrada y salida, u
 sequenceDiagram
   actor P as Persona
   participant H as hilos
-  participant R as relevo
+  participant R as reparto
+  participant Q as cuotas
   participant C as contexto
   participant M as motores
   participant E as permisos
   P->>H: mensaje
   H->>H: guarda y pone en cola
-  H->>R: ¿qué IA sigue?
-  R-->>H: Claude
+  H->>R: ¿quién sigue?
+  R->>Q: ¿cuánto queda?
+  Q-->>R: cuotas
+  R-->>H: Claude, modelo, esfuerzo y motivo
   H->>C: arma el paquete
   H->>M: inicia el turno
   M-->>H: texto y acciones
@@ -151,10 +172,13 @@ sequenceDiagram
   H->>E: ¿procede?
   E-->>H: sí, no o preguntar
   M-->>H: límite alcanzado
+  H->>Q: anota el límite
   H->>R: ¿quién sigue?
-  R-->>H: Codex
+  R-->>H: Codex y motivo
   Note over H: queda un nudo y el turno continúa
 ```
+
+Si la IA pide un ayudante, lo hace por `delegacion`, que pide a `hilos` abrir un hilo hijo; `hilos` pregunta a `reparto` quién lo hace.
 
 ## Patrones de diseño
 
@@ -172,6 +196,8 @@ Solo entran los que resuelven un problema que ya existe en el diseño.
 | Registro de módulos y objeto nulo | `nucleo` | Un módulo apagado no rompe a los demás |
 | Fachada | entrada de cada módulo | Un solo punto por módulo |
 | Repositorio | módulos con tablas | El SQL queda en un solo archivo por módulo |
+| Función sin efectos | `reparto` | Cada elección se prueba con una tabla de casos, sin gastar cuota |
+| Puente MCP local | `delegacion` | Las tres IAs piden ayudantes de la misma forma |
 
 **Se descartan por ahora:** microservicios, un servidor aparte, reconstruir todo el estado solo con eventos, contenedores de inyección, plugins binarios propios y *singletons*. Agregan mantenimiento sin resolver un problema actual.
 
@@ -181,7 +207,15 @@ Solo entran los que resuelven un problema que ya existe en el diseño.
 stateDiagram-v2
   [*] --> listo
   listo --> trabajando: mensaje
-  trabajando --> listo: fin de turno
+  trabajando --> listo: fin de turno, a la vista
+  trabajando --> listo_sin_ver: fin de turno, sin abrir
+  listo_sin_ver --> listo: la persona lo abre
+  trabajando --> pausado: pausar
+  espera_cuota --> pausado: pausar
+  pausado --> trabajando: continuar
+  espera_cuota --> interrumpido: cancelar
+  listo --> archivado: archivar
+  terminado --> archivado: archivar
   trabajando --> espera_permiso: acción delicada
   espera_permiso --> trabajando: respuesta
   trabajando --> trabajando: relevo
@@ -200,3 +234,6 @@ stateDiagram-v2
 - [0003: un crate por módulo y contratos aparte](adr/0003-crates-y-contratos.md)
 - [0004: registro de eventos en SQLite](adr/0004-registro-de-eventos.md)
 - [0005: usar las CLIs oficiales como motores](adr/0005-clis-oficiales.md)
+- [0006: permisos automáticos con freno propio](adr/0006-permisos-automaticos.md)
+- [0007: reparto por reglas y agentes de varias IAs](adr/0007-reparto-y-delegacion.md)
+- [0008: aprendizaje continuo con conteos y límites](adr/0008-aprendizaje-continuo.md)

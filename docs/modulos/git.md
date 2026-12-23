@@ -20,7 +20,10 @@ Da a cada hilo su copia del código, muestra qué cambió y rescata el trabajo a
 | `adoptar` | carpeta de worktree | `Worktree` | `NoPertenece` |
 | `cambios` | worktree | `Cambios`: archivos y diferencias contra el commit base | `NoExiste` |
 | `guardar_punto` | worktree | `Punto` | `SinCambios` |
-| `quitar_worktree` | worktree | nada | `TieneCambios`, `EnUso` |
+| `archivar_worktree` | worktree | nada | `EnUso` |
+| `quitar_worktree` | worktree | `Copia` de seguridad | `TieneCambios`, `EnUso` |
+| `restaurar` | `Copia` | `Worktree` | `NoExiste` |
+| `mapa` | proyecto | ramas y worktrees de cada repositorio | `NoEsRepositorio` |
 
 ### Eventos que emite
 
@@ -56,10 +59,13 @@ No se apaga. En una carpeta sin Git, la app ofrece solo el chat principal y lo e
 - Se usa el programa `git` y no una biblioteca, para respetar la configuración de la persona y todas sus funciones.
 - Al leer un repo ajeno se desactivan los ganchos y programas que su configuración podría ejecutar.
 - Nunca borra un worktree con cambios. Solo ofrece guardarlos o abrirlos.
+- Tres acciones distintas: **pausar** detiene el trabajo y deja todo en su sitio; **archivar** lo quita de la vista y se puede recuperar; **borrar** quita la copia.
+- Antes de borrar se hace una copia de seguridad que se puede restaurar.
+- Un proyecto puede tener varios repositorios; cada uno tiene sus worktrees.
 
 ## Cómo probarlo
 
-RF-23, RF-31 y RF-36 con repositorios temporales reales. Incluye un repo con `core.fsmonitor` malicioso y un worktree borrado a mano.
+RF-23, RF-31, RF-36, RF-42 y RF-43 con repositorios temporales reales. Incluye un repo con `core.fsmonitor` malicioso y un worktree borrado a mano.
 
 ## Pendientes y riesgos
 

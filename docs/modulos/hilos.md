@@ -7,7 +7,7 @@
 
 ## Propósito
 
-Es el corazón: guarda la conversación y dirige cada turno. El chat principal es un hilo sin padre; los demás cuelgan de él.
+Es el corazón: guarda la conversación y dirige cada turno. El chat principal es un hilo sin padre; los demás cuelgan de él. Un **ayudante** es un hilo hijo que pidió una IA.
 
 ## Contrato
 
@@ -15,13 +15,18 @@ Es el corazón: guarda la conversación y dirige cada turno. El chat principal e
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `abrir` | proyecto, padre opcional, objetivo, IA preferida | `Hilo` | `TopeAlcanzado`, `IaNoPermitida` |
+| `abrir` | proyecto, padre opcional, objetivo, tipo de tarea, IA preferida | `Hilo` | `TopeAlcanzado`, `IaNoPermitida` |
+| `pausar` | hilo | nada | `NoExiste` |
+| `archivar` | hilo | nada | `TurnoEnCurso` |
+| `marcar_visto` | hilo | nada | `NoExiste` |
+| `cancelar_reanudacion` | hilo | nada | `NadaQueCancelar` |
 | `enviar` | hilo, mensaje | `Turno` en cola | `HiloTerminado` |
 | `detener` | hilo | nada | `SinTurno` |
 | `continuar` | hilo | `Turno` | `NadaQueContinuar` |
 | `cambiar_motor` | hilo, IA | `Nudo` | `IaNoPermitida` |
 | `historia` | hilo, desde qué evento | página de `Evento` | `NoExiste` |
 | `terminar` | hilo | `Resumen` | `TurnoEnCurso` |
+| `identificar` | llave temporal del turno | hilo | `LlaveVencida` |
 
 ### Eventos que emite
 
@@ -39,7 +44,7 @@ Es el corazón: guarda la conversación y dirige cada turno. El chat principal e
 ## Dependencias
 
 - Del núcleo: base de datos, eventos, reloj, errores.
-- De otros contratos: `proyectos`, `motores`, `relevo`, `contexto`, `permisos`, `git`.
+- De otros contratos: `proyectos`, `motores`, `reparto`, `cuotas` (para anotar un límite), `contexto`, `permisos`, `git`.
 
 ## Cómo apagarlo
 
@@ -48,22 +53,23 @@ No se apaga: es parte del corazón de la app.
 ## Flujo principal
 
 1. Guarda el mensaje y lo pone en cola antes de hacer cualquier otra cosa.
-2. Pide a `relevo` qué IA sigue.
+2. Pide a `reparto` quién sigue: motor, modelo, esfuerzo y motivo.
 3. Pide a `contexto` el paquete e inicia el turno en `motores`.
 4. Guarda cada evento conforme llega; consulta a `permisos` cuando la IA pide una acción.
-5. Si hay límite, registra un nudo y vuelve al paso 2.
-6. Al terminar, toma el siguiente mensaje en cola.
+5. Si hay límite, lo anota en `cuotas`, registra un nudo y vuelve al paso 2.
+6. Si no hay cuota, espera y **sigue solo** al volver; la persona puede cancelarlo.
+7. Al terminar, toma el siguiente mensaje en cola. Si la persona no lo ha abierto, queda «listo sin ver».
 
 ## Decisiones de diseño
 
 - Registro de eventos: solo se agrega, no se edita. Permite que cualquier IA reconstruya lo ocurrido. Ver ADR 0004.
-- Máquina de estados para hilo y turno: seis estados con reglas de paso, ver [arquitectura](../arquitectura.md#estados-de-un-hilo).
+- Máquina de estados para hilo y turno, con reglas de paso, ver [arquitectura](../arquitectura.md#estados-de-un-hilo).
 - Las reglas del proyecto se vuelven a leer en cada relevo, no se copian al inicio del turno.
 - El historial se lee por páginas; nunca completo en cada turno.
 
 ## Cómo probarlo
 
-RF-12 a RF-14, RF-24, RF-30, RF-32 y RF-34 con el motor simulado. Incluye cerrar el proceso a mitad de un turno.
+RF-12 a RF-14, RF-24, RF-28, RF-30, RF-32, RF-34 y RF-39 con el motor simulado. Incluye cerrar el proceso a mitad de un turno.
 
 ## Pendientes y riesgos
 
