@@ -1,0 +1,218 @@
+//! Resuelve rutas contra el disco y dice si se pueden tocar.
+
+use crate::DUDOSO;
+use std::fs::{self, FileType};
+use std::io::ErrorKind;
+use std::path::{Component, Path, PathBuf};
+
+pub const FUERA: &str = "Toca archivos fuera de la carpeta del hilo";
+pub const CREDENCIAL: &str = "Puede leer o cambiar contraseñas o llaves guardadas";
+pub const PROTEGIDA: &str = "Cambia permisos o automatismos del proyecto";
+pub const RUTA_DUDOSA: &str = "No se pudo comprobar qué archivos toca";
+pub const DEMASIADO: &str = "Toca demasiados archivos para comprobarlos";
+
+pub type R<T = ()> = Result<T, &'static str>;
+
+/// La copia de trabajo del hilo.
+pub struct Carpeta {
+    dada: PathBuf,
+    pub real: PathBuf,
+}
+
+pub struct Ruta {
+    pub real: PathBuf,
+    /// Pasó por un enlace simbólico dentro de la carpeta.
+    pub por_enlace: bool,
+}
+
+impl Carpeta {
+    pub fn abrir(dada: &Path) -> R<Self> {
+        const GENERAL: &str = "La carpeta del hilo no es la de un proyecto";
+        let real = dada.canonicalize().map_err(|_| GENERAL)?;
+        let casa = std::env::home_dir().ok_or(GENERAL)?;
+        let casa = casa.canonicalize().unwrap_or(casa);
+        if !dada.is_absolute() || !real.is_dir() || casa.starts_with(&real) {
+            return Err(GENERAL);
+        }
+        Ok(Carpeta { dada: dada.into(), real })
+    }
+
+    pub fn leer(&self, base: &Path, ruta: &Path) -> R<Ruta> {
+        self.resolver(base, ruta, false)
+    }
+
+    pub fn escribir(&self, base: &Path, ruta: &Path) -> R<Ruta> {
+        self.resolver(base, ruta, true)
+    }
+
+    fn resolver(&self, base: &Path, ruta: &Path, escribe: bool) -> R<Ruta> {
+        let texto = ruta.to_str().ok_or(RUTA_DUDOSA)?;
+        if texto.is_empty()
+            || texto.len() > 4096
+            || texto.starts_with(['~', '$'])
+            || texto.starts_with("file:")
+            || texto.contains(char::is_control)
+        {
+            return Err(RUTA_DUDOSA);
+        }
+        let raiz = Path::new("/");
+        let (mut real, resto) = if let Ok(r) = ruta.strip_prefix(&self.dada).or_else(|_| ruta.strip_prefix(&self.real)) {
+            (self.real.clone(), r)
+        } else if let Ok(r) = ruta.strip_prefix(raiz) {
+            (raiz.to_path_buf(), r)
+        } else {
+            (base.to_path_buf(), ruta)
+        };
+        let mut por_enlace = false;
+        for parte in resto.components() {
+            match parte {
+                Component::CurDir => {}
+                Component::ParentDir => {
+                    real.pop();
+                }
+                Component::Normal(nombre) => {
+                    real.push(nombre);
+                    match fs::symlink_metadata(&real) {
+                        Ok(m) if m.is_symlink() => {
+                            por_enlace = true;
+                            real = real.canonicalize().map_err(|_| RUTA_DUDOSA)?;
+                        }
+                        Ok(_) => {}
+                        Err(e) if e.kind() == ErrorKind::NotFound => {}
+                        Err(_) => return Err(RUTA_DUDOSA),
+                    }
+                }
+                _ => return Err(RUTA_DUDOSA),
+            }
+        }
+        let relativa = real.strip_prefix(&self.real).map_err(|_| FUERA)?;
+        // La ruta escrita también cuenta: `.env` puede ser un enlace a un archivo con otro nombre.
+        for nombres in [nombres(resto), nombres(relativa)] {
+            permitida(&nombres, escribe)?;
+        }
+        Ok(Ruta { real, por_enlace })
+    }
+
+    /// Los nombres que daría un comodín. Puede dar de más, nunca de menos.
+    pub fn expandir(&self, base: &Path, patron: &str, presupuesto: &mut usize) -> R<Vec<String>> {
+        let mut hallados = vec![String::new()];
+        let partes: Vec<&str> = patron.split('/').collect();
+        for (i, parte) in partes.iter().enumerate() {
+            let ultima = i + 1 == partes.len();
+            let fin = if ultima { "" } else { "/" };
+            let (Some(a), Some(b)) = (parte.find(['*', '?', '[']), parte.rfind(['*', '?', '[', ']'])) else {
+                for h in &mut hallados {
+                    h.push_str(parte);
+                    h.push_str(fin);
+                }
+                continue;
+            };
+            if parte.contains("**") {
+                return Err(RUTA_DUDOSA);
+            }
+            let (prefijo, sufijo) = (&parte[..a], &parte[b + 1..]);
+            let mut nuevos = vec![];
+            for h in &hallados {
+                let donde = self.leer(base, Path::new(if h.is_empty() { "." } else { h }))?;
+                let Ok(entradas) = fs::read_dir(&donde.real) else { continue };
+                for entrada in entradas {
+                    *presupuesto = presupuesto.checked_sub(1).ok_or(DEMASIADO)?;
+                    let entrada = entrada.map_err(|_| RUTA_DUDOSA)?;
+                    let nombre = entrada.file_name().into_string().map_err(|_| RUTA_DUDOSA)?;
+                    let sirve = ultima || entrada.file_type().is_ok_and(|t| !t.is_file());
+                    let oculto = nombre.starts_with('.') && !prefijo.starts_with('.') && !parte.starts_with('[');
+                    if sirve && !oculto && nombre.starts_with(prefijo) && nombre.ends_with(sufijo) {
+                        nuevos.push(format!("{h}{nombre}{fin}"));
+                    }
+                }
+            }
+            hallados = nuevos;
+        }
+        Ok(hallados)
+    }
+}
+
+fn nombres(ruta: &Path) -> Vec<String> {
+    // En macOS y Windows `.GIT` y `.git` son la misma carpeta.
+    ruta.components().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect()
+}
+
+pub fn es_credencial(nombre: &str) -> bool {
+    let n = nombre.to_lowercase();
+    if n == ".env.example" {
+        return false;
+    }
+    [".env", "id_rsa", "id_ed25519", "id_ecdsa", "credentials"].iter().any(|p| n.starts_with(p))
+        || [".pem", ".key", ".p12", ".pfx"].iter().any(|s| n.ends_with(s))
+        || [".npmrc", ".netrc", ".pypirc", ".git-credentials", ".ssh", ".aws"].contains(&n.as_str())
+}
+
+fn permitida(nombres: &[String], escribe: bool) -> R {
+    let pareja = |a: &str, b: &str| nombres.windows(2).any(|p| p[0] == a && p[1] == b);
+    if escribe {
+        const PROPIOS: [&str; 12] = [
+            ".git", ".claude", ".codex", ".agents", ".gemini", ".mcp.json", ".husky", ".githooks", ".gitmodules", ".envrc",
+            ".pre-commit-config.yaml", ".gitlab-ci.yml",
+        ];
+        // Una carpeta con `HEAD` y `config` es un repositorio, y su configuración ejecuta programas.
+        if nombres.iter().any(|n| PROPIOS.contains(&n.as_str()))
+            || pareja(".github", "workflows")
+            || nombres.last().is_some_and(|n| n == "head")
+        {
+            return Err(PROTEGIDA);
+        }
+    }
+    // `.git/config` puede guardar un token en la dirección del remoto.
+    if nombres.iter().any(|n| es_credencial(n)) || pareja(".git", "config") {
+        return Err(CREDENCIAL);
+    }
+    Ok(())
+}
+
+/// Visita todo lo que hay bajo `desde`, sin seguir enlaces. `ver` dice si entra en cada carpeta.
+pub fn recorrer(desde: &Path, presupuesto: &mut usize, ver: &mut dyn FnMut(&Path, FileType) -> R<bool>) -> R {
+    let mut pendientes = vec![desde.to_path_buf()];
+    while let Some(carpeta) = pendientes.pop() {
+        for entrada in fs::read_dir(&carpeta).map_err(|_| RUTA_DUDOSA)? {
+            *presupuesto = presupuesto.checked_sub(1).ok_or(DEMASIADO)?;
+            let entrada = entrada.map_err(|_| RUTA_DUDOSA)?;
+            let tipo = entrada.file_type().map_err(|_| RUTA_DUDOSA)?;
+            let ruta = entrada.path();
+            if ver(ruta.strip_prefix(desde).map_err(|_| DUDOSO)?, tipo)? && tipo.is_dir() {
+                pendientes.push(ruta);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Qué archivos de una carpeta alcanza una lectura.
+#[derive(Default)]
+pub struct Alcanza<'a> {
+    pub ocultos: bool,
+    pub sigue_enlaces: bool,
+    /// Terminaciones a las que se limita. Vacío: todas.
+    pub finales: Vec<&'a str>,
+}
+
+/// Falla si leer todo lo que hay bajo `desde` alcanza una credencial.
+pub fn sin_credenciales(desde: &Path, que: &Alcanza, presupuesto: &mut usize) -> R {
+    if !desde.is_dir() {
+        return Ok(());
+    }
+    recorrer(desde, presupuesto, &mut |ruta, tipo| {
+        let nombre = ruta.file_name().unwrap_or_default().to_string_lossy();
+        if nombre.starts_with('.') && !que.ocultos {
+            return Ok(false);
+        }
+        let incluida = tipo.is_dir() || que.finales.is_empty() || que.finales.iter().any(|f| nombre.ends_with(f));
+        if incluida && es_credencial(&nombre) {
+            return Err(CREDENCIAL);
+        }
+        if que.sigue_enlaces && tipo.is_symlink() {
+            return Err(FUERA);
+        }
+        // Lo de terceros trae llaves de ejemplo, no las de la persona.
+        Ok(!["node_modules", "target", ".git", ".venv"].contains(&&*nombre))
+    })
+}

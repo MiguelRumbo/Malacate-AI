@@ -1,8 +1,137 @@
 //! Decide si una acción procede, se niega o se pregunta.
 
-use contratos::permisos::{Accion, Modo, Veredicto};
-use std::path::Path;
+mod ordenes;
+mod rutas;
+mod separador;
 
-pub fn evaluar(_modo: Modo, _accion: &Accion, _carpeta: &Path) -> Veredicto {
-    Veredicto::Preguntar { motivo: "sin construir".into() }
+use contratos::permisos::{Accion, Modo, Veredicto};
+use ordenes::Revision;
+use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, es_credencial, sin_credenciales};
+use std::path::{Path, PathBuf};
+
+const DUDOSO: &str = "No se pudo comprobar qué hace este comando";
+const POR_MODO: &str = "En este modo se pregunta antes de actuar";
+const COMANDO_MAXIMO: usize = 16 * 1024;
+const RUTAS_MAXIMAS: usize = 1000;
+
+/// `carpeta` es la copia de trabajo del hilo.
+pub fn evaluar(modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto {
+    if modo == Modo::SinFreno {
+        return Veredicto::Permitir;
+    }
+    if modo == Modo::Plan && matches!(accion, Accion::Escribir { .. }) {
+        return Veredicto::Negar { motivo: "En modo Plan no se cambian archivos".into() };
+    }
+    match revisar(accion, carpeta) {
+        Ok(alcance) if modo == Modo::Auto || alcance == Alcance::Lee || (alcance == Alcance::Consulta && modo == Modo::Plan) => {
+            Veredicto::Permitir
+        }
+        Ok(_) => Veredicto::Preguntar { motivo: POR_MODO.into() },
+        Err(motivo) => Veredicto::Preguntar { motivo },
+    }
+}
+
+/// Hasta dónde llega una acción que se reconoce como segura.
+#[derive(PartialEq)]
+enum Alcance {
+    Lee,
+    /// Un comando que solo lee.
+    Consulta,
+    Cambia,
+}
+
+fn revisar(accion: &Accion, carpeta: &Path) -> Result<Alcance, String> {
+    let carpeta = Carpeta::abrir(carpeta)?;
+    match accion {
+        Accion::Leer { rutas } => {
+            let mut presupuesto = 50_000;
+            for ruta in revisables(rutas)? {
+                let real = carpeta.leer(&carpeta.real, ruta)?.real;
+                sin_credenciales(&real, &Alcanza { ocultos: true, ..Default::default() }, &mut presupuesto)?;
+            }
+            Ok(Alcance::Lee)
+        }
+        Accion::Escribir { rutas } => {
+            for ruta in revisables(rutas)? {
+                // Escribir «en una carpeta» sería un permiso sobre todo lo que hay dentro.
+                if carpeta.escribir(&carpeta.real, ruta)?.real.is_dir() {
+                    return Err(RUTA_DUDOSA.into());
+                }
+            }
+            Ok(Alcance::Cambia)
+        }
+        Accion::Ejecutar { comando, carpeta: donde } => {
+            if comando.len() > COMANDO_MAXIMO {
+                return Err("El comando es demasiado largo para comprobarlo".into());
+            }
+            let base = match donde {
+                Some(d) => carpeta.leer(&carpeta.real, d)?,
+                None => carpeta.leer(&carpeta.real, Path::new("."))?,
+            };
+            if base.por_enlace || !base.real.is_dir() {
+                return Err(RUTA_DUDOSA.into());
+            }
+            let mut revision = Revision::nueva(&carpeta, base.real);
+            revision.guion(comando, 0);
+            if revision.motivos.is_empty() {
+                return Ok(if revision.cambia { Alcance::Cambia } else { Alcance::Consulta });
+            }
+            for motivo in frenos(comando) {
+                revision.anotar(motivo);
+            }
+            if revision.motivos.len() > 1 {
+                revision.motivos.retain(|m| *m != DUDOSO);
+            }
+            Err(revision.motivos.join("; "))
+        }
+        Accion::Herramienta { nombre } if ["malacate/delegar", "malacate/estado", "malacate/resultado"].contains(&nombre.as_str()) => {
+            Ok(Alcance::Cambia)
+        }
+        Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
+        Accion::Red { .. } => Err("Se conecta a internet".into()),
+        Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),
+    }
+}
+
+fn revisables(rutas: &[PathBuf]) -> R<&[PathBuf]> {
+    let comodin = |r: &PathBuf| r.to_string_lossy().contains(['*', '?']);
+    if rutas.is_empty() || rutas.len() > RUTAS_MAXIMAS || rutas.iter().any(comodin) {
+        return Err(RUTA_DUDOSA);
+    }
+    Ok(rutas)
+}
+
+/// Explica en llano lo que ya se decidió preguntar. No decide nada.
+fn frenos(comando: &str) -> Vec<&'static str> {
+    let limpio = comando.replace(['\'', '"', '\\'], "");
+    let partes: Vec<&str> = limpio.split(|c: char| !(c.is_alphanumeric() || "._-/@".contains(c))).collect();
+    let palabras: Vec<&str> = partes.iter().filter_map(|p| p.rsplit('/').next()).collect();
+    let hay = |lista: &[&str]| palabras.iter().any(|p| lista.contains(p));
+    let git = hay(&["git"]);
+    let casos = [
+        (hay(&["push", "publish", "gh", "deploy", "release", "send-email"]), "Publica cambios fuera de tu equipo"),
+        (
+            hay(&["rm", "rmdir", "unlink", "shred", "truncate", "dd", "-delete"])
+                || git && hay(&["reset", "clean", "restore", "checkout", "drop", "clear", "-D"]),
+            "Puede borrar trabajo que no se recupera",
+        ),
+        (
+            git && hay(&["--amend", "rebase", "filter-branch", "filter-repo", "--force", "--force-with-lease", "reflog"]),
+            "Reescribe la historia de Git",
+        ),
+        (hay(&["curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "telnet"]), "Se conecta a internet o a otro equipo"),
+        (
+            hay(&["sudo", "doas", "su", "pkexec", "apt", "apt-get", "dnf", "pacman", "snap", "brew", "systemctl", "mount", "chown"])
+                || hay(&["cargo"]) && hay(&["install"])
+                || hay(&["npm", "pnpm", "yarn"]) && hay(&["-g", "--global", "global"]),
+            "Cambia el sistema o pide permisos de administrador",
+        ),
+        (
+            hay(&["aws", "gcloud", "az", "terraform", "pulumi", "kubectl", "stripe", "vercel", "heroku"]),
+            "Puede gastar dinero o cambiar servicios en la nube",
+        ),
+        (hay(&["claude", "claude-code", "codex", "agy", "gemini"]), "Abre otra IA por su cuenta y puede gastar cuota"),
+        (partes.iter().any(|p| p.split('/').any(es_credencial)), CREDENCIAL),
+    ];
+    casos.into_iter().filter_map(|(si, motivo)| si.then_some(motivo)).collect()
 }
