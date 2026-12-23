@@ -1,0 +1,17 @@
+# Secretos y archivos locales (dev-stack). Añade lo propio del stack técnico.
+.env*
+!.env.example
+*.local
+*.pem
+*.key
+
+# Compilación
+target/
+node_modules/
+dist/
+
+# Datos y ajustes locales
+*.sqlite
+*.sqlite-*
+.claude/settings.local.json
+.claude/worktrees/
