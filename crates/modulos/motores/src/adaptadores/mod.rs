@@ -8,7 +8,6 @@ pub mod simulado;
 use serde_json::Value;
 
 /// Señales de cuota agotada. Solo se busca en mensajes de error de la CLI.
-#[allow(dead_code)]
 pub(crate) fn es_limite(error: &str) -> bool {
     let error = error.to_lowercase();
     ["usage limit", "rate limit", "session limit", "weekly limit", "quota", "resource_exhausted", "usage_limit"]
@@ -17,7 +16,6 @@ pub(crate) fn es_limite(error: &str) -> bool {
 }
 
 /// Texto corto y en una línea de un valor cualquiera.
-#[allow(dead_code)]
 pub(crate) fn texto_de(valor: &Value) -> String {
     match valor {
         Value::Null => String::new(),
@@ -32,7 +30,6 @@ pub(crate) fn texto_de(valor: &Value) -> String {
 }
 
 /// `2030-01-01T10:00:00Z` o con desfase, a segundos Unix.
-#[allow(dead_code)]
 pub(crate) fn segundos_unix(fecha: &str) -> Option<i64> {
     let n = |desde: usize, hasta: usize| fecha.get(desde..hasta)?.parse::<i64>().ok();
     let (anio, mes, dia) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);

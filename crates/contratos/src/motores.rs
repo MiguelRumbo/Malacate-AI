@@ -110,6 +110,8 @@ pub enum ErrorMotor {
     NoInstalado(String),
     SinSesion,
     SesionCerrada,
+    /// La IA retiró la petición o ya se contestó.
+    PermisoVencido,
     /// La CLI no informa este dato o no respondió.
     NoDisponible(String),
     Falla(String),
@@ -121,6 +123,7 @@ impl fmt::Display for ErrorMotor {
             Self::NoInstalado(programa) => write!(f, "No encontré «{programa}». ¿Está instalado?"),
             Self::SinSesion => write!(f, "Falta iniciar sesión en esta IA"),
             Self::SesionCerrada => write!(f, "El turno ya terminó"),
+            Self::PermisoVencido => write!(f, "Ese permiso ya no está pendiente"),
             Self::NoDisponible(que) => write!(f, "No disponible: {que}"),
             Self::Falla(detalle) => write!(f, "{detalle}"),
         }

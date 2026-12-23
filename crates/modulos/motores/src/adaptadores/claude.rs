@@ -1,4 +1,43 @@
+//! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
+
+use super::{segundos_unix, texto_de};
+use crate::proceso::{self, Arranque};
+use crate::sesion::{Paso, SesionCli};
 use contratos::motores::*;
+use contratos::permisos::{Accion, Modo};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::time::Duration;
+
+const PROGRAMA: &str = "claude";
+const LIMITE: Duration = Duration::from_secs(30);
+
+/// Las que Claude Code pone a sus propios hijos. Las de inicio de sesión no se tocan.
+const QUITAR: &[&str] = &[
+    "CLAUDECODE",
+    "CLAUDE_CODE_ENTRYPOINT",
+    "CLAUDE_CODE_CHILD_SESSION",
+    "CLAUDE_CODE_SESSION_ID",
+    "CLAUDE_CODE_HOST_SESSION_ID",
+    "CLAUDE_CODE_EXECPATH",
+    "CLAUDE_CODE_SIMPLE",
+    "CLAUDE_CODE_SAFE_MODE",
+    "CLAUDE_CODE_MESSAGING_SOCKET",
+    "CLAUDE_CODE_MESSAGING_TOKEN",
+    "CLAUDE_CODE_SDK_HAS_HOST_AUTH_REFRESH",
+    "CLAUDE_AGENT_SDK_VERSION",
+    "CLAUDE_AGENT_SDK_MCP_NO_PREFIX",
+    "CLAUDE_PID",
+    "CLAUDE_EFFORT",
+    "MCP_CONNECTION_NONBLOCKING",
+];
+
+/// Una regla `ask` gana a cualquier `allow` de la persona o del proyecto.
+const CONSULTAR: &[&str] = &[
+    "Bash", "PowerShell", "Monitor", "Edit", "Write", "NotebookEdit", "Read", "Glob", "Grep", "WebFetch", "WebSearch",
+    "Artifact", "RemoteTrigger", "SendMessage", "CronCreate", "mcp__*",
+];
 
 pub struct MotorClaude;
 
@@ -6,16 +45,767 @@ impl Motor for MotorClaude {
     fn ia(&self) -> Ia {
         Ia::Claude
     }
+
     fn version(&self) -> Result<String, ErrorMotor> {
-        Err(ErrorMotor::NoDisponible("sin construir".into()))
+        let carpeta = std::env::temp_dir();
+        let arranque = arranque(vec!["--version".into()], &carpeta);
+        Ok(proceso::ejecutar(&arranque, LIMITE)?.trim().to_string())
     }
+
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor> {
-        Err(ErrorMotor::NoDisponible("sin construir".into()))
+        leer_modelos(&preguntar("initialize")?)
     }
+
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
-        Err(ErrorMotor::NoDisponible("sin construir".into()))
+        leer_cuota(&preguntar("get_usage")?)
     }
-    fn iniciar(&self, _pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
-        Err(ErrorMotor::NoDisponible("sin construir".into()))
+
+    fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        let carpeta = pedido.carpeta.clone();
+        Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
+    }
+}
+
+fn arranque(argumentos: Vec<String>, carpeta: &std::path::Path) -> Arranque<'_> {
+    Arranque { programa: PROGRAMA, argumentos, carpeta, quitar_entorno: QUITAR }
+}
+
+fn base() -> Vec<String> {
+    ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"].map(String::from).to_vec()
+}
+
+fn control(id: &str, subtipo: &str) -> Value {
+    json!({"type":"control_request","request_id":id,"request":{"subtype":subtipo}})
+}
+
+fn respuesta(id: &str, datos: Value) -> Value {
+    json!({"type":"control_response","response":{"subtype":"success","request_id":id,"response":datos}})
+}
+
+/// Una petición de control sin conversación. `--safe-mode` evita cargar hooks y servidores ajenos.
+fn preguntar(subtipo: &str) -> Result<Value, ErrorMotor> {
+    let mut argumentos = base();
+    argumentos.extend(["--no-session-persistence", "--safe-mode", "--strict-mcp-config"].map(String::from));
+    let mut preguntas = vec![control("inicio", "initialize")];
+    let buscada = if subtipo == "initialize" {
+        "inicio"
+    } else {
+        preguntas.push(control("dato", subtipo));
+        "dato"
+    };
+    let carpeta = std::env::temp_dir();
+    proceso::consultar(&arranque(argumentos, &carpeta), &preguntas, LIMITE, |m| {
+        let r = &m["response"];
+        (m["type"] == "control_response" && r["request_id"] == buscada).then(|| {
+            if r["subtype"] == "success" {
+                Ok(r["response"].clone())
+            } else {
+                Err(ErrorMotor::NoDisponible(texto_de(&r["error"])))
+            }
+        })
+    })
+}
+
+fn leer_modelos(respuesta: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
+    let lista = respuesta["models"].as_array().ok_or_else(|| ErrorMotor::NoDisponible("sin lista de modelos".into()))?;
+    Ok(lista
+        .iter()
+        .filter_map(|m| {
+            let id = m["value"].as_str()?.to_string();
+            let nombre = m["displayName"].as_str().unwrap_or(&id).to_string();
+            let niveles = m["supportedEffortLevels"].as_array().into_iter().flatten();
+            let esfuerzos = niveles.filter_map(|n| n.as_str().map(String::from)).collect();
+            Some(Modelo { id, nombre, esfuerzos })
+        })
+        .collect())
+}
+
+fn leer_cuota(respuesta: &Value) -> Result<Vec<Ventana>, ErrorMotor> {
+    let cuotas = &respuesta["rate_limits"];
+    let ventana = |grupo: Option<&str>, minutos, usado: &Value, reinicio: &Value| {
+        Some(Ventana {
+            grupo: grupo.map(String::from),
+            minutos,
+            usado: usado.as_f64()?,
+            reinicio: reinicio.as_str().and_then(segundos_unix),
+        })
+    };
+    let mut ventanas: Vec<Ventana> = cuotas["limits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|l| {
+            let clase = l["kind"].as_str()?;
+            let minutos = if clase == "session" { Some(300) } else { clase.starts_with("weekly").then_some(10_080) };
+            let modelo = &l["scope"]["model"];
+            let grupo = modelo["display_name"].as_str().or_else(|| modelo["id"].as_str());
+            ventana(grupo, minutos, &l["percent"], &l["resets_at"])
+        })
+        .collect();
+    if ventanas.is_empty() {
+        ventanas = [
+            ("five_hour", None, 300),
+            ("seven_day", None, 10_080),
+            ("seven_day_opus", Some("opus"), 10_080),
+            ("seven_day_sonnet", Some("sonnet"), 10_080),
+        ]
+        .into_iter()
+        .filter_map(|(clave, grupo, minutos)| {
+            ventana(grupo, Some(minutos), &cuotas[clave]["utilization"], &cuotas[clave]["resets_at"])
+        })
+        .collect();
+    }
+    if ventanas.is_empty() {
+        return Err(ErrorMotor::NoDisponible("la CLI no informa la cuota de esta cuenta".into()));
+    }
+    Ok(ventanas)
+}
+
+struct Traductor {
+    pedido: Pedido,
+    sesion: Option<String>,
+    modelo: Option<String>,
+    /// Entrada de cada permiso pendiente: al permitir hay que devolverla igual.
+    pendientes: HashMap<String, Value>,
+    /// La CLI avisó que rechazó una petición; su reinicio, si lo dijo.
+    rechazo: Option<Option<i64>>,
+    /// Última respuesta del hilo principal: modelo y tokens que ocupan la conversación.
+    contexto: Option<(String, u64)>,
+    interrumpido: bool,
+}
+
+impl Traductor {
+    fn nuevo(pedido: Pedido) -> Self {
+        Self {
+            pedido,
+            sesion: None,
+            modelo: None,
+            pendientes: HashMap::new(),
+            rechazo: None,
+            contexto: None,
+            interrumpido: false,
+        }
+    }
+
+    fn peticion(&mut self, mensaje: &Value, paso: &mut Paso) {
+        let id = mensaje["request_id"].as_str().unwrap_or_default();
+        let pide = &mensaje["request"];
+        if pide["subtype"] != "can_use_tool" {
+            paso.enviar.push(json!({"type":"control_response","response":
+                {"subtype":"error","request_id":id,"error":"Malacate no atiende esta petición"}}));
+            return;
+        }
+        let herramienta = pide["tool_name"].as_str().unwrap_or_default();
+        let motivo = match herramienta {
+            "AskUserQuestion" => Some("Haz la pregunta en tu respuesta."),
+            "ExitPlanMode" if self.pedido.modo == Modo::Plan => Some("Sigue en modo plan: entrega el plan en tu respuesta."),
+            _ => None,
+        };
+        if let Some(motivo) = motivo {
+            paso.enviar.push(respuesta(id, json!({"behavior":"deny","message":motivo})));
+            return;
+        }
+        let accion = self.accion(herramienta, &pide["input"]);
+        self.pendientes.insert(id.to_string(), pide["input"].clone());
+        paso.eventos.push(EventoMotor::Permiso(SolicitudPermiso { id: id.to_string(), accion }));
+    }
+
+    fn accion(&self, herramienta: &str, entrada: &Value) -> Accion {
+        let dato = |clave: &str| entrada[clave].as_str();
+        let desconocida = || Accion::Desconocida { que: herramienta.to_string() };
+        // Sin ruta propia, buscan en la carpeta; un patrón absoluto o con `..` debe verse.
+        let ruta = || dato("path").map_or_else(|| self.pedido.carpeta.clone(), PathBuf::from);
+        match herramienta {
+            "Bash" => dato("command")
+                .map_or_else(desconocida, |c| Accion::Ejecutar { comando: c.to_string(), carpeta: None }),
+            "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => dato("file_path")
+                .or_else(|| dato("notebook_path"))
+                .map_or_else(desconocida, |r| Accion::Escribir { rutas: vec![r.into()] }),
+            "Read" => dato("file_path").map_or_else(desconocida, |r| Accion::Leer { rutas: vec![r.into()] }),
+            "Glob" => Accion::Leer { rutas: vec![ruta().join(dato("pattern").unwrap_or_default())] },
+            "Grep" | "LS" => Accion::Leer { rutas: vec![ruta()] },
+            "WebFetch" => dato("url").map_or_else(desconocida, |u| Accion::Red { destino: u.to_string() }),
+            "WebSearch" => Accion::Red { destino: dato("query").unwrap_or("búsqueda web").to_string() },
+            _ => match herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__")) {
+                Some((servidor, nombre)) => Accion::Herramienta { nombre: format!("{servidor}/{nombre}") },
+                None => desconocida(),
+            },
+        }
+    }
+
+    fn respuesta_de_la_ia(&mut self, mensaje: &Value, eventos: &mut Vec<EventoMotor>) {
+        // Un error de la API llega con forma de respuesta. No la escribió la IA.
+        if let Some(error) = mensaje["error"].as_str() {
+            if error == "rate_limit" {
+                self.rechazo.get_or_insert(None);
+            }
+            return;
+        }
+        let principal = mensaje["parent_tool_use_id"].is_null();
+        let cuerpo = &mensaje["message"];
+        if principal && let Some(modelo) = cuerpo["model"].as_str() {
+            let usados: Vec<u64> = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]
+                .iter()
+                .filter_map(|c| cuerpo["usage"][c].as_u64())
+                .collect();
+            if !usados.is_empty() {
+                self.contexto = Some((modelo.to_string(), usados.iter().sum()));
+            }
+        }
+        for bloque in cuerpo["content"].as_array().into_iter().flatten() {
+            match bloque["type"].as_str() {
+                Some("text") if principal => {
+                    if let Some(texto) = bloque["text"].as_str().filter(|t| !t.trim().is_empty()) {
+                        eventos.push(EventoMotor::Texto(texto.to_string()));
+                    }
+                }
+                Some("tool_use") => eventos.push(EventoMotor::AccionInicia {
+                    id: texto_de(&bloque["id"]),
+                    que: describir(bloque["name"].as_str().unwrap_or("acción"), &bloque["input"]),
+                }),
+                _ => {}
+            }
+        }
+    }
+
+    fn final_del_turno(&mut self, mensaje: &Value, eventos: &mut Vec<EventoMotor>) {
+        if let Some((modelo, usados)) = &self.contexto {
+            let ventana = mensaje["modelUsage"][modelo]["contextWindow"].as_u64();
+            eventos.push(EventoMotor::Contexto { usados: *usados, ventana });
+        }
+        eventos.extend(self.consumos(mensaje).into_iter().map(EventoMotor::Consumo));
+        self.pendientes.clear();
+        if mensaje["is_error"] != true {
+            eventos.push(EventoMotor::Fin);
+            return;
+        }
+        let mut detalle = texto_de(&mensaje["result"]);
+        if detalle.is_empty() {
+            detalle = texto_de(&mensaje["errors"]);
+        }
+        if detalle.is_empty() {
+            detalle = texto_de(&mensaje["subtype"]);
+        }
+        eventos.push(if self.interrumpido {
+            EventoMotor::Error("Interrumpido".into())
+        } else if let Some(reinicio) = self.rechazo {
+            EventoMotor::Limite { reinicio, detalle }
+        } else {
+            EventoMotor::Error(detalle)
+        });
+    }
+
+    /// `modelUsage` cuenta subagentes pero, al reanudar, arrastra los turnos anteriores;
+    /// entonces solo queda `usage`, que es del turno y no cuenta subagentes.
+    fn consumos(&self, mensaje: &Value) -> Vec<Consumo> {
+        let por_modelo = mensaje["modelUsage"].as_object().filter(|m| !m.is_empty());
+        let lista: Vec<Consumo> = match por_modelo {
+            Some(modelos) if self.pedido.sesion_previa.is_none() => modelos
+                .iter()
+                .map(|(modelo, u)| Consumo {
+                    modelo: Some(modelo.clone()),
+                    entrada_nueva: u["inputTokens"].as_u64(),
+                    cache_leida: u["cacheReadInputTokens"].as_u64(),
+                    cache_escrita: u["cacheCreationInputTokens"].as_u64(),
+                    salida: u["outputTokens"].as_u64(),
+                    razonamiento: u["thinkingTokens"].as_u64(),
+                })
+                .collect(),
+            _ => {
+                let u = &mensaje["usage"];
+                vec![Consumo {
+                    modelo: self.modelo.clone(),
+                    entrada_nueva: u["input_tokens"].as_u64(),
+                    cache_leida: u["cache_read_input_tokens"].as_u64(),
+                    cache_escrita: u["cache_creation_input_tokens"].as_u64(),
+                    salida: u["output_tokens"].as_u64(),
+                    razonamiento: u["output_tokens_details"]["thinking_tokens"].as_u64(),
+                }]
+            }
+        };
+        // Un turno que no llegó al modelo informa ceros: no hay dato que guardar.
+        lista
+            .into_iter()
+            .filter(|c| [c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida].iter().any(|n| n.is_some_and(|n| n > 0)))
+            .collect()
+    }
+}
+
+fn describir(herramienta: &str, entrada: &Value) -> String {
+    let dato = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"]
+        .iter()
+        .find_map(|c| entrada[c].as_str());
+    match dato {
+        Some(dato) => format!("{herramienta}: {}", dato.lines().next().unwrap_or_default()),
+        None => herramienta.to_string(),
+    }
+}
+
+fn cuota_del_aviso(info: &Value) -> Option<Ventana> {
+    let (grupo, minutos) = match info["rateLimitType"].as_str()? {
+        "five_hour" => (None, 300),
+        "seven_day" => (None, 10_080),
+        "seven_day_opus" => (Some("opus"), 10_080),
+        "seven_day_sonnet" => (Some("sonnet"), 10_080),
+        _ => return None,
+    };
+    Some(Ventana {
+        grupo: grupo.map(String::from),
+        minutos: Some(minutos),
+        // Aquí viene de 0 a 1 y puede pasarse; en `get_usage`, de 0 a 100.
+        usado: (info["utilization"].as_f64()? * 100.0).min(100.0),
+        reinicio: info["resetsAt"].as_i64(),
+    })
+}
+
+impl crate::sesion::Traductor for Traductor {
+    fn argumentos(&self) -> Vec<String> {
+        let pedido = &self.pedido;
+        let modo = match pedido.modo {
+            Modo::Plan => "plan",
+            Modo::Preguntar | Modo::Auto => "manual",
+            Modo::SinFreno => "bypassPermissions",
+        };
+        // El turno acaba con el primer `result`: un subagente de fondo se quedaría a medias.
+        // Cada comando parte de la carpeta: el freno resuelve las rutas desde ahí.
+        let mut ajustes = json!({"env":{
+            "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS":"1",
+            "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR":"1",
+        }});
+        if pedido.modo != Modo::SinFreno {
+            ajustes["permissions"] = json!({"ask":CONSULTAR,"disableBypassPermissionsMode":"disable"});
+            // Un hook puede contestar la consulta, o correr comandos del repositorio sin pasar por Malacate.
+            ajustes["disableAllHooks"] = true.into();
+            ajustes["sandbox"] = json!({"autoAllowBashIfSandboxed":false});
+            ajustes["useAutoModeDuringPlan"] = false.into();
+        }
+        let mut argumentos = base();
+        // Solo los servidores de este turno: uno ajeno arranca programas sin consultar.
+        argumentos.extend(
+            ["--permission-mode", modo, "--permission-prompt-tool", "stdio", "--strict-mcp-config", "--settings"]
+                .map(String::from),
+        );
+        argumentos.push(ajustes.to_string());
+        for (bandera, valor) in
+            [("--model", &pedido.modelo), ("--effort", &pedido.esfuerzo), ("--resume", &pedido.sesion_previa)]
+        {
+            if let Some(valor) = valor {
+                argumentos.extend([bandera.to_string(), valor.clone()]);
+            }
+        }
+        if let Some(a) = &pedido.ayudantes {
+            let mut servidores = serde_json::Map::new();
+            servidores.insert(a.nombre.clone(), json!({"command":a.programa,"args":a.argumentos}));
+            argumentos.extend(["--mcp-config".to_string(), json!({"mcpServers":servidores}).to_string()]);
+        }
+        argumentos
+    }
+
+    fn abrir(&mut self) -> Vec<Value> {
+        vec![
+            control("inicio", "initialize"),
+            json!({"type":"user","session_id":"","parent_tool_use_id":null,
+                "message":{"role":"user","content":self.pedido.mensaje}}),
+        ]
+    }
+
+    fn leer(&mut self, mensaje: &Value) -> Paso {
+        let mut paso = Paso::default();
+        if let Some(sesion) = mensaje["session_id"].as_str().filter(|s| !s.is_empty())
+            && self.sesion.as_deref() != Some(sesion)
+        {
+            self.sesion = Some(sesion.to_string());
+            paso.eventos.push(EventoMotor::Sesion(sesion.to_string()));
+        }
+        match mensaje["type"].as_str() {
+            Some("system") if mensaje["subtype"] == "init" => {
+                self.modelo = mensaje["model"].as_str().map(String::from);
+            }
+            Some("assistant") => self.respuesta_de_la_ia(mensaje, &mut paso.eventos),
+            Some("user") => {
+                for bloque in mensaje["message"]["content"].as_array().into_iter().flatten() {
+                    if bloque["type"] == "tool_result" {
+                        paso.eventos.push(EventoMotor::AccionTermina {
+                            id: texto_de(&bloque["tool_use_id"]),
+                            bien: bloque["is_error"] != true,
+                            salida: texto_de(&bloque["content"]),
+                        });
+                    }
+                }
+            }
+            Some("rate_limit_event") => {
+                let info = &mensaje["rate_limit_info"];
+                if info["status"] == "rejected" {
+                    self.rechazo = Some(info["resetsAt"].as_i64());
+                }
+                paso.eventos.extend(cuota_del_aviso(info).map(|v| EventoMotor::Cuota(vec![v])));
+            }
+            Some("control_request") => self.peticion(mensaje, &mut paso),
+            Some("control_cancel_request") => {
+                self.pendientes.remove(mensaje["request_id"].as_str().unwrap_or_default());
+            }
+            Some("result") => self.final_del_turno(mensaje, &mut paso.eventos),
+            _ => {}
+        }
+        paso
+    }
+
+    fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value> {
+        let Some(entrada) = self.pendientes.remove(permiso) else { return Vec::new() };
+        let datos = match decision {
+            Decision::Permitir => json!({"behavior":"allow","updatedInput":entrada}),
+            Decision::Negar { motivo } => json!({"behavior":"deny","message":motivo}),
+        };
+        vec![respuesta(permiso, datos)]
+    }
+
+    fn interrumpir(&mut self) -> Vec<Value> {
+        self.interrumpido = true;
+        vec![control("alto", "interrupt")]
+    }
+
+    fn al_cerrar(&mut self) -> Vec<EventoMotor> {
+        self.rechazo
+            .map(|reinicio| EventoMotor::Limite { reinicio, detalle: "Claude cerró tras rechazar la petición".into() })
+            .into_iter()
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+    use crate::sesion::Traductor as _;
+    use contratos::permisos::{Accion, Modo};
+    use serde_json::{Value, json};
+    use std::path::PathBuf;
+
+    fn pedido(modo: Modo) -> Pedido {
+        Pedido {
+            carpeta: PathBuf::from("/proyecto"),
+            mensaje: "arregla la suma".into(),
+            modo,
+            modelo: None,
+            esfuerzo: None,
+            sesion_previa: None,
+            ayudantes: None,
+        }
+    }
+
+    fn traductor(modo: Modo) -> Traductor {
+        Traductor::nuevo(pedido(modo))
+    }
+
+    fn tras<'a>(argumentos: &'a [String], bandera: &str) -> Option<&'a str> {
+        let i = argumentos.iter().position(|a| a == bandera)?;
+        argumentos.get(i + 1).map(String::as_str)
+    }
+
+    fn ajustes(argumentos: &[String]) -> Value {
+        serde_json::from_str(tras(argumentos, "--settings").unwrap()).unwrap()
+    }
+
+    fn lee(t: &mut Traductor, mensajes: &[Value]) -> Vec<EventoMotor> {
+        mensajes.iter().flat_map(|m| t.leer(m).eventos).collect()
+    }
+
+    fn pide(id: &str, herramienta: &str, entrada: Value) -> Value {
+        json!({"type":"control_request","request_id":id,"request":
+            {"subtype":"can_use_tool","tool_name":herramienta,"input":entrada,"tool_use_id":"tu"}})
+    }
+
+    #[test]
+    fn arranca_en_los_cuatro_modos() {
+        for (modo, bandera) in [
+            (Modo::Plan, "plan"),
+            (Modo::Preguntar, "manual"),
+            (Modo::Auto, "manual"),
+            (Modo::SinFreno, "bypassPermissions"),
+        ] {
+            let mut t = traductor(modo);
+            let a = t.argumentos();
+            assert_eq!(a[0], "-p");
+            assert_eq!(tras(&a, "--input-format"), Some("stream-json"));
+            assert_eq!(tras(&a, "--output-format"), Some("stream-json"));
+            assert_eq!(tras(&a, "--permission-mode"), Some(bandera));
+            assert_eq!(tras(&a, "--permission-prompt-tool"), Some("stdio"));
+            assert!(a.iter().any(|x| x == "--verbose") && a.iter().any(|x| x == "--strict-mcp-config"));
+            for ausente in ["--model", "--effort", "--resume", "--mcp-config", "--setting-sources"] {
+                assert!(!a.iter().any(|x| x == ausente), "{ausente}");
+            }
+            let s = ajustes(&a);
+            assert_eq!(s["env"]["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"], "1");
+            if modo == Modo::SinFreno {
+                assert!(s.get("permissions").is_none() && s.get("disableAllHooks").is_none());
+            } else {
+                let ask = s["permissions"]["ask"].as_array().unwrap();
+                for regla in ["Bash", "Edit", "Write", "NotebookEdit", "Read", "WebFetch", "WebSearch", "mcp__*"] {
+                    assert!(ask.iter().any(|r| r == regla), "{regla}");
+                }
+                assert_eq!(s["disableAllHooks"], true);
+                assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], false);
+                assert_eq!(s["useAutoModeDuringPlan"], false);
+                assert_eq!(s["permissions"]["disableBypassPermissionsMode"], "disable");
+            }
+            let primeros = t.abrir();
+            assert_eq!(primeros[0]["request"]["subtype"], "initialize");
+            assert_eq!(primeros[1]["type"], "user");
+            assert_eq!(primeros[1]["message"], json!({"role":"user","content":"arregla la suma"}));
+        }
+    }
+
+    #[test]
+    fn arranca_con_modelo_esfuerzo_sesion_y_ayudantes() {
+        let mut p = pedido(Modo::Auto);
+        p.modelo = Some("opus".into());
+        p.esfuerzo = Some("high".into());
+        p.sesion_previa = Some("s-0".into());
+        p.ayudantes = Some(ServidorAyudantes {
+            nombre: "malacate".into(),
+            programa: "/bin/ensayo".into(),
+            argumentos: vec!["ayudante".into()],
+        });
+        let a = Traductor::nuevo(p).argumentos();
+        assert_eq!(tras(&a, "--model"), Some("opus"));
+        assert_eq!(tras(&a, "--effort"), Some("high"));
+        assert_eq!(tras(&a, "--resume"), Some("s-0"));
+        let mcp: Value = serde_json::from_str(tras(&a, "--mcp-config").unwrap()).unwrap();
+        assert_eq!(mcp, json!({"mcpServers":{"malacate":{"command":"/bin/ensayo","args":["ayudante"]}}}));
+    }
+
+    fn resultado() -> Value {
+        json!({"type":"result","subtype":"success","is_error":false,"session_id":"s-1","result":"Listo.",
+            "usage":{"input_tokens":10,"cache_read_input_tokens":200,"cache_creation_input_tokens":30,
+                "output_tokens":40,"output_tokens_details":{"thinking_tokens":5}},
+            "modelUsage":{
+                "claude-a":{"inputTokens":100,"cacheReadInputTokens":900,"cacheCreationInputTokens":70,
+                    "outputTokens":400,"thinkingTokens":50,"contextWindow":200000},
+                "claude-b":{"inputTokens":7,"outputTokens":8}}})
+    }
+
+    fn turno() -> Vec<Value> {
+        vec![
+            json!({"type":"system","subtype":"init","session_id":"s-1","model":"claude-a"}),
+            json!({"type":"assistant","session_id":"s-1","parent_tool_use_id":null,"message":{"model":"claude-a",
+                "usage":{"input_tokens":3,"cache_read_input_tokens":1000,"cache_creation_input_tokens":20,"output_tokens":1},
+                "content":[{"type":"text","text":"Voy."},
+                    {"type":"tool_use","id":"t1","name":"Edit","input":{"file_path":"a.rs"}}]}}),
+            json!({"type":"user","session_id":"s-1","parent_tool_use_id":null,"message":{"content":
+                [{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}),
+            json!({"type":"assistant","session_id":"s-1","parent_tool_use_id":"t9","message":{"model":"claude-b",
+                "usage":{"input_tokens":1},"content":[{"type":"text","text":"soy un subagente"},
+                    {"type":"tool_use","id":"t2","name":"Bash","input":{"command":"ls"}}]}}),
+            json!({"type":"algo_nuevo","session_id":"s-1"}),
+        ]
+    }
+
+    fn consumo(modelo: &str, [nueva, leida, escrita, salida, razon]: [Option<u64>; 5]) -> EventoMotor {
+        EventoMotor::Consumo(Consumo {
+            modelo: Some(modelo.into()),
+            entrada_nueva: nueva,
+            cache_leida: leida,
+            cache_escrita: escrita,
+            salida,
+            razonamiento: razon,
+        })
+    }
+
+    #[test]
+    fn traduce_un_turno() {
+        let mut mensajes = turno();
+        mensajes.push(resultado());
+        let eventos = lee(&mut traductor(Modo::Auto), &mensajes);
+        assert_eq!(
+            eventos,
+            vec![
+                EventoMotor::Sesion("s-1".into()),
+                EventoMotor::Texto("Voy.".into()),
+                EventoMotor::AccionInicia { id: "t1".into(), que: "Edit: a.rs".into() },
+                EventoMotor::AccionTermina { id: "t1".into(), bien: true, salida: "ok".into() },
+                EventoMotor::AccionInicia { id: "t2".into(), que: "Bash: ls".into() },
+                EventoMotor::Contexto { usados: 1023, ventana: Some(200000) },
+                consumo("claude-a", [Some(100), Some(900), Some(70), Some(400), Some(50)]),
+                consumo("claude-b", [Some(7), None, None, Some(8), None]),
+                EventoMotor::Fin,
+            ]
+        );
+    }
+
+    #[test]
+    fn al_reanudar_no_usa_los_acumulados() {
+        let mut p = pedido(Modo::Auto);
+        p.sesion_previa = Some("s-1".into());
+        let mut mensajes = turno();
+        mensajes.push(resultado());
+        let eventos = lee(&mut Traductor::nuevo(p), &mensajes);
+        let consumos: Vec<_> = eventos.iter().filter(|e| matches!(e, EventoMotor::Consumo(_))).collect();
+        assert_eq!(consumos, vec![&consumo("claude-a", [Some(10), Some(200), Some(30), Some(40), Some(5)])]);
+    }
+
+    #[test]
+    fn traduce_cada_herramienta() {
+        let mut t = traductor(Modo::Auto);
+        let casos = [
+            ("Bash", json!({"command":"git push"}), Accion::Ejecutar { comando: "git push".into(), carpeta: None }),
+            ("Edit", json!({"file_path":"/p/a"}), Accion::Escribir { rutas: vec!["/p/a".into()] }),
+            ("Write", json!({"file_path":"/p/a"}), Accion::Escribir { rutas: vec!["/p/a".into()] }),
+            ("MultiEdit", json!({"file_path":"/p/a"}), Accion::Escribir { rutas: vec!["/p/a".into()] }),
+            ("NotebookEdit", json!({"notebook_path":"/p/n"}), Accion::Escribir { rutas: vec!["/p/n".into()] }),
+            ("Read", json!({"file_path":"/p/a"}), Accion::Leer { rutas: vec!["/p/a".into()] }),
+            ("Grep", json!({"pattern":"x"}), Accion::Leer { rutas: vec!["/proyecto".into()] }),
+            ("Glob", json!({"pattern":"/etc/*"}), Accion::Leer { rutas: vec!["/etc/*".into()] }),
+            ("LS", json!({"path":"/p"}), Accion::Leer { rutas: vec!["/p".into()] }),
+            ("WebFetch", json!({"url":"https://ejemplo.test"}), Accion::Red { destino: "https://ejemplo.test".into() }),
+            ("WebSearch", json!({"query":"rust"}), Accion::Red { destino: "rust".into() }),
+            ("mcp__malacate__delegar", json!({}), Accion::Herramienta { nombre: "malacate/delegar".into() }),
+            ("Nueva", json!({}), Accion::Desconocida { que: "Nueva".into() }),
+            ("Bash", json!({}), Accion::Desconocida { que: "Bash".into() }),
+            ("Edit", json!({}), Accion::Desconocida { que: "Edit".into() }),
+        ];
+        for (herramienta, entrada, accion) in casos {
+            let eventos = t.leer(&pide("r", herramienta, entrada)).eventos;
+            assert_eq!(eventos, vec![EventoMotor::Permiso(SolicitudPermiso { id: "r".into(), accion })]);
+        }
+    }
+
+    #[test]
+    fn permitir_y_negar_responden_exacto() {
+        let mut t = traductor(Modo::Preguntar);
+        let entrada = json!({"command":"npm test","description":"pruebas"});
+        let paso = t.leer(&pide("r1", "Bash", entrada.clone()));
+        assert!(paso.enviar.is_empty());
+        assert_eq!(
+            t.responder("r1", &Decision::Permitir),
+            vec![json!({"type":"control_response","response":{"subtype":"success","request_id":"r1",
+                "response":{"behavior":"allow","updatedInput":entrada}}})]
+        );
+        assert!(t.responder("r1", &Decision::Permitir).is_empty());
+        t.leer(&pide("r2", "Bash", entrada.clone()));
+        assert_eq!(
+            t.responder("r2", &Decision::Negar { motivo: "no".into() }),
+            vec![json!({"type":"control_response","response":{"subtype":"success","request_id":"r2",
+                "response":{"behavior":"deny","message":"no"}}})]
+        );
+        t.leer(&pide("r3", "Bash", entrada));
+        t.leer(&json!({"type":"control_cancel_request","request_id":"r3"}));
+        assert!(t.responder("r3", &Decision::Permitir).is_empty());
+        assert_eq!(t.interrumpir()[0]["request"], json!({"subtype":"interrupt"}));
+    }
+
+    #[test]
+    fn niega_lo_que_no_es_un_permiso_de_accion() {
+        let mut t = traductor(Modo::Plan);
+        for (id, herramienta) in [("a", "AskUserQuestion"), ("b", "ExitPlanMode")] {
+            let paso = t.leer(&pide(id, herramienta, json!({})));
+            assert!(paso.eventos.is_empty());
+            assert_eq!(paso.enviar[0]["response"]["response"]["behavior"], "deny");
+        }
+        let paso = t.leer(&json!({"type":"control_request","request_id":"h","request":{"subtype":"elicitation"}}));
+        assert!(paso.eventos.is_empty());
+        assert_eq!(paso.enviar[0]["response"]["subtype"], "error");
+        assert_eq!(paso.enviar[0]["response"]["request_id"], "h");
+    }
+
+    fn rechazo(estado: &str) -> Value {
+        json!({"type":"rate_limit_event","session_id":"s","rate_limit_info":
+            {"status":estado,"resetsAt":1900000000,"rateLimitType":"five_hour","utilization":1.02}})
+    }
+
+    fn final_con(error: bool, texto: &str) -> Value {
+        json!({"type":"result","subtype":"success","is_error":error,"session_id":"s","result":texto})
+    }
+
+    fn ultimo(mensajes: &[Value]) -> EventoMotor {
+        let eventos = lee(&mut traductor(Modo::Auto), mensajes);
+        assert_eq!(eventos.iter().filter(|e| e.termina()).count(), 1, "{eventos:?}");
+        eventos.last().unwrap().clone()
+    }
+
+    #[test]
+    fn reconoce_un_limite_solo_en_senales_de_error() {
+        let aviso = json!({"type":"assistant","session_id":"s","error":"rate_limit",
+            "message":{"content":[{"type":"text","text":"You've hit your session limit"}]}});
+        let mensajes = [rechazo("rejected"), aviso.clone(), final_con(true, "You've hit your session limit")];
+        let eventos = lee(&mut traductor(Modo::Auto), &mensajes);
+        assert!(!eventos.iter().any(|e| matches!(e, EventoMotor::Texto(_))));
+        assert_eq!(
+            eventos[1],
+            EventoMotor::Cuota(vec![Ventana { grupo: None, minutos: Some(300), usado: 100.0, reinicio: Some(1900000000) }])
+        );
+        assert_eq!(
+            ultimo(&mensajes),
+            EventoMotor::Limite { reinicio: Some(1900000000), detalle: "You've hit your session limit".into() }
+        );
+        assert_eq!(ultimo(&[aviso, final_con(true, "x")]), EventoMotor::Limite { reinicio: None, detalle: "x".into() });
+
+        let habla = json!({"type":"assistant","session_id":"s","message":{"content":[{"type":"text","text":"usage limit"}]}});
+        assert_eq!(ultimo(&[habla, final_con(false, "usage limit")]), EventoMotor::Fin);
+        assert_eq!(ultimo(&[rechazo("rejected"), final_con(false, "Listo.")]), EventoMotor::Fin);
+        assert_eq!(
+            ultimo(&[rechazo("allowed_warning"), final_con(true, "Not logged in · Please run /login")]),
+            EventoMotor::Error("Not logged in · Please run /login".into())
+        );
+    }
+
+    #[test]
+    fn un_error_sin_texto_o_un_cierre_tras_el_rechazo() {
+        let fallo = json!({"type":"result","subtype":"error_during_execution","is_error":true,"errors":["falló"],
+            "usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{}});
+        let mut t = traductor(Modo::Auto);
+        assert_eq!(lee(&mut t, std::slice::from_ref(&fallo)), vec![EventoMotor::Error("falló".into())]);
+
+        let mut t = traductor(Modo::Auto);
+        t.interrumpir();
+        assert_eq!(lee(&mut t, &[fallo]), vec![EventoMotor::Error("Interrumpido".into())]);
+
+        let mut t = traductor(Modo::Auto);
+        assert!(t.al_cerrar().is_empty());
+        t.leer(&rechazo("rejected"));
+        assert!(matches!(t.al_cerrar()[..], [EventoMotor::Limite { .. }]));
+    }
+
+    #[test]
+    fn lee_los_modelos() {
+        let r = json!({"models":[
+            {"value":"opus","displayName":"Opus","supportsEffort":true,"supportedEffortLevels":["low","high"]},
+            {"value":"chico","displayName":"Chico"}]});
+        assert_eq!(
+            leer_modelos(&r).unwrap(),
+            vec![
+                Modelo { id: "opus".into(), nombre: "Opus".into(), esfuerzos: vec!["low".into(), "high".into()] },
+                Modelo { id: "chico".into(), nombre: "Chico".into(), esfuerzos: vec![] },
+            ]
+        );
+        assert!(leer_modelos(&json!({})).is_err());
+    }
+
+    #[test]
+    fn lee_la_cuota() {
+        let fecha = "2030-01-01T10:00:00Z";
+        let ventana = |grupo: Option<&str>, minutos, usado| Ventana {
+            grupo: grupo.map(Into::into),
+            minutos,
+            usado,
+            reinicio: Some(1_893_492_000),
+        };
+        let r = json!({"rate_limits_available":true,"rate_limits":{"limits":[
+            {"kind":"session","percent":12,"scope":null,"resets_at":fecha},
+            {"kind":"weekly_scoped","percent":34,"scope":{"model":{"display_name":"Opus"}},"resets_at":fecha},
+            {"kind":"weekly_all","percent":null,"resets_at":fecha}]}});
+        assert_eq!(leer_cuota(&r).unwrap(), vec![ventana(None, Some(300), 12.0), ventana(Some("Opus"), Some(10080), 34.0)]);
+
+        let r = json!({"rate_limits_available":true,"rate_limits":{
+            "five_hour":{"utilization":5,"resets_at":fecha},"seven_day":null,
+            "seven_day_opus":{"utilization":6,"resets_at":fecha}}});
+        assert_eq!(leer_cuota(&r).unwrap(), vec![ventana(None, Some(300), 5.0), ventana(Some("opus"), Some(10080), 6.0)]);
+        assert!(leer_cuota(&json!({"rate_limits_available":false,"rate_limits":null})).is_err());
+    }
+
+    #[test]
+    #[ignore = "usa la CLI instalada, sin enviar mensajes"]
+    fn consulta_la_cli_instalada() {
+        println!("{}", MotorClaude.version().unwrap());
+        assert!(!MotorClaude.modelos().unwrap().is_empty());
+        println!("{:?}", MotorClaude.cuota().unwrap());
     }
 }

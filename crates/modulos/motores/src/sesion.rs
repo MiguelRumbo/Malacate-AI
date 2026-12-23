@@ -95,7 +95,7 @@ impl<T: Traductor> Sesion for SesionCli<T> {
         }
         let mensajes = self.traductor.responder(permiso, &decision);
         if mensajes.is_empty() {
-            return Err(ErrorMotor::Falla("Ese permiso ya no está pendiente".into()));
+            return Err(ErrorMotor::PermisoVencido);
         }
         self.enviar(mensajes)
     }
@@ -170,7 +170,7 @@ mod pruebas {
         let guion = r#"read a; echo '{"t":"permiso"}'; read r; case "$r" in *true*) echo '{"t":"texto","v":"dejaron"}';; esac; echo '{"t":"fin"}'"#;
         let mut s = sesion(guion);
         assert!(matches!(s.siguiente(Duration::from_secs(10)), Ok(Some(EventoMotor::Permiso(_)))));
-        assert!(s.responder("otro", Decision::Permitir).is_err());
+        assert_eq!(s.responder("otro", Decision::Permitir), Err(ErrorMotor::PermisoVencido));
         s.responder("p", Decision::Permitir).unwrap();
         assert_eq!(todo(&mut s).len(), 2);
     }

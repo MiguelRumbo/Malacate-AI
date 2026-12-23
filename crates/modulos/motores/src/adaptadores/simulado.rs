@@ -101,7 +101,7 @@ impl Sesion for SesionSimulada {
             }
             otra => {
                 self.espera = otra;
-                Err(ErrorMotor::Falla("Ese permiso ya no está pendiente".into()))
+                Err(ErrorMotor::PermisoVencido)
             }
         }
     }
