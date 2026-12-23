@@ -108,3 +108,25 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Aprobar el diseño del producto y los ADR 0007 a 0009.
 
 **Siguiente paso sugerido:** con el diseño del producto aprobado, escribir el plan de la etapa 0.
+
+## 2026-12-23: Etapa 0, motores y freno
+
+**Contexto:** MiguelRumbo aprobó el diseño, los ADR y pidió empezar el desarrollo con agentes y modelos a criterio de Claude.
+
+**Hecho:** plan de la etapa 0, contratos 0.2.0, adaptadores de Claude, Codex y Antigravity, freno de permisos y programa `ensayo`. 97 pruebas sin red ni cuota. Ningún mensaje enviado a una IA real desde Malacate.
+
+**Decisiones:**
+- [MiguelRumbo] Aprobar el diseño y los ADR 0002 a 0005 y 0007 a 0009; elegir modelos según el trabajo.
+- [Claude→MiguelRumbo] En Auto contesta la app, no el revisor de cada CLI → [ADR 0010](adr/0010-sesiones-y-freno-en-la-app.md)
+- [Claude] Los agentes del freno, los adaptadores y la revisión van en Opus por su riesgo.
+- [Claude] No ofrecer Auto con Antigravity mientras cumpla permisos guardados sin consultar.
+- [Claude] Codex usa un perfil propio que solo lee el proyecto.
+
+**Imprevistos:** el encierro normal de Codex permitía leer todo el disco y publicar en un remoto local. El auditor encontró además formas de borrar y reescribir historia con comodines. Todo quedó corregido con su prueba ([hallazgos](planes/2026-12-23-etapa-0-prueba-real.md#hallazgos-de-t7)).
+
+**Pendientes:**
+- [ ] Ensayo con las tres IAs reales, con permiso de MiguelRumbo.
+- [ ] Resolver las sospechas M6 en Claude.
+- [ ] Reducir las preguntas innecesarias anotadas en el plan.
+
+**Siguiente paso sugerido:** el ensayo real, cuando se reinicie la cuota de Claude.
