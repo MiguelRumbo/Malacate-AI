@@ -46,3 +46,42 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Diseñar ventana angosta, foco de teclado y movimiento.
 
 **Siguiente paso sugerido:** revisar las pantallas. Con el diseño aprobado, escribir el plan de la etapa 0.
+
+## 2026-12-23: Investigación, permisos automáticos y reparto entre IAs
+
+**Contexto:** MiguelRumbo aprobó el estilo visual, señaló que faltaban detalles (límites, modelo y modo, worktrees, GitHub, navegador, agentes de varias IAs) y pidió investigar cómo lo resuelven otras apps.
+
+**Proceso:** subagentes investigaron las tres CLIs, las virtudes de cada IA y las interfaces de otras apps. Todo quedó en `docs/investigacion/`, con sus fuentes y lo que no se comprobó. No se envió ningún mensaje a un modelo para probar las CLIs.
+
+**Hecho:**
+- docs: ADR 0006 a 0008; módulos `cuotas`, `reparto`, `delegacion` y `aprendizaje`; actualizados arquitectura, requisitos (RF-20, RF-21, RNF-03 y RF-25 a RF-29, RF-37 a RF-39, RF-42 a RF-49 y RF-53), diseño, seguridad y módulos existentes.
+
+**Decisiones:**
+- [MiguelRumbo] Estilo visual aprobado. El diseño del producto sigue propuesto.
+- [MiguelRumbo] Automático por defecto en todas las IAs; solo se detiene lo peligroso → [ADR 0006](adr/0006-permisos-automaticos.md)
+- [Claude→MiguelRumbo] Los cuatro modos y la lista de frenos → ADR 0006 (aceptado en lo general; falta comprobar el freno)
+- [MiguelRumbo] Que una IA despliegue agentes de otras, con reglas modificables → [ADR 0007](adr/0007-reparto-y-delegacion.md)
+- [Claude→MiguelRumbo] Cómo hacerlo: `relevo` se divide en `cuotas` y `reparto`, y se agrega `delegacion` → ADR 0007 (propuesto)
+- [MiguelRumbo] Opus orquesta y planea; los subagentes van en Sonnet.
+- [MiguelRumbo] Que la app aprenda sola del uso y ajuste el reparto → [ADR 0008](adr/0008-aprendizaje-continuo.md)
+- [Claude→MiguelRumbo] Aprender con conteos, sin llamar a un modelo, en tres niveles de libertad → ADR 0008 (propuesto)
+- [Claude→MiguelRumbo] Sin freno no se detiene ante nada; en Auto, lo que no se reconoce se pregunta.
+- [Claude→MiguelRumbo] Si dos reglas empatan gana la de más arriba; `hilos` crea la llave de cada turno.
+
+**Diseño:** `diseno/malacate.fig` pasa de 9 a 23 láminas: 16 pantallas, estados, piezas, movimiento, sistema visual y tres muestras en modo oscuro.
+
+**Imprevistos:**
+- La maqueta de Motores mostraba para Antigravity un medidor «Día»; se corrigió a 5 horas y semana por grupo de modelos.
+- OpenPencil deja dibujar y guardar en un archivo abierto por la persona, pero no crear ni abrir otros: ver [entorno](guias/entorno-ia.md#editar-las-pantallas).
+
+**Consumo de la investigación:** no se anotó la cifra.
+
+**Pendientes:**
+- [ ] Comprobar en la etapa 0: freno real en modo automático, delegación real y error de cuota ([lista completa](investigacion/capacidades-cli.md#7-pendiente-para-la-etapa-0)).
+- [ ] Aprobar el diseño del producto y los ADR 0007 y 0008.
+- [ ] Comprobar en la etapa 0 si la memoria propia de Claude y Codex actúa dentro de las sesiones de Malacate, y si se puede saber cómo va una sesión en la nube.
+- [ ] Diseñar ventana angosta y el mapa con muchos trabajos.
+- [ ] Que otra IA revise las reglas de reparto donde gana Claude.
+- [ ] Confirmar las etapas asignadas a los requisitos nuevos y la división del navegador (etapas 3 y 6).
+
+**Siguiente paso sugerido:** con el diseño del producto aprobado, escribir el plan de la etapa 0.
