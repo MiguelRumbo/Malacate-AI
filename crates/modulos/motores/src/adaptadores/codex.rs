@@ -179,6 +179,22 @@ fn que_hace(item: &Value) -> Option<String> {
     })
 }
 
+/// Solo deja leer el proyecto y el sistema. Todo cambio y toda otra lectura se consultan.
+const PERFIL: &str = "malacate";
+const NEGADOS: &[&str] = &[
+    "**/.env", "**/.env.*", "**/*.env", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/id_rsa*", "**/id_dsa*", "**/id_ecdsa*",
+    "**/id_ed25519*", "**/.npmrc", "**/.netrc", "**/.pypirc", "**/.pgpass", "**/.git-credentials", "**/credentials",
+    "**/credentials.json", "**/terraform.tfstate*",
+];
+
+fn archivos_del_perfil() -> String {
+    let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
+    // Codex se lanza a sí mismo dentro de su encierro.
+    let propia = crate::proceso::buscar(PROGRAMA).and_then(|p| p.canonicalize().map_err(|e| ErrorMotor::Falla(e.to_string())));
+    let propia = propia.ok().and_then(|p| Some(format!(r#"{}="read","#, toml(&p.parent()?.to_string_lossy())))).unwrap_or_default();
+    format!(r#"{{":minimal"="read",{propia}":project_roots"={{"."="read",{}}}}}"#, negados.join(","))
+}
+
 /// Rutas de un cambio. Vacío si borra o mueve: eso no es solo escribir.
 fn rutas_de(cambios: &Value) -> Vec<PathBuf> {
     let cambios = lista(cambios);
@@ -260,18 +276,11 @@ impl Traductor {
         if self.frenado() { "on-request" } else { "never" }
     }
 
-    fn sandbox(&self) -> (&'static str, Value) {
-        match self.pedido.modo {
-            Modo::Plan | Modo::Preguntar => ("read-only", json!({"type": "readOnly", "networkAccess": false})),
-            Modo::Auto => (
-                "workspace-write",
-                // Sin esto Codex puede escribir en toda la carpeta temporal del equipo.
-                json!({
-                    "type": "workspaceWrite", "networkAccess": false, "writableRoots": [],
-                    "excludeSlashTmp": true, "excludeTmpdirEnvVar": true,
-                }),
-            ),
-            Modo::SinFreno => ("danger-full-access", json!({"type": "dangerFullAccess"})),
+    fn encerrar(&self, params: &mut Value, sin_freno: &str, politica: Value) {
+        if self.frenado() {
+            params["permissions"] = json!(PERFIL);
+        } else {
+            params[sin_freno] = politica;
         }
     }
 
@@ -352,13 +361,13 @@ impl Traductor {
         }
         let mut params = json!({
             "cwd": self.pedido.carpeta,
-            "sandbox": self.sandbox().0,
             "approvalPolicy": self.aprobacion(),
             "approvalsReviewer": "user",
         });
         if let Some(modelo) = &self.pedido.modelo {
             params["model"] = json!(modelo);
         }
+        self.encerrar(&mut params, "sandbox", json!("danger-full-access"));
         if !apagar.is_empty() {
             params["config"] = apagar.into();
         }
@@ -381,6 +390,9 @@ impl Traductor {
         if self.frenado() && (hilo["approvalsReviewer"] != "user" || hilo["approvalPolicy"] != self.aprobacion()) {
             return self.error("Codex no aceptó consultar los permisos a Malacate");
         }
+        if self.frenado() && hilo["activePermissionProfile"]["id"] != PERFIL {
+            return self.error("Codex no aceptó limitarse al proyecto");
+        }
         self.hilo = Some(id.clone());
         self.modelo = Some(modelo.clone());
         let sesion = EventoMotor::Sesion(id.clone());
@@ -398,8 +410,8 @@ impl Traductor {
             "model": modelo,
             "approvalPolicy": self.aprobacion(),
             "approvalsReviewer": "user",
-            "sandboxPolicy": self.sandbox().1,
         });
+        self.encerrar(&mut params, "sandboxPolicy", json!({"type": "dangerFullAccess"}));
         if let Some(esfuerzo) = &self.pedido.esfuerzo {
             params["effort"] = json!(esfuerzo);
             ajustes["reasoning_effort"] = json!(esfuerzo);
@@ -564,13 +576,10 @@ impl crate::sesion::Traductor for Traductor {
             ajustes.extend([
                 r#"approval_policy="on-request""#.into(),
                 r#"approvals_reviewer="user""#.into(),
-                format!(r#"sandbox_mode="{}""#, self.sandbox().0),
-                "sandbox_workspace_write.network_access=false".into(),
-                "sandbox_workspace_write.writable_roots=[]".into(),
+                format!("default_permissions={}", toml(PERFIL)),
+                format!("permissions.{PERFIL}.filesystem={}", archivos_del_perfil()),
                 // Su búsqueda web no consulta.
                 r#"web_search="disabled""#.into(),
-                "sandbox_workspace_write.exclude_slash_tmp=true".into(),
-                "sandbox_workspace_write.exclude_tmpdir_env_var=true".into(),
             ]);
         }
         if let Some(a) = &self.pedido.ayudantes {
@@ -655,7 +664,22 @@ mod pruebas {
 
     fn hilo_abierto() -> Value {
         json!({"id": 2, "result": {"thread": {"id": "h1"}, "model": "modelo-x",
-            "approvalPolicy": "on-request", "approvalsReviewer": "user"}})
+            "approvalPolicy": "on-request", "approvalsReviewer": "user",
+            "activePermissionProfile": {"id": "malacate"}}})
+    }
+
+    #[test]
+    fn sin_el_perfil_el_turno_no_empieza() {
+        for perfil in [Value::Null, json!({"id": ":workspace"})] {
+            let mut t = Traductor::nuevo(pedido(Modo::Auto));
+            t.abrir();
+            t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            let mut abierto = hilo_abierto();
+            abierto["result"]["activePermissionProfile"] = perfil;
+            let paso = t.leer(&abierto);
+            assert!(paso.enviar.is_empty());
+            assert!(matches!(&paso.eventos[..], [EventoMotor::Error(_)]));
+        }
     }
 
     /// Con `thread/start` y `turn/start` ya respondidos.
@@ -694,12 +718,12 @@ mod pruebas {
     #[test]
     fn arranque_en_los_cuatro_modos() {
         let casos = [
-            (Modo::Plan, "read-only", "readOnly", "on-request", "plan"),
-            (Modo::Preguntar, "read-only", "readOnly", "on-request", "default"),
-            (Modo::Auto, "workspace-write", "workspaceWrite", "on-request", "default"),
-            (Modo::SinFreno, "danger-full-access", "dangerFullAccess", "never", "default"),
+            (Modo::Plan, "on-request", "plan"),
+            (Modo::Preguntar, "on-request", "default"),
+            (Modo::Auto, "on-request", "default"),
+            (Modo::SinFreno, "never", "default"),
         ];
-        for (modo, sandbox, politica_turno, aprobacion, colaboracion) in casos {
+        for (modo, aprobacion, colaboracion) in casos {
             let mut t = Traductor::nuevo(pedido(modo));
             let args = t.argumentos();
             assert_eq!(args[0], "app-server");
@@ -708,9 +732,9 @@ mod pruebas {
             let frenado = modo != Modo::SinFreno;
             assert_eq!(lleva("hooks"), frenado);
             assert_eq!(lleva(r#"approvals_reviewer="user""#), frenado);
-            assert_eq!(lleva("sandbox_workspace_write.network_access=false"), frenado);
-            assert_eq!(lleva("sandbox_workspace_write.exclude_slash_tmp=true"), frenado);
-            assert_eq!(lleva("sandbox_workspace_write.exclude_tmpdir_env_var=true"), frenado);
+            assert_eq!(lleva(r#"default_permissions="malacate""#), frenado);
+            assert_eq!(args.iter().any(|a| a.contains(r#""."="read","**/.env"="deny""#)), frenado);
+            let perfil = if frenado { json!("malacate") } else { Value::Null };
 
             let abrir = t.abrir();
             assert_eq!(abrir[0]["method"], "initialize");
@@ -723,7 +747,8 @@ mod pruebas {
             assert_eq!(hilo["method"], "thread/start");
             assert_eq!(hilo["params"]["cwd"], "/tmp/proyecto");
             assert_eq!(hilo["params"]["model"], "modelo-x");
-            assert_eq!(hilo["params"]["sandbox"], sandbox);
+            assert_eq!(hilo["params"]["permissions"], perfil);
+            assert_eq!(hilo["params"]["sandbox"] == "danger-full-access", !frenado);
             assert_eq!(hilo["params"]["approvalPolicy"], aprobacion);
             assert_eq!(hilo["params"]["approvalsReviewer"], "user");
 
@@ -739,7 +764,8 @@ mod pruebas {
             assert_eq!(p["model"], "modelo-x");
             assert_eq!(p["effort"], "high");
             assert_eq!(p["approvalPolicy"], aprobacion);
-            assert_eq!(p["sandboxPolicy"]["type"], politica_turno);
+            assert_eq!(p["permissions"], perfil);
+            assert_eq!(p["sandboxPolicy"]["type"] == "dangerFullAccess", !frenado);
             assert_eq!(p["collaborationMode"]["mode"], colaboracion);
             assert_eq!(p["collaborationMode"]["settings"], json!({"model": "modelo-x", "reasoning_effort": "high"}));
         }

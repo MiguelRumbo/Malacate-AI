@@ -69,9 +69,9 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 
 | Malacate | Claude | Codex (`app-server`) | Antigravity (ACP) |
 |---|---|---|---|
-| Plan | `plan` | modo `plan`, solo lectura | `plan` |
-| Preguntar | `manual` y reglas `ask` | solo lectura, `on-request`, revisa `user` | `default` |
-| Auto | igual que Preguntar; contesta `permisos` | sandbox de la carpeta sin red, `on-request`, revisa `user` | `default`; contesta `permisos` |
+| Plan | `plan` | modo `plan`, perfil propio | `plan` |
+| Preguntar | `manual` y reglas `ask` | perfil propio, `on-request`, revisa `user` | `default` |
+| Auto | igual que Preguntar; contesta `permisos` | igual que Preguntar; contesta `permisos` | `default`; contesta `permisos` |
 | Sin freno | `bypassPermissions` | acceso total, `never` | `--dangerously-skip-permissions` |
 
 ### Lo que se apaga para que el freno valga
@@ -79,7 +79,7 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 Con cualquier modo que no sea Sin freno, y solo durante el turno:
 
 - **Claude:** hooks y servidores MCP personales. Conserva la sesión y el `CLAUDE.md`.
-- **Codex:** hooks, complementos, conectores y servidores MCP personales.
+- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta.
 - **Antigravity:** nada. No se encontró cómo ignorar sus permisos guardados en una ejecución.
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.

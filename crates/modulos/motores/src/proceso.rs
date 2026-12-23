@@ -280,7 +280,7 @@ fn ultimas_lineas(mut tubo: impl Read) -> String {
 }
 
 /// En Windows prueba también `.cmd`: Rust solo encuentra `.exe` por sí mismo.
-fn buscar(nombre: &str) -> Result<PathBuf, ErrorMotor> {
+pub fn buscar(nombre: &str) -> Result<PathBuf, ErrorMotor> {
     let ruta = Path::new(nombre);
     if ruta.is_absolute() && ruta.is_file() {
         return Ok(ruta.to_path_buf());

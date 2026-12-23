@@ -20,7 +20,7 @@ La 2. En Auto, la CLI pregunta y `permisos` contesta en el momento. Solo llega a
 
 | Modo | Claude | Codex | Antigravity |
 |---|---|---|---|
-| Preguntar y Auto | `manual` | sandbox de la carpeta, `on-request`, revisa `user` | ACP, modo `default` |
+| Preguntar y Auto | `manual` | perfil propio que solo lee el proyecto, `on-request`, revisa `user` | ACP, modo `default` |
 
 La conversación es en dos sentidos: `Motor::iniciar` abre una `Sesion`; `siguiente` entrega el próximo evento, y `responder` e `interrumpir` actúan a mitad del turno. Usa hilos de la librería estándar, sin un sistema asíncrono.
 
@@ -36,9 +36,10 @@ Dependencias: `serde` y `serde_json` para leer lo que informan las CLIs, y `temp
 ### Negativas
 
 - No se aprovecha el revisor propio de cada CLI.
-- La app solo decide sobre lo que la CLI consulta. Codex no consulta lo que hace dentro de su carpeta, y Claude no consulta algunas lecturas.
+- La app solo decide sobre lo que la CLI consulta. Claude no consulta algunas lecturas.
 - Si Malacate no reconoce un comando, pregunta de más.
-- Codex no puede escribir en la carpeta temporal del equipo. Se cerró porque por ahí podía publicar en un remoto local sin consultar. Las herramientas que la usen pedirán permiso para salir de su encierro.
+- Codex consulta cada cambio. Con su encierro normal leía todo el disco, y borraba o publicaba en un remoto local sin consultar; por eso usa un perfil propio. Si no lo acepta, el turno no empieza.
+- Un comando aprobado en Codex corre fuera de su encierro, igual que en Claude.
 
 ## Enlaces
 
