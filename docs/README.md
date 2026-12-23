@@ -10,7 +10,7 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md) y [0009, consumo local](adr/0009-consumo-local.md)
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md) y [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md)
 - [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md), [telemetría y precios](investigacion/telemetria.md)
 - [Planes](planes/) — planes de implementación por tema
 

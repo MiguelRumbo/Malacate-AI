@@ -1,6 +1,6 @@
 # 0009: Medir consumo y tiempo en este equipo
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
 - Decisores: [MiguelRumbo] ver tokens, caché, equivalente por API, tiempos, modelos, esfuerzos y horarios, sumados y por IA; [Claude→MiguelRumbo] cómo medirlo sin engañar
 - Afecta a: consumo (nuevo), motores, hilos, aprendizaje

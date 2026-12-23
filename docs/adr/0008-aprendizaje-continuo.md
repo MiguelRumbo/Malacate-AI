@@ -1,6 +1,6 @@
 # 0008: Aprendizaje continuo con conteos y límites
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
 - Decisores: [MiguelRumbo] que la app aprenda sola de las IAs y de su forma de trabajar, y ajuste casi en tiempo real; [Claude→MiguelRumbo] cómo hacerlo y hasta dónde
 - Afecta a: aprendizaje (nuevo), proyectos, hilos, cuotas

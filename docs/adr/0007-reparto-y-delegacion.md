@@ -1,6 +1,6 @@
 # 0007: Reparto por reglas y agentes de varias IAs
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
 - Decisores: [MiguelRumbo] que una IA despliegue agentes de otras con reglas modificables; [Claude→MiguelRumbo] cómo hacerlo
 - Afecta a: reparto (nuevo), delegacion (nuevo), cuotas (antes `relevo`), hilos, motores

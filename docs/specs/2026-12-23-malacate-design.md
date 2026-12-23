@@ -1,6 +1,6 @@
 # Diseño de Malacate AI
 
-- Estado: producto **propuesto**, espera la aprobación de MiguelRumbo; estilo visual **aprobado** por MiguelRumbo
+- Estado: producto y estilo visual **aprobados** por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
 - Alcance: visión completa en grandes rasgos; etapas 0 a 2 con detalle
 
@@ -54,7 +54,7 @@ Consecuencia: la pantalla habla de trabajo, no de herramientas. Los términos de
 | B. Seguir creciendo el prototipo | Ya funciona con agentes simulados | Está pensado para un chat por proyecto; hilos, cuentas y permisos obligan a rehacer su base |
 | C. Partir de una app abierta existente | Muchas funciones desde el primer día | Base enorme de otra persona; difícil de dirigir sin programar y de mantener al día |
 
-**Elección:** pendiente de confirmar. Los documentos de este repo suponen la A.
+**Elección:** la A, aprobada por MiguelRumbo el 2026-12-23.
 
 Del prototipo se conservan las ideas probadas: registro de eventos, paquete de contexto sin resumen hecho por una IA, una sola puerta para decidir qué IA puede actuar y agentes simulados para las pruebas.
 
@@ -108,6 +108,5 @@ El diseño vive en [`diseno/malacate.fig`](../../diseno/) y sus reglas en [`.int
 
 | # | Decisión | Quién | Bloquea |
 |---|---|---|---|
-| 1 | Aprobar este diseño y la opción A | MiguelRumbo | El plan de la etapa 0 |
 | 3 | Si la app se usará con código del trabajo | MiguelRumbo | Ese uso; mientras, solo proyectos personales |
 | 4 | Licencia y si el repo será público | MiguelRumbo | La distribución |

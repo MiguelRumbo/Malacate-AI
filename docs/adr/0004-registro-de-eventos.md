@@ -1,8 +1,8 @@
 # 0004: Registro de eventos en SQLite
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
-- Decisores: [Claude→MiguelRumbo], falta confirmar
+- Decisores: [Claude→MiguelRumbo]
 - Afecta a: hilos, contexto
 
 ## Contexto y problema
