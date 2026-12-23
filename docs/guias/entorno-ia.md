@@ -40,7 +40,9 @@ En una sesión de nube se puede leer y programar, pero no editar el lienzo de Op
 
 ## Editar las pantallas
 
-El programa de OpenPencil solo guarda dentro de la carpeta permitida en **Settings › MCP**. Si no incluye este repo, la CLI trabaja directo sobre el archivo:
+**Con el programa:** abre `diseno/malacate.fig` en OpenPencil y Claude podrá dibujar y guardar en él. Comprobado el 2026-12-23. Crear o abrir otros archivos por MCP sigue dando `forbidden path` aunque se elija la carpeta en **Settings › MCP**; hay que abrirlos una vez a mano.
+
+**Sin el programa:** la CLI trabaja directo sobre el archivo.
 
 ```bash
 openpencil tree diseno/malacate.fig --depth 2

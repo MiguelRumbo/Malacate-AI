@@ -1,6 +1,6 @@
 # Sistema visual de Malacate
 
-- Estado: **propuesto**, 2026-12-23. Fuente: [`diseno/malacate.fig`](../diseno/), con imágenes en `diseno/pantallas/`.
+- Estado: **estilo aprobado** por [MiguelRumbo], 2026-12-23. Fuente: [`diseno/malacate.fig`](../diseno/), con imágenes en `diseno/pantallas/`.
 
 ## Idea
 
@@ -76,9 +76,36 @@ Contraste calculado en ambos modos: texto de 4.5 o más; hilos sobre la superfic
 | Bifurcación | el punto donde el chat abre hilos |
 | Te necesita | lista de permisos y revisiones pendientes |
 | Telar | tabla de integraciones: una columna por IA y un nudo donde está lista |
+| Mapa | lo publicado es una línea de tinta; cada trabajo sale de ella con el color de su IA y vuelve al publicarse |
+| Caja de escribir | adjuntar, modelo, esfuerzo, modo, anillo de contexto y Enviar; mientras trabaja, Detener |
+| Medidor de cuota | nombre de la ventana, barra, porcentaje usado y reinicio; sin dato dice «No disponible», nunca 0 % |
+| Anillo de contexto | cuánto de la conversación cabe todavía; es distinto de la cuota |
+| Motivo | por qué se eligió una IA y qué regla se aplicó |
+| Vistas | cambio entre partes de una pestaña, a la derecha de la cabecera |
+
+Estados de un hilo: trabajando, te necesita, listo sin ver, en pausa, terminado y atascado. Los de cada pieza están en la lámina «18 Piezas».
+
+## Movimiento
+
+Solo se mueve lo que explica algo. Los valores son decisiones de Malacate. Los cuadros están en la lámina «19 Movimiento».
+
+| Qué | Tiempo |
+|---|---|
+| Botones y controles | 120 a 160 ms |
+| Menús | 150 a 200 ms |
+| Tramo nuevo del hilo | 160 ms |
+| Relevo: se detiene un color, se forma el nudo, sigue el otro | 420 ms |
+| Bifurcación | 360 ms |
+| Entrada a «Te necesita» | 180 ms, una vez |
+| Hilo terminado que vuelve | 380 ms |
+| Latido de la punta que trabaja, lo único que se repite | 1600 ms |
+
+- Curva: `cubic-bezier(0.23, 1, 0.32, 1)`. Solo se animan posición y opacidad.
+- No se animan pestañas, atajos, anchos de panel ni cifras.
+- Con «reducir movimiento» se muestra directo el cuadro final.
 
 ## Falta por diseñar
 
-- Ventana angosta, foco de teclado y estados al pasar el cursor.
-- Movimiento: cómo crece el hilo y cómo aparece un nudo. Debe respetar «reducir movimiento».
-- Pull requests e issues con detalle, y edición de pipelines.
+- Ventana angosta y vista de celular del navegador.
+- Mapa con muchos trabajos a la vez.
+- Issues con detalle, edición de pipelines y las demás secciones de Ajustes.
