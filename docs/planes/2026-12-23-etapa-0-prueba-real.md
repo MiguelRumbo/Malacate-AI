@@ -102,3 +102,11 @@ Cada uno entrega:
 ## Lo que esta etapa no incluye
 
 Ventana, base de datos, `nucleo`, varios hilos y memoria. `nucleo` pasa a la etapa 1, que es cuando hay módulos que registrar.
+
+## Estado para retomar (2026-12-23)
+
+- Motivo: ventana de 5 horas de Claude al 81 %.
+- Hechas: T1 a T6, en la rama `feat/motores-etapa-0`; 83 pruebas en verde.
+- En curso: T7, un auditor ataca el freno y un revisor contrasta con el plan. Sus hallazgos llegan a la conversación; si se perdieron, se repite T7.
+- Pendientes: corregir lo que encuentre T7, T8 con permiso de MiguelRumbo y bitácora de cierre.
+- Siguiente paso exacto: `cargo test --workspace --offline` y repetir o aplicar T7.
