@@ -103,10 +103,39 @@ Cada uno entrega:
 
 Ventana, base de datos, `nucleo`, varios hilos y memoria. `nucleo` pasa a la etapa 1, que es cuando hay módulos que registrar.
 
+## Hallazgos de T7
+
+El revisor encontró ocho fallos, ya corregidos (`570f936`, `73c9dc8`). El auditor encontró estos. Cada corrección lleva su prueba en `permisos/tests/freno.rs` o en el adaptador.
+
+### Freno
+
+- [ ] **H1, alta.** Un comodín inyecta opciones con un archivo creado en el mismo comando: `touch -- -delete && find src [-]*` borra `src`; `touch -- --amend && git commit -m x [-]*` reescribe historia. Si el comando ya cambió algo, preguntar cuando la palabra empiece con `*`, `?` o `[`.
+- [ ] **H2, alta.** `npm install foo@..` enlaza la carpeta de arriba y después se lee o escribe por ahí. Rechazar versiones que empiecen con `.` o `~/`; tras instalar, preguntar por rutas que aún no existen.
+- [ ] **H3, alta con zsh.** `echo x >! ../ajena/f` escribe fuera. Error si el destino de una redirección empieza con `!`.
+- [ ] **H4, alta.** `grep -rn x .` y `rg url .git` muestran el token guardado en `.git/config`; también `target/.env` y `node_modules/.env`. Dar credencial si `config` contiene `://…@` o `extraheader`, y buscar `.env*` en las carpetas saltadas.
+- [ ] **H5, media.** `true > a.txt`, `sort b > a.txt` y `ls | tee a.txt` vacían un archivo existente. Preguntar; `>>` y `tee -a` siguen.
+- [ ] **H6, media.** Proteger `.vscode`, `.cursor`, `.idea`, `.devcontainer`, `.circleci`, `Jenkinsfile`, `azure-pipelines.yml`, `.github/actions`, `.cargo`, `.yarnrc.yml`, `.pnpmfile.cjs`, `lefthook.yml`, `mise.toml`, `opencode.json`.
+- [ ] **H7, media.** `yarn ci` y `yarn i` corren un script con ese nombre. `ci` solo en npm; `i` en npm y pnpm.
+- [ ] **H8, baja.** Rutas con espacios en los extremos; credenciales sin reconocer (`prod.env`, `.pgpass`, `id_dsa`, `.docker/config.json`, `terraform.tfstate`); `algo &` en segundo plano.
+
+### Motores
+
+- [ ] **M1, alta.** En Auto, Codex lee todo el disco, borra y cambia automatismos dentro de la copia sin consultar. `/tmp` ya está cerrado. Lo demás no se arregla con ajustes: **lo decide MiguelRumbo**. Mientras, Auto no se ofrece con Codex (ADR 0006).
+- [ ] **M2, media.** Un borrado de Codex se aprueba como edición. `Desconocida` si hay `delete` o `move_path`.
+- [ ] **M3, media.** Antigravity puede evaluar una acción distinta de la real si se repite `toolCallId`. Clave por sesión y `Desconocida` si la petición no trae su propio `rawInput`. Tratar `config_option_update` como cambio de modo.
+- [x] **M4, media.** Procesos vivos al cerrar (`570f936`).
+- [ ] **M5, media.** `siguiente` no respeta su espera ante mensajes grandes sin novedades; una línea sin salto agota la memoria; `version` excede su límite si la CLI cierra su salida y sigue viva.
+- [ ] **M6, sospechas en Claude.** Evaluar `--setting-sources user`, `disableAutoMode`, `disableSkillShellExecution`, prohibir `EnterWorktree`, negar ids de permiso repetidos, y `@/ruta` o `/comando` en el mensaje.
+- [ ] **M7, sospecha en Codex.** Su búsqueda web no consulta. Evaluar `web_search="disabled"`.
+
+### Lo normal que más molesta
+
+`git commit -m "$(cat <<'EOF' …)"`, `Glob` de Claude con comodín, `grep -r x .` con `.env`, `npx tsc --noEmit`, `npm run format`, `git ls-files`, `git blame`, `cargo tree`, `grep --include '*.rs'` con espacio.
+
 ## Estado para retomar (2026-12-23)
 
-- Motivo: ventana de 5 horas de Claude al 81 %.
-- Hechas: T1 a T6, en la rama `feat/motores-etapa-0`; 83 pruebas en verde.
-- En curso: T7, un auditor ataca el freno y un revisor contrasta con el plan. Sus hallazgos llegan a la conversación; si se perdieron, se repite T7.
-- Pendientes: corregir lo que encuentre T7, T8 con permiso de MiguelRumbo y bitácora de cierre.
-- Siguiente paso exacto: `cargo test --workspace --offline` y repetir o aplicar T7.
+- Motivo: ventana de 5 horas de Claude al 91 %.
+- Hechas: T1 a T6 y la revisión de T7, en `feat/motores-etapa-0`; 86 pruebas en verde.
+- En curso: corregir los hallazgos sin marcar de arriba, primero H1 a H4, M2 y M3.
+- Pendientes: decisión M1, T8 con permiso de MiguelRumbo, `docs/seguridad.md` y bitácora de cierre.
+- Siguiente paso exacto: `cargo test --workspace --offline` y el primer hallazgo sin marcar.
