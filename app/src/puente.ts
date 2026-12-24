@@ -12,6 +12,7 @@ import type {
   Decision,
   Desglose,
   EnCola,
+  Entorno,
   Envio,
   Estado,
   Evento,
@@ -23,6 +24,7 @@ import type {
   Proyecto,
   Regla,
   Reglas,
+  Resultado,
   Solicitud,
 } from "./contratos";
 import { textos } from "./textos/es";
@@ -49,6 +51,9 @@ export interface Puente {
   detener(hilo: number): Promise<void>;
   /** Con `ia`, continúa esa; `null`, la que toque. */
   continuar(hilo: number, ia: Ia | null): Promise<void>;
+  entorno(hilo: number): Promise<Entorno>;
+  /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
+  resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
   desglose(hilo: number, ia: Ia): Promise<Desglose | null>;
   liberar(hilo: number, ia: Ia): Promise<void>;
@@ -100,6 +105,8 @@ export const puenteTauri: Puente = {
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
+  entorno: (hilo) => pedir("entorno", { hilo }),
+  resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
   cuotas: () => pedir("cuotas"),
@@ -352,6 +359,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (hiloDe(hilo).estado.tipo !== "Interrumpido") throw { tipo: "NadaQueContinuar" };
       trabajar(hilo, t.continuar, ia);
     },
+    entorno: async (hilo) => ({ carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 } }),
+    resultados: async (proyecto) => (proyecto === 1 ? t.resultados.map(([ruta, ia], i) => ({ hilo: 1, ia, ruta, cuando: Date.now() - i * 3_600_000 })) : []),
     async desglose(hilo, ia) {
       const suyos = (eventos.get(hilo) ?? []).map((e) => e.contenido).filter((c) => c.tipo === "Contexto" || c.tipo === "EspacioLiberado");
       const ultimo = suyos.at(-1);

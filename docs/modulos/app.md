@@ -33,6 +33,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Barra lateral | Por IA, hasta dos ventanas de un solo grupo de cuota: el que la detiene, el general o el más usado. Sin dato: «No disponible»; con el reinicio ya pasado: «falta leerlo» | `modulos/motores/ListaMotores.tsx`, `Medidor.tsx`, `cuotas.ts` |
 | Motores | Todas las ventanas, antigüedad del dato, «Actualizar», y el panel «Relevo» del proyecto | `modulos/motores/Motores.tsx`, `Relevo.tsx` |
 | Conversación | Nudo de relevo con el paquete (se pide al abrirlo), espera de cuota, «Seguir con otra IA», anillo de contexto; al pulsarlo, qué ocupa y «Liberar espacio» | `modulos/hilos/`, `ui/Anillo.tsx` |
+| Entorno | Panel junto a la conversación, que se cierra con un botón y empieza cerrado en ventanas de menos de 1280 px: carpeta, rama, contexto, conectores y los archivos que hizo cada IA | `modulos/hilos/Entorno.tsx` |
 | Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/motores.ts`, `Controles.tsx` |
 | Trabajo | Las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo | `modulos/git/Trabajo.tsx` |
 | Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |

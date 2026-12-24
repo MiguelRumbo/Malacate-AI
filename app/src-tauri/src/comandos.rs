@@ -141,6 +141,16 @@ pub fn continuar(taller: State<'_, Taller>, hilo: i64, ia: Option<Ia>) -> Result
 }
 
 #[tauri::command(async)]
+pub fn entorno(taller: State<'_, Taller>, hilo: i64) -> Result<Entorno, ErrorHilos> {
+    taller.hilos.entorno(hilo)
+}
+
+#[tauri::command(async)]
+pub fn resultados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+    taller.hilos.resultados(proyecto)
+}
+
+#[tauri::command(async)]
 pub fn desglose(taller: State<'_, Taller>, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {
     taller.hilos.desglose(hilo, ia)
 }

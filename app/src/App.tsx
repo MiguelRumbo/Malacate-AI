@@ -4,6 +4,7 @@ import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { nombreCopia, Trabajo } from "./modulos/git/Trabajo";
 import { Conversacion } from "./modulos/hilos/Conversacion";
+import { Entorno } from "./modulos/hilos/Entorno";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
@@ -16,13 +17,15 @@ import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { ArrowLeft, Settings } from "lucide-react";
+import { ArrowLeft, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
 import { Pestanas } from "./ui/Pestanas";
 import { Simbolo } from "./ui/Simbolo";
 import { useAhora } from "./ui/useAhora";
 import "./App.css";
+
+const ANCHO_CON_ENTORNO = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
@@ -59,6 +62,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
   const [cuotas, setCuotas] = useState<Cuotas>({});
+  // En una ventana angosta taparía la conversación.
+  const [entorno, setEntorno] = useState(() => window.innerWidth >= ANCHO_CON_ENTORNO);
   const ahora = useAhora();
   const borradores = useRef(new Map<number, string>());
 
@@ -232,7 +237,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       <header className="app-cabecera">
         <h1>{proyecto.nombre}</h1>
         <Pestanas etiqueta={textos.pestanas.etiqueta} opciones={PESTANAS} valor={vista as (typeof PESTANAS)[number]["id"]} alElegir={setVista} />
-        <code>{proyecto.carpeta}</code>
+        {vista === "hilo" && (
+          <Boton className="app-entorno" aria-expanded={entorno} aria-label={entorno ? textos.entorno.ocultar : textos.entorno.ver} title={entorno ? textos.entorno.ocultar : textos.entorno.ver} onClick={() => setEntorno(!entorno)}>
+            <PanelRight size={16} aria-hidden="true" />
+          </Boton>
+        )}
       </header>
     );
     if (vista === "contexto")
@@ -266,21 +275,24 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           </div>
         )}
         {avisoFallo}
-        <Resguardo key={hilo.id}>
-          <Conversacion
-            puente={puente}
-            hilo={hilo}
-            caja={(ultima) => caja(proyecto, hilo, ultima)}
-            relevos={relevos(proyecto)}
-            permisos={<Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />}
-            hayPermiso={delHilo.length > 0}
-            nombreModelo={modeloDe}
-            LineaPermiso={LineaPermiso}
-            alRevisarIas={revisarIas}
-            borrador={borradores.current.get(hilo.id) ?? ""}
-            alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
-          />
-        </Resguardo>
+        <div className="app-hilo">
+          <Resguardo key={hilo.id}>
+            <Conversacion
+              puente={puente}
+              hilo={hilo}
+              caja={(ultima) => caja(proyecto, hilo, ultima)}
+              relevos={relevos(proyecto)}
+              permisos={<Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />}
+              hayPermiso={delHilo.length > 0}
+              nombreModelo={modeloDe}
+              LineaPermiso={LineaPermiso}
+              alRevisarIas={revisarIas}
+              borrador={borradores.current.get(hilo.id) ?? ""}
+              alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
+            />
+          </Resguardo>
+          {entorno && <Entorno key={`entorno-${hilo.id}`} puente={puente} proyecto={proyecto} hilo={hilo} />}
+        </div>
       </>
     );
   }

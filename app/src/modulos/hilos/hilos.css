@@ -331,3 +331,76 @@ button.nudo-titulo {
   border: 1px solid var(--linea);
   background: var(--hundido);
 }
+
+.entorno {
+  flex: none;
+  width: var(--panel);
+  padding: 20px 24px;
+  border-left: 1px solid var(--linea-suave);
+  overflow-y: auto;
+}
+
+.entorno h2 {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.entorno dl {
+  margin: 0 0 24px;
+}
+
+.entorno dl > div {
+  padding: 6px 0;
+}
+
+.entorno dt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.entorno dd {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0 23px;
+  overflow-wrap: anywhere;
+}
+
+.entorno dd,
+.entorno p,
+.entorno small {
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.entorno [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.entorno ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.entorno li {
+  display: grid;
+  grid-template-columns: 15px minmax(0, 1fr);
+  column-gap: 8px;
+  padding: 6px 0;
+}
+
+.entorno li > svg {
+  margin-top: 3px;
+}
+
+.entorno li > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entorno li > small {
+  grid-column: 2;
+}

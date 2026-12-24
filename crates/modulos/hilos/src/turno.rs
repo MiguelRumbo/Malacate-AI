@@ -1,5 +1,6 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
+use crate::resultados::creados;
 use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
@@ -100,6 +101,8 @@ struct Cierre {
     motivo: Option<Motivo>,
     /// Peticiones que nadie llegó a contestar.
     pendientes: Vec<Pendiente>,
+    /// Lo que apareció en la carpeta.
+    creados: Option<Vec<String>>,
 }
 
 struct Pendiente {
@@ -336,6 +339,7 @@ impl Interno {
             .iter()
             .map(|p| Contenido::PermisoResuelto { solicitud: p.solicitud, respuesta: Respuesta::Vencida })
             .collect();
+        contenidos.extend(cierre.creados.map(Contenido::Creados));
         let (ultimo, estado, sigue) = match cierre.motivo {
             None => (Contenido::Fin, Estado::Listo, true),
             // Falta ver si sigue otra IA o se espera; hasta entonces el hilo no se ha detenido.
@@ -362,11 +366,20 @@ impl Interno {
             Ok(Preparado::Listo(listo)) => listo,
             Ok(Preparado::Otra(vuelta)) => return vuelta,
             Err(motivo) => {
-                return Vuelta::Turno(Cierre { turno: None, salida: None, motivo: Some(motivo), pendientes });
+                return Vuelta::Turno(Cierre {
+                    turno: None,
+                    salida: None,
+                    motivo: Some(motivo),
+                    pendientes,
+                    creados: None,
+                });
             }
         };
         let (turno, ia, mut salida) = (listo.turno, listo.ia, listo.salida.clone());
+        let carpeta = listo.pedido.carpeta.clone();
+        let antes = self.inventario(&carpeta);
         let motivo = self.conducir(hilo, *listo, parar, &mut pendientes).err();
+        let creados = antes.and_then(|antes| creados(Some(&antes), self.inventario(&carpeta).as_ref()));
         // Con hora, `cuotas` ya la da por agotada hasta entonces.
         if let Some(Motivo::SinCuota { reinicio: None }) = motivo {
             salida.intentadas.push(ia);
@@ -379,7 +392,7 @@ impl Interno {
         // Aparte: preguntar tarda segundos y el siguiente mensaje no espera por eso.
         let cuotas = self.servicios.cuotas.clone();
         thread::spawn(move || cuotas.actualizar(ia));
-        Vuelta::Turno(Cierre { turno: Some(turno), salida: Some(salida), motivo, pendientes })
+        Vuelta::Turno(Cierre { turno: Some(turno), salida: Some(salida), motivo, pendientes, creados })
     }
 
     /// Deja en disco el mensaje, el paquete y el turno.

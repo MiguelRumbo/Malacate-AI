@@ -293,6 +293,7 @@ fn leer_no_ejecuta_nada_del_repositorio() {
     tocar();
     let e = estado(&r).unwrap();
     assert_eq!(e.commits, ["firmado", "uno"]);
+    assert!(ModuloGit.inventario(&r).unwrap().unwrap().archivos.contains("a.clean"));
     let creados: Vec<_> = fs::read_dir(&testigos).unwrap().map(|a| a.unwrap().file_name()).collect();
     assert!(creados.is_empty(), "se ejecutó: {creados:?}");
 }
@@ -371,4 +372,27 @@ fn rf_23_una_copia_cambiada_por_otra_carpeta_no_se_ofrece() {
     escribir(&falso, "commondir", "../..\n");
     assert_eq!(copia(&r, "falso").estado, EstadoCopia::Ajena);
     assert!(!ModuloGit.reconoce(&r, &privada));
+}
+
+#[test]
+fn rf_64_el_inventario_dice_que_aparecio() {
+    let t = tempdir().unwrap();
+    let r = t.path();
+    assert_eq!(ModuloGit.inventario(r).unwrap(), None);
+    repo(r);
+    escribir(r, ".gitignore", "ignorado\n");
+    escribir(r, "viejo.txt", "a");
+    guardar(r, "primero");
+    let antes = ModuloGit.inventario(r).unwrap().unwrap();
+    assert_eq!(antes.rama.as_deref(), Some("main"));
+    fs::create_dir(r.join("nueva")).unwrap();
+    escribir(r, "nueva/sin guardar ñ.txt", "a");
+    escribir(r, "guardado.txt", "a");
+    git(r, &["add", "guardado.txt"]);
+    git(r, &["-c", "commit.gpgsign=false", "commit", "-q", "-m", "x"]);
+    escribir(r, "ignorado", "a");
+    escribir(r, "viejo.txt", "b");
+    let ahora = ModuloGit.inventario(r).unwrap().unwrap();
+    let nuevos: Vec<_> = ahora.archivos.difference(&antes.archivos).cloned().collect();
+    assert_eq!(nuevos, ["guardado.txt", "nueva/sin guardar ñ.txt"]);
 }

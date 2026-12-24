@@ -1,6 +1,6 @@
 //! Lee el repositorio de la persona sin ejecutar nada de él.
 
-use contratos::git::{Copia, ErrorGit, EstadoCopia, EstadoGit, Git};
+use contratos::git::{Copia, ErrorGit, EstadoCopia, EstadoGit, Git, Inventario};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::Read;
@@ -15,6 +15,8 @@ const LIMITE: Duration = Duration::from_secs(10);
 const TOPE: u64 = 8 * 1024 * 1024;
 const MOSTRADOS: usize = 50;
 const LARGO_TITULO: usize = 200;
+/// Se hace antes y después de cada turno: no puede retrasar la conversación.
+const LIMITE_INVENTARIO: Duration = Duration::from_secs(3);
 /// Para revisar todas las copias. Las que no alcancen se listan sin su estado.
 const LIMITE_COPIAS: Duration = Duration::from_secs(20);
 const COPIAS_MAXIMAS: usize = 200;
@@ -35,6 +37,21 @@ pub struct ModuloGit;
 impl Git for ModuloGit {
     fn estado(&self, carpeta: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
         leer(carpeta, LIMITE)
+    }
+
+    fn inventario(&self, carpeta: &Path) -> Result<Option<Inventario>, ErrorGit> {
+        let Ok(carpeta) = std::path::absolute(carpeta) else { return Ok(None) };
+        if !es_raiz(&carpeta) {
+            return Ok(None);
+        }
+        let repo = Repo { programa: programa()?, carpeta, hasta: Instant::now() + LIMITE_INVENTARIO };
+        let salida = repo.correr(&["ls-files", "-z", "--cached", "--others", "--exclude-standard"], &[], &[])?;
+        let salida = String::from_utf8_lossy(&salida);
+        let archivos = salida.split('\0').filter(|a| !a.is_empty()).map(str::to_string).collect();
+        // Falla si no está en ninguna rama.
+        let rama = repo.correr(&["symbolic-ref", "--short", "HEAD"], &[], &[]).ok();
+        let rama = rama.and_then(|r| Some(String::from_utf8(r).ok()?.trim().to_string()));
+        Ok(Some(Inventario { rama, archivos }))
     }
 
     fn copias(&self, carpeta: &Path) -> Result<Vec<Copia>, ErrorGit> {

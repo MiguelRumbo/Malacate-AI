@@ -23,6 +23,7 @@ El corte 1C deja retomar trabajo a medias, dar archivos a las IAs, ver qué ocup
 10. **Un permiso recordado es un comando exacto**, no un patrón, y solo si nada en él apunta a la lista fija del [ADR 0006](0006-permisos-automaticos.md). Un freno propio es un texto que se busca, y gana sobre todo permiso.
 11. **Sin freno es el modo del proyecto**, no de un mensaje. Un mensaje no puede traerlo si el proyecto no lo tiene encendido; si se apaga, lo que estaba en cola sale con el modo nuevo. Antigravity no lo ofrece, porque sigue encerrada.
 12. **Los ajustes de toda la app viven en `nucleo`**; los de un proyecto, en su módulo. El tema se cambia en la ventana entera, así los colores siguen saliendo de un solo lugar.
+13. **Un archivo es de la IA en cuyo turno apareció.** Se compara la lista de Git antes y después del turno, en vez de creerle a la IA o interpretar sus comandos: así cuenta también lo que crea un programa. Sin Git, o si la IA cambia de rama, no se anota nada. Lo que Git ignora tampoco cuenta.
 
 ## Opciones descartadas
 

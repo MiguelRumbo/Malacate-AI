@@ -331,7 +331,7 @@ Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa
 - [x] C3. Desglose del anillo, partes marcadas como estimadas y «Liberar espacio»
 - [x] C4. Frenos propios y «Permitir siempre este comando», con su pantalla en Ajustes
 - [x] C5. Ajustes: colores de la app, modo inicial por proyecto y Sin freno con confirmación. Falta probar Sin freno con las CLIs reales
-- [ ] C6
+- [x] C6. Panel «Entorno» y archivos creados con la IA que los hizo
 - [ ] C7
 - [ ] C8
 

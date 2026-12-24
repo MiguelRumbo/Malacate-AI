@@ -4,6 +4,7 @@ mod espacio;
 mod medir;
 mod paquete;
 mod repositorio;
+mod resultados;
 mod turno;
 
 use contratos::avisos::Aviso;
@@ -344,6 +345,14 @@ impl Hilos for ModuloHilos {
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos> {
         self.0.repo.hilo(hilo)?;
         self.0.repo.historia(hilo, antes_de, cuantos)
+    }
+
+    fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos> {
+        self.0.entorno(hilo)
+    }
+
+    fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+        self.0.resultados(proyecto)
     }
 
     fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {

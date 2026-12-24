@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Ajustes, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Estado, Evento, Paquete, Proyecto, Regla, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Paquete, Proyecto, Regla, Resultado, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -66,7 +66,7 @@ export const adjunto = (id: number, nombre: string, mas: Partial<Adjunto> = {}):
 });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; ajustes?: Ajustes } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; entorno?: Entorno; resultados?: Resultado[]; ajustes?: Ajustes } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -84,6 +84,8 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     retirar: vi.fn<Puente["retirar"]>(async () => {}),
     detener: vi.fn<Puente["detener"]>(async () => {}),
     continuar: vi.fn<Puente["continuar"]>(async () => {}),
+    entorno: vi.fn<Puente["entorno"]>(async () => datos.entorno ?? { carpeta: "/p/Uno", git: null }),
+    resultados: vi.fn<Puente["resultados"]>(async () => datos.resultados ?? []),
     desglose: vi.fn<Puente["desglose"]>(async () => null),
     liberar: vi.fn<Puente["liberar"]>(async () => {}),
     cuotas: vi.fn<Puente["cuotas"]>(async () => datos.cuotas ?? []),

@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1B; del 1C, los hilos de copias y el espacio de cada sesión, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.4.0
+- Estado: construido hasta el corte 1B; del 1C, los hilos de copias, el espacio de cada sesión, el entorno y los archivos creados, con pantalla
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.5.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -24,6 +24,8 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
 | `continuar(hilo, ia)` | Retoma un hilo interrumpido, con la IA indicada o la que toque | `NadaQueContinuar`, `IaNoPermitida`, `ModoNoDisponible` |
 | `historia(hilo, antes_de, cuantos)` | Los últimos eventos (tope 500), del más viejo al más nuevo | `NoExiste` |
+| `entorno(hilo)` | Su carpeta, la rama y cuántos archivos faltan de guardar en Git | `NoExiste` |
+| `resultados(proyecto)` | Los archivos que aparecieron en los turnos y siguen ahí, con su IA; hasta 200 | `NoExiste` |
 | `desglose(hilo, ia)` | Qué ocupa la sesión de esa IA; `None` si no lo ha informado | `NoExiste` |
 | `liberar(hilo, ia)` | Olvida la sesión de esa IA; la conversación no se borra | `Ocupado`, `NadaQueLiberar`, `NoExiste` |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
@@ -110,6 +112,8 @@ Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `pa
 ## Pendientes y riesgos
 
 - La IA que entra puede repetir una acción que la anterior dejó a medias. El mensaje le pide revisar primero.
+- Si dos hilos trabajan a la vez en la misma carpeta, o la persona crea un archivo durante un turno, se le anota a la IA de ese turno.
+- Un archivo que la IA renombra aparece como nuevo. Un turno anota hasta 100.
 - Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
 - Detener puede tardar unos 13 segundos si la IA no responde; la pantalla no lo explica.
 - Definir cómo propone hilos el chat principal con cada IA.

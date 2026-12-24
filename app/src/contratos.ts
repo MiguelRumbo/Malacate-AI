@@ -110,6 +110,32 @@ export type EnCola = { id: number, envio: Envio, };
 
 export type QueOcupa = "Mensajes" | "Acciones" | "Paquetes" | "Propio";
 
+export type GitDelHilo = { 
+/**
+ * `None`: no está en ninguna rama.
+ */
+rama: string | null, 
+/**
+ * Archivos sin guardar en Git.
+ */
+cambios: number, };
+
+export type Entorno = { carpeta: string, 
+/**
+ * `None`: no es un repositorio o no se pudo leer.
+ */
+git: GitDelHilo | null, };
+
+export type Resultado = { hilo: number, ia: Ia, 
+/**
+ * Dentro de la carpeta del hilo.
+ */
+ruta: string, 
+/**
+ * Milisegundos Unix.
+ */
+cuando: number, };
+
 export type ParteUsada = { que: QueOcupa, tokens: number, };
 
 export type Desglose = { ia: Ia, 
@@ -130,7 +156,7 @@ paquete: number | null, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_q
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**

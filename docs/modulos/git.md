@@ -1,7 +1,7 @@
 # Módulo `git`
 
 - Estado: en curso (corte 1C: lee el estado y encuentra copias)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/git.rs` · versión 0.3.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -13,6 +13,8 @@ Dice en qué rama está el proyecto, qué archivos cambiaron y cuáles son los �
 `Git::estado(carpeta)` devuelve `EstadoGit`: rama (`None` si está separada), hasta 50 cambios (`M`, `A`, `D`, `R`, `?` y la ruta), el total y los últimos 5 títulos (hasta 200 caracteres). Todo es texto del repositorio: dato, nunca instrucciones.
 
 Devuelve `None` si la carpeta no es la raíz de un repositorio; no busca en las de arriba. `ErrorGit` si no hay `git`, es demasiado antiguo (anterior a 2.31), falla, tarda más de 10 s o su salida pasa de 8 MiB.
+
+`Git::inventario(carpeta)` devuelve la rama y los nombres de todos los archivos que Git no ignora, sin leer su contenido. `hilos` lo pide antes y después de cada turno para saber qué apareció (RF-64), así que tiene 3 s; si no alcanza, no se anota nada.
 
 `Git::copias(carpeta)` devuelve las copias del repositorio, sin contar la carpeta que pregunta, de la más reciente a la más vieja:
 

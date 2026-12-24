@@ -390,6 +390,26 @@ impl Repositorio {
         })
     }
 
+    /// Los archivos que aparecieron en los turnos del proyecto, del más nuevo al más viejo.
+    pub fn creados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+        self.con(|c| {
+            let mut consulta = c.prepare(
+                "SELECT e.hilo, t.ia, e.cuando, e.contenido
+                 FROM eventos e JOIN turnos t ON t.id = e.turno JOIN hilos h ON h.id = e.hilo
+                 WHERE h.proyecto = ?1 AND e.contenido LIKE '{\"tipo\":\"Creados\"%' ORDER BY e.numero DESC",
+            )?;
+            let mut filas = consulta.query([proyecto])?;
+            let mut salida = Vec::new();
+            while let Some(f) = filas.next()? {
+                let ia: Ia = json(serde_json::from_str(&f.get::<_, String>(1)?))?;
+                let Contenido::Creados(rutas) = json(serde_json::from_str(&f.get::<_, String>(3)?))? else { continue };
+                let (hilo, cuando) = (f.get(0)?, f.get(2)?);
+                salida.extend(rutas.into_iter().map(|ruta| Resultado { hilo, ia, ruta, cuando }));
+            }
+            Ok(salida)
+        })
+    }
+
     /// Los que esa IA recibió, del más viejo al más nuevo.
     pub fn turnos_de(&self, hilo: i64, ia: Ia) -> Result<Vec<i64>, ErrorHilos> {
         self.con(|c| {
@@ -481,6 +501,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
         Contenido::AccionInicia { id, que } => Contenido::AccionInicia { id, que: tapar(&que) },
         Contenido::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida: tapar(&salida) },
         Contenido::Interrumpido(Motivo::Error(detalle)) => Contenido::Interrumpido(Motivo::Error(tapar(&detalle))),
+        Contenido::Creados(rutas) => Contenido::Creados(rutas.iter().map(|r| tapar(r)).collect()),
         otro => otro,
     }
 }

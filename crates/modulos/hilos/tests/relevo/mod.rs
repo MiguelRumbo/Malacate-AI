@@ -5,7 +5,7 @@ use crate::reabrir;
 use contratos::contexto::Intervencion;
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::Modo;
+use contratos::permisos::{Modo, Veredicto};
 use contratos::proyectos::Relevo;
 use contratos::reparto::PorQue;
 use nucleo::ahora;
@@ -567,4 +567,30 @@ fn rf_56_desglose_y_liberar_espacio() {
     assert_eq!(mundo.claude.registro.mensajes()[1], con_paquete(1, "sigue"));
     let d = mundo.hilos.desglose(hilo, ia).unwrap().unwrap();
     assert_eq!((d.usados, d.partes), (1_000, vec![]));
+}
+
+#[test]
+fn rf_64_cada_archivo_dice_que_ia_lo_hizo() {
+    let mundo = dos();
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    std::fs::write(mundo.carpeta.path().join("viejo.txt"), "x").unwrap();
+    mundo.claude.guion(vec![sesion("s1"), Paso::Pide("viejo.txt"), Paso::Pide("plan.md"), Paso::Respuestas, fin()]);
+    mundo.enviar("haz el plan");
+    listo_con(&mundo, 1, 0);
+    mundo.codex.guion(vec![sesion("x1"), Paso::Pide("foto.png"), Paso::Respuestas, limite_sin_hora()]);
+    let a_codex = Envio { ia: Some(Ia::Codex), modelo: None, esfuerzo: None, ..envio("haz la foto") };
+    mundo.hilos.enviar(mundo.hilo, a_codex).unwrap();
+    esperar("codex", || mundo.hilos.resultados(1).unwrap().len() == 2);
+    let hechos = || {
+        let todos = mundo.hilos.resultados(1).unwrap();
+        todos.into_iter().map(|r| (r.ia, r.ruta)).collect::<Vec<_>>()
+    };
+    // Aunque el turno no haya terminado bien.
+    assert_eq!(hechos(), [(Ia::Codex, "foto.png".to_string()), (Ia::Claude, "plan.md".into())]);
+    std::fs::remove_file(mundo.carpeta.path().join("plan.md")).unwrap();
+    assert_eq!(hechos(), [(Ia::Codex, "foto.png".to_string())]);
+
+    let entorno = mundo.hilos.entorno(mundo.hilo).unwrap();
+    assert_eq!((entorno.carpeta.as_path(), entorno.git), (mundo.carpeta.path(), None));
+    assert_eq!(mundo.hilos.resultados(99), Err(ErrorHilos::NoExiste));
 }

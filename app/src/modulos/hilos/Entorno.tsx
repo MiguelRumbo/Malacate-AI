@@ -1,0 +1,93 @@
+import { BookOpen, File, Folder, GitBranch, Plug } from "lucide-react";
+import { useEffect, useState } from "react";
+import type { Entorno as Datos, Hilo, Proyecto, Resultado } from "../../contratos";
+import type { Puente } from "../../puente";
+import { explicar, textos } from "../../textos/es";
+import { visible } from "../../ui/BloqueGrana";
+import { Boton } from "../../ui/Boton";
+import { hora } from "../../ui/hora";
+
+const t = textos.entorno;
+const A_LA_VISTA = 6;
+
+/** Dónde trabaja el hilo y qué han hecho las IAs en el proyecto. Se usa con `key` del hilo. */
+export function Entorno({ puente, proyecto, hilo }: { puente: Puente; proyecto: Proyecto; hilo: Hilo }) {
+  const [datos, setDatos] = useState<Datos | null>(null);
+  const [cuenta, setCuenta] = useState<{ archivos: number; decisiones: number } | null>(null);
+  const [resultados, setResultados] = useState<Resultado[] | null>(null);
+  const [todos, setTodos] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const estado = hilo.estado.tipo;
+
+  // Se vuelve a leer cada vez que un turno empieza o termina.
+  useEffect(() => {
+    let vivo = true;
+    setError(null);
+    const pon =
+      <T,>(poner: (valor: T) => void) =>
+      (valor: T) =>
+        void (vivo && poner(valor));
+    const fallo = (e: unknown) => vivo && setError(explicar(e));
+    puente.entorno(hilo.id).then(pon(setDatos), fallo);
+    puente.resultados(proyecto.id).then(pon(setResultados), fallo);
+    Promise.all([puente.adjuntos(proyecto.id), puente.decisiones(proyecto.id)])
+      .then(([a, d]) => ({ archivos: a.length, decisiones: d.length }))
+      .then(pon(setCuenta), fallo);
+    return () => void (vivo = false);
+  }, [puente, proyecto.id, hilo.id, estado]);
+
+  const lista = todos ? resultados : resultados?.slice(0, A_LA_VISTA);
+  const git = datos?.git;
+  return (
+    <aside className="entorno" aria-label={t.titulo}>
+      <h2>{t.titulo}</h2>
+      {error && <p role="alert">{error}</p>}
+      <dl>
+        <div>
+          <dt>
+            <Folder size={15} aria-hidden="true" /> {t.carpeta}
+          </dt>
+          <dd>
+            <code>{visible(datos?.carpeta ?? hilo.copia ?? proyecto.carpeta)}</code>
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <GitBranch size={15} aria-hidden="true" /> {t.rama}
+          </dt>
+          <dd>
+            {!datos ? t.leyendo : !git ? t.sinGit : <code>{git.rama === null ? t.sinRama : visible(git.rama)}</code>}
+            {git && <small>{t.cambios(git.cambios)}</small>}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            <BookOpen size={15} aria-hidden="true" /> {textos.pestanas.contexto}
+          </dt>
+          <dd>{cuenta ? t.sabe(cuenta.archivos, cuenta.decisiones) : t.leyendo}</dd>
+        </div>
+        <div>
+          <dt>
+            <Plug size={15} aria-hidden="true" /> {t.conectores}
+          </dt>
+          <dd>{proyecto.reglas.modo === "SinFreno" ? t.conectoresPropios : t.sinConectores}</dd>
+        </div>
+      </dl>
+      <h2>{t.resultados}</h2>
+      {!resultados && !error && <p>{t.leyendo}</p>}
+      {resultados?.length === 0 && <p>{datos && !git ? t.resultadosSinGit : t.sinResultados}</p>}
+      <ul>
+        {lista?.map((r) => (
+          <li key={`${r.hilo} ${r.ruta}`} className={`ia-${r.ia}`}>
+            <File size={15} aria-hidden="true" />
+            <span title={visible(r.ruta)}>{visible(r.ruta)}</span>
+            <small>
+              <span className="punto" aria-hidden="true" /> {textos.ias[r.ia]}, {hora(r.cuando / 1000)}
+            </small>
+          </li>
+        ))}
+      </ul>
+      {resultados && resultados.length > A_LA_VISTA && !todos && <Boton onClick={() => setTodos(true)}>{t.verTodos(resultados.length)}</Boton>}
+    </aside>
+  );
+}

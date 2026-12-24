@@ -1,0 +1,75 @@
+//! Qué archivos aparecieron mientras trabajaba cada IA. Se comparan los del repositorio antes y después del turno.
+
+use crate::Interno;
+use contratos::git::Inventario;
+use contratos::hilos::*;
+use std::collections::HashSet;
+use std::path::{Component, Path};
+
+/// Más que esto en un turno es una descarga o una copia, no resultados.
+const POR_TURNO: usize = 100;
+const MOSTRADOS: usize = 200;
+
+/// `None` si no se puede saber: sin repositorio, o la IA cambió de rama y todo parecería nuevo.
+pub fn creados(antes: Option<&Inventario>, despues: Option<&Inventario>) -> Option<Vec<String>> {
+    let (antes, despues) = (antes?, despues?);
+    if antes.rama != despues.rama {
+        return None;
+    }
+    let nuevos: Vec<String> = despues.archivos.difference(&antes.archivos).take(POR_TURNO).cloned().collect();
+    (!nuevos.is_empty()).then_some(nuevos)
+}
+
+impl Interno {
+    pub(crate) fn inventario(&self, carpeta: &Path) -> Option<Inventario> {
+        self.servicios.git.inventario(carpeta).ok()?
+    }
+
+    pub(crate) fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+        let de_proyecto = self.proyecto(proyecto)?.carpeta;
+        let hilos = self.repo.todos(proyecto)?;
+        let mut vistos = HashSet::new();
+        let mut salida = Vec::new();
+        for r in self.repo.creados(proyecto)? {
+            let Some(suyo) = hilos.iter().find(|h| h.id == r.hilo) else { continue };
+            let carpeta = suyo.copia.as_ref().unwrap_or(&de_proyecto);
+            let dentro = Path::new(&r.ruta).components().all(|c| matches!(c, Component::Normal(_)));
+            let sigue = || carpeta.join(&r.ruta).symlink_metadata().is_ok();
+            if dentro && vistos.insert((r.hilo, r.ruta.clone())) && sigue() {
+                salida.push(r);
+            }
+            if salida.len() == MOSTRADOS {
+                break;
+            }
+        }
+        Ok(salida)
+    }
+
+    pub(crate) fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos> {
+        let hilo = self.repo.hilo(hilo)?;
+        let carpeta = match hilo.copia {
+            Some(copia) => copia,
+            None => self.proyecto(hilo.proyecto)?.carpeta,
+        };
+        let git = self.servicios.git.estado(&carpeta).ok().flatten();
+        Ok(Entorno { carpeta, git: git.map(|g| GitDelHilo { rama: g.rama, cambios: g.total }) })
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn con(rama: &str, archivos: &[&str]) -> Inventario {
+        Inventario { rama: Some(rama.into()), archivos: archivos.iter().map(|a| a.to_string()).collect() }
+    }
+
+    #[test]
+    fn rf_64_solo_lo_que_aparecio() {
+        let (antes, despues) = (con("main", &["a", "b"]), con("main", &["a", "c"]));
+        assert_eq!(creados(Some(&antes), Some(&despues)), Some(vec!["c".into()]));
+        assert_eq!(creados(Some(&antes), Some(&antes)), None);
+        assert_eq!(creados(None, Some(&despues)), None);
+        assert_eq!(creados(Some(&antes), Some(&con("otra", &["c"]))), None);
+    }
+}

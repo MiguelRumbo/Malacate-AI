@@ -85,17 +85,18 @@
   white-space: nowrap;
 }
 
-.app-cabecera code {
-  overflow: hidden;
-  min-width: 0;
-  color: var(--tinta3);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.app-cabecera .app-entorno {
+  margin-left: auto;
 }
 
-.app-cabecera code {
-  margin-left: auto;
+.app-hilo {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.app-hilo > .hilo {
+  min-width: 0;
 }
 
 .app-copia {

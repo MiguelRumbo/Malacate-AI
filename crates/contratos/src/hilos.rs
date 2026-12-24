@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.4.0.
+//! Contrato de `hilos`, versión 0.5.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
@@ -116,6 +116,8 @@ pub enum Contenido {
         ventana: Option<u64>,
     },
     Interrumpido(Motivo),
+    /// Archivos que aparecieron durante el turno. Rutas dentro de la carpeta del hilo.
+    Creados(Vec<String>),
     /// Esa IA empezará otra sesión con un paquete: lo que ocupaba la anterior ya no cuenta.
     EspacioLiberado {
         ia: Ia,
@@ -132,6 +134,36 @@ pub struct Evento {
     /// Milisegundos Unix.
     pub cuando: i64,
     pub contenido: Contenido,
+}
+
+/// Dónde trabaja un hilo, visto ahora.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Entorno {
+    pub carpeta: PathBuf,
+    /// `None`: no es un repositorio o no se pudo leer.
+    pub git: Option<GitDelHilo>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct GitDelHilo {
+    /// `None`: no está en ninguna rama.
+    pub rama: Option<String>,
+    /// Archivos sin guardar en Git.
+    pub cambios: u32,
+}
+
+/// Un archivo que apareció mientras trabajaba una IA.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Resultado {
+    pub hilo: i64,
+    pub ia: Ia,
+    /// Dentro de la carpeta del hilo.
+    pub ruta: String,
+    /// Milisegundos Unix.
+    pub cuando: i64,
 }
 
 /// Qué ocupa la sesión de una IA. Las partes suman `usados`.
@@ -201,6 +233,9 @@ pub trait Hilos: Send + Sync {
     fn continuar(&self, hilo: i64, ia: Option<Ia>) -> Result<(), ErrorHilos>;
     /// Los últimos `cuantos` anteriores a `antes_de`, del más viejo al más nuevo.
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos>;
+    fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos>;
+    /// Los que siguen ahí, de todos los hilos del proyecto, del más nuevo al más viejo.
+    fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos>;
     /// `None`: la IA no ha informado cuánto ocupa.
     fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos>;
     /// Olvida la sesión de esa IA: su próximo mensaje abre otra con un paquete. La conversación no se borra.

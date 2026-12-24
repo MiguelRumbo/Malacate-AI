@@ -412,6 +412,12 @@ impl Git for GitRoto {
         self.0.lock().unwrap().take().into_iter().for_each(|pasa| pasa());
         Err(ErrorGit("no contesta".into()))
     }
+    /// Lo que hay en la carpeta, sin bajar a otras.
+    fn inventario(&self, carpeta: &Path) -> Result<Option<Inventario>, ErrorGit> {
+        let entradas = std::fs::read_dir(carpeta).map_err(|e| ErrorGit(e.to_string()))?;
+        let archivos = entradas.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        Ok(Some(Inventario { rama: None, archivos }))
+    }
     fn copias(&self, _: &Path) -> Result<Vec<Copia>, ErrorGit> {
         Err(ErrorGit("no contesta".into()))
     }

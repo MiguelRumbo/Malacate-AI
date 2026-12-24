@@ -7,6 +7,7 @@ import { MensajePersona } from "../../ui/MensajePersona";
 import { NombreIa } from "../../ui/NombreIa";
 import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
+import { visible } from "../../ui/BloqueGrana";
 import { esHoy, hora } from "../../ui/hora";
 import { Nudo } from "./Nudo";
 
@@ -102,7 +103,13 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
           {textos.nudo.espero(textos.nudo.duracion(min))}
         </p>,
       );
-    } else if (c.tipo === "EspacioLiberado")
+    } else if (c.tipo === "Creados")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.entorno.nuevos(c.dato.slice(0, 5).map(visible), c.dato.length)}
+        </p>,
+      );
+    else if (c.tipo === "EspacioLiberado")
       salida.push(
         <p key={numero} className="hilo-nota">
           {textos.contexto.liberado(textos.ias[c.dato.ia])}
