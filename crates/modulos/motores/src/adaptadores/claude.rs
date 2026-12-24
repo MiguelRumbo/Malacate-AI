@@ -60,6 +60,10 @@ impl Motor for MotorClaude {
         Ia::Claude
     }
 
+    fn modos(&self) -> Vec<Modo> {
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+    }
+
     fn version(&self) -> Result<String, ErrorMotor> {
         let carpeta = std::env::temp_dir();
         let arranque = arranque(vec!["--version".into()], &carpeta);
@@ -187,6 +191,7 @@ struct Traductor {
     /// Última respuesta del hilo principal: modelo y tokens que ocupan la conversación.
     contexto: Option<(String, u64)>,
     interrumpido: bool,
+    falta_sesion: bool,
 }
 
 impl Traductor {
@@ -199,6 +204,7 @@ impl Traductor {
             rechazo: None,
             contexto: None,
             interrumpido: false,
+            falta_sesion: false,
         }
     }
 
@@ -258,8 +264,10 @@ impl Traductor {
     fn respuesta_de_la_ia(&mut self, mensaje: &Value, eventos: &mut Vec<EventoMotor>) {
         // Un error de la API llega con forma de respuesta. No la escribió la IA.
         if let Some(error) = mensaje["error"].as_str() {
-            if error == "rate_limit" {
-                self.rechazo.get_or_insert(None);
+            match error {
+                "rate_limit" => _ = self.rechazo.get_or_insert(None),
+                "authentication_failed" => self.falta_sesion = true,
+                _ => {}
             }
             return;
         }
@@ -383,6 +391,9 @@ fn cuota_del_aviso(info: &Value) -> Option<Ventana> {
 }
 
 impl crate::sesion::Traductor for Traductor {
+    fn falta_sesion(&self) -> bool {
+        self.falta_sesion
+    }
     fn argumentos(&self) -> Vec<String> {
         let pedido = &self.pedido;
         let modo = match pedido.modo {
@@ -799,6 +810,13 @@ mod pruebas {
             ultimo(&[rechazo("allowed_warning"), final_con(true, "Not logged in · Please run /login")]),
             EventoMotor::Error("Not logged in · Please run /login".into())
         );
+    }
+
+    #[test]
+    fn reconoce_que_falta_iniciar_sesion() {
+        let mut t = traductor(Modo::Auto);
+        lee(&mut t, &[json!({"type":"assistant","session_id":"s","error":"authentication_failed","message":{}})]);
+        assert!(t.falta_sesion());
     }
 
     #[test]

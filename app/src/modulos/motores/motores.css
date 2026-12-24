@@ -1,0 +1,22 @@
+.motores ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.motores li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 7px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.motores small {
+  margin-left: auto;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

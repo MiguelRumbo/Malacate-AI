@@ -1,0 +1,30 @@
+[package]
+name = "malacate"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+contratos.workspace = true
+hilos.workspace = true
+motores.workspace = true
+nucleo.workspace = true
+permisos.workspace = true
+proyectos.workspace = true
+serde.workspace = true
+tauri = "2.13"
+tauri-plugin-dialog = "2.9"
+
+[dev-dependencies]
+tempfile.workspace = true

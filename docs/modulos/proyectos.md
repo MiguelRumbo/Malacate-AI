@@ -1,9 +1,9 @@
 # Módulo `proyectos`
 
-- Estado: planeado
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.1.0 (borrador)
+- Estado: construido en el corte 1A, con pantalla
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.1.0
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
-- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
+- Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
 ## Propósito
 
@@ -13,30 +13,27 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 
 ### Servicios que expone
 
-| Método | Recibe | Devuelve | Errores |
+`ModuloProyectos::abrir(base, avisos, casa)` implementa `Proyectos`. `casa` es la carpeta personal; si no se puede resolver, el módulo no abre.
+
+| Método | Recibe | Devuelve | Errores propios |
 |---|---|---|---|
-| `registrar` | carpeta, nombre | `Proyecto` | `CarpetaEnUso`, `CarpetaInvalida` |
-| `listar` | nada | lista de `Proyecto` | ninguno propio |
-| `reglas` | id de proyecto | `Reglas`: IAs permitidas y su orden, modo inicial (Auto), reglas de reparto, relevo automático, tope de hilos | `NoExiste` |
-| `cambiar_reglas` | id, `Reglas` | `Reglas` | `NoExiste`, `ReglaInvalida` |
-| `agregar_repositorio` | id, carpeta | `Proyecto` | `NoExiste`, `CarpetaEnUso`, `CarpetaInvalida` |
-| `archivar` | id | nada | `NoExiste`, `HilosActivos` |
+| `registrar` | carpeta, nombre, IA | `Proyecto` | `NombreVacio`, `CarpetaEnUso`, `CarpetaInvalida` |
+| `listar` | nada | lista de `Proyecto`, en orden de alta | ninguno |
+| `obtener` | id | `Proyecto`, con sus `Reglas` | `NoExiste` |
+| `cambiar_reglas` | id, `Reglas` | `Proyecto` | `NoExiste`, `ReglaInvalida` |
 
-### Eventos que emite
+Todos pueden devolver `Base`. Un dato guardado que no se puede leer es `Base`, nunca un valor por defecto.
 
-| Evento | Contiene | Cuándo |
-|---|---|---|
-| `proyecto.registrado` | id, nombre | se agrega un proyecto |
-| `proyecto.reglas_cambiadas` | id, `Reglas` | cambian sus reglas |
+Llegan en un corte o etapa posterior: `agregar_repositorio` (`Proyecto` con varias carpetas), `archivar` (`HilosActivos`) y en `Reglas` las de reparto, el relevo automático y el tope de hilos.
 
-### Puertos que necesita
+### Avisos que publica
 
-`RepositorioProyectos` (SQLite, en este módulo).
+`Aviso::Proyecto`, después de guardar, al registrar y al cambiar reglas.
 
 ## Dependencias
 
-- Del núcleo: base de datos, eventos, errores.
-- De otros contratos: ninguno.
+- Del núcleo: base de datos y avisos.
+- De contratos: `proyectos`, `avisos`, y los tipos `Ia` y `Modo`.
 
 ## Cómo apagarlo
 
@@ -44,10 +41,13 @@ No se apaga: es parte del corazón de la app.
 
 ## Flujo principal
 
-1. La persona elige una carpeta.
+1. La persona elige una carpeta y un nombre (se le quitan los espacios de los lados).
 2. Se resuelve su ruta real, sin enlaces simbólicos.
-3. Si ya es de otro proyecto, se rechaza.
-4. Se guarda con solo una IA permitida; las demás las agrega la persona. El modo inicial es Auto.
+3. Se rechaza si no existe, es un archivo, es la raíz del disco, es la carpeta personal o la contiene, o su ruta no es texto válido. El motivo va escrito en el error.
+4. Se rechaza si es la carpeta de otro proyecto, está dentro de una o contiene una. Se compara por partes de la ruta: `a/bc` no está dentro de `a/b`.
+5. Se guarda con solo una IA permitida y modo Auto. La comprobación del paso 4 y el guardado van en una misma transacción `IMMEDIATE`.
+
+`cambiar_reglas` rechaza una lista de IAs vacía, una IA repetida y Sin freno.
 
 ## Decisiones de diseño
 
@@ -59,8 +59,10 @@ No se apaga: es parte del corazón de la app.
 
 ## Cómo probarlo
 
-RF-10, RF-11 y RF-44. Incluye el caso de llegar a la misma carpeta por un enlace simbólico.
+`cargo test -p proyectos`, con bases temporales y sin cuota. Cubre RF-10: la misma carpeta (también por enlace simbólico), una dentro de otra, la carpeta personal y el disco, dos registros a la vez, las reglas y la reapertura de la base.
 
 ## Pendientes y riesgos
 
-- Definir qué pasa si la carpeta se mueve.
+- Si la carpeta se mueve o se cambia por un enlace, `hilos` no abre el turno y lo dice. Falta poder señalar la nueva ubicación.
+- En macOS, que no distingue mayúsculas, falta comprobar que la misma carpeta escrita de otra forma no entre dos veces.
+- Una carpeta oculta directa de la personal (`~/.ssh`, `~/.config`, `~/.local`) o lo que tenga dentro no entra: ahí hay llaves, sesiones y los datos de la app en Linux. En macOS y Windows los datos de la app viven en otro lugar y falta cubrirlo.

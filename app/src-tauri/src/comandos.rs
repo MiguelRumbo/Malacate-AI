@@ -1,0 +1,129 @@
+//! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
+
+use crate::taller::Taller;
+use contratos::hilos::*;
+use contratos::motores::{ErrorMotor, Ia, Modelo};
+use contratos::permisos::{ErrorPermisos, Modo, Solicitud};
+use contratos::proyectos::{ErrorProyectos, Proyecto};
+use serde::Serialize;
+use std::sync::PoisonError;
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+
+#[derive(Serialize)]
+pub struct EstadoMotor {
+    ia: Ia,
+    version: Option<String>,
+    problema: Option<String>,
+    modelos: Vec<Modelo>,
+    modos: Vec<Modo>,
+}
+
+const SIN_SESION: &str = "Inicia sesión";
+
+#[tauri::command(async)]
+pub fn proyectos(taller: State<'_, Taller>) -> Result<Vec<Proyecto>, ErrorProyectos> {
+    taller.proyectos.listar()
+}
+
+#[tauri::command(async)]
+pub fn elegir_carpeta(app: AppHandle, taller: State<'_, Taller>) -> Option<String> {
+    let carpeta = app.dialog().file().blocking_pick_folder()?.into_path().ok()?;
+    let texto = carpeta.display().to_string();
+    *taller.elegida.lock().unwrap_or_else(PoisonError::into_inner) = Some(carpeta);
+    Some(texto)
+}
+
+/// La carpeta no viene de la pantalla: es la que la persona eligió en el diálogo del sistema.
+#[tauri::command(async)]
+pub fn registrar_proyecto(taller: State<'_, Taller>, nombre: String, ia: Ia) -> Result<Proyecto, ErrorProyectos> {
+    let elegida = taller.elegida.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let elegida = elegida.ok_or_else(|| ErrorProyectos::CarpetaInvalida("Elige primero una carpeta".into()))?;
+    taller.proyectos.registrar(&elegida, &nombre, ia)
+}
+
+#[tauri::command(async)]
+pub fn motores(taller: State<'_, Taller>) -> Vec<EstadoMotor> {
+    let consultas: Vec<_> = taller
+        .motores
+        .iter()
+        .cloned()
+        .map(|motor| {
+            std::thread::spawn(move || {
+                let (ia, modos) = (motor.ia(), motor.modos());
+                let sin_modos = modos.is_empty().then(|| "En este equipo no se puede limitar lo que hace".to_string());
+                match motor.version() {
+                    // Sin la lista de modelos todavía se puede trabajar con el de siempre.
+                    Ok(version) => {
+                        let modelos = motor.modelos();
+                        let sin_sesion = matches!(modelos, Err(ErrorMotor::SinSesion)).then(|| SIN_SESION.to_string());
+                        let (version, problema) = (Some(version), sin_modos.or(sin_sesion));
+                        EstadoMotor { ia, version, problema, modelos: modelos.unwrap_or_default(), modos }
+                    }
+                    Err(error) => EstadoMotor {
+                        ia,
+                        version: None,
+                        problema: Some(match error {
+                            ErrorMotor::NoInstalado(_) => "Sin instalar".into(),
+                            ErrorMotor::SinSesion => SIN_SESION.into(),
+                            otro => otro.to_string(),
+                        }),
+                        modelos: Vec::new(),
+                        modos,
+                    },
+                }
+            })
+        })
+        .collect();
+    consultas.into_iter().filter_map(|c| c.join().ok()).collect()
+}
+
+#[tauri::command(async)]
+pub fn hilo_principal(taller: State<'_, Taller>, proyecto: i64) -> Result<Hilo, ErrorHilos> {
+    taller.hilos.principal(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn historia(
+    taller: State<'_, Taller>,
+    hilo: i64,
+    antes_de: Option<i64>,
+    cuantos: u32,
+) -> Result<Vec<Evento>, ErrorHilos> {
+    taller.hilos.historia(hilo, antes_de, cuantos)
+}
+
+#[tauri::command(async)]
+pub fn cola(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<EnCola>, ErrorHilos> {
+    taller.hilos.cola(hilo)
+}
+
+#[tauri::command(async)]
+pub fn enviar(taller: State<'_, Taller>, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
+    taller.hilos.enviar(hilo, envio)
+}
+
+#[tauri::command(async)]
+pub fn retirar(taller: State<'_, Taller>, mensaje: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.retirar(mensaje)
+}
+
+#[tauri::command(async)]
+pub fn detener(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.detener(hilo)
+}
+
+#[tauri::command(async)]
+pub fn continuar(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.continuar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn permisos_pendientes(taller: State<'_, Taller>) -> Result<Vec<Solicitud>, ErrorPermisos> {
+    taller.permisos.pendientes()
+}
+
+#[tauri::command(async)]
+pub fn resolver_permiso(taller: State<'_, Taller>, id: i64, permitir: bool) -> Result<(), ErrorPermisos> {
+    taller.permisos.resolver(id, permitir)
+}

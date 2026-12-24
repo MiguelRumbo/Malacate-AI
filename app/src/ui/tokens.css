@@ -1,0 +1,122 @@
+@import "@fontsource-variable/schibsted-grotesk/index.css";
+@import "@fontsource/commit-mono/400.css";
+
+/* Los nombres y valores salen de .interface-design/system.md. */
+:root {
+  color-scheme: light dark;
+
+  --lienzo: #E9ECF2;
+  --superficie: #FBFCFE;
+  --alzado: #FFFFFF;
+  --hundido: #F0F2F7;
+  --tinta: #1A1D2E;
+  --tinta2: #464C63;
+  --tinta3: #5F657C;
+  --inverso: #FFFFFF;
+  --linea: #CFD5E1;
+  --linea-suave: #E1E5EE;
+  --grana: #AD1441;
+  --grana-texto: #9E1039;
+  --grana-velo: #FBE8EE;
+  --claude: #B47B12;
+  --codex: #3B5BB5;
+  --antigravity: #3A8560;
+  --mas: #24704C;
+  --mas-velo: #E3F1EA;
+  --menos-velo: #FBE8EE;
+  /* El texto sobre grana es blanco en los dos temas: Inverso no alcanza el contraste en oscuro. */
+  --sobre-grana: #FFFFFF;
+
+  --letra: "Schibsted Grotesk Variable", system-ui, sans-serif;
+  --letra-mono: "Commit Mono", ui-monospace, monospace;
+
+  --barra: 232px;
+  --columna: 680px;
+  --panel: 328px;
+  --radio-boton: 7px;
+  --radio-bloque: 10px;
+  --radio-caja: 12px;
+  --alto-boton: 36px;
+  --alto-boton-cabecera: 34px;
+  --hilo: 4px;
+
+  --curva: cubic-bezier(0.23, 1, 0.32, 1);
+  --t-control: 140ms;
+  --t-menu: 170ms;
+  --t-entrada: 180ms;
+  --t-latido: 1600ms;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --lienzo: #11131D;
+    --superficie: #181B29;
+    --alzado: #212538;
+    --hundido: #13151F;
+    --tinta: #ECEEF6;
+    --tinta2: #B6BCD1;
+    --tinta3: #8F96B0;
+    --inverso: #11131D;
+    --linea: #343A54;
+    --linea-suave: #262B40;
+    --grana: #C92B5B;
+    --grana-texto: #F48BA9;
+    --grana-velo: #33182A;
+    --claude: #E0A63A;
+    --codex: #7F9BF0;
+    --antigravity: #62B68C;
+    --mas: #7ACBA2;
+    --mas-velo: #17302A;
+    --menos-velo: #33182A;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--lienzo);
+  color: var(--tinta);
+  font: 500 14px/20px var(--letra);
+}
+
+code,
+pre {
+  font-family: var(--letra-mono);
+}
+
+button,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.ia-Claude {
+  --ia: var(--claude);
+}
+
+.ia-Codex {
+  --ia: var(--codex);
+}
+
+.ia-Antigravity {
+  --ia: var(--antigravity);
+}
+
+.punto {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ia, var(--linea));
+}

@@ -8,6 +8,7 @@ use contratos::motores::*;
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use pruebas::{Opciones, Resultado};
 use std::process::ExitCode;
+use std::sync::LazyLock;
 use std::thread;
 use std::time::Duration;
 
@@ -44,7 +45,9 @@ fn main() -> ExitCode {
 }
 
 fn motores() -> [&'static dyn Motor; 3] {
-    [&MotorClaude, &MotorCodex, &MotorAntigravity]
+    static ANTIGRAVITY: LazyLock<MotorAntigravity> =
+        LazyLock::new(|| MotorAntigravity { datos: std::env::temp_dir().join("malacate-ensayo") });
+    [&MotorClaude, &MotorCodex, &*ANTIGRAVITY]
 }
 
 fn consultar() {

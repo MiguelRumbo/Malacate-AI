@@ -1,0 +1,20 @@
+.mensaje {
+  padding: 12px 16px;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 23px;
+}
+
+.mensaje p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mensaje-pie {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 8px;
+}

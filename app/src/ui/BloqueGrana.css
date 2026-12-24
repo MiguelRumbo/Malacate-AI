@@ -1,0 +1,59 @@
+.grana {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radio-bloque);
+  background: var(--grana-velo);
+}
+
+.grana h2 {
+  margin: 0;
+  color: var(--grana-texto);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 22px;
+}
+
+.grana-detalle {
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.grana pre {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--radio-boton);
+  background: var(--superficie);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.grana-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.grana-nota {
+  margin-left: auto;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .grana {
+    animation: entra-grana var(--t-entrada) var(--curva);
+  }
+
+  @keyframes entra-grana {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}

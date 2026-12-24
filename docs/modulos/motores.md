@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.3.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -15,6 +15,7 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
+| `modos` | nada | modos en que se puede confiar con esa IA en este equipo; vacío: no se ofrece | ninguno |
 | `version` | nada | versión instalada | `NoInstalado` |
 | `modelos` | nada | lista de `Modelo`: id, nombre y esfuerzos que admite | `NoInstalado`, `SinSesion`, `NoDisponible` |
 | `cuota` | nada | lista de `Ventana`: grupo, duración, porcentaje usado y reinicio | `NoDisponible` |
@@ -95,10 +96,14 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 
 RF-01, RF-02, RF-14, RF-25 y RF-26. Cada adaptador se prueba con muestras guardadas de su CLI, sin red ni cuota. Todos pasan la misma prueba del contrato.
 
+## Qué significa que abrió sesión
+
+`EventoMotor::Sesion` quiere decir que la IA **ya recibió el mensaje**, no solo que abrió una conversación: `hilos` decide con eso si lo reenvía. Codex la anuncia cuando acepta el turno y Antigravity al salir el mensaje. Si falta iniciar sesión, `siguiente` devuelve `ErrorMotor::SinSesion`.
+
 ## Pendientes y riesgos
 
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
-- **Antigravity no ofrece Auto todavía:** crea archivos del proyecto sin consultar, también en Preguntar, y un permiso guardado antes por la persona se cumple sin consultar a Malacate.
+- **Antigravity trabaja encerrada** (`encierro.rs`, solo Linux): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
 - **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
 - El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.
 - En Claude, al retomar una sesión, el consumo no incluye a sus subagentes.

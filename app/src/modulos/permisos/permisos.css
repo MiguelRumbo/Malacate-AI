@@ -1,0 +1,18 @@
+.permiso-linea {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: var(--tinta3);
+  font-size: 13px;
+}
+
+.permiso-linea code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.permiso-aviso {
+  margin: 0;
+  color: var(--grana-texto);
+  font-size: 13px;
+}

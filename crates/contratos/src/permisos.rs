@@ -1,9 +1,10 @@
-//! Contrato de `permisos`, versión 0.2.0.
+//! Contrato de `permisos`, versión 0.3.0.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Modo {
     Plan,
     Preguntar,
@@ -13,6 +14,8 @@ pub enum Modo {
 
 /// Lo que una IA quiere hacer, dicho igual para todas.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Accion {
     Leer {
         rutas: Vec<PathBuf>,
@@ -42,4 +45,46 @@ pub enum Veredicto {
     Permitir,
     Preguntar { motivo: String },
     Negar { motivo: String },
+}
+
+/// Una acción detenida que espera a la persona.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Solicitud {
+    pub id: i64,
+    pub hilo: i64,
+    pub accion: Accion,
+    pub motivo: String,
+    /// Milisegundos Unix.
+    pub creada: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Respuesta {
+    Permitida,
+    Negada,
+    /// El turno terminó sin respuesta. Nada se ejecutó.
+    Vencida,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ErrorPermisos {
+    YaResuelta,
+    Vencida,
+    NoExiste,
+    Base(String),
+}
+
+pub trait Permisos: Send + Sync {
+    fn evaluar(&self, modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto;
+    fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos>;
+    /// `None` mientras la persona no decide. Un error nunca es un sí.
+    fn respuesta(&self, id: i64) -> Result<Option<Respuesta>, ErrorPermisos>;
+    fn resolver(&self, id: i64, permitir: bool) -> Result<(), ErrorPermisos>;
+    fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos>;
+    /// Vence lo pendiente de un hilo, o todo con `None`.
+    fn vencer(&self, hilo: Option<i64>) -> Result<(), ErrorPermisos>;
 }

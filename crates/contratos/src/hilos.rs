@@ -1,0 +1,134 @@
+//! Contrato de `hilos`, versión 0.1.0.
+
+use crate::motores::{Consumo, Ia};
+use crate::permisos::{Modo, Respuesta, Solicitud};
+use serde::{Deserialize, Serialize};
+
+/// Por qué se detuvo un turno.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Motivo {
+    AppCerrada,
+    Detenido,
+    SinCuota {
+        /// Segundos Unix, si la IA lo informó.
+        reinicio: Option<i64>,
+    },
+    SinSesion,
+    Error(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Estado {
+    Listo,
+    Trabajando,
+    EsperaPermiso,
+    /// La cola no avanza sola hasta `continuar` o un envío nuevo.
+    Interrumpido(Motivo),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Hilo {
+    pub id: i64,
+    pub proyecto: i64,
+    pub estado: Estado,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Envio {
+    pub texto: String,
+    /// `None`: lo que la CLI use por defecto.
+    pub modelo: Option<String>,
+    pub esfuerzo: Option<String>,
+    pub modo: Modo,
+}
+
+/// Mensaje guardado que todavía no recibe la IA.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct EnCola {
+    pub id: i64,
+    pub envio: Envio,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Contenido {
+    Mensaje(String),
+    Inicio {
+        ia: Ia,
+        modelo: Option<String>,
+        esfuerzo: Option<String>,
+        modo: Modo,
+    },
+    /// Un tramo de la respuesta. Los seguidos forman un solo texto.
+    Texto(String),
+    AccionInicia {
+        id: String,
+        que: String,
+    },
+    AccionTermina {
+        id: String,
+        bien: bool,
+        salida: String,
+    },
+    Permiso(Solicitud),
+    PermisoResuelto {
+        solicitud: i64,
+        respuesta: Respuesta,
+    },
+    Consumo(Consumo),
+    Contexto {
+        usados: u64,
+        ventana: Option<u64>,
+    },
+    Interrumpido(Motivo),
+    Fin,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Evento {
+    /// Crece siempre; ordena la conversación.
+    pub numero: i64,
+    pub turno: i64,
+    /// Milisegundos Unix.
+    pub cuando: i64,
+    pub contenido: Contenido,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ErrorHilos {
+    NoExiste,
+    TextoVacio,
+    SinTurno,
+    NadaQueContinuar,
+    /// La IA ya recibió ese mensaje.
+    YaEnviado,
+    ModoNoDisponible,
+    IaNoPermitida,
+    Base(String),
+}
+
+pub trait Hilos: Send + Sync {
+    /// El chat principal del proyecto. Lo crea si falta.
+    fn principal(&self, proyecto: i64) -> Result<Hilo, ErrorHilos>;
+    /// Guarda el mensaje antes de volver; el turno corre aparte.
+    fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos>;
+    fn cola(&self, hilo: i64) -> Result<Vec<EnCola>, ErrorHilos>;
+    fn retirar(&self, mensaje: i64) -> Result<(), ErrorHilos>;
+    fn detener(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    fn continuar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Los últimos `cuantos` anteriores a `antes_de`, del más viejo al más nuevo.
+    fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos>;
+    /// Detiene todo y espera a que no quede ningún proceso.
+    fn cerrar(&self);
+}

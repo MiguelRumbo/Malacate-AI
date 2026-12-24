@@ -1,0 +1,45 @@
+//! Base de datos, avisos, candado y reloj que comparten los módulos.
+
+mod avisos;
+mod base;
+mod candado;
+mod nombres;
+
+pub use avisos::Avisos;
+pub use base::{Base, ErrorBase};
+pub use candado::{Candado, ErrorCandado, candado};
+pub use nombres::{es_credencial, es_protegida};
+pub use rusqlite;
+
+use std::fs::{DirBuilder, File, OpenOptions};
+use std::io;
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+/// Milisegundos Unix.
+pub fn ahora() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as i64
+}
+
+// Un pánico de otro hilo no debe tumbar la app entera.
+fn bloquear<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn crear_carpeta(carpeta: &Path) -> io::Result<()> {
+    let mut constructor = DirBuilder::new();
+    constructor.recursive(true);
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut constructor, 0o700);
+    constructor.create(carpeta)
+}
+
+// Nace ya privado: cambiar el modo después dejaría un momento en que otros lo leen.
+fn abrir_privado(archivo: &Path) -> io::Result<File> {
+    let mut opciones = OpenOptions::new();
+    opciones.write(true).create(true).truncate(false);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut opciones, 0o600);
+    opciones.open(archivo)
+}

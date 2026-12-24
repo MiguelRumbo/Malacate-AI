@@ -1,0 +1,165 @@
+.proyectos ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.proyectos-mas {
+  min-height: 28px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.proyectos li button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.proyectos li button:hover,
+.proyectos li button[aria-current="page"] {
+  background: var(--superficie);
+}
+
+.proyectos li button[aria-current="page"] .proyectos-nombre {
+  font-weight: 700;
+}
+
+.proyectos-nombre {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.proyectos-estado {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.proyectos-estado.teNecesita {
+  color: var(--grana-texto);
+  font-weight: 700;
+}
+
+.proyectos-centro,
+.proyectos-nuevo {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  margin: auto;
+  padding: 24px;
+}
+
+.proyectos-centro {
+  align-items: center;
+  text-align: center;
+}
+
+.proyectos-centro h1,
+.proyectos-nuevo h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.proyectos-centro p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.proyectos-nuevo .campo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.proyectos-nuevo legend {
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.proyectos-nuevo code {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.proyectos-nuevo input[type="text"] {
+  width: 100%;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+}
+
+.proyectos-nuevo .opcion {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  font-weight: 400;
+}
+
+.proyectos-nuevo input[type="radio"],
+.proyectos-nuevo input[type="checkbox"] {
+  flex: none;
+  margin: 0;
+  accent-color: var(--tinta);
+}
+
+.proyectos-nuevo .confianza {
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+}
+
+.proyectos-nuevo .confianza legend {
+  float: left;
+  font-weight: 700;
+}
+
+.proyectos-nuevo .confianza .opcion {
+  align-items: flex-start;
+  clear: both;
+}
+
+.proyectos-nuevo .confianza input {
+  margin-top: 3px;
+}
+
+.proyectos-nuevo p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.proyectos-nuevo p[role="alert"] {
+  color: var(--grana-texto);
+}
+
+.campo-acciones {
+  display: flex;
+  gap: 8px;
+}
