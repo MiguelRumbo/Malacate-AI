@@ -14,6 +14,8 @@ XDG_DATA_HOME="$HOME/malacate-prueba" MALACATE_SIMULADO=1 cargo run -p malacate
 
 **Usa ese último comando completo.** La rama guarda los datos de una forma más nueva: si la abres con tus datos de siempre, la versión de `main` ya no podrá leerlos. Así quedan en `malacate-prueba`, una carpeta aparte que puedes borrar después.
 
+Si ya la habías abierto antes, corre primero `git pull` y después los mismos comandos: trae pantallas y piezas nuevas. Lo que probaste en `malacate-prueba` se conserva.
+
 Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele a tu sesión que lo haga.
 
 Úsala con un proyecto de prueba que tenga Git. Las IAs simuladas solo escriben un archivo, `malacate-demo.md`, y solo en la copia de un hilo.

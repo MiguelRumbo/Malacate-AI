@@ -23,8 +23,8 @@ Al acabar, dime en español sencillo qué quedó hecho, qué comprobaste y qué 
 | hecho | Etapa 3 completa: revisar cambios, GitHub, varios repositorios, vista previa y consumo anterior | [etapa 3](../planes/2026-12-24-etapa-3-git-y-github.md) | sí, simulada |
 | hecho | Etapa 4 completa: memoria, agentes, conectores y skills | [etapa 4](../planes/2026-12-24-etapa-4-capacidades.md) | sí, con IAs simuladas |
 | hecho | Etapa 5 completa: pipelines y comparar dos IAs | [etapa 5](../planes/2026-12-24-etapa-5-pipelines.md) | sí, con IAs simuladas |
-| 4 | Lo que MiguelRumbo aprobó el 24 de diciembre: ver [abajo](#aprobado-el-24-de-diciembre) | varios | sí |
-| 5 | Etapa [6](../planes/2026-12-24-etapa-6-alcance.md) y el teléfono, que va al final | solo alcance | no todavía |
+| hecho | Lo que MiguelRumbo aprobó el 24 de diciembre: terminal, medidores, agenda, lecciones y ensayos ([lista](#aprobado-el-24-de-diciembre)) | varios | sí, con IAs simuladas |
+| 4 | Etapa [6](../planes/2026-12-24-etapa-6-alcance.md) y el teléfono, que va al final | solo alcance | no todavía |
 
 Las etapas 3 a 5 están en la rama `feat/etapas-3-en-adelante`, sin unir y sin pull request. Para verla: [probar la rama](probar-la-rama.md).
 
