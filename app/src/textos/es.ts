@@ -1073,6 +1073,9 @@ export const textos = {
     senalando: "Pulsa en la página lo que quieres cambiar. Con Escape lo dejas.",
     nota: "¿Qué quieres cambiar aquí?",
     agregar: "Agregar nota",
+    pedirYa: "Pedirlo ahora",
+    recarga: "Recargar la página cuando la IA termine",
+    enCopia: "Este hilo trabaja en su copia. Para ver aquí sus cambios, la página tiene que correr desde la carpeta de la copia: ábrela en Terminal.",
     descartar: "Descartar",
     detenida: (lugar: string) => `La página quiso ir a ${lugar} y no se le dejó: aquí solo se ven páginas de este equipo.`,
     errores: {

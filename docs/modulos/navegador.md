@@ -36,7 +36,7 @@ Una lectura trae hasta 20,000 letras y 400 elementos; tras cada paso, 5,000. `sr
 
 El módulo no conoce la ventana. La abre y la cierra el puente, que usa estas funciones. `Vista` dice qué página está abierta, si se está señalando, qué se señaló y a dónde quiso irse.
 
-La nota se guarda con `hilos::anotar` (`Sobre::Elemento`), así que sobrevive a recargar la página y a cerrar la app.
+La nota se guarda con `hilos::anotar` (`Sobre::Elemento`), así que sobrevive a recargar la página y a cerrar la app. «Pedirlo ahora» la manda sin pasar por la lista, y la página se recarga cuando la IA termina; se apaga ahí mismo.
 
 ## Cómo apagarlo
 

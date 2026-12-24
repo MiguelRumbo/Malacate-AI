@@ -177,6 +177,7 @@ fn main() -> ExitCode {
             vista::vista_abrir,
             vista::vista_senalar,
             vista::vista_leer,
+            vista::vista_recargar,
             vista::vista_cerrar,
             vista::pagina_de_ia,
             vista::tomar_pagina,

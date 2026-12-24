@@ -77,7 +77,15 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, c
       ) : pestana === "terminal" ? (
         <Terminales puente={puente} hilo={hilo.id} conTerminal={conTerminal} />
       ) : pestana === "navegador" ? (
-        <Navegador puente={puente} proyecto={proyecto.id} hilo={hilo.id} alAnotar={() => void leerNotas().catch(() => {})}>
+        <Navegador
+          puente={puente}
+          proyecto={proyecto.id}
+          hilo={hilo.id}
+          alAnotar={() => void leerNotas().catch(() => {})}
+          pedir={envio && (() => puente.enviarNotas(hilo.id, { ...envio, texto: "" }).then(() => {}))}
+          trabaja={estado === "Trabajando" || estado === "EsperaPermiso"}
+          enCopia={!principal}
+        >
           <Notas puente={puente} hilo={hilo.id} notas={notas} releer={leerNotas} envio={envio} />
         </Navegador>
       ) : (

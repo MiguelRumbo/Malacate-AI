@@ -65,7 +65,8 @@ pub fn vista_abrir(app: AppHandle, taller: State<'_, Taller>, direccion: String)
             .data_directory(taller.datos.join("vista"))
             .on_navigation(move |url| {
                 let taller = revisa.state::<Taller>();
-                let suya = url.as_str() == "about:blank" || taller.navegador.direccion(url.as_str()).is_ok();
+                let suya = ["about:blank", "about:srcdoc"].contains(&url.as_str())
+                    || taller.navegador.direccion(url.as_str()).is_ok();
                 if !suya {
                     let lugar = format!("{}://{}", url.scheme(), url.host_str().unwrap_or_default());
                     *revisa.state::<Detenida>().0.lock().unwrap_or_else(PoisonError::into_inner) = Some(lugar);
@@ -111,6 +112,11 @@ pub fn vista_leer(app: AppHandle, taller: State<'_, Taller>) -> Result<Vista, Er
         let _ = principal.set_focus();
     }
     Ok(Vista { pagina, senalando, senalado, detenida })
+}
+
+#[tauri::command(async)]
+pub fn vista_recargar(app: AppHandle) -> Result<(), ErrorNavegador> {
+    ventana(&app)?.eval("location.reload()").map_err(fallo)
 }
 
 #[tauri::command(async)]

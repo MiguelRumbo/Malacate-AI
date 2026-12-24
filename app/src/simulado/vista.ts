@@ -19,6 +19,7 @@ export function vistaSimulada(): { [K in keyof Puente as K extends `vista${strin
       vista = { ...vista, senalando: false };
       return { ...vista, senalado: senalando && pagina ? { pagina, ...textos.simulado.vista } : null };
     },
+    vistaRecargar: async () => {},
     vistaCerrar: async () => void (vista = cerrada),
     paginaDeIa: async () => null,
     tomarPagina: async () => {},

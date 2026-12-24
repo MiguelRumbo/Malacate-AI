@@ -694,3 +694,5 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** en la ventana de Linux, con IAs simuladas y páginas reales de este equipo: formularios, listas, marcos y avisos; y una página hostil que intentó llamar a la app, irse a otro sitio, abrir ventanas y cambiar un botón.
 **Sin comprobar:** un sitio de internet cargado de verdad (la nube no tiene salida desde la ventana), Windows, macOS e IAs reales.
+
+**Después:** en la vista previa, una nota se puede pedir en el momento y la página se recarga sola al terminar la IA. Falta mandar la imagen del elemento.

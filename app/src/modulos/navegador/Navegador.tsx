@@ -1,10 +1,11 @@
 import { MousePointerClick, X } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Senalado, Vista } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Interruptor } from "../../ui/Interruptor";
 import { recordado, recordar } from "../../ui/recordar";
 import "./navegador.css";
 
@@ -28,11 +29,17 @@ type Props = {
   hilo: number;
   /** Guardó una nota: la lista de abajo se vuelve a leer. */
   alAnotar: () => void;
+  /** Manda ya las notas al hilo. `null`: ninguna IA se puede usar ahora. */
+  pedir: (() => Promise<void>) | null;
+  /** Una IA trabaja en este hilo. */
+  trabaja: boolean;
+  /** El hilo cambia los archivos de su copia, no los del proyecto. */
+  enCopia: boolean;
   children: ReactNode;
 };
 
 /** Maneja la ventana aparte donde se ve la página. Se usa con `key` del hilo. */
-export function Navegador({ puente, proyecto, hilo, alAnotar, children }: Props) {
+export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, enCopia, children }: Props) {
   const clave = `vista.${proyecto}`;
   const [direccion, setDireccion] = useState(() => String(recordado(clave) ?? ""));
   const [servidores, setServidores] = useState<number[] | null>(null);
@@ -41,6 +48,8 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, children }: Props)
   const [detenida, setDetenida] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [recarga, setRecarga] = useState(() => recordado(`${clave}.recarga`) !== false);
+  const trabajaba = useRef(trabaja);
 
   const buscar = useCallback(() => void puente.vistaServidores().then(setServidores, () => setServidores([])), [puente]);
   useEffect(buscar, [buscar]);
@@ -68,6 +77,13 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, children }: Props)
     };
   }, [puente, abierta, vista.senalando]);
 
+  // Para ver el cambio en cuanto la IA acaba. Una página que se recarga sola no pierde nada con otra vez.
+  useEffect(() => {
+    const acabo = trabajaba.current && !trabaja;
+    trabajaba.current = trabaja;
+    if (acabo && abierta && recarga && !vista.senalando) void puente.vistaRecargar().catch(() => {});
+  }, [puente, trabaja, abierta, recarga, vista.senalando]);
+
   async function hacer(que: () => Promise<void>) {
     setError(null);
     try {
@@ -91,13 +107,14 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, children }: Props)
       await puente.vistaSenalar(si);
       setVista((v) => ({ ...v, senalando: si }));
     });
-  const anotar = (e: FormEvent) => {
+  const anotar = (e: FormEvent, ya: (() => Promise<void>) | null = null) => {
     e.preventDefault();
     if (!senalado || !texto.trim()) return;
     void hacer(async () => {
       await puente.anotar(hilo, { tipo: "Elemento", dato: senalado }, texto);
       setSenalado(null);
       setTexto("");
+      await ya?.();
       alAnotar();
     });
   };
@@ -145,6 +162,13 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, children }: Props)
         </Boton>
       )}
       {vista.senalando && <p role="status">{t.senalando}</p>}
+      {abierta && (
+        <div className="navegador-recarga">
+          <Interruptor etiqueta={t.recarga} encendido={recarga} alCambiar={() => (setRecarga(!recarga), recordar(`${clave}.recarga`, !recarga))} />
+          <span>{t.recarga}</span>
+        </div>
+      )}
+      {abierta && enCopia && <p>{t.enCopia}</p>}
       {senalado && (
         <form className="navegador-nota" onSubmit={anotar}>
           <strong>{visible(senalado.nombre)}</strong>
@@ -154,6 +178,11 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, children }: Props)
             <Boton type="submit" variante="principal" disabled={!texto.trim()}>
               {t.agregar}
             </Boton>
+            {pedir && (
+              <Boton disabled={!texto.trim()} onClick={(e) => anotar(e, pedir)}>
+                {t.pedirYa}
+              </Boton>
+            )}
             <Boton onClick={() => setSenalado(null)}>{t.descartar}</Boton>
           </div>
         </form>

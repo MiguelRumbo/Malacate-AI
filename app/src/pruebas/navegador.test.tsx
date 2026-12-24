@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "../App";
-import type { Vista } from "../contratos";
+import type { Hilo, Vista } from "../contratos";
 import { textos } from "../textos/es";
 import { doble, hiloAparte } from "./doble";
 
@@ -92,4 +92,24 @@ test("rf_70_un_sitio_se_pregunta_y_se_puede_recordar", async () => {
   expect((await screen.findAllByText(textos.permiso.navegar.Abrir)).length).toBeGreaterThan(0);
   await usuario.click(screen.getAllByRole("button", { name: textos.permiso.siempre.Navegar.nombre })[0]!);
   expect(puente.permitirSiempre).toHaveBeenCalledWith(5);
+});
+
+test("rf_46_pedir_ahora_manda_la_nota_y_la_pagina_se_recarga_al_terminar", async () => {
+  const { usuario, puente, avisar } = await abrir();
+  await usuario.click(screen.getByRole("tab", { name: "Navegador" }));
+  puente.vistaLeer.mockResolvedValue(vista());
+  await usuario.click(await screen.findByRole("button", { name: "localhost:5173" }));
+  expect(await screen.findByText(t.enCopia)).toBeTruthy();
+  await usuario.click(await screen.findByRole("button", { name: t.senalar }));
+  puente.vistaLeer.mockResolvedValueOnce(vista({ senalado: { pagina, selector: "#pagar", nombre: "button Pagar", html: "" } }));
+  await usuario.type(await screen.findByRole("textbox", { name: t.nota }), "Más grande");
+  await usuario.click(boton(t.pedirYa));
+  await waitFor(() => expect(puente.enviarNotas).toHaveBeenCalledTimes(1));
+  expect(puente.anotar).toHaveBeenCalledTimes(1);
+  expect(puente.vistaRecargar).not.toHaveBeenCalled();
+  const poner = async (estado: Hilo["estado"]) => act(async () => avisar({ tipo: "Hilo", dato: hiloAparte({ estado }) }));
+  await poner({ tipo: "Trabajando" });
+  await waitFor(() => expect(screen.getAllByText(textos.estados.trabajando).length).toBeGreaterThan(0));
+  await poner({ tipo: "Listo" });
+  await waitFor(() => expect(puente.vistaRecargar).toHaveBeenCalledTimes(1));
 });

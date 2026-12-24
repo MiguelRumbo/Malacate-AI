@@ -234,6 +234,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     vistaAbrir: vi.fn<Puente["vistaAbrir"]>(async () => ({ pagina: "http://localhost:5173/", senalando: false, senalado: null, detenida: null })),
     vistaSenalar: vi.fn<Puente["vistaSenalar"]>(async () => {}),
     vistaLeer: vi.fn<Puente["vistaLeer"]>(async () => ({ pagina: null, senalando: false, senalado: null, detenida: null })),
+    vistaRecargar: vi.fn<Puente["vistaRecargar"]>(async () => {}),
     vistaCerrar: vi.fn<Puente["vistaCerrar"]>(async () => {}),
     paginaDeIa: vi.fn<Puente["paginaDeIa"]>(async () => null),
     tomarPagina: vi.fn<Puente["tomarPagina"]>(async () => {}),

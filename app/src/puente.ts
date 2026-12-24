@@ -197,6 +197,7 @@ export interface Puente {
   vistaSenalar(senalar: boolean): Promise<void>;
   /** Lo señalado se entrega una sola vez. */
   vistaLeer(): Promise<Vista>;
+  vistaRecargar(): Promise<void>;
   vistaCerrar(): Promise<void>;
   /** La página que usa la IA de ese hilo. `null`: ninguna. */
   paginaDeIa(hilo: number): Promise<PaginaDeIa | null>;
@@ -375,6 +376,7 @@ export const puenteTauri: Puente = {
   vistaAbrir: (direccion) => pedir("vista_abrir", { direccion }),
   vistaSenalar: (senalar) => pedir("vista_senalar", { senalar }),
   vistaLeer: () => pedir("vista_leer"),
+  vistaRecargar: () => pedir("vista_recargar"),
   vistaCerrar: () => pedir("vista_cerrar"),
   paginaDeIa: (hilo) => pedir("pagina_de_ia", { hilo }),
   tomarPagina: (hilo, tomada) => pedir("tomar_pagina", { hilo, tomada }),
