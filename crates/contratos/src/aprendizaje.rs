@@ -1,4 +1,4 @@
-//! Contrato de `aprendizaje`, versión 0.1.0.
+//! Contrato de `aprendizaje`, versión 0.2.0.
 
 use crate::motores::Ia;
 use crate::reparto::{Preferencia, Tarea};
@@ -86,6 +86,28 @@ pub struct Aprendido {
     pub por_saber: Vec<Conteo>,
     /// Los que hacen falta por IA.
     pub hacen_falta: u32,
+    /// Qué eligió la persona a ciegas. Es un gusto, no una prueba: no cambia nada solo.
+    pub a_ciegas: Vec<Preferida>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Preferida {
+    pub ia: Ia,
+    /// Cuántas veces se quedó la persona con su trabajo, de `de` comparaciones.
+    pub elegida: u32,
+    pub de: u32,
+}
+
+/// Una comparación ya resuelta en que las dos terminaron.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Comparado {
+    pub comparacion: i64,
+    pub proyecto: i64,
+    pub elegida: Ia,
+    pub otra: Ia,
+    /// Milisegundos Unix.
+    pub cuando: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -102,6 +124,8 @@ pub enum ErrorAprendizaje {
 pub trait Aprendizaje: Send + Sync {
     /// Lo mismo dos veces cuenta una. En pausa no guarda nada y no falla.
     fn observar(&self, hecho: &Hecho) -> Result<(), ErrorAprendizaje>;
+    /// La misma dos veces cuenta una. En pausa no guarda nada y no falla.
+    fn comparar(&self, comparado: &Comparado) -> Result<(), ErrorAprendizaje>;
     fn aprendido(&self, proyecto: i64) -> Result<Aprendido, ErrorAprendizaje>;
     /// Con un no, no se vuelve a preguntar lo mismo.
     fn responder(&self, ajuste: i64, si: bool) -> Result<(), ErrorAprendizaje>;

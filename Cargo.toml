@@ -20,6 +20,7 @@ git = { path = "crates/modulos/git" }
 github = { path = "crates/modulos/github" }
 hilos = { path = "crates/modulos/hilos" }
 motores = { path = "crates/modulos/motores" }
+comparaciones = { path = "crates/modulos/comparaciones" }
 navegador = { path = "crates/modulos/navegador" }
 nucleo = { path = "crates/nucleo" }
 permisos = { path = "crates/modulos/permisos" }

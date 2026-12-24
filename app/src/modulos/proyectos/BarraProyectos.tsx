@@ -5,18 +5,21 @@ import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { hace } from "../../ui/hora";
 import { MarcaEstado } from "../../ui/MarcaEstado";
-import { marcaDe, ordenar } from "../../ui/estados";
+import { marcaDe, masUrgente, ordenar, type Marca } from "../../ui/estados";
 import "./proyectos.css";
 
 const t = textos.proyectos;
 
 export type HiloEnBarra = { hilo: Hilo; nombre: string; pide?: Solicitud };
+export type ComparacionEnBarra = { id: number; nombre: string; marca: Marca; texto: string };
 export type ProyectoEnBarra = {
   proyecto: Proyecto;
   /** Su chat principal y los ayudantes: cuentan para el estado del proyecto. */
   propios: HiloEnBarra[];
   /** Los que la persona abrió y no archivó. */
   hilos: HiloEnBarra[];
+  /** Las que faltan por elegir. Van en tinta: su color diría quién es. */
+  comparaciones: ComparacionEnBarra[];
 };
 
 const conMarca = (h: HiloEnBarra) => ({ ...h, ...marcaDe(h.hilo, h.pide) });
@@ -28,11 +31,13 @@ type Props = {
   /** El que se ve ahora; `null`, el chat del proyecto. */
   hiloElegido: number | null;
   alElegirHilo: (hilo: Hilo) => void;
+  comparacionElegida: number | null;
+  alElegirComparacion: (proyecto: number, id: number) => void;
   alAgregar: () => void;
   ahora: number;
 };
 
-export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alElegirHilo, alAgregar, ahora }: Props) {
+export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alElegirHilo, comparacionElegida, alElegirComparacion, alAgregar, ahora }: Props) {
   // Lo que la persona abrió o cerró a mano. Los demás: solo el elegido está abierto.
   const [abiertos, setAbiertos] = useState<Record<number, boolean>>({});
   const [terminados, setTerminados] = useState<Record<number, boolean>>({});
@@ -74,10 +79,10 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
         </Boton>
       </div>
       <ul>
-        {proyectos.map(({ proyecto: p, propios, hilos }) => {
+        {proyectos.map(({ proyecto: p, propios, hilos, comparaciones }) => {
           const abierto = abiertos[p.id] ?? p.id === elegido;
           // Plegado, dice lo que más urge de todo el proyecto.
-          const { marca, texto } = ordenar((abierto ? propios : [...propios, ...hilos]).map(conMarca))[0] ?? { marca: "quieto" as const, texto: "" };
+          const { marca, texto } = masUrgente([...(abierto ? propios : [...propios, ...hilos]).map(conMarca), ...(abierto ? [] : comparaciones)]) ?? { marca: "quieto" as const, texto: "" };
           const vivos = acomodar(hilos.filter((h) => h.hilo.situacion !== "Terminado"));
           const hechos = acomodar(hilos.filter((h) => h.hilo.situacion === "Terminado"));
           const Flecha = abierto ? ChevronDown : ChevronRight;
@@ -89,7 +94,7 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
                 </button>
                 <button type="button" className="barra-nombre" aria-current={p.id === elegido ? (hiloElegido === null ? "page" : "true") : undefined} onClick={() => alElegir(p.id)}>
                   <span className="proyectos-nombre">{p.nombre}</span>
-                  {vivos.length > 0 && <span className="barra-hace">{t.cuantos(vivos.length)}</span>}
+                  {vivos.length + comparaciones.length > 0 && <span className="barra-hace">{t.cuantos(vivos.length + comparaciones.length)}</span>}
                   {marca !== "quieto" && (
                     <span className={`proyectos-estado ${marca}`}>
                       <MarcaEstado marca={marca} />
@@ -100,6 +105,20 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
               </div>
               {abierto && (
                 <ul className="proyectos-hilos" aria-label={t.hilos(p.nombre)}>
+                  {comparaciones.map((c) => (
+                    <li key={`comparar-${c.id}`}>
+                      <button type="button" className="barra-hilo" aria-current={c.id === comparacionElegida ? "page" : undefined} onClick={() => alElegirComparacion(p.id, c.id)}>
+                        <span className="barra-tramo" aria-hidden="true">
+                          <span />
+                        </span>
+                        <span className="proyectos-nombre">{c.nombre}</span>
+                        <span className={`proyectos-estado ${c.marca}`}>
+                          <MarcaEstado marca={c.marca} />
+                          <span>{c.texto}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
                   {vivos.map(renglon)}
                   {hechos.length > 0 && (
                     <li>

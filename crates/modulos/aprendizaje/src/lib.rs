@@ -257,6 +257,14 @@ impl Aprendizaje for ModuloAprendizaje {
         self.evaluar(hecho.proyecto, hecho.cuando)
     }
 
+    fn comparar(&self, comparado: &Comparado) -> Result<(), ErrorAprendizaje> {
+        let _turno = self.esperar();
+        if repositorio::en_pausa(&self.base, comparado.proyecto).map_err(de_base)? {
+            return Ok(());
+        }
+        repositorio::guardar_comparado(&self.base, comparado).map_err(de_base)
+    }
+
     fn aprendido(&self, proyecto: i64) -> Result<Aprendido, ErrorAprendizaje> {
         let _turno = self.esperar();
         let ias = self.reglas(proyecto)?.ias;
@@ -287,7 +295,14 @@ impl Aprendizaje for ModuloAprendizaje {
         ajustes.sort_by_key(|a| (grupo(a.situacion), -a.desde, -a.id));
         let pausa = repositorio::en_pausa(&self.base, proyecto).map_err(de_base)?;
         let por_saber = self.por_saber(proyecto, &ias)?;
-        Ok(Aprendido { pausa, ajustes, por_saber, hacen_falta: HACEN_FALTA })
+        let comparados = repositorio::comparados(&self.base, proyecto).map_err(de_base)?;
+        let preferida = |ia: &Ia| {
+            let elegida = comparados.iter().filter(|(elegida, _)| elegida == ia).count() as u32;
+            let otra = comparados.iter().filter(|(_, otra)| otra == ia).count() as u32;
+            Preferida { ia: *ia, elegida, de: elegida + otra }
+        };
+        let a_ciegas = [Ia::Claude, Ia::Codex, Ia::Antigravity].iter().map(preferida).filter(|p| p.de > 0).collect();
+        Ok(Aprendido { pausa, ajustes, por_saber, hacen_falta: HACEN_FALTA, a_ciegas })
     }
 
     fn responder(&self, ajuste: i64, si: bool) -> Result<(), ErrorAprendizaje> {

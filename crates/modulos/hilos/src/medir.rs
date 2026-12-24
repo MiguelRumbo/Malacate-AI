@@ -23,7 +23,7 @@ impl Interno {
                 continue;
             }
             // Aprender es aparte: aunque falle o entre en pánico, el turno y su medición ya quedaron.
-            let hecho = hecho(&medicion, envio.filter(|_| eligio), &eventos);
+            let hecho = hecho(&medicion, envio.filter(|_| eligio && !self.es_ciego(hilo)), &eventos);
             let aprende = || self.servicios.aprendizaje.observar(&hecho);
             if matches!(catch_unwind(AssertUnwindSafe(aprende)), Ok(Ok(()))) {
                 self.avisos.publicar(Aviso::Aprendido { proyecto });

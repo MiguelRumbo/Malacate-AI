@@ -2,6 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  AComparar,
   Abierto,
   Adjunto,
   Ajustes,
@@ -10,6 +11,7 @@ import type {
   Aviso,
   Cambios,
   Candidato,
+  Comparacion,
   Contenido,
   Copia,
   CuotaDeIa,
@@ -28,6 +30,8 @@ import type {
   Hilo,
   Ia,
   Informe,
+  Letra,
+  Quedo,
   Issue,
   IssueDetalle,
   Mapa,
@@ -54,6 +58,7 @@ import type {
   Tarea,
   Vista,
 } from "./contratos";
+import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { githubSimulado } from "./simulado/github";
 import { revisionSimulada } from "./simulado/revision";
 import { vistaSimulada } from "./simulado/vista";
@@ -118,6 +123,15 @@ export interface Puente {
   quitarNota(id: number): Promise<void>;
   /** Todas en un mensaje, después del texto de `envio`, que puede ir vacío. */
   enviarNotas(hilo: number, envio: Envio): Promise<EnCola>;
+  /** Abre dos hilos ciegos. Cuesta dos trabajos. */
+  comparar(proyecto: number, que: AComparar): Promise<Comparacion>;
+  /** Las que faltan por elegir. */
+  comparaciones(proyecto: number): Promise<Comparacion[]>;
+  detalleComparado(id: number, letra: Letra, archivo: number): Promise<Detalle>;
+  detenerComparacion(id: number): Promise<void>;
+  seguirComparacion(id: number): Promise<void>;
+  /** Dice quién era quién. */
+  elegirComparada(id: number, eleccion: Quedo): Promise<Comparacion>;
   // GitHub: leer sale a internet; `repositorio`, uno del proyecto o `null` para el principal; lo que escribe allá ya lo confirmó la persona. Falla con `ErrorGitHub`.
   githubRepositorio(proyecto: number, repositorio: string | null): Promise<Repositorio>;
   githubPulls(proyecto: number, repositorio: string | null): Promise<Pull[]>;
@@ -205,6 +219,12 @@ export const puenteTauri: Puente = {
   registrarProyecto: (nombre, ia) => pedir("registrar_proyecto", { nombre, ia }),
   agregarRepositorio: (proyecto) => pedir("agregar_repositorio", { proyecto }),
   quitarRepositorio: (proyecto, carpeta) => pedir("quitar_repositorio", { proyecto, carpeta }),
+  comparar: (proyecto, que) => pedir("comparar", { proyecto, que }),
+  comparaciones: (proyecto) => pedir("comparaciones", { proyecto }),
+  detalleComparado: (id, letra, archivo) => pedir("detalle_comparado", { id, letra, archivo }),
+  detenerComparacion: (id) => pedir("detener_comparacion", { id }),
+  seguirComparacion: (id) => pedir("seguir_comparacion", { id }),
+  elegirComparada: (id, eleccion) => pedir("elegir_comparada", { id, eleccion }),
   motores: () => pedir("motores"),
   hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
   hilos: (proyecto) => pedir("hilos", { proyecto }),
@@ -399,7 +419,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -509,6 +529,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   return {
     ...consumo,
     ...revisionSimulada(copias, hilos, enviar),
+    ...comparacionesSimuladas(avisar),
     ...githubSimulado(hilos),
     ...vistaSimulada(),
     ...aprendizajeSimulado(),
@@ -740,7 +761,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
 function aprendizajeSimulado() {
   const desde = Date.now() - 9 * 86_400_000;
   const uno = (id: number, que: Aprendido["ajustes"][number]["que"], situacion: Aprendido["ajustes"][number]["situacion"], casos: number) => ({ id, que, situacion, casos, desde });
-  const vacio = (): Aprendido => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30 });
+  const vacio = (): Aprendido => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30, a_ciegas: [] });
   const proyectos = new Map<number, Aprendido>([
     [
       1,

@@ -1,9 +1,11 @@
 //! El único lugar que conoce los módulos concretos.
 
 use aprendizaje::ModuloAprendizaje;
+use comparaciones::ModuloComparaciones;
 use consumo::{ModuloConsumo, Registros};
 use contexto::ModuloContexto;
 use contratos::aprendizaje::Aprendizaje;
+use contratos::comparaciones::Comparaciones;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
@@ -14,7 +16,7 @@ use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
 use contratos::permisos::Permisos;
-use contratos::proyectos::Proyectos;
+use contratos::proyectos::{Proyecto, Proyectos};
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
 use git::ModuloGit;
@@ -42,6 +44,7 @@ pub struct Taller {
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
     pub navegador: Arc<dyn Navegador>,
+    pub comparaciones: Arc<dyn Comparaciones>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -135,6 +138,15 @@ impl Taller {
         let ayudantes: Arc<dyn Ayudantes> = hilos.clone();
         delegacion.conectar(Arc::downgrade(&ayudantes));
         let hilos: Arc<dyn Hilos> = hilos;
+        let comparaciones = ModuloComparaciones::abrir(
+            base.clone(),
+            avisos.clone(),
+            hilos.clone(),
+            permisos.clone(),
+            aprendizaje.clone(),
+            proyectos.clone(),
+        );
+        let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
             proyectos,
@@ -146,6 +158,7 @@ impl Taller {
             git,
             github,
             navegador: Arc::new(ModuloNavegador),
+            comparaciones,
             hilos,
             motores,
             avisos,
@@ -173,7 +186,8 @@ impl Taller {
 
     pub fn estados(&self) -> Vec<Estado> {
         let proyectos = self.proyectos.listar().unwrap_or_default();
-        proyectos.iter().filter_map(|p| self.hilos.todos(p.id).ok()).flatten().map(|h| h.estado).collect()
+        let hilos = |p: &Proyecto| [self.hilos.todos(p.id), self.hilos.ciegos(p.id)].into_iter().flatten().flatten();
+        proyectos.iter().flat_map(hilos).map(|h| h.estado).collect()
     }
 }
 
@@ -181,10 +195,13 @@ impl Taller {
 mod pruebas {
     use super::*;
     use crate::demo;
+    use contratos::avisos::Aviso;
+    use contratos::comparaciones::*;
     use contratos::consumo::{Filtro, Por};
     use contratos::hilos::*;
     use contratos::motores::Ia;
     use contratos::permisos::{Modo, Respuesta};
+    use contratos::reparto::{Preferencia, Tarea};
     use std::time::{Duration, Instant};
 
     fn esperar<T>(que: &str, mut listo: impl FnMut() -> Option<T>) -> T {
@@ -309,6 +326,7 @@ mod pruebas {
         let nuevos: Vec<Nuevo> = partes
             .into_iter()
             .map(|p| Nuevo {
+                ciego: false,
                 repositorio: None,
                 titulo: p.titulo,
                 envio: Envio { tarea: Some(p.tarea), ..envio(&p.objetivo) },
@@ -384,7 +402,8 @@ mod pruebas {
 
         let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
-        let nuevo = |titulo: &str| Nuevo { repositorio: None, titulo: titulo.into(), envio: envio("hola") };
+        let nuevo =
+            |titulo: &str| Nuevo { ciego: false, repositorio: None, titulo: titulo.into(), envio: envio("hola") };
         let uno = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
         let dos = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
         assert_eq!((uno.sin_guardar, uno.con_lfs), (1, false));
@@ -434,7 +453,7 @@ mod pruebas {
         git(&carpeta, &["commit", "-qm", "uno"]);
         let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
-        let nuevo = Nuevo { repositorio: None, titulo: "Pago".into(), envio: envio("cambia el recibo") };
+        let nuevo = Nuevo { ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("cambia el recibo") };
         let hilo = taller.hilos.abrir(proyecto.id, nuevo).unwrap().hilo;
         let actual = || taller.hilos.todos(proyecto.id).unwrap().into_iter().find(|h| h.id == hilo.id).unwrap();
         let listo = |turnos: usize| {
@@ -503,7 +522,12 @@ mod pruebas {
         let proyecto = taller.proyectos.registrar(&tienda, "Tienda", Ia::Claude).unwrap().id;
         taller.proyectos.agregar_repositorio(proyecto, &servidor).unwrap();
         let abrir = |repositorio: Option<&PathBuf>| {
-            let nuevo = Nuevo { repositorio: repositorio.cloned(), titulo: "Pago".into(), envio: envio("cambia algo") };
+            let nuevo = Nuevo {
+                ciego: false,
+                repositorio: repositorio.cloned(),
+                titulo: "Pago".into(),
+                envio: envio("cambia algo"),
+            };
             taller.hilos.abrir(proyecto, nuevo).map(|a| a.hilo)
         };
         assert!(matches!(abrir(Some(&ajeno)), Err(ErrorHilos::CopiaInvalida(_))));
@@ -538,6 +562,168 @@ mod pruebas {
         taller.hilos.vaciar(dos.id).unwrap();
         assert!(git(&servidor, &["branch", "--list", "hilo/*"]).contains("hilo/pago"));
         assert!(!git(&servidor, &["worktree", "list"]).contains("Papelera"));
+        taller.hilos.cerrar();
+    }
+
+    /// Un taller con un proyecto de Claude y Codex.
+    fn para_comparar(base: &Path) -> (Taller, i64) {
+        let (casa, carpeta) = (base.join("casa"), base.join("tienda"));
+        for nueva in [&casa, &carpeta] {
+            let _ = std::fs::create_dir(nueva);
+        }
+        if !carpeta.join(".git").exists() {
+            git(&carpeta, &["init", "-q"]);
+            git(&carpeta, &["commit", "-qm", "uno", "--allow-empty"]);
+        }
+        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let proyecto = match taller.proyectos.listar().unwrap().first() {
+            Some(proyecto) => proyecto.clone(),
+            None => taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap(),
+        };
+        let mut reglas = proyecto.reglas;
+        reglas.ias = vec![Ia::Claude, Ia::Codex];
+        taller.proyectos.cambiar_reglas(proyecto.id, reglas).unwrap();
+        (taller, proyecto.id)
+    }
+
+    fn a_comparar(objetivo: &str, ias: [Ia; 2]) -> AComparar {
+        AComparar {
+            titulo: "Buscar por color".into(),
+            objetivo: objetivo.into(),
+            repositorio: None,
+            ias: ias.map(|ia| Preferencia { ia, modelo: None, esfuerzo: None }),
+            modo: Modo::Auto,
+            tarea: Tarea::Implementar,
+        }
+    }
+
+    fn comparada(taller: &Taller, id: i64) -> Comparacion {
+        esperar("la comparación", || taller.comparaciones.una(id).ok().filter(|c| !c.en_marcha))
+    }
+
+    /// Lo que recibe la pantalla, menos la cuota de cada IA, que es de todo el equipo.
+    fn delata(texto: &str) -> bool {
+        ["claude", "codex"].iter().any(|n| texto.to_lowercase().contains(n))
+    }
+
+    #[test]
+    fn rf_61_nada_dice_cual_es_cual_antes_de_elegir() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let avisos = taller.avisos.escuchar();
+        let ias = [Ia::Claude, Ia::Codex];
+        let mitad = taller.comparaciones.comparar(proyecto, a_comparar("cambia el color", ias)).unwrap();
+        // Tampoco dice cuál acabó antes.
+        assert!(!mitad.en_marcha || mitad.partes.is_empty());
+        let lista = comparada(&taller, mitad.id);
+        assert_eq!(lista.partes.iter().map(|p| p.letra).collect::<Vec<_>>(), [Letra::A, Letra::B]);
+        for parte in &lista.partes {
+            assert!(parte.resumen.contains("Lo hizo ▒▒▒ simulada."), "{}", parte.resumen);
+            assert_eq!((parte.falla.clone(), parte.cambios.as_ref().unwrap().total), (None, 1));
+            let detalle = taller.comparaciones.detalle(lista.id, parte.letra, 0).unwrap();
+            assert!(!delata(&serde_json::to_string(&detalle).unwrap()));
+        }
+        assert!(!delata(&serde_json::to_string(&lista).unwrap()));
+        for aviso in avisos.try_iter().filter(|a| !matches!(a, Aviso::Cuota(_))) {
+            assert!(!delata(&serde_json::to_string(&aviso).unwrap()), "{aviso:?}");
+        }
+        // Ni por otro camino de la pantalla.
+        let trabajos: Vec<_> = taller.hilos.mapa(proyecto).unwrap().into_iter().flat_map(|m| m.trabajos).collect();
+        let aparte = taller.hilos.todos(proyecto).unwrap().into_iter().filter(|h| h.copia.is_some()).count();
+        assert_eq!((trabajos.len(), taller.hilos.resultados(proyecto).unwrap().len(), aparte), (0, 0, 0));
+        taller.hilos.cerrar();
+    }
+
+    #[test]
+    fn rf_61_elegir_revela_y_guarda() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (taller, proyecto) = para_comparar(&base);
+        let comparar = |que: &str| {
+            let id = taller.comparaciones.comparar(proyecto, a_comparar(que, [Ia::Claude, Ia::Codex])).unwrap().id;
+            comparada(&taller, id).id
+        };
+        let elegir = |id, eleccion| taller.comparaciones.elegir(id, eleccion);
+        let id = comparar("cambia el color");
+        let fin = elegir(id, Quedo::Una(Letra::B)).unwrap();
+        assert_eq!(elegir(id, Quedo::Ninguna), Err(ErrorComparaciones::YaElegida));
+        let hilos = taller.hilos.todos(proyecto).unwrap();
+        for parte in &fin.partes {
+            let hilo = hilos.iter().find(|h| Some(h.id) == parte.hilo).unwrap();
+            assert_eq!(hilo.ia, parte.quien.as_ref().map(|q| q.ia));
+            let (situacion, titulo) = match parte.letra {
+                Letra::B => (Situacion::Abierto, "Buscar por color"),
+                Letra::A => (Situacion::EnPapelera, "Buscar por color (A)"),
+            };
+            assert_eq!((hilo.situacion, hilo.titulo.as_deref(), hilo.sin_ver), (situacion, Some(titulo), false));
+            let nombre = parte.quien.as_ref().unwrap().ia.to_string();
+            assert!(parte.resumen.contains(&nombre), "{}", parte.resumen);
+        }
+        let ganadora = fin.partes[1].quien.as_ref().unwrap().ia;
+        let a_ciegas = || taller.aprendizaje.aprendido(proyecto).unwrap().a_ciegas;
+        assert_eq!(a_ciegas().iter().map(|p| (p.elegida, p.de)).collect::<Vec<_>>().len(), 2);
+        assert!(a_ciegas().iter().all(|p| (p.elegida, p.de) == (u32::from(p.ia == ganadora), 1)));
+
+        // Una que no terminó se dice, se puede elegir y no cuenta.
+        let id = comparar("falla");
+        let partes = taller.comparaciones.una(id).unwrap().partes;
+        assert!(partes.iter().all(|p| matches!(p.falla, Some(Falla::Error(_)))));
+        elegir(id, Quedo::Una(Letra::A)).unwrap();
+        elegir(comparar("cambia"), Quedo::Ninguna).unwrap();
+        elegir(comparar("cambia"), Quedo::LasDos).unwrap();
+        assert!(a_ciegas().iter().all(|p| p.de == 1));
+        assert!(taller.hilos.ciegos(proyecto).unwrap().is_empty());
+        assert!(taller.comparaciones.abiertas(proyecto).unwrap().is_empty());
+        let abiertos = |t: &str| {
+            let suyo = |h: &Hilo| h.titulo.as_deref() == Some(t) && h.situacion == Situacion::Abierto;
+            taller.hilos.todos(proyecto).unwrap().iter().filter(|h| suyo(h)).count()
+        };
+        assert_eq!((abiertos("Buscar por color (A)"), abiertos("Buscar por color (B)")), (1, 1));
+
+        // Lo que no se puede comparar no abre nada.
+        let antes = taller.hilos.todos(proyecto).unwrap().len();
+        let falla = |ias| taller.comparaciones.comparar(proyecto, a_comparar("cambia", ias)).unwrap_err();
+        assert_eq!(falla([Ia::Codex, Ia::Codex]), ErrorComparaciones::Iguales);
+        let sin_permiso = ErrorComparaciones::Hilo(ErrorHilos::IaNoPermitida);
+        assert_eq!(falla([Ia::Claude, Ia::Antigravity]), sin_permiso);
+        assert_eq!(
+            (taller.hilos.todos(proyecto).unwrap().len(), taller.hilos.ciegos(proyecto).unwrap().len()),
+            (antes, 0)
+        );
+        taller.hilos.cerrar();
+    }
+
+    #[test]
+    fn rf_61_un_permiso_se_ve_y_la_comparacion_sobrevive_a_cerrar_la_app() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (taller, proyecto) = para_comparar(&base);
+        let ias = [Ia::Claude, Ia::Codex];
+        let id = taller.comparaciones.comparar(proyecto, a_comparar("publica", ias)).unwrap().id;
+        let dos = || taller.comparaciones.una(id).ok().filter(|c| c.piden.len() == 2);
+        let c = esperar("los permisos", dos);
+        assert!(c.en_marcha && c.partes.is_empty());
+        assert_eq!(taller.comparaciones.elegir(id, Quedo::Ninguna), Err(ErrorComparaciones::EnMarcha));
+        taller.permisos.resolver(c.piden[0].id, false).unwrap();
+        taller.hilos.cerrar();
+        drop(taller);
+
+        let (taller, proyecto) = para_comparar(&base);
+        let abiertas = taller.comparaciones.abiertas(proyecto).unwrap();
+        assert_eq!(abiertas.iter().map(|c| c.id).collect::<Vec<_>>(), [id]);
+        assert!(!delata(&serde_json::to_string(&abiertas).unwrap()));
+        assert!(abiertas[0].partes.iter().any(|p| p.falla == Some(Falla::Detenida)));
+        // Un hilo ciego que ninguna comparación reclama se vuelve a ver.
+        taller
+            .base
+            .con(|c| c.execute("UPDATE comparaciones_partes SET hilo = NULL WHERE letra = '\"A\"'", []))
+            .unwrap();
+        taller.hilos.cerrar();
+        drop(taller);
+        let (taller, proyecto) = para_comparar(&base);
+        assert_eq!(taller.hilos.ciegos(proyecto).unwrap().len(), 1);
+        assert_eq!(taller.hilos.todos(proyecto).unwrap().iter().filter(|h| h.copia.is_some()).count(), 1);
+        assert_eq!(taller.comparaciones.una(id).unwrap().partes[0].falla, Some(Falla::SinAbrir));
         taller.hilos.cerrar();
     }
 }

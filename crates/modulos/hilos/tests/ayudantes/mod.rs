@@ -569,7 +569,7 @@ fn parte(titulo: &str) -> Parte {
 }
 
 fn nuevo(titulo: &str) -> Nuevo {
-    Nuevo { repositorio: None, titulo: titulo.into(), envio: envio("haz esto") }
+    Nuevo { ciego: false, repositorio: None, titulo: titulo.into(), envio: envio("haz esto") }
 }
 
 /// Deja una propuesta en el principal y dice su número.

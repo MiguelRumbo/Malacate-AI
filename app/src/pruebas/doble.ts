@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, PullDetalle, Regla, Resultado, Salida, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Comparacion, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, PullDetalle, Regla, Resultado, Salida, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -8,6 +8,30 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   carpeta: `/p/${nombre}`,
   otros: [],
   reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [] },
+});
+
+export const candidata = (letra: "A" | "B", mas: Partial<Candidata> = {}): Candidata => ({
+  letra,
+  falla: null,
+  resumen: `Resumen ${letra}`,
+  cambios: { archivos: [{ ruta: `color${letra}.ts`, antes: null, clase: "Nuevo", mas: 3, menos: 0 }], total: 1 },
+  quien: null,
+  hilo: null,
+  ...mas,
+});
+
+export const comparacion = (mas: Partial<Comparacion> = {}): Comparacion => ({
+  id: 7,
+  proyecto: 1,
+  titulo: "Buscar por color",
+  objetivo: "Que se pueda buscar por color",
+  creada: 0,
+  sin_guardar: 0,
+  en_marcha: false,
+  piden: [],
+  partes: [candidata("A"), candidata("B")],
+  eleccion: null,
+  ...mas,
 });
 
 export const cuota = (mas: Partial<CuotaDeIa> = {}): CuotaDeIa => ({
@@ -90,7 +114,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -99,6 +123,16 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     registrarProyecto: vi.fn<Puente["registrarProyecto"]>(async (nombre) => proyecto(9, nombre)),
     agregarRepositorio: vi.fn<Puente["agregarRepositorio"]>(async (id) => ({ ...proyectos.find((p) => p.id === id)!, otros: ["/casa/tienda"] })),
     quitarRepositorio: vi.fn<Puente["quitarRepositorio"]>(async (id) => ({ ...proyectos.find((p) => p.id === id)!, otros: [] })),
+    comparar: vi.fn<Puente["comparar"]>(async (id, { titulo, objetivo }) => ({ ...comparacion({ proyecto: id, titulo, objetivo }), en_marcha: true, partes: [] })),
+    comparaciones: vi.fn<Puente["comparaciones"]>(async () => datos.comparaciones ?? []),
+    detalleComparado: vi.fn<Puente["detalleComparado"]>(async () => ({ tipo: "Texto", dato: [[{ clase: "Mas", antes: null, ahora: 1, texto: "color();" }]] })),
+    detenerComparacion: vi.fn<Puente["detenerComparacion"]>(async () => {}),
+    seguirComparacion: vi.fn<Puente["seguirComparacion"]>(async () => {}),
+    elegirComparada: vi.fn<Puente["elegirComparada"]>(async (id, eleccion) => {
+      const c = datos.comparaciones!.find((x) => x.id === id)!;
+      const quien = (ia: "Claude" | "Codex") => ({ ia, modelo: null, esfuerzo: null });
+      return { ...c, eleccion, partes: c.partes.map((p) => ({ ...p, quien: quien(p.letra === "A" ? "Codex" : "Claude"), hilo: p.letra === "A" ? 30 : 31 })) };
+    }),
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
     hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null })),
     hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
@@ -171,7 +205,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
     quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true }),
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     consumo: vi.fn<Puente["consumo"]>(async (filtro, por) => datos.informes?.(filtro, por) ?? informe()),
     exportarConsumo: vi.fn<Puente["exportarConsumo"]>(async () => true),
@@ -181,7 +215,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     consumoEnPausa: vi.fn<Puente["consumoEnPausa"]>(async () => false),
     pausarConsumo: vi.fn<Puente["pausarConsumo"]>(async () => {}),
     borrarConsumo: vi.fn<Puente["borrarConsumo"]>(async () => {}),
-    aprendido: vi.fn<Puente["aprendido"]>(async (): Promise<Aprendido> => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30 })),
+    aprendido: vi.fn<Puente["aprendido"]>(async (): Promise<Aprendido> => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30, a_ciegas: [] })),
     responderAjuste: vi.fn<Puente["responderAjuste"]>(async () => {}),
     deshacerAjuste: vi.fn<Puente["deshacerAjuste"]>(async () => {}),
     pausarAprendizaje: vi.fn<Puente["pausarAprendizaje"]>(async () => {}),

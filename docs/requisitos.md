@@ -92,7 +92,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-51 | Definir agentes reutilizables que funcionen con varias IAs | capacidades | 4 |
 | RF-52 | Buscar, corregir y borrar la memoria compartida | contexto | 4 |
 | RF-60 | Definir y correr pipelines con pasos y aprobaciones | pipelines | 5 |
-| RF-61 | Comparar dos IAs en la misma tarea sin ver cuál es cuál | pipelines | 5 |
+| RF-61 | Comparar dos IAs en la misma tarea sin ver cuál es cuál | comparaciones | 5 |
 | RF-70 | Dejar que una IA use un navegador dentro de la app | navegador | 6 |
 | RF-71 | Abrir y traer sesiones de nube de cada IA | nube | 6 |
 | RF-72 | Controlar ventanas del escritorio | escritorio | 6 |

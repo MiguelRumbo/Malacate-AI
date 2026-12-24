@@ -618,6 +618,8 @@ export const textos = {
     ayudantesDetalle: "Los ayudantes son otras IAs trabajando a la vez: gastan más cuota. Apagado, cada hilo trabaja solo.",
     aLaVez: "Hilos que trabajan a la vez",
     aLaVezDetalle: "Vale para toda la app. Los demás esperan su turno y empiezan solos. El chat principal nunca espera. Más hilos a la vez gastan más rápido tu cuota.",
+    comparar: "Poder comparar dos IAs",
+    compararDetalle: "Al abrir un hilo puedes pedir lo mismo a dos IAs y elegir sin saber cuál es cuál. Cada comparación gasta dos trabajos.",
     colores: "Colores",
     coloresDetalle: "Vale para toda la app.",
     fondo: "Fondo de la conversación",
@@ -690,6 +692,9 @@ export const textos = {
     CarpetaInvalida: (motivo: string) => `Esa carpeta no se puede usar. ${motivo}`,
     ReglaInvalida: (motivo: string) => `Esa regla no es válida. ${motivo}`,
     Base: "No se pudo leer o guardar en este equipo.",
+    Iguales: "Elige dos IAs distintas.",
+    EnMarcha: "Todavía están trabajando.",
+    YaElegida: "Ya habías elegido en esa comparación.",
     otro: "Algo falló. Inténtalo de nuevo.",
   },
 
@@ -716,6 +721,50 @@ export const textos = {
       Tarde: "La página no contesta.",
       Fallo: (motivo: string) => `No se pudo abrir la vista previa. ${motivo}`,
     },
+  },
+  comparar: {
+    titulo: "¿Cuál te sirve más?",
+    detalle: "Las dos recibieron lo mismo y no se vieron entre sí. Sabrás qué IA hizo cada una cuando elijas.",
+    tapado: "Los nombres de las IAs van tapados con ▒▒▒ hasta que elijas.",
+    donde: (proyecto: string) => `Comparar dos IAs, en ${proyecto}`,
+    gasto: "Gastó dos trabajos",
+    volver: "Volver al chat",
+    trabajan: "Las dos están trabajando",
+    trabajanDetalle: "Se enseñan juntas cuando acaben: hasta cuál termina primero diría quién es.",
+    piden: "Una de las dos pide permiso",
+    pidenDetalle: "Lo que pide puede dejar ver quién es. Se enseña entero para que decidas bien.",
+    detener: "Detener las dos",
+    seguir: "Intentar otra vez",
+    seguirDetalle: "Vuelve a trabajar la que no terminó, con la misma IA",
+    opcion: (letra: string) => `Opción ${letra}`,
+    archivos: (n: number) => (n === 1 ? "1 archivo" : `${n} archivos`),
+    termino: "Terminó",
+    fallas: { SinCuota: "Se quedó sin cuota", Detenida: "Se detuvo antes de acabar", SinAbrir: "No se pudo abrir", Error: "Falló" },
+    noCuenta: "Una no terminó. Puedes elegir igual, pero esta comparación no se recuerda.",
+    sinResumen: "No escribió ningún resumen.",
+    listaArchivos: "Archivos",
+    sinArchivos: "No cambió archivos.",
+    sinLeer: "No se pudo leer qué cambió.",
+    verCambios: "Ver cambios",
+    ocultarCambios: "Ocultar cambios",
+    elegir: (letra: string) => `Elegir ${letra}`,
+    ninguna: "Ninguna me sirve",
+    lasDos: "Seguir con las dos",
+    papelera: "La que no elijas va a la papelera y se puede recuperar.",
+    elegiste: (letra: string, ia: string) => `Elegiste la ${letra}: es de ${ia}`,
+    quedan: { Ninguna: "Las dos están en la papelera", LasDos: "Sigues con las dos, cada una en su hilo" },
+    quedanDetalle: "Lo que va a la papelera se recupera desde Trabajo.",
+    hizo: (ia: string) => `Lo hizo ${ia}`,
+    abrirHilo: "Abrir su hilo",
+    enPapelera: "En la papelera",
+    noEsta: "Esa comparación ya no está pendiente.",
+    lista: "Listo para comparar",
+    pide: "Pide permiso",
+    cual: "Lo hacen dos IAs y elijo sin saber cuál es cuál",
+    cuesta: "Cuesta dos trabajos: uno de cada IA. Ninguna releva a la otra si se queda sin cuota.",
+    contra: (ia: string) => `${ia}, contra`,
+    otra: "La otra IA",
+    empezar: "Empezar las dos",
   },
   repositorios: {
     titulo: (n: number) => (n === 1 ? "1 repositorio" : `${n} repositorios`),
@@ -999,6 +1048,9 @@ export const textos = {
     desde: (dia: string) => `Desde el ${dia}`,
     deshacer: "Deshacer",
     deshacerDe: (que: string) => `Deshacer: ${que}`,
+    aCiegas: "Lo que elegiste a ciegas",
+    aCiegasDetalle: "Con cuál te quedaste sin saber de quién era. Dice qué te gustó, no quién programa mejor, y no cambia nada solo.",
+    veces: (n: number, de: number) => `${n} de ${de}`,
     porSaber: "Todavía no puedo saberlo",
     porSaberDetalle: "Quién programa mejor en este proyecto. Con tan pocas tareas, la diferencia puede ser casualidad.",
     sinCasos: "Aún no hay tareas de código contadas.",
@@ -1027,6 +1079,11 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    comparar: {
+      A: { resumen: "Un botón por color arriba del catálogo. Se ve el resultado al instante y el enlace guarda la búsqueda.", archivos: [["catalogo/colores.tsx", 72, 0], ["catalogo/lista.tsx", 18, 6], ["pruebas/color.test.ts", 40, 0]] },
+      B: { resumen: "Una lista desplegable con los colores. Ocupa menos espacio en el celular y muestra solo colores con existencia.", archivos: [["catalogo/filtro.tsx", 55, 0], ["catalogo/lista.tsx", 24, 9], ["datos/colores.ts", 31, 0]] },
+      lineas: ["const colores = disponibles(productos);", "guardarEnEnlace(color);"],
+    },
     vista: { selector: "#pagar", nombre: "button Pagar $120", html: "<button id=\"pagar\">Pagar $120</button>" },
     github: {
       checks: ["Pruebas", "La tienda compila"],
@@ -1187,6 +1244,7 @@ export function explicar(error: unknown): string {
   const t = textos.errores;
   if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
   if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "Git") return t[tipo](String(dato));
+  if (tipo === "Hilo") return explicar(dato);
   const fijo = t[tipo as keyof typeof t];
   return typeof fijo === "string" ? fijo : t.otro;
 }

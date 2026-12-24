@@ -156,8 +156,8 @@ impl Interno {
         let id = self.repo.crear_ayudante(&datos, &copia, &titulo, desde.as_deref()).map_err(delegando)?;
         let envio = Envio { texto, ia: None, modelo: None, esfuerzo: None, modo, tarea: Some(encargo.tarea) };
         let (mensaje, hilo) = self.repo.encolar(id, &envio, false).map_err(delegando)?;
-        self.avisos.publicar(Aviso::Hilo(hilo));
-        self.avisos.publicar(Aviso::HiloCola { hilo: id });
+        self.anunciar(Aviso::Hilo(hilo));
+        self.anunciar(Aviso::HiloCola { hilo: id });
 
         let eleccion = self.elegir(id, &proyecto, &envio, &Salida::nueva(mensaje)).map_err(delegando)?;
         let primera = proyecto.reglas.ias.first().copied();

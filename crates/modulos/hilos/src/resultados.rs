@@ -39,7 +39,7 @@ impl Interno {
         let mut vistos = HashSet::new();
         let mut salida = Vec::new();
         for r in self.repo.creados(proyecto)? {
-            let Some(suyo) = hilos.iter().find(|h| h.id == r.hilo) else { continue };
+            let Some(suyo) = hilos.iter().find(|h| h.id == r.hilo && !self.es_ciego(h.id)) else { continue };
             let carpeta = suyo.copia.as_ref().unwrap_or(&de_proyecto);
             let dentro = Path::new(&r.ruta).components().all(|c| matches!(c, Component::Normal(_)));
             let sigue = || carpeta.join(&r.ruta).symlink_metadata().is_ok();

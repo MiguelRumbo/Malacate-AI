@@ -1,6 +1,6 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
-use contratos::aprendizaje::{Aprendido, Aprendizaje, ErrorAprendizaje, Hecho};
+use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
@@ -577,6 +577,9 @@ impl Aprendizaje for AprendizajeDoble {
             None => Ok(()),
             Some(_) => Err(ErrorAprendizaje::Fallo("no estorba".into())),
         }
+    }
+    fn comparar(&self, _: &Comparado) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
     }
     fn aprendido(&self, _: i64) -> Result<Aprendido, ErrorAprendizaje> {
         unimplemented!()

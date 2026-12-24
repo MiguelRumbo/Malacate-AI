@@ -7,7 +7,7 @@ import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Cuenta } from "../../ui/Cuenta";
 import { Pestanas } from "../../ui/Pestanas";
-import { Codigo, numeroDe } from "./Codigo";
+import { Codigo, numeroDe } from "../../ui/Codigo";
 import { Notas } from "./Notas";
 import "./cambios.css";
 

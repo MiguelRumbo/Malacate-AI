@@ -70,7 +70,7 @@ fn texto(que: &str) -> EventoMotor {
     EventoMotor::Texto(que.into())
 }
 
-fn guion(mensaje: &str) -> Vec<EventoMotor> {
+fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
     // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     // Al relevar no repite el límite: la que entra lo termina.
@@ -109,7 +109,9 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
         let mut pasos = vec![texto("Hago el cambio en la copia de este hilo.\n\n")];
         pasos.extend(accion("a1", "Edit: malacate-demo.md", true, "Guardado"));
         pasos.extend(accion("a2", "Bash: cargo test", true, "12 pruebas pasan"));
-        pasos.push(texto("Listo. Míralo en **Cambios**, a la derecha.\n"));
+        pasos.push(texto("Listo. Míralo en **Cambios**.\n"));
+        // Una IA se nombra a sí misma a cada rato: al comparar a ciegas no debe leerse.
+        pasos.push(texto(&format!("Lo hizo {ia} simulada.\n")));
         pasos
     } else {
         let mut pasos = vec![texto("Reviso el proyecto y te digo qué encontré.\n\n")];
@@ -246,7 +248,7 @@ impl Motor for Simulada {
         cambiar(self.0, &pedido);
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
-        pasos.extend(repartido.unwrap_or_else(|| guion(&pedido.mensaje)));
+        pasos.extend(repartido.unwrap_or_else(|| guion(self.0, &pedido.mensaje)));
         Ok(Box::new(Turno { pasos, espera: None }))
     }
 }

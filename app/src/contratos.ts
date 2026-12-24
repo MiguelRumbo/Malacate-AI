@@ -52,7 +52,11 @@ github: boolean,
 /**
  * La vista previa de las páginas de este equipo.
  */
-vista: boolean, };
+vista: boolean, 
+/**
+ * Pedir lo mismo a dos IAs y elegir sin saber cuál es cuál.
+ */
+comparar: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso";
 
@@ -639,6 +643,12 @@ desde: number, };
 
 export type Conteo = { ia: Ia, modelo: string | null, casos: number, };
 
+export type Preferida = { ia: Ia, 
+/**
+ * Cuántas veces se quedó la persona con su trabajo, de `de` comparaciones.
+ */
+elegida: number, de: number, };
+
 export type Aprendido = { pausa: boolean, 
 /**
  * Los que preguntan, luego los activos y los apagados; en cada grupo, el más nuevo primero.
@@ -651,11 +661,81 @@ por_saber: Array<Conteo>,
 /**
  * Los que hacen falta por IA.
  */
-hacen_falta: number, };
+hacen_falta: number, 
+/**
+ * Qué eligió la persona a ciegas. Es un gusto, no una prueba: no cambia nada solo.
+ */
+a_ciegas: Array<Preferida>, };
+
+export type AComparar = { titulo: string, objetivo: string, 
+/**
+ * Uno de los del proyecto. `None`: el principal.
+ */
+repositorio: string | null, 
+/**
+ * Dos distintas.
+ */
+ias: [Preferencia, Preferencia], modo: Modo, tarea: Tarea, };
+
+export type Letra = "A" | "B";
+
+export type Falla = { "tipo": "SinCuota" } | { "tipo": "Detenida" } | { "tipo": "SinAbrir" } | { "tipo": "Error", "dato": string };
+
+export type Candidata = { letra: Letra, 
+/**
+ * `None`: terminó. Una que no terminó se puede elegir, pero no cuenta para el aprendizaje.
+ */
+falla: Falla | null, 
+/**
+ * Lo último que dijo, con los nombres de las IAs tapados mientras no se elija.
+ */
+resumen: string, 
+/**
+ * `None`: no se pudieron comparar.
+ */
+cambios: Cambios | null, 
+/**
+ * Solo al elegir.
+ */
+quien: Preferencia | null, 
+/**
+ * Su hilo. Solo al elegir.
+ */
+hilo: number | null, };
+
+export type Quedo = { "tipo": "Una", "dato": Letra } | { "tipo": "Ninguna" } | { "tipo": "LasDos" };
+
+export type Comparacion = { id: number, proyecto: number, titulo: string, objetivo: string, 
+/**
+ * Milisegundos Unix.
+ */
+creada: number, 
+/**
+ * Archivos del proyecto que ninguna recibió por no estar guardados en Git.
+ */
+sin_guardar: number, 
+/**
+ * Alguna trabaja o espera. Hasta que acaban las dos no se enseña nada de ninguna: el tiempo también delata.
+ */
+en_marcha: boolean, 
+/**
+ * Lo que piden mientras trabajan.
+ */
+piden: Array<Solicitud>, 
+/**
+ * Vacío mientras `en_marcha`. Primero la A.
+ */
+partes: Array<Candidata>, 
+/**
+ * `None`: falta elegir.
+ */
+eleccion: Quedo | null, };
+
+export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } | { "tipo": "EnMarcha" } | { "tipo": "YaElegida" } | { "tipo": "Apagado" } | { "tipo": "Hilo", "dato": ErrorHilos } | { "tipo": "Base", "dato": string };
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**

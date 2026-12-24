@@ -20,6 +20,7 @@ const datos = (mas: Partial<Aprendido> = {}): Aprendido => ({
   ajustes: [pregunta, documenta, prefiere, apagado],
   por_saber: [{ ia: "Claude", modelo: "opus", casos: 7 }],
   hacen_falta: 30,
+  a_ciegas: [],
   ...mas,
 });
 

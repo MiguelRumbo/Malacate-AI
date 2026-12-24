@@ -73,6 +73,8 @@ struct Interno {
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
     lugares: Mutex<Lugares>,
+    /// El proyecto de cada hilo ciego.
+    ciegos: Mutex<HashMap<i64, i64>>,
     /// Lo que informó cada CLI la primera vez que contestó.
     /// Lo que contestó cada CLI y cuándo; vacío si no pudo.
     modelos: Mutex<HashMap<Ia, (Instant, Vec<Modelo>)>>,
@@ -80,8 +82,10 @@ struct Interno {
 
 impl ModuloHilos {
     pub fn abrir(base: Base, avisos: Avisos, servicios: Servicios) -> Result<Self, ErrorHilos> {
+        let repo = Repositorio::nuevo(base)?;
         let interno = Arc::new(Interno {
-            repo: Repositorio::nuevo(base)?,
+            ciegos: Mutex::new(repo.ciegos()?),
+            repo,
             avisos,
             servicios,
             activos: Mutex::default(),
@@ -127,17 +131,41 @@ impl Interno {
         self.activos.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn ciegos(&self) -> MutexGuard<'_, HashMap<i64, i64>> {
+        self.ciegos.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn es_ciego(&self, hilo: i64) -> bool {
+        self.ciegos().contains_key(&hilo)
+    }
+
+    /// Todo lo de un hilo sale por aquí: lo de un ciego diría quién es.
+    fn anunciar(&self, aviso: Aviso) {
+        let (hilo, importa) = match &aviso {
+            Aviso::Hilo(hilo) => (hilo.id, true),
+            Aviso::HiloEstado { hilo, .. } => (*hilo, true),
+            Aviso::HiloEvento { hilo, .. } | Aviso::HiloCola { hilo } => (*hilo, false),
+            _ => return self.avisos.publicar(aviso),
+        };
+        let proyecto = self.ciegos().get(&hilo).copied();
+        match proyecto {
+            None => self.avisos.publicar(aviso),
+            Some(proyecto) if importa => self.avisos.publicar(Aviso::Comparacion { proyecto }),
+            Some(_) => {}
+        }
+    }
+
     fn publicar(&self, hilo: i64, eventos: Vec<Evento>, estado: Option<&Estado>) {
         let termino = eventos.iter().any(|e| e.contenido == Contenido::Fin);
         for evento in eventos {
-            self.avisos.publicar(Aviso::HiloEvento { hilo, evento });
+            self.anunciar(Aviso::HiloEvento { hilo, evento });
         }
         if let Some(estado) = estado {
-            self.avisos.publicar(Aviso::HiloEstado { hilo, estado: estado_tapado(estado) });
+            self.anunciar(Aviso::HiloEstado { hilo, estado: estado_tapado(estado) });
         }
         // Quedó sin ver. Si no se puede leer, se sabrá al volver a abrir la app.
         if termino && let Ok(hilo) = self.repo.hilo(hilo) {
-            self.avisos.publicar(Aviso::Hilo(hilo));
+            self.anunciar(Aviso::Hilo(hilo));
         }
     }
 
@@ -457,7 +485,24 @@ impl Hilos for ModuloHilos {
     }
 
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
-        self.0.repo.todos(proyecto)
+        let ciegos = self.0.ciegos();
+        Ok(self.0.repo.todos(proyecto)?.into_iter().filter(|h| !ciegos.contains_key(&h.id)).collect())
+    }
+
+    fn ciegos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+        let ciegos = self.0.ciegos();
+        Ok(self.0.repo.todos(proyecto)?.into_iter().filter(|h| ciegos.contains_key(&h.id)).collect())
+    }
+
+    fn descubrir(&self, hilo: i64, titulo: &str) -> Result<Hilo, ErrorHilos> {
+        let hilo = self.0.repo.descubrir(hilo, &vida::titulo(titulo))?;
+        self.0.ciegos().remove(&hilo.id);
+        self.0.anunciar(Aviso::Hilo(hilo.clone()));
+        Ok(hilo)
+    }
+
+    fn resumen(&self, hilo: i64) -> Result<String, ErrorHilos> {
+        Ok(vida::resumen(&self.0.repo.historia(hilo, None, 500)?))
     }
 
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
@@ -472,9 +517,9 @@ impl Hilos for ModuloHilos {
         let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste)?;
         if al_guardar.situacion != Situacion::Abierto {
-            interno.avisos.publicar(Aviso::Hilo(interno.repo.hilo(hilo)?));
+            interno.anunciar(Aviso::Hilo(interno.repo.hilo(hilo)?));
         }
-        interno.avisos.publicar(Aviso::HiloCola { hilo });
+        interno.anunciar(Aviso::HiloCola { hilo });
 
         let mut activos = interno.activos();
         if !activos.contains_key(&hilo) && !interno.cerrado.load(Ordering::SeqCst) {
@@ -504,7 +549,7 @@ impl Hilos for ModuloHilos {
 
     fn retirar(&self, mensaje: i64) -> Result<(), ErrorHilos> {
         let hilo = self.0.repo.retirar(mensaje)?;
-        self.0.avisos.publicar(Aviso::HiloCola { hilo });
+        self.0.anunciar(Aviso::HiloCola { hilo });
         Ok(())
     }
 
@@ -583,7 +628,7 @@ impl Hilos for ModuloHilos {
     fn visto(&self, hilo: i64) -> Result<(), ErrorHilos> {
         self.0.repo.hilo(hilo)?;
         if self.0.repo.visto(hilo)? {
-            self.0.avisos.publicar(Aviso::Hilo(self.0.repo.hilo(hilo)?));
+            self.0.anunciar(Aviso::Hilo(self.0.repo.hilo(hilo)?));
         }
         Ok(())
     }

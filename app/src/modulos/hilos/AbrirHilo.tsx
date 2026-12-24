@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Abierto, Entorno, Envio } from "../../contratos";
+import type { Abierto, Comparacion, Entorno, Envio, Ia, Preferencia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -20,15 +20,23 @@ type Props = {
   puesto: boolean;
   /** Lo que ya viene escrito, por ejemplo desde un issue. */
   inicial?: { titulo: string; objetivo: string } | null;
+  /** Las que pueden hacer lo mismo para comparar. Vacío: no se ofrece. */
+  rivales: Ia[];
+  alComparar: (comparacion: Comparacion) => void;
   alAbierto: (abierto: Abierto) => void;
   alCancelar: () => void;
 };
 
 /** Se usa con `key` del proyecto. */
-export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, alAbierto, alCancelar }: Props) {
+export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, rivales, alComparar, alAbierto, alCancelar }: Props) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [objetivo, setObjetivo] = useState(inicial?.objetivo ?? "");
   const [repositorio, setRepositorio] = useState<string | null>(null);
+  const [comparar, setComparar] = useState(false);
+  const [otra, setOtra] = useState<Ia | null>(null);
+  const una = eleccion?.ia ?? rivales[0] ?? null;
+  const contrarias = rivales.filter((ia) => ia !== una);
+  const rival = otra && contrarias.includes(otra) ? otra : (contrarias[0] ?? null);
   const [entorno, setEntorno] = useState<Entorno | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -47,6 +55,14 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
     setOcupado(true);
     setError(null);
     try {
+      if (comparar && una && rival) {
+        const { modelo, esfuerzo, modo, tarea = "Implementar" } = eleccion;
+        const ias: [Preferencia, Preferencia] = [
+          { ia: una, modelo, esfuerzo },
+          { ia: rival, modelo: null, esfuerzo: null },
+        ];
+        return alComparar(await puente.comparar(proyecto.id, { titulo: titulo.trim(), objetivo, repositorio, ias, modo, tarea }));
+      }
       alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, envio: { ...eleccion, texto: objetivo } }));
     } catch (fallo) {
       setError(explicar(fallo));
@@ -87,12 +103,29 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
       )}
       {controles && <div className="abrir-controles">{controles}</div>}
       {puesto && <p>{t.puesto}</p>}
+      {una && rival && (
+        <div className="abrir-comparar">
+          <label className="opcion">
+            <input type="checkbox" checked={comparar} onChange={(e) => setComparar(e.target.checked)} />
+            {textos.comparar.cual}
+          </label>
+          {comparar && (
+            <>
+              <div>
+                {textos.comparar.contra(textos.ias[una])}
+                <Menu etiqueta={textos.comparar.otra} valor={rival} opciones={contrarias.map((ia) => ({ id: ia, nombre: textos.ias[ia], ia }))} alElegir={(ia) => setOtra(ia as Ia)} />
+              </div>
+              <p>{textos.comparar.cuesta}</p>
+            </>
+          )}
+        </div>
+      )}
       {!eleccion && <p>{textos.proyectos.sinIa}</p>}
       {!repositorio && !!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo}>
-          {ocupado ? t.abriendo : t.empezar}
+          {ocupado ? t.abriendo : comparar && rival ? textos.comparar.empezar : t.empezar}
         </Boton>
         <Boton onClick={alCancelar}>{textos.proyectos.cancelar}</Boton>
       </div>

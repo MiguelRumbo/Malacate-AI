@@ -1,7 +1,7 @@
 # Módulo `aprendizaje`
 
 - Estado: construidos el módulo y la pantalla (corte 2C); falta que `hilos` le entregue los hechos
-- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.2.0
 - Código: `crates/modulos/aprendizaje/` · pantalla: `app/src/modulos/aprendizaje/`
 - Decisiones: [ADR 0008](../adr/0008-aprendizaje-continuo.md) y [ADR 0018](../adr/0018-aprendizaje-por-hechos.md)
 
@@ -14,6 +14,7 @@ Cuenta cómo acaba cada turno y ajusta el reparto, diciendo qué cambió y con c
 | Método | Qué hace | Errores |
 |---|---|---|
 | `observar` | Guarda el hecho (uno por turno) y revisa los ajustes. En pausa no guarda | `Fallo`, `NoExiste` |
+| `comparar` | Cuenta con cuál se quedó la persona a ciegas. No cambia ninguna regla ([ADR 0024](../adr/0024-comparar-a-ciegas.md)) | `Fallo` |
 | `aprendido` | Preguntas, ajustes activos y apagados, y lo que aún no se puede saber | `NoExiste` |
 | `responder` | Sí o no a una pregunta | `NoExiste`, `YaResuelto`, `Fallo` |
 | `deshacer` | Quita la regla del ajuste | `NoExiste`, `YaResuelto` |

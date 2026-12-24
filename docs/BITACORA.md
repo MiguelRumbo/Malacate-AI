@@ -536,3 +536,15 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** con dos repositorios de verdad en pruebas (abrir, cambiar, borrar, restaurar y vaciar) y en la ventana de Linux simulada, abriendo un hilo en el segundo.
 **Sin comprobar:** el diálogo para elegir la carpeta, que se abre fuera de la ventana.
+
+## 2026-12-24: Corte 5B, comparar IAs
+
+**Hecho:** al abrir un hilo, «Lo hacen dos IAs y elijo sin saber cuál es cuál». Módulo `comparaciones` y [ADR 0024](adr/0024-comparar-a-ciegas.md). Se adelantó a la etapa 4 porque es una de las cuatro ideas que pidió MiguelRumbo.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Quién es quién se esconde en el motor: la pantalla no lo recibe hasta elegir.
+- [Claude→MiguelRumbo] Si una no termina se puede elegir igual, pero no se recuerda.
+- [Claude→MiguelRumbo] Lo elegido a ciegas se enseña en Aprendizaje como un gusto; no cambia el reparto.
+
+**Comprobado:** pruebas con dos repositorios y las IAs simuladas que buscan los nombres en todo lo que recibe la pantalla, incluidos los avisos; cerrar la app a medias; y la ventana de Linux de principio a fin.
+**Sin comprobar:** IAs reales. Costaría dos mensajes por comparación.

@@ -48,12 +48,14 @@ Módulo nuevo `pipelines` 0.1.0, apagable; solo usa `hilos`. Estados de una corr
 
 ## Corte 5B: comparar a ciegas
 
+**Construido el 2026-12-24** ([ADR 0024](../adr/0024-comparar-a-ciegas.md), [módulo comparaciones](../modulos/comparaciones.md)), antes que el 5A: es una de las cuatro ideas que pidió MiguelRumbo y no necesita pipelines.
+
 Dos hilos desde el mismo commit, con el mismo objetivo y sin verse. Se muestran como «A» y «B» en orden al azar.
 
-- [ ] `rf_61_nada_dice_cual_es_cual_antes_de_elegir`: ni la pantalla, ni los eventos que recibe, ni los nombres de rama, ni la firma del commit, ni «Soy Claude» en el texto.
-- [ ] `rf_61_elegir_revela_y_guarda`; la que no se elige va a la papelera, recuperable.
-- [ ] `aprendizaje` cuenta la elección como un caso, no como prueba de que una sea mejor.
-- [ ] Si una falla o se queda sin cuota, se dice y no cuenta.
+- [x] `rf_61_nada_dice_cual_es_cual_antes_de_elegir`: ni la pantalla, ni los eventos que recibe, ni los nombres de rama, ni la firma del commit, ni «Soy Claude» en el texto.
+- [x] `rf_61_elegir_revela_y_guarda`; la que no se elige va a la papelera, recuperable.
+- [x] `aprendizaje` cuenta la elección como un caso, no como prueba de que una sea mejor.
+- [x] Si una falla o se queda sin cuota, se dice y no cuenta.
 
 ## Lo que hace falta de MiguelRumbo
 
@@ -62,4 +64,5 @@ Dos hilos desde el mismo commit, con el mismo objetivo y sin verse. Se muestran 
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: con su sí, rama `feat/etapa-5a-pipelines` y contrato `pipelines` 0.1.0.
+- Hecho: 5B, en la rama `feat/etapas-3-en-adelante`, con IAs simuladas.
+- Siguiente paso exacto: 5A, contrato `pipelines` 0.1.0.

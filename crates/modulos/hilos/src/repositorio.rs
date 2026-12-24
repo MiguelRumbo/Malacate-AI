@@ -8,6 +8,7 @@ use contratos::motores::Ia;
 use contratos::permisos::Modo;
 use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
+use std::collections::HashMap;
 
 const TABLAS: &str = "
 CREATE TABLE hilos (id INTEGER PRIMARY KEY, proyecto INTEGER NOT NULL UNIQUE, estado TEXT NOT NULL);
@@ -115,6 +116,9 @@ CREATE TABLE notas (
 );
 ";
 
+/// Forma parte de una comparación sin resolver.
+const CIEGOS: &str = "ALTER TABLE hilos ADD COLUMN ciego INTEGER NOT NULL DEFAULT 0;";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -151,7 +155,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR])
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS])
             .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
@@ -299,6 +303,24 @@ impl Repositorio {
                 .collect()
         })?;
         Ok(todos.into_iter().filter(|h| h.situacion != Situacion::Vaciado).collect())
+    }
+
+    /// El proyecto de cada uno.
+    pub fn ciegos(&self) -> Result<HashMap<i64, i64>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT id, proyecto FROM hilos WHERE ciego")?
+                .query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect()
+        })
+    }
+
+    pub fn cegar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET ciego = 1 WHERE id = ?1", [hilo]).map(drop))
+    }
+
+    pub fn descubrir(&self, hilo: i64, titulo: &str) -> Result<Hilo, ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET ciego = 0, titulo = ?2 WHERE id = ?1", params![hilo, tapar(titulo)]))?;
+        self.hilo(hilo)
     }
 
     /// Lo que ya está en disco pasa a ser un hilo.

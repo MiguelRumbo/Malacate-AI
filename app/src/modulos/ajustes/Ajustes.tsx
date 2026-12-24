@@ -94,6 +94,11 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
             <span>{t.ayudantes}</span>
           </div>
           <p>{t.ayudantesDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.comparar} encendido={valor.comparar} alCambiar={() => void guardar({ comparar: !valor.comparar })} />
+            <span>{t.comparar}</span>
+          </div>
+          <p>{t.compararDetalle}</p>
         </>
       )}
       {valor && parte === "apariencia" && (

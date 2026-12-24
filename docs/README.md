@@ -21,17 +21,18 @@
 | app | en construcción, corte 3A | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | construido, corte 3C | 0.5.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | construido con IAs simuladas, corte 3C | 0.10.0 | [modulos/hilos.md](modulos/hilos.md) |
+| hilos | construido con IAs simuladas, corte 5B | 0.11.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | construido, corte 2B | 0.2.0 | [modulos/reparto.md](modulos/reparto.md) |
 | delegacion | construido con IAs simuladas, corte 2B | 0.1.0 | [modulos/delegacion.md](modulos/delegacion.md) |
 | consumo | construido, corte 3E | 0.4.0 | [modulos/consumo.md](modulos/consumo.md) |
-| aprendizaje | construido, corte 2C | 0.1.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
+| aprendizaje | construido, corte 2C | 0.2.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | en construcción, corte 1C | 0.2.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, corte 1C | 0.5.0 | [modulos/permisos.md](modulos/permisos.md) |
 | git | en construcción, corte 3B | 0.6.0 | [modulos/git.md](modulos/git.md) |
 | github | en construcción, corte 3B | 0.1.0 | [modulos/github.md](modulos/github.md) |
+| comparaciones | construido con IAs simuladas, corte 5B | 0.1.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |
 | navegador | en construcción, corte 3D | 0.1.0 | [modulos/navegador.md](modulos/navegador.md) |
 
 Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.

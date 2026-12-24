@@ -14,7 +14,7 @@ fn sesion(id: &str) -> Paso {
 }
 
 fn nuevo(titulo: &str, objetivo: &str) -> Nuevo {
-    Nuevo { repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
+    Nuevo { ciego: false, repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
 }
 
 fn hilo(mundo: &Mundo, id: i64) -> Hilo {
@@ -65,8 +65,12 @@ fn rf_31_lo_que_no_se_puede_abrir_no_deja_copia() {
     assert_eq!(falla(nuevo("  ", "algo")), ErrorHilos::TextoVacio);
     assert_eq!(falla(nuevo("a", " ")), ErrorHilos::TextoVacio);
     // RF-11: la lista de IAs también vale para un hilo nuevo.
-    let con_codex =
-        Nuevo { repositorio: None, envio: Envio { ia: Some(Ia::Codex), ..envio("algo") }, titulo: "a".into() };
+    let con_codex = Nuevo {
+        ciego: false,
+        repositorio: None,
+        envio: Envio { ia: Some(Ia::Codex), ..envio("algo") },
+        titulo: "a".into(),
+    };
     assert_eq!(falla(con_codex), ErrorHilos::IaNoPermitida);
     assert!(!mundo.carpeta.path().join("Malacate").exists());
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
@@ -320,8 +324,12 @@ fn rf_32_esperar_cuota_suelta_el_lugar() {
     let uno = mundo.hilos.abrir(1, nuevo("uno", "uno")).unwrap().hilo.id;
     esperar("la cuota", || matches!(hilo(&mundo, uno).estado, Estado::EsperaCuota { .. }));
     mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
-    let con_codex =
-        Nuevo { repositorio: None, titulo: "dos".into(), envio: Envio { ia: Some(Ia::Codex), ..envio("dos") } };
+    let con_codex = Nuevo {
+        ciego: false,
+        repositorio: None,
+        titulo: "dos".into(),
+        envio: Envio { ia: Some(Ia::Codex), ..envio("dos") },
+    };
     let dos = mundo.hilos.abrir(1, con_codex).unwrap().hilo.id;
     quieto(&mundo, dos);
     mundo.hilos.cerrar();
@@ -407,4 +415,42 @@ fn rf_36_nunca_mueve_una_carpeta_donde_empieza_un_turno() {
         llave.abrir();
         quieto(&mundo, h.id);
     }
+}
+
+#[test]
+fn rf_61_un_hilo_ciego_no_sale_por_ningun_lado_hasta_descubrirlo() {
+    let mundo = Mundo::nuevo();
+    mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
+    let avisos = mundo.avisos.escuchar();
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    let limite = Paso::Emite(EventoMotor::Limite { reinicio: None, detalle: "sin cuota".into() });
+    mundo.claude.guion(vec![Paso::Pide("nuevo.txt"), Paso::Respuestas, limite]);
+    let pedido = Nuevo {
+        ciego: true,
+        envio: Envio { ia: Some(Ia::Claude), ..envio("haz el pago") },
+        ..nuevo("Pago", "haz el pago")
+    };
+    let id = mundo.hilos.abrir(1, pedido).unwrap().hilo.id;
+    let suyo = || mundo.hilos.ciegos(1).unwrap().into_iter().find(|h| h.id == id).unwrap();
+    // Se quedó sin cuota: ni lo sigue otra IA ni espera.
+    esperar("que pare", || matches!(suyo().estado, Estado::Interrumpido(Motivo::SinCuota { .. })));
+    assert!(mundo.codex.registro.mensajes().is_empty());
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[0].ayudantes, None);
+    let ver = |hilos: &dyn Hilos| {
+        assert!(hilos.todos(1).unwrap().iter().all(|h| h.id != id));
+        assert!(hilos.resultados(1).unwrap().is_empty());
+    };
+    ver(&*mundo.hilos);
+    let vistos: Vec<Aviso> = avisos.try_iter().collect();
+    assert!(vistos.contains(&Aviso::Comparacion { proyecto: 1 }));
+    let de_hilo = |a: &&Aviso| !matches!(a, Aviso::Comparacion { .. } | Aviso::Aprendido { .. });
+    assert_eq!(vistos.iter().find(de_hilo), None);
+
+    ver(&reabrir(&mundo).2);
+    let avisos = mundo.avisos.escuchar();
+    let hilo = mundo.hilos.descubrir(id, " Pago ").unwrap();
+    assert_eq!((hilo.titulo.as_deref(), hilo.ia), (Some("Pago"), Some(Ia::Claude)));
+    assert_eq!(avisos.try_recv().unwrap(), Aviso::Hilo(hilo.clone()));
+    assert_eq!(mundo.hilos.todos(1).unwrap().into_iter().find(|h| h.id == id), Some(hilo));
+    assert!(mundo.hilos.ciegos(1).unwrap().is_empty());
 }

@@ -1,0 +1,78 @@
+.codigo {
+  container-type: inline-size;
+  overflow-x: auto;
+}
+
+.codigo > .boton {
+  margin: 8px;
+}
+
+.codigo-tramo {
+  width: max-content;
+  min-width: 100%;
+  padding: 6px 0;
+}
+
+.codigo-tramo + .codigo-tramo {
+  border-top: 1px dashed var(--linea);
+}
+
+.codigo-linea {
+  display: flex;
+  font: 400 12.5px/22px var(--letra-mono);
+}
+
+.codigo-linea.Mas {
+  background: var(--mas-velo);
+}
+
+.codigo-linea.Menos {
+  background: var(--menos-velo);
+}
+
+.codigo-linea.elegida {
+  box-shadow: inset 2px 0 var(--tinta);
+}
+
+.codigo-linea > :first-child {
+  flex: none;
+  width: 48px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--tinta3);
+  font: inherit;
+  text-align: right;
+}
+
+.codigo-linea > button {
+  cursor: pointer;
+}
+
+.codigo-linea > button:hover,
+.codigo-linea > button:focus-visible {
+  color: var(--tinta);
+  text-decoration: underline;
+}
+
+.codigo-linea > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.codigo-linea > span[aria-hidden] {
+  flex: none;
+  width: 16px;
+}
+
+.codigo-linea.Mas > span[aria-hidden] {
+  color: var(--mas);
+}
+
+.codigo-linea.Menos > span[aria-hidden] {
+  color: var(--grana-texto);
+}
+
+.codigo-linea code {
+  padding-right: 12px;
+  white-space: pre;
+}

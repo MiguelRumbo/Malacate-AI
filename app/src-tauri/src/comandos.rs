@@ -3,6 +3,7 @@
 use crate::taller::Taller;
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
+use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
@@ -122,7 +123,9 @@ pub fn copias(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Copia>, Er
     for repositorio in proyecto.repositorios() {
         copias.extend(taller.git.copias(repositorio)?);
     }
-    copias.retain(|c| !c.carpeta.starts_with(&taller.papelera));
+    let ciegos = taller.hilos.ciegos(proyecto.id).map_err(|e| ErrorGit(format!("{e:?}")))?;
+    let ciega = |c: &Copia| ciegos.iter().any(|h| h.copia.as_ref() == Some(&c.carpeta));
+    copias.retain(|c| !c.carpeta.starts_with(&taller.papelera) && !ciega(c));
     Ok(copias)
 }
 
@@ -659,4 +662,43 @@ pub fn tema(ajustes: &Ajustes) -> Option<Theme> {
         Apariencia::Clara => Some(Theme::Light),
         Apariencia::Oscura => Some(Theme::Dark),
     }
+}
+
+#[tauri::command(async)]
+pub fn comparar(taller: State<'_, Taller>, proyecto: i64, que: AComparar) -> Result<Comparacion, ErrorComparaciones> {
+    taller.comparaciones.comparar(proyecto, que)
+}
+
+#[tauri::command(async)]
+pub fn comparaciones(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Comparacion>, ErrorComparaciones> {
+    taller.comparaciones.abiertas(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn detalle_comparado(
+    taller: State<'_, Taller>,
+    id: i64,
+    letra: Letra,
+    archivo: u32,
+) -> Result<Detalle, ErrorComparaciones> {
+    taller.comparaciones.detalle(id, letra, archivo)
+}
+
+#[tauri::command(async)]
+pub fn detener_comparacion(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorComparaciones> {
+    taller.comparaciones.detener(id)
+}
+
+#[tauri::command(async)]
+pub fn seguir_comparacion(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorComparaciones> {
+    taller.comparaciones.seguir(id)
+}
+
+#[tauri::command(async)]
+pub fn elegir_comparada(
+    taller: State<'_, Taller>,
+    id: i64,
+    eleccion: Quedo,
+) -> Result<Comparacion, ErrorComparaciones> {
+    taller.comparaciones.elegir(id, eleccion)
 }

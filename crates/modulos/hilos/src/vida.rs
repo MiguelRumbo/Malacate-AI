@@ -50,6 +50,10 @@ pub(crate) fn resumen(eventos: &[Evento]) -> String {
     eventos[inicio..=fin].iter().filter_map(trozo).collect()
 }
 
+pub(crate) fn titulo(texto: &str) -> String {
+    texto.trim().chars().take(LARGO_TITULO).collect()
+}
+
 impl Interno {
     pub(crate) fn en_papelera(&self, hilo: i64) -> PathBuf {
         papelera(&self.servicios.copias).join(hilo.to_string())
@@ -57,13 +61,13 @@ impl Interno {
 
     pub(crate) fn situar(&self, hilo: i64, situacion: Situacion) -> Result<Hilo, ErrorHilos> {
         let hilo = self.repo.situar(hilo, situacion)?;
-        self.avisos.publicar(Aviso::Hilo(hilo.clone()));
+        self.anunciar(Aviso::Hilo(hilo.clone()));
         Ok(hilo)
     }
 
     /// La copia y el hilo, sin mensajes. Si algo falla después de crear la copia, queda en «Trabajo» para retomarla.
     pub(crate) fn crear(&self, proyecto: i64, nuevo: &Nuevo) -> Result<(i64, Creada), ErrorHilos> {
-        let titulo: String = nuevo.titulo.trim().chars().take(LARGO_TITULO).collect();
+        let titulo = titulo(&nuevo.titulo);
         if titulo.is_empty() || nuevo.envio.texto.trim().is_empty() {
             return Err(ErrorHilos::TextoVacio);
         }
@@ -84,9 +88,14 @@ impl Interno {
             self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "hilo")).map_err(|e| ErrorHilos::Git(e.0))?;
         // `crear` ya comprobó que la ruta se puede escribir como texto.
         let hilo = self.repo.abrir_hilo(proyecto.id, &creada.carpeta.to_string_lossy())?;
+        if nuevo.ciego {
+            // Antes del primer aviso.
+            self.repo.cegar(hilo.id)?;
+            self.ciegos().insert(hilo.id, hilo.proyecto);
+        }
         let hilo = self.repo.nombrar(hilo.id, &titulo, &creada.desde)?;
         let id = hilo.id;
-        self.avisos.publicar(Aviso::Hilo(hilo));
+        self.anunciar(Aviso::Hilo(hilo));
         Ok((id, creada))
     }
 
@@ -158,7 +167,7 @@ impl Interno {
         let principal = self.repo.abrir_hilo(datos.proyecto, "")?.id;
         if let Some(evento) = self.repo.entregar(principal, entrega)? {
             self.publicar(principal, vec![evento], None);
-            self.avisos.publicar(Aviso::Hilo(self.repo.hilo(hilo)?));
+            self.anunciar(Aviso::Hilo(self.repo.hilo(hilo)?));
         }
         Ok(())
     }

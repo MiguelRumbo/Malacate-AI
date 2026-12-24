@@ -3,6 +3,7 @@
 pub mod ajustes;
 pub mod aprendizaje;
 pub mod avisos;
+pub mod comparaciones;
 pub mod consumo;
 pub mod contexto;
 pub mod cuotas;

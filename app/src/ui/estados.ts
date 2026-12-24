@@ -26,3 +26,5 @@ export const enMarcha = ({ estado }: Hilo) => ["Trabajando", "EsperaPermiso", "E
 export function ordenar<T extends { hilo: Hilo; marca: Marca }>(lista: T[]): T[] {
   return [...lista].sort((a, b) => MARCAS.indexOf(a.marca) - MARCAS.indexOf(b.marca) || (b.hilo.movido ?? 0) - (a.hilo.movido ?? 0) || a.hilo.id - b.hilo.id);
 }
+
+export const masUrgente = <T extends { marca: Marca }>(lista: T[]): T | undefined => [...lista].sort((a, b) => MARCAS.indexOf(a.marca) - MARCAS.indexOf(b.marca))[0];

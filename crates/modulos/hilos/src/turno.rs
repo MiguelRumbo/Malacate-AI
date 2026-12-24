@@ -128,7 +128,7 @@ struct Listo {
     /// Lo que la IA sabrá al recibir el mensaje.
     sabe: Sabe,
     salida: Salida,
-    /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante.
+    /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante o trabaja a ciegas.
     alcance: Option<Alcance>,
 }
 
@@ -456,7 +456,14 @@ impl Interno {
         if salida.sola && son_demasiados(&salida.intentos, ahora()) {
             return sin_cuota(vuelve(actual), salida);
         }
-        let (ia, releva, sugerido, regla) = match self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)? {
+        let eleccion = self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)?;
+        // Con otra IA, la comparación sería de una sola.
+        let suya = matches!(&eleccion, Eleccion::Trabaja { ia, .. } if Some(*ia) == envio.ia);
+        let sin_ella = matches!(eleccion, Eleccion::Trabaja { .. } | Eleccion::Espera { .. }) && !suya;
+        if sin_ella && self.es_ciego(hilo) {
+            return sin_cuota(vuelve(envio.ia), salida);
+        }
+        let (ia, releva, sugerido, regla) = match eleccion {
             Eleccion::Trabaja { ia, releva, modelo, esfuerzo, regla } => (ia, releva, (modelo, esfuerzo), regla),
             Eleccion::Espera { ia, hasta } => return Ok(Preparado::Otra(Vuelta::Espera { ia, hasta, salida })),
             Eleccion::SinCuota { reinicio } => return sin_cuota(reinicio, salida),
@@ -524,7 +531,7 @@ impl Interno {
         let abierto = self.repo.abrir_turno(hilo, salida.mensaje, salida.en_cola, ia, &inicio).map_err(fallo)?;
         let Some((turno, eventos)) = abierto else { return Ok(Preparado::Otra(Vuelta::Retirado)) };
         self.publicar(hilo, eventos, Some(&Estado::Trabajando));
-        self.avisos.publicar(Aviso::HiloCola { hilo });
+        self.anunciar(Aviso::HiloCola { hilo });
         Ok(Preparado::Listo(Box::new(Listo {
             proyecto: proyecto.id,
             modo: proyecto.reglas.modo,
@@ -536,6 +543,7 @@ impl Interno {
             salida,
             alcance: match (antes.padre, antes.copia) {
                 (Some(_), _) => None,
+                _ if self.es_ciego(hilo) => None,
                 (None, None) => Some(Alcance::DelegarYProponer),
                 (None, Some(_)) => Some(Alcance::Delegar),
             },

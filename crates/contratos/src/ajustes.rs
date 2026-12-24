@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.6.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.7.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,8 @@ pub struct Ajustes {
     pub github: bool,
     /// La vista previa de las páginas de este equipo.
     pub vista: bool,
+    /// Pedir lo mismo a dos IAs y elegir sin saber cuál es cuál.
+    pub comparar: bool,
 }
 
 impl Default for Ajustes {
@@ -26,6 +28,7 @@ impl Default for Ajustes {
             ayudantes: true,
             github: true,
             vista: true,
+            comparar: true,
         }
     }
 }

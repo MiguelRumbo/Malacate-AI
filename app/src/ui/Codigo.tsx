@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
-import type { ClaseLinea, Detalle, Linea } from "../../contratos";
-import { textos } from "../../textos/es";
-import { visible } from "../../ui/BloqueGrana";
-import { Boton } from "../../ui/Boton";
+import type { ClaseLinea, Detalle, Linea } from "../contratos";
+import { textos } from "../textos/es";
+import { visible } from "./BloqueGrana";
+import { Boton } from "./Boton";
+import "./Codigo.css";
 
 const t = textos.cambios;
 /** Más líneas de una vez traban la ventana. */

@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.10.0.
+//! Contrato de `hilos`, versión 0.11.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -92,6 +92,10 @@ pub struct Nuevo {
     pub repositorio: Option<PathBuf>,
     /// El objetivo: es su primer mensaje.
     pub envio: Envio,
+    /// Para comparar sin saber quién lo hizo. Lo pone la app, nunca la pantalla.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub ciego: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -441,7 +445,14 @@ pub trait Hilos: Send + Sync {
     fn vaciar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Cuándo se usó Malacate por primera vez en ese proyecto, en milisegundos Unix.
     fn estreno(&self, proyecto: i64) -> Result<Option<i64>, ErrorHilos>;
-    /// El principal, si ya existe, y los demás, menos los vaciados, en orden de creación.
+    /// Los que se abrieron a ciegas y siguen así. No salen en `todos`, `mapa` ni `resultados`; en lugar de sus avisos
+    /// va `Aviso::Comparacion`. Trabajan siempre con la IA pedida: no hay relevo, espera de cuota ni ayudantes.
+    fn ciegos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos>;
+    /// Deja de ser ciego y pasa a ser un hilo como los demás.
+    fn descubrir(&self, hilo: i64, titulo: &str) -> Result<Hilo, ErrorHilos>;
+    /// Lo que dijo la IA después de su última acción. Vacío: nada.
+    fn resumen(&self, hilo: i64) -> Result<String, ErrorHilos>;
+    /// El principal, si ya existe, y los demás, menos los vaciados y los ciegos, en orden de creación.
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos>;
     /// Guarda el mensaje antes de volver; el turno corre aparte.
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos>;

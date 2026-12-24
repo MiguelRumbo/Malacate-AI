@@ -111,6 +111,9 @@ impl Interno {
             // En Plan un ayudante comparte la carpeta de quien lo pidió: esa copia es de él.
             let suyos = || hilos.iter().filter(|h| h.copia.as_ref() == Some(&copia.carpeta));
             let hilo = suyos().find(|h| h.padre.is_none()).or_else(|| suyos().next()).map(|h| h.id);
+            if hilo.is_some_and(|h| self.es_ciego(h)) {
+                continue;
+            }
             let (mut tramos, ultimo) = hilo.map(|h| self.repo.recorrido(h)).transpose()?.unwrap_or_default();
             let nacio = hilo.map(|h| self.repo.desde(h)).transpose()?.flatten();
             let movida = copia.movida.unwrap_or_else(ahora);

@@ -2,8 +2,9 @@
 
 use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
-    Ajuste, Aprendido, Conteo, ErrorAprendizaje, Que as QueAprendio, Situacion as SituacionDeAjuste,
+    Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
+use crate::comparaciones::*;
 use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
@@ -107,7 +108,15 @@ fn tipos_de_pantalla_al_dia() {
         SituacionDeAjuste,
         Ajuste,
         Conteo,
+        Preferida,
         Aprendido,
+        AComparar,
+        Letra,
+        Falla,
+        Candidata,
+        Quedo,
+        Comparacion,
+        ErrorComparaciones,
         ErrorAprendizaje,
         Aviso,
         Repositorio,
