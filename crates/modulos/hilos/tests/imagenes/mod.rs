@@ -16,7 +16,7 @@ fn no_sirve<T>(que: Result<T, ErrorHilos>) -> bool {
 fn rf_79_la_imagen_llega_a_la_ia_y_queda_en_la_conversacion() {
     let mundo = Mundo::nuevo();
     let id = mundo.hilos.guardar_imagen(1, PNG).unwrap();
-    mundo.claude.guion(vec![texto("Es un botón."), Paso::Emite(EventoMotor::ImagenesSinVer)]);
+    mundo.claude.guion(vec![texto("Es un botón."), Paso::Emite(EventoMotor::ImagenesSinVer), fin()]);
     mundo.hilos.enviar(mundo.hilo, Envio { imagenes: vec![id], ..envio("mira") }).unwrap();
     esperar("el turno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
 
@@ -35,7 +35,7 @@ fn rf_79_la_ia_que_releva_tambien_la_recibe() {
     let id = mundo.hilos.guardar_imagen(1, PNG).unwrap();
     let limite = EventoMotor::Limite { reinicio: Some(nucleo::ahora() / 1000 + 3600), detalle: "agotada".into() };
     mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), Paso::Emite(limite)]);
-    mundo.codex.guion(vec![texto("Ya la vi.")]);
+    mundo.codex.guion(vec![texto("Ya la vi."), fin()]);
     mundo.hilos.enviar(mundo.hilo, Envio { ia: None, imagenes: vec![id], ..envio("mira") }).unwrap();
     esperar("a Codex", || mundo.codex.registro.recibidos.lock().unwrap().len() == 1);
     assert_eq!(mundo.codex.registro.recibidos.lock().unwrap()[0].imagenes.len(), 1);
@@ -59,7 +59,7 @@ fn rf_79_solo_pasa_lo_que_es_una_imagen_de_ese_proyecto() {
 fn rf_79_la_que_nadie_mando_se_borra_al_dia_siguiente() {
     let mundo = Mundo::nuevo();
     let [suelta, mandada, nueva] = [0; 3].map(|_| mundo.hilos.guardar_imagen(1, PNG).unwrap());
-    mundo.claude.guion(vec![texto("Vista.")]);
+    mundo.claude.guion(vec![texto("Vista."), fin()]);
     mundo.hilos.enviar(mundo.hilo, Envio { imagenes: vec![mandada], ..envio("mira") }).unwrap();
     esperar("el turno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
     mundo.base.con(|c| c.execute("UPDATE imagenes SET creada = 0 WHERE id <> ?1", [nueva])).unwrap();
