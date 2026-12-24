@@ -554,6 +554,39 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn rnf_09_diez_mil_eventos_se_leen_por_paginas() {
+        const TOTAL: i64 = 10_000;
+        let t = tempfile::tempdir().unwrap();
+        let base = Base::abrir(&t.path().join("a.db")).unwrap();
+        let repo = Repositorio::nuevo(base.clone()).unwrap();
+        // Dos hilos mezclados: leer uno no recorre el otro.
+        let (hilo, otro) = (repo.abrir_hilo(1, "").unwrap().id, repo.abrir_hilo(2, "").unwrap().id);
+        base.con(|c| {
+            c.execute(
+                "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?3 * 2 - 1)
+                 INSERT INTO eventos (hilo, turno, cuando, contenido)
+                 SELECT iif(i % 2, ?1, ?2), i / 40, i, json_object('tipo', 'Texto', 'dato', hex(zeroblob(500))) FROM n",
+                params![hilo, otro, TOTAL],
+            )
+        })
+        .unwrap();
+
+        let (mut vistos, mut desde) = (0, None);
+        loop {
+            let empezo = std::time::Instant::now();
+            let pagina = repo.historia(hilo, desde, 200).unwrap();
+            // Tarda unos milisegundos; el margen es para una máquina ocupada.
+            assert!(empezo.elapsed().as_millis() < 250, "{:?}", empezo.elapsed());
+            assert!(pagina.is_sorted_by_key(|e| e.numero));
+            let Some(primero) = pagina.first() else { break };
+            assert!(desde.is_none_or(|d| pagina.last().unwrap().numero < d));
+            vistos += pagina.len() as i64;
+            desde = Some(primero.numero);
+        }
+        assert_eq!(vistos, TOTAL);
+    }
+
+    #[test]
     fn rnf_12_abre_una_base_con_un_solo_hilo_por_proyecto() {
         let t = tempfile::tempdir().unwrap();
         let base = Base::abrir(&t.path().join("a.db")).unwrap();

@@ -332,7 +332,7 @@ Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa
 - [x] C4. Frenos propios y «Permitir siempre este comando», con su pantalla en Ajustes
 - [x] C5. Ajustes: colores de la app, modo inicial por proyecto y Sin freno con confirmación. Falta probar Sin freno con las CLIs reales
 - [x] C6. Panel «Entorno» y archivos creados con la IA que los hizo
-- [ ] C7
+- [x] C7. Medida con 10,024 eventos en la ventana; umbral en RNF-09 y dos pruebas
 - [ ] C8
 
 ## Lo que hace falta de MiguelRumbo

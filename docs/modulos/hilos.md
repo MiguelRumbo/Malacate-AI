@@ -87,6 +87,19 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 
 **La IA elegida a mano** se intenta aunque parezca agotada, si ya lo parecía cuando la persona la eligió (`mensajes.insiste`). Si se agotó mientras el mensaje esperaba en la cola, decide el relevo. El modelo y el esfuerzo solo valen para la IA con la que se eligieron.
 
+## Conversaciones largas
+
+RNF-09, medido el 2026-12-24 en la ventana de Linux, compilada para desarrollo, con motores simulados y sin tarjeta gráfica. 10,024 eventos en 500 turnos, todos cargados:
+
+| Qué | 10,024 eventos | 204 eventos |
+|---|---|---|
+| Traer 200 eventos anteriores | 95 a 212 ms | 64 ms |
+| Escribir en la caja, por cuadro (95 %) | 24 ms | 20 ms |
+| Un turno nuevo, el cuadro más lento | 148 ms | 118 ms |
+| Desplazarse, por cuadro (95 %) | 57 ms | 24 ms |
+
+Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelven a dibujar, y una respuesta solo se vuelve a leer como Markdown si cambió su texto. `content-visibility` no mejoró nada en WebKitGTK, así que no se usa.
+
 ## Decisiones de diseño
 
 - El relevo es otro turno con el mismo mensaje, no un camino aparte ([ADR 0013](../adr/0013-relevo-entre-ias.md)).
