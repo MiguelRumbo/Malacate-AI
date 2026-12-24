@@ -195,17 +195,17 @@ Todo el disco en solo lectura; carpeta personal, `/tmp`, `/run/user`, `/media` y
 
 Archivos: `crates/modulos/hilos/src/{lib,repositorio,turno}.rs`. Un hilo del sistema por turno; `turno.rs` repite `Sesion::siguiente(100 ms)`, revisa si hay que detener y, si espera permiso, `Permisos::respuesta`. Se construye con `abrir(base, avisos, Arc<dyn Proyectos>, Arc<dyn Permisos>, Vec<Arc<dyn Motor>>)`.
 
-- [ ] `rf_12_guarda_la_respuesta_conforme_llega`: el texto se guarda cada 500 ms y al cambiar de evento; se avisa a la pantalla solo lo ya guardado.
-- [ ] `rf_13_el_mensaje_llega_al_disco_antes_que_a_la_ia`: con un motor que falla al iniciar, el mensaje sigue ahí.
-- [ ] `rf_13_dos_mensajes_salen_en_orden` (L-0002); `retirar` funciona mientras no haya salido y después devuelve `YaEnviado`.
-- [ ] `rf_14_detener_conserva_lo_hecho`: deja `Interrumpido(Detenido)`, sin procesos vivos, y la cola no avanza sola.
-- [ ] `rf_20_sin_respuesta_no_hay_accion`: el motor simulado no escribe el archivo hasta el sí; con no, vencida o error, no lo escribe.
-- [ ] `rf_24_al_abrir_marca_lo_interrumpido`: con un turno en curso en la base, `abrir` deja `Interrumpido(AppCerrada)` y no reenvía nada.
-- [ ] `rf_24_continuar_retoma_la_sesion`: usa la última `EventoMotor::Sesion` de esa IA y el texto fijo «Continúa donde quedaste. Revisa primero qué quedó hecho.». Si la IA nunca abrió sesión, manda el mensaje original.
-- [ ] `rf_25_usa_lo_elegido`: el `Pedido` lleva modelo, esfuerzo y modo del envío; un modo fuera de `modos` devuelve `ModoNoDisponible`.
-- [ ] `rf_11_una_ia_no_permitida_no_recibe_nada`: se leen las reglas al abrir cada turno.
-- [ ] Un límite deja `Interrumpido(SinCuota)` con su hora; el mensaje no se pierde.
-- [ ] `Consumo` se guarda como evento: el 1B lo podrá contar desde el primer día.
+- [x] `rf_12_guarda_la_respuesta_conforme_llega`: el texto se guarda cada 500 ms y al cambiar de evento; se avisa a la pantalla solo lo ya guardado.
+- [x] `rf_13_el_mensaje_llega_al_disco_antes_que_a_la_ia`: con un motor que falla al iniciar, el mensaje sigue ahí.
+- [x] `rf_13_dos_mensajes_salen_en_orden` (L-0002); `retirar` funciona mientras no haya salido y después devuelve `YaEnviado`.
+- [x] `rf_14_detener_conserva_lo_hecho`: deja `Interrumpido(Detenido)`, sin procesos vivos, y la cola no avanza sola.
+- [x] `rf_20_sin_respuesta_no_hay_accion`: el motor simulado no escribe el archivo hasta el sí; con no, vencida o error, no lo escribe.
+- [x] `rf_24_al_abrir_marca_lo_interrumpido`: con un turno en curso en la base, `abrir` deja `Interrumpido(AppCerrada)` y no reenvía nada.
+- [x] `rf_24_continuar_retoma_la_sesion`: usa la última `EventoMotor::Sesion` de esa IA y el texto fijo «Continúa donde quedaste. Revisa primero qué quedó hecho.». Si la IA nunca abrió sesión, manda el mensaje original.
+- [x] `rf_25_usa_lo_elegido`: el `Pedido` lleva modelo, esfuerzo y modo del envío; un modo fuera de `modos` devuelve `ModoNoDisponible`.
+- [x] `rf_11_una_ia_no_permitida_no_recibe_nada`: se leen las reglas al abrir cada turno.
+- [x] Un límite deja `Interrumpido(SinCuota)` con su hora; el mensaje no se pierde.
+- [x] `Consumo` se guarda como evento: el 1B lo podrá contar desde el primer día.
 
 ### A7. Puente y ventana
 

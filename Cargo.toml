@@ -10,6 +10,7 @@ publish = false
 
 [workspace.dependencies]
 contratos = { path = "crates/contratos" }
+hilos = { path = "crates/modulos/hilos" }
 motores = { path = "crates/modulos/motores" }
 nucleo = { path = "crates/nucleo" }
 permisos = { path = "crates/modulos/permisos" }

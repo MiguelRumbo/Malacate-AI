@@ -1,53 +1,39 @@
 # Módulo `hilos`
 
-- Estado: en construcción, corte 1A
+- Estado: corte 1A construido; falta conectarlo a la ventana (A7)
 - Contrato: `crates/contratos/src/hilos.rs` · versión 0.1.0
-- Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
-- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
+- Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/` (A9)
+- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
 
-Es el corazón: guarda la conversación y dirige cada turno. El chat principal es un hilo sin padre; los demás cuelgan de él. Un **ayudante** es un hilo hijo que pidió una IA.
+Es el corazón: guarda la conversación y dirige cada turno. En el corte 1A solo hay chat principal, uno por proyecto; los hilos paralelos y los **ayudantes** llegan después.
 
 ## Contrato
 
-### Servicios que expone
+Se construye con `ModuloHilos::abrir(base, avisos, proyectos, permisos, motores)` e implementa `contratos::hilos::Hilos`.
 
-> El contrato en código es el del corte 1A. Lo que aquí aparece y todavía no está en `hilos.rs` llega en un corte o etapa posterior.
-
-| Método | Recibe | Devuelve | Errores |
-|---|---|---|---|
-| `abrir` | proyecto, padre opcional, objetivo, tipo de tarea, IA preferida | `Hilo` | `TopeAlcanzado`, `IaNoPermitida` |
-| `pausar` | hilo | nada | `NoExiste` |
-| `archivar` | hilo | nada | `TurnoEnCurso` |
-| `marcar_visto` | hilo | nada | `NoExiste` |
-| `cancelar_reanudacion` | hilo | nada | `NadaQueCancelar` |
-| `enviar` | hilo, mensaje | `Turno` en cola | `HiloTerminado` |
-| `detener` | hilo | nada | `SinTurno` |
-| `continuar` | hilo | `Turno` | `NadaQueContinuar` |
-| `cambiar_motor` | hilo, IA | `Nudo` | `IaNoPermitida` |
-| `historia` | hilo, desde qué evento | página de `Evento` | `NoExiste` |
-| `terminar` | hilo | `Resumen` | `TurnoEnCurso` |
-| `identificar` | llave temporal del turno | hilo | `LlaveVencida` |
-
-### Eventos que emite
-
-| Evento | Contiene | Cuándo |
+| Método | Qué hace | Errores propios |
 |---|---|---|
-| `hilo.estado` | hilo, estado anterior y nuevo | cambia de estado |
-| `hilo.evento` | hilo, `Evento` | se agrega algo a la conversación |
-| `hilo.nudo` | hilo, IA que sale, IA que entra, motivo | ocurre un relevo |
-| `hilo.terminado` | hilo, `Resumen` | entrega su resultado |
-| `hilo.turno_medido` | medición del turno: tokens, tiempos y esperas | termina un turno |
+| `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
+| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible` |
+| `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
+| `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
+| `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
+| `continuar(hilo)` | Retoma un hilo interrumpido | `NadaQueContinuar` |
+| `historia(hilo, antes_de, cuantos)` | Los últimos eventos (tope 500), del más viejo al más nuevo | `NoExiste` |
+| `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
-### Puertos que necesita
+Todos pueden dar `Base`.
 
-`RepositorioHilos` (SQLite, en este módulo).
+Avisos que publica, siempre después de guardar: `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
+
+Previsto para cortes posteriores, todavía fuera del contrato: abrir y archivar hilos hijos, cambiar de motor con nudo, terminar con resumen e identificar un turno.
 
 ## Dependencias
 
-- Del núcleo: base de datos, eventos, reloj, errores.
-- De otros contratos: `proyectos`, `motores`, `reparto`, `cuotas` (para anotar un límite), `contexto`, `permisos`, `git`.
+- Del núcleo: base de datos, avisos, reloj.
+- De otros contratos: `proyectos`, `motores`, `permisos`.
 
 ## Cómo apagarlo
 
@@ -55,26 +41,33 @@ No se apaga: es parte del corazón de la app.
 
 ## Flujo principal
 
-1. Guarda el mensaje y lo pone en cola antes de hacer cualquier otra cosa.
-2. Pide a `reparto` quién sigue: motor, modelo, esfuerzo y motivo.
-3. Pide a `contexto` el paquete e inicia el turno en `motores`.
-4. Guarda cada evento conforme llega; consulta a `permisos` cuando la IA pide una acción.
-5. Si hay límite, lo anota en `cuotas`, registra un nudo y vuelve al paso 2.
-6. Si no hay cuota, espera y **sigue solo** al volver; la persona puede cancelarlo.
-7. Al terminar, toma el siguiente mensaje en cola. Si la persona no lo ha abierto, queda «listo sin ver».
+1. `enviar` valida, guarda el mensaje en la cola y arranca un hilo del sistema si el hilo de conversación no tiene uno.
+2. Al abrir cada turno se leen de nuevo las reglas del proyecto; la IA es la primera de la lista.
+3. En una sola transacción: el mensaje pasa a enviado, se crea el turno, se agregan `Mensaje` e `Inicio` y el hilo pasa a `Trabajando`. Solo después se llama a la IA.
+4. La respuesta se guarda cada 500 ms y al cambiar de evento. Cada evento se guarda conforme llega.
+5. Si la IA pide permiso, decide `permisos`: permitir, negar o preguntar. Al preguntar el hilo queda en `EsperaPermiso`; puede haber varias a la vez. La decisión se guarda antes de contestar a la IA, y todo error cuenta como no.
+6. Al terminar bien sale el siguiente mensaje de la cola. Con límite, error o `detener` queda `Interrumpido` y la cola no avanza sola: la reactivan `enviar` (al final de la cola) o `continuar`.
+
+`continuar` retoma la sesión guardada de la IA con «Continúa donde quedaste. Revisa primero qué quedó hecho.» y el modelo, esfuerzo y modo del último envío; si la IA nunca abrió sesión con ese mensaje, manda otra vez el original para no perderlo. Si el último turno sí había acabado, solo saca la cola.
+
+Si la app se cerró a medias, al abrir todo turno en marcha queda `Interrumpido(AppCerrada)`, sus permisos vencen y no se reenvía nada. La cola se conserva.
 
 ## Decisiones de diseño
 
-- Registro de eventos: solo se agrega, no se edita. Permite que cualquier IA reconstruya lo ocurrido. Ver ADR 0004.
-- Máquina de estados para hilo y turno, con reglas de paso, ver [arquitectura](../arquitectura.md#estados-de-un-hilo).
-- Las reglas del proyecto se vuelven a leer en cada relevo, no se copian al inicio del turno.
-- El historial se lee por páginas; nunca completo en cada turno.
+- Registro de eventos: solo se agrega, no se edita. Evento y cambio de estado van en la misma transacción. Ver ADR 0004.
+- Un hilo del sistema por conversación con trabajo, sin ejecutor asíncrono. El cierre de cada turno se guarda con el candado de turnos activos puesto, para que un `enviar` simultáneo no quede olvidado en la cola.
+- Si la base falla, se suelta la sesión (eso cierra la CLI). Si tampoco se puede guardar el cierre, el hilo se repara en el siguiente `enviar`, `detener` o `continuar`, o al abrir la app.
+- Las reglas del proyecto no se copian: se leen al abrir cada turno.
+- El historial se lee por páginas.
+- `EventoMotor::Cuota` se ignora hasta el 1B.
+
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo), `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
 
 ## Cómo probarlo
 
-RF-12 a RF-14, RF-24, RF-28, RF-30, RF-32, RF-34, RF-39 y RF-64 con el motor simulado. Incluye cerrar el proceso a mitad de un turno.
+`cargo test -p hilos`: RF-11 a RF-14, RF-20, RF-24, RF-25, el límite, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de `Motor`, `Proyectos` y `Permisos` en `tests/comun/`. Sin red ni cuota.
 
 ## Pendientes y riesgos
 
-- Es el módulo que más puede crecer. Si pasa de unos 15 archivos, separar el reparto de hilos.
+- Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
 - Definir cómo propone hilos el chat principal con cada IA.

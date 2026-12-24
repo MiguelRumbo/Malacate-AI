@@ -1,0 +1,547 @@
+mod comun;
+
+use comun::*;
+use contratos::avisos::Aviso;
+use contratos::hilos::*;
+use contratos::motores::*;
+use contratos::permisos::*;
+use hilos::ModuloHilos;
+use nucleo::{Avisos, Base};
+use std::sync::atomic::Ordering;
+use std::thread;
+
+const NEGADO: &str = "No autorizado: cambia un archivo. No busques otra forma de hacerlo.";
+
+fn negar() -> Decision {
+    Decision::Negar { motivo: NEGADO.into() }
+}
+
+fn interrumpido_error(mundo: &Mundo) {
+    esperar("error", || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(_))));
+}
+
+#[test]
+fn rf_12_guarda_la_respuesta_conforme_llega() {
+    let mundo = Mundo::nuevo();
+    let avisos = mundo.avisos.escuchar();
+    let (sigue, acaba) = (Llave::default(), Llave::default());
+    mundo.claude.guion(vec![
+        texto("Ho"),
+        texto("la"),
+        Paso::Espera(sigue.clone()),
+        texto(" a"),
+        texto("dios"),
+        Paso::Emite(EventoMotor::AccionInicia { id: "a".into(), que: "lee".into() }),
+        Paso::Emite(EventoMotor::AccionTermina { id: "a".into(), bien: true, salida: "ok".into() }),
+        Paso::Emite(EventoMotor::Contexto { usados: 10, ventana: None }),
+        Paso::Emite(EventoMotor::Consumo(Consumo { salida: Some(3), ..Consumo::default() })),
+        Paso::Espera(acaba.clone()),
+        fin(),
+    ]);
+    mundo.enviar("hola");
+
+    // Con el turno detenido, solo el reloj puede haber guardado el texto.
+    esperar("el texto", || mundo.contenidos().contains(&Contenido::Texto("Hola".into())));
+    assert_eq!(mundo.estado(), Estado::Trabajando);
+    sigue.abrir();
+    esperar("el consumo", || mundo.contenidos().iter().any(|c| matches!(c, Contenido::Consumo(_))));
+    acaba.abrir();
+    mundo.esperar_estado(Estado::Listo);
+
+    let contenidos = mundo.contenidos();
+    assert_eq!(contenidos[0], Contenido::Mensaje("hola".into()));
+    assert!(matches!(contenidos[1], Contenido::Inicio { ia: Ia::Claude, .. }));
+    assert_eq!(contenidos[2], Contenido::Texto("Hola".into()));
+    assert_eq!(contenidos[3], Contenido::Texto(" adios".into()));
+    assert!(matches!(contenidos[4], Contenido::AccionInicia { .. }));
+    assert!(matches!(contenidos[5], Contenido::AccionTermina { bien: true, .. }));
+    assert_eq!(contenidos[6], Contenido::Contexto { usados: 10, ventana: None });
+    assert!(matches!(contenidos[7], Contenido::Consumo(Consumo { salida: Some(3), .. })));
+    assert_eq!(contenidos[8], Contenido::Fin);
+
+    let avisados: Vec<Evento> = avisos
+        .try_iter()
+        .filter_map(|a| if let Aviso::HiloEvento { evento, .. } = a { Some(evento) } else { None })
+        .collect();
+    assert_eq!(avisados, mundo.hilos.historia(mundo.hilo, None, 500).unwrap());
+    assert_eq!(mundo.abiertas(), 0);
+}
+
+#[test]
+fn rf_13_el_mensaje_llega_al_disco_antes_que_a_la_ia() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.falla_al_iniciar(ErrorMotor::Falla("no arrancó".into()));
+    mundo.enviar("no me pierdas");
+
+    mundo.esperar_estado(Estado::Interrumpido(Motivo::Error("no arrancó".into())));
+    let disco = mundo.claude.registro.en_disco.lock().unwrap()[0].clone();
+    assert!(disco[0].contains("no me pierdas"), "{disco:?}");
+    assert_eq!(mundo.contenidos()[0], Contenido::Mensaje("no me pierdas".into()));
+    assert!(mundo.cola().is_empty());
+
+    mundo.claude.falla_al_iniciar(ErrorMotor::SinSesion);
+    mundo.enviar("otra");
+    mundo.esperar_estado(Estado::Interrumpido(Motivo::SinSesion));
+}
+
+#[test]
+fn rf_13_dos_mensajes_salen_en_orden() {
+    let mundo = Mundo::nuevo();
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), Paso::Espera(llave.clone()), fin()]);
+    let uno = mundo.enviar("uno");
+    esperar("el primero", || mundo.claude.registro.mensajes().len() == 1);
+    let dos = mundo.enviar("dos");
+    mundo.enviar("tres");
+    let cuatro = mundo.enviar("cuatro");
+    assert_eq!(mundo.cola(), ["dos", "tres", "cuatro"]);
+    mundo.hilos.retirar(cuatro.id).unwrap();
+    assert_eq!(mundo.hilos.retirar(uno.id), Err(ErrorHilos::YaEnviado));
+    llave.abrir();
+
+    esperar("los tres", || mundo.claude.registro.mensajes().len() == 3 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes(), ["uno", "dos", "tres"]);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].sesion_previa.as_deref(), Some("s1"));
+    assert_eq!(mundo.hilos.retirar(dos.id), Err(ErrorHilos::YaEnviado));
+    assert_eq!(mundo.hilos.retirar(cuatro.id), Err(ErrorHilos::NoExiste));
+}
+
+#[test]
+fn enviar_mientras_otro_turno_termina_no_olvida_el_mensaje() {
+    let mundo = Mundo::nuevo();
+    for vuelta in 1..=200 {
+        mundo.enviar("a");
+        mundo.enviar("b");
+        esperar(&format!("vuelta {vuelta}"), || {
+            mundo.claude.registro.mensajes().len() == vuelta * 2 && mundo.estado() == Estado::Listo
+        });
+    }
+}
+
+#[test]
+fn enviar_justo_al_interrumpirse_reactiva_la_cola() {
+    let mundo = Mundo::nuevo();
+    for _ in 0..100 {
+        let antes = mundo.claude.registro.mensajes().len();
+        mundo.claude.guion(vec![Paso::Emite(EventoMotor::Error("x".into()))]);
+        mundo.enviar("falla");
+        interrumpido_error(&mundo);
+        mundo.enviar("sigue");
+        esperar("reactivado", || {
+            mundo.claude.registro.mensajes().len() == antes + 2 && mundo.estado() == Estado::Listo
+        });
+    }
+}
+
+#[test]
+fn retirar_contra_enviar_a_la_vez() {
+    let mundo = Mundo::nuevo();
+    for vuelta in 0..100 {
+        let llave = Llave::default();
+        mundo.claude.guion(vec![Paso::Espera(llave.clone()), fin()]);
+        let antes = mundo.claude.registro.mensajes().len();
+        mundo.enviar("primero");
+        let segundo = mundo.enviar(&format!("segundo {vuelta}"));
+        let hilos = mundo.hilos.clone();
+        let retiro = thread::spawn(move || hilos.retirar(segundo.id));
+        llave.abrir();
+        let retiro = retiro.join().unwrap();
+
+        let esperados = if retiro.is_ok() { antes + 1 } else { antes + 2 };
+        esperar("fin", || {
+            mundo.claude.registro.mensajes().len() == esperados
+                && mundo.estado() == Estado::Listo
+                && mundo.abiertas() == 0
+        });
+        assert!(matches!(retiro, Ok(()) | Err(ErrorHilos::YaEnviado)), "{retiro:?}");
+        assert!(mundo.cola().is_empty());
+        let llego = mundo.claude.registro.mensajes().contains(&format!("segundo {vuelta}"));
+        assert_eq!(llego, retiro.is_err());
+    }
+}
+
+#[test]
+fn rf_14_detener_conserva_lo_hecho() {
+    let mundo = Mundo::nuevo();
+    assert_eq!(mundo.hilos.detener(mundo.hilo), Err(ErrorHilos::SinTurno));
+    mundo.claude.guion(vec![texto("a medias"), Paso::Espera(Llave::default())]);
+    mundo.enviar("uno");
+    esperar("lectura", || mundo.claude.registro.lecturas.load(Ordering::SeqCst) > 2);
+    mundo.enviar("dos");
+
+    mundo.hilos.detener(mundo.hilo).unwrap();
+
+    assert_eq!(mundo.estado(), Estado::Interrumpido(Motivo::Detenido));
+    assert_eq!(mundo.abiertas(), 0);
+    let contenidos = mundo.contenidos();
+    assert!(contenidos.contains(&Contenido::Texto("a medias".into())));
+    assert!(contenidos.iter().any(|c| matches!(c, Contenido::Consumo(Consumo { salida: Some(7), .. }))));
+    assert_eq!(contenidos.last(), Some(&Contenido::Interrumpido(Motivo::Detenido)));
+    assert_eq!(mundo.cola(), ["dos"]);
+    assert_eq!(mundo.claude.registro.mensajes(), ["uno"]);
+}
+
+#[test]
+fn rf_20_sin_respuesta_no_hay_accion() {
+    for caso in ["si", "no", "vencida", "error"] {
+        let mundo = Mundo::nuevo();
+        mundo.claude.guion(vec![Paso::Pide("a.txt"), Paso::Respuestas, fin()]);
+        mundo.enviar("escribe");
+        mundo.esperar_estado(Estado::EsperaPermiso);
+        mundo.dejar_leer();
+        assert!(!mundo.escrito("a.txt"));
+        assert!(mundo.claude.registro.respuestas.lock().unwrap().is_empty());
+        assert!(mundo.contenidos().iter().any(|c| matches!(c, Contenido::Permiso(_))));
+
+        match caso {
+            "si" => mundo.resolver(1, true),
+            "no" => mundo.resolver(1, false),
+            "vencida" => mundo.permisos.vencer(None).unwrap(),
+            _ => mundo.permisos.falla_respuesta.store(true, Ordering::SeqCst),
+        }
+        mundo.esperar_estado(Estado::Listo);
+
+        assert_eq!(mundo.escrito("a.txt"), caso == "si", "{caso}");
+        let decision = if caso == "si" { Decision::Permitir } else { negar() };
+        assert_eq!(*mundo.claude.registro.respuestas.lock().unwrap(), [("p1".to_string(), decision)], "{caso}");
+        let respuesta = match caso {
+            "si" => Respuesta::Permitida,
+            "vencida" => Respuesta::Vencida,
+            _ => Respuesta::Negada,
+        };
+        assert!(mundo.contenidos().contains(&Contenido::PermisoResuelto { solicitud: 1, respuesta }), "{caso}");
+    }
+}
+
+#[test]
+fn rf_20_lo_que_no_se_pregunta() {
+    let casos = [
+        (Veredicto::Permitir, false, Decision::Permitir),
+        (Veredicto::Negar { motivo: "cambia un archivo".into() }, false, negar()),
+        // Si no se puede preguntar, se niega.
+        (Veredicto::Preguntar { motivo: "cambia un archivo".into() }, true, negar()),
+    ];
+    for (veredicto, falla_pedir, decision) in casos {
+        let mundo = Mundo::nuevo();
+        *mundo.permisos.veredicto.lock().unwrap() = veredicto;
+        mundo.permisos.falla_pedir.store(falla_pedir, Ordering::SeqCst);
+        mundo.claude.guion(vec![Paso::Pide("a.txt"), Paso::Respuestas, fin()]);
+        mundo.enviar("escribe");
+        esperar("fin", || mundo.contenidos().contains(&Contenido::Fin));
+
+        assert_eq!(mundo.escrito("a.txt"), decision == Decision::Permitir);
+        assert_eq!(*mundo.claude.registro.respuestas.lock().unwrap(), [("p1".to_string(), decision)]);
+    }
+}
+
+#[test]
+fn una_peticion_que_la_ia_retira_no_rompe_el_turno() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.retira.store(true, Ordering::SeqCst);
+    mundo.claude.guion(vec![Paso::Pide("a.txt"), Paso::Respuestas, fin()]);
+    mundo.enviar("escribe");
+    mundo.resolver(1, true);
+    mundo.esperar_estado(Estado::Listo);
+    esperar("fin", || mundo.contenidos().contains(&Contenido::Fin));
+    assert!(!mundo.escrito("a.txt"));
+}
+
+#[test]
+fn dos_permisos_a_la_vez() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![Paso::Pide("a.txt"), Paso::Pide("b.txt"), Paso::Respuestas, fin()]);
+    mundo.enviar("escribe los dos");
+    esperar("las dos", || mundo.permisos.solicitudes.lock().unwrap().len() == 2);
+
+    mundo.resolver(2, true);
+    esperar("el segundo", || mundo.escrito("b.txt"));
+    mundo.dejar_leer();
+    assert_eq!(mundo.estado(), Estado::EsperaPermiso);
+    assert!(!mundo.escrito("a.txt"));
+
+    mundo.resolver(1, false);
+    mundo.esperar_estado(Estado::Listo);
+    assert!(!mundo.escrito("a.txt"));
+}
+
+#[test]
+fn un_error_de_la_base_no_permite_nada() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![Paso::Pide("a.txt"), Paso::Respuestas, fin()]);
+    mundo.enviar("escribe");
+    mundo.esperar_estado(Estado::EsperaPermiso);
+    romper(&mundo, "NEW.contenido LIKE '%PermisoResuelto%'");
+    mundo.resolver(1, true);
+
+    interrumpido_error(&mundo);
+    assert!(!mundo.escrito("a.txt"));
+    assert!(mundo.claude.registro.respuestas.lock().unwrap().is_empty());
+    assert_eq!(mundo.abiertas(), 0);
+}
+
+fn romper(mundo: &Mundo, cuando: &str) {
+    let sql =
+        format!("CREATE TRIGGER falla BEFORE INSERT ON eventos WHEN {cuando} BEGIN SELECT RAISE(ABORT, 'disco'); END");
+    mundo.base.con(|c| c.execute_batch(&sql)).unwrap();
+}
+
+#[test]
+fn si_ni_el_cierre_se_puede_guardar_el_hilo_no_queda_atorado() {
+    let mundo = Mundo::nuevo();
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Espera(llave.clone()), texto("x"), Paso::Espera(Llave::default())]);
+    mundo.enviar("uno");
+    esperar("en marcha", || mundo.abiertas() == 1);
+    mundo.base.con(|c| c.execute_batch("ALTER TABLE eventos RENAME TO aparte")).unwrap();
+    llave.abrir();
+    // La CLI se cierra aunque no se pueda escribir ni el motivo.
+    esperar("cerrada", || mundo.abiertas() == 0);
+    // Error solo cuando ya no queda turno: intenta reparar el estado y no puede.
+    esperar("sin turno", || mundo.hilos.detener(mundo.hilo).is_err());
+    mundo.base.con(|c| c.execute_batch("ALTER TABLE aparte RENAME TO eventos")).unwrap();
+
+    mundo.enviar("dos");
+    esperar("el segundo", || mundo.claude.registro.mensajes() == ["uno", "dos"] && mundo.estado() == Estado::Listo);
+}
+
+#[test]
+fn un_panico_no_deja_el_hilo_trabajando() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![Paso::Panico]);
+    mundo.enviar("uno");
+    interrumpido_error(&mundo);
+    esperar("cerrada", || mundo.abiertas() == 0);
+    mundo.enviar("dos");
+    esperar("el segundo", || mundo.claude.registro.mensajes().len() == 2 && mundo.estado() == Estado::Listo);
+}
+
+/// Copia de la base a medio turno: lo que quedaría si la app muriera ahí.
+fn reabrir(mundo: &Mundo) -> (Base, std::sync::Arc<MotorDoble>, ModuloHilos) {
+    let archivo = mundo.carpeta.path().join("copia.db");
+    mundo.base.con(|c| c.execute("VACUUM INTO ?1", [archivo.to_str().unwrap()])).unwrap();
+    let base = Base::abrir(&archivo).unwrap();
+    let nuevo = motor(Ia::Claude, &base);
+    let hilos = ModuloHilos::abrir(
+        base.clone(),
+        Avisos::default(),
+        mundo.proyectos.clone(),
+        mundo.permisos.clone(),
+        vec![nuevo.clone()],
+    )
+    .unwrap();
+    (base, nuevo, hilos)
+}
+
+#[test]
+fn rf_24_al_abrir_marca_lo_interrumpido() {
+    for pide in [false, true] {
+        let mundo = Mundo::nuevo();
+        let primero = if pide { Paso::Pide("a.txt") } else { texto("a medias") };
+        mundo.claude.guion(vec![primero, Paso::Espera(Llave::default())]);
+        mundo.enviar("uno");
+        mundo.enviar("dos");
+        esperar("a medias", || mundo.contenidos().len() == 3);
+
+        let (_base, nuevo, hilos) = reabrir(&mundo);
+
+        let cerrada = Estado::Interrumpido(Motivo::AppCerrada);
+        assert_eq!(hilos.principal(1).unwrap().estado, cerrada);
+        let historia = hilos.historia(mundo.hilo, None, 500).unwrap();
+        let ultimo = historia.last().unwrap();
+        assert_eq!(ultimo.contenido, Contenido::Interrumpido(Motivo::AppCerrada));
+        assert_eq!(ultimo.turno, historia[0].turno);
+        assert_eq!(hilos.cola(mundo.hilo).unwrap().len(), 1);
+        assert!(nuevo.registro.mensajes().is_empty());
+        assert_eq!(mundo.permisos.pendientes().unwrap(), []);
+    }
+}
+
+#[test]
+fn rf_24_continuar_retoma_la_sesion() {
+    let mundo = Mundo::nuevo();
+    assert_eq!(mundo.hilos.continuar(mundo.hilo), Err(ErrorHilos::NadaQueContinuar));
+    mundo.claude.guion(vec![
+        Paso::Emite(EventoMotor::Sesion("s1".into())),
+        Paso::Emite(EventoMotor::Sesion("s2".into())),
+        Paso::Emite(EventoMotor::Error("se cayó".into())),
+    ]);
+    mundo.enviar("haz algo");
+    interrumpido_error(&mundo);
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.esperar_estado(Estado::Listo);
+    esperar("el segundo", || mundo.claude.registro.mensajes().len() == 2);
+
+    let pedido = mundo.claude.registro.recibidos.lock().unwrap()[1].clone();
+    assert_eq!(pedido.mensaje, "Continúa donde quedaste. Revisa primero qué quedó hecho.");
+    assert_eq!(pedido.sesion_previa.as_deref(), Some("s2"));
+    assert_eq!(
+        (pedido.modelo.as_deref(), pedido.esfuerzo.as_deref(), pedido.modo),
+        (Some("m1"), Some("alto"), Modo::Auto)
+    );
+    assert!(mundo.contenidos().contains(&Contenido::Mensaje(pedido.mensaje)));
+    assert_eq!(mundo.hilos.continuar(mundo.hilo), Err(ErrorHilos::NadaQueContinuar));
+}
+
+#[test]
+fn rf_24_continuar_no_pierde_un_mensaje_que_la_ia_no_recibio() {
+    let mundo = Mundo::nuevo();
+    let sesion = || Paso::Emite(EventoMotor::Sesion("s1".into()));
+    mundo.claude.guion(vec![sesion(), fin()]);
+    mundo.enviar("primero");
+    esperar("el primero", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
+    mundo.claude.falla_al_iniciar(ErrorMotor::Falla("no arrancó".into()));
+    mundo.enviar("segundo");
+    interrumpido_error(&mundo);
+
+    // Se envía el original, pero ya recibido no se repite: la IA pudo haber hecho algo.
+    mundo.claude.guion(vec![sesion(), Paso::Emite(EventoMotor::Error("se cayó".into()))]);
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar("el original", || mundo.claude.registro.mensajes().len() == 3);
+    interrumpido_error(&mundo);
+    mundo.claude.falla_al_iniciar(ErrorMotor::Falla("no arrancó".into()));
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar("continúa", || mundo.claude.registro.mensajes().len() == 4);
+    interrumpido_error(&mundo);
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar("otra vez", || mundo.claude.registro.mensajes().len() == 5 && mundo.estado() == Estado::Listo);
+
+    let continua = "Continúa donde quedaste. Revisa primero qué quedó hecho.";
+    assert_eq!(mundo.claude.registro.mensajes(), ["primero", "segundo", "segundo", continua, continua]);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[2].sesion_previa.as_deref(), Some("s1"));
+}
+
+#[test]
+fn rf_24_continuar_sin_sesion_manda_el_original_y_antes_que_la_cola() {
+    let mundo = Mundo::nuevo();
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Espera(llave.clone()), Paso::Emite(EventoMotor::Error("x".into()))]);
+    mundo.enviar("original");
+    esperar("en marcha", || mundo.abiertas() == 1);
+    mundo.enviar("después");
+    llave.abrir();
+    interrumpido_error(&mundo);
+
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar("todo", || mundo.claude.registro.mensajes().len() == 3 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes(), ["original", "original", "después"]);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].sesion_previa, None);
+}
+
+#[test]
+fn rf_25_usa_lo_elegido() {
+    let mundo = Mundo::nuevo();
+    let pedido = Envio { modo: Modo::Plan, ..envio("planea") };
+    mundo.hilos.enviar(mundo.hilo, pedido).unwrap();
+    esperar("recibido", || mundo.claude.registro.mensajes().len() == 1);
+    let recibido = mundo.claude.registro.recibidos.lock().unwrap()[0].clone();
+    assert_eq!(
+        (recibido.modelo.as_deref(), recibido.esfuerzo.as_deref(), recibido.modo),
+        (Some("m1"), Some("alto"), Modo::Plan)
+    );
+    assert_eq!(recibido.carpeta, mundo.carpeta.path());
+
+    let libre = Envio { modo: Modo::SinFreno, ..envio("todo") };
+    assert_eq!(mundo.hilos.enviar(mundo.hilo, libre), Err(ErrorHilos::ModoNoDisponible));
+    assert_eq!(mundo.hilos.enviar(mundo.hilo, envio(" \n ")), Err(ErrorHilos::TextoVacio));
+    assert_eq!(mundo.hilos.enviar(99, envio("x")), Err(ErrorHilos::NoExiste));
+    assert_eq!(mundo.hilos.principal(99), Err(ErrorHilos::NoExiste));
+    assert!(mundo.cola().is_empty());
+}
+
+#[test]
+fn rf_11_una_ia_no_permitida_no_recibe_nada() {
+    for nuevas in [vec![Ia::Codex], vec![]] {
+        let mundo = Mundo::nuevo();
+        let llave = Llave::default();
+        mundo.claude.guion(vec![Paso::Espera(llave.clone()), fin()]);
+        mundo.enviar("uno");
+        esperar("en marcha", || mundo.abiertas() == 1);
+        mundo.enviar("dos");
+        mundo.proyectos.ias(nuevas.clone());
+        llave.abrir();
+
+        if nuevas.is_empty() {
+            interrumpido_error(&mundo);
+            assert_eq!(mundo.cola(), ["dos"]);
+            assert!(mundo.codex.registro.mensajes().is_empty());
+            assert_eq!(mundo.hilos.enviar(mundo.hilo, envio("tres")), Err(ErrorHilos::IaNoPermitida));
+        } else {
+            esperar("codex", || mundo.codex.registro.mensajes() == ["dos"]);
+        }
+        assert_eq!(mundo.claude.registro.mensajes(), ["uno"]);
+    }
+}
+
+#[test]
+fn continuar_tras_un_turno_acabado_solo_saca_la_cola() {
+    let mundo = Mundo::nuevo();
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), Paso::Espera(llave.clone()), fin()]);
+    mundo.enviar("uno");
+    esperar("en marcha", || mundo.abiertas() == 1);
+    mundo.enviar("dos");
+    mundo.proyectos.ias(vec![]);
+    llave.abrir();
+    interrumpido_error(&mundo);
+    mundo.proyectos.ias(vec![Ia::Claude]);
+
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar("la cola", || mundo.claude.registro.mensajes().len() == 2 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes(), ["uno", "dos"]);
+}
+
+#[test]
+fn un_limite_deja_la_hora_y_no_pierde_el_mensaje() {
+    let mundo = Mundo::nuevo();
+    let llave = Llave::default();
+    mundo.claude.guion(vec![
+        Paso::Espera(llave.clone()),
+        Paso::Emite(EventoMotor::Limite { reinicio: Some(123), detalle: "agotada".into() }),
+    ]);
+    mundo.enviar("uno");
+    esperar("en marcha", || mundo.abiertas() == 1);
+    mundo.enviar("dos");
+    llave.abrir();
+
+    mundo.esperar_estado(Estado::Interrumpido(Motivo::SinCuota { reinicio: Some(123) }));
+    assert_eq!(mundo.contenidos()[0], Contenido::Mensaje("uno".into()));
+    assert_eq!(mundo.cola(), ["dos"]);
+    assert_eq!(mundo.claude.registro.mensajes(), ["uno"]);
+
+    mundo.enviar("tres");
+    esperar("la cola", || mundo.claude.registro.mensajes().len() == 3 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes(), ["uno", "dos", "tres"]);
+}
+
+#[test]
+fn cerrar_con_un_permiso_pendiente() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![Paso::Pide("a.txt"), Paso::Respuestas, fin()]);
+    mundo.enviar("escribe");
+    mundo.esperar_estado(Estado::EsperaPermiso);
+
+    mundo.hilos.cerrar();
+
+    assert_eq!(mundo.estado(), Estado::Interrumpido(Motivo::AppCerrada));
+    assert_eq!(mundo.abiertas(), 0);
+    assert!(!mundo.escrito("a.txt"));
+    assert_eq!(mundo.permisos.pendientes().unwrap(), []);
+    let resuelto = Contenido::PermisoResuelto { solicitud: 1, respuesta: Respuesta::Vencida };
+    assert!(mundo.contenidos().contains(&resuelto));
+
+    mundo.enviar("guardado");
+    assert_eq!(mundo.cola(), ["guardado"]);
+    assert_eq!(mundo.hilos.detener(mundo.hilo), Err(ErrorHilos::SinTurno));
+    assert_eq!(mundo.claude.registro.mensajes(), ["escribe"]);
+}
+
+#[test]
+fn historia_por_paginas() {
+    let mundo = Mundo::nuevo();
+    mundo.enviar("uno");
+    esperar("fin", || mundo.contenidos().len() == 3);
+    let todo = mundo.hilos.historia(mundo.hilo, None, 9999).unwrap();
+    assert_eq!(mundo.hilos.historia(mundo.hilo, None, 2).unwrap(), todo[1..]);
+    assert_eq!(mundo.hilos.historia(mundo.hilo, Some(todo[2].numero), 1).unwrap(), todo[1..2]);
+    assert_eq!(mundo.hilos.historia(99, None, 1), Err(ErrorHilos::NoExiste));
+}
