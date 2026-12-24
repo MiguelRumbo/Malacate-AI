@@ -1,6 +1,6 @@
-//! Contrato de `git`, versión 0.4.0.
+//! Contrato de `git`, versión 0.5.0.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fmt;
 use std::path::{Path, PathBuf};
@@ -66,6 +66,95 @@ pub struct Creada {
     pub con_lfs: bool,
 }
 
+/// Qué archivos cambiaron entre dos momentos. Los nombres y las líneas son texto del repositorio: dato.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Cambios {
+    /// Los primeros, por nombre.
+    pub archivos: Vec<Cambio>,
+    pub total: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Cambio {
+    pub ruta: String,
+    /// Cómo se llamaba, si se movió.
+    pub antes: Option<String>,
+    pub clase: ClaseCambio,
+    /// Líneas agregadas y quitadas. `None`: no es texto o es demasiado grande para contarlas.
+    pub mas: Option<u32>,
+    pub menos: Option<u32>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ClaseCambio {
+    Nuevo,
+    Cambiado,
+    Movido,
+    Borrado,
+}
+
+/// Lo de adentro de un archivo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Detalle {
+    /// Trozos seguidos; entre uno y otro hay líneas iguales que no se muestran.
+    Texto(Vec<Vec<Linea>>),
+    /// No es texto.
+    Binario,
+    MuyGrande {
+        bytes: u64,
+    },
+    /// Un enlace a otro archivo: se dice a dónde va, no se sigue.
+    Enlace(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Linea {
+    pub clase: ClaseLinea,
+    /// Su número antes y ahora.
+    pub antes: Option<u32>,
+    pub ahora: Option<u32>,
+    pub texto: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ClaseLinea {
+    Igual,
+    Mas,
+    Menos,
+}
+
+/// La línea principal del repositorio: a donde llega el trabajo terminado.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Publicado {
+    /// Como `main`, u `origin/main` si se conoce lo que hay en el servidor.
+    pub rama: String,
+    pub commit: String,
+    /// Milisegundos Unix de sus últimos commits, del más nuevo al más viejo.
+    pub fechas: Vec<i64>,
+    /// Es lo último que se supo del servidor; `false`, la rama de este equipo.
+    pub remoto: bool,
+}
+
+/// Cómo está una copia frente a lo publicado. No cambia ningún archivo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Union {
+    /// Commits que lo publicado no tiene.
+    pub adelante: u32,
+    /// Tuvo commits propios y todos están ya en lo publicado.
+    pub unida: bool,
+    /// Los archivos que chocan. `None`: no se pudo saber.
+    pub choca: Option<Vec<String>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ErrorGit(pub String);
@@ -94,4 +183,19 @@ pub trait Git: Send + Sync {
     fn eliminar(&self, carpeta: &Path, copia: &Path, papelera: &Path) -> Result<(), ErrorGit>;
     /// Lo que cambió en la copia desde ese commit, guardado en Git o no.
     fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit>;
+    /// Lo mismo, con sus números. `desde` es un commit; `None`, lo último guardado en Git.
+    fn cambios(&self, copia: &Path, desde: Option<&str>) -> Result<Cambios, ErrorGit>;
+    /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
+    fn detalle(&self, copia: &Path, desde: Option<&str>, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorGit>;
+    /// Un archivo entero, como está ahora.
+    fn archivo(&self, copia: &Path, ruta: &str) -> Result<Detalle, ErrorGit>;
+    /// Guarda cómo está la copia ahora y devuelve un commit suelto para compararla después. No toca sus archivos, su
+    /// índice, sus ramas ni lo que tenga apartado. `None` si no es un repositorio.
+    fn marcar(&self, copia: &Path) -> Result<Option<String>, ErrorGit>;
+    /// Olvida esas marcas. Las que ya no estén no son un error.
+    fn soltar_marcas(&self, carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit>;
+    /// `None` si no es un repositorio o no tiene commits. No sale a internet.
+    fn publicado(&self, carpeta: &Path) -> Result<Option<Publicado>, ErrorGit>;
+    /// Compara lo guardado en la copia con ese commit. `desde` es de donde nació, si se sabe.
+    fn union(&self, copia: &Path, con: &str, desde: Option<&str>) -> Result<Union, ErrorGit>;
 }

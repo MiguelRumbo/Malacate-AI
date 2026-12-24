@@ -1,4 +1,5 @@
 mod ayudantes;
+mod cambios;
 mod comun;
 mod relevo;
 mod vida;

@@ -1,7 +1,7 @@
 # Módulo `git`
 
-- Estado: en curso (corte 2A: crea, mueve y quita copias)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.4.0
+- Estado: en curso (corte 3A: cambios, marcas y mapa)
+- Contrato: `crates/contratos/src/git.rs` · versión 0.5.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -40,6 +40,20 @@ Para los hilos ([ADR 0015](../adr/0015-hilos-en-paralelo-y-papelera.md)):
 
 Estas cuatro tienen 5 minutos, porque escribir un repositorio grande tarda.
 
+Para revisar ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). `desde` es un commit completo; `None`, el último:
+
+| Función | Qué devuelve |
+|---|---|
+| `cambios(copia, desde)` | Hasta 5,000 archivos con su clase y sus líneas agregadas y quitadas, y cuántos son. Incluye los que Git no conocía; no los que ignora |
+| `detalle(copia, desde, ruta, antes)` | Los tramos que cambiaron, con sus números de línea. `Binario`, `MuyGrande` (más de 1 MB) o `Enlace` (dice a dónde apunta, sin seguirlo) |
+| `archivo(copia, ruta)` | El contenido de hoy, con las mismas reglas |
+| `marcar(copia)` | Guarda cómo está todo en un commit suelto bajo `refs/malacate/`. `None`: no se pudo |
+| `soltar_marcas(carpeta, marcas)` | Las olvida |
+| `publicado(carpeta)` | Lo último que se supo de `origin`, sin usar la red; si no hay, la rama de este equipo |
+| `union(copia, con, desde)` | Cuántos commits lleva de más, si ya entró y qué archivos chocan. Sin git 2.38, los choques salen `None` |
+
+Comparar y marcar usan un índice temporal: el de la persona no se toca.
+
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.
 
 ## Cómo apagarlo
@@ -59,10 +73,11 @@ No se apaga. En una carpeta sin Git no aporta nada.
 
 ## Cómo probarlo
 
-`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa. Las de copias están en `tests/copias/`.
+`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa. Las de copias están en `tests/copias/`, las de cambios en `tests/cambios/` y las del mapa en `tests/trabajos/`.
 
 ## Pendientes y riesgos
 
+- Una marca no guarda archivos nuevos de más de 5 MB: en «Último turno» salen como nuevos.
 - Sin probar en Windows ni macOS.
 - Los ganchos declarados en la configuración (`hook.<nombre>.command`, git 2.54) no se han probado; `post-index-change` no debería dispararse porque no se escribe el índice.
 - Un repositorio hecho con `git clone --shared` o `--reference` queda sin estado de Git en el paquete.

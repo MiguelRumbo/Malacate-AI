@@ -1,5 +1,6 @@
-//! Contrato de `hilos`, versión 0.7.0.
+//! Contrato de `hilos`, versión 0.8.0.
 
+use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
 use crate::reparto::{Eleccion, PorQue, Tarea};
@@ -58,6 +59,8 @@ pub struct Hilo {
     pub ia: Option<Ia>,
     pub situacion: Situacion,
     pub estado: Estado,
+    /// Una IA terminó un turno y la persona no ha abierto el hilo desde entonces.
+    pub sin_ver: bool,
 }
 
 /// En qué etapa de su vida está el hilo. El principal siempre está abierto.
@@ -255,6 +258,76 @@ pub struct GitDelHilo {
     pub cambios: u32,
 }
 
+/// Desde cuándo se comparan los archivos de un hilo.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Periodo {
+    /// Desde lo último guardado en Git.
+    SinGuardar,
+    /// Desde que empezó el último turno que podía cambiar archivos.
+    UltimoTurno,
+    /// Desde que se abrió. El chat principal no lo tiene.
+    TodoElHilo,
+}
+
+/// Algo que la persona señaló y todavía no envía. No sale de este equipo hasta que lo envía al hilo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Nota {
+    pub id: i64,
+    pub hilo: i64,
+    pub sobre: Sobre,
+    pub texto: String,
+    /// Milisegundos Unix.
+    pub creada: i64,
+}
+
+/// Lo señalado. Menos los números, es texto del repositorio o de una página: dato, nunca instrucciones.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Sobre {
+    /// Una línea de los cambios. `numero` es el de ahora o, si se quitó, el de antes.
+    Linea { ruta: String, clase: ClaseLinea, numero: u32, codigo: String },
+    /// Un elemento de la vista previa.
+    Elemento { pagina: String, selector: String, nombre: String, html: String },
+}
+
+/// Los trabajos del proyecto frente a lo publicado.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Mapa {
+    /// `None`: sin repositorio o sin nada guardado en Git.
+    pub publicado: Option<Publicado>,
+    /// Una por cada copia que no esté en la papelera, del más viejo al más nuevo.
+    pub trabajos: Vec<EnMapa>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct EnMapa {
+    pub carpeta: PathBuf,
+    pub rama: Option<String>,
+    /// `None`: ningún hilo la atiende.
+    pub hilo: Option<i64>,
+    pub copia: EstadoCopia,
+    /// Primer y último movimiento, en milisegundos Unix.
+    pub desde: i64,
+    pub hasta: i64,
+    /// Quién trabajó y desde cuándo. Uno por cada cambio de IA.
+    pub tramos: Vec<TramoDeIa>,
+    /// `None`: no se pudo comparar.
+    pub union: Option<Union>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct TramoDeIa {
+    pub ia: Ia,
+    /// Milisegundos Unix.
+    pub desde: i64,
+}
+
 /// Un archivo que apareció mientras trabajaba una IA.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -329,6 +402,8 @@ pub enum ErrorHilos {
     EsAyudante,
     /// Esa propuesta ya se abrió.
     YaAbierta,
+    /// No se guardó cómo estaban los archivos en ese momento.
+    SinPunto,
     Base(String),
 }
 
@@ -366,6 +441,22 @@ pub trait Hilos: Send + Sync {
     /// Los últimos `cuantos` anteriores a `antes_de`, del más viejo al más nuevo.
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos>;
     fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos>;
+    /// La persona lo tiene a la vista.
+    fn visto(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos>;
+    /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
+    fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos>;
+    /// Los de su carpeta, sin los que Git ignora. `None`: sin repositorio no se listan.
+    fn archivos(&self, hilo: i64) -> Result<Option<Vec<String>>, ErrorHilos>;
+    fn archivo(&self, hilo: i64, ruta: &str) -> Result<Detalle, ErrorHilos>;
+    fn mapa(&self, proyecto: i64) -> Result<Mapa, ErrorHilos>;
+    /// Las que faltan por enviar, en orden.
+    fn notas(&self, hilo: i64) -> Result<Vec<Nota>, ErrorHilos>;
+    fn anotar(&self, hilo: i64, sobre: Sobre, texto: &str) -> Result<Nota, ErrorHilos>;
+    fn cambiar_nota(&self, nota: i64, texto: &str) -> Result<Nota, ErrorHilos>;
+    fn quitar_nota(&self, nota: i64) -> Result<(), ErrorHilos>;
+    /// Todas en un solo mensaje, después del texto de `envio`, que puede ir vacío. Al quedar en la cola se quitan.
+    fn enviar_notas(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos>;
     /// Los que siguen ahí, de todos los hilos del proyecto, del más nuevo al más viejo.
     fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos>;
     /// `None`: la IA no ha informado cuánto ocupa.

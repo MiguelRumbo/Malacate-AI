@@ -7,7 +7,7 @@ use crate::aprendizaje::{
 use crate::consumo::{ErrorConsumo, Fila, Filtro, Informe, Por, Suma};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
-use crate::git::{Copia, ErrorGit, EstadoCopia};
+use crate::git::*;
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
@@ -77,6 +77,20 @@ fn tipos_de_pantalla_al_dia() {
         EstadoCopia,
         Copia,
         ErrorGit,
+        ClaseCambio,
+        Cambio,
+        Cambios,
+        ClaseLinea,
+        Linea,
+        Detalle,
+        Publicado,
+        Union,
+        Periodo,
+        Sobre,
+        Nota,
+        TramoDeIa,
+        EnMapa,
+        Mapa,
         Filtro,
         Por,
         Suma,

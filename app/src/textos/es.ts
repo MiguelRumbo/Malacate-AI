@@ -711,6 +711,32 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    revision: {
+      confirmar: "pago/confirmar.ts",
+      confirmarLineas: [
+        " export async function confirmar(aviso: Aviso) {",
+        "   const pago = await verificarFirma(aviso);",
+        "-  guardarPago(aviso);",
+        "+  const pedido = await buscarPedido(pago.pedido);",
+        "+  await guardarPago(pedido, pago);",
+        "+  await enviarCorreo(pedido.cliente, \"Recibimos tu pago\");",
+        "   return { recibido: true };",
+        " }",
+      ],
+      pagar: "carrito/BotonPagar.tsx",
+      pagarLineas: [" export function BotonPagar({ pedido }: Props) {", "-  return <a href=\"/pagar\">Pagar</a>;", "+  const [abriendo, setAbriendo] = useState(false);", "+  return (", "+    <Boton disabled={abriendo} onClick={abrir}>Pagar</Boton>", " }"],
+      pagarOtras: [" function abrir() {", "+  setAbriendo(true);", " }"],
+      logotipo: "marca/logotipo.png",
+      prueba: "pago/confirmar.test.ts",
+      pruebaLineas: ["+test(\"guarda el pago una sola vez\", async () => {", "+});"],
+      movido: "pago/banco.ts",
+      movidoAntes: "banco.ts",
+      quitado: "pago/viejo.ts",
+      quitadoLineas: ["-// Ya no se usa", "-export {};"],
+      archivos: ["LEEME.md", "package.json", "carrito/Carrito.tsx", "carrito/precios.ts", "correos/confirmacion.tsx"],
+      cualquiera: [" // Archivo de ejemplo", " export const ejemplo = true;"],
+      mensaje: "Revisé tu trabajo y dejé estas notas:",
+    },
     proyectos: ["Tienda Ceiba", "Portal de socios"],
     carpeta: "/ejemplo/tienda-ceiba",
     motivoPermiso: "Publicar siempre pregunta",

@@ -6,7 +6,7 @@ use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::consumo::{ErrorConsumo, Filtro, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
-use contratos::git::{Copia, ErrorGit};
+use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
@@ -193,6 +193,68 @@ pub fn continuar(taller: State<'_, Taller>, hilo: i64, ia: Option<Ia>) -> Result
 #[tauri::command(async)]
 pub fn entorno(taller: State<'_, Taller>, hilo: i64) -> Result<Entorno, ErrorHilos> {
     taller.hilos.entorno(hilo)
+}
+
+#[tauri::command(async)]
+pub fn visto(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.visto(hilo)
+}
+
+#[tauri::command(async)]
+pub fn cambios(taller: State<'_, Taller>, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {
+    taller.hilos.cambios(hilo, periodo)
+}
+
+/// `ruta` viene de la pantalla, pero `git` no sale de la carpeta del hilo ni sigue enlaces.
+#[tauri::command(async)]
+pub fn detalle(
+    taller: State<'_, Taller>,
+    hilo: i64,
+    periodo: Periodo,
+    ruta: String,
+    antes: Option<String>,
+) -> Result<Detalle, ErrorHilos> {
+    taller.hilos.detalle(hilo, periodo, &ruta, antes.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn archivos(taller: State<'_, Taller>, hilo: i64) -> Result<Option<Vec<String>>, ErrorHilos> {
+    taller.hilos.archivos(hilo)
+}
+
+#[tauri::command(async)]
+pub fn archivo(taller: State<'_, Taller>, hilo: i64, ruta: String) -> Result<Detalle, ErrorHilos> {
+    taller.hilos.archivo(hilo, &ruta)
+}
+
+#[tauri::command(async)]
+pub fn mapa(taller: State<'_, Taller>, proyecto: i64) -> Result<Mapa, ErrorHilos> {
+    taller.hilos.mapa(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn notas(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<Nota>, ErrorHilos> {
+    taller.hilos.notas(hilo)
+}
+
+#[tauri::command(async)]
+pub fn anotar(taller: State<'_, Taller>, hilo: i64, sobre: Sobre, texto: String) -> Result<Nota, ErrorHilos> {
+    taller.hilos.anotar(hilo, sobre, &texto)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_nota(taller: State<'_, Taller>, id: i64, texto: String) -> Result<Nota, ErrorHilos> {
+    taller.hilos.cambiar_nota(id, &texto)
+}
+
+#[tauri::command(async)]
+pub fn quitar_nota(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.quitar_nota(id)
+}
+
+#[tauri::command(async)]
+pub fn enviar_notas(taller: State<'_, Taller>, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
+    taller.hilos.enviar_notas(hilo, envio)
 }
 
 #[tauri::command(async)]

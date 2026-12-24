@@ -100,6 +100,21 @@ CREATE INDEX ayudantes_de_un_hilo ON hilos (padre) WHERE padre IS NOT NULL;
 CREATE TABLE propuestas (evento INTEGER PRIMARY KEY);
 "#;
 
+/// `visto` es el último evento que la persona tuvo a la vista, y `punto`, el commit que guarda cómo estaban los archivos
+/// antes del turno. Lo que ya había se da por visto.
+const REVISAR: &str = "
+ALTER TABLE hilos ADD COLUMN visto INTEGER NOT NULL DEFAULT 0;
+UPDATE hilos SET visto = COALESCE((SELECT MAX(numero) FROM eventos WHERE hilo = hilos.id), 0);
+ALTER TABLE turnos ADD COLUMN punto TEXT;
+CREATE TABLE notas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    hilo INTEGER NOT NULL REFERENCES hilos (id),
+    sobre TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    creada INTEGER NOT NULL
+);
+";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -136,7 +151,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES])
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR])
             .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
@@ -700,6 +715,86 @@ impl Repositorio {
         self.con(|c| agregar(c, hilo, turno, contenidos, estado))
     }
 
+    /// `false`: no había nada nuevo.
+    pub fn visto(&self, hilo: i64) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            let antes = leer_uno(c, hilo)?.sin_ver;
+            c.execute(
+                "UPDATE hilos SET visto = COALESCE((SELECT MAX(numero) FROM eventos WHERE hilo = ?1), 0) WHERE id = ?1",
+                [hilo],
+            )?;
+            Ok(antes)
+        })
+    }
+
+    /// Guarda la marca del turno y devuelve las viejas del hilo, que ya no hacen falta.
+    pub fn guardar_punto(&self, hilo: i64, turno: i64, punto: &str, quedan: usize) -> Result<Vec<String>, ErrorHilos> {
+        self.con(|c| {
+            c.execute("UPDATE turnos SET punto = ?2 WHERE id = ?1", params![turno, punto])?;
+            olvidar_puntos(c, hilo, quedan)
+        })
+    }
+
+    /// Las marcas del hilo, que dejan de contar.
+    pub fn olvidar_puntos(&self, hilo: i64) -> Result<Vec<String>, ErrorHilos> {
+        self.con(|c| olvidar_puntos(c, hilo, 0))
+    }
+
+    /// La del último turno que podía cambiar archivos.
+    pub fn punto(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| {
+            let consulta = "SELECT punto FROM turnos WHERE hilo = ?1 AND punto IS NOT NULL ORDER BY id DESC LIMIT 1";
+            c.query_row(consulta, [hilo], |f| f.get(0)).optional()
+        })
+    }
+
+    /// Quién empezó cada turno del hilo y cuándo, y su último movimiento.
+    pub fn recorrido(&self, hilo: i64) -> Result<(Vec<TramoDeIa>, Option<i64>), ErrorHilos> {
+        self.con(|c| {
+            let turnos = c
+                .prepare(
+                    "SELECT t.ia, MIN(e.cuando) FROM turnos t JOIN eventos e ON e.turno = t.id AND e.hilo = t.hilo
+                     WHERE t.hilo = ?1 GROUP BY t.id ORDER BY t.id",
+                )?
+                .query_map([hilo], |f| {
+                    Ok(TramoDeIa { ia: json(serde_json::from_str(&f.get::<_, String>(0)?))?, desde: f.get(1)? })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            let ultimo = c.query_row("SELECT MAX(cuando) FROM eventos WHERE hilo = ?1", [hilo], |f| f.get(0))?;
+            Ok((turnos, ultimo))
+        })
+    }
+
+    pub fn notas(&self, hilo: i64) -> Result<Vec<Nota>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(&format!("SELECT {NOTA} FROM notas WHERE hilo = ?1 ORDER BY id"))?
+                .query_map([hilo], nota)?
+                .collect()
+        })
+    }
+
+    pub fn anotar(&self, hilo: i64, sobre: &Sobre, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                &format!("INSERT INTO notas (hilo, sobre, texto, creada) VALUES (?1, ?2, ?3, ?4) RETURNING {NOTA}"),
+                params![hilo, json(serde_json::to_string(sobre))?, texto, ahora()],
+                nota,
+            )
+        })
+    }
+
+    pub fn cambiar_nota(&self, id: i64, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.con(|c| {
+            let cambio = format!("UPDATE notas SET texto = ?2 WHERE id = ?1 RETURNING {NOTA}");
+            c.query_row(&cambio, params![id, texto], nota).optional()
+        })?
+        .ok_or(ErrorHilos::NoExiste)
+    }
+
+    pub fn quitar_notas(&self, ids: &[i64]) -> Result<usize, ErrorHilos> {
+        self.con(|c| ids.iter().map(|id| c.execute("DELETE FROM notas WHERE id = ?1", [id])).sum())
+    }
+
     pub fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos> {
         let mut eventos: Vec<Evento> = self.con(|c| {
             c.prepare(
@@ -725,7 +820,37 @@ fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<
 }
 
 const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
-    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1), padre";
+    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1), padre,
+    EXISTS (SELECT 1 FROM eventos WHERE hilo = hilos.id AND numero > visto AND contenido = '{\"tipo\":\"Fin\"}')";
+
+const NOTA: &str = "id, hilo, sobre, texto, creada";
+
+fn nota(fila: &Row) -> rusqlite::Result<Nota> {
+    Ok(Nota {
+        id: fila.get(0)?,
+        hilo: fila.get(1)?,
+        sobre: json(serde_json::from_str(&fila.get::<_, String>(2)?))?,
+        texto: fila.get(3)?,
+        creada: fila.get(4)?,
+    })
+}
+
+fn leer_uno(c: &Transaction, hilo: i64) -> rusqlite::Result<Hilo> {
+    c.query_row(&format!("SELECT {HILO} FROM hilos WHERE id = ?1"), [hilo], leer_hilo)
+}
+
+fn olvidar_puntos(c: &Transaction, hilo: i64, quedan: usize) -> rusqlite::Result<Vec<String>> {
+    let viejos: Vec<(i64, String)> = c
+        .prepare(
+            "SELECT id, punto FROM turnos WHERE hilo = ?1 AND punto IS NOT NULL ORDER BY id DESC LIMIT -1 OFFSET ?2",
+        )?
+        .query_map(params![hilo, quedan as i64], |f| Ok((f.get(0)?, f.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (turno, _) in &viejos {
+        c.execute("UPDATE turnos SET punto = NULL WHERE id = ?1", [turno])?;
+    }
+    Ok(viejos.into_iter().map(|(_, punto)| punto).collect())
+}
 
 fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
     let copia: String = fila.get(2)?;
@@ -738,6 +863,7 @@ fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
         titulo: fila.get(4)?,
         situacion: json(serde_json::from_str(&fila.get::<_, String>(5)?))?,
         ia: fila.get::<_, Option<String>>(6)?.map(|ia| json(serde_json::from_str(&ia))).transpose()?,
+        sin_ver: fila.get(8)?,
     })
 }
 

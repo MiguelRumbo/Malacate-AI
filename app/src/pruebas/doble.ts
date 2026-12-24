@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Ajustes, Aprendido, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Paquete, Por, Suma, Proyecto, Regla, Resultado, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, Regla, Resultado, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -65,7 +65,7 @@ export const adjunto = (id: number, nombre: string, mas: Partial<Adjunto> = {}):
   ...mas,
 });
 
-export const hiloAparte = (mas: Partial<Hilo> = {}): Hilo => ({ id: 30, proyecto: 1, copia: "/casa/Malacate/uno/pago", titulo: "Pago con tarjeta", padre: null, ia: "Claude", situacion: "Abierto", estado: { tipo: "Listo" }, ...mas });
+export const hiloAparte = (mas: Partial<Hilo> = {}): Hilo => ({ id: 30, proyecto: 1, copia: "/casa/Malacate/uno/pago", titulo: "Pago con tarjeta", padre: null, ia: "Claude", situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, ...mas });
 
 export const suma = (mas: Partial<Suma> = {}): Suma => ({
   turnos: 4,
@@ -88,7 +88,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -96,14 +96,25 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     elegirCarpeta: vi.fn<Puente["elegirCarpeta"]>(async () => "/casa/tienda"),
     registrarProyecto: vi.fn<Puente["registrarProyecto"]>(async (nombre) => proyecto(9, nombre)),
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
-    hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" } })),
-    hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" } }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
+    hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false })),
+    hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
     abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), fallas: [] })),
     ensayarReparto: vi.fn<Puente["ensayarReparto"]>(async () => ({ tipo: "Pregunta" })),
     copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
-    retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" } })),
+    retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false })),
     abrirHilo: vi.fn<Puente["abrirHilo"]>(async (proyecto, { titulo }) => ({ hilo: hiloAparte({ id: 41, proyecto, titulo }), sin_guardar: 0, con_lfs: false })),
     terminarHilo: vi.fn<Puente["terminarHilo"]>(async () => {}),
+    visto: vi.fn<Puente["visto"]>(async () => {}),
+    cambios: vi.fn<Puente["cambios"]>(async () => datos.cambios ?? { archivos: [], total: 0 }),
+    detalle: vi.fn<Puente["detalle"]>(async () => ({ tipo: "Texto", dato: [] })),
+    archivos: vi.fn<Puente["archivos"]>(async () => []),
+    archivo: vi.fn<Puente["archivo"]>(async () => ({ tipo: "Texto", dato: [] })),
+    mapa: vi.fn<Puente["mapa"]>(async () => datos.mapa ?? { publicado: null, trabajos: [] }),
+    notas: vi.fn<Puente["notas"]>(async () => datos.notas ?? []),
+    anotar: vi.fn<Puente["anotar"]>(async (hilo, sobre, texto) => ({ id: 70, hilo, sobre, texto, creada: 0 })),
+    cambiarNota: vi.fn<Puente["cambiarNota"]>(async (id, texto) => ({ ...datos.notas!.find((n) => n.id === id)!, texto })),
+    quitarNota: vi.fn<Puente["quitarNota"]>(async () => {}),
+    enviarNotas: vi.fn<Puente["enviarNotas"]>(async (_hilo, envio) => ({ id: 71, envio })),
     archivarHilo: vi.fn<Puente["archivarHilo"]>(async () => {}),
     borrarHilo: vi.fn<Puente["borrarHilo"]>(async () => {}),
     restaurarHilo: vi.fn<Puente["restaurarHilo"]>(async () => {}),

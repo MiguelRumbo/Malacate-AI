@@ -467,6 +467,8 @@ pub struct GitRoto(
     pub Mutex<Vec<PathBuf>>,
     /// Si hay, lo que contesta de su estado.
     pub Mutex<Option<EstadoGit>>,
+    /// Las marcas que siguen guardadas: `m1`, `m2`…
+    pub Mutex<Vec<String>>,
 );
 
 impl Git for GitRoto {
@@ -516,6 +518,34 @@ impl Git for GitRoto {
     fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit> {
         assert_eq!(desde, "c0");
         Ok(self.inventario(copia)?.unwrap().archivos.into_iter().collect())
+    }
+    /// Un solo archivo, que se llama como el punto de partida.
+    fn cambios(&self, _: &Path, desde: Option<&str>) -> Result<Cambios, ErrorGit> {
+        let ruta = desde.unwrap_or("HEAD").to_string();
+        let archivos = vec![Cambio { ruta, antes: None, clase: ClaseCambio::Nuevo, mas: Some(1), menos: Some(0) }];
+        Ok(Cambios { archivos, total: 1 })
+    }
+    fn detalle(&self, _: &Path, _: Option<&str>, _: &str, _: Option<&str>) -> Result<Detalle, ErrorGit> {
+        Ok(Detalle::Binario)
+    }
+    fn archivo(&self, _: &Path, _: &str) -> Result<Detalle, ErrorGit> {
+        Ok(Detalle::Binario)
+    }
+    fn marcar(&self, _: &Path) -> Result<Option<String>, ErrorGit> {
+        static CUENTA: AtomicUsize = AtomicUsize::new(1);
+        let marca = format!("m{}", CUENTA.fetch_add(1, Ordering::SeqCst));
+        self.4.lock().unwrap().push(marca.clone());
+        Ok(Some(marca))
+    }
+    fn soltar_marcas(&self, _: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
+        self.4.lock().unwrap().retain(|m| !marcas.contains(m));
+        Ok(())
+    }
+    fn publicado(&self, _: &Path) -> Result<Option<Publicado>, ErrorGit> {
+        Ok(None)
+    }
+    fn union(&self, _: &Path, _: &str, _: Option<&str>) -> Result<Union, ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
     }
 }
 

@@ -34,6 +34,7 @@ fn hilo(id: i64, estado: Estado) -> Hilo {
         ia: Some(Ia::Codex),
         situacion: Situacion::Abierto,
         estado,
+        sin_ver: false,
     }
 }
 

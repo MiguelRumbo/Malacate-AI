@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.7.0 (además cumple `delegacion::Ayudantes`, 0.1.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.8.0 (además cumple `delegacion::Ayudantes`, 0.1.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -36,6 +36,12 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `resultados(proyecto)` | Los archivos que aparecieron en los turnos y siguen ahí, con su IA; hasta 200 | `NoExiste` |
 | `desglose(hilo, ia)` | Qué ocupa la sesión de esa IA; `None` si no lo ha informado | `NoExiste` |
 | `liberar(hilo, ia)` | Olvida la sesión de esa IA; la conversación no se borra | `Ocupado`, `NadaQueLiberar`, `NoExiste` |
+| `visto(hilo)` | Quita «sin ver» | `NoExiste` |
+| `cambios(hilo, periodo)` y `detalle(…, ruta, antes)` | Qué cambió sin guardar, en el último turno o en todo el hilo | `SinPunto`, `Git`, `CopiaInvalida` |
+| `archivos(hilo)` y `archivo(hilo, ruta)` | Los de su carpeta, solo para leer. `None`: sin repositorio | `Git`, `CopiaInvalida` |
+| `mapa(proyecto)` | Cada copia con su rama, su hilo, quién trabajó y si choca con lo publicado | `Git` |
+| `notas`, `anotar`, `cambiar_nota`, `quitar_nota` | Lo que la persona señaló y todavía no envía | `TextoVacio`, `NoExiste` |
+| `enviar_notas(hilo, envio)` | Todas en un mensaje, y se quitan al quedar en la cola | `TextoVacio` si no hay ninguna |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
 Todos pueden dar `Base`.
@@ -105,6 +111,15 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 - **Borrar** anota primero y mueve después. La carpeta queda en `~/Malacate/.papelera/<número del hilo>`: como el lugar se deduce, un cierre a la mitad no la pierde, y `restaurar` y `vaciar` la encuentran en cualquiera de los dos sitios.
 - **Con un turno en marcha, una espera o un mensaje por salir**, terminar, archivar y borrar responden `Ocupado`.
 
+## Revisar (`cambios.rs`)
+
+Decisiones en el [ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md).
+
+- Antes de cada turno que no es Plan se guarda una marca (`turnos.punto`). Quedan las diez últimas; vaciar el hilo las suelta.
+- `hilos.visto` recuerda el último turno que la persona vio. Un turno que acaba después deja el hilo `sin_ver`.
+- Las notas (`notas`) sobreviven a cerrar la app. Al enviarlas, lo señalado va delimitado y como dato (L-0005).
+- El mapa compara hasta 20 segundos; las copias que no alcancen salen sin comparar.
+
 ## Ayudantes (`ayudantes.rs`)
 
 Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes.md)). En cada turno de un hilo que no es ayudante, y con Ajustes › ayudantes encendido, se abre una llave (`delegacion.abrir`; solo el principal puede además proponer) que se cierra al salir del turno por cualquier vía.
@@ -168,7 +183,7 @@ Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelve
 - Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 
-Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `ayudantes.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos` (con `padre` y `propuesta`; la copia solo es única sin padre), `mensajes`, `turnos`, `sesiones`, `eventos`, `propuestas`.
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `ayudantes.rs`, `cambios.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos` (con `padre` y `propuesta`; la copia solo es única sin padre), `mensajes`, `turnos`, `sesiones`, `eventos`, `propuestas`, `notas`.
 
 ## Cómo probarlo
 

@@ -419,6 +419,7 @@ impl Interno {
             // Si no se guarda, solo se pierde saber qué creó un turno que la app no alcanzó a cerrar.
             let _ = self.repo.guardar_antes(turno, antes);
         }
+        self.marcar(hilo, turno, &carpeta, listo.pedido.modo);
         let motivo = self.conducir(hilo, *listo, parar, &mut pendientes).err();
         let creados = antes.and_then(|antes| creados(Some(&antes), self.inventario(&carpeta).as_ref()));
         // Con hora, `cuotas` ya la da por agotada hasta entonces.

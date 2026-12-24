@@ -1,6 +1,7 @@
 //! Guarda la conversación y dirige cada turno.
 
 mod ayudantes;
+mod cambios;
 mod espacio;
 mod lugares;
 mod medir;
@@ -16,7 +17,7 @@ use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::Delegacion;
-use contratos::git::Git;
+use contratos::git::{Cambios, Detalle, Git};
 use contratos::hilos::*;
 use contratos::motores::{Ia, Modelo, Motor};
 use contratos::permisos::{Modo, Permisos, Respuesta};
@@ -562,6 +563,64 @@ impl Hilos for ModuloHilos {
 
     fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
         self.0.resultados(proyecto)
+    }
+
+    fn visto(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.repo.hilo(hilo)?;
+        if self.0.repo.visto(hilo)? {
+            self.0.avisos.publicar(Aviso::Hilo(self.0.repo.hilo(hilo)?));
+        }
+        Ok(())
+    }
+
+    fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {
+        self.0.cambios(hilo, periodo)
+    }
+
+    fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos> {
+        self.0.detalle(hilo, periodo, ruta, antes)
+    }
+
+    fn archivos(&self, hilo: i64) -> Result<Option<Vec<String>>, ErrorHilos> {
+        self.0.archivos(hilo)
+    }
+
+    fn archivo(&self, hilo: i64, ruta: &str) -> Result<Detalle, ErrorHilos> {
+        self.0.archivo(hilo, ruta)
+    }
+
+    fn mapa(&self, proyecto: i64) -> Result<Mapa, ErrorHilos> {
+        self.0.mapa(proyecto)
+    }
+
+    fn notas(&self, hilo: i64) -> Result<Vec<Nota>, ErrorHilos> {
+        self.0.repo.hilo(hilo)?;
+        self.0.repo.notas(hilo)
+    }
+
+    fn anotar(&self, hilo: i64, sobre: Sobre, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.0.poner_nota(hilo, sobre, texto)
+    }
+
+    fn cambiar_nota(&self, nota: i64, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.0.cambiar_nota(nota, texto)
+    }
+
+    fn quitar_nota(&self, nota: i64) -> Result<(), ErrorHilos> {
+        let quitadas = self.0.repo.quitar_notas(&[nota])?;
+        if quitadas == 0 { Err(ErrorHilos::NoExiste) } else { Ok(()) }
+    }
+
+    fn enviar_notas(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
+        let notas = self.notas(hilo)?;
+        if notas.is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        let texto = cambios::redactar(&envio.texto, &notas);
+        let en_cola = self.enviar(hilo, Envio { texto, ..envio })?;
+        // Ya está en la cola: si esto falla, se ven otra vez, pero no se pierden.
+        let _ = self.0.repo.quitar_notas(&notas.iter().map(|n| n.id).collect::<Vec<_>>());
+        Ok(en_cola)
     }
 
     fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {

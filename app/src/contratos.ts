@@ -163,7 +163,11 @@ titulo: string | null,
 /**
  * La que hizo su último turno.
  */
-ia: Ia | null, situacion: Situacion, estado: Estado, };
+ia: Ia | null, situacion: Situacion, estado: Estado, 
+/**
+ * Una IA terminó un turno y la persona no ha abierto el hilo desde entonces.
+ */
+sin_ver: boolean, };
 
 export type Nuevo = { titulo: string, 
 /**
@@ -287,7 +291,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "YaAbierta" } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "YaAbierta" } | { "tipo": "SinPunto" } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -400,6 +404,106 @@ rama: string | null, estado: EstadoCopia,
 movida: number | null, };
 
 export type ErrorGit = string;
+
+export type ClaseCambio = "Nuevo" | "Cambiado" | "Movido" | "Borrado";
+
+export type Cambio = { ruta: string, 
+/**
+ * Cómo se llamaba, si se movió.
+ */
+antes: string | null, clase: ClaseCambio, 
+/**
+ * Líneas agregadas y quitadas. `None`: no es texto o es demasiado grande para contarlas.
+ */
+mas: number | null, menos: number | null, };
+
+export type Cambios = { 
+/**
+ * Los primeros, por nombre.
+ */
+archivos: Array<Cambio>, total: number, };
+
+export type ClaseLinea = "Igual" | "Mas" | "Menos";
+
+export type Linea = { clase: ClaseLinea, 
+/**
+ * Su número antes y ahora.
+ */
+antes: number | null, ahora: number | null, texto: string, };
+
+export type Detalle = { "tipo": "Texto", "dato": Array<Array<Linea>> } | { "tipo": "Binario" } | { "tipo": "MuyGrande", "dato": { bytes: number, } } | { "tipo": "Enlace", "dato": string };
+
+export type Publicado = { 
+/**
+ * Como `main`, u `origin/main` si se conoce lo que hay en el servidor.
+ */
+rama: string, commit: string, 
+/**
+ * Milisegundos Unix de sus últimos commits, del más nuevo al más viejo.
+ */
+fechas: Array<number>, 
+/**
+ * Es lo último que se supo del servidor; `false`, la rama de este equipo.
+ */
+remoto: boolean, };
+
+export type Union = { 
+/**
+ * Commits que lo publicado no tiene.
+ */
+adelante: number, 
+/**
+ * Tuvo commits propios y todos están ya en lo publicado.
+ */
+unida: boolean, 
+/**
+ * Los archivos que chocan. `None`: no se pudo saber.
+ */
+choca: Array<string> | null, };
+
+export type Periodo = "SinGuardar" | "UltimoTurno" | "TodoElHilo";
+
+export type Sobre = { "tipo": "Linea", "dato": { ruta: string, clase: ClaseLinea, numero: number, codigo: string, } } | { "tipo": "Elemento", "dato": { pagina: string, selector: string, nombre: string, html: string, } };
+
+export type Nota = { id: number, hilo: number, sobre: Sobre, texto: string, 
+/**
+ * Milisegundos Unix.
+ */
+creada: number, };
+
+export type TramoDeIa = { ia: Ia, 
+/**
+ * Milisegundos Unix.
+ */
+desde: number, };
+
+export type EnMapa = { carpeta: string, rama: string | null, 
+/**
+ * `None`: ningún hilo la atiende.
+ */
+hilo: number | null, copia: EstadoCopia, 
+/**
+ * Primer y último movimiento, en milisegundos Unix.
+ */
+desde: number, hasta: number, 
+/**
+ * Quién trabajó y desde cuándo. Uno por cada cambio de IA.
+ */
+tramos: Array<TramoDeIa>, 
+/**
+ * `None`: no se pudo comparar.
+ */
+union: Union | null, };
+
+export type Mapa = { 
+/**
+ * `None`: sin repositorio o sin nada guardado en Git.
+ */
+publicado: Publicado | null, 
+/**
+ * Una por cada copia que no esté en la papelera, del más viejo al más nuevo.
+ */
+trabajos: Array<EnMapa>, };
 
 export type Filtro = { 
 /**

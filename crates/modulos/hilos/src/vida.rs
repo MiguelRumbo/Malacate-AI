@@ -243,6 +243,7 @@ impl Interno {
             let papelera = papelera(&self.servicios.copias);
             self.servicios.git.eliminar(&proyecto, &guardada, &papelera).map_err(|e| ErrorHilos::Git(e.0))?;
         }
+        let _ = self.servicios.git.soltar_marcas(&proyecto, &self.repo.olvidar_puntos(hilo)?);
         self.situar(hilo, Situacion::Vaciado).map(drop)
     }
 }
