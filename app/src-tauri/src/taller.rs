@@ -435,7 +435,9 @@ mod pruebas {
 
         taller.hilos.enviar(principal, envio("pide ayuda")).unwrap();
         let hijos = esperar("los ayudantes", || {
-            let hijos: Vec<Hilo> = todos().into_iter().filter(|h| h.padre == Some(principal)).collect();
+            let mut hijos: Vec<Hilo> = todos().into_iter().filter(|h| h.padre == Some(principal)).collect();
+            // Los pide al mismo tiempo: cualquiera puede llegar primero.
+            hijos.sort_by_key(|h| h.copia.is_some());
             (hijos.len() == 2 && quietos().is_some()).then_some(hijos)
         });
         // Quien construyó es Claude: revisa otra empresa. El código lo escribe Claude.
@@ -1044,7 +1046,10 @@ mod pruebas {
         assert_eq!(causa(&taller, id), Causa::Hilo);
         assert_eq!(mensajes(&taller, id).len(), 1);
         taller.pipelines.repetir(id).unwrap();
-        assert_eq!(causa(&taller, id), Causa::Hilo);
+        // Esta vez acaba, y se detiene en el comando: no había cambiado nada.
+        esperar("que siga", || matches!(causa(&taller, id), Causa::Comando { .. }).then_some(()));
+        let dichos = mensajes(&taller, id);
+        assert!(dichos.len() == 2 && dichos[1].starts_with("Continúa donde quedaste"), "{dichos:?}");
         assert_eq!(taller.pipelines.dejar(id).unwrap().estado, EstadoCorrida::Dejada);
         assert_eq!(taller.pipelines.repetir(id), Err(ErrorPipelines::NoToca));
         taller.cerrar();
