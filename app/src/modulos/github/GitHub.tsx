@@ -20,6 +20,10 @@ export type Encargo = { rama: string | null; titulo: string; texto: string };
 type Props = {
   puente: Puente;
   proyecto: number;
+  /** Uno del proyecto; `null`, el principal. */
+  repositorio: string | null;
+  /** Para elegir otro, si hay varios. */
+  otros: ReactNode;
   elegido: Elegido | null;
   alElegir: (cual: Elegido) => void;
   /** La persona lo ve en la caja y decide si lo envía. */
@@ -28,8 +32,8 @@ type Props = {
 
 type Leido = { repo: Repositorio; pulls: Pull[]; issues: Issue[]; cuando: number };
 
-/** Se usa con `key` del proyecto. Sale a internet solo al abrirla, al elegir algo y al pulsar un botón. */
-export function GitHub({ puente, proyecto, elegido, alElegir, alPasar }: Props) {
+/** Se usa con `key` del proyecto y su repositorio. Sale a internet solo al abrirla, al elegir algo y al pulsar un botón. */
+export function GitHub({ puente, proyecto, repositorio, otros, elegido, alElegir, alPasar }: Props) {
   const [leido, setLeido] = useState<Leido | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [leyendo, setLeyendo] = useState(false);
@@ -39,19 +43,20 @@ export function GitHub({ puente, proyecto, elegido, alElegir, alPasar }: Props) 
     setLeyendo(true);
     setError(null);
     try {
-      const repo = await puente.githubRepositorio(proyecto);
-      const [pulls, issues] = await Promise.all([puente.githubPulls(proyecto), puente.githubIssues(proyecto)]);
+      const repo = await puente.githubRepositorio(proyecto, repositorio);
+      const [pulls, issues] = await Promise.all([puente.githubPulls(proyecto, repositorio), puente.githubIssues(proyecto, repositorio)]);
       setLeido({ repo, pulls, issues, cuando: Date.now() });
     } catch (e) {
       setError(e);
     }
     setLeyendo(false);
-  }, [puente, proyecto]);
+  }, [puente, proyecto, repositorio]);
   useEffect(() => void leer(), [leer]);
 
   if (!leido)
     return (
       <div className="github-centro">
+        {otros}
         {error ? <Falta error={error} alReintentar={() => void leer()} /> : <p>{t.leyendo}</p>}
       </div>
     );
@@ -66,6 +71,7 @@ export function GitHub({ puente, proyecto, elegido, alElegir, alPasar }: Props) 
   return (
     <div className="github">
       <aside className="github-lista">
+        {otros}
         <div className="github-repo">
           <div>
             <strong>{repo.nombre}</strong>
@@ -113,9 +119,9 @@ export function GitHub({ puente, proyecto, elegido, alElegir, alPasar }: Props) 
         {!actual ? (
           <p>{t.nada}</p>
         ) : actual.tipo === "pull" ? (
-          <DetallePull key={`p${actual.numero}`} {...{ puente, proyecto, repo, version, alCambiar, alPasar }} numero={actual.numero} />
+          <DetallePull key={`p${actual.numero}`} {...{ puente, proyecto, repositorio, repo, version, alCambiar, alPasar }} numero={actual.numero} />
         ) : (
-          <DetalleIssue key={`i${actual.numero}`} {...{ puente, proyecto, repo, version, alCambiar, alPasar }} numero={actual.numero} />
+          <DetalleIssue key={`i${actual.numero}`} {...{ puente, proyecto, repositorio, repo, version, alCambiar, alPasar }} numero={actual.numero} />
         )}
       </div>
     </div>
@@ -136,7 +142,7 @@ export function Falta({ error, alReintentar }: { error: unknown; alReintentar: (
   );
 }
 
-type PropsDetalle = Omit<Props, "elegido" | "alElegir"> & { repo: Repositorio; numero: number; version: number; alCambiar: () => void };
+type PropsDetalle = Omit<Props, "elegido" | "alElegir" | "otros"> & { repo: Repositorio; numero: number; version: number; alCambiar: () => void };
 
 function useDetalle<T>(pedir: () => Promise<T>, version: number) {
   const [datos, setDatos] = useState<T | null>(null);
@@ -177,8 +183,8 @@ function useAccion(alCambiar: () => void) {
   return { ocupado, error, hacer };
 }
 
-function DetallePull({ puente, proyecto, repo, numero, version, alCambiar, alPasar }: PropsDetalle) {
-  const { datos, error } = useDetalle<PullDetalle>(() => puente.githubPull(proyecto, numero), version);
+function DetallePull({ puente, proyecto, repositorio, repo, numero, version, alCambiar, alPasar }: PropsDetalle) {
+  const { datos, error } = useDetalle<PullDetalle>(() => puente.githubPull(proyecto, repositorio, numero), version);
   const [abierto, setAbierto] = useState<"unir" | "revision" | null>(null);
   const [quien, setQuien] = useState("");
   const accion = useAccion(alCambiar);
@@ -216,7 +222,7 @@ function DetallePull({ puente, proyecto, repo, numero, version, alCambiar, alPas
             </Boton>
           )}
           {enCurso && <Boton onClick={pasar}>{t.pasar.boton}</Boton>}
-          <Boton onClick={() => void puente.githubAbrir(proyecto, numero).catch(() => {})}>
+          <Boton onClick={() => void puente.githubAbrir(proyecto, repositorio, numero).catch(() => {})}>
             <ExternalLink size={15} aria-hidden="true" /> {t.abrir}
           </Boton>
         </div>
@@ -227,7 +233,7 @@ function DetallePull({ puente, proyecto, repo, numero, version, alCambiar, alPas
               <Boton
                 variante="principal"
                 aria-disabled={accion.ocupado}
-                onClick={() => void accion.hacer(() => puente.githubUnir(proyecto, numero, pull.commit)).then((bien) => bien && setAbierto(null))}
+                onClick={() => void accion.hacer(() => puente.githubUnir(proyecto, repositorio, numero, pull.commit)).then((bien) => bien && setAbierto(null))}
               >
                 {accion.ocupado ? t.unir.uniendo : t.unir.si}
               </Boton>
@@ -240,7 +246,7 @@ function DetallePull({ puente, proyecto, repo, numero, version, alCambiar, alPas
             className="github-confirma"
             onSubmit={(e) => {
               e.preventDefault();
-              if (quien.trim()) void accion.hacer(() => puente.githubPedirRevision(proyecto, numero, quien)).then((bien) => bien && setAbierto(null));
+              if (quien.trim()) void accion.hacer(() => puente.githubPedirRevision(proyecto, repositorio, numero, quien)).then((bien) => bien && setAbierto(null));
             }}
           >
             <label className="campo">
@@ -277,7 +283,7 @@ function DetallePull({ puente, proyecto, repo, numero, version, alCambiar, alPas
             </ul>
           </details>
           <Comentarios comentarios={comentarios} />
-          <Escribir publico={repo.publico} accion={accion} alPublicar={(texto) => puente.githubComentar(proyecto, numero, texto)} />
+          <Escribir publico={repo.publico} accion={accion} alPublicar={(texto) => puente.githubComentar(proyecto, repositorio, numero, texto)} />
         </div>
         <section className="github-checks">
           <h2>{t.comprobaciones}</h2>
@@ -316,8 +322,8 @@ function comoCita(c: Comentario) {
   return `${c.autor}${donde}: ${c.texto}`;
 }
 
-function DetalleIssue({ puente, proyecto, repo, numero, version, alCambiar, alPasar }: PropsDetalle) {
-  const { datos, error } = useDetalle<IssueDetalle>(() => puente.githubIssue(proyecto, numero), version);
+function DetalleIssue({ puente, proyecto, repositorio, repo, numero, version, alCambiar, alPasar }: PropsDetalle) {
+  const { datos, error } = useDetalle<IssueDetalle>(() => puente.githubIssue(proyecto, repositorio, numero), version);
   const accion = useAccion(alCambiar);
   if (!datos) return error ? <p role="alert">{explicarGitHub(error)}</p> : <p>{t.leyendo}</p>;
   const { issue, cuerpo, comentarios } = datos;
@@ -335,7 +341,7 @@ function DetalleIssue({ puente, proyecto, repo, numero, version, alCambiar, alPa
           >
             {t.pasar.trabajar}
           </Boton>
-          <Boton onClick={() => void puente.githubAbrir(proyecto, numero).catch(() => {})}>
+          <Boton onClick={() => void puente.githubAbrir(proyecto, repositorio, numero).catch(() => {})}>
             <ExternalLink size={15} aria-hidden="true" /> {t.abrir}
           </Boton>
         </div>
@@ -344,7 +350,7 @@ function DetalleIssue({ puente, proyecto, repo, numero, version, alCambiar, alPa
         <div>
           {cuerpo.trim() ? <Respuesta texto={cuerpo} /> : <p>{t.sinCuerpo}</p>}
           <Comentarios comentarios={comentarios} />
-          <Escribir publico={repo.publico} accion={accion} alPublicar={(texto) => puente.githubComentar(proyecto, numero, texto)} />
+          <Escribir publico={repo.publico} accion={accion} alPublicar={(texto) => puente.githubComentar(proyecto, repositorio, numero, texto)} />
         </div>
       </div>
     </article>

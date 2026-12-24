@@ -40,11 +40,11 @@ impl Mundo {
     }
 
     fn buscar(&self) -> contratos::consumo::Hallazgo {
-        self.consumo.buscar_anterior(1, &self.proyecto(), ENTONCES + 30 * DIA).unwrap()
+        self.consumo.buscar_anterior(1, &[self.proyecto()], ENTONCES + 30 * DIA).unwrap()
     }
 
     fn sumar(&self) -> contratos::consumo::Hallazgo {
-        self.consumo.sumar_anterior(1, &self.proyecto(), ENTONCES + 30 * DIA).unwrap()
+        self.consumo.sumar_anterior(1, &[self.proyecto()], ENTONCES + 30 * DIA).unwrap()
     }
 
     fn total(&self) -> contratos::consumo::Suma {
@@ -164,7 +164,7 @@ fn rf_65_no_cuenta_dos_veces_lo_que_abrio_malacate() {
     let m = Mundo::nuevo();
     m.escribe("claude/-casa-ana-tienda-web/s1.jsonl", &[pide(DENTRO), responde(DENTRO, "a", 1)]);
     // Malacate empezó antes de esa respuesta: ya la midió.
-    let antes = m.consumo.sumar_anterior(1, &m.proyecto(), ENTONCES).unwrap();
+    let antes = m.consumo.sumar_anterior(1, &[m.proyecto()], ENTONCES).unwrap();
     assert!(antes.anteriores.is_empty());
     m.sumar();
     m.sumar();
@@ -217,7 +217,7 @@ fn rf_65_en_pausa_no_suma_y_borrar_se_lo_lleva() {
     let m = Mundo::nuevo();
     m.escribe("claude/-casa-ana-tienda-web/s1.jsonl", &[pide(DENTRO), responde(DENTRO, "a", 1)]);
     m.consumo.pausar(1, true).unwrap();
-    assert!(m.consumo.sumar_anterior(1, &m.proyecto(), ENTONCES + DIA).is_err());
+    assert!(m.consumo.sumar_anterior(1, &[m.proyecto()], ENTONCES + DIA).is_err());
     m.consumo.pausar(1, false).unwrap();
     m.sumar();
     let por_hilo = m.consumo.informe(Filtro { proyecto: Some(1), ..Filtro::default() }, Por::Hilo).unwrap();

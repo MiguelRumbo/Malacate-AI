@@ -717,6 +717,17 @@ export const textos = {
       Fallo: (motivo: string) => `No se pudo abrir la vista previa. ${motivo}`,
     },
   },
+  repositorios: {
+    titulo: (n: number) => (n === 1 ? "1 repositorio" : `${n} repositorios`),
+    detalle: "Un proyecto puede tener varios, por ejemplo la tienda y su servidor. Todos siguen las mismas reglas. El chat principal trabaja en el primero, y cada hilo nuevo elige el suyo.",
+    principal: "Principal",
+    agregar: "Agregar repositorio",
+    confianza: (proyecto: string) => `Las IAs de «${proyecto}» podrán leer esta carpeta y trabajar en copias suyas. Agrégala solo si confías en lo que tiene.`,
+    confirmar: "Confío, agregarlo",
+    quitar: "Quitar",
+    quitarDetalle: "No borra nada: solo deja de ser parte del proyecto",
+    cual: "Repositorio",
+  },
   github: {
     leyendo: "Leyendo de GitHub…",
     publico: "Público: lo ve cualquiera",

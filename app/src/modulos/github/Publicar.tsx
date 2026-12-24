@@ -18,7 +18,7 @@ type Props = {
   nombre: string;
   alVolver: () => void;
   /** `null`: subió la rama sin abrir pull request. */
-  alPublicado: (numero: number | null) => void;
+  alPublicado: (numero: number | null, repositorio: string | null) => void;
 };
 
 /** Lo único que saca código de este equipo. Se usa con `key` del hilo. */
@@ -59,7 +59,12 @@ export function Publicar({ puente, hilo, nombre, alVolver, alPublicado }: Props)
   const { repositorio: repo, cambios, con_secretos: secretos, pull } = salida;
   const enPrincipal = salida.rama === repo.principal;
   const listo = !salida.sin_guardar && !enPrincipal && repo.puede_publicar && (salida.total > 0 || pull !== null) && (!secretos.length || revisado);
-  const publicar = (nuevo: NuevoPull | null) => hacer(async () => alPublicado(await puente.githubPublicar(hilo, salida.commit, nuevo)));
+  const publicar = (nuevo: NuevoPull | null) => hacer(async () => {
+      const numero = await puente.githubPublicar(hilo, salida.commit, nuevo);
+      // Ya salió: si esto falla, se ve el del repositorio principal.
+      const repositorio = await puente.entorno(hilo).then((e) => e.repositorio, () => null);
+      alPublicado(numero, repositorio);
+    });
   const guardar = (e: FormEvent) => {
     e.preventDefault();
     void hacer(async () => {

@@ -204,13 +204,19 @@ impl Interno {
     fn copia_valida(&self, proyecto: &Proyecto, copia: &Path) -> Result<(), String> {
         // Trabajar ahí se saltaría la lista de IAs del otro proyecto.
         let otros = self.servicios.proyectos.listar().map_err(|e| format!("{e:?}"))?;
-        if let Some(otro) = otros.iter().find(|p| p.id != proyecto.id && copia.starts_with(&p.carpeta)) {
+        if let Some(otro) = otros.iter().find(|p| p.id != proyecto.id && p.repositorios().any(|r| copia.starts_with(r)))
+        {
             return Err(format!("Esa copia está dentro del proyecto «{}»", otro.nombre));
         }
-        if !self.servicios.git.reconoce(&proyecto.carpeta, copia) {
+        if self.repo_de(proyecto, copia).is_none() {
             return Err(format!("La carpeta {} ya no es una copia de este proyecto", copia.display()));
         }
         Ok(())
+    }
+
+    /// De cuál de los repositorios del proyecto es esa copia.
+    fn repo_de<'a>(&self, proyecto: &'a Proyecto, copia: &Path) -> Option<&'a Path> {
+        proyecto.repositorios().find(|r| self.servicios.git.reconoce(r, copia))
     }
 
     /// El mensaje del último turno, si ninguna IA llegó a recibirlo.
@@ -598,7 +604,7 @@ impl Hilos for ModuloHilos {
         self.0.archivo(hilo, ruta)
     }
 
-    fn mapa(&self, proyecto: i64) -> Result<Mapa, ErrorHilos> {
+    fn mapa(&self, proyecto: i64) -> Result<Vec<Mapa>, ErrorHilos> {
         self.0.mapa(proyecto)
     }
 

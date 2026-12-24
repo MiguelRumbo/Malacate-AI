@@ -5,7 +5,7 @@ import { App } from "../App";
 import type { MotivoPull, Pull, PullDetalle, Salida } from "../contratos";
 import { veredicto } from "../modulos/github/palabras";
 import { textos } from "../textos/es";
-import { doble, hiloAparte } from "./doble";
+import { doble, hiloAparte, proyecto } from "./doble";
 
 const t = textos.github;
 const p = textos.publicar;
@@ -70,7 +70,7 @@ test("rf_45_unir_pide_confirmar_y_une_el_commit_que_se_vio", async () => {
   await usuario.click(boton(t.unir.boton("main")));
   expect(puente.githubUnir).not.toHaveBeenCalled();
   await usuario.click(boton(t.unir.si));
-  expect(puente.githubUnir).toHaveBeenCalledWith(1, 15, "c1");
+  expect(puente.githubUnir).toHaveBeenCalledWith(1, null, 15, "c1");
   await waitFor(() => expect(puente.githubPulls).toHaveBeenCalledTimes(2));
 });
 
@@ -92,7 +92,7 @@ test("rf_45_comentar_dice_quien_lo_vera_y_si_falla_no_pierde_el_texto", async ()
   expect((await screen.findAllByText(t.errores.SinPermiso)).length).toBeGreaterThan(0);
   expect(caja.value).toBe("Listo");
   await usuario.click(boton(t.publicarComentario));
-  expect(puente.githubComentar).toHaveBeenLastCalledWith(1, 15, "Listo");
+  expect(puente.githubComentar).toHaveBeenLastCalledWith(1, null, 15, "Listo");
   await waitFor(() => expect(screen.getByRole<HTMLTextAreaElement>("textbox", { name: t.escribe }).value).toBe(""));
 });
 
@@ -110,7 +110,7 @@ test("rf_45_lo_que_piden_llega_a_la_caja_del_hilo_como_dato_y_no_se_envia", asyn
 });
 
 test("rf_45_sin_un_hilo_suyo_se_abre_el_formulario_ya_escrito", async () => {
-  const { usuario, puente } = await abrir({ pulls: [detalle(pull([], { rama: "otra" }))], entorno: { carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } } });
+  const { usuario, puente } = await abrir({ pulls: [detalle(pull([], { rama: "otra" }))], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } } });
   await usuario.click(boton("GitHub"));
   await usuario.click(await screen.findByRole("button", { name: t.pasar.boton }));
   const objetivo = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: textos.abrirHilo.objetivo });
@@ -159,4 +159,15 @@ test("rnf_06_apagado_no_aparece_y_sin_sesion_dice_que_hacer", async () => {
   await usuario.click(await screen.findByRole("switch", { name: textos.ajustes.github }));
   await usuario.click(boton(textos.motores.volver));
   await waitFor(() => expect(screen.queryByRole("button", { name: "GitHub" })).toBeNull());
+});
+
+test("RF-44: con dos repositorios se elige cuál se mira, y todo se pide de ese", async () => {
+  const { usuario, puente } = await abrir({ proyectos: [{ ...proyecto(1, "Uno"), otros: ["/p/servidor"] }], pulls: [detalle(pull())] });
+  await usuario.click(boton("GitHub"));
+  await screen.findByRole("heading", { name: t.listo.titulo });
+  expect(puente.githubPulls).toHaveBeenLastCalledWith(1, null);
+  await usuario.click(boton(new RegExp(textos.repositorios.cual)));
+  await usuario.click(screen.getByRole("menuitemradio", { name: "servidor" }));
+  await waitFor(() => expect(puente.githubPulls).toHaveBeenLastCalledWith(1, "/p/servidor"));
+  await waitFor(() => expect(puente.githubPull).toHaveBeenLastCalledWith(1, "/p/servidor", 15));
 });

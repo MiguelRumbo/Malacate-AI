@@ -308,7 +308,11 @@ mod pruebas {
         assert_eq!(todos().len(), 3);
         let nuevos: Vec<Nuevo> = partes
             .into_iter()
-            .map(|p| Nuevo { titulo: p.titulo, envio: Envio { tarea: Some(p.tarea), ..envio(&p.objetivo) } })
+            .map(|p| Nuevo {
+                repositorio: None,
+                titulo: p.titulo,
+                envio: Envio { tarea: Some(p.tarea), ..envio(&p.objetivo) },
+            })
             .collect();
         let apertura = taller.hilos.abrir_propuesta(principal, numero, nuevos.clone()).unwrap();
         assert_eq!((apertura.abiertos.len(), apertura.fallas.len()), (2, 0));
@@ -380,7 +384,7 @@ mod pruebas {
 
         let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
-        let nuevo = |titulo: &str| Nuevo { titulo: titulo.into(), envio: envio("hola") };
+        let nuevo = |titulo: &str| Nuevo { repositorio: None, titulo: titulo.into(), envio: envio("hola") };
         let uno = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
         let dos = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
         assert_eq!((uno.sin_guardar, uno.con_lfs), (1, false));
@@ -430,7 +434,7 @@ mod pruebas {
         git(&carpeta, &["commit", "-qm", "uno"]);
         let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
-        let nuevo = Nuevo { titulo: "Pago".into(), envio: envio("cambia el recibo") };
+        let nuevo = Nuevo { repositorio: None, titulo: "Pago".into(), envio: envio("cambia el recibo") };
         let hilo = taller.hilos.abrir(proyecto.id, nuevo).unwrap().hilo;
         let actual = || taller.hilos.todos(proyecto.id).unwrap().into_iter().find(|h| h.id == hilo.id).unwrap();
         let listo = |turnos: usize| {
@@ -470,14 +474,70 @@ mod pruebas {
         assert!(taller.hilos.notas(hilo.id).unwrap().is_empty());
 
         let mapa = taller.hilos.mapa(proyecto.id).unwrap();
-        assert!(!mapa.publicado.unwrap().remoto);
-        assert_eq!((mapa.trabajos.len(), mapa.trabajos[0].hilo), (1, Some(hilo.id)));
-        assert_eq!(mapa.trabajos[0].tramos.iter().map(|t| t.ia).collect::<Vec<_>>(), [Ia::Claude]);
+        assert!(!mapa[0].publicado.as_ref().unwrap().remoto);
+        assert_eq!((mapa[0].trabajos.len(), mapa[0].trabajos[0].hilo), (1, Some(hilo.id)));
+        assert_eq!(mapa[0].trabajos[0].tramos.iter().map(|t| t.ia).collect::<Vec<_>>(), [Ia::Claude]);
         // Las marcas no ensucian lo que ve la persona.
         assert_eq!(git(&carpeta, &["status", "--porcelain"]), "");
         assert_eq!(git(&carpeta, &["stash", "list"]), "");
         assert!(!git(&carpeta, &["branch", "-a"]).contains("refs/malacate"));
         assert_eq!(std::fs::read_to_string(carpeta.join("precios.txt")).unwrap(), "10\n");
+        taller.hilos.cerrar();
+    }
+
+    #[test]
+    fn rf_44_dos_repositorios_en_un_proyecto() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (tienda, servidor, ajeno, casa) =
+            (base.join("tienda"), base.join("servidor"), base.join("ajeno"), base.join("casa"));
+        std::fs::create_dir(&casa).unwrap();
+        for repo in [&tienda, &servidor, &ajeno] {
+            std::fs::create_dir(repo).unwrap();
+            git(repo, &["init", "-q"]);
+            std::fs::write(repo.join("lee.txt"), repo.display().to_string()).unwrap();
+            git(repo, &["add", "-A"]);
+            git(repo, &["commit", "-qm", "uno"]);
+        }
+        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let proyecto = taller.proyectos.registrar(&tienda, "Tienda", Ia::Claude).unwrap().id;
+        taller.proyectos.agregar_repositorio(proyecto, &servidor).unwrap();
+        let abrir = |repositorio: Option<&PathBuf>| {
+            let nuevo = Nuevo { repositorio: repositorio.cloned(), titulo: "Pago".into(), envio: envio("cambia algo") };
+            taller.hilos.abrir(proyecto, nuevo).map(|a| a.hilo)
+        };
+        assert!(matches!(abrir(Some(&ajeno)), Err(ErrorHilos::CopiaInvalida(_))));
+        let (uno, dos) = (abrir(None).unwrap(), abrir(Some(&servidor)).unwrap());
+        for (hilo, repo) in [(&uno, &tienda), (&dos, &servidor)] {
+            let copia = hilo.copia.clone().unwrap();
+            assert_eq!(std::fs::read_to_string(copia.join("lee.txt")).unwrap(), repo.display().to_string());
+            esperar("el turno", || {
+                let todos = taller.hilos.todos(proyecto).unwrap();
+                todos.iter().any(|h| h.id == hilo.id && h.estado == Estado::Listo).then_some(())
+            });
+            assert_eq!(taller.hilos.cambios(hilo.id, Periodo::TodoElHilo).unwrap().total, 1);
+        }
+        let mapa = taller.hilos.mapa(proyecto).unwrap();
+        let de_cada_uno: Vec<_> = mapa.iter().map(|m| (&m.repositorio, m.trabajos[0].hilo)).collect();
+        assert_eq!(de_cada_uno, [(&tienda, Some(uno.id)), (&servidor, Some(dos.id))]);
+
+        assert_eq!(taller.hilos.entorno(uno.id).unwrap().repositorio, None);
+        assert_eq!(taller.hilos.entorno(dos.id).unwrap().repositorio, Some(servidor.clone()));
+
+        let copia = dos.copia.clone().unwrap();
+        taller.hilos.borrar(dos.id).unwrap();
+        assert!(!copia.exists());
+        taller.hilos.restaurar(dos.id).unwrap();
+        assert!(copia.join("malacate-demo.md").exists());
+        // Sin su repositorio no trabaja, pero su carpeta sigue.
+        taller.proyectos.quitar_repositorio(proyecto, &servidor).unwrap();
+        assert!(matches!(taller.hilos.borrar(dos.id), Err(ErrorHilos::CopiaInvalida(_))));
+        assert!(copia.exists());
+        taller.proyectos.agregar_repositorio(proyecto, &servidor).unwrap();
+        taller.hilos.borrar(dos.id).unwrap();
+        taller.hilos.vaciar(dos.id).unwrap();
+        assert!(git(&servidor, &["branch", "--list", "hilo/*"]).contains("hilo/pago"));
+        assert!(!git(&servidor, &["worktree", "list"]).contains("Papelera"));
         taller.hilos.cerrar();
     }
 }

@@ -242,3 +242,42 @@
   display: flex;
   gap: 8px;
 }
+
+.repositorios summary {
+  min-height: 28px;
+  line-height: 28px;
+  cursor: pointer;
+}
+
+.repositorios[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.repositorios p {
+  margin: 4px 0;
+}
+
+.repositorios p[role="alert"] {
+  color: var(--grana-texto);
+}
+
+.repositorios ul {
+  width: 100%;
+}
+
+.repositorios-nuevo {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+.repositorios-nuevo > div {
+  display: flex;
+  gap: 8px;
+}

@@ -8,7 +8,7 @@ import { doble, ev, hiloAparte, motor, proyecto, solicitud } from "./doble";
 
 const n = textos.abrirHilo;
 const a = textos.acciones;
-const conGit = (cambios: number) => ({ carpeta: "/p/Uno", git: { rama: "main", cambios } });
+const conGit = (cambios: number) => ({ repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios } });
 const copia = (hilo: Hilo): Copia => ({ carpeta: hilo.copia!, rama: "hilo/pago", estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: 0 });
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
 
@@ -30,6 +30,7 @@ test("RF-31: se abre un hilo solo con teclado y avisa lo que no viaja", async ()
   await usuario.type(screen.getByLabelText(n.objetivo), "Cobrar con tarjeta");
   await usuario.type(screen.getByLabelText(n.titulo), "{Enter}");
   expect(puente.abrirHilo).toHaveBeenCalledWith(1, {
+    repositorio: null,
     titulo: "Pago con tarjeta",
     envio: expect.objectContaining({ texto: "Cobrar con tarjeta", modo: "Auto" }),
   });

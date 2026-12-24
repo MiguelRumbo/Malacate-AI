@@ -526,3 +526,13 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** siete pruebas con registros inventados, una con un secreto dentro que no aparece en la base, los errores ni el archivo exportado; y la ventana de Linux en modo simulado.
 **Sin comprobar:** registros de verdad. Contienen conversaciones: espera su sí.
+
+## 2026-12-24: Corte 3C, varios repositorios
+
+**Hecho:** en Trabajo se suman repositorios al proyecto; cada hilo nuevo elige el suyo, y el mapa y GitHub se ven por repositorio. [ADR 0023](adr/0023-varios-repositorios.md). Con esto la etapa 3 tiene sus cinco cortes.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Un hilo trabaja en un solo repositorio. Para dos, se abren dos hilos.
+
+**Comprobado:** con dos repositorios de verdad en pruebas (abrir, cambiar, borrar, restaurar y vaciar) y en la ventana de Linux simulada, abriendo un hilo en el segundo.
+**Sin comprobar:** el diálogo para elegir la carpeta, que se abre fuera de la ventana.

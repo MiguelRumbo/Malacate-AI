@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.9.0.
+//! Contrato de `hilos`, versión 0.10.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -87,6 +87,9 @@ pub enum Situacion {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Nuevo {
     pub titulo: String,
+    /// Uno de los del proyecto. `None`: el principal.
+    #[serde(default)]
+    pub repositorio: Option<PathBuf>,
     /// El objetivo: es su primer mensaje.
     pub envio: Envio,
 }
@@ -248,6 +251,8 @@ pub struct Evento {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Entorno {
+    /// De cuál de los repositorios del proyecto es. `None`: del principal, o ya no se reconoce.
+    pub repositorio: Option<PathBuf>,
     pub carpeta: PathBuf,
     /// `None`: no es un repositorio o no se pudo leer.
     pub git: Option<GitDelHilo>,
@@ -301,6 +306,7 @@ pub enum Sobre {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Mapa {
+    pub repositorio: PathBuf,
     /// `None`: sin repositorio o sin nada guardado en Git.
     pub publicado: Option<Publicado>,
     /// Una por cada copia que no esté en la papelera, del más viejo al más nuevo.
@@ -455,7 +461,7 @@ pub trait Hilos: Send + Sync {
     /// Los de su carpeta, sin los que Git ignora. `None`: sin repositorio no se listan.
     fn archivos(&self, hilo: i64) -> Result<Option<Vec<String>>, ErrorHilos>;
     fn archivo(&self, hilo: i64, ruta: &str) -> Result<Detalle, ErrorHilos>;
-    fn mapa(&self, proyecto: i64) -> Result<Mapa, ErrorHilos>;
+    fn mapa(&self, proyecto: i64) -> Result<Vec<Mapa>, ErrorHilos>;
     /// Las que faltan por enviar, en orden.
     fn notas(&self, hilo: i64) -> Result<Vec<Nota>, ErrorHilos>;
     fn anotar(&self, hilo: i64, sobre: Sobre, texto: &str) -> Result<Nota, ErrorHilos>;

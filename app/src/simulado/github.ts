@@ -74,9 +74,9 @@ export function githubSimulado(hilos: Map<number, Hilo>): DeGitHub {
   return {
     githubRepositorio: async () => repo,
     githubPulls: async () => pulls.map((p) => structuredClone(p.pull)),
-    githubPull: async (_proyecto, numero) => structuredClone(busca(numero)),
+    githubPull: async (_proyecto, _repositorio, numero) => structuredClone(busca(numero)),
     githubIssues: async () => structuredClone(issues),
-    async githubIssue(_proyecto, numero) {
+    async githubIssue(_proyecto, _repositorio, numero) {
       const issue = issues.find((i) => i.numero === numero);
       if (!issue) throw { tipo: "NoExiste" };
       return { issue, cuerpo: t.issue, comentarios: [] };
@@ -95,12 +95,12 @@ export function githubSimulado(hilos: Map<number, Hilo>): DeGitHub {
       pulls.unshift(detalle(pull(numero, nuevo.titulo, sale.rama, [{ tipo: nuevo.borrador ? "Borrador" : "SinComprobaciones" }], 0), nuevo.cuerpo, { comprobaciones: [] }));
       return numero;
     },
-    async githubComentar(_proyecto, numero, texto) {
+    async githubComentar(_proyecto, _repositorio, numero, texto) {
       if (!texto.trim()) throw { tipo: "TextoVacio" };
       pulls.find((p) => p.pull.numero === numero)?.comentarios.push({ autor: ana, texto: texto.trim(), cuando: Date.now(), clase: { tipo: "Comentario" } });
     },
-    githubPedirRevision: async (_proyecto, numero, quien) => void busca(numero).revisores.push(quien.trim().replace(/^@/, "")),
-    async githubUnir(_proyecto, numero, commit) {
+    githubPedirRevision: async (_proyecto, _repositorio, numero, quien) => void busca(numero).revisores.push(quien.trim().replace(/^@/, "")),
+    async githubUnir(_proyecto, _repositorio, numero, commit) {
       const { pull } = busca(numero);
       if (pull.commit !== commit) throw { tipo: "Cambio" };
       pull.estado = "Unido";

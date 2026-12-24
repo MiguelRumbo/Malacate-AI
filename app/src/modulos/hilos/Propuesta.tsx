@@ -37,6 +37,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
     setFallas([]);
     try {
       const nuevas = lista.map((p, i) => ({
+        repositorio: null,
         titulo: p.titulo.trim(),
         envio: { ...elecciones[i]!, texto: p.objetivo, tarea: p.tarea },
       }));

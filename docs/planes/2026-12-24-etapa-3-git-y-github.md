@@ -65,11 +65,13 @@ Contrato 0.1.0: `repositorio(carpeta)`, `pulls`, `pull(numero)`, `issues`, `crea
 
 ## Corte 3C: varios repositorios
 
+**Construido el 2026-12-24** ([ADR 0023](../adr/0023-varios-repositorios.md)): cada hilo elige uno. Un hilo con dos copias a la vez queda pendiente. El plan decía:
+
 `proyectos` 0.3.0: `carpeta` pasa a `repositorios: Vec<Repositorio>`, con uno principal; la migración convierte cada proyecto en uno de un repositorio. Un hilo elige repositorio al abrirse. Si necesita dos, tiene una copia en cada uno y la IA trabaja desde la carpeta que las contiene.
 
-- [ ] `rf_44_dos_repositorios_en_un_proyecto`, y `rf_10` sigue valiendo para cada uno.
-- [ ] `rnf_12` con una base de la etapa 2.
-- [ ] El freno trata como propias las dos copias y nada más.
+- [x] `rf_44_dos_repositorios_en_un_proyecto`, y `rf_10` sigue valiendo para cada uno.
+- [x] `rnf_12` con una base de la etapa 2.
+- [ ] El freno trata como propias las dos copias y nada más. No aplica mientras cada hilo tenga una sola.
 
 ## Corte 3D: vista previa con notas
 
@@ -103,5 +105,5 @@ Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardar
 
 ## Estado para retomar
 
-- Hecho: 3A, 3B, 3D y 3E, en la rama `feat/etapas-3-en-adelante`.
-- Siguiente paso exacto: 3C, varios repositorios.
+- Hecho: los cinco cortes, en la rama `feat/etapas-3-en-adelante`, con IAs, GitHub y registros simulados.
+- Siguiente paso exacto: probar 3B con un repositorio de GitHub de prueba y 3E con registros reales. Los dos piden el sí de MiguelRumbo.

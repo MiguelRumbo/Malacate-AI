@@ -2,13 +2,15 @@ import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import type { Abierto, Entorno, Envio } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
+import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Menu } from "../../ui/Menu";
 
 const t = textos.abrirHilo;
 
 type Props = {
   puente: Puente;
-  proyecto: { id: number; nombre: string };
+  proyecto: { id: number; nombre: string; carpeta: string; otros: string[] };
   /** El hilo del chat del proyecto: de su carpeta nace la copia. */
   principal: number;
   /** `null` si ninguna IA sirve ahora. */
@@ -26,6 +28,7 @@ type Props = {
 export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, alAbierto, alCancelar }: Props) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [objetivo, setObjetivo] = useState(inicial?.objetivo ?? "");
+  const [repositorio, setRepositorio] = useState<string | null>(null);
   const [entorno, setEntorno] = useState<Entorno | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -44,14 +47,14 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
     setOcupado(true);
     setError(null);
     try {
-      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), envio: { ...eleccion, texto: objetivo } }));
+      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, envio: { ...eleccion, texto: objetivo } }));
     } catch (fallo) {
       setError(explicar(fallo));
       setOcupado(false);
     }
   }
 
-  if (entorno && !entorno.git)
+  if (entorno && !entorno.git && !proyecto.otros.length)
     return (
       <div className="proyectos-centro">
         <h1>{t.sinGit}</h1>
@@ -71,10 +74,21 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
         <span>{t.objetivo}</span>
         <textarea rows={5} value={objetivo} placeholder={t.ejemploObjetivo} onChange={(e) => setObjetivo(e.target.value)} />
       </label>
+      {proyecto.otros.length > 0 && (
+        <div className="campo">
+          <span>{textos.repositorios.cual}</span>
+          <Menu
+            etiqueta={textos.repositorios.cual}
+            valor={repositorio ?? ""}
+            opciones={[proyecto.carpeta, ...proyecto.otros].map((c, i) => ({ id: i ? c : "", nombre: c.split(/[\\/]/).at(-1)!, detalle: visible(c) }))}
+            alElegir={(c) => setRepositorio(c || null)}
+          />
+        </div>
+      )}
       {controles && <div className="abrir-controles">{controles}</div>}
       {puesto && <p>{t.puesto}</p>}
       {!eleccion && <p>{textos.proyectos.sinIa}</p>}
-      {!!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
+      {!repositorio && !!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo}>

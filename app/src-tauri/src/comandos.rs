@@ -52,6 +52,23 @@ pub fn registrar_proyecto(taller: State<'_, Taller>, nombre: String, ia: Ia) -> 
     taller.proyectos.registrar(&elegida, &nombre, ia)
 }
 
+/// Suma al proyecto la carpeta que la persona eligió en el diálogo del sistema.
+#[tauri::command(async)]
+pub fn agregar_repositorio(taller: State<'_, Taller>, proyecto: i64) -> Result<Proyecto, ErrorProyectos> {
+    let elegida = taller.elegida.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let elegida = elegida.ok_or_else(|| ErrorProyectos::CarpetaInvalida("Elige primero una carpeta".into()))?;
+    taller.proyectos.agregar_repositorio(proyecto, &elegida)
+}
+
+#[tauri::command(async)]
+pub fn quitar_repositorio(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    carpeta: PathBuf,
+) -> Result<Proyecto, ErrorProyectos> {
+    taller.proyectos.quitar_repositorio(proyecto, &carpeta)
+}
+
 #[tauri::command(async)]
 pub fn motores(taller: State<'_, Taller>) -> Vec<EstadoMotor> {
     let consultas: Vec<_> = taller
@@ -101,7 +118,10 @@ pub fn hilos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Hilo>, Erro
 #[tauri::command(async)]
 pub fn copias(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Copia>, ErrorGit> {
     let proyecto = taller.proyectos.obtener(proyecto).map_err(|e| ErrorGit(format!("{e:?}")))?;
-    let mut copias = taller.git.copias(&proyecto.carpeta)?;
+    let mut copias = Vec::new();
+    for repositorio in proyecto.repositorios() {
+        copias.extend(taller.git.copias(repositorio)?);
+    }
     copias.retain(|c| !c.carpeta.starts_with(&taller.papelera));
     Ok(copias)
 }
@@ -230,7 +250,7 @@ pub fn archivo(taller: State<'_, Taller>, hilo: i64, ruta: String) -> Result<Det
 }
 
 #[tauri::command(async)]
-pub fn mapa(taller: State<'_, Taller>, proyecto: i64) -> Result<Mapa, ErrorHilos> {
+pub fn mapa(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Mapa>, ErrorHilos> {
     taller.hilos.mapa(proyecto)
 }
 
@@ -403,8 +423,11 @@ pub fn quitar_regla(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermi
     taller.permisos.quitar_regla(id)
 }
 
-fn carpeta_de(taller: &Taller, proyecto: i64) -> Result<PathBuf, ErrorGitHub> {
-    taller.proyectos.obtener(proyecto).map(|p| p.carpeta).map_err(|_| ErrorGitHub::NoExiste)
+/// `repositorio` viene de la pantalla: solo vale uno del proyecto. `None`: el principal.
+fn carpeta_de(taller: &Taller, proyecto: i64, repositorio: Option<PathBuf>) -> Result<PathBuf, ErrorGitHub> {
+    let proyecto = taller.proyectos.obtener(proyecto).map_err(|_| ErrorGitHub::NoExiste)?;
+    let pedido = repositorio.unwrap_or(proyecto.carpeta.clone());
+    proyecto.repositorios().any(|r| r == pedido).then_some(pedido).ok_or(ErrorGitHub::NoExiste)
 }
 
 /// La carpeta sale del hilo, nunca de la pantalla.
@@ -413,28 +436,50 @@ fn copia_de(taller: &Taller, hilo: i64) -> Result<PathBuf, ErrorGitHub> {
 }
 
 #[tauri::command(async)]
-pub fn github_repositorio(taller: State<'_, Taller>, proyecto: i64) -> Result<Repositorio, ErrorGitHub> {
-    taller.github.repositorio(&carpeta_de(&taller, proyecto)?)
+pub fn github_repositorio(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+) -> Result<Repositorio, ErrorGitHub> {
+    taller.github.repositorio(&carpeta_de(&taller, proyecto, repositorio)?)
 }
 
 #[tauri::command(async)]
-pub fn github_pulls(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Pull>, ErrorGitHub> {
-    taller.github.pulls(&carpeta_de(&taller, proyecto)?)
+pub fn github_pulls(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+) -> Result<Vec<Pull>, ErrorGitHub> {
+    taller.github.pulls(&carpeta_de(&taller, proyecto, repositorio)?)
 }
 
 #[tauri::command(async)]
-pub fn github_pull(taller: State<'_, Taller>, proyecto: i64, numero: u64) -> Result<PullDetalle, ErrorGitHub> {
-    taller.github.pull(&carpeta_de(&taller, proyecto)?, numero)
+pub fn github_pull(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+) -> Result<PullDetalle, ErrorGitHub> {
+    taller.github.pull(&carpeta_de(&taller, proyecto, repositorio)?, numero)
 }
 
 #[tauri::command(async)]
-pub fn github_issues(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Issue>, ErrorGitHub> {
-    taller.github.issues(&carpeta_de(&taller, proyecto)?)
+pub fn github_issues(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+) -> Result<Vec<Issue>, ErrorGitHub> {
+    taller.github.issues(&carpeta_de(&taller, proyecto, repositorio)?)
 }
 
 #[tauri::command(async)]
-pub fn github_issue(taller: State<'_, Taller>, proyecto: i64, numero: u64) -> Result<IssueDetalle, ErrorGitHub> {
-    taller.github.issue(&carpeta_de(&taller, proyecto)?, numero)
+pub fn github_issue(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+) -> Result<IssueDetalle, ErrorGitHub> {
+    taller.github.issue(&carpeta_de(&taller, proyecto, repositorio)?, numero)
 }
 
 #[tauri::command(async)]
@@ -461,31 +506,44 @@ pub fn github_publicar(
 pub fn github_comentar(
     taller: State<'_, Taller>,
     proyecto: i64,
+    repositorio: Option<PathBuf>,
     numero: u64,
     texto: String,
 ) -> Result<(), ErrorGitHub> {
-    taller.github.comentar(&carpeta_de(&taller, proyecto)?, numero, &texto)
+    taller.github.comentar(&carpeta_de(&taller, proyecto, repositorio)?, numero, &texto)
 }
 
 #[tauri::command(async)]
 pub fn github_pedir_revision(
     taller: State<'_, Taller>,
     proyecto: i64,
+    repositorio: Option<PathBuf>,
     numero: u64,
     quien: String,
 ) -> Result<(), ErrorGitHub> {
-    taller.github.pedir_revision(&carpeta_de(&taller, proyecto)?, numero, &quien)
+    taller.github.pedir_revision(&carpeta_de(&taller, proyecto, repositorio)?, numero, &quien)
 }
 
 #[tauri::command(async)]
-pub fn github_unir(taller: State<'_, Taller>, proyecto: i64, numero: u64, commit: String) -> Result<(), ErrorGitHub> {
-    taller.github.unir(&carpeta_de(&taller, proyecto)?, numero, &commit)
+pub fn github_unir(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+    commit: String,
+) -> Result<(), ErrorGitHub> {
+    taller.github.unir(&carpeta_de(&taller, proyecto, repositorio)?, numero, &commit)
 }
 
 /// En el navegador de la persona. La dirección se arma aquí, no llega de la pantalla. Sin `numero`, el repositorio.
 #[tauri::command(async)]
-pub fn github_abrir(taller: State<'_, Taller>, proyecto: i64, numero: Option<u64>) -> Result<(), ErrorGitHub> {
-    let nombre = taller.github.repositorio(&carpeta_de(&taller, proyecto)?)?.nombre;
+pub fn github_abrir(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: Option<u64>,
+) -> Result<(), ErrorGitHub> {
+    let nombre = taller.github.repositorio(&carpeta_de(&taller, proyecto, repositorio)?)?.nombre;
     // GitHub lleva de un issue a su pull request cuando el número es de uno.
     let parte = numero.map(|n| format!("/issues/{n}")).unwrap_or_default();
     nucleo::abrir_afuera(&format!("https://github.com/{nombre}{parte}")).map_err(|e| ErrorGitHub::Fallo(e.to_string()))
@@ -531,22 +589,22 @@ pub fn exportar_consumo(app: AppHandle, taller: State<'_, Taller>, filtro: Filtr
 }
 
 /// Hasta cuándo es «antes de Malacate»: desde su primer mensaje, la app ya lo mide.
-fn antes_de(taller: &Taller, proyecto: i64) -> Result<(PathBuf, i64), ErrorConsumo> {
-    let carpeta = taller.proyectos.obtener(proyecto).map_err(|_| ErrorConsumo("Ese proyecto ya no existe.".into()))?;
+fn antes_de(taller: &Taller, proyecto: i64) -> Result<(Vec<PathBuf>, i64), ErrorConsumo> {
+    let suyo = taller.proyectos.obtener(proyecto).map_err(|_| ErrorConsumo("Ese proyecto ya no existe.".into()))?;
     let estreno = taller.hilos.estreno(proyecto).map_err(|e| ErrorConsumo(format!("{e:?}")))?;
-    Ok((carpeta.carpeta, estreno.unwrap_or_else(nucleo::ahora)))
+    Ok((suyo.repositorios().map(PathBuf::from).collect(), estreno.unwrap_or_else(nucleo::ahora)))
 }
 
 #[tauri::command(async)]
 pub fn buscar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<Hallazgo, ErrorConsumo> {
-    let (carpeta, antes) = antes_de(&taller, proyecto)?;
-    taller.consumo.buscar_anterior(proyecto, &carpeta, antes)
+    let (carpetas, antes) = antes_de(&taller, proyecto)?;
+    taller.consumo.buscar_anterior(proyecto, &carpetas, antes)
 }
 
 #[tauri::command(async)]
 pub fn sumar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<Hallazgo, ErrorConsumo> {
-    let (carpeta, antes) = antes_de(&taller, proyecto)?;
-    taller.consumo.sumar_anterior(proyecto, &carpeta, antes)
+    let (carpetas, antes) = antes_de(&taller, proyecto)?;
+    taller.consumo.sumar_anterior(proyecto, &carpetas, antes)
 }
 
 #[tauri::command(async)]

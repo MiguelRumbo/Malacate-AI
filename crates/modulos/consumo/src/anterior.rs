@@ -39,14 +39,14 @@ pub struct Leido {
     pub saltados: u32,
 }
 
-/// Los de esa carpeta y las de adentro, empezados antes de ese momento.
-pub fn leer(registros: &Registros, carpeta: &Path, antes_de: i64) -> Leido {
+/// Los de esas carpetas y las de adentro, empezados antes de ese momento.
+pub fn leer(registros: &Registros, carpetas: &[PathBuf], antes_de: i64) -> Leido {
     let mut leido = Leido::default();
     if let Some(raiz) = &registros.claude {
-        claude(raiz, carpeta, antes_de, &mut leido);
+        claude(raiz, carpetas, antes_de, &mut leido);
     }
     if let Some(raiz) = &registros.codex {
-        codex(raiz, carpeta, antes_de, &mut leido);
+        codex(raiz, carpetas, antes_de, &mut leido);
     }
     leido
 }
@@ -164,14 +164,14 @@ fn carpeta_de_claude(proyecto: &Path) -> String {
     proyecto.to_string_lossy().chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).take(150).collect()
 }
 
-fn claude(raiz: &Path, proyecto: &Path, antes_de: i64, leido: &mut Leido) {
-    let suyo = carpeta_de_claude(proyecto);
+fn claude(raiz: &Path, proyecto: &[PathBuf], antes_de: i64, leido: &mut Leido) {
+    let suyas: Vec<String> = proyecto.iter().map(|p| carpeta_de_claude(p)).collect();
     let Ok(carpetas) = fs::read_dir(raiz) else { return };
     let mut rutas = Vec::new();
     for carpeta in carpetas.flatten() {
         // Otro proyecto ni se abre.
         let nombre = carpeta.file_name().to_string_lossy().into_owned();
-        if carpeta.file_type().is_ok_and(|t| t.is_dir()) && nombre.starts_with(&suyo) {
+        if carpeta.file_type().is_ok_and(|t| t.is_dir()) && suyas.iter().any(|s| nombre.starts_with(s)) {
             archivos(&carpeta.path(), HONDO, &mut rutas);
         }
     }
@@ -191,7 +191,7 @@ fn claude(raiz: &Path, proyecto: &Path, antes_de: i64, leido: &mut Leido) {
                 return true;
             };
             if let Some(cwd) = &l.cwd {
-                dentro = cwd.starts_with(proyecto);
+                dentro = proyecto.iter().any(|p| cwd.starts_with(p));
             }
             if l.tipo == "user" && l.resultado.is_none() && !l.interno && !l.ayudante {
                 numero += 1;
@@ -322,7 +322,7 @@ struct TurnoCodex {
     por_respuesta: Vec<Consumo>,
 }
 
-fn codex(raiz: &Path, proyecto: &Path, antes_de: i64, leido: &mut Leido) {
+fn codex(raiz: &Path, proyecto: &[PathBuf], antes_de: i64, leido: &mut Leido) {
     let mut rutas = Vec::new();
     archivos(raiz, HONDO, &mut rutas);
     let mut respuestas = std::collections::HashSet::new();
@@ -342,7 +342,7 @@ fn codex(raiz: &Path, proyecto: &Path, antes_de: i64, leido: &mut Leido) {
             };
             let Some(carga) = l.payload else { return true };
             if let Some(cwd) = &carga.cwd {
-                dentro = cwd.starts_with(proyecto);
+                dentro = proyecto.iter().any(|p| cwd.starts_with(p));
             }
             let cual = if carga.tipo.is_empty() { l.tipo.as_str() } else { carga.tipo.as_str() };
             if l.tipo == "session_meta" {

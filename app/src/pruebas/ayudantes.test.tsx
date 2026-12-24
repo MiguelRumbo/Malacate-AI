@@ -51,8 +51,8 @@ test("RF-30: rf_30_la_propuesta_se_cambia_y_se_abre_una_sola_vez", async () => {
   expect(boton(p.abriendo).disabled).toBe(true);
   expect(puente.abrirPropuesta).toHaveBeenCalledTimes(1);
   expect(puente.abrirPropuesta).toHaveBeenCalledWith(1, 4, [
-    { titulo: "Pago nuevo", envio: { texto: "Cobrar con tarjeta", tarea: "Implementar", ia: null, modelo: null, esfuerzo: null, modo: "Plan" } },
-    { titulo: "Correo", envio: { texto: "Avisar por correo", tarea: "Documentar", ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto" } },
+    { repositorio: null, titulo: "Pago nuevo", envio: { texto: "Cobrar con tarjeta", tarea: "Implementar", ia: null, modelo: null, esfuerzo: null, modo: "Plan" } },
+    { repositorio: null, titulo: "Correo", envio: { texto: "Avisar por correo", tarea: "Documentar", ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto" } },
   ]);
   await act(async () => terminar());
   expect(screen.getByText(p.yaAbierta)).toBeTruthy();

@@ -10,7 +10,7 @@ use contratos::consumo::{Anterior, Consumos, ErrorConsumo, Filtro, Hallazgo, Inf
 use contratos::motores::{Consumo, Ia};
 use nucleo::{Base, ErrorBase};
 use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::PathBuf;
 
 pub struct ModuloConsumo {
     base: Base,
@@ -81,15 +81,15 @@ impl Consumos for ModuloConsumo {
         repositorio::en_pausa(&self.base, proyecto).map_err(de_base)
     }
 
-    fn buscar_anterior(&self, proyecto: i64, carpeta: &Path, antes_de: i64) -> Result<Hallazgo, ErrorConsumo> {
-        self.hallar(proyecto, &anterior::leer(&self.registros, carpeta, antes_de))
+    fn buscar_anterior(&self, proyecto: i64, carpetas: &[PathBuf], antes_de: i64) -> Result<Hallazgo, ErrorConsumo> {
+        self.hallar(proyecto, &anterior::leer(&self.registros, carpetas, antes_de))
     }
 
-    fn sumar_anterior(&self, proyecto: i64, carpeta: &Path, antes_de: i64) -> Result<Hallazgo, ErrorConsumo> {
+    fn sumar_anterior(&self, proyecto: i64, carpetas: &[PathBuf], antes_de: i64) -> Result<Hallazgo, ErrorConsumo> {
         if self.en_pausa(proyecto)? {
             return Err(ErrorConsumo("El consumo de este proyecto está en pausa.".into()));
         }
-        let leido = anterior::leer(&self.registros, carpeta, antes_de);
+        let leido = anterior::leer(&self.registros, carpetas, antes_de);
         repositorio::guardar_anteriores(&self.base, proyecto, &leido.turnos).map_err(de_base)?;
         self.hallar(proyecto, &leido)
     }

@@ -24,11 +24,17 @@ impl Proyectan {
     fn proyecto(&self) -> Proyecto {
         self.base.con(|_| Ok(())).unwrap();
         let reglas = self.reglas.lock().unwrap().clone();
-        Proyecto { id: 1, nombre: "p".into(), carpeta: "/p".into(), reglas }
+        Proyecto { id: 1, nombre: "p".into(), carpeta: "/p".into(), otros: vec![], reglas }
     }
 }
 
 impl Proyectos for Proyectan {
+    fn agregar_repositorio(&self, _: i64, _: &Path) -> Result<Proyecto, ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
+    fn quitar_repositorio(&self, _: i64, _: &Path) -> Result<Proyecto, ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
     fn registrar(&self, _: &Path, _: &str, _: Ia) -> Result<Proyecto, ErrorProyectos> {
         unimplemented!()
     }

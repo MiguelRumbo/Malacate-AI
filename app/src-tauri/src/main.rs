@@ -32,6 +32,8 @@ fn main() -> ExitCode {
             comandos::proyectos,
             comandos::elegir_carpeta,
             comandos::registrar_proyecto,
+            comandos::agregar_repositorio,
+            comandos::quitar_repositorio,
             comandos::motores,
             comandos::hilo_principal,
             comandos::hilos,

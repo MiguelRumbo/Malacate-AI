@@ -34,7 +34,11 @@ fn rf_40_cada_periodo_compara_con_su_punto() {
     assert_eq!(desde(&mundo, Periodo::UltimoTurno).unwrap(), primera);
     turno(&mundo, "dos");
     assert_ne!(desde(&mundo, Periodo::UltimoTurno).unwrap(), primera);
-    let h = mundo.hilos.abrir(1, Nuevo { titulo: "Pago".into(), envio: envio("haz el pago") }).unwrap().hilo;
+    let h = mundo
+        .hilos
+        .abrir(1, Nuevo { repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") })
+        .unwrap()
+        .hilo;
     assert_eq!(mundo.hilos.cambios(h.id, Periodo::TodoElHilo).unwrap().archivos[0].ruta, "c0");
 }
 
@@ -57,7 +61,11 @@ fn rf_40_en_plan_no_se_marca_y_las_marcas_viejas_se_sueltan() {
 fn rf_40_vaciar_un_hilo_suelta_sus_marcas() {
     let mundo = Mundo::nuevo();
     mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), fin()]);
-    let h = mundo.hilos.abrir(1, Nuevo { titulo: "Pago".into(), envio: envio("haz el pago") }).unwrap().hilo;
+    let h = mundo
+        .hilos
+        .abrir(1, Nuevo { repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") })
+        .unwrap()
+        .hilo;
     let listo = || mundo.hilos.todos(1).unwrap().iter().any(|x| x.id == h.id && x.estado == Estado::Listo);
     esperar("el hilo", || listo() && mundo.git.4.lock().unwrap().len() == 1);
     esperar("que se pueda borrar", || mundo.hilos.borrar(h.id).is_ok());

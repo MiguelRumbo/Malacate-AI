@@ -15,7 +15,7 @@ beforeEach(() => void (window.innerWidth = 1440));
 test("RF-64: carpeta, rama, conectores y archivos con la IA que los hizo", async () => {
   const usuario = userEvent.setup();
   const resultados = [resultado("plan.md", "Claude"), resultado("foto.png", "Codex"), ...Array.from({ length: 6 }, (_, i) => resultado(`otro-${i}.txt`, "Claude"))];
-  const { puente, avisar } = doble({ entorno: { carpeta: "/p/Uno", git: { rama: "main", cambios: 2 } }, resultados, adjuntos: [adjunto(1, "a.md")] });
+  const { puente, avisar } = doble({ entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 2 } }, resultados, adjuntos: [adjunto(1, "a.md")] });
   render(<App puente={puente} />);
   await caja();
   const p = await panel();

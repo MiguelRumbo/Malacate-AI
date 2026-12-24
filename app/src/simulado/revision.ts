@@ -40,9 +40,9 @@ export function revisionSimulada(copias: Copia[], hilos: Map<number, Hilo>, envi
       if (ruta === t.logotipo) return { tipo: "Binario" };
       return { tipo: "Texto", dato: [lineas(ruta === t.confirmar ? t.confirmarLineas.filter((l) => l[0] !== "-").map((l) => ` ${l.slice(1)}`) : t.cualquiera, 1, 1)] };
     },
-    async mapa(proyecto: number): Promise<Mapa> {
+    async mapa(proyecto: number): Promise<Mapa[]> {
       const ahora = Date.now();
-      if (proyecto !== 1) return { publicado: null, trabajos: [] };
+      if (proyecto !== 1) return [{ repositorio: "", publicado: null, trabajos: [] }];
       const trabajos = copias.map((c, i): EnMapa => {
         const hilo = [...hilos.values()].find((h) => h.copia === c.carpeta);
         const hasta = c.movida ?? ahora;
@@ -59,10 +59,11 @@ export function revisionSimulada(copias: Copia[], hilos: Map<number, Hilo>, envi
           union: sana ? { adelante: i + 1, unida: false, choca: i === 1 ? [t.pagar] : [] } : null,
         };
       });
-      return {
+      return [{
+        repositorio: "",
         publicado: { rama: "origin/main", commit: "7ad7f6c", fechas: [0.2, 1.5, 3.1, 5.8].map((d) => ahora - d * DIA), remoto: true },
         trabajos: trabajos.sort((a, b) => a.desde - b.desde),
-      };
+      }];
     },
     notas: async (hilo: number) => structuredClone(notas.filter((n) => n.hilo === hilo)),
     async anotar(hilo: number, sobre: Sobre, texto: string): Promise<Nota> {

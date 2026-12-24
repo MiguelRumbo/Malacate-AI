@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
-- Estado: construido hasta el corte 1B con pantalla; las reglas de reparto (2B) se guardan y validan
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.4.0
+- Estado: construido, con varios repositorios (3C) y las reglas de reparto (2B)
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.5.0 ([ADR 0023](../adr/0023-varios-repositorios.md))
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
@@ -22,14 +22,16 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 | `obtener` | id | `Proyecto`, con sus `Reglas` | `NoExiste` |
 | `cambiar_reglas` | id, `Reglas` | `Proyecto` | `NoExiste`, `ReglaInvalida` |
 | `cambiar_reparto` | id, un cambio sobre la lista de reglas | nada | `NoExiste`, `ReglaInvalida` |
+| `agregar_repositorio` | id, carpeta | `Proyecto` | `NoExiste`, `CarpetaEnUso`, `CarpetaInvalida` |
+| `quitar_repositorio` | id, carpeta | `Proyecto`; la carpeta no se toca | `NoExiste`, `EsPrincipal` |
 
 Todos pueden devolver `Base`. Un dato guardado que no se puede leer es `Base`, nunca un valor por defecto.
 
-Llegan en un corte o etapa posterior: `agregar_repositorio` (`Proyecto` con varias carpetas), `archivar` (`HilosActivos`) y en `Reglas` el tope de hilos.
+Llegan en un corte o etapa posterior: `archivar` (`HilosActivos`) y en `Reglas` el tope de hilos.
 
 ### Avisos que publica
 
-`Aviso::Proyecto`, después de guardar, al registrar y al cambiar reglas.
+`Aviso::Proyecto`, después de guardar, al registrar, al cambiar reglas y al sumar o quitar un repositorio.
 
 ## Dependencias
 
@@ -45,7 +47,7 @@ No se apaga: es parte del corazón de la app.
 1. La persona elige una carpeta y un nombre (se le quitan los espacios de los lados).
 2. Se resuelve su ruta real, sin enlaces simbólicos.
 3. Se rechaza si no existe, es un archivo, es la raíz del disco, es la carpeta personal o la contiene, o su ruta no es texto válido. El motivo va escrito en el error.
-4. Se rechaza si es la carpeta de otro proyecto, está dentro de una o contiene una. Se compara por partes de la ruta: `a/bc` no está dentro de `a/b`.
+4. Se rechaza si es la carpeta de otro proyecto o repositorio, está dentro de una o contiene una. Se compara por partes de la ruta: `a/bc` no está dentro de `a/b`.
 5. Se guarda con solo una IA permitida y modo Auto. La comprobación del paso 4 y el guardado van en una misma transacción `IMMEDIATE`.
 
 `Reglas.relevo` tiene tres interruptores: relevar solo (encendido), volver a la primera de la lista cuando recupere cuota (apagado) y esperar si no queda ninguna (encendido). Un proyecto del corte 1A los recibe así al abrirse.

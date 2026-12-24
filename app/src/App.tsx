@@ -29,11 +29,13 @@ import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { Reparto } from "./modulos/reparto/Reparto";
+import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
 import { Activity, ArrowLeft, ChartColumn, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
+import { Menu } from "./ui/Menu";
 import { Pestanas } from "./ui/Pestanas";
 import { recordado, recordar } from "./ui/recordar";
 import { Simbolo } from "./ui/Simbolo";
@@ -96,6 +98,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conVista, setConVista] = useState(true);
   // Por proyecto, el pull request o issue abierto.
   const [enGitHub, setEnGitHub] = useState<Record<number, Elegido>>({});
+  const [repoGitHub, setRepoGitHub] = useState<Record<number, string | null>>({});
   const [encargo, setEncargo] = useState<Encargo | null>(null);
   // Uno que acabó mientras la persona veía otra cosa.
   const [listo, setListo] = useState<number | null>(null);
@@ -478,7 +481,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           hilo={hilo.id}
           nombre={nombreHilo(hilo)}
           alVolver={alHilo}
-          alPublicado={(numero) => {
+          alPublicado={(numero, repositorio) => {
+            setRepoGitHub((r) => ({ ...r, [proyecto.id]: repositorio }));
             if (numero) setEnGitHub((g) => ({ ...g, [proyecto.id]: { tipo: "pull", numero } }));
             setVista("github");
           }}
@@ -510,20 +514,37 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <Contexto key={proyecto.id} puente={puente} proyecto={proyecto} />
         </>
       );
-    if (vista === "github" && conGitHub)
+    if (vista === "github" && conGitHub) {
+      const cual = repoGitHub[proyecto.id] ?? null;
+      const repositorio = cual && proyecto.otros.includes(cual) ? cual : null;
       return (
         <>
           {cabecera}
           <GitHub
-            key={proyecto.id}
+            key={`${proyecto.id} ${repositorio}`}
             puente={puente}
             proyecto={proyecto.id}
+            repositorio={repositorio}
+            otros={
+              proyecto.otros.length > 0 && (
+                <Menu
+                  etiqueta={textos.repositorios.cual}
+                  valor={repositorio ?? ""}
+                  opciones={[proyecto.carpeta, ...proyecto.otros].map((c, i) => ({ id: i ? c : "", nombre: c.split(/[\\/]/).at(-1)! }))}
+                  alElegir={(c) => {
+                    setRepoGitHub((r) => ({ ...r, [proyecto.id]: c || null }));
+                    setEnGitHub(({ [proyecto.id]: _, ...resto }) => resto);
+                  }}
+                />
+              )
+            }
             elegido={enGitHub[proyecto.id] ?? null}
             alElegir={(cual) => setEnGitHub((g) => ({ ...g, [proyecto.id]: cual }))}
             alPasar={pasar}
           />
         </>
       );
+    }
     if (enEquipo)
       return (
         <>
@@ -566,6 +587,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             }}
             pideDe={(id) => deHilo(id)[0]}
             ahora={ahora}
+            repositorios={<Repositorios key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
             acciones={(h, nombre, alHecho) => <Acciones puente={puente} hilo={h} nombre={nombre} alHecho={alHecho} />}
           />
         </>

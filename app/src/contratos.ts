@@ -90,9 +90,13 @@ export type Proyecto = { id: number, nombre: string,
 /**
  * Ruta real, sin enlaces simbólicos.
  */
-carpeta: string, reglas: Reglas, };
+carpeta: string, 
+/**
+ * Los demás repositorios del proyecto, también con su ruta real. El chat principal trabaja en `carpeta`.
+ */
+otros: Array<string>, reglas: Reglas, };
 
-export type ErrorProyectos = { "tipo": "CarpetaEnUso", "dato": { proyecto: string, } } | { "tipo": "CarpetaInvalida", "dato": string } | { "tipo": "NombreVacio" } | { "tipo": "NoExiste" } | { "tipo": "ReglaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorProyectos = { "tipo": "CarpetaEnUso", "dato": { proyecto: string, } } | { "tipo": "CarpetaInvalida", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NombreVacio" } | { "tipo": "NoExiste" } | { "tipo": "ReglaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type PorQue = "SinCuota" | "APeticion" | "Reglas";
 
@@ -189,6 +193,10 @@ antes: Ia | null, };
 
 export type Nuevo = { titulo: string, 
 /**
+ * Uno de los del proyecto. `None`: el principal.
+ */
+repositorio: string | null, 
+/**
  * El objetivo: es su primer mensaje.
  */
 envio: Envio, };
@@ -257,7 +265,11 @@ rama: string | null,
  */
 cambios: number, };
 
-export type Entorno = { carpeta: string, 
+export type Entorno = { 
+/**
+ * De cuál de los repositorios del proyecto es. `None`: del principal, o ya no se reconoce.
+ */
+repositorio: string | null, carpeta: string, 
 /**
  * `None`: no es un repositorio o no se pudo leer.
  */
@@ -513,7 +525,7 @@ tramos: Array<TramoDeIa>,
  */
 union: Union | null, };
 
-export type Mapa = { 
+export type Mapa = { repositorio: string, 
 /**
  * `None`: sin repositorio o sin nada guardado en Git.
  */

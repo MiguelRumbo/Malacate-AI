@@ -62,3 +62,33 @@ test("una copia que cambió mientras tanto lo dice y se vuelve a leer", async ()
   expect((await screen.findByRole("alert")).textContent).toContain("Ya no es una copia");
   expect(puente.copias).toHaveBeenCalledTimes(2);
 });
+
+test("RF-44: se suma un repositorio tras confirmar la confianza, y un hilo nuevo puede trabajar en él", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({});
+  const r = textos.repositorios;
+  render(<App puente={puente} />);
+  await caja();
+  await usuario.click(boton("Trabajo"));
+  await usuario.click(screen.getByText(r.titulo(1)));
+  await usuario.click(boton(r.agregar));
+  expect(await screen.findByText(r.confianza("Uno"))).toBeTruthy();
+  expect(puente.agregarRepositorio).not.toHaveBeenCalled();
+  await usuario.click(boton(r.confirmar));
+  expect(puente.agregarRepositorio).toHaveBeenCalledWith(1);
+  expect(await screen.findByText(r.titulo(2))).toBeTruthy();
+
+  await usuario.click(screen.getAllByRole("button", { name: textos.abrirHilo.abrir })[0]!);
+  await usuario.type(await screen.findByLabelText(textos.abrirHilo.titulo), "Cobro");
+  await usuario.type(screen.getByLabelText(textos.abrirHilo.objetivo), "Cobrar con tarjeta");
+  await usuario.click(boton(new RegExp(r.cual)));
+  await usuario.click(screen.getByRole("menuitemradio", { name: /tienda/ }));
+  await usuario.click(boton(textos.abrirHilo.empezar));
+  expect(puente.abrirHilo.mock.calls[0]![1].repositorio).toBe("/casa/tienda");
+
+  // Quitarlo no toca la carpeta: solo deja de ser del proyecto.
+  await usuario.click(boton("Trabajo"));
+  await usuario.click(boton(`${r.quitar}: /casa/tienda`));
+  expect(puente.quitarRepositorio).toHaveBeenCalledWith(1, "/casa/tienda");
+  expect(await screen.findByText(r.titulo(1))).toBeTruthy();
+});

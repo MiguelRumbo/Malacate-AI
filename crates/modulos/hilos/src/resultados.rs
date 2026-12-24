@@ -4,7 +4,7 @@ use crate::Interno;
 use contratos::git::Inventario;
 use contratos::hilos::*;
 use std::collections::HashSet;
-use std::path::{Component, Path};
+use std::path::{Component, Path, PathBuf};
 
 /// Más que esto en un turno es una descarga o una copia, no resultados.
 const POR_TURNO: usize = 100;
@@ -57,12 +57,13 @@ impl Interno {
         let hilo = self.repo.hilo(hilo)?;
         let en_papelera =
             Some(self.en_papelera(hilo.id)).filter(|p| hilo.situacion == Situacion::EnPapelera && p.exists());
-        let carpeta = match en_papelera.or(hilo.copia) {
-            Some(copia) => copia,
-            None => self.proyecto(hilo.proyecto)?.carpeta,
-        };
+        let proyecto = self.proyecto(hilo.proyecto)?;
+        let copia = en_papelera.or(hilo.copia);
+        let repositorio = copia.as_ref().and_then(|c| self.repo_de(&proyecto, c)).filter(|r| *r != proyecto.carpeta);
+        let repositorio = repositorio.map(PathBuf::from);
+        let carpeta = copia.unwrap_or(proyecto.carpeta);
         let git = self.servicios.git.estado(&carpeta).ok().flatten();
-        Ok(Entorno { carpeta, git: git.map(|g| GitDelHilo { rama: g.rama, cambios: g.total }) })
+        Ok(Entorno { repositorio, carpeta, git: git.map(|g| GitDelHilo { rama: g.rama, cambios: g.total }) })
     }
 }
 

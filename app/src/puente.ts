@@ -66,6 +66,10 @@ export interface Puente {
   elegirCarpeta(): Promise<string | null>;
   /** La carpeta es la última que devolvió `elegirCarpeta`. */
   registrarProyecto(nombre: string, ia: Ia): Promise<Proyecto>;
+  /** Suma la última carpeta que devolvió `elegirCarpeta`. */
+  agregarRepositorio(proyecto: number): Promise<Proyecto>;
+  /** No toca la carpeta. */
+  quitarRepositorio(proyecto: number, carpeta: string): Promise<Proyecto>;
   motores(): Promise<Motor[]>;
   hiloPrincipal(proyecto: number): Promise<Hilo>;
   /** El principal y los de copias. */
@@ -105,7 +109,8 @@ export interface Puente {
   /** Los de su carpeta. `null`: sin repositorio no se listan. */
   archivos(hilo: number): Promise<string[] | null>;
   archivo(hilo: number, ruta: string): Promise<Detalle>;
-  mapa(proyecto: number): Promise<Mapa>;
+  /** Uno por repositorio del proyecto. */
+  mapa(proyecto: number): Promise<Mapa[]>;
   /** Las que faltan por enviar. */
   notas(hilo: number): Promise<Nota[]>;
   anotar(hilo: number, sobre: Sobre, texto: string): Promise<Nota>;
@@ -113,23 +118,23 @@ export interface Puente {
   quitarNota(id: number): Promise<void>;
   /** Todas en un mensaje, después del texto de `envio`, que puede ir vacío. */
   enviarNotas(hilo: number, envio: Envio): Promise<EnCola>;
-  // GitHub: leer sale a internet; lo que escribe allá ya lo confirmó la persona. Falla con `ErrorGitHub`.
-  githubRepositorio(proyecto: number): Promise<Repositorio>;
-  githubPulls(proyecto: number): Promise<Pull[]>;
-  githubPull(proyecto: number, numero: number): Promise<PullDetalle>;
-  githubIssues(proyecto: number): Promise<Issue[]>;
-  githubIssue(proyecto: number, numero: number): Promise<IssueDetalle>;
+  // GitHub: leer sale a internet; `repositorio`, uno del proyecto o `null` para el principal; lo que escribe allá ya lo confirmó la persona. Falla con `ErrorGitHub`.
+  githubRepositorio(proyecto: number, repositorio: string | null): Promise<Repositorio>;
+  githubPulls(proyecto: number, repositorio: string | null): Promise<Pull[]>;
+  githubPull(proyecto: number, repositorio: string | null, numero: number): Promise<PullDetalle>;
+  githubIssues(proyecto: number, repositorio: string | null): Promise<Issue[]>;
+  githubIssue(proyecto: number, repositorio: string | null, numero: number): Promise<IssueDetalle>;
   /** Todo lo que saldría de la copia de ese hilo. No publica nada. */
   githubSalida(hilo: number): Promise<Salida>;
   /** En Git, en este equipo. */
   githubGuardar(hilo: number, titulo: string): Promise<void>;
   /** `commit`: el que se vio. Devuelve el número del pull request, si hay. */
   githubPublicar(hilo: number, commit: string, nuevo: NuevoPull | null): Promise<number | null>;
-  githubComentar(proyecto: number, numero: number, texto: string): Promise<void>;
-  githubPedirRevision(proyecto: number, numero: number, quien: string): Promise<void>;
-  githubUnir(proyecto: number, numero: number, commit: string): Promise<void>;
+  githubComentar(proyecto: number, repositorio: string | null, numero: number, texto: string): Promise<void>;
+  githubPedirRevision(proyecto: number, repositorio: string | null, numero: number, quien: string): Promise<void>;
+  githubUnir(proyecto: number, repositorio: string | null, numero: number, commit: string): Promise<void>;
   /** En el navegador de la persona. */
-  githubAbrir(proyecto: number, numero: number | null): Promise<void>;
+  githubAbrir(proyecto: number, repositorio: string | null, numero: number | null): Promise<void>;
   /** Puertos de este equipo donde ya contesta algo. */
   vistaServidores(): Promise<number[]>;
   /** En una ventana aparte. Solo páginas de este equipo. Falla con `ErrorNavegador`. */
@@ -198,6 +203,8 @@ export const puenteTauri: Puente = {
   proyectos: () => pedir("proyectos"),
   elegirCarpeta: () => pedir("elegir_carpeta"),
   registrarProyecto: (nombre, ia) => pedir("registrar_proyecto", { nombre, ia }),
+  agregarRepositorio: (proyecto) => pedir("agregar_repositorio", { proyecto }),
+  quitarRepositorio: (proyecto, carpeta) => pedir("quitar_repositorio", { proyecto, carpeta }),
   motores: () => pedir("motores"),
   hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
   hilos: (proyecto) => pedir("hilos", { proyecto }),
@@ -230,18 +237,18 @@ export const puenteTauri: Puente = {
   cambiarNota: (id, texto) => pedir("cambiar_nota", { id, texto }),
   quitarNota: (id) => pedir("quitar_nota", { id }),
   enviarNotas: (hilo, envio) => pedir("enviar_notas", { hilo, envio }),
-  githubRepositorio: (proyecto) => pedir("github_repositorio", { proyecto }),
-  githubPulls: (proyecto) => pedir("github_pulls", { proyecto }),
-  githubPull: (proyecto, numero) => pedir("github_pull", { proyecto, numero }),
-  githubIssues: (proyecto) => pedir("github_issues", { proyecto }),
-  githubIssue: (proyecto, numero) => pedir("github_issue", { proyecto, numero }),
+  githubRepositorio: (proyecto, repositorio) => pedir("github_repositorio", { proyecto, repositorio }),
+  githubPulls: (proyecto, repositorio) => pedir("github_pulls", { proyecto, repositorio }),
+  githubPull: (proyecto, repositorio, numero) => pedir("github_pull", { proyecto, repositorio, numero }),
+  githubIssues: (proyecto, repositorio) => pedir("github_issues", { proyecto, repositorio }),
+  githubIssue: (proyecto, repositorio, numero) => pedir("github_issue", { proyecto, repositorio, numero }),
   githubSalida: (hilo) => pedir("github_salida", { hilo }),
   githubGuardar: (hilo, titulo) => pedir("github_guardar", { hilo, titulo }),
   githubPublicar: (hilo, commit, nuevo) => pedir("github_publicar", { hilo, commit, nuevo }),
-  githubComentar: (proyecto, numero, texto) => pedir("github_comentar", { proyecto, numero, texto }),
-  githubPedirRevision: (proyecto, numero, quien) => pedir("github_pedir_revision", { proyecto, numero, quien }),
-  githubUnir: (proyecto, numero, commit) => pedir("github_unir", { proyecto, numero, commit }),
-  githubAbrir: (proyecto, numero) => pedir("github_abrir", { proyecto, numero }),
+  githubComentar: (proyecto, repositorio, numero, texto) => pedir("github_comentar", { proyecto, repositorio, numero, texto }),
+  githubPedirRevision: (proyecto, repositorio, numero, quien) => pedir("github_pedir_revision", { proyecto, repositorio, numero, quien }),
+  githubUnir: (proyecto, repositorio, numero, commit) => pedir("github_unir", { proyecto, repositorio, numero, commit }),
+  githubAbrir: (proyecto, repositorio, numero) => pedir("github_abrir", { proyecto, repositorio, numero }),
   vistaServidores: () => pedir("vista_servidores"),
   vistaAbrir: (direccion) => pedir("vista_abrir", { direccion }),
   vistaSenalar: (senalar) => pedir("vista_senalar", { senalar }),
@@ -323,6 +330,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     id: i + 1,
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
+    otros: [],
     reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto() },
   }));
   const hilos = new Map<number, Hilo>();
@@ -510,11 +518,24 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!nombre.trim()) throw { tipo: "NombreVacio" };
       if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
       const relevo = { solo: true, volver: false, esperar: true };
-      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto() } };
+      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto() } };
       carpeta = null;
       proyectos.push(proyecto);
       avisar({ tipo: "Proyecto", dato: proyecto });
       return proyecto;
+    },
+    async agregarRepositorio(id) {
+      const proyecto = proyectos.find((p) => p.id === id);
+      if (!proyecto) throw { tipo: "NoExiste" };
+      if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
+      proyecto.otros.push(carpeta);
+      carpeta = null;
+      return structuredClone(proyecto);
+    },
+    async quitarRepositorio(id, cual) {
+      const proyecto = proyectos.find((p) => p.id === id)!;
+      proyecto.otros = proyecto.otros.filter((o) => o !== cual);
+      return structuredClone(proyecto);
     },
     motores: async () => [
       { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
@@ -602,7 +623,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (hiloDe(hilo).estado.tipo !== "Interrumpido") throw { tipo: "NadaQueContinuar" };
       trabajar(hilo, t.continuar, ia);
     },
-    entorno: async (hilo) => ({ carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 } }),
+    entorno: async (hilo) => ({ repositorio: null, carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 } }),
     resultados: async (proyecto) => (proyecto === 1 ? t.resultados.map(([ruta, ia], i) => ({ hilo: 1, ia, ruta, cuando: Date.now() - i * 3_600_000 })) : []),
     async desglose(hilo, ia) {
       const suyos = (eventos.get(hilo) ?? []).map((e) => e.contenido).filter((c) => c.tipo === "Contexto" || c.tipo === "EspacioLiberado");

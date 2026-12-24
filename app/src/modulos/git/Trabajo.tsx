@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Copia, Hilo, Mapa as DatosDelMapa, Proyecto, Solicitud } from "../../contratos";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Copia, EnMapa, Hilo, Mapa as DatosDelMapa, Proyecto, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -41,14 +41,16 @@ type Props = {
   alVerCambios: (hilo: Hilo) => void;
   pideDe: (hilo: number) => Solicitud | undefined;
   ahora: number;
+  /** Las carpetas del proyecto. */
+  repositorios: ReactNode;
   /** Lo que se puede hacer con un hilo. `alHecho`: algo cambió. */
   acciones: (hilo: Hilo, nombre: string, alHecho: () => void) => ReactNode;
 };
 
 /** Se usa con `key` del proyecto. */
-export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, alVer, alVerCambios, pideDe, ahora, acciones }: Props) {
+export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, alVer, alVerCambios, pideDe, ahora, repositorios, acciones }: Props) {
   const [copias, setCopias] = useState<Copia[] | null>(null);
-  const [mapa, setMapa] = useState<DatosDelMapa | null>(null);
+  const [mapa, setMapa] = useState<DatosDelMapa[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lista = useRef<HTMLUListElement>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -59,7 +61,7 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, a
     // Comparar tarda más que listar: la lista no lo espera, y sin mapa sigue sirviendo.
     puente.mapa(proyecto.id).then(setMapa, () => setMapa(null));
   }, [puente, proyecto.id]);
-  useEffect(leer, [leer]);
+  useEffect(leer, [leer, proyecto.otros.length]);
 
   async function retomar(copia: Copia) {
     if (ocupado) return;
@@ -75,8 +77,8 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, a
     setOcupado(false);
   }
 
-  const enMapa = useMemo(() => new Map(mapa?.trabajos.map((m) => [m.carpeta, m])), [mapa]);
-  const dibujados = (mapa?.trabajos ?? []).map((m) => {
+  const enMapa = useMemo(() => new Map(mapa?.flatMap((m) => m.trabajos).map((m) => [m.carpeta, m])), [mapa]);
+  const dibujar = (trabajos: EnMapa[]) => trabajos.map((m) => {
     const hilo = hilos.find((h) => h.id === m.hilo);
     const estado = hilo ? marcaDe(hilo, pideDe(hilo.id)) : { marca: "quieto" as const, texto: m.copia.tipo === "Sana" ? textos.estados.nuevo : t[m.copia.tipo] };
     return { ...m, ...estado, nombre: hilo ? nombreDe(hilo) : visible(nombreCopia(m)) };
@@ -98,12 +100,18 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, a
       <div>
         <Boton onClick={alCrear}>{textos.abrirHilo.abrir}</Boton>
       </div>
+      {repositorios}
       {error && (
         <div className="trabajo-error" role="alert">
           {error} <Boton onClick={leer}>{textos.fallo.reintentar}</Boton>
         </div>
       )}
-      {mapa && <Mapa datos={mapa} trabajos={dibujados} ahora={ahora} alElegir={irA} />}
+      {mapa?.map((m) => (
+        <Fragment key={m.repositorio}>
+          {mapa.length > 1 && m.trabajos.length > 0 && <h2>{visible(m.repositorio.split(/[\\/]/).at(-1)!)}</h2>}
+          <Mapa datos={m} trabajos={dibujar(m.trabajos)} ahora={ahora} alElegir={irA} />
+        </Fragment>
+      ))}
       {!copias && !error && <p>{t.buscando}</p>}
       {orden?.length === 0 && <p>{t.vacio}</p>}
       <ul ref={lista}>

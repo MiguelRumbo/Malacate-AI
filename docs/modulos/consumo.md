@@ -1,7 +1,7 @@
 # Módulo `consumo`
 
 - Estado: se mide desde el corte 1B. Resúmenes, exportar, pausar y borrar construidos en el corte 2C con datos inventados
-- Contrato: `crates/contratos/src/consumo.rs` · versión 0.3.0 ([ADR 0022](../adr/0022-consumo-anterior.md), [ADR 0017](../adr/0017-informes-de-consumo.md))
+- Contrato: `crates/contratos/src/consumo.rs` · versión 0.4.0 ([ADR 0023](../adr/0023-varios-repositorios.md), [ADR 0022](../adr/0022-consumo-anterior.md), [ADR 0017](../adr/0017-informes-de-consumo.md))
 - Código: `crates/modulos/consumo/` · pantalla: `app/src/modulos/consumo/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0009](../adr/0009-consumo-local.md))
 

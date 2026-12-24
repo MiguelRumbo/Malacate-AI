@@ -169,7 +169,7 @@ test("RF-48: rf_48_una_respuesta_tardia_de_otro_proyecto_no_se_ensena", async ()
 });
 
 async function nuevoHilo(leido: Aprendido, extra?: Parameters<typeof doble>[0]) {
-  const todo = await montar(leido, { entorno: { carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } }, ...extra });
+  const todo = await montar(leido, { entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } }, ...extra });
   await todo.usuario.click(boton(textos.abrirHilo.abrir));
   await todo.usuario.type(screen.getByRole("textbox", { name: textos.abrirHilo.titulo }), "Pago");
   await todo.usuario.type(screen.getByRole("textbox", { name: textos.abrirHilo.objetivo }), "Cobrar");

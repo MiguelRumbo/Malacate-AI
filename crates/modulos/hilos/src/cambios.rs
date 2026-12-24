@@ -6,7 +6,7 @@ use contratos::git::{Cambios, ClaseLinea, Detalle, ErrorGit, EstadoCopia};
 use contratos::hilos::*;
 use contratos::permisos::Modo;
 use nucleo::ahora;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 /// Con el del último turno basta para ver los cambios; los demás se guardan por si hace falta volver.
@@ -33,7 +33,7 @@ impl Interno {
             Situacion::Vaciado => Err(ErrorHilos::NoExiste),
             Situacion::EnPapelera => {
                 let guardada = self.en_papelera(hilo.id);
-                let suya = self.servicios.git.reconoce(&proyecto.carpeta, &guardada);
+                let suya = self.repo_de(&proyecto, &guardada).is_some();
                 suya.then_some(guardada).ok_or(ErrorHilos::EnPapelera)
             }
             _ => self.carpeta(hilo, &proyecto).map_err(de_motivo),
@@ -92,15 +92,19 @@ impl Interno {
         }
     }
 
-    pub(crate) fn mapa(&self, proyecto: i64) -> Result<Mapa, ErrorHilos> {
+    pub(crate) fn mapa(&self, proyecto: i64) -> Result<Vec<Mapa>, ErrorHilos> {
         let hasta = Instant::now() + LIMITE_MAPA;
         let proyecto = self.proyecto(proyecto)?;
+        proyecto.repositorios().map(|r| self.mapa_de(proyecto.id, r, hasta)).collect()
+    }
+
+    fn mapa_de(&self, proyecto: i64, repositorio: &Path, hasta: Instant) -> Result<Mapa, ErrorHilos> {
         let git = &self.servicios.git;
-        let publicado = git.publicado(&proyecto.carpeta).map_err(de_git)?;
-        let hilos = self.repo.todos(proyecto.id)?;
+        let publicado = git.publicado(repositorio).map_err(de_git)?;
+        let hilos = self.repo.todos(proyecto)?;
         let papelera = papelera(&self.servicios.copias);
         let mut trabajos = Vec::new();
-        for copia in git.copias(&proyecto.carpeta).map_err(de_git)? {
+        for copia in git.copias(repositorio).map_err(de_git)? {
             if copia.carpeta.starts_with(&papelera) {
                 continue;
             }
@@ -125,7 +129,7 @@ impl Interno {
             });
         }
         trabajos.sort_by_key(|t| t.desde);
-        Ok(Mapa { publicado, trabajos })
+        Ok(Mapa { repositorio: repositorio.into(), publicado, trabajos })
     }
 
     pub(crate) fn poner_nota(&self, hilo: i64, sobre: Sobre, texto: &str) -> Result<Nota, ErrorHilos> {

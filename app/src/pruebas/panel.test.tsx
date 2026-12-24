@@ -168,7 +168,7 @@ test("rf_42_el_mapa_dice_quien_trabajo_y_si_choca_y_la_lista_dice_lo_mismo", asy
   const { usuario, puente, container } = await abrir({
     hilos: [hilo],
     copias: [{ carpeta: suyo.carpeta, rama: suyo.rama, estado: suyo.copia, movida: 0 }],
-    mapa: { publicado: { rama: "main", commit: "a", fechas: [], remoto: false }, trabajos: [suyo] },
+    mapa: { repositorio: "/p/Uno", publicado: { rama: "main", commit: "a", fechas: [], remoto: false }, trabajos: [suyo] },
   });
   await usuario.click(boton("Trabajo"));
   expect(await screen.findByText(textos.mapa.local)).toBeTruthy();

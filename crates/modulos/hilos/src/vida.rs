@@ -70,7 +70,15 @@ impl Interno {
         let proyecto = self.proyecto(proyecto)?;
         self.comprobar(&proyecto, nuevo.envio.modo, nuevo.envio.ia)?;
         let principal = self.repo.abrir_hilo(proyecto.id, "")?;
-        let carpeta = self.carpeta(&principal, &proyecto).map_err(de_motivo)?;
+        let mut carpeta = self.carpeta(&principal, &proyecto).map_err(de_motivo)?;
+        if let Some(pedido) = &nuevo.repositorio {
+            // Viene de la pantalla: solo vale uno del proyecto, y sin que se haya vuelto un enlace.
+            let suyo =
+                proyecto.repositorios().any(|r| r == pedido) && pedido.canonicalize().is_ok_and(|r| r == *pedido);
+            carpeta = suyo.then(|| pedido.clone()).ok_or_else(|| {
+                ErrorHilos::CopiaInvalida("Ese repositorio ya no es de este proyecto o cambió de lugar".into())
+            })?;
+        }
         let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
         let creada =
             self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "hilo")).map_err(|e| ErrorHilos::Git(e.0))?;
@@ -199,11 +207,12 @@ impl Interno {
     fn tirar(&self, hilo: &Hilo) -> Result<(), ErrorHilos> {
         let proyecto = self.proyecto(hilo.proyecto)?;
         let destino = self.en_papelera(hilo.id);
-        if self.servicios.git.reconoce(&proyecto.carpeta, &destino) {
+        if self.repo_de(&proyecto, &destino).is_some() {
             return Ok(());
         }
         let copia = self.carpeta(hilo, &proyecto).map_err(de_motivo)?;
-        self.servicios.git.mover(&proyecto.carpeta, &copia, &destino).map_err(|e| ErrorHilos::Git(e.0))
+        let repo = self.repo_de(&proyecto, &copia).unwrap_or(&proyecto.carpeta);
+        self.servicios.git.mover(repo, &copia, &destino).map_err(|e| ErrorHilos::Git(e.0))
     }
 
     pub(crate) fn restaurar(&self, hilo: i64) -> Result<(), ErrorHilos> {
@@ -216,9 +225,9 @@ impl Interno {
             Situacion::EnPapelera => {
                 let proyecto = self.proyecto(datos.proyecto)?;
                 let (git, guardada) = (&self.servicios.git, self.en_papelera(hilo));
-                if git.reconoce(&proyecto.carpeta, &guardada) {
+                if let Some(repo) = self.repo_de(&proyecto, &guardada) {
                     let copia = datos.copia.unwrap_or_default();
-                    git.mover(&proyecto.carpeta, &guardada, &copia).map_err(|e| ErrorHilos::Git(e.0))?;
+                    git.mover(repo, &guardada, &copia).map_err(|e| ErrorHilos::Git(e.0))?;
                 } else {
                     self.carpeta(&datos, &proyecto).map_err(de_motivo)?;
                 }
@@ -235,15 +244,16 @@ impl Interno {
         }
         self.sin_ayudantes_trabajando(&self.activos(), hilo)?;
         let guardada = self.en_papelera(hilo);
-        let proyecto = self.proyecto(datos.proyecto)?.carpeta;
-        let sin_mover = datos.copia.as_ref().is_some_and(|c| self.servicios.git.reconoce(&proyecto, c));
+        let proyecto = self.proyecto(datos.proyecto)?;
+        let sin_mover = datos.copia.as_ref().and_then(|c| self.repo_de(&proyecto, c));
+        let repo = sin_mover.or_else(|| self.repo_de(&proyecto, &guardada)).unwrap_or(&proyecto.carpeta);
         // Si ya no está en ningún lado, solo falta anotarlo.
-        if guardada.symlink_metadata().is_ok() || sin_mover {
+        if guardada.symlink_metadata().is_ok() || sin_mover.is_some() {
             self.tirar(&datos)?;
             let papelera = papelera(&self.servicios.copias);
-            self.servicios.git.eliminar(&proyecto, &guardada, &papelera).map_err(|e| ErrorHilos::Git(e.0))?;
+            self.servicios.git.eliminar(repo, &guardada, &papelera).map_err(|e| ErrorHilos::Git(e.0))?;
         }
-        let _ = self.servicios.git.soltar_marcas(&proyecto, &self.repo.olvidar_puntos(hilo)?);
+        let _ = self.servicios.git.soltar_marcas(repo, &self.repo.olvidar_puntos(hilo)?);
         self.situar(hilo, Situacion::Vaciado).map(drop)
     }
 }

@@ -14,7 +14,7 @@ fn sesion(id: &str) -> Paso {
 }
 
 fn nuevo(titulo: &str, objetivo: &str) -> Nuevo {
-    Nuevo { titulo: titulo.into(), envio: envio(objetivo) }
+    Nuevo { repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
 }
 
 fn hilo(mundo: &Mundo, id: i64) -> Hilo {
@@ -65,7 +65,8 @@ fn rf_31_lo_que_no_se_puede_abrir_no_deja_copia() {
     assert_eq!(falla(nuevo("  ", "algo")), ErrorHilos::TextoVacio);
     assert_eq!(falla(nuevo("a", " ")), ErrorHilos::TextoVacio);
     // RF-11: la lista de IAs también vale para un hilo nuevo.
-    let con_codex = Nuevo { envio: Envio { ia: Some(Ia::Codex), ..envio("algo") }, titulo: "a".into() };
+    let con_codex =
+        Nuevo { repositorio: None, envio: Envio { ia: Some(Ia::Codex), ..envio("algo") }, titulo: "a".into() };
     assert_eq!(falla(con_codex), ErrorHilos::IaNoPermitida);
     assert!(!mundo.carpeta.path().join("Malacate").exists());
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
@@ -319,7 +320,8 @@ fn rf_32_esperar_cuota_suelta_el_lugar() {
     let uno = mundo.hilos.abrir(1, nuevo("uno", "uno")).unwrap().hilo.id;
     esperar("la cuota", || matches!(hilo(&mundo, uno).estado, Estado::EsperaCuota { .. }));
     mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
-    let con_codex = Nuevo { titulo: "dos".into(), envio: Envio { ia: Some(Ia::Codex), ..envio("dos") } };
+    let con_codex =
+        Nuevo { repositorio: None, titulo: "dos".into(), envio: Envio { ia: Some(Ia::Codex), ..envio("dos") } };
     let dos = mundo.hilos.abrir(1, con_codex).unwrap().hilo.id;
     quieto(&mundo, dos);
     mundo.hilos.cerrar();

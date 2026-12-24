@@ -207,6 +207,12 @@ impl ProyectosDoble {
 }
 
 impl Proyectos for ProyectosDoble {
+    fn agregar_repositorio(&self, _: i64, _: &Path) -> Result<Proyecto, ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
+    fn quitar_repositorio(&self, _: i64, _: &Path) -> Result<Proyecto, ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
     fn registrar(&self, _: &Path, _: &str, _: Ia) -> Result<Proyecto, ErrorProyectos> {
         Err(ErrorProyectos::NombreVacio)
     }
@@ -617,10 +623,10 @@ impl Consumos for ConsumosDoble {
     fn borrar(&self, _: Option<i64>) -> Result<(), ErrorConsumo> {
         unimplemented!("los hilos no borran")
     }
-    fn buscar_anterior(&self, _: i64, _: &Path, _: i64) -> Result<Hallazgo, ErrorConsumo> {
+    fn buscar_anterior(&self, _: i64, _: &[PathBuf], _: i64) -> Result<Hallazgo, ErrorConsumo> {
         Ok(Hallazgo::default())
     }
-    fn sumar_anterior(&self, _: i64, _: &Path, _: i64) -> Result<Hallazgo, ErrorConsumo> {
+    fn sumar_anterior(&self, _: i64, _: &[PathBuf], _: i64) -> Result<Hallazgo, ErrorConsumo> {
         Ok(Hallazgo::default())
     }
     fn quitar_anterior(&self, _: i64) -> Result<(), ErrorConsumo> {
@@ -669,6 +675,7 @@ impl Mundo {
             id: 1,
             nombre: "prueba".into(),
             carpeta: carpeta.path().into(),
+            otros: vec![],
             reglas: Reglas {
                 ias: vec![Ia::Claude],
                 modo: Modo::Auto,
