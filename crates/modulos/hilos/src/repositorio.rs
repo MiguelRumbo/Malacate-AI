@@ -374,6 +374,32 @@ impl Repositorio {
         })
     }
 
+    /// Olvida la sesión y lo deja escrito. `None`: no había.
+    pub fn soltar_sesion(&self, hilo: i64, ia: Ia) -> Result<Option<Evento>, ErrorHilos> {
+        self.con(|c| {
+            let texto = json(serde_json::to_string(&ia))?;
+            if c.execute("DELETE FROM sesiones WHERE hilo = ?1 AND ia = ?2", params![hilo, texto])? == 0 {
+                return Ok(None);
+            }
+            let turno = c.query_row(
+                "SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido",
+                params![hilo, texto],
+                |f| f.get(0),
+            )?;
+            Ok(agregar(c, hilo, turno, &[Contenido::EspacioLiberado { ia }], None)?.pop())
+        })
+    }
+
+    /// Los que esa IA recibió, del más viejo al más nuevo.
+    pub fn turnos_de(&self, hilo: i64, ia: Ia) -> Result<Vec<i64>, ErrorHilos> {
+        self.con(|c| {
+            let ia = json(serde_json::to_string(&ia))?;
+            c.prepare("SELECT id FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido ORDER BY id")?
+                .query_map(params![hilo, ia], |f| f.get(0))?
+                .collect()
+        })
+    }
+
     /// Crea el turno con sus primeros eventos. `None`: el mensaje ya no estaba en la cola.
     pub fn abrir_turno(
         &self,

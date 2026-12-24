@@ -30,6 +30,8 @@ fn main() {
             comandos::retirar,
             comandos::detener,
             comandos::continuar,
+            comandos::desglose,
+            comandos::liberar,
             comandos::permisos_pendientes,
             comandos::resolver_permiso,
             comandos::cambiar_reglas,

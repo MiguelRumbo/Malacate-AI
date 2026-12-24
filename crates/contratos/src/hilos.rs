@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.3.0.
+//! Contrato de `hilos`, versión 0.4.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
@@ -116,6 +116,10 @@ pub enum Contenido {
         ventana: Option<u64>,
     },
     Interrumpido(Motivo),
+    /// Esa IA empezará otra sesión con un paquete: lo que ocupaba la anterior ya no cuenta.
+    EspacioLiberado {
+        ia: Ia,
+    },
     Fin,
 }
 
@@ -130,6 +134,36 @@ pub struct Evento {
     pub contenido: Contenido,
 }
 
+/// Qué ocupa la sesión de una IA. Las partes suman `usados`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Desglose {
+    pub ia: Ia,
+    /// Lo informó la IA.
+    pub usados: u64,
+    pub ventana: Option<u64>,
+    /// Estimadas. Vacío: no hay con qué, y solo se conoce el total.
+    pub partes: Vec<ParteUsada>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ParteUsada {
+    pub que: QueOcupa,
+    pub tokens: u64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum QueOcupa {
+    Mensajes,
+    Acciones,
+    /// Los paquetes: decisiones, archivos fijados y lo que se heredó de otra IA.
+    Paquetes,
+    /// Lo que la IA carga por su cuenta: sus instrucciones, herramientas y lo que Malacate no ve.
+    Propio,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "tipo", content = "dato")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -142,6 +176,10 @@ pub enum ErrorHilos {
     YaEnviado,
     ModoNoDisponible,
     IaNoPermitida,
+    /// Hay un turno en marcha o esperando.
+    Ocupado,
+    /// Esa IA no tiene nada guardado que soltar.
+    NadaQueLiberar,
     /// Esa carpeta no se puede retomar, y por qué.
     CopiaInvalida(String),
     Base(String),
@@ -163,6 +201,10 @@ pub trait Hilos: Send + Sync {
     fn continuar(&self, hilo: i64, ia: Option<Ia>) -> Result<(), ErrorHilos>;
     /// Los últimos `cuantos` anteriores a `antes_de`, del más viejo al más nuevo.
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos>;
+    /// `None`: la IA no ha informado cuánto ocupa.
+    fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos>;
+    /// Olvida la sesión de esa IA: su próximo mensaje abre otra con un paquete. La conversación no se borra.
+    fn liberar(&self, hilo: i64, ia: Ia) -> Result<(), ErrorHilos>;
     /// Detiene todo y espera a que no quede ningún proceso.
     fn cerrar(&self);
 }

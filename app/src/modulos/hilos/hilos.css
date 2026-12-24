@@ -209,3 +209,126 @@ button.nudo-titulo {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.ocupado-boton {
+  min-height: 34px;
+  margin-left: auto;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  cursor: pointer;
+}
+
+.ocupado-boton:hover,
+.ocupado-boton[aria-expanded="true"] {
+  background: var(--hundido);
+}
+
+.ocupado-boton ~ .caja-boton {
+  margin-left: 0;
+}
+
+.ocupado {
+  display: flex;
+  position: absolute;
+  right: 24px;
+  bottom: calc(100% + 4px);
+  z-index: 10;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: min(420px, calc(100% - 48px));
+  max-height: 70vh;
+  padding: 16px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+  overflow-y: auto;
+}
+
+.ocupado header,
+.ocupado-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.ocupado p {
+  margin: 0;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.ocupado .ocupado-total strong {
+  color: var(--tinta);
+  font-size: 20px;
+}
+
+.ocupado [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.ocupado-barra {
+  display: flex;
+  gap: 2px;
+  width: 100%;
+  height: 12px;
+}
+
+.ocupado-barra span {
+  min-width: 2px;
+  flex-basis: 0;
+  border-radius: 2px;
+}
+
+.ocupado ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ocupado li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto 56px;
+  gap: 9px;
+  align-items: center;
+  padding: 2px 0;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.ocupado li span:nth-child(n + 3) {
+  text-align: right;
+}
+
+.ocupado-muestra {
+  height: 10px;
+  border-radius: 2px;
+}
+
+.ocupa-Mensajes {
+  background: var(--tinta);
+}
+
+.ocupa-Acciones {
+  background: var(--tinta2);
+}
+
+.ocupa-Paquetes {
+  background: var(--tinta3);
+}
+
+.ocupa-Propio {
+  background: var(--linea);
+}
+
+.ocupa-Libre {
+  border: 1px solid var(--linea);
+  background: var(--hundido);
+}

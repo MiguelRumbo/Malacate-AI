@@ -84,6 +84,6 @@ Viajan turnos completos, del más nuevo hacia atrás. Siempre viaja al menos uno
 ## Pendientes (corte 1C)
 
 - Del diseño de «Agregar contexto» faltan: arrastrar archivos, «Resultado de un hilo», «Una conversación», vista previa y las instrucciones del proyecto.
-- Desglose de la ventana y liberar espacio (RF-56).
+- «Pasar a un hilo nuevo» y apagar conectores desde el desglose, que vive en [hilos](hilos.md) (RF-56).
 - Evento `contexto.decision`, si la pantalla lo necesita.
 - El tope de 48 KB es una estimación: se ajusta con uso real.

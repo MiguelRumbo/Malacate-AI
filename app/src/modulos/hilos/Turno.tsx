@@ -102,7 +102,13 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
           {textos.nudo.espero(textos.nudo.duracion(min))}
         </p>,
       );
-    } else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
+    } else if (c.tipo === "EspacioLiberado")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.contexto.liberado(textos.ias[c.dato.ia])}
+        </p>,
+      );
+    else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
     else if (!(seguido && c.dato.tipo === "SinCuota"))
       salida.push(
         <p key={numero} className="hilo-nota">

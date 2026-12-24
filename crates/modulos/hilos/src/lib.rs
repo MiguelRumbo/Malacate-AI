@@ -1,5 +1,6 @@
 //! Guarda la conversación y dirige cada turno.
 
+mod espacio;
 mod medir;
 mod paquete;
 mod repositorio;
@@ -335,6 +336,24 @@ impl Hilos for ModuloHilos {
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos> {
         self.0.repo.hilo(hilo)?;
         self.0.repo.historia(hilo, antes_de, cuantos)
+    }
+
+    fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {
+        self.0.repo.hilo(hilo)?;
+        self.0.desglose(hilo, ia)
+    }
+
+    fn liberar(&self, hilo: i64, ia: Ia) -> Result<(), ErrorHilos> {
+        let interno = &self.0;
+        interno.repo.hilo(hilo)?;
+        // Con el candado puesto ningún turno empieza mientras se suelta su sesión.
+        let activos = interno.activos();
+        if activos.contains_key(&hilo) {
+            return Err(ErrorHilos::Ocupado);
+        }
+        let evento = interno.repo.soltar_sesion(hilo, ia)?.ok_or(ErrorHilos::NadaQueLiberar)?;
+        interno.publicar(hilo, vec![evento], None);
+        Ok(())
     }
 
     fn cerrar(&self) {

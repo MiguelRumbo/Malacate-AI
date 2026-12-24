@@ -140,6 +140,16 @@ pub fn continuar(taller: State<'_, Taller>, hilo: i64, ia: Option<Ia>) -> Result
 }
 
 #[tauri::command(async)]
+pub fn desglose(taller: State<'_, Taller>, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {
+    taller.hilos.desglose(hilo, ia)
+}
+
+#[tauri::command(async)]
+pub fn liberar(taller: State<'_, Taller>, hilo: i64, ia: Ia) -> Result<(), ErrorHilos> {
+    taller.hilos.liberar(hilo, ia)
+}
+
+#[tauri::command(async)]
 pub fn permisos_pendientes(taller: State<'_, Taller>) -> Result<Vec<Solicitud>, ErrorPermisos> {
     taller.permisos.pendientes()
 }

@@ -9,6 +9,7 @@ import type {
   Copia,
   CuotaDeIa,
   Decision,
+  Desglose,
   EnCola,
   Envio,
   Estado,
@@ -46,6 +47,9 @@ export interface Puente {
   detener(hilo: number): Promise<void>;
   /** Con `ia`, continúa esa; `null`, la que toque. */
   continuar(hilo: number, ia: Ia | null): Promise<void>;
+  /** `null`: la IA no ha informado cuánto ocupa. */
+  desglose(hilo: number, ia: Ia): Promise<Desglose | null>;
+  liberar(hilo: number, ia: Ia): Promise<void>;
   cuotas(): Promise<CuotaDeIa[]>;
   actualizarCuotas(): Promise<void>;
   cambiarReglas(proyecto: number, reglas: Reglas): Promise<Proyecto>;
@@ -87,6 +91,8 @@ export const puenteTauri: Puente = {
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
+  desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
+  liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
   cuotas: () => pedir("cuotas"),
   actualizarCuotas: () => pedir("actualizar_cuotas"),
   cambiarReglas: (proyecto, reglas) => pedir("cambiar_reglas", { proyecto, reglas }),
@@ -323,6 +329,20 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (hiloDe(hilo).estado.tipo !== "Interrumpido") throw { tipo: "NadaQueContinuar" };
       trabajar(hilo, t.continuar, ia);
     },
+    async desglose(hilo, ia) {
+      const suyos = (eventos.get(hilo) ?? []).map((e) => e.contenido).filter((c) => c.tipo === "Contexto" || c.tipo === "EspacioLiberado");
+      const ultimo = suyos.at(-1);
+      if (ultimo?.tipo !== "Contexto") return null;
+      const { usados, ventana } = ultimo.dato;
+      const partes: Desglose["partes"] = [
+        { que: "Mensajes", tokens: 31_000 },
+        { que: "Acciones", tokens: 28_500 },
+        { que: "Paquetes", tokens: 5_000 },
+        { que: "Propio", tokens: usados - 64_500 },
+      ];
+      return { ia, usados, ventana, partes };
+    },
+    liberar: async (hilo, ia) => anotar(hilo, { tipo: "EspacioLiberado", dato: { ia } }),
     cuotas: async () => structuredClone(cuotas),
     async actualizarCuotas() {
       for (const cuota of cuotas) {

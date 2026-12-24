@@ -531,3 +531,40 @@ fn rf_54_cada_ia_recibe_solo_las_lecturas_suyas() {
     let armados = mundo.contexto.armados.lock().unwrap();
     assert_eq!((armados.len(), armados[0].ia, armados[0].sabia.as_deref()), (1, Some(Ia::Claude), Some("[]")));
 }
+
+#[test]
+fn rf_56_desglose_y_liberar_espacio() {
+    let mundo = Mundo::nuevo();
+    let (hilo, ia) = (mundo.hilo, Ia::Claude);
+    assert_eq!(mundo.hilos.desglose(hilo, ia), Ok(None));
+    assert_eq!(mundo.hilos.liberar(hilo, ia), Err(ErrorHilos::NadaQueLiberar));
+    let mide = |usados| Paso::Emite(EventoMotor::Contexto { usados, ventana: Some(200_000) });
+    mundo.claude.guion(vec![sesion("s1"), texto(&"a".repeat(400)), mide(9_000), fin()]);
+    mundo.enviar("hola");
+    listo_con(&mundo, 1, 0);
+    let d = mundo.hilos.desglose(hilo, ia).unwrap().unwrap();
+    assert_eq!((d.usados, d.ventana, d.partes.iter().map(|p| p.tokens).sum()), (9_000, Some(200_000), 9_000_u64));
+    assert_eq!((d.partes[0].que, d.partes[0].tokens), (QueOcupa::Mensajes, 101));
+    assert_eq!(mundo.hilos.desglose(hilo, Ia::Codex), Ok(None));
+
+    let antes = mundo.hilos.historia(hilo, None, 100).unwrap();
+    mundo.hilos.liberar(hilo, ia).unwrap();
+    assert_eq!(mundo.hilos.desglose(hilo, ia), Ok(None));
+    let despues = mundo.hilos.historia(hilo, None, 100).unwrap();
+    assert_eq!(despues[..antes.len()], antes[..], "la conversación no se borra");
+    assert_eq!(despues.last().unwrap().contenido, Contenido::EspacioLiberado { ia });
+    assert_eq!(mundo.hilos.liberar(hilo, ia), Err(ErrorHilos::NadaQueLiberar));
+
+    // Otra sesión, con lo anterior en un paquete. El doble no lo guarda: solo se sabe el total.
+    let llave = Llave::default();
+    mundo.claude.guion(vec![sesion("s2"), mide(1_000), Paso::Espera(llave.clone()), fin()]);
+    mundo.enviar("sigue");
+    esperar("el turno", || mundo.hilos.desglose(hilo, ia).unwrap().is_some());
+    assert_eq!(mundo.hilos.liberar(hilo, ia), Err(ErrorHilos::Ocupado));
+    llave.abrir();
+    listo_con(&mundo, 2, 0);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].sesion_previa, None);
+    assert_eq!(mundo.claude.registro.mensajes()[1], con_paquete(1, "sigue"));
+    let d = mundo.hilos.desglose(hilo, ia).unwrap().unwrap();
+    assert_eq!((d.usados, d.partes), (1_000, vec![]));
+}

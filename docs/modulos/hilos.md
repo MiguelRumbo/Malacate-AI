@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1B; del 1C, los hilos de copias, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.3.0
+- Estado: construido hasta el corte 1B; del 1C, los hilos de copias y el espacio de cada sesión, con pantalla
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.4.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -24,6 +24,8 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
 | `continuar(hilo, ia)` | Retoma un hilo interrumpido, con la IA indicada o la que toque | `NadaQueContinuar`, `IaNoPermitida`, `ModoNoDisponible` |
 | `historia(hilo, antes_de, cuantos)` | Los últimos eventos (tope 500), del más viejo al más nuevo | `NoExiste` |
+| `desglose(hilo, ia)` | Qué ocupa la sesión de esa IA; `None` si no lo ha informado | `NoExiste` |
+| `liberar(hilo, ia)` | Olvida la sesión de esa IA; la conversación no se borra | `Ocupado`, `NadaQueLiberar`, `NoExiste` |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
 Todos pueden dar `Base`.
@@ -70,6 +72,10 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 5. No se reintenta sin fin. Una IA que llegó a su límite sin decir la hora no se prueba otra vez con ese mensaje, y un mensaje tiene como mucho 5 turnos por hora y 20 por día sin que la persona intervenga. «Continuar» empieza la cuenta de nuevo.
 6. Lo que sigue solo, y la cola que sale después de una espera, usan el modo con menos libertad entre el que se pidió y el que tiene hoy el proyecto.
 7. Justo antes de abrir la IA se leen otra vez las reglas: si ya no está en la lista o cambió el modo, el hilo se detiene y lo dice. Quitarla no detiene un turno que ya está en marcha.
+
+**Qué ocupa una sesión** (`espacio.rs`): el total es lo último que informó la IA en `Contexto`. Las partes se estiman con lo guardado desde que empezó la sesión, a 4 bytes por token: mensajes, acciones y paquetes. Lo que falta para el total es lo que la IA carga por su cuenta. Siempre suman el total; si la estimación se pasa, se encoge en proporción. Sin un paquete guardado no hay partes, solo total.
+
+**Liberar espacio** borra la sesión de esa IA y anota `EspacioLiberado`. Su próximo mensaje abre otra con un paquete, igual que en un relevo. No le pide a la IA un resumen: eso gastaría cuota.
 
 **Dónde trabaja:** el chat principal, en la carpeta del proyecto; los demás, en su copia. Antes de cada turno se comprueba que esa carpeta siga siendo la misma y, si es una copia, que `git` la reconozca y no esté dentro de otro proyecto. Si no, el turno no empieza y el mensaje queda en cola. La primera IA de una copia recibe el paquete con el estado de Git, aunque nadie haya hablado antes.
 

@@ -83,6 +83,8 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     retirar: vi.fn<Puente["retirar"]>(async () => {}),
     detener: vi.fn<Puente["detener"]>(async () => {}),
     continuar: vi.fn<Puente["continuar"]>(async () => {}),
+    desglose: vi.fn<Puente["desglose"]>(async () => null),
+    liberar: vi.fn<Puente["liberar"]>(async () => {}),
     cuotas: vi.fn<Puente["cuotas"]>(async () => datos.cuotas ?? []),
     actualizarCuotas: vi.fn<Puente["actualizarCuotas"]>(async () => {}),
     cambiarReglas: vi.fn<Puente["cambiarReglas"]>(async (id, reglas) => ({ ...proyectos.find((p) => p.id === id)!, reglas })),

@@ -328,7 +328,7 @@ Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa
 
 - [x] C1. Copias a medias: lista, estado, hilo propio y pantalla «Trabajo»
 - [x] C2. Archivos, carpetas y enlaces: fijar, elegir qué IA recibe cada uno, contraseñas tapadas y pantalla «Contexto»
-- [ ] C3
+- [x] C3. Desglose del anillo, partes marcadas como estimadas y «Liberar espacio»
 - [ ] C4
 - [ ] C5
 - [ ] C6
