@@ -7,7 +7,7 @@ use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
-use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Recuerdo};
+use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
@@ -704,6 +704,22 @@ pub fn elegir_comparada(
     eleccion: Quedo,
 ) -> Result<Comparacion, ErrorComparaciones> {
     taller.comparaciones.elegir(id, eleccion)
+}
+
+#[tauri::command(async)]
+pub fn una_comparacion(taller: State<'_, Taller>, id: i64) -> Result<Comparacion, ErrorComparaciones> {
+    taller.comparaciones.una(id)
+}
+
+#[tauri::command]
+pub fn guardar_leccion(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    texto: String,
+    prueba: Prueba,
+    propuesta: Option<i64>,
+) -> Result<Decision, ErrorContexto> {
+    taller.contexto.guardar_leccion(proyecto, &texto, &prueba, propuesta)
 }
 
 #[tauri::command(async)]

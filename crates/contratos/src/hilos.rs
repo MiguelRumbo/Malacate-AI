@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.12.0.
+//! Contrato de `hilos`, versión 0.13.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -101,6 +101,10 @@ pub struct Nuevo {
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]
     pub ciego: bool,
+    /// Una regla que solo recibe este hilo, para ensayarla. Se olvida al descubrirlo. La pone la app.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub ensaya: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

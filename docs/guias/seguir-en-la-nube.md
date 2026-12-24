@@ -87,10 +87,10 @@ Consultado el 2026-12-24.
 ## Aprobado el 24 de diciembre
 
 - [x] Conectores sin guardar claves.
-- [ ] «El mismo resultado» en un pipeline son los mismos pasos, paradas y comprobaciones.
-- [ ] Guardar por qué ganó una IA al comparar, solo si lo aprueba.
-- [ ] Ensayar una regla antes de dejarla fija; cada ensayo gasta dos trabajos.
-- [ ] Leer sus registros viejos de Claude y Codex: solo números.
+- [x] «El mismo resultado» en un pipeline son los mismos pasos, paradas y comprobaciones.
+- [x] Guardar por qué ganó una IA al comparar, solo si lo aprueba.
+- [x] Ensayar una regla antes de dejarla fija; cada ensayo gasta dos trabajos.
+- [ ] Leer sus registros viejos de Claude y Codex: solo números. Ya está construido (3E); están en su PC, así que lo pulsa ahí ([cómo](probar-la-rama.md#tu-consumo-de-antes)).
 - [ ] Una librería para escribir en la terminal.
 - [ ] Una librería para medir CPU y memoria en Windows y macOS.
 - [ ] La Agenda de la lámina 34.

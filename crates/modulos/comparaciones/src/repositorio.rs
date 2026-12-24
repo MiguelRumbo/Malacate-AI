@@ -8,7 +8,8 @@ use nucleo::{Base, ErrorBase, ahora, tapar};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-const PASOS: &[&str] = &["CREATE TABLE comparaciones (
+const PASOS: &[&str] = &[
+    "CREATE TABLE comparaciones (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     proyecto INTEGER NOT NULL,
     titulo TEXT NOT NULL,
@@ -23,7 +24,10 @@ CREATE TABLE comparaciones_partes (
     quien TEXT NOT NULL,
     hilo INTEGER,
     PRIMARY KEY (comparacion, letra)
-)"];
+)",
+    "ALTER TABLE comparaciones ADD COLUMN ensaya TEXT;
+ALTER TABLE comparaciones_partes ADD COLUMN con_regla INTEGER",
+];
 
 pub struct Fila {
     pub id: i64,
@@ -33,6 +37,7 @@ pub struct Fila {
     pub creada: i64,
     pub sin_guardar: u32,
     pub eleccion: Option<Quedo>,
+    pub ensaya: Option<Ensayo>,
     /// Primero la A.
     pub partes: Vec<Guardada>,
 }
@@ -43,6 +48,8 @@ pub struct Guardada {
     pub quien: Preferencia,
     /// `None`: no se llegó a abrir.
     pub hilo: Option<i64>,
+    /// Solo en un ensayo.
+    pub con_regla: Option<bool>,
 }
 
 pub fn migrar(base: &Base) -> Result<(), ErrorBase> {
@@ -54,17 +61,25 @@ pub fn crear(base: &Base, proyecto: i64, que: &AComparar) -> Result<i64, ErrorBa
     base.con(|c| {
         let cambio = c.transaction()?;
         cambio.execute(
-            "INSERT INTO comparaciones (proyecto, titulo, objetivo, creada) VALUES (?1, ?2, ?3, ?4)",
-            (proyecto, tapar(que.titulo.trim()), tapar(que.objetivo.trim()), ahora()),
+            "INSERT INTO comparaciones (proyecto, titulo, objetivo, creada, ensaya) VALUES (?1, ?2, ?3, ?4, ?5)",
+            (
+                proyecto,
+                tapar(que.titulo.trim()),
+                tapar(que.objetivo.trim()),
+                ahora(),
+                que.ensaya.as_ref().map(texto).transpose()?,
+            ),
         )?;
         let id = cambio.last_insert_rowid();
         let al_reves: bool = cambio.query_row("SELECT random() & 1", [], |f| f.get(0))?;
         let [una, otra] = &que.ias;
         let ias = if al_reves { [otra, una] } else { [una, otra] };
-        for (letra, quien) in [Letra::A, Letra::B].into_iter().zip(ias) {
+        for (n, (letra, quien)) in [Letra::A, Letra::B].into_iter().zip(ias).enumerate() {
+            let quien = if que.ensaya.is_some() { una } else { quien };
+            let con_regla = que.ensaya.as_ref().map(|_| (n == 0) == al_reves);
             cambio.execute(
-                "INSERT INTO comparaciones_partes (comparacion, letra, quien) VALUES (?1, ?2, ?3)",
-                (id, texto(&letra)?, texto(quien)?),
+                "INSERT INTO comparaciones_partes (comparacion, letra, quien, con_regla) VALUES (?1, ?2, ?3, ?4)",
+                (id, texto(&letra)?, texto(quien)?, con_regla),
             )?;
         }
         cambio.commit()?;
@@ -120,18 +135,22 @@ fn leer(f: &Row) -> rusqlite::Result<Fila> {
         creada: f.get(4)?,
         sin_guardar: f.get(5)?,
         eleccion: f.get::<_, Option<String>>(6)?.map(|t| de_texto(&t, 6)).transpose()?,
+        ensaya: f.get::<_, Option<String>>(7)?.map(|t| de_texto(&t, 7)).transpose()?,
         partes: Vec::new(),
     })
 }
 
 fn con_partes(c: &rusqlite::Connection, fila: Fila) -> rusqlite::Result<Fila> {
     let partes = c
-        .prepare("SELECT letra, quien, hilo FROM comparaciones_partes WHERE comparacion = ?1 ORDER BY letra")?
+        .prepare(
+            "SELECT letra, quien, hilo, con_regla FROM comparaciones_partes WHERE comparacion = ?1 ORDER BY letra",
+        )?
         .query_map([fila.id], |f| {
             Ok(Guardada {
                 letra: de_texto(&f.get::<_, String>(0)?, 0)?,
                 quien: de_texto(&f.get::<_, String>(1)?, 1)?,
                 hilo: f.get(2)?,
+                con_regla: f.get(3)?,
             })
         })?
         .collect::<rusqlite::Result<_>>()?;

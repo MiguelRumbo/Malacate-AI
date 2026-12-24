@@ -93,7 +93,7 @@ impl Interno {
         }
         if nuevo.ciego {
             // Antes del primer aviso.
-            self.repo.cegar(hilo.id)?;
+            self.repo.cegar(hilo.id, nuevo.ensaya.as_deref())?;
             self.ciegos().insert(hilo.id, hilo.proyecto);
         }
         let hilo = self.repo.nombrar(hilo.id, &titulo, &creada.desde)?;

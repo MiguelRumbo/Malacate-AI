@@ -11,7 +11,7 @@ use crate::capacidades::{
 };
 use crate::comparaciones::*;
 use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
-use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Recuerdo};
+use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Prueba, Recuerdo};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::equipo::{Equipo, Uso};
 use crate::git::*;
@@ -84,6 +84,7 @@ fn tipos_de_pantalla_al_dia() {
         ErrorCuotas,
         Decision,
         Recuerdo,
+        Prueba,
         Paquete,
         Origen,
         Adjunto,
@@ -149,6 +150,7 @@ fn tipos_de_pantalla_al_dia() {
         Letra,
         Falla,
         Candidata,
+        Ensayo,
         Quedo,
         Comparacion,
         ErrorComparaciones,

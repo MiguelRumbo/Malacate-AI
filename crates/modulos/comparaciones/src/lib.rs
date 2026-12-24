@@ -1,4 +1,4 @@
-//! Dos IAs hacen lo mismo en hilos ciegos y la persona elige sin saber quién hizo cuál. Ver el ADR 0024.
+//! El mismo trabajo dos veces en hilos ciegos, y la persona elige sin saber cuál es cuál. Ver los ADR 0024 y 0028.
 
 mod repositorio;
 mod tapado;
@@ -10,10 +10,13 @@ use contratos::git::{Cambio, Cambios, Detalle, Linea};
 use contratos::hilos::*;
 use contratos::permisos::Permisos;
 use contratos::proyectos::{ErrorProyectos, Proyectos};
-use nucleo::{Avisos, Base, ErrorBase, ahora, leer_ajustes};
+use nucleo::{Avisos, Base, ErrorBase, ahora, leer_ajustes, tapar};
 use repositorio::{Fila, Guardada};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tapado::sin_nombres;
+
+/// Caracteres. Lo mismo que cabe en una decisión.
+const LARGO_REGLA: usize = 2000;
 
 pub struct ModuloComparaciones {
     base: Base,
@@ -109,6 +112,7 @@ impl ModuloComparaciones {
             creada: fila.creada,
             sin_guardar: fila.sin_guardar,
             eleccion: fila.eleccion,
+            ensaya: fila.ensaya,
         })
     }
 
@@ -140,6 +144,7 @@ impl ModuloComparaciones {
             cambios,
             quien: resuelta.then(|| parte.quien.clone()),
             hilo: parte.hilo.filter(|_| resuelta),
+            con_regla: parte.con_regla.filter(|_| resuelta),
         }
     }
 
@@ -149,12 +154,19 @@ impl ModuloComparaciones {
 }
 
 impl Comparaciones for ModuloComparaciones {
-    fn comparar(&self, proyecto: i64, que: AComparar) -> Result<Comparacion, ErrorComparaciones> {
+    fn comparar(&self, proyecto: i64, mut que: AComparar) -> Result<Comparacion, ErrorComparaciones> {
         if !leer_ajustes(&self.base).map_err(de_base)?.comparar {
             return Err(ErrorComparaciones::Apagado);
         }
+        if let Some(ensayo) = &mut que.ensaya {
+            ensayo.regla = ensayo.regla.trim().into();
+            let larga = ensayo.regla.chars().count() > LARGO_REGLA;
+            if ensayo.regla.is_empty() || larga || tapar(&ensayo.regla) != ensayo.regla {
+                return Err(ErrorComparaciones::ReglaInvalida);
+            }
+        }
         let [una, otra] = &que.ias;
-        if (una.ia, &una.modelo) == (otra.ia, &otra.modelo) {
+        if que.ensaya.is_none() && (una.ia, &una.modelo) == (otra.ia, &otra.modelo) {
             return Err(ErrorComparaciones::Iguales);
         }
         let reglas = self.proyectos.obtener(proyecto).map_err(|e| match e {
@@ -181,6 +193,7 @@ impl Comparaciones for ModuloComparaciones {
                 envio,
                 agente: None,
                 ciego: true,
+                ensaya: que.ensaya.as_ref().filter(|_| parte.con_regla == Some(true)).map(|e| e.regla.clone()),
             };
             match self.hilos.abrir(proyecto, nuevo) {
                 Ok(abierto) => {

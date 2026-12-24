@@ -39,7 +39,14 @@ fn rf_40_cada_periodo_compara_con_su_punto() {
         .hilos
         .abrir(
             1,
-            Nuevo { agente: None, ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") },
+            Nuevo {
+                agente: None,
+                ciego: false,
+                ensaya: None,
+                repositorio: None,
+                titulo: "Pago".into(),
+                envio: envio("haz el pago"),
+            },
         )
         .unwrap()
         .hilo;
@@ -69,7 +76,14 @@ fn rf_40_vaciar_un_hilo_suelta_sus_marcas() {
         .hilos
         .abrir(
             1,
-            Nuevo { agente: None, ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") },
+            Nuevo {
+                agente: None,
+                ciego: false,
+                ensaya: None,
+                repositorio: None,
+                titulo: "Pago".into(),
+                envio: envio("haz el pago"),
+            },
         )
         .unwrap()
         .hilo;

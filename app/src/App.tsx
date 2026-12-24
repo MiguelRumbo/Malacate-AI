@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
 import { Comparar } from "./modulos/comparaciones/Comparar";
+import { Ensayar } from "./modulos/comparaciones/Ensayar";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
 import { Integraciones } from "./modulos/capacidades/Integraciones";
@@ -56,7 +57,7 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
@@ -114,6 +115,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   // La que se ve. Recién elegida ya no está en la lista y trae quién era quién.
   const [comparada, setComparada] = useState<number | null>(null);
   const [resuelta, setResuelta] = useState<Comparacion | null>(null);
+  const [repaso, setRepaso] = useState(false);
+  const [ensayo, setEnsayo] = useState<Ensayo | null>(null);
   const lecturas = useRef(new Map<number, number>());
   // Por proyecto, el pull request o issue abierto.
   const [enGitHub, setEnGitHub] = useState<Record<number, Elegido>>({});
@@ -406,6 +409,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setElegido(proyecto);
     setFormulario(false);
     setResuelta(null);
+    setRepaso(false);
     setComparada(id);
     setVista("comparar");
   }
@@ -574,6 +578,23 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         />
       );
     }
+    if (vista === "ensayar" && ensayo) {
+      const { modo, ias } = paraPropuesta(proyecto.reglas);
+      return (
+        <Ensayar
+          puente={puente}
+          proyecto={proyecto.id}
+          ensayo={ensayo}
+          ias={ias.filter((ia) => puede(motores?.find((m) => m.ia === ia), modo))}
+          modo={modo}
+          alComparar={(c) => {
+            setComparaciones((todas) => agregarA(todas, c));
+            verComparacion(c.proyecto, c.id);
+          }}
+          alCancelar={() => setVista("contexto")}
+        />
+      );
+    }
     if (vista === "comparar") {
       const cual = resuelta ?? comparaciones.find((c) => c.id === comparada);
       if (!cual)
@@ -590,6 +611,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           comparacion={cual}
           proyecto={datos.proyectos.find((p) => p.id === cual.proyecto)?.nombre ?? ""}
           permisos={enLista.find((c) => c.id === cual.id)?.permisos}
+          repaso={repaso}
           alElegido={(c) => {
             setResuelta(c);
             setComparaciones((todas) => todas.filter((x) => x.id !== c.id));
@@ -647,6 +669,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               const suyo = datos.hilos.find((h) => h.id === id);
               return suyo ? nombreDe(suyo) : null;
             }}
+            alEnsayar={
+              conComparar
+                ? (cual) => {
+                    setEnsayo(cual);
+                    setVista("ensayar");
+                  }
+                : null
+            }
+            alVerComparacion={(id) => void puente.unaComparacion(id).then((c) => {
+              setRepaso(true);
+              setComparada(id);
+              setResuelta(c);
+              setVista("comparar");
+            }, (e) => setFallo(explicar(e)))}
           />
         </>
       );

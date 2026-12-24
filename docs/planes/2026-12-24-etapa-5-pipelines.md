@@ -4,7 +4,7 @@
 
 **Meta:** guardar una forma de trabajar, como «una IA construye, otra revisa y tú decides», y repetirla.
 
-**Se da por buena cuando:** un flujo completo corre dos veces con el mismo resultado. Una IA no escribe dos veces lo mismo, así que «mismo resultado» se entiende como los mismos pasos, las mismas paradas y las mismas comprobaciones aprobadas. **Lo confirma MiguelRumbo.**
+**Se da por buena cuando:** un flujo completo corre dos veces con el mismo resultado. Una IA no escribe dos veces lo mismo, así que «mismo resultado» se entiende como los mismos pasos, las mismas paradas y las mismas comprobaciones aprobadas. Confirmado por MiguelRumbo el 24 de diciembre. Lo comprueba `rf_60_cambio_con_revision_da_los_mismos_pasos_dos_veces`.
 
 **Diseño:** [producto](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md). Pantalla 18.
 
@@ -61,10 +61,9 @@ Dos hilos desde el mismo commit, con el mismo objetivo y sin verse. Se muestran 
 
 ## Lo que hace falta de MiguelRumbo
 
-1. Confirmar qué significa «el mismo resultado».
-2. Un sí aparte para probar con IAs reales. Previsto: 12 mensajes.
+1. Un sí aparte para probar con IAs reales. Previsto: 12 mensajes.
 
 ## Estado para retomar
 
 - Hecho: 5A y 5B, en la rama `feat/etapas-3-en-adelante`, con IAs simuladas.
-- Siguiente paso exacto: que MiguelRumbo confirme qué es «el mismo resultado» y dé su sí para probar con IAs reales.
+- Siguiente paso exacto: probar con IAs reales, cuando MiguelRumbo valide la rama en su PC.

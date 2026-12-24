@@ -40,7 +40,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 2. **Comparar:** «Abrir hilo», marca «Lo hacen dos IAs…» y escribe «cambia el color». Elige entre A y B.
 3. **Agentes:** Equipo, Agentes. Toca «Revisa» y «Pedirle algo».
 4. **Pipelines:** «Cambio con revisión», Iniciar, objetivo «cambia el botón y corrige». Aprueba el plan y después el cambio.
-5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto.
+5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto. Ahí puedes aceptar la propuesta o pulsar «Ensayar antes».
 6. **Integraciones:** Equipo, Integraciones. Enciende «Pedidos de prueba», toca los nudos de Claude y Codex, y en la conversación escribe «usa el conector». «Buscar» enseña conectores inventados.
 7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
 
@@ -49,6 +49,19 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 - ¿Se entiende cada texto sin que nadie te lo explique?
 - ¿Algo te estorba o te falta en la lista de hilos o en el panel derecho?
 - Prueba también **agregar otro repositorio** en Trabajo: el diálogo para elegir carpeta no se pudo probar en la nube.
+
+## Tu consumo de antes
+
+Con las IAs simuladas, estos datos son inventados. Para ver los tuyos, abre la rama **sin** `MALACATE_SIMULADO`:
+
+```bash
+XDG_DATA_HOME="$HOME/malacate-real" cargo run -p malacate
+```
+
+1. Agrega un proyecto en el que ya hayas usado Claude o Codex.
+2. Ve a Consumo y busca lo anterior a Malacate. Primero enseña qué hay; sumarlo es otro botón.
+
+No gasta mensajes mientras no le escribas a ninguna IA. Toma solo números, fechas y el modelo; tus conversaciones no se guardan ni se muestran. Si dice que algo «no se entendió», avísame: el formato de Codex solo se probó con registros inventados.
 
 ## Volver a como estabas
 

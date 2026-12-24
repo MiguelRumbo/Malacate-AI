@@ -609,3 +609,14 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [MiguelRumbo] Sí a: conectores sin claves, leer registros viejos, librería de terminal, librería de medidores, Agenda, guardar por qué ganó una IA, ensayar reglas y la definición de «mismo resultado».
 - [MiguelRumbo] El pull request, las IAs reales y el GitHub real van después de que valide en su PC.
 - [MiguelRumbo] Abrir Malacate a la red de la casa, para el teléfono, queda pendiente.
+
+## 2026-12-24: Lecciones y ensayo de reglas
+
+**Hecho:** al elegir en una comparación se puede guardar por qué, con lo que se vio. Y una regla, propia o propuesta por una IA, se puede ensayar: la misma IA hace la tarea con ella y sin ella, y se elige a ciegas. [ADR 0028](adr/0028-lecciones-y-ensayo-de-reglas.md).
+
+**Decisiones:**
+- [MiguelRumbo] Las dos ideas, sabiendo que un ensayo cuesta dos trabajos. «El mismo resultado» en un pipeline son los mismos pasos, paradas y comprobaciones.
+- [Claude→MiguelRumbo] Las lecciones viven en la memoria con las demás decisiones, no en una lista aparte.
+
+**Comprobado:** solo una de las dos recibe la regla y no se dice cuál antes de elegir; nada se guarda solo; pantalla y ventana de Linux simuladas.
+**Sin comprobar:** IAs reales, y si una regla corta cambia de verdad lo que hacen.

@@ -1,5 +1,5 @@
 use contexto::ModuloContexto;
-use contratos::contexto::{Contexto, ErrorContexto, Intervencion, Material, Paquete};
+use contratos::contexto::{Contexto, ErrorContexto, Intervencion, Material, Paquete, Prueba};
 use contratos::git::EstadoGit;
 use contratos::motores::Ia;
 use nucleo::Base;
@@ -234,7 +234,7 @@ fn rf_52_lo_que_propone_una_ia_no_se_guarda_sin_un_si() {
     proponer("Usar pnpm").unwrap();
     m.proponer_recuerdo(2, 9, Ia::Claude, "Usar pnpm").unwrap();
     assert!(m.decisiones(1).unwrap().is_empty());
-    let huella = m.conoce(1, Ia::Claude).unwrap();
+    let huella = m.conoce(1, Ia::Claude, None).unwrap();
     let material = Material { proyecto: 1, ..Material::default() };
     assert!(!m.armar(&material).unwrap().texto.contains("centavos"));
 
@@ -244,7 +244,7 @@ fn rf_52_lo_que_propone_una_ia_no_se_guarda_sin_un_si() {
     let decision = m.responder_recuerdo(esperan[0].id, Some("Montos en centavos, siempre")).unwrap().unwrap();
     assert_eq!((decision.propuso, decision.hilo), (Some(Ia::Codex), Some(7)));
     assert_eq!(m.decisiones(1).unwrap(), vec![decision]);
-    assert_ne!(m.conoce(1, Ia::Claude).unwrap(), huella);
+    assert_ne!(m.conoce(1, Ia::Claude, None).unwrap(), huella);
     assert!(m.armar(&material).unwrap().texto.contains("Montos en centavos, siempre"));
 
     // Un no se recuerda: no se vuelve a preguntar.
@@ -263,12 +263,48 @@ fn rf_52_lo_que_propone_una_ia_no_se_guarda_sin_un_si() {
 }
 
 #[test]
+fn rf_73_una_leccion_sin_prueba_no_se_guarda() {
+    let (_carpeta, m) = modulo();
+    let prueba = |visto: &str| Prueba { visto: visto.into(), comparacion: 4 };
+    assert_eq!(m.guardar_leccion(1, "Colores: usar botones", &prueba(" "), None), Err(ErrorContexto::SinPrueba));
+    assert_eq!(m.guardar_leccion(1, " ", &prueba("Quedó más claro"), None), Err(ErrorContexto::TextoVacio));
+    let leccion = m.guardar_leccion(1, "Colores: usar botones", &prueba("Quedó más claro"), None).unwrap();
+    assert_eq!(leccion.prueba, Some(prueba("Quedó más claro")));
+    assert_eq!(m.decisiones(1).unwrap(), vec![leccion.clone()]);
+    // La IA recibe la lección, no lo que la respalda. Corregirla no pierde la prueba.
+    let texto = m.armar(&Material { proyecto: 1, ..Material::default() }).unwrap().texto;
+    assert!(texto.contains("usar botones") && !texto.contains("más claro"));
+    assert_eq!(m.cambiar_decision(leccion.id, "Colores: botones").unwrap().prueba, leccion.prueba);
+
+    // De una propuesta conserva quién la hizo, y una sola vez.
+    m.proponer_recuerdo(1, 7, Ia::Codex, "Usar pnpm").unwrap();
+    let propuesta = m.recuerdos(1).unwrap()[0].id;
+    let guardar = |proyecto| m.guardar_leccion(proyecto, "Usar pnpm", &prueba("Fue más rápido"), Some(propuesta));
+    assert_eq!(guardar(2), Err(ErrorContexto::NoExiste));
+    assert_eq!(guardar(1).unwrap().propuso, Some(Ia::Codex));
+    assert!(guardar(1) == Err(ErrorContexto::NoExiste) && m.recuerdos(1).unwrap().is_empty());
+}
+
+#[test]
+fn rf_74_una_regla_en_ensayo_viaja_como_las_demas() {
+    let (_carpeta, m) = modulo();
+    m.guardar_decision(1, "Montos en centavos").unwrap();
+    let con = Material { proyecto: 1, ensaya: Some("Usar pnpm".into()), ..Material::default() };
+    let paquete = m.armar(&con).unwrap();
+    assert!(paquete.decisiones == 2 && paquete.texto.contains("[\"Montos en centavos\",\"Usar pnpm\"]"));
+    assert!(!paquete.texto.contains("ensay"));
+    let sin = m.conoce(1, Ia::Claude, None).unwrap();
+    assert!(m.conoce(1, Ia::Claude, con.ensaya.as_deref()).unwrap() != sin && m.decisiones(1).unwrap().len() == 1);
+}
+
+#[test]
 fn rnf_12_las_decisiones_de_antes_siguen_sin_fecha() {
     let (carpeta, m) = modulo();
     let id = m.guardar_decision(1, "De la etapa 2").unwrap().id;
     drop(m);
     let atras = "ALTER TABLE decisiones DROP COLUMN propuso; ALTER TABLE decisiones DROP COLUMN hilo;
-                 ALTER TABLE decisiones DROP COLUMN guardada; DROP TABLE recuerdos;
+                 ALTER TABLE decisiones DROP COLUMN guardada; ALTER TABLE decisiones DROP COLUMN prueba;
+                 DROP TABLE recuerdos;
                  UPDATE migraciones SET version = 2 WHERE modulo = 'contexto';";
     Base::abrir(&carpeta.path().join("datos.db")).unwrap().con(|c| c.execute_batch(atras)).unwrap();
     let m = abrir(&carpeta);

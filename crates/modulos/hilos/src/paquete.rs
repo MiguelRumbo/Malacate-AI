@@ -24,7 +24,8 @@ impl Interno {
         sesion: Option<&(String, Sabe)>,
     ) -> Result<(Option<Paquete>, Sabe), Motivo> {
         let no_se_pudo = |e| Motivo::Error(format!("No pude preparar lo que recibe la IA: {e:?}"));
-        let conocera = self.servicios.contexto.conoce(hilo.proyecto, ia).map_err(no_se_pudo)?;
+        let ensaya = self.repo.ensaya(hilo.id).map_err(fallo)?;
+        let conocera = self.servicios.contexto.conoce(hilo.proyecto, ia, ensaya.as_deref()).map_err(no_se_pudo)?;
         let no_vistos = self.repo.no_vistos(hilo.id, ia, sesion.is_some()).map_err(fallo)?;
         let (conoce, recibidas) = sesion.map_or(("[]", 0), |(_, sabe)| (&sabe.proyecto, sabe.entregas));
         let entregas = self.repo.entregas(hilo.id, recibidas).map_err(fallo)?;
@@ -36,8 +37,13 @@ impl Interno {
             return Ok((None, sabra));
         }
 
-        let mut material =
-            Material { proyecto: hilo.proyecto, ia: Some(ia), sabia: Some(conoce.into()), ..Material::default() };
+        let mut material = Material {
+            proyecto: hilo.proyecto,
+            ia: Some(ia),
+            sabia: Some(conoce.into()),
+            ensaya,
+            ..Material::default()
+        };
         // Cada turno y cada entrega, con el número de su primer evento: van en el orden en que pasaron.
         let mut historia: Vec<(i64, Vec<Intervencion>)> = Vec::new();
         if !no_vistos.is_empty() || rescata {

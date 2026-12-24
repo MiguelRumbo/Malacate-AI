@@ -9,6 +9,7 @@ import { Codigo } from "../../ui/Codigo";
 import { Cuenta } from "../../ui/Cuenta";
 import { MarcaEstado } from "../../ui/MarcaEstado";
 import { Respuesta } from "../../ui/Respuesta";
+import { Leccion } from "./Leccion";
 import "./comparar.css";
 
 const t = textos.comparar;
@@ -20,13 +21,15 @@ type Props = {
   proyecto: string;
   /** Lo que piden mientras trabajan. */
   permisos: ReactNode;
+  /** Se abre desde la lección que ya dejó. */
+  repaso: boolean;
   alElegido: (comparacion: Comparacion) => void;
   alVolver: () => void;
   alVerHilo: (hilo: number) => void;
 };
 
 /** Se usa con `key` de la comparación. Sin elegir, aquí no llega qué IA hizo cuál: no hay nada que esconder. */
-export function Comparar({ puente, comparacion: c, proyecto, permisos, alElegido, alVolver, alVerHilo }: Props) {
+export function Comparar({ puente, comparacion: c, proyecto, permisos, repaso, alElegido, alVolver, alVerHilo }: Props) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const eleccion = c.eleccion;
@@ -55,7 +58,7 @@ export function Comparar({ puente, comparacion: c, proyecto, permisos, alElegido
         </Boton>
         <div>
           <strong>{visible(c.titulo)}</strong>
-          <small>{t.donde(proyecto)}</small>
+          <small>{c.ensaya ? textos.ensayo.donde(proyecto) : t.donde(proyecto)}</small>
         </div>
         <small>{t.gasto}</small>
       </header>
@@ -64,17 +67,23 @@ export function Comparar({ puente, comparacion: c, proyecto, permisos, alElegido
           <>
             <h1>{t.titulo}</h1>
             <p>
-              {t.detalle} {t.tapado}
+              {c.ensaya ? textos.ensayo.elige : t.detalle} {t.tapado}
             </p>
           </>
         )}
         {eleccion && (
           <div role="status">
-            <h1>{elegida?.quien && eleccion.tipo === "Una" ? t.elegiste(eleccion.dato, textos.ias[elegida.quien.ia]) : t.quedan[eleccion.tipo === "LasDos" ? "LasDos" : "Ninguna"]}</h1>
+            <h1>{elegida?.quien && eleccion.tipo === "Una" ? (c.ensaya ? textos.ensayo.elegiste(eleccion.dato, elegida.con_regla === true) : t.elegiste(eleccion.dato, textos.ias[elegida.quien.ia])) : t.quedan[eleccion.tipo === "LasDos" ? "LasDos" : "Ninguna"]}</h1>
             {eleccion.tipo !== "LasDos" && <p>{t.quedanDetalle}</p>}
           </div>
         )}
+        {eleccion && !repaso && <Leccion puente={puente} comparacion={c} />}
         <blockquote>{visible(c.objetivo)}</blockquote>
+        {c.ensaya && (
+          <p>
+            {textos.ensayo.regla} <q>{visible(c.ensaya.regla)}</q>
+          </p>
+        )}
         {c.sin_guardar > 0 && !eleccion && <p>{textos.abrirHilo.sinGuardar(c.sin_guardar)}</p>}
         {c.en_marcha && (
           <section className="comparar-marcha" aria-live="polite">
@@ -170,6 +179,7 @@ function Parte({ puente, comparacion, parte, quedo, ocupado, alElegir, alVerHilo
                 <span className="punto" aria-hidden="true" /> {t.hizo(textos.ias[quien.ia])} ·{" "}
               </>
             )}
+            {parte.con_regla !== null && `${parte.con_regla ? textos.ensayo.con : textos.ensayo.sin} · `}
             {cambios && t.archivos(cambios.total)}
           </small>
         </div>

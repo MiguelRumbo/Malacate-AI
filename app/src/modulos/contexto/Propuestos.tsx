@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Decision, Recuerdo } from "../../contratos";
+import type { Decision, Ensayo, Recuerdo } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -12,12 +12,14 @@ type Props = {
   puente: Puente;
   recuerdos: Recuerdo[];
   nombreDe: (hilo: number) => string | null;
+  /** `null`: comparar está apagado. */
+  alEnsayar: ((ensayo: Ensayo) => void) | null;
   /** Con la decisión si se aceptó. */
   alResponder: (guardada: Decision | null) => Promise<void>;
 };
 
 /** Lo que propone una IA: ninguna lo recibe hasta que la persona lo acepta. */
-export function Propuestos({ puente, recuerdos, nombreDe, alResponder }: Props) {
+export function Propuestos({ puente, recuerdos, nombreDe, alEnsayar, alResponder }: Props) {
   const [corrige, setCorrige] = useState<{ id: number; texto: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -68,6 +70,11 @@ export function Propuestos({ puente, recuerdos, nombreDe, alResponder }: Props) 
                   <Boton aria-label={`${t.corregir}: ${texto}`} onClick={() => setCorrige({ id: r.id, texto: r.texto })}>
                     {t.corregir}
                   </Boton>
+                  {alEnsayar && (
+                    <Boton aria-label={`${textos.ensayo.ensayar}: ${texto}`} title={textos.ensayo.detalle} onClick={() => alEnsayar({ regla: r.texto, propuesta: r.id })}>
+                      {textos.ensayo.ensayar}
+                    </Boton>
+                  )}
                   <Boton disabled={ocupado} aria-label={`${t.descartar}: ${texto}`} onClick={() => void responder(r.id, null)}>
                     {t.descartar}
                   </Boton>

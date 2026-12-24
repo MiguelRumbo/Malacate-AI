@@ -78,7 +78,7 @@ fn rf_54_la_apagada_no_lo_recibe_ni_ve_su_nombre() {
         assert!(!codex.texto.contains(prohibido), "{prohibido}: {}", codex.texto);
     }
     assert_eq!((codex.adjuntos, codex.objetivo.unwrap().as_str()), (0, "Revisa [un archivo que no recibes]"));
-    assert!(!mesa.m.conoce(1, Ia::Codex).unwrap().contains("nómina"));
+    assert!(!mesa.m.conoce(1, Ia::Codex, None).unwrap().contains("nómina"));
 }
 
 #[test]
@@ -157,7 +157,7 @@ fn rf_55_lo_fijado_llega_completo_en_cada_hilo_nuevo() {
     assert!(fijado.contains("Azul 200"));
     assert_eq!(fijado.matches("</archivos>").count(), 1, "el contenido no puede cerrar la marca");
     // A la que ya lo tiene no se le repite.
-    let sabia = mesa.m.conoce(1, Ia::Claude).unwrap();
+    let sabia = mesa.m.conoce(1, Ia::Claude, None).unwrap();
     let otra_vez = mesa.paquete(Ia::Claude, Some(sabia.clone())).texto;
     assert!(!otra_vez.contains("Azul 200") && otra_vez.contains("ya lo recibiste"));
 
@@ -183,7 +183,7 @@ fn rf_55_lo_fijado_tiene_un_tope() {
 #[test]
 fn sin_adjuntos_se_recuerda_igual_que_antes() {
     let mesa = Mesa::nueva();
-    assert_eq!(mesa.m.conoce(1, Ia::Claude).unwrap(), "[]");
+    assert_eq!(mesa.m.conoce(1, Ia::Claude, None).unwrap(), "[]");
     mesa.m.guardar_decision(1, "Montos en centavos").unwrap();
-    assert_eq!(mesa.m.conoce(1, Ia::Claude).unwrap(), "[\"Montos en centavos\"]");
+    assert_eq!(mesa.m.conoce(1, Ia::Claude, None).unwrap(), "[\"Montos en centavos\"]");
 }

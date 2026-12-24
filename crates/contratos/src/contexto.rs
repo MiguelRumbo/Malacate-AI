@@ -1,4 +1,4 @@
-//! Contrato de `contexto`, versión 0.3.0.
+//! Contrato de `contexto`, versión 0.4.0.
 
 use crate::git::EstadoGit;
 use crate::motores::Ia;
@@ -18,6 +18,16 @@ pub struct Decision {
     pub hilo: Option<i64>,
     /// Cuándo se guardó o cambió, en milisegundos Unix. `None`: antes de que se anotara.
     pub guardada: Option<i64>,
+    /// Lo que la respalda, si salió de una comparación.
+    pub prueba: Option<Prueba>,
+}
+
+/// Lo que se vio al comparar dos trabajos. Es para la persona: las IAs reciben solo la decisión.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Prueba {
+    pub visto: String,
+    pub comparacion: i64,
 }
 
 /// Una decisión que propone una IA. No la recibe nadie hasta que la persona la acepta.
@@ -103,6 +113,8 @@ pub struct Material {
     /// Lo que la IA que entra no vio, por turnos, del más viejo al más nuevo.
     pub historia: Vec<Vec<Intervencion>>,
     pub git: Option<EstadoGit>,
+    /// Una regla que se está ensayando: viaja como una decisión más, sin decir que es un ensayo.
+    pub ensaya: Option<String>,
 }
 
 /// Lo que recibe la IA que entra, antes del mensaje.
@@ -128,6 +140,8 @@ pub struct Paquete {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ErrorContexto {
     TextoVacio,
+    /// Una lección tiene que decir qué se vio.
+    SinPrueba,
     /// La decisión pasa del tamaño máximo.
     MuyLargo,
     /// Lo fijado pasaría del máximo.
@@ -148,6 +162,14 @@ pub trait Contexto: Send + Sync {
     fn paquete(&self, id: i64) -> Result<Paquete, ErrorContexto>;
     fn decisiones(&self, proyecto: i64) -> Result<Vec<Decision>, ErrorContexto>;
     fn guardar_decision(&self, proyecto: i64, texto: &str) -> Result<Decision, ErrorContexto>;
+    /// La que dejó una comparación. Con una propuesta, la responde: las dos cosas o ninguna.
+    fn guardar_leccion(
+        &self,
+        proyecto: i64,
+        texto: &str,
+        prueba: &Prueba,
+        propuesta: Option<i64>,
+    ) -> Result<Decision, ErrorContexto>;
     fn cambiar_decision(&self, id: i64, texto: &str) -> Result<Decision, ErrorContexto>;
     fn quitar_decision(&self, id: i64) -> Result<(), ErrorContexto>;
     /// La deja esperando el sí de la persona. Una con algo que parezca un secreto se rechaza entera.
@@ -169,5 +191,5 @@ pub trait Contexto: Send + Sync {
     /// Las carpetas de lo adjunto que esa IA puede leer.
     fn lecturas(&self, proyecto: i64, ia: Ia) -> Result<Vec<PathBuf>, ErrorContexto>;
     /// Lo que esa IA sabrá del proyecto al recibir un paquete ahora: decisiones y adjuntos. Solo sirve para comparar.
-    fn conoce(&self, proyecto: i64, ia: Ia) -> Result<String, ErrorContexto>;
+    fn conoce(&self, proyecto: i64, ia: Ia, ensaya: Option<&str>) -> Result<String, ErrorContexto>;
 }

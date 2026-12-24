@@ -10,7 +10,7 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [] },
 });
 
-export const decision: Decision = { id: 1, proyecto: 1, texto: "", propuso: null, hilo: null, guardada: null };
+export const decision: Decision = { id: 1, proyecto: 1, texto: "", propuso: null, hilo: null, guardada: null, prueba: null };
 
 export const candidata = (letra: "A" | "B", mas: Partial<Candidata> = {}): Candidata => ({
   letra,
@@ -19,6 +19,7 @@ export const candidata = (letra: "A" | "B", mas: Partial<Candidata> = {}): Candi
   cambios: { archivos: [{ ruta: `color${letra}.ts`, antes: null, clase: "Nuevo", mas: 3, menos: 0 }], total: 1 },
   quien: null,
   hilo: null,
+  con_regla: null,
   ...mas,
 });
 
@@ -33,6 +34,7 @@ export const comparacion = (mas: Partial<Comparacion> = {}): Comparacion => ({
   piden: [],
   partes: [candidata("A"), candidata("B")],
   eleccion: null,
+  ensaya: null,
   ...mas,
 });
 
@@ -161,15 +163,16 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     registrarProyecto: vi.fn<Puente["registrarProyecto"]>(async (nombre) => proyecto(9, nombre)),
     agregarRepositorio: vi.fn<Puente["agregarRepositorio"]>(async (id) => ({ ...proyectos.find((p) => p.id === id)!, otros: ["/casa/tienda"] })),
     quitarRepositorio: vi.fn<Puente["quitarRepositorio"]>(async (id) => ({ ...proyectos.find((p) => p.id === id)!, otros: [] })),
-    comparar: vi.fn<Puente["comparar"]>(async (id, { titulo, objetivo }) => ({ ...comparacion({ proyecto: id, titulo, objetivo }), en_marcha: true, partes: [] })),
+    comparar: vi.fn<Puente["comparar"]>(async (id, { titulo, objetivo, ensaya }) => ({ ...comparacion({ proyecto: id, titulo, objetivo, ensaya }), en_marcha: true, partes: [] })),
     comparaciones: vi.fn<Puente["comparaciones"]>(async () => datos.comparaciones ?? []),
+    unaComparacion: vi.fn<Puente["unaComparacion"]>(async (id) => comparacion({ id, eleccion: { tipo: "Una", dato: "A" } })),
     detalleComparado: vi.fn<Puente["detalleComparado"]>(async () => ({ tipo: "Texto", dato: [[{ clase: "Mas", antes: null, ahora: 1, texto: "color();" }]] })),
     detenerComparacion: vi.fn<Puente["detenerComparacion"]>(async () => {}),
     seguirComparacion: vi.fn<Puente["seguirComparacion"]>(async () => {}),
     elegirComparada: vi.fn<Puente["elegirComparada"]>(async (id, eleccion) => {
       const c = datos.comparaciones!.find((x) => x.id === id)!;
       const quien = (ia: "Claude" | "Codex") => ({ ia, modelo: null, esfuerzo: null });
-      return { ...c, eleccion, partes: c.partes.map((p) => ({ ...p, quien: quien(p.letra === "A" ? "Codex" : "Claude"), hilo: p.letra === "A" ? 30 : 31 })) };
+      return { ...c, eleccion, partes: c.partes.map((p) => ({ ...p, quien: quien(p.letra === "A" ? "Codex" : "Claude"), hilo: p.letra === "A" ? 30 : 31, con_regla: c.ensaya && p.letra === "A" })) };
     }),
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
     hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null })),
@@ -259,6 +262,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     encenderAgente: vi.fn<Puente["encenderAgente"]>(async (id, encendido) => agente({ id, encendido })),
     quitarAgente: vi.fn<Puente["quitarAgente"]>(async () => {}),
     recuerdos: vi.fn<Puente["recuerdos"]>(async () => datos.recuerdos ?? []),
+    guardarLeccion: vi.fn<Puente["guardarLeccion"]>(async (proyecto, texto, prueba) => ({ id: 90, proyecto, texto, propuso: null, hilo: null, guardada: 0, prueba })),
     responderRecuerdo: vi.fn<Puente["responderRecuerdo"]>(async (id, texto) => (texto === null ? null : { ...decision, id: 60 + id, texto, propuso: "Codex", hilo: 1 })),
     quitarDecision: vi.fn<Puente["quitarDecision"]>(async () => {}),
     adjuntos: vi.fn<Puente["adjuntos"]>(async () => datos.adjuntos ?? []),

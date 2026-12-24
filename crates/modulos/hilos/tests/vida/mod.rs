@@ -14,7 +14,7 @@ fn sesion(id: &str) -> Paso {
 }
 
 fn nuevo(titulo: &str, objetivo: &str) -> Nuevo {
-    Nuevo { agente: None, ciego: false, repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
+    Nuevo { agente: None, ciego: false, ensaya: None, repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
 }
 
 fn hilo(mundo: &Mundo, id: i64) -> Hilo {
@@ -68,6 +68,7 @@ fn rf_31_lo_que_no_se_puede_abrir_no_deja_copia() {
     let con_codex = Nuevo {
         agente: None,
         ciego: false,
+        ensaya: None,
         repositorio: None,
         envio: Envio { ia: Some(Ia::Codex), ..envio("algo") },
         titulo: "a".into(),
@@ -328,6 +329,7 @@ fn rf_32_esperar_cuota_suelta_el_lugar() {
     let con_codex = Nuevo {
         agente: None,
         ciego: false,
+        ensaya: None,
         repositorio: None,
         titulo: "dos".into(),
         envio: Envio { ia: Some(Ia::Codex), ..envio("dos") },
@@ -429,6 +431,7 @@ fn rf_61_un_hilo_ciego_no_sale_por_ningun_lado_hasta_descubrirlo() {
     mundo.claude.guion(vec![Paso::Pide("nuevo.txt"), Paso::Respuestas, limite]);
     let pedido = Nuevo {
         ciego: true,
+        ensaya: None,
         envio: Envio { ia: Some(Ia::Claude), ..envio("haz el pago") },
         ..nuevo("Pago", "haz el pago")
     };

@@ -1,4 +1,5 @@
-//! Contrato de `comparaciones`, versión 0.1.0. Dos IAs hacen lo mismo y la persona elige sin saber quién hizo cuál.
+//! Contrato de `comparaciones`, versión 0.2.0. El mismo trabajo dos veces, con dos IAs o con y sin una regla, y la persona elige sin saber cuál es
+//! cuál.
 
 use crate::git::{Cambios, Detalle};
 use crate::hilos::ErrorHilos;
@@ -18,6 +19,18 @@ pub struct AComparar {
     pub ias: [Preferencia; 2],
     pub modo: Modo,
     pub tarea: Tarea,
+    /// Con una regla, las dos partes las hace la primera IA y solo una la recibe.
+    #[serde(default)]
+    pub ensaya: Option<Ensayo>,
+}
+
+/// Una regla que se prueba antes de dejarla fija.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Ensayo {
+    pub regla: String,
+    /// El recuerdo del que salió, si la propuso una IA.
+    pub propuesta: Option<i64>,
 }
 
 /// Sin resolver, nada de aquí dice qué IA hizo cuál.
@@ -40,6 +53,7 @@ pub struct Comparacion {
     pub partes: Vec<Candidata>,
     /// `None`: falta elegir.
     pub eleccion: Option<Quedo>,
+    pub ensaya: Option<Ensayo>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,6 +77,8 @@ pub struct Candidata {
     pub quien: Option<Preferencia>,
     /// Su hilo. Solo al elegir.
     pub hilo: Option<i64>,
+    /// Si recibió la regla que se ensaya. Solo al elegir.
+    pub con_regla: Option<bool>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -97,6 +113,8 @@ pub enum ErrorComparaciones {
     NoExiste,
     /// Son la misma IA con el mismo modelo.
     Iguales,
+    /// La regla está vacía, es muy larga o parece llevar una contraseña.
+    ReglaInvalida,
     /// Todavía trabaja alguna.
     EnMarcha,
     YaElegida,

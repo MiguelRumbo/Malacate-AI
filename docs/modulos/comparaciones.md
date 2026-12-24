@@ -1,18 +1,18 @@
 # Módulo `comparaciones`
 
 - Estado: construido con IAs simuladas (corte 5B)
-- Contrato: `crates/contratos/src/comparaciones.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/comparaciones.rs` · versión 0.2.0
 - Código: `crates/modulos/comparaciones/` · pantalla: `app/src/modulos/comparaciones/`
 
 ## Propósito
 
-Pedir lo mismo a dos IAs y elegir sin saber cuál es cuál.
+Pedir lo mismo a dos IAs, o a una con y sin una regla, y elegir sin saber cuál es cuál.
 
 ## Contrato
 
 | Método | Qué hace | Errores |
 |---|---|---|
-| `comparar` | Sortea las letras y abre dos hilos ciegos con el mismo objetivo | `Apagado`, `Iguales`, `Hilo` |
+| `comparar` | Sortea las letras y abre dos hilos ciegos con el mismo objetivo | `Apagado`, `Iguales`, `ReglaInvalida`, `Hilo` |
 | `abiertas` | Las que faltan por elegir de un proyecto | |
 | `una` | Una, también ya elegida: entonces dice quién era quién | `NoExiste` |
 | `detalle` | Las líneas de un archivo, por su lugar en la lista | `EnMarcha`, `NoExiste` |
@@ -35,4 +35,4 @@ La comparación se guarda antes de abrir los hilos. Al abrir la app, un hilo cie
 
 ## Decisiones de diseño
 
-En el [ADR 0024](../adr/0024-comparar-a-ciegas.md).
+En el [ADR 0024](../adr/0024-comparar-a-ciegas.md); el ensayo de reglas y las lecciones, en el [0028](../adr/0028-lecciones-y-ensayo-de-reglas.md).

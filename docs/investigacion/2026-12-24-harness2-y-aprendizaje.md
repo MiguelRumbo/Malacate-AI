@@ -1,6 +1,6 @@
 # Harness² de Google y el aprendizaje de Malacate
 
-- Fecha: 2026-12-24. Estado: **propuesta de Claude**, nada aprobado. Solo lectura: no se instaló ni se ejecutó nada, ni se gastó cuota.
+- Fecha: 2026-12-24. Estado: las ideas A y B, aprobadas por MiguelRumbo y construidas ([ADR 0028](../adr/0028-lecciones-y-ensayo-de-reglas.md)). Solo lectura: no se instaló ni se ejecutó nada, ni se gastó cuota.
 - Fuentes leídas: [google-research/harness2](https://github.com/google-research/harness2) (commit `6868817`), su [artículo](https://arxiv.org/abs/2610.14224) (resumen), [3ae3ae/harness2-cli](https://github.com/3ae3ae/harness2-cli) (`a9255e7`) y [kenhuangus/harness2-skill](https://github.com/kenhuangus/harness2-skill) (`64c373c`).
 
 ## Las dos respuestas

@@ -104,6 +104,8 @@ fn main() -> ExitCode {
             comandos::dejar_corrida,
             comandos::comparar,
             comandos::comparaciones,
+            comandos::una_comparacion,
+            comandos::guardar_leccion,
             comandos::detalle_comparado,
             comandos::detener_comparacion,
             comandos::seguir_comparacion,

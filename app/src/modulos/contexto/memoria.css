@@ -83,7 +83,7 @@
 
 .propuestos li > div {
   display: flex;
-  flex: 1 1 260px;
+  flex: 1 1 100%;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -108,4 +108,21 @@
 .memoria .buscar {
   width: 320px;
   max-width: 100%;
+}
+
+.memoria-prueba {
+  flex-basis: 100%;
+  color: var(--tinta3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.memoria-prueba button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tinta2);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
 }

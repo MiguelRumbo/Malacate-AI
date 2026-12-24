@@ -216,6 +216,7 @@ impl Interno {
                     envio,
                     agente: None,
                     ciego: false,
+                    ensaya: None,
                 };
                 self.hilos.abrir(fila.proyecto, nuevo).map(|abierto| {
                     fila.hilo = Some(abierto.hilo.id);

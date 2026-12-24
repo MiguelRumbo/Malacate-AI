@@ -393,7 +393,11 @@ hilo: number | null,
 /**
  * Cuándo se guardó o cambió, en milisegundos Unix. `None`: antes de que se anotara.
  */
-guardada: number | null, };
+guardada: number | null, 
+/**
+ * Lo que la respalda, si salió de una comparación.
+ */
+prueba: Prueba | null, };
 
 export type Recuerdo = { id: number, proyecto: number, 
 /**
@@ -404,6 +408,8 @@ texto: string, propuso: Ia, hilo: number,
  * Milisegundos Unix.
  */
 creado: number, };
+
+export type Prueba = { visto: string, comparacion: number, };
 
 export type Paquete = { id: number, 
 /**
@@ -457,7 +463,7 @@ secretos: Array<number>,
  */
 problema: string | null, };
 
-export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoCabe" } | { "tipo": "Secretos", "dato": Array<number> } | { "tipo": "NoSePuede", "dato": string } | { "tipo": "YaEsta" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "SinPrueba" } | { "tipo": "MuyLargo" } | { "tipo": "NoCabe" } | { "tipo": "Secretos", "dato": Array<number> } | { "tipo": "NoSePuede", "dato": string } | { "tipo": "YaEsta" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
 
 export type EstadoCopia = { "tipo": "Sana", "dato": { 
 /**
@@ -871,7 +877,11 @@ repositorio: string | null,
 /**
  * Dos distintas.
  */
-ias: [Preferencia, Preferencia], modo: Modo, tarea: Tarea, };
+ias: [Preferencia, Preferencia], modo: Modo, tarea: Tarea, 
+/**
+ * Con una regla, las dos partes las hace la primera IA y solo una la recibe.
+ */
+ensaya: Ensayo | null, };
 
 export type Letra = "A" | "B";
 
@@ -897,7 +907,17 @@ quien: Preferencia | null,
 /**
  * Su hilo. Solo al elegir.
  */
-hilo: number | null, };
+hilo: number | null, 
+/**
+ * Si recibió la regla que se ensaya. Solo al elegir.
+ */
+con_regla: boolean | null, };
+
+export type Ensayo = { regla: string, 
+/**
+ * El recuerdo del que salió, si la propuso una IA.
+ */
+propuesta: number | null, };
 
 export type Quedo = { "tipo": "Una", "dato": Letra } | { "tipo": "Ninguna" } | { "tipo": "LasDos" };
 
@@ -925,9 +945,9 @@ partes: Array<Candidata>,
 /**
  * `None`: falta elegir.
  */
-eleccion: Quedo | null, };
+eleccion: Quedo | null, ensaya: Ensayo | null, };
 
-export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } | { "tipo": "EnMarcha" } | { "tipo": "YaElegida" } | { "tipo": "Apagado" } | { "tipo": "Hilo", "dato": ErrorHilos } | { "tipo": "Base", "dato": string };
+export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } | { "tipo": "ReglaInvalida" } | { "tipo": "EnMarcha" } | { "tipo": "YaElegida" } | { "tipo": "Apagado" } | { "tipo": "Hilo", "dato": ErrorHilos } | { "tipo": "Base", "dato": string };
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 

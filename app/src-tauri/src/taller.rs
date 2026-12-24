@@ -449,6 +449,7 @@ mod pruebas {
             .map(|p| Nuevo {
                 agente: None,
                 ciego: false,
+                ensaya: None,
                 repositorio: None,
                 titulo: p.titulo,
                 envio: Envio { tarea: Some(p.tarea), ..envio(&p.objetivo) },
@@ -530,6 +531,7 @@ mod pruebas {
         let nuevo = |titulo: &str| Nuevo {
             agente: None,
             ciego: false,
+            ensaya: None,
             repositorio: None,
             titulo: titulo.into(),
             envio: envio("hola"),
@@ -587,6 +589,7 @@ mod pruebas {
         let nuevo = Nuevo {
             agente: None,
             ciego: false,
+            ensaya: None,
             repositorio: None,
             titulo: "Pago".into(),
             envio: envio("cambia el recibo"),
@@ -663,6 +666,7 @@ mod pruebas {
             let nuevo = Nuevo {
                 agente: None,
                 ciego: false,
+                ensaya: None,
                 repositorio: repositorio.cloned(),
                 titulo: "Pago".into(),
                 envio: envio("cambia algo"),
@@ -734,6 +738,7 @@ mod pruebas {
             ias: ias.map(|ia| Preferencia { ia, modelo: None, esfuerzo: None }),
             modo: Modo::Auto,
             tarea: Tarea::Implementar,
+            ensaya: None,
         }
     }
 
@@ -864,6 +869,56 @@ mod pruebas {
         assert_eq!(taller.hilos.ciegos(proyecto).unwrap().len(), 1);
         assert_eq!(taller.hilos.todos(proyecto).unwrap().iter().filter(|h| h.copia.is_some()).count(), 1);
         assert_eq!(taller.comparaciones.una(id).unwrap().partes[0].falla, Some(Falla::SinAbrir));
+        taller.hilos.cerrar();
+    }
+
+    #[test]
+    fn rf_74_una_regla_se_ensaya_sin_saber_cual_la_lleva() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let ensayo = |regla: &str| Some(Ensayo { regla: regla.into(), propuesta: None });
+        let ias = [Ia::Codex, Ia::Codex];
+        for mala in [" ", "La clave es password=Xk39dkLmmq2", &"a".repeat(2001)] {
+            let que = AComparar { ensaya: ensayo(mala), ..a_comparar("cambia", ias) };
+            assert_eq!(taller.comparaciones.comparar(proyecto, que), Err(ErrorComparaciones::ReglaInvalida));
+        }
+        let que = AComparar { ensaya: ensayo("Los botones son verdes"), ..a_comparar("cambia el botón", ias) };
+        let id = taller.comparaciones.comparar(proyecto, que).unwrap().id;
+        let lista = comparada(&taller, id);
+        assert!(lista.ensaya.is_some() && lista.partes.iter().all(|p| p.con_regla.is_none() && p.falla.is_none()));
+
+        let fin = taller.comparaciones.elegir(id, Quedo::LasDos).unwrap();
+        let recibio = |hilo: i64| {
+            let historia = taller.hilos.historia(hilo, None, 500).unwrap();
+            historia.into_iter().any(|e| match e.contenido {
+                Contenido::Inicio { paquete: Some(p), .. } => {
+                    taller.contexto.paquete(p).unwrap().texto.contains("botones son verdes")
+                }
+                _ => false,
+            })
+        };
+        let quien: Vec<_> = fin.partes.iter().map(|p| (p.con_regla.unwrap(), recibio(p.hilo.unwrap()))).collect();
+        assert!(quien.contains(&(true, true)) && quien.contains(&(false, false)), "{quien:?}");
+        assert!(fin.partes.iter().all(|p| p.quien.as_ref().unwrap().ia == Ia::Codex));
+        // Ni se quedó en la memoria ni cuenta como un gusto entre IAs.
+        assert!(taller.contexto.decisiones(proyecto).unwrap().is_empty());
+        assert!(taller.aprendizaje.aprendido(proyecto).unwrap().a_ciegas.is_empty());
+
+        // Al acabar el ensayo, el hilo que la llevaba deja de recibirla.
+        let con = fin.partes.iter().find(|p| p.con_regla == Some(true)).unwrap().hilo.unwrap();
+        taller.hilos.enviar(con, Envio { ia: Some(Ia::Codex), ..envio("sigue") }).unwrap();
+        let ultimo = esperar("el segundo turno", || {
+            let historia = taller.hilos.historia(con, None, 500).unwrap();
+            let inicios: Vec<_> = historia
+                .into_iter()
+                .filter_map(|e| match e.contenido {
+                    Contenido::Inicio { paquete, .. } => Some(paquete),
+                    _ => None,
+                })
+                .collect();
+            (inicios.len() == 2).then(|| inicios[1])
+        });
+        assert!(taller.contexto.paquete(ultimo.unwrap()).unwrap().texto.contains("Decisiones del proyecto: ninguna"));
         taller.hilos.cerrar();
     }
 

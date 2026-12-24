@@ -491,11 +491,28 @@ impl Contexto for ContextoDoble {
         let textos = self.decisiones.lock().unwrap().clone();
         Ok(textos
             .into_iter()
-            .map(|texto| contexto::Decision { id: 1, proyecto, texto, propuso: None, hilo: None, guardada: None })
+            .map(|texto| contexto::Decision {
+                id: 1,
+                proyecto,
+                texto,
+                propuso: None,
+                hilo: None,
+                guardada: None,
+                prueba: None,
+            })
             .collect())
     }
     fn guardar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
+    }
+    fn guardar_leccion(
+        &self,
+        _: i64,
+        _: &str,
+        _: &contexto::Prueba,
+        _: Option<i64>,
+    ) -> Result<contexto::Decision, ErrorContexto> {
+        unimplemented!()
     }
     fn cambiar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
@@ -538,7 +555,7 @@ impl Contexto for ContextoDoble {
     fn lecturas(&self, _: i64, ia: Ia) -> Result<Vec<PathBuf>, ErrorContexto> {
         Ok(self.lecturas.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, r)| r.clone()).collect())
     }
-    fn conoce(&self, _: i64, ia: Ia) -> Result<String, ErrorContexto> {
+    fn conoce(&self, _: i64, ia: Ia, _: Option<&str>) -> Result<String, ErrorContexto> {
         let (decisiones, lecturas) = (self.decisiones.lock().unwrap(), self.lecturas(0, ia)?);
         Ok(if decisiones.is_empty() && lecturas.is_empty() {
             "[]".into()

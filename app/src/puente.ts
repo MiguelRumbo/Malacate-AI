@@ -55,6 +55,7 @@ import type {
   Periodo,
   Por,
   Proyecto,
+  Prueba,
   Pull,
   PullDetalle,
   Regla,
@@ -142,6 +143,8 @@ export interface Puente {
   comparar(proyecto: number, que: AComparar): Promise<Comparacion>;
   /** Las que faltan por elegir. */
   comparaciones(proyecto: number): Promise<Comparacion[]>;
+  /** Una, también ya elegida. */
+  unaComparacion(id: number): Promise<Comparacion>;
   detalleComparado(id: number, letra: Letra, archivo: number): Promise<Detalle>;
   detenerComparacion(id: number): Promise<void>;
   seguirComparacion(id: number): Promise<void>;
@@ -188,6 +191,8 @@ export interface Puente {
   /** Lo que las IAs proponen y espera un sí. */
   recuerdos(proyecto: number): Promise<Recuerdo[]>;
   /** Con texto se guarda así; con `null` se descarta. */
+  /** La que dejó una comparación. Con una propuesta, la responde. */
+  guardarLeccion(proyecto: number, texto: string, prueba: Prueba, propuesta: number | null): Promise<Decision>;
   responderRecuerdo(id: number, guardar: string | null): Promise<Decision | null>;
   /** Un proyecto que nunca los tuvo empieza con los de fábrica. */
   pipelines(proyecto: number): Promise<Pipeline[]>;
@@ -279,6 +284,7 @@ export const puenteTauri: Puente = {
   quitarRepositorio: (proyecto, carpeta) => pedir("quitar_repositorio", { proyecto, carpeta }),
   comparar: (proyecto, que) => pedir("comparar", { proyecto, que }),
   comparaciones: (proyecto) => pedir("comparaciones", { proyecto }),
+  unaComparacion: (id) => pedir("una_comparacion", { id }),
   detalleComparado: (id, letra, archivo) => pedir("detalle_comparado", { id, letra, archivo }),
   detenerComparacion: (id) => pedir("detener_comparacion", { id }),
   seguirComparacion: (id) => pedir("seguir_comparacion", { id }),
@@ -344,6 +350,7 @@ export const puenteTauri: Puente = {
   cambiarDecision: (id, texto) => pedir("cambiar_decision", { id, texto }),
   quitarDecision: (id) => pedir("quitar_decision", { id }),
   recuerdos: (proyecto) => pedir("recuerdos", { proyecto }),
+  guardarLeccion: (proyecto, texto, prueba, propuesta) => pedir("guardar_leccion", { proyecto, texto, prueba, propuesta }),
   responderRecuerdo: (id, guardar) => pedir("responder_recuerdo", { id, guardar }),
   pipelines: (proyecto) => pedir("pipelines", { proyecto }),
   crearPipeline: (proyecto, receta) => pedir("crear_pipeline", { proyecto, receta }),
@@ -472,7 +479,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     copia(t.copias.aMedias, 4, { tipo: "Sana", dato: { cambios: 6, adelante: 2 } }),
     copia(t.copias.borrada, 9, { tipo: "Borrada" }),
   ];
-  let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto, propuso: null, hilo: null, guardada: Date.now() - (i + 1) * 86_400_000 }));
+  let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto, propuso: null, hilo: null, guardada: Date.now() - (i + 1) * 86_400_000, prueba: null }));
   let recuerdos: Recuerdo[] = [{ id: 1, proyecto: 1, texto: t.recuerdo, propuso: "Codex", hilo: 1, creado: Date.now() - 600_000 }];
   let ultima = decisiones.length;
   const decision = (id: number) => {
@@ -802,7 +809,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, adjuntos: 4, archivos: 6, turnos: 2, omitidos: 0 }),
     decisiones: async (proyecto) => structuredClone(decisiones.filter((d) => d.proyecto === proyecto)),
     async guardarDecision(proyecto, texto) {
-      const nueva: Decision = { id: ++ultima, proyecto, texto: conTexto(texto), propuso: null, hilo: null, guardada: Date.now() };
+      const nueva: Decision = { id: ++ultima, proyecto, texto: conTexto(texto), propuso: null, hilo: null, guardada: Date.now(), prueba: null };
       decisiones.push(nueva);
       return { ...nueva };
     },
@@ -816,12 +823,20 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decisiones = decisiones.filter((d) => d.id !== id);
     },
     recuerdos: async (proyecto) => structuredClone(recuerdos.filter((r) => r.proyecto === proyecto)),
+    async guardarLeccion(proyecto, texto, prueba, propuesta) {
+      if (!prueba.visto.trim()) throw { tipo: "SinPrueba" };
+      const suyo = recuerdos.find((r) => r.id === propuesta);
+      recuerdos = recuerdos.filter((r) => r !== suyo);
+      const nueva: Decision = { id: ++ultima, proyecto, texto: conTexto(texto), propuso: suyo?.propuso ?? null, hilo: suyo?.hilo ?? null, guardada: Date.now(), prueba };
+      decisiones.push(nueva);
+      return { ...nueva };
+    },
     async responderRecuerdo(id, guardar) {
       const suyo = recuerdos.find((r) => r.id === id);
       if (!suyo) throw { tipo: "NoExiste" };
       recuerdos = recuerdos.filter((r) => r.id !== id);
       if (guardar === null) return null;
-      const nueva: Decision = { id: ++ultima, proyecto: suyo.proyecto, texto: guardar, propuso: suyo.propuso, hilo: suyo.hilo, guardada: Date.now() };
+      const nueva: Decision = { id: ++ultima, proyecto: suyo.proyecto, texto: guardar, propuso: suyo.propuso, hilo: suyo.hilo, guardada: Date.now(), prueba: null };
       decisiones.push(nueva);
       return { ...nueva };
     },

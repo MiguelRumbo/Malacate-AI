@@ -1,7 +1,7 @@
 # Módulo `contexto`
 
 - Estado: construido hasta el corte 4A: paquete, decisiones, adjuntos y propuestas de las IAs
-- Contrato: `crates/contratos/src/contexto.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/contexto.rs` · versión 0.4.0
 - Código: `crates/modulos/contexto/` · pantalla: `app/src/modulos/contexto/`
 - Decisiones: [ADR 0013](../adr/0013-relevo-entre-ias.md) y [ADR 0014](../adr/0014-contexto-y-rescate.md)
 
@@ -17,6 +17,7 @@ Arma lo que una IA necesita saber para continuar un trabajo. Guarda las decision
 | `paquete` | id | el `Paquete` exacto que se armó | `NoExiste`, `Base` |
 | `decisiones` | proyecto | lista de `Decision`, en orden de creación | `Base` |
 | `guardar_decision` | proyecto, texto | `Decision` | `TextoVacio`, `MuyLargo`, `Base` |
+| `guardar_leccion` | proyecto, texto, prueba y, si se quiere, la propuesta de la que sale | `Decision` con su prueba ([ADR 0028](../adr/0028-lecciones-y-ensayo-de-reglas.md)) | `TextoVacio`, `SinPrueba`, `MuyLargo`, `NoExiste`, `Base` |
 | `cambiar_decision` | id, texto | `Decision` | `TextoVacio`, `MuyLargo`, `NoExiste`, `Base` |
 | `quitar_decision` | id | nada | `NoExiste`, `Base` |
 | `proponer_recuerdo` | proyecto, hilo, IA, texto | nada: espera un sí de la persona | `TextoVacio`, `MuyLargo`, `Secretos`, `YaEsta`, `NoCabe`, `Base` |
@@ -29,7 +30,7 @@ Arma lo que una IA necesita saber para continuar un trabajo. Guarda las decision
 | `cambiar_adjunto` | id, si va fijado, IAs apagadas | `Adjunto` | `NoCabe`, `NoSePuede`, `NoExiste`, `Base` |
 | `quitar_adjunto` | id | nada; el original no se toca | `NoExiste`, `NoSePuede`, `Base` |
 | `lecturas` | proyecto, IA | carpetas de fuera que esa IA puede leer | `Base` |
-| `conoce` | proyecto, IA | huella de decisiones y adjuntos: si cambia, hace falta otro paquete | `Base` |
+| `conoce` | proyecto, IA y la regla en ensayo, si hay | huella de decisiones y adjuntos: si cambia, hace falta otro paquete | `Base` |
 
 ## Dependencias
 

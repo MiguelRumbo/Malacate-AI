@@ -124,6 +124,9 @@ const SKILLS: &str = "ALTER TABLE sesiones ADD COLUMN skills TEXT NOT NULL DEFAU
 /// Forma parte de una comparación sin resolver.
 const CIEGOS: &str = "ALTER TABLE hilos ADD COLUMN ciego INTEGER NOT NULL DEFAULT 0;";
 
+/// La regla que solo recibe ese hilo, mientras se ensaya.
+const ENSAYOS: &str = "ALTER TABLE hilos ADD COLUMN ensaya TEXT;";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -164,7 +167,7 @@ impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
         base.migrar(
             "hilos",
-            &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS],
+            &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS, ENSAYOS],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
@@ -340,12 +343,23 @@ impl Repositorio {
         self.con(|c| c.execute("UPDATE hilos SET agente = ?2 WHERE id = ?1", [hilo, agente]).map(drop))
     }
 
-    pub fn cegar(&self, hilo: i64) -> Result<(), ErrorHilos> {
-        self.con(|c| c.execute("UPDATE hilos SET ciego = 1 WHERE id = ?1", [hilo]).map(drop))
+    pub fn cegar(&self, hilo: i64, ensaya: Option<&str>) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            c.execute("UPDATE hilos SET ciego = 1, ensaya = ?2 WHERE id = ?1", params![hilo, ensaya]).map(drop)
+        })
+    }
+
+    pub fn ensaya(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| c.query_row("SELECT ensaya FROM hilos WHERE id = ?1", [hilo], |f| f.get(0)))
     }
 
     pub fn descubrir(&self, hilo: i64, titulo: &str) -> Result<Hilo, ErrorHilos> {
-        self.con(|c| c.execute("UPDATE hilos SET ciego = 0, titulo = ?2 WHERE id = ?1", params![hilo, tapar(titulo)]))?;
+        self.con(|c| {
+            c.execute(
+                "UPDATE hilos SET ciego = 0, ensaya = NULL, titulo = ?2 WHERE id = ?1",
+                params![hilo, tapar(titulo)],
+            )
+        })?;
         self.hilo(hilo)
     }
 

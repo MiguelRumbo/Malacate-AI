@@ -1,6 +1,6 @@
 import { Pencil, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { Decision, Proyecto, Recuerdo } from "../../contratos";
+import type { Decision, Ensayo, Proyecto, Recuerdo } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
@@ -17,8 +17,20 @@ const sinAcentos = (texto: string) =>
     .replace(/\p{M}/gu, "")
     .toLowerCase();
 
+export type PropsMemoria = {
+  puente: Puente;
+  proyecto: Proyecto;
+  /** Lo que las IAs proponen recordar. */
+  recuerdos: Recuerdo[];
+  releer: () => Promise<void>;
+  nombreDe: (hilo: number) => string | null;
+  /** `null`: comparar está apagado. */
+  alEnsayar: ((ensayo: Ensayo) => void) | null;
+  alVerComparacion: (id: number) => void;
+};
+
 /** Se usa con `key` del proyecto. */
-export function Memoria({ puente, proyecto, recuerdos, releer, nombreDe }: { puente: Puente; proyecto: Proyecto; recuerdos: Recuerdo[]; releer: () => Promise<void>; nombreDe: (hilo: number) => string | null }) {
+export function Memoria({ puente, proyecto, recuerdos, releer, nombreDe, alEnsayar, alVerComparacion }: PropsMemoria) {
   const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<Decision[] | null>(null);
   const [nueva, setNueva] = useState("");
@@ -92,6 +104,7 @@ export function Memoria({ puente, proyecto, recuerdos, releer, nombreDe }: { pue
         puente={puente}
         recuerdos={recuerdos}
         nombreDe={nombreDe}
+        alEnsayar={alEnsayar}
         alResponder={async (guardada) => {
           if (guardada) setLista((l) => [...(l ?? []), guardada]);
           await releer();
@@ -102,6 +115,11 @@ export function Memoria({ puente, proyecto, recuerdos, releer, nombreDe }: { pue
         <Boton type="submit" variante="principal">
           {t.agregar}
         </Boton>
+        {alEnsayar && (
+          <Boton disabled={!nueva.trim()} title={textos.ensayo.detalle} onClick={() => alEnsayar({ regla: nueva.trim(), propuesta: null })}>
+            {textos.ensayo.ensayar}
+          </Boton>
+        )}
       </form>
       {error && (
         <div className="memoria-error" role="alert">
@@ -143,6 +161,14 @@ export function Memoria({ puente, proyecto, recuerdos, releer, nombreDe }: { pue
                 <Boton aria-label={`${t.quitar}: ${d.texto}`} title={t.quitar} data-origen={`quitar-${d.id}`} onClick={() => abrir("quitar", d)}>
                   <Trash2 size={15} aria-hidden="true" />
                 </Boton>
+                {d.prueba && (
+                  <p className="memoria-prueba">
+                    {textos.leccion.seVio} {d.prueba.visto}{" "}
+                    <button type="button" onClick={() => alVerComparacion(d.prueba!.comparacion)}>
+                      {textos.leccion.verla}
+                    </button>
+                  </p>
+                )}
                 {abierta?.id === d.id && (
                   <div className="memoria-seguro">
                     {t.seguro}

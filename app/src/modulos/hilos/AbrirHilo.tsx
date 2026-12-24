@@ -73,7 +73,7 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
           { ia: una, modelo, esfuerzo },
           { ia: rival, modelo: null, esfuerzo: null },
         ];
-        return alComparar(await puente.comparar(proyecto.id, { titulo: titulo.trim(), objetivo, repositorio, ias, modo, tarea }));
+        return alComparar(await puente.comparar(proyecto.id, { titulo: titulo.trim(), objetivo, repositorio, ias, modo, tarea, ensaya: null }));
       }
       alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: null, envio: { ...eleccion, texto: objetivo } }));
     } catch (fallo) {
