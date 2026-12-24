@@ -1,6 +1,7 @@
 //! Lo que cada módulo ofrece a los demás: tipos y servicios, sin lógica.
 
 pub mod ajustes;
+pub mod aprendizaje;
 pub mod avisos;
 pub mod consumo;
 pub mod contexto;

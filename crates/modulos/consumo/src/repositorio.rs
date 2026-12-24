@@ -1,13 +1,13 @@
 //! Todo el SQL del módulo.
 
-use contratos::consumo::Medicion;
+use contratos::consumo::{Filtro, Medicion};
 use contratos::motores::Consumo;
 use nucleo::rusqlite::types::Type;
 use nucleo::rusqlite::{self, Row, TransactionBehavior};
 use nucleo::{Base, ErrorBase};
 use serde_json::Value;
 
-const PASOS: &[&str] = &["CREATE TABLE consumo_turnos (
+const TABLAS: &str = "CREATE TABLE consumo_turnos (
     turno INTEGER PRIMARY KEY,
     hilo INTEGER NOT NULL,
     proyecto INTEGER NOT NULL,
@@ -32,19 +32,51 @@ CREATE TABLE consumo_tokens (
     salida INTEGER,
     razonamiento INTEGER,
     PRIMARY KEY (turno, orden)
-)"];
+)";
+
+/// `consumo_borrados` solo guarda números de turno: así uno borrado no vuelve.
+const INFORMES: &str = "ALTER TABLE consumo_turnos ADD COLUMN tarea TEXT;
+CREATE TABLE consumo_pausas (proyecto INTEGER PRIMARY KEY);
+CREATE TABLE consumo_borrados (turno INTEGER PRIMARY KEY)";
+
+/// Un turno con sus fechas en la hora de este equipo: `2026-12-24 13:05:00`.
+pub struct Turno {
+    pub medicion: Medicion,
+    pub inicio: String,
+    pub fin: String,
+}
+
+impl Turno {
+    pub fn dia(&self) -> &str {
+        self.inicio.get(..10).unwrap_or_default()
+    }
+
+    pub fn hora(&self) -> &str {
+        self.inicio.get(11..13).unwrap_or_default()
+    }
+}
 
 pub fn migrar(base: &Base) -> Result<(), ErrorBase> {
-    base.migrar("consumo", PASOS)
+    base.migrar("consumo", &[TABLAS, INFORMES])
 }
 
 pub fn guardar(base: &Base, m: &Medicion) -> Result<(), ErrorBase> {
     base.con(|conexion| {
         let cambio = conexion.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let fuera: bool = cambio.query_row(
+            "SELECT EXISTS (SELECT 1 FROM consumo_pausas WHERE proyecto = ?1)
+                 OR EXISTS (SELECT 1 FROM consumo_borrados WHERE turno = ?2)",
+            [m.proyecto, m.turno],
+            |f| f.get(0),
+        )?;
+        if fuera {
+            return Ok(());
+        }
+        let tarea = m.tarea.map(|t| etiqueta(serde_json::to_value(t))).transpose()?;
         cambio.execute(
             "INSERT OR REPLACE INTO consumo_turnos (turno, hilo, proyecto, ia, modelo, esfuerzo, modo,
-                inicio, fin, primer_texto, espera_permiso, espera_cuota)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                inicio, fin, primer_texto, espera_permiso, espera_cuota, tarea)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             (
                 m.turno,
                 m.hilo,
@@ -58,6 +90,7 @@ pub fn guardar(base: &Base, m: &Medicion) -> Result<(), ErrorBase> {
                 m.primer_texto,
                 m.espera_permiso,
                 m.espera_cuota,
+                tarea,
             ),
         )?;
         cambio.execute("DELETE FROM consumo_tokens WHERE turno = ?1", [m.turno])?;
@@ -80,25 +113,69 @@ pub fn guardar(base: &Base, m: &Medicion) -> Result<(), ErrorBase> {
     })
 }
 
-pub fn del_proyecto(base: &Base, proyecto: i64) -> Result<Vec<Medicion>, ErrorBase> {
+/// De la más vieja a la más nueva.
+pub fn turnos(base: &Base, filtro: Filtro) -> Result<Vec<Turno>, ErrorBase> {
     base.con(|conexion| {
-        let mut mediciones: Vec<Medicion> = conexion
+        let mut turnos: Vec<Turno> = conexion
             .prepare(
                 "SELECT turno, hilo, proyecto, ia, modelo, esfuerzo, modo,
-                    inicio, fin, primer_texto, espera_permiso, espera_cuota
-                 FROM consumo_turnos WHERE proyecto = ?1 ORDER BY inicio, turno",
+                    inicio, fin, primer_texto, espera_permiso, espera_cuota, tarea,
+                    strftime('%Y-%m-%d %H:%M:%S', inicio / 1000, 'unixepoch', 'localtime'),
+                    strftime('%Y-%m-%d %H:%M:%S', fin / 1000, 'unixepoch', 'localtime')
+                 FROM consumo_turnos
+                 WHERE (?1 IS NULL OR proyecto = ?1) AND (?2 IS NULL OR hilo = ?2)
+                   AND (?3 IS NULL OR inicio >= ?3) AND (?4 IS NULL OR inicio < ?4)
+                 ORDER BY inicio, turno",
             )?
-            .query_map([proyecto], leer)?
+            .query_map((filtro.proyecto, filtro.hilo, filtro.desde, filtro.hasta), |f| {
+                let fecha = |i| f.get::<_, Option<String>>(i).map(Option::unwrap_or_default);
+                Ok(Turno { medicion: leer(f)?, inicio: fecha(13)?, fin: fecha(14)? })
+            })?
             .collect::<rusqlite::Result<_>>()?;
         let mut tokens = conexion.prepare(
             "SELECT modelo, entrada_nueva, cache_leida, cache_escrita, salida, razonamiento
              FROM consumo_tokens WHERE turno = ?1 ORDER BY orden",
         )?;
-        for medicion in &mut mediciones {
+        for turno in &mut turnos {
+            let medicion = &mut turno.medicion;
             medicion.tokens = tokens.query_map([medicion.turno], leer_tokens)?.collect::<rusqlite::Result<_>>()?;
         }
-        Ok(mediciones)
+        Ok(turnos)
     })
+}
+
+pub fn pausar(base: &Base, proyecto: i64, pausa: bool) -> Result<(), ErrorBase> {
+    let consulta = if pausa {
+        "INSERT OR IGNORE INTO consumo_pausas (proyecto) VALUES (?1)"
+    } else {
+        "DELETE FROM consumo_pausas WHERE proyecto = ?1"
+    };
+    base.con(|conexion| conexion.execute(consulta, [proyecto]).map(drop))
+}
+
+pub fn en_pausa(base: &Base, proyecto: i64) -> Result<bool, ErrorBase> {
+    base.con(|conexion| {
+        let consulta = "SELECT EXISTS (SELECT 1 FROM consumo_pausas WHERE proyecto = ?1)";
+        conexion.query_row(consulta, [proyecto], |f| f.get(0))
+    })
+}
+
+pub fn borrar(base: &Base, proyecto: Option<i64>) -> Result<(), ErrorBase> {
+    base.con(|conexion| {
+        let cambio = conexion.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        for consulta in [
+            "INSERT OR IGNORE INTO consumo_borrados
+             SELECT turno FROM consumo_turnos WHERE ?1 IS NULL OR proyecto = ?1",
+            "DELETE FROM consumo_tokens
+             WHERE turno IN (SELECT turno FROM consumo_turnos WHERE ?1 IS NULL OR proyecto = ?1)",
+            "DELETE FROM consumo_turnos WHERE ?1 IS NULL OR proyecto = ?1",
+        ] {
+            cambio.execute(consulta, [proyecto])?;
+        }
+        cambio.commit()
+    })?;
+    // Que lo borrado tampoco quede en el archivo de cambios de la base.
+    base.limpiar()
 }
 
 fn leer(fila: &Row) -> rusqlite::Result<Medicion> {
@@ -115,6 +192,7 @@ fn leer(fila: &Row) -> rusqlite::Result<Medicion> {
         primer_texto: fila.get(9)?,
         espera_permiso: fila.get(10)?,
         espera_cuota: fila.get(11)?,
+        tarea: fila.get::<_, Option<String>>(12)?.map(|_| de_etiqueta(fila, 12, serde_json::from_value)).transpose()?,
         tokens: Vec::new(),
     })
 }
@@ -136,7 +214,7 @@ fn cifra(valor: Option<u64>) -> Option<i64> {
 }
 
 // Texto sin comillas, para agrupar por él desde SQL.
-fn etiqueta(valor: serde_json::Result<Value>) -> rusqlite::Result<String> {
+pub(crate) fn etiqueta(valor: serde_json::Result<Value>) -> rusqlite::Result<String> {
     match valor {
         Ok(Value::String(texto)) => Ok(texto),
         _ => Err(rusqlite::Error::ToSqlConversionFailure("no es una etiqueta".into())),
@@ -146,4 +224,30 @@ fn etiqueta(valor: serde_json::Result<Value>) -> rusqlite::Result<String> {
 fn de_etiqueta<T>(fila: &Row, columna: usize, leer: fn(Value) -> serde_json::Result<T>) -> rusqlite::Result<T> {
     leer(Value::String(fila.get(columna)?))
         .map_err(|e| rusqlite::Error::FromSqlConversionFailure(columna, Type::Text, e.into()))
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rnf_12_abre_una_base_sin_tarea_ni_pausas() {
+        let carpeta = tempfile::TempDir::new().unwrap();
+        let base = Base::abrir(&carpeta.path().join("datos.db")).unwrap();
+        base.migrar("consumo", &[TABLAS]).unwrap();
+        base.con(|c| {
+            c.execute_batch(
+                "INSERT INTO consumo_turnos VALUES (4, 2, 1, 'Codex', NULL, 'high', 'Auto', 100, 900, 5, 0, 0);
+                 INSERT INTO consumo_tokens VALUES (4, 0, 'm', 1, 2, 3, 4, NULL);",
+            )
+        })
+        .unwrap();
+        migrar(&base).unwrap();
+        let turno = turnos(&base, Filtro::default()).unwrap().remove(0).medicion;
+        assert_eq!((turno.turno, turno.esfuerzo.as_deref(), turno.tarea), (4, Some("high"), None));
+        assert_eq!(turno.tokens[0].salida, Some(4));
+        assert!(!en_pausa(&base, 1).unwrap());
+        borrar(&base, None).unwrap();
+        assert!(turnos(&base, Filtro::default()).unwrap().is_empty());
+    }
 }

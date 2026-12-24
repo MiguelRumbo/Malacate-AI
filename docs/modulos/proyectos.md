@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
 - Estado: construido hasta el corte 1B con pantalla; las reglas de reparto (2B) se guardan y validan
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.4.0
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
@@ -21,6 +21,7 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 | `listar` | nada | lista de `Proyecto`, en orden de alta | ninguno |
 | `obtener` | id | `Proyecto`, con sus `Reglas` | `NoExiste` |
 | `cambiar_reglas` | id, `Reglas` | `Proyecto` | `NoExiste`, `ReglaInvalida` |
+| `cambiar_reparto` | id, un cambio sobre la lista de reglas | nada | `NoExiste`, `ReglaInvalida` |
 
 Todos pueden devolver `Base`. Un dato guardado que no se puede leer es `Base`, nunca un valor por defecto.
 
@@ -50,6 +51,8 @@ No se apaga: es parte del corazón de la app.
 `Reglas.relevo` tiene tres interruptores: relevar solo (encendido), volver a la primera de la lista cuando recupere cuota (apagado) y esperar si no queda ninguna (encendido). Un proyecto del corte 1A los recibe así al abrirse.
 
 `cambiar_reglas` rechaza una lista de IAs vacía y una IA repetida.
+
+`cambiar_reparto` lee y escribe en una sola transacción y no toca IAs, modo ni relevo. Lo usa `aprendizaje`: reescribir las reglas enteras podía devolver una IA que la persona acababa de quitar.
 
 `Reglas.reparto` guarda las [reglas de reparto](reparto.md) en su orden. Un proyecto nuevo, o uno guardado antes del corte 2B, tiene las de fábrica. Antes de guardar se rechaza, con el motivo en `ReglaInvalida`: más de 50 reglas; números repetidos; texto vacío o de más de 300 caracteres; en `usa`, la misma IA con el mismo modelo dos veces, o un modelo o esfuerzo vacío o de más de 60 caracteres; y una regla con tareas que no tenga `usa` ni «otra empresa».
 

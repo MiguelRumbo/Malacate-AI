@@ -16,6 +16,7 @@ custom-protocol = ["tauri/custom-protocol"]
 tauri-build = "2.8"
 
 [dependencies]
+aprendizaje.workspace = true
 consumo.workspace = true
 contexto.workspace = true
 contratos.workspace = true

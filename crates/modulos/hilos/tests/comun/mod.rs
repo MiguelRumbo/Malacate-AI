@@ -1,5 +1,6 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
+use contratos::aprendizaje::{Aprendido, Aprendizaje, ErrorAprendizaje, Hecho};
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
@@ -219,6 +220,13 @@ impl Proyectos for ProyectosDoble {
     fn cambiar_reglas(&self, _: i64, _: Reglas) -> Result<Proyecto, ErrorProyectos> {
         Err(ErrorProyectos::NoExiste)
     }
+    fn cambiar_reparto(
+        &self,
+        _: i64,
+        _: &mut dyn FnMut(&mut Vec<contratos::reparto::Regla>),
+    ) -> Result<(), ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
 }
 
 pub struct PermisosDoble {
@@ -305,10 +313,12 @@ impl Cuotas for CuotasDoble {
         if self.1.load(Ordering::SeqCst) {
             thread::sleep(Duration::from_secs(4));
         }
+        // Con un solo candado: hay pruebas que borran los límites a la vez.
+        let mut limites = self.0.lock().unwrap();
         if let Some(reinicio) = reinicio {
-            self.0.lock().unwrap().insert(ia, reinicio);
+            limites.insert(ia, reinicio);
         }
-        self.agotada(ia)
+        Ok(limites.get(&ia).copied().filter(|r| *r > ahora() / 1000))
     }
     fn quitar_limite(&self, ia: Ia) -> Result<(), ErrorCuotas> {
         self.0.lock().unwrap().remove(&ia);
@@ -510,6 +520,34 @@ impl Git for GitRoto {
 }
 
 #[derive(Default)]
+pub struct AprendizajeDoble(pub Mutex<Vec<Hecho>>);
+
+impl Aprendizaje for AprendizajeDoble {
+    fn observar(&self, hecho: &Hecho) -> Result<(), ErrorAprendizaje> {
+        self.0.lock().unwrap().push(hecho.clone());
+        match hecho.a_mano {
+            None => Ok(()),
+            Some(_) => Err(ErrorAprendizaje::Fallo("no estorba".into())),
+        }
+    }
+    fn aprendido(&self, _: i64) -> Result<Aprendido, ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn responder(&self, _: i64, _: bool) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn deshacer(&self, _: i64) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn pausar(&self, _: i64, _: bool) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn borrar(&self, _: i64) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+}
+
+#[derive(Default)]
 pub struct ConsumosDoble(pub Mutex<Vec<Medicion>>);
 
 impl Consumos for ConsumosDoble {
@@ -521,6 +559,21 @@ impl Consumos for ConsumosDoble {
     }
     fn mediciones(&self, _: i64) -> Result<Vec<Medicion>, ErrorConsumo> {
         Ok(self.0.lock().unwrap().clone())
+    }
+    fn informe(&self, _: Filtro, _: Por) -> Result<Informe, ErrorConsumo> {
+        unimplemented!("los hilos no piden informes")
+    }
+    fn exportar(&self, _: Filtro) -> Result<String, ErrorConsumo> {
+        unimplemented!("los hilos no exportan")
+    }
+    fn pausar(&self, _: i64, _: bool) -> Result<(), ErrorConsumo> {
+        unimplemented!("los hilos no pausan")
+    }
+    fn en_pausa(&self, _: i64) -> Result<bool, ErrorConsumo> {
+        Ok(false)
+    }
+    fn borrar(&self, _: Option<i64>) -> Result<(), ErrorConsumo> {
+        unimplemented!("los hilos no borran")
     }
 }
 
@@ -535,6 +588,7 @@ pub struct Mundo {
     pub cuotas: Arc<CuotasDoble>,
     pub contexto: Arc<ContextoDoble>,
     pub consumo: Arc<ConsumosDoble>,
+    pub aprendizaje: Arc<AprendizajeDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -578,6 +632,7 @@ impl Mundo {
             falla_respuesta: AtomicBool::new(false),
         });
         let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
+        let aprendizaje = Arc::new(AprendizajeDoble::default());
         let git = Arc::new(GitRoto::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
@@ -589,6 +644,7 @@ impl Mundo {
             contexto: contexto.clone(),
             git: git.clone(),
             consumo: consumo.clone(),
+            aprendizaje: aprendizaje.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
         };
@@ -605,6 +661,7 @@ impl Mundo {
             cuotas,
             contexto,
             consumo,
+            aprendizaje,
             git,
             reparto,
             delegacion,
@@ -620,6 +677,16 @@ impl Mundo {
 
     pub fn estado(&self) -> Estado {
         self.hilos.principal(1).unwrap().estado
+    }
+
+    /// El estado se guarda un instante antes de soltar el hilo.
+    pub fn continuar(&self, hilo: i64, ia: Option<Ia>) {
+        let mut dijo = Ok(());
+        esperar("que suelte", || {
+            dijo = self.hilos.continuar(hilo, ia);
+            dijo != Err(ErrorHilos::NadaQueContinuar)
+        });
+        dijo.unwrap();
     }
 
     pub fn esperar_estado(&self, estado: Estado) {

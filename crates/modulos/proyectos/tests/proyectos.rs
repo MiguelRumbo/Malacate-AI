@@ -375,3 +375,25 @@ fn rf_38_un_proyecto_sin_reparto_recibe_las_reglas_de_fabrica() {
     base(mesa.dir.path()).con(|c| c.execute("UPDATE proyectos SET reglas = ?1", [anterior])).unwrap();
     assert_eq!(mesa.modulo.obtener(id).unwrap().reglas.reparto, de_fabrica());
 }
+
+#[test]
+fn cambiar_el_reparto_no_pisa_lo_demas_y_solo_avisa_si_cambia() {
+    let mesa = Mesa::nueva();
+    let (modulo, avisos) = (&mesa.modulo, &mesa.avisos);
+    let mut p = modulo.registrar(&mesa.carpeta("casa/web"), "Uno", Ia::Claude).unwrap();
+    p.reglas.ias = vec![Ia::Codex];
+    p.reglas.modo = Modo::Preguntar;
+    modulo.cambiar_reglas(p.id, p.reglas.clone()).unwrap();
+    let oye = avisos.escuchar();
+    modulo.cambiar_reparto(p.id, &mut |_| {}).unwrap();
+    assert_eq!(oye.try_iter().count(), 0);
+    modulo.cambiar_reparto(p.id, &mut |r| r.truncate(1)).unwrap();
+    assert_eq!(oye.try_iter().count(), 1);
+    let queda = modulo.obtener(p.id).unwrap().reglas;
+    assert_eq!((queda.ias, queda.modo, queda.reparto.len()), (vec![Ia::Codex], Modo::Preguntar, 1));
+
+    let mala = modulo.cambiar_reparto(p.id, &mut |r| r[0].texto.clear());
+    assert!(matches!(mala, Err(ErrorProyectos::ReglaInvalida(_))));
+    assert_eq!(modulo.obtener(p.id).unwrap().reglas.reparto.len(), 1);
+    assert_eq!(modulo.cambiar_reparto(99, &mut |_| {}), Err(ErrorProyectos::NoExiste));
+}

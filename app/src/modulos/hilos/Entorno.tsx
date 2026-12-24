@@ -11,7 +11,7 @@ const t = textos.entorno;
 const A_LA_VISTA = 6;
 
 /** Dónde trabaja el hilo y qué han hecho las IAs en el proyecto. Se usa con `key` del hilo. */
-export function Entorno({ puente, proyecto, hilo }: { puente: Puente; proyecto: Proyecto; hilo: Hilo }) {
+export function Entorno({ puente, proyecto, hilo, alVerConsumo }: { puente: Puente; proyecto: Proyecto; hilo: Hilo; alVerConsumo: () => void }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [cuenta, setCuenta] = useState<{ archivos: number; decisiones: number } | null>(null);
   const [resultados, setResultados] = useState<Resultado[] | null>(null);
@@ -73,6 +73,7 @@ export function Entorno({ puente, proyecto, hilo }: { puente: Puente; proyecto: 
           <dd>{proyecto.reglas.modo === "SinFreno" ? t.conectoresPropios : t.sinConectores}</dd>
         </div>
       </dl>
+      <Boton onClick={alVerConsumo}>{textos.consumo.verHilo}</Boton>
       <h2>{t.resultados}</h2>
       {!resultados && !error && <p>{t.leyendo}</p>}
       {resultados?.length === 0 && <p>{datos && !git ? t.resultadosSinGit : t.sinResultados}</p>}

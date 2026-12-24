@@ -1,88 +1,82 @@
 # Módulo `aprendizaje`
 
-- Estado: planeado, etapa 2
-- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.1.0 (borrador)
+- Estado: construidos el módulo y la pantalla (corte 2C); falta que `hilos` le entregue los hechos
+- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.1.0
 - Código: `crates/modulos/aprendizaje/` · pantalla: `app/src/modulos/aprendizaje/`
-- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0008](../adr/0008-aprendizaje-continuo.md))
+- Decisiones: [ADR 0008](../adr/0008-aprendizaje-continuo.md) y [ADR 0018](../adr/0018-aprendizaje-por-hechos.md)
 
 ## Propósito
 
-Observa cómo rinde cada IA y cómo trabaja la persona, y ajusta el reparto explicando por qué.
+Cuenta cómo acaba cada turno y ajusta el reparto, diciendo qué cambió y con cuántos casos. No llama a ningún modelo ni guarda texto de las conversaciones.
 
 ## Contrato
 
-### Servicios que expone
-
-| Método | Recibe | Devuelve | Errores |
-|---|---|---|---|
-| `aprendido` | proyecto | ajustes activos, sugerencias y lo que aún no se puede saber | ninguno propio |
-| `responder` | sugerencia, sí o no | nada | `YaResuelta` |
-| `deshacer` | ajuste | nada | `NoExiste` |
-| `pausar` | proyecto, sí o no | nada | ninguno propio |
-| `borrar` | proyecto | nada | ninguno propio |
-
-Cada ajuste dice qué cambió, qué se observó, con cuántos casos y desde cuándo.
-
-### Eventos que emite
-
-| Evento | Contiene | Cuándo |
+| Método | Qué hace | Errores |
 |---|---|---|
-| `aprendizaje.ajuste` | ajuste y motivo | cambia algo solo, o se deshace |
-| `aprendizaje.sugerencia` | sugerencia | necesita respuesta |
+| `observar` | Guarda el hecho (uno por turno) y revisa los ajustes. En pausa no guarda | `Fallo`, `NoExiste` |
+| `aprendido` | Preguntas, ajustes activos y apagados, y lo que aún no se puede saber | `NoExiste` |
+| `responder` | Sí o no a una pregunta | `NoExiste`, `YaResuelto`, `Fallo` |
+| `deshacer` | Quita la regla del ajuste | `NoExiste`, `YaResuelto` |
+| `pausar` | Deja de guardar y apaga sus reglas; al reanudar las enciende | `NoExiste` |
+| `borrar` | Hechos, ajustes, rechazos y reglas aprendidas del proyecto. La pausa queda | `Fallo` |
 
-### Puertos que necesita
-
-`RepositorioAprendizaje` (SQLite, en este módulo): conteos y ajustes, nunca el texto de las conversaciones.
+Se abre con `ModuloAprendizaje::abrir(base, proyectos, cuotas)`. No publica avisos: al cambiar reglas, `proyectos` publica el suyo, y `hilos` publica `Aprendido { proyecto }` después de `observar`. La pantalla relee con esos dos; con el fin del turno sería demasiado pronto.
 
 ## Dependencias
 
-- Del núcleo: base de datos, eventos, reloj, configuración.
-- De otros contratos: `hilos` (qué pasó), `consumo` (cuánto gastó y tardó), `cuotas` (cuánto queda), `proyectos` (guardar el ajuste como regla).
-
-`reparto` no lo conoce: recibe las reglas del proyecto como siempre.
+`nucleo` (base de datos) y los contratos `proyectos` y `cuotas`. `reparto` no lo conoce: recibe reglas como siempre.
 
 ## Cómo apagarlo
 
-- Flag: `modules.aprendizaje.enabled = false`, y un interruptor por proyecto.
-- Apagado: deja de observar y sus ajustes no se aplican. Las reglas de la persona siguen igual.
+El interruptor por proyecto es `pausar`. No hay un interruptor general (`modules.aprendizaje.enabled` no está construido).
 
-## Qué observa y qué ajusta
+## Qué aprende
 
-Los umbrales son iniciales y sin medir. La tabla completa está en la [investigación](../investigacion/aprendizaje-continuo.md#qué-observa--qué-puede-ajustar).
+El reloj de los umbrales es el `cuando` del hecho, no el del sistema.
 
-| Observa | Ajusta | Casos | Nivel |
-|---|---|---|---|
-| A una IA encendida le sobra cuota | Le da tareas donde empatan, como documentar | 2 semanas de uso | solo |
-| Se elige lo mismo una y otra vez | Lo preselecciona | 3 seguidas | solo |
-| Fallan las pruebas | Sube el esfuerzo en el siguiente intento | 1 | solo |
-| Un ajuste propio falla | Lo apaga | 3 fallos | solo |
-| La cuota se corta en trabajos largos | Empezarlos con otra IA | 3 cortes | pregunta |
-| Tareas sencillas salen igual con menos | Baja un nivel de esfuerzo | 20 por nivel | pregunta |
-| Una IA falla más en un tipo de tarea | Cambia quién lo hace | aviso con 10, propuesta con 30 | pregunta |
-| Se repite la misma indicación | Guardarla en la memoria compartida | 3 | pregunta |
+| Ajuste | Cuándo | Nivel |
+|---|---|---|
+| `Documenta` | 14 días de hechos; ninguna regla encendida vale para documentar; la IA menos gastada del proyecto está en 30 % o menos y sin límite, otra en 70 % o más, y ella hizo menos de 1 de cada 10 turnos de los últimos 14 días | solo |
+| `Prefiere` | Las 3 últimas veces que la persona eligió a mano fueron iguales. Es un dato para la pantalla, sin regla | solo |
+| `Programa` | 3 turnos sin cuota de una IA en 14 días, otra más libre y ninguna regla de la persona para código. Una pregunta por IA cansada | pregunta |
 
-## Flujo principal
+Un dato de cuota que falta cuenta como «no se sabe»: no se ajusta.
 
-1. Al terminar un turno, clasifica la tarea y suma el resultado.
-2. Al cambiar la cuota, revisa los ajustes que dependen de ella.
-3. Si se alcanza un umbral, aplica o pregunta según su nivel.
-4. Avisa y registra el motivo.
-5. Vigila sus propios ajustes y apaga los que fallan.
+## Flujo
+
+1. `observar` guarda el hecho.
+2. Concilia: si la persona quitó, apagó o editó una regla aprendida, el ajuste queda deshecho (la editada es suya y no se toca).
+3. Tres fallos seguidos con la regla de un ajuste lo apagan. Lo detenido o sin cuota no cuenta.
+4. Evalúa los tres ajustes. Primero guarda el ajuste como «aplicando» y después la regla: un corte se termina al volver, sin duplicar. Si `proyectos` rechaza la regla, el ajuste se retira.
+
+La regla va arriba de la lista, con origen «aprendida». La de `Programa` conserva el modelo y esfuerzo que ya se pedían a cada IA.
+
+## Pantalla (Equipo › Aprendizaje)
+
+- Preguntas sin responder (avisan con un punto en «Equipo» y «Aprendizaje»), ajustes con su porqué y «Deshacer», lo que aún no se puede saber, turnos por IA de 14 días (de `consumo`), la pausa y «Borrar lo aprendido» con confirmación.
+- Se lee al cambiar de proyecto, al entrar, al terminar o interrumpirse un turno del proyecto y al cambiar sus reglas. Solo vale la última lectura pedida.
+- Un `Prefiere` activo, sin pausa y con su IA usable, deja puesta IA, modelo y esfuerzo en el formulario de un hilo nuevo, y siguen en ese hilo. Lo que la persona elija manda; cambiar solo el modo no lo quita.
+- No hay «Ver los 3»: el contrato no trae la lista de casos.
 
 ## Decisiones de diseño
 
-- Conteos y reglas, sin llamar a ningún modelo (2026-12-23, [ADR 0008](../adr/0008-aprendizaje-continuo.md)).
-- La regla de la persona gana siempre.
-- El texto de repos, páginas o IAs no crea ajustes: solo cuentan los hechos que registra la app.
-- Un ajuste no cuenta como prueba de sí mismo: que una IA reciba más tareas no significa que sea mejor.
-- La versión nueva de un modelo empieza en cero.
+- [Claude] Lo deshecho o rechazado solo se reaprende con hechos posteriores, por tipo de ajuste (y por IA cansada en `Programa`). Una pareja rechazada no se vuelve a preguntar.
+- [Claude] Un ajuste apagado ocupa su sitio: no se aprende otro igual hasta que la persona lo deshaga.
+- [Claude] Una sola operación a la vez, con un candado propio que no es el de la base.
+- [Claude] `reparto` es dependencia solo de pruebas, para comprobar quién queda elegido.
 
 ## Cómo probarlo
 
-RF-48, RF-49 y RF-53 con eventos simulados. Casos: el ejemplo de Antigravity, la misma IA apagada en el proyecto, regla de la persona que choca, pocos casos, cambio de versión, deshacer y borrar.
+`cargo test -p aprendizaje`, sin red ni cuota: RF-48, RF-49 y RF-53, cambio de versión, tres fallos, cortes, llamadas a la vez y 60 días inventados. La pantalla, con `npm --prefix app test` (`pruebas/aprendizaje.test.tsx`); en el navegador, `?escena=aprendizaje`.
 
 ## Pendientes y riesgos
 
-- Falta saber cómo repartir la cuota gastada entre tareas simultáneas.
-- Claude y Codex tienen memoria propia. La etapa 0 debe comprobar si actúa dentro de las sesiones que abre Malacate.
-- Aceptar un cambio no prueba que esté bien; deshacerlo o corregirlo pesa más.
+- Los umbrales no están medidos.
+- Con el aprendizaje en pausa, una regla aprendida que la persona apague no se distingue de la apagada por la pausa: al reanudar se enciende.
+- Si la persona guarda sus reglas mientras el módulo escribe, gana lo último escrito, pero solo en el reparto: nunca toca IAs, modo ni relevo.
+- Una regla aprendida que la persona apaga, enciende o edita pasa a ser suya y el ajuste se da por deshecho.
+- Elegir es cambiar de IA, modelo o esfuerzo. Lo que sigue puesto en el hilo y los reintentos no cuentan.
+- Cortes de una misma IA con menos de una hora entre uno y otro son uno solo.
+- Lee todos los hechos del proyecto en cada turno: con 20 000 toma 6 ms.
+- Deshacer un `Prefiere` no recupera el anterior.
+- Se leen todos los hechos del proyecto en cada turno.

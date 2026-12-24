@@ -421,3 +421,37 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Probar con las tres IAs reales que llaman bien a `delegar`. Previsto: 12 mensajes; pide permiso.
 - [ ] Otra IA debe revisar las reglas de fábrica donde gana Claude.
 - [ ] Al empaquetar como AppImage, comprobar que Antigravity encerrada puede abrir el puente.
+
+## 2026-12-24: Corte 2C, consumo y aprendizaje
+
+**Contexto:** misma petición que el 2B. Con esto la etapa 2 queda construida.
+
+**Hecho:**
+- Consumo: tokens, tiempo y equivalente por API, por IA, modelo, esfuerzo, tarea, hilo y horario. Se exporta, se pausa y se borra.
+- Aprendizaje: la app cuenta cómo acaba cada turno, sin leer texto. Hace solo lo que no arriesga calidad (documentar con quien tiene cuota, dejar puesto lo que siempre eliges) y pregunta antes de cambiar quién programa.
+- Los contratos y los ADR [0017](adr/0017-informes-de-consumo.md) y [0018](adr/0018-aprendizaje-por-hechos.md) se escribieron primero. Cuatro agentes Sonnet construyeron cada uno en sus archivos.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Un tipo de token que una IA no informa dice «No disponible» también dentro de una suma con otros datos.
+- [Claude→MiguelRumbo] Sin tarea dicha, solo se deduce «documentar» en modo Preguntar. En Auto una IA puede cambiar código sin que quede anotado, y la app aprendería algo falso.
+- [Claude→MiguelRumbo] Lo que la app deja puesto en un hilo nuevo cuenta como elección de la persona mientras no lo cambie.
+- [Claude] La pantalla no trae «Ver los 3» del diseño: el contrato guarda cuántas veces pasó, no la lista.
+
+**Imprevistos:**
+- La prueba que prohíbe que un módulo dependa de otro detuvo una dependencia de `aprendizaje` hacia `reparto`. La comprobación conjunta pasó a la app.
+- El fin de un turno se avisa antes de aprender de él. La pantalla habría releído demasiado pronto: hay un aviso nuevo, `Aprendido`.
+- Varias pruebas de `hilos` fallaban a veces con la computadora cargada. Casi todas pedían algo un instante antes de tiempo; corregidas.
+
+**Comprobado:** todas las pruebas de Rust y las 142 de pantalla. Las pantallas se vieron en el navegador, en claro, oscuro y angosto, con datos inventados; en la ventana de Linux, no.
+
+**Auditoría de seguridad** (otro agente, solo lectura): nada grave. Tres hallazgos medios y seis menores.
+- Media: tres reintentos de un mismo mensaje bastaban para que la app creyera que siempre eliges esa IA. Ahora solo cuenta cambiar algo.
+- Media: apagar y encender una regla aprendida la dejaba sin forma de deshacerla. Ahora pasa a ser de la persona.
+- Media: al escribir una regla podía devolver una IA recién quitada o el modo Auto. Ahora solo toca el reparto (`proyectos` 0.4.0).
+- Baja, medida: con 20 000 turnos guardados, aprender de uno nuevo toma 6 ms y no hizo falta cambiar nada.
+- Menores corregidos: fórmulas en el CSV con Excel en español, exportar sobre un enlace, una regla huérfana tras un cierre, un fallo de aprendizaje que alcanzaba al turno y un mismo corte contado varias veces.
+
+**Pendientes:**
+- [ ] Las pruebas de `hilos` dependen de tiempos: con 24 copias a la vez fallaron 23 de 300 corridas, y con una sola ninguna. `rf_28_no_reintenta_sin_fin` se paró 2 veces de 96 y no se repitió en 300; no se encontró causa en la app.
+- [ ] Comprobar con las IAs reales qué nombre de modelo informan: el precio exige que coincida exacto.
+- [ ] Recorrido en la ventana real y con datos de 60 días.

@@ -100,6 +100,15 @@ CREATE INDEX ayudantes_de_un_hilo ON hilos (padre) WHERE padre IS NOT NULL;
 CREATE TABLE propuestas (evento INTEGER PRIMARY KEY);
 "#;
 
+pub(crate) struct SinMedir {
+    pub turno: i64,
+    pub hilo: i64,
+    pub proyecto: i64,
+    pub envio: Option<Envio>,
+    /// La persona cambió de IA, modelo o esfuerzo con este mensaje. Lo que sigue puesto, o un reintento, no es elegir.
+    pub eligio: bool,
+}
+
 /// Lo que una sesión ya recibió, además de la conversación.
 #[derive(Clone)]
 pub(crate) struct Sabe {
@@ -482,13 +491,26 @@ impl Repositorio {
         .map(|m| m.map(|m| m.envio.texto))
     }
 
-    /// Los turnos cerrados que falta medir, con su proyecto.
-    pub fn sin_medir(&self) -> Result<Vec<(i64, i64, i64)>, ErrorHilos> {
+    /// Los turnos cerrados que falta medir, con su proyecto y lo que se envió.
+    pub fn sin_medir(&self) -> Result<Vec<SinMedir>, ErrorHilos> {
         self.con(|c| {
             c.prepare(
-                "SELECT t.id, t.hilo, h.proyecto FROM turnos t JOIN hilos h ON h.id = t.hilo WHERE NOT t.medido ORDER BY t.id",
+                "SELECT t.id, t.hilo, h.proyecto, m.envio,
+                        (SELECT a.envio FROM mensajes a WHERE a.hilo = t.hilo AND a.id < t.mensaje AND a.situacion = 'enviado'
+                         ORDER BY a.id DESC LIMIT 1),
+                        EXISTS (SELECT 1 FROM turnos o WHERE o.mensaje = t.mensaje AND o.id < t.id)
+                 FROM turnos t JOIN hilos h ON h.id = t.hilo LEFT JOIN mensajes m ON m.id = t.mensaje
+                 WHERE NOT t.medido ORDER BY t.id",
             )?
-            .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
+            .query_map([], |f| {
+                let leer = |i| -> rusqlite::Result<Option<Envio>> {
+                    Ok(f.get::<_, Option<String>>(i)?.and_then(|e| serde_json::from_str(&e).ok()))
+                };
+                let (envio, anterior, repetido) = (leer(3)?, leer(4)?, f.get::<_, bool>(5)?);
+                let puesto = |e: &Option<Envio>| e.as_ref().map(|e| (e.ia, e.modelo.clone(), e.esfuerzo.clone()));
+                let eligio = !repetido && puesto(&envio) != puesto(&anterior);
+                Ok(SinMedir { turno: f.get(0)?, hilo: f.get(1)?, proyecto: f.get(2)?, envio, eligio })
+            })?
             .collect()
         })
     }

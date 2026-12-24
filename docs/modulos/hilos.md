@@ -157,7 +157,8 @@ Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelve
 - La IA actual es la del último turno: no se guarda en otro lugar que pueda contradecirlo.
 - Los secretos se tapan en un solo sitio, al escribir eventos. El mensaje original queda intacto hasta que una IA lo recibe. Una solicitud de permiso se guarda exacta, porque es lo que se aprueba.
 - El texto que va llegando no se corta donde partiría un secreto: a la mitad no se reconocería. Para saberlo se le agrega un valor de prueba y se mira si `tapar` lo cubre. Tras 2 segundos de silencio se guarda completo, salvo que termine a medio secreto. Al llegar a 64 KB se guarda siempre; si había una llave privada abierta, lo que falta de ella también se tapa.
-- El consumo se deduce de los eventos con una sola función (`medir.rs`), al cerrar cada turno y al abrir la app. `medido` marca los que ya pasaron.
+- El consumo se deduce de los eventos con una sola función (`medir.rs`), al cerrar cada turno y al abrir la app. `medido` marca los que ya pasaron. La tarea de la medición es la del mensaje guardado; si no traía, es `Documentar` solo en modo Preguntar y cuando todos los archivos anotados (los nuevos y los que se permitió escribir) están en `docs/` o son `.md`; si no, queda sin dato. En los otros modos una IA puede cambiar código sin que quede anotado.
+- Justo antes de medir se le pasa a `aprendizaje` un `Hecho`: IA, modelo, tarea, regla y cómo acabó. Ningún texto. Si falla, el turno y su medición siguen igual.
 
 - Registro de eventos: solo se agrega, no se edita. Evento y cambio de estado van en la misma transacción. Ver ADR 0004.
 - Un hilo del sistema por conversación con trabajo, sin ejecutor asíncrono. El cierre de cada turno se guarda con el candado de turnos activos puesto, para que un `enviar` simultáneo no quede olvidado en la cola.

@@ -203,28 +203,28 @@ Rama `feat/etapa-2c-consumo-y-aprendizaje`, desde la 2B. El consumo va primero: 
 
 ### 2C-1 a 2C-3. Consumo
 
-- Tipo de tarea: el que dijo `delegar`; si no, por los archivos tocados (`docs/` es documentar); si no, «otra». Nunca lo adivina un modelo.
+- Tipo de tarea: el que dijo `delegar`; si no, por los archivos tocados (`docs/` es documentar); si no, «No disponible». Nunca lo adivina un modelo. Por archivos solo en modo Preguntar, que es donde se sabe todo lo que cambió.
 - Los precios viven en `crates/modulos/consumo/precios.json`, sembrado con la [tabla consultada](../investigacion/telemetria.md#51-precios-oficiales-consultados-el-2026-12-23-usd-por-millón-tarifa-estándar), con fecha y fuente. Las filas no se editan: se agregan. La app no los descarga sola.
 - Con solo el total del turno se usa el tramo bajo y se marca «estimado». Las cuentas van en millonésimas de dólar enteras, sin decimales flotantes.
 
-- [ ] `rf_58_usa_el_precio_de_la_fecha_del_turno` y `rf_58_dice_que_quedo_sin_precio`
-- [ ] `rf_58_el_efecto_de_la_cache_puede_ser_negativo`
-- [ ] `rf_62_las_partes_suman_el_total` en cada agrupación, con un turno que cruza la medianoche y un cambio de horario.
-- [ ] `rf_59_dos_ias_a_la_vez_cuentan_una_vez_en_el_reloj`
-- [ ] `rf_62_exportar_no_lleva_nombres_ni_rutas`; en el CSV, un texto que empieza con `=`, `+`, `-` o `@` no se vuelve fórmula.
-- [ ] `rf_63_en_pausa_no_se_guarda_nada`, ni al reabrir la app, y `rf_63_al_borrar_no_queda_ninguna_fila`
-- [ ] Pantallas 20 a 23. «No es lo que pagaste» siempre visible junto al dinero.
+- [x] `rf_58_usa_el_precio_de_la_fecha_del_turno` y `rf_58_dice_que_quedo_sin_precio`
+- [x] `rf_58_el_efecto_de_la_cache_puede_ser_negativo`
+- [x] `rf_62_las_partes_suman_el_total` en cada agrupación, con un turno que cruza la medianoche y un cambio de horario.
+- [x] `rf_59_dos_ias_a_la_vez_cuentan_una_vez_en_el_reloj`
+- [x] `rf_62_exportar_no_lleva_nombres_ni_rutas`; en el CSV, un texto que empieza con `=`, `+`, `-` o `@` no se vuelve fórmula.
+- [x] `rf_63_en_pausa_no_se_guarda_nada`, ni al reabrir la app, y `rf_63_al_borrar_no_queda_ninguna_fila`
+- [x] Pantallas 20 a 23. «No es lo que pagaste» siempre visible junto al dinero.
 
 ### 2C-4 y 2C-5. Aprendizaje
 
 Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-continuo.md#versión-mínima-sin-llamar-a-ningún-modelo). Un ajuste es una `Regla` con origen `Aprendida`: `reparto` sigue siendo la única puerta.
 
-- [ ] `rf_48_antigravity_pasa_a_documentar_y_dice_por_que`, y `rf_48_apagada_en_el_proyecto_no_recibe_nada`
-- [ ] `rf_48_la_regla_de_la_persona_gana`
-- [ ] `rf_49_sin_respuesta_no_cambia_nada`
-- [ ] `rf_53_deshacer_devuelve_la_conducta_anterior` y `rf_53_al_borrar_no_queda_ningun_conteo`
-- [ ] `un_texto_del_repo_no_crea_ajustes`, `una_version_nueva_empieza_en_cero` y `tres_fallos_apagan_el_ajuste`
-- [ ] `nunca_toca_permisos_ias_apagadas_ni_dinero`
+- [x] `rf_48_antigravity_pasa_a_documentar_y_dice_por_que`, y `rf_48_apagada_en_el_proyecto_no_recibe_nada`
+- [x] `rf_48_la_regla_de_la_persona_gana`
+- [x] `rf_49_sin_respuesta_no_cambia_nada`
+- [x] `rf_53_deshacer_devuelve_la_conducta_anterior` y `rf_53_al_borrar_no_queda_ningun_conteo`
+- [x] `un_texto_del_repo_no_crea_ajustes`, `una_version_nueva_empieza_en_cero` y `tres_fallos_apagan_el_ajuste`
+- [x] `nunca_toca_permisos_ias_apagadas_ni_dinero`
 
 ---
 
@@ -237,7 +237,8 @@ Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-c
 
 ## Estado para retomar
 
-- Hechas: el corte 2A (rama `feat/etapa-2a-hilos`, [PR 8](https://github.com/MiguelRumbo/Malacate-AI/pull/8), en borrador) y el corte 2B (rama `feat/etapa-2b-ayudantes`, que nace de la 2A). Probados con IAs simuladas y Git real; con IAs reales, no.
-- La auditoría de seguridad del 2B está hecha y sus cinco hallazgos, corregidos.
-- Siguiente paso exacto: rama `feat/etapa-2c-consumo-y-aprendizaje` desde `feat/etapa-2b-ayudantes`, y la pieza 2C-1. Antes de escribir código, los contratos de `consumo` y `aprendizaje` en un solo cambio.
+- Hechos los tres cortes, cada uno en su rama y su pull request en borrador, apilados: `feat/etapa-2a-hilos` ([PR 8](https://github.com/MiguelRumbo/Malacate-AI/pull/8)) → `feat/etapa-2b-ayudantes` ([PR 9](https://github.com/MiguelRumbo/Malacate-AI/pull/9)) → `feat/etapa-2c-consumo-y-aprendizaje` ([PR 10](https://github.com/MiguelRumbo/Malacate-AI/pull/10)). Probados con IAs simuladas y Git real; con IAs reales, no.
+- Las auditorías de seguridad del 2B y del 2C están hechas y sus hallazgos, corregidos.
+- Siguiente paso exacto: la etapa 2 está construida y no le queda código pendiente conocido. Falta el recorrido en la ventana real y las pruebas con IAs reales, que necesitan la computadora de MiguelRumbo. En la nube se puede hacer que las pruebas de `hilos` no dependan de tiempos (ver los pendientes de la bitácora del 2C).
+- Las etapas 3 a 5 esperan un sí de MiguelRumbo.
 - No unir ningún pull request sin el sí de MiguelRumbo.

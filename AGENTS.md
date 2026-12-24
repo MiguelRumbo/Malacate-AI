@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): los cortes 1A (ventana, proyectos, conversación y permisos) y 1B (relevo entre IAs, espera de cuota y memoria del proyecto) están construidos. Ya se probaron con las tres IAs reales. El corte 1C (archivos, rescate de copias, espacio, reglas, ajustes y entorno) está construido con IAs simuladas: falta probarlo con las reales y en Windows 11. De la [etapa 2](docs/planes/2026-12-24-etapa-2-hilos.md) están construidos los cortes 2A (hilos propios, tope, papelera y «Te necesita») y 2B (reparto y ayudantes), también con IAs simuladas; sigue el 2C, consumo y aprendizaje. Para continuar sin la computadora de MiguelRumbo: [guía de la nube](docs/guias/seguir-en-la-nube.md).
+Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): los cortes 1A (ventana, proyectos, conversación y permisos) y 1B (relevo entre IAs, espera de cuota y memoria del proyecto) están construidos. Ya se probaron con las tres IAs reales. El corte 1C (archivos, rescate de copias, espacio, reglas, ajustes y entorno) está construido con IAs simuladas: falta probarlo con las reales y en Windows 11. De la [etapa 2](docs/planes/2026-12-24-etapa-2-hilos.md) están construidos los tres cortes, también con IAs simuladas: 2A (hilos propios, tope, papelera y «Te necesita»), 2B (reparto y ayudantes) y 2C (consumo y aprendizaje). Falta probarlos con IAs reales y unirlos. Para continuar sin la computadora de MiguelRumbo: [guía de la nube](docs/guias/seguir-en-la-nube.md).
 
 ## Con quién trabajas
 

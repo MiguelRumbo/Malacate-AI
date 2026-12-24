@@ -1,4 +1,4 @@
-//! Contrato de `proyectos`, versión 0.3.0.
+//! Contrato de `proyectos`, versión 0.4.0.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
@@ -67,4 +67,6 @@ pub trait Proyectos: Send + Sync {
     fn listar(&self) -> Result<Vec<Proyecto>, ErrorProyectos>;
     fn obtener(&self, id: i64) -> Result<Proyecto, ErrorProyectos>;
     fn cambiar_reglas(&self, id: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos>;
+    /// Lee y escribe solo el reparto, sin que nadie más escriba en medio: no pisa las IAs, el modo ni el relevo.
+    fn cambiar_reparto(&self, id: i64, cambio: &mut dyn FnMut(&mut Vec<Regla>)) -> Result<(), ErrorProyectos>;
 }

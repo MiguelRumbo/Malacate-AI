@@ -9,6 +9,7 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+aprendizaje = { path = "crates/modulos/aprendizaje" }
 consumo = { path = "crates/modulos/consumo" }
 contexto = { path = "crates/modulos/contexto" }
 contratos = { path = "crates/contratos" }

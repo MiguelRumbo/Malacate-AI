@@ -1,8 +1,10 @@
 //! Cuánto se usó y cuánto tardó cada turno.
 
+mod informe;
+mod precios;
 mod repositorio;
 
-use contratos::consumo::{Consumos, ErrorConsumo, Medicion};
+use contratos::consumo::{Consumos, ErrorConsumo, Filtro, Informe, Medicion, Por};
 use nucleo::{Base, ErrorBase};
 
 pub struct ModuloConsumo {
@@ -14,6 +16,10 @@ impl ModuloConsumo {
         repositorio::migrar(&base).map_err(de_base)?;
         Ok(Self { base })
     }
+
+    fn turnos(&self, filtro: Filtro) -> Result<Vec<repositorio::Turno>, ErrorConsumo> {
+        repositorio::turnos(&self.base, filtro).map_err(de_base)
+    }
 }
 
 impl Consumos for ModuloConsumo {
@@ -22,7 +28,28 @@ impl Consumos for ModuloConsumo {
     }
 
     fn mediciones(&self, proyecto: i64) -> Result<Vec<Medicion>, ErrorConsumo> {
-        repositorio::del_proyecto(&self.base, proyecto).map_err(de_base)
+        let filtro = Filtro { proyecto: Some(proyecto), ..Filtro::default() };
+        Ok(self.turnos(filtro)?.into_iter().map(|t| t.medicion).collect())
+    }
+
+    fn informe(&self, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo> {
+        Ok(informe::informe(&self.turnos(filtro)?, por))
+    }
+
+    fn exportar(&self, filtro: Filtro) -> Result<String, ErrorConsumo> {
+        Ok(informe::csv(&self.turnos(filtro)?))
+    }
+
+    fn pausar(&self, proyecto: i64, pausa: bool) -> Result<(), ErrorConsumo> {
+        repositorio::pausar(&self.base, proyecto, pausa).map_err(de_base)
+    }
+
+    fn en_pausa(&self, proyecto: i64) -> Result<bool, ErrorConsumo> {
+        repositorio::en_pausa(&self.base, proyecto).map_err(de_base)
+    }
+
+    fn borrar(&self, proyecto: Option<i64>) -> Result<(), ErrorConsumo> {
+        repositorio::borrar(&self.base, proyecto).map_err(de_base)
     }
 }
 

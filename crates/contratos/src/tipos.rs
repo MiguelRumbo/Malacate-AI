@@ -1,6 +1,10 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
 use crate::ajustes::{Ajustes, Apariencia};
+use crate::aprendizaje::{
+    Ajuste, Aprendido, Conteo, ErrorAprendizaje, Que as QueAprendio, Situacion as SituacionDeAjuste,
+};
+use crate::consumo::{ErrorConsumo, Fila, Filtro, Informe, Por, Suma};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::git::{Copia, ErrorGit, EstadoCopia};
@@ -73,6 +77,18 @@ fn tipos_de_pantalla_al_dia() {
         EstadoCopia,
         Copia,
         ErrorGit,
+        Filtro,
+        Por,
+        Suma,
+        Fila,
+        Informe,
+        ErrorConsumo,
+        QueAprendio,
+        SituacionDeAjuste,
+        Ajuste,
+        Conteo,
+        Aprendido,
+        ErrorAprendizaje,
         Aviso,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");

@@ -1,6 +1,7 @@
 //! Todo el SQL del módulo.
 
 use contratos::proyectos::{Proyecto, Reglas};
+use contratos::reparto::Regla;
 use nucleo::rusqlite::types::Type;
 use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, TransactionBehavior};
 use nucleo::{Base, ErrorBase};
@@ -64,6 +65,30 @@ pub fn guardar_reglas(base: &Base, id: i64, reglas: &Reglas) -> Result<Option<Pr
                 leer,
             )
             .optional()
+    })
+}
+
+/// `None`: no existe. El `Err` de dentro es por qué no vale; el `Ok(None)`, que nada cambió.
+pub fn cambiar_reparto(
+    base: &Base,
+    id: i64,
+    cambio: &mut dyn FnMut(&mut Vec<Regla>) -> Result<(), String>,
+) -> Result<Option<Result<Option<Proyecto>, String>>, ErrorBase> {
+    base.con(|conexion| {
+        // IMMEDIATE: nadie más escribe entre la lectura y la escritura.
+        let paso = conexion.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let consulta = format!("SELECT {COLUMNAS} FROM proyectos WHERE id = ?1");
+        let Some(mut proyecto) = paso.query_row(&consulta, [id], leer).optional()? else { return Ok(None) };
+        let antes = proyecto.reglas.reparto.clone();
+        if let Err(motivo) = cambio(&mut proyecto.reglas.reparto) {
+            return Ok(Some(Err(motivo)));
+        }
+        if proyecto.reglas.reparto == antes {
+            return Ok(Some(Ok(None)));
+        }
+        paso.execute("UPDATE proyectos SET reglas = ?2 WHERE id = ?1", (id, texto(&proyecto.reglas)?))?;
+        paso.commit()?;
+        Ok(Some(Ok(Some(proyecto))))
     })
 }
 
