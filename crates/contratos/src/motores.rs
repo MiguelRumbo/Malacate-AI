@@ -80,15 +80,28 @@ pub struct SolicitudPermiso {
 pub enum EventoMotor {
     Sesion(String),
     Texto(String),
-    AccionInicia { id: String, que: String },
-    AccionTermina { id: String, bien: bool, salida: String },
+    AccionInicia {
+        id: String,
+        que: String,
+    },
+    AccionTermina {
+        id: String,
+        bien: bool,
+        salida: String,
+    },
     /// El turno queda detenido hasta `Sesion::responder`.
     Permiso(SolicitudPermiso),
     Cuota(Vec<Ventana>),
-    Contexto { usados: u64, ventana: Option<u64> },
+    Contexto {
+        usados: u64,
+        ventana: Option<u64>,
+    },
     /// Uno por modelo, justo antes de terminar.
     Consumo(Consumo),
-    Limite { reinicio: Option<i64>, detalle: String },
+    Limite {
+        reinicio: Option<i64>,
+        detalle: String,
+    },
     Error(String),
     Fin,
 }

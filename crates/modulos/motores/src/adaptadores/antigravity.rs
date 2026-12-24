@@ -279,10 +279,9 @@ impl Traductor {
                 let evento = match resultado["stopReason"].as_str() {
                     Some("end_turn") => EventoMotor::Fin,
                     Some("cancelled") => EventoMotor::Error("Interrumpido".into()),
-                    motivo => EventoMotor::Error(format!(
-                        "Antigravity detuvo el turno: {}",
-                        motivo.unwrap_or("sin motivo")
-                    )),
+                    motivo => {
+                        EventoMotor::Error(format!("Antigravity detuvo el turno: {}", motivo.unwrap_or("sin motivo")))
+                    }
                 };
                 return Paso { eventos: self.terminar(evento), enviar: Vec::new() };
             }
@@ -306,7 +305,10 @@ impl Traductor {
             }
             _ => {
                 // `set_mode` responde vacío: que no haya error es la confirmación.
-                if self.estado == Estado::Modo && !resultado["configOptions"].is_array() && self.opcion("mode").is_none() {
+                if self.estado == Estado::Modo
+                    && !resultado["configOptions"].is_array()
+                    && self.opcion("mode").is_none()
+                {
                     self.modo_actual = Some(self.modo_pedido().to_string());
                 }
                 self.leer_opciones(resultado);
@@ -385,8 +387,8 @@ impl Traductor {
                 }
             }
             Some(cambio @ ("current_mode_update" | "config_option_update")) => {
-                let opciones = dato["configOptions"].as_array().into_iter().flatten();
-                let de_modo = opciones.filter(|o| o["id"] == "mode" || o["category"] == "mode").next();
+                let mut opciones = dato["configOptions"].as_array().into_iter().flatten();
+                let de_modo = opciones.find(|o| o["id"] == "mode" || o["category"] == "mode");
                 let modo = match de_modo {
                     Some(opcion) => opcion["currentValue"].as_str().unwrap_or_default(),
                     None if cambio == "config_option_update" => return Paso::default(),
@@ -476,16 +478,22 @@ impl Traductor {
 fn traducir(llamada: &Value) -> Accion {
     let entrada = &llamada["rawInput"];
     let textos = |claves: &[&str]| {
-        let mut hallados: Vec<&str> = claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
+        let mut hallados: Vec<&str> =
+            claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
         hallados.dedup();
         hallados
     };
     let mut rutas: Vec<PathBuf> = Vec::new();
     let lista = |campo: &str| llamada[campo].as_array().into_iter().flatten().filter_map(|x| x["path"].as_str());
-    for ruta in lista("locations")
-        .chain(lista("content"))
-        .chain(textos(&["path", "file_path", "filePath", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath"]))
-    {
+    for ruta in lista("locations").chain(lista("content")).chain(textos(&[
+        "path",
+        "file_path",
+        "filePath",
+        "AbsolutePath",
+        "TargetFile",
+        "DirectoryPath",
+        "SearchPath",
+    ])) {
         if !rutas.iter().any(|r| r.as_os_str() == ruta) {
             rutas.push(ruta.into());
         }
@@ -667,10 +675,16 @@ mod pruebas {
         ] {
             let mut t = Traductor::nuevo(pedido(modo));
             assert_eq!(t.argumentos(), argumentos);
-            assert_eq!(t.abrir(), vec![json!({"jsonrpc":"2.0","id":1,"method":"initialize",
-                "params":{"protocolVersion":1,"clientCapabilities":{}}})]);
-            assert_eq!(t.leer(&inicio()).enviar, vec![json!({"jsonrpc":"2.0","id":2,"method":"session/new",
-                "params":{"cwd":"/proyecto","mcpServers":[]}})]);
+            assert_eq!(
+                t.abrir(),
+                vec![json!({"jsonrpc":"2.0","id":1,"method":"initialize",
+                "params":{"protocolVersion":1,"clientCapabilities":{}}})]
+            );
+            assert_eq!(
+                t.leer(&inicio()).enviar,
+                vec![json!({"jsonrpc":"2.0","id":2,"method":"session/new",
+                "params":{"cwd":"/proyecto","mcpServers":[]}})]
+            );
             let paso = t.leer(&sesion(2));
             assert_eq!(paso.eventos, vec![E::Sesion("s1".into())]);
             match pide {
@@ -680,8 +694,10 @@ mod pruebas {
                     let paso = t.leer(&json!({"id":3,"result":{"configOptions":opciones(modo,"modelo-a","high")}}));
                     assert_eq!(paso.enviar[0]["method"], "session/prompt");
                 }
-                None => assert_eq!(paso.enviar[0]["params"],
-                    json!({"sessionId":"s1","prompt":[{"type":"text","text":"haz la tarea"}]})),
+                None => assert_eq!(
+                    paso.enviar[0]["params"],
+                    json!({"sessionId":"s1","prompt":[{"type":"text","text":"haz la tarea"}]})
+                ),
             }
         }
     }
@@ -701,8 +717,11 @@ mod pruebas {
         t.abrir();
         let paso = t.leer(&inicio());
         assert_eq!(paso.enviar[0]["method"], "session/resume");
-        assert_eq!(paso.enviar[0]["params"], json!({"sessionId":"vieja","cwd":"/proyecto","mcpServers":[
-            {"name":"malacate","command":"/bin/ensayo","args":["ayudante"],"env":[]}]}));
+        assert_eq!(
+            paso.enviar[0]["params"],
+            json!({"sessionId":"vieja","cwd":"/proyecto","mcpServers":[
+            {"name":"malacate","command":"/bin/ensayo","args":["ayudante"],"env":[]}]})
+        );
         let paso = t.leer(&json!({"id":2,"result":{"configOptions":opciones("default","modelo-a","high")}}));
         assert_eq!(paso.eventos, vec![E::Sesion("vieja".into())]);
         assert_eq!(paso.enviar[0]["params"], json!({"sessionId":"vieja","configId":"model","value":"modelo-b"}));
@@ -784,30 +803,49 @@ mod pruebas {
             "_meta":{"antigravity":{"turnUsage":{"inputTokens":100,"outputTokens":20,"thoughtTokens":5,"cachedReadTokens":900,"totalTokens":120}}}}))).eventos,
             vec![E::Contexto { usados: 1200, ventana: Some(1_000_000) }]);
         t.leer(&pedazo("Listo"));
-        assert_eq!(t.leer(&fin("end_turn")).eventos, vec![
-            E::Texto("Listo".into()),
-            E::Consumo(Consumo { modelo: Some("modelo-a-high".into()), entrada_nueva: Some(100), cache_leida: Some(900),
-                cache_escrita: None, salida: Some(20), razonamiento: Some(5) }),
-            E::Fin,
-        ]);
+        assert_eq!(
+            t.leer(&fin("end_turn")).eventos,
+            vec![
+                E::Texto("Listo".into()),
+                E::Consumo(Consumo {
+                    modelo: Some("modelo-a-high".into()),
+                    entrada_nueva: Some(100),
+                    cache_leida: Some(900),
+                    cache_escrita: None,
+                    salida: Some(20),
+                    razonamiento: Some(5)
+                }),
+                E::Fin,
+            ]
+        );
         assert_eq!(t.leer(&pedazo("tarde")), Paso::default());
         assert!(t.al_cerrar().is_empty());
     }
 
     #[test]
     fn el_permiso_solo_usa_opciones_de_una_vez() {
-        let llamada = json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push","Cwd":"/proyecto"}});
+        let llamada =
+            json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push","Cwd":"/proyecto"}});
         for (decision, opcion) in [(Decision::Permitir, "si"), (Decision::Negar { motivo: "no".into() }, "no")] {
             let mut t = en_turno(pedido(Modo::Auto));
             t.leer(&pedazo("Voy"));
             let paso = t.leer(&solicitud(llamada.clone()));
             assert!(paso.enviar.is_empty());
-            assert_eq!(paso.eventos, vec![E::Texto("Voy".into()), E::Permiso(SolicitudPermiso {
-                id: "7".into(),
-                accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/proyecto".into()) },
-            })]);
-            assert_eq!(t.responder("7", &decision), vec![json!({"jsonrpc":"2.0","id":7,
-                "result":{"outcome":{"outcome":"selected","optionId":opcion}}})]);
+            assert_eq!(
+                paso.eventos,
+                vec![
+                    E::Texto("Voy".into()),
+                    E::Permiso(SolicitudPermiso {
+                        id: "7".into(),
+                        accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/proyecto".into()) },
+                    })
+                ]
+            );
+            assert_eq!(
+                t.responder("7", &decision),
+                vec![json!({"jsonrpc":"2.0","id":7,
+                "result":{"outcome":{"outcome":"selected","optionId":opcion}}})]
+            );
             assert!(t.responder("7", &decision).is_empty());
         }
         let mut t = en_turno(pedido(Modo::Auto));
@@ -819,13 +857,23 @@ mod pruebas {
     #[test]
     fn traduce_por_tipo_y_ante_la_duda_es_desconocida() {
         let rutas = |r: &[&str]| r.iter().map(PathBuf::from).collect::<Vec<_>>();
-        assert_eq!(accion(json!({"kind":"edit","locations":[{"path":"/p/a"}],
-            "content":[{"type":"diff","path":"/etc/b","newText":""}]})), Accion::Escribir { rutas: rutas(&["/p/a", "/etc/b"]) });
-        assert_eq!(accion(json!({"kind":"read","rawInput":{"AbsolutePath":"/p/a"}})), Accion::Leer { rutas: rutas(&["/p/a"]) });
-        assert_eq!(accion(json!({"kind":"fetch","rawInput":{"Url":"https://ejemplo.test"}})),
-            Accion::Red { destino: "https://ejemplo.test".into() });
-        assert_eq!(accion(json!({"kind":"other","rawInput":{"ServerName":"malacate","ToolName":"delegar","Arguments":{}}})),
-            Accion::Herramienta { nombre: "malacate/delegar".into() });
+        assert_eq!(
+            accion(json!({"kind":"edit","locations":[{"path":"/p/a"}],
+            "content":[{"type":"diff","path":"/etc/b","newText":""}]})),
+            Accion::Escribir { rutas: rutas(&["/p/a", "/etc/b"]) }
+        );
+        assert_eq!(
+            accion(json!({"kind":"read","rawInput":{"AbsolutePath":"/p/a"}})),
+            Accion::Leer { rutas: rutas(&["/p/a"]) }
+        );
+        assert_eq!(
+            accion(json!({"kind":"fetch","rawInput":{"Url":"https://ejemplo.test"}})),
+            Accion::Red { destino: "https://ejemplo.test".into() }
+        );
+        assert_eq!(
+            accion(json!({"kind":"other","rawInput":{"ServerName":"malacate","ToolName":"delegar","Arguments":{}}})),
+            Accion::Herramienta { nombre: "malacate/delegar".into() }
+        );
         for dudosa in [
             json!({"kind":"execute","title":"rm -rf /"}),
             json!({"kind":"execute","rawInput":{"command":"ls","CommandLine":"rm x"}}),
@@ -844,9 +892,13 @@ mod pruebas {
     #[test]
     fn completa_el_permiso_con_la_accion_ya_anunciada() {
         let mut t = en_turno(pedido(Modo::Auto));
-        t.leer(&nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute","rawInput":{"command":"ls"}})));
+        t.leer(&nuevo(
+            json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute","rawInput":{"command":"ls"}}),
+        ));
         let paso = t.leer(&solicitud(json!({"toolCallId":"a"})));
-        assert!(matches!(&paso.eventos[..], [E::Permiso(s)] if s.accion == Accion::Ejecutar { comando: "ls".into(), carpeta: None }));
+        assert!(
+            matches!(&paso.eventos[..], [E::Permiso(s)] if s.accion == Accion::Ejecutar { comando: "ls".into(), carpeta: None })
+        );
     }
 
     #[test]
@@ -870,8 +922,10 @@ mod pruebas {
 
     #[test]
     fn un_id_repetido_no_hereda_otra_accion() {
-        let anuncia = |estado: &str| nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute",
-            "status":estado,"rawInput":{"command":"ls"}}));
+        let anuncia = |estado: &str| {
+            nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute",
+            "status":estado,"rawInput":{"command":"ls"}}))
+        };
         let desconocida = |paso: Paso| matches!(&paso.eventos[..], [.., E::Permiso(s)] if matches!(s.accion, Accion::Desconocida { .. }));
         let mut t = en_turno(pedido(Modo::Auto));
         t.leer(&anuncia("pending"));
@@ -886,8 +940,10 @@ mod pruebas {
 
     #[test]
     fn detiene_el_turno_si_una_opcion_cambia_el_modo() {
-        let cambia = |id: &str, valor: &str| nuevo(json!({"sessionUpdate":"config_option_update",
-            "configOptions":[{"id":id,"category":id,"currentValue":valor}]}));
+        let cambia = |id: &str, valor: &str| {
+            nuevo(json!({"sessionUpdate":"config_option_update",
+            "configOptions":[{"id":id,"category":id,"currentValue":valor}]}))
+        };
         let mut t = en_turno(pedido(Modo::Auto));
         assert_eq!(t.leer(&cambia("model", "otro")), Paso::default());
         assert_eq!(t.leer(&cambia("mode", "default")), Paso::default());
@@ -908,10 +964,13 @@ mod pruebas {
     fn interrumpir_cancela_tambien_lo_pendiente() {
         let mut t = en_turno(pedido(Modo::Auto));
         t.leer(&solicitud(json!({"toolCallId":"a"})));
-        assert_eq!(t.interrumpir(), vec![
-            json!({"jsonrpc":"2.0","id":7,"result":{"outcome":{"outcome":"cancelled"}}}),
-            json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s1"}}),
-        ]);
+        assert_eq!(
+            t.interrumpir(),
+            vec![
+                json!({"jsonrpc":"2.0","id":7,"result":{"outcome":{"outcome":"cancelled"}}}),
+                json!({"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s1"}}),
+            ]
+        );
         assert!(t.responder("7", &Decision::Permitir).is_empty());
         assert_eq!(t.leer(&solicitud(json!({}))).enviar[0]["result"]["outcome"]["outcome"], "cancelled");
         assert_eq!(t.leer(&fin("cancelled")).eventos, vec![E::Error("Interrumpido".into())]);
@@ -940,8 +999,10 @@ mod pruebas {
         assert_eq!(t.leer(&fin("end_turn")).eventos, vec![E::Texto("usage limit".into()), E::Fin]);
         let mut t = en_turno(pedido(Modo::Auto));
         t.leer(&pedazo("Voy a"));
-        let eventos = t.leer(&json!({"id":3,"error":{"code":-32603,"message":"Internal error",
-            "data":"You have exhausted your quota on this model."}})).eventos;
+        let eventos = t
+            .leer(&json!({"id":3,"error":{"code":-32603,"message":"Internal error",
+            "data":"You have exhausted your quota on this model."}}))
+            .eventos;
         assert_eq!(eventos[0], E::Texto("Voy a".into()));
         assert!(matches!(&eventos[1], E::Limite { reinicio: None, detalle } if detalle.contains("quota")));
         for motivo in ["refusal", "max_tokens", "nuevo"] {
@@ -951,11 +1012,15 @@ mod pruebas {
 
     #[test]
     fn lee_los_modelos_agrupando_esfuerzos() {
-        let salida = "Fetching available models...\nalfa-high\tAlfa (High)\nalfa-low\tAlfa (Low)\nguia-beta\tGuía (Beta)\n";
-        assert_eq!(leer_modelos(salida).unwrap(), vec![
-            Modelo { id: "alfa".into(), nombre: "Alfa".into(), esfuerzos: vec!["low".into(), "high".into()] },
-            Modelo { id: "guia-beta".into(), nombre: "Guía (Beta)".into(), esfuerzos: vec![] },
-        ]);
+        let salida =
+            "Fetching available models...\nalfa-high\tAlfa (High)\nalfa-low\tAlfa (Low)\nguia-beta\tGuía (Beta)\n";
+        assert_eq!(
+            leer_modelos(salida).unwrap(),
+            vec![
+                Modelo { id: "alfa".into(), nombre: "Alfa".into(), esfuerzos: vec!["low".into(), "high".into()] },
+                Modelo { id: "guia-beta".into(), nombre: "Guía (Beta)".into(), esfuerzos: vec![] },
+            ]
+        );
         assert!(leer_modelos("sin sesión\n").is_err());
     }
 
@@ -965,10 +1030,18 @@ mod pruebas {
             {"window":"weekly","remaining_fraction":0.75,"reset_time":"2030-01-01T10:00:00Z"},
             {"window":"5h","remaining_fraction":1},
             {"window":"5h"}]}]}}}"#;
-        assert_eq!(leer_cuota(salida).unwrap(), vec![
-            Ventana { grupo: Some("Grupo".into()), minutos: Some(10_080), usado: 25.0, reinicio: Some(1_893_492_000) },
-            Ventana { grupo: Some("Grupo".into()), minutos: Some(300), usado: 0.0, reinicio: None },
-        ]);
+        assert_eq!(
+            leer_cuota(salida).unwrap(),
+            vec![
+                Ventana {
+                    grupo: Some("Grupo".into()),
+                    minutos: Some(10_080),
+                    usado: 25.0,
+                    reinicio: Some(1_893_492_000)
+                },
+                Ventana { grupo: Some("Grupo".into()), minutos: Some(300), usado: 0.0, reinicio: None },
+            ]
+        );
         assert!(leer_cuota(r#"{"status":"ERROR"}"#).is_err());
         assert!(leer_cuota("no es json").is_err());
     }

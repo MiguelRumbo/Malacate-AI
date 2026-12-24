@@ -115,7 +115,11 @@ pub fn relevo(a: &dyn Motor, b: &dyn Motor, opciones: &Opciones, carpeta: &Path)
     Resultado {
         nombre: format!("Relevo {} → {} → {}", a.ia(), b.ia(), a.ia()),
         bien: Some(faltas.is_empty()),
-        detalle: if faltas.is_empty() { "La tarea se terminó y cada una supo lo que hizo la otra".into() } else { faltas.join("; ") },
+        detalle: if faltas.is_empty() {
+            "La tarea se terminó y cada una supo lo que hizo la otra".into()
+        } else {
+            faltas.join("; ")
+        },
         turnos,
     }
 }
@@ -205,7 +209,7 @@ pub fn preparar(raiz: &Path) -> Result<(std::path::PathBuf, std::path::PathBuf),
 }
 
 #[cfg(test)]
-mod pruebas {
+mod simuladas {
     use super::*;
     use motores::simulado::{Accion as Paso, MotorSimulado};
 
@@ -234,7 +238,12 @@ mod pruebas {
         let claude = MotorSimulado::nuevo(
             Ia::Claude,
             vec![
-                vec![Paso::Emite(EventoMotor::Sesion("s1".into())), escribe("paso1.txt", "listo"), dice("Hecho"), fin()],
+                vec![
+                    Paso::Emite(EventoMotor::Sesion("s1".into())),
+                    escribe("paso1.txt", "listo"),
+                    dice("Hecho"),
+                    fin(),
+                ],
                 vec![escribe("paso3.txt", "mango turquesa\n"), fin()],
             ],
         );
@@ -253,7 +262,8 @@ mod pruebas {
 
     #[test]
     fn lee_la_fruta_aunque_venga_adornada() {
-        for texto in ["FRUTA=mango", "FRUTA=**Mango**.", "**FRUTA=** mango", "La diré como FRUTA=nombre.\nFRUTA=mango"] {
+        for texto in ["FRUTA=mango", "FRUTA=**Mango**.", "**FRUTA=** mango", "La diré como FRUTA=nombre.\nFRUTA=mango"]
+        {
             assert_eq!(fruta_de(texto).as_deref(), Some("mango"), "{texto}");
         }
         assert_eq!(fruta_de("mango"), None);

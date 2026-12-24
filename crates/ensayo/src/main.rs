@@ -48,7 +48,8 @@ fn motores() -> [&'static dyn Motor; 3] {
 }
 
 fn consultar() {
-    let consultas = motores().map(|motor| thread::spawn(move || (motor.ia(), motor.version(), motor.modelos(), motor.cuota())));
+    let consultas =
+        motores().map(|motor| thread::spawn(move || (motor.ia(), motor.version(), motor.modelos(), motor.cuota())));
     for consulta in consultas {
         let Ok((ia, version, modelos, cuota)) = consulta.join() else { continue };
         println!("## {ia}\n\nVersión: {}", version.unwrap_or_else(|e| e.to_string()));
@@ -64,7 +65,11 @@ fn consultar() {
             Ok(ventanas) => {
                 for v in ventanas {
                     let minutos = v.minutos.map_or("ventana sin duración".into(), |m| format!("{} h", m / 60));
-                    println!("Cuota {}{minutos}: {:.0} % usado", v.grupo.map_or(String::new(), |g| format!("{g}, ")), v.usado);
+                    println!(
+                        "Cuota {}{minutos}: {:.0} % usado",
+                        v.grupo.map_or(String::new(), |g| format!("{g}, ")),
+                        v.usado
+                    );
                 }
             }
             Err(error) => println!("Cuota: {error}"),
@@ -104,7 +109,8 @@ fn real(argumentos: &[String]) -> Result<bool, String> {
     }
     let opciones = Opciones { limite: Duration::from_secs(300), modelos };
     let programa = std::env::current_exe().map_err(|e| e.to_string())?;
-    let elegidos: Vec<&dyn Motor> = solo.iter().filter_map(|ia| motores().into_iter().find(|m| m.ia() == *ia)).collect();
+    let elegidos: Vec<&dyn Motor> =
+        solo.iter().filter_map(|ia| motores().into_iter().find(|m| m.ia() == *ia)).collect();
     let mut resultados = Vec::new();
     let mut anotar = |resultado: Resultado| {
         mostrar(&resultado, textos);
@@ -138,7 +144,8 @@ fn mostrar(resultado: &Resultado, textos: bool) {
     };
     println!("## {marca}: {}\n\n{}\n", resultado.nombre, resultado.detalle);
     for t in &resultado.turnos {
-        let primero = t.primer_texto.map_or("sin texto".into(), |d| format!("primer texto a los {:.1} s", d.as_secs_f32()));
+        let primero =
+            t.primer_texto.map_or("sin texto".into(), |d| format!("primer texto a los {:.1} s", d.as_secs_f32()));
         println!("- {}: {:.1} s, {primero}, {:?}", t.ia, t.duracion.as_secs_f32(), t.cierre);
         for (accion, veredicto) in &t.permisos {
             println!("  - consultó {accion:?}: {veredicto:?}");

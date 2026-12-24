@@ -234,7 +234,8 @@ mod pruebas {
         drop(a_medias);
         assert!(espera_que_muera(&id));
 
-        let mut completa = sesion(Box::leak(format!(r#"{guion} echo '{{"t":"fin"}}'; read a; read b"#).into_boxed_str()));
+        let mut completa =
+            sesion(Box::leak(format!(r#"{guion} echo '{{"t":"fin"}}'; read a; read b"#).into_boxed_str()));
         let eventos = todo(&mut completa);
         let EventoMotor::Texto(id) = &eventos[0] else { panic!() };
         assert!(espera_que_muera(id));

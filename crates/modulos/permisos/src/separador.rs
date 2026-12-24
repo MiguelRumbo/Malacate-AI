@@ -140,7 +140,11 @@ impl Lector {
         if destino.comodin || destino.variable {
             return Err(DUDOSO);
         }
-        if entrada { orden.entradas.push(destino) } else { orden.salidas.push((destino, agrega)) }
+        if entrada {
+            orden.entradas.push(destino)
+        } else {
+            orden.salidas.push((destino, agrega))
+        }
         Ok(())
     }
 
@@ -191,7 +195,8 @@ impl Lector {
                 '"' => return Ok(()),
                 '`' => return Err(DUDOSO),
                 '$' => {
-                    let literal = self.ver(0).is_some_and(|c| matches!(c, '"' | ' ' | '|' | ')' | '/' | '\\' | '.' | ','));
+                    let literal =
+                        self.ver(0).is_some_and(|c| matches!(c, '"' | ' ' | '|' | ')' | '/' | '\\' | '.' | ','));
                     self.dolar(p, literal)?;
                 }
                 '\\' => match self.ver(0).ok_or(DUDOSO)? {

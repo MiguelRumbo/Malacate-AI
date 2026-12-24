@@ -23,7 +23,11 @@ pub fn evaluar(modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto {
         return Veredicto::Negar { motivo: "En modo Plan no se cambian archivos".into() };
     }
     match revisar(accion, carpeta) {
-        Ok(alcance) if modo == Modo::Auto || alcance == Alcance::Lee || (alcance == Alcance::Consulta && modo == Modo::Plan) => {
+        Ok(alcance)
+            if modo == Modo::Auto
+                || alcance == Alcance::Lee
+                || (alcance == Alcance::Consulta && modo == Modo::Plan) =>
+        {
             Veredicto::Permitir
         }
         Ok(_) => Veredicto::Preguntar { motivo: POR_MODO.into() },
@@ -84,7 +88,9 @@ fn revisar(accion: &Accion, carpeta: &Path) -> Result<Alcance, String> {
             }
             Err(revision.motivos.join("; "))
         }
-        Accion::Herramienta { nombre } if ["malacate/delegar", "malacate/estado", "malacate/resultado"].contains(&nombre.as_str()) => {
+        Accion::Herramienta { nombre }
+            if ["malacate/delegar", "malacate/estado", "malacate/resultado"].contains(&nombre.as_str()) =>
+        {
             Ok(Alcance::Cambia)
         }
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
@@ -116,13 +122,37 @@ fn frenos(comando: &str) -> Vec<&'static str> {
             "Puede borrar trabajo que no se recupera",
         ),
         (
-            git && hay(&["--amend", "rebase", "filter-branch", "filter-repo", "--force", "--force-with-lease", "reflog"]),
+            git && hay(&[
+                "--amend",
+                "rebase",
+                "filter-branch",
+                "filter-repo",
+                "--force",
+                "--force-with-lease",
+                "reflog",
+            ]),
             "Reescribe la historia de Git",
         ),
-        (hay(&["curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "telnet"]), "Se conecta a internet o a otro equipo"),
         (
-            hay(&["sudo", "doas", "su", "pkexec", "apt", "apt-get", "dnf", "pacman", "snap", "brew", "systemctl", "mount", "chown"])
-                || hay(&["cargo"]) && hay(&["install"])
+            hay(&["curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "telnet"]),
+            "Se conecta a internet o a otro equipo",
+        ),
+        (
+            hay(&[
+                "sudo",
+                "doas",
+                "su",
+                "pkexec",
+                "apt",
+                "apt-get",
+                "dnf",
+                "pacman",
+                "snap",
+                "brew",
+                "systemctl",
+                "mount",
+                "chown",
+            ]) || hay(&["cargo"]) && hay(&["install"])
                 || hay(&["npm", "pnpm", "yarn"]) && hay(&["-g", "--global", "global"]),
             "Cambia el sistema o pide permisos de administrador",
         ),

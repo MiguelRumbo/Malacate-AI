@@ -35,8 +35,22 @@ const QUITAR: &[&str] = &[
 
 /// Una regla `ask` gana a cualquier `allow` de la persona o del proyecto.
 const CONSULTAR: &[&str] = &[
-    "Bash", "PowerShell", "Monitor", "Edit", "Write", "NotebookEdit", "Read", "Glob", "Grep", "WebFetch", "WebSearch",
-    "Artifact", "RemoteTrigger", "SendMessage", "CronCreate", "mcp__*",
+    "Bash",
+    "PowerShell",
+    "Monitor",
+    "Edit",
+    "Write",
+    "NotebookEdit",
+    "Read",
+    "Glob",
+    "Grep",
+    "WebFetch",
+    "WebSearch",
+    "Artifact",
+    "RemoteTrigger",
+    "SendMessage",
+    "CronCreate",
+    "mcp__*",
 ];
 
 pub struct MotorClaude;
@@ -107,7 +121,8 @@ fn preguntar(subtipo: &str) -> Result<Value, ErrorMotor> {
 }
 
 fn leer_modelos(respuesta: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
-    let lista = respuesta["models"].as_array().ok_or_else(|| ErrorMotor::NoDisponible("sin lista de modelos".into()))?;
+    let lista =
+        respuesta["models"].as_array().ok_or_else(|| ErrorMotor::NoDisponible("sin lista de modelos".into()))?;
     Ok(lista
         .iter()
         .filter_map(|m| {
@@ -202,7 +217,9 @@ impl Traductor {
         let herramienta = pide["tool_name"].as_str().unwrap_or_default();
         let motivo = match herramienta {
             "AskUserQuestion" => Some("Haz la pregunta en tu respuesta."),
-            "ExitPlanMode" if self.pedido.modo == Modo::Plan => Some("Sigue en modo plan: entrega el plan en tu respuesta."),
+            "ExitPlanMode" if self.pedido.modo == Modo::Plan => {
+                Some("Sigue en modo plan: entrega el plan en tu respuesta.")
+            }
             _ => None,
         };
         if let Some(motivo) = motivo {
@@ -220,8 +237,9 @@ impl Traductor {
         // Sin ruta propia, buscan en la carpeta; un patrón absoluto o con `..` debe verse.
         let ruta = || dato("path").map_or_else(|| self.pedido.carpeta.clone(), PathBuf::from);
         match herramienta {
-            "Bash" => dato("command")
-                .map_or_else(desconocida, |c| Accion::Ejecutar { comando: c.to_string(), carpeta: None }),
+            "Bash" => {
+                dato("command").map_or_else(desconocida, |c| Accion::Ejecutar { comando: c.to_string(), carpeta: None })
+            }
             "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => dato("file_path")
                 .or_else(|| dato("notebook_path"))
                 .map_or_else(desconocida, |r| Accion::Escribir { rutas: vec![r.into()] }),
@@ -330,7 +348,9 @@ impl Traductor {
         // Un turno que no llegó al modelo informa ceros: no hay dato que guardar.
         lista
             .into_iter()
-            .filter(|c| [c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida].iter().any(|n| n.is_some_and(|n| n > 0)))
+            .filter(|c| {
+                [c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida].iter().any(|n| n.is_some_and(|n| n > 0))
+            })
             .collect()
     }
 }
@@ -389,8 +409,14 @@ impl crate::sesion::Traductor for Traductor {
         argumentos.extend(
             // Cambiar de copia dejaría al freno mirando la carpeta equivocada.
             [
-                "--disallowedTools", "EnterWorktree", "--permission-mode", modo, "--permission-prompt-tool", "stdio",
-                "--strict-mcp-config", "--settings",
+                "--disallowedTools",
+                "EnterWorktree",
+                "--permission-mode",
+                modo,
+                "--permission-prompt-tool",
+                "stdio",
+                "--strict-mcp-config",
+                "--settings",
             ]
             .map(String::from),
         );
@@ -475,7 +501,9 @@ impl crate::sesion::Traductor for Traductor {
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         self.rechazo
-            .map(|reinicio| EventoMotor::Limite { reinicio, detalle: "Claude cerró tras rechazar la petición".into() })
+            .map(|reinicio| EventoMotor::Limite {
+                reinicio, detalle: "Claude cerró tras rechazar la petición".into()
+            })
             .into_iter()
             .collect()
     }
@@ -750,7 +778,12 @@ mod pruebas {
         assert!(!eventos.iter().any(|e| matches!(e, EventoMotor::Texto(_))));
         assert_eq!(
             eventos[1],
-            EventoMotor::Cuota(vec![Ventana { grupo: None, minutos: Some(300), usado: 100.0, reinicio: Some(1900000000) }])
+            EventoMotor::Cuota(vec![Ventana {
+                grupo: None,
+                minutos: Some(300),
+                usado: 100.0,
+                reinicio: Some(1900000000)
+            }])
         );
         assert_eq!(
             ultimo(&mensajes),
@@ -758,7 +791,8 @@ mod pruebas {
         );
         assert_eq!(ultimo(&[aviso, final_con(true, "x")]), EventoMotor::Limite { reinicio: None, detalle: "x".into() });
 
-        let habla = json!({"type":"assistant","session_id":"s","message":{"content":[{"type":"text","text":"usage limit"}]}});
+        let habla =
+            json!({"type":"assistant","session_id":"s","message":{"content":[{"type":"text","text":"usage limit"}]}});
         assert_eq!(ultimo(&[habla, final_con(false, "usage limit")]), EventoMotor::Fin);
         assert_eq!(ultimo(&[rechazo("rejected"), final_con(false, "Listo.")]), EventoMotor::Fin);
         assert_eq!(
@@ -812,12 +846,18 @@ mod pruebas {
             {"kind":"session","percent":12,"scope":null,"resets_at":fecha},
             {"kind":"weekly_scoped","percent":34,"scope":{"model":{"display_name":"Opus"}},"resets_at":fecha},
             {"kind":"weekly_all","percent":null,"resets_at":fecha}]}});
-        assert_eq!(leer_cuota(&r).unwrap(), vec![ventana(None, Some(300), 12.0), ventana(Some("Opus"), Some(10080), 34.0)]);
+        assert_eq!(
+            leer_cuota(&r).unwrap(),
+            vec![ventana(None, Some(300), 12.0), ventana(Some("Opus"), Some(10080), 34.0)]
+        );
 
         let r = json!({"rate_limits_available":true,"rate_limits":{
             "five_hour":{"utilization":5,"resets_at":fecha},"seven_day":null,
             "seven_day_opus":{"utilization":6,"resets_at":fecha}}});
-        assert_eq!(leer_cuota(&r).unwrap(), vec![ventana(None, Some(300), 5.0), ventana(Some("opus"), Some(10080), 6.0)]);
+        assert_eq!(
+            leer_cuota(&r).unwrap(),
+            vec![ventana(None, Some(300), 5.0), ventana(Some("opus"), Some(10080), 6.0)]
+        );
         assert!(leer_cuota(&json!({"rate_limits_available":false,"rate_limits":null})).is_err());
     }
 
