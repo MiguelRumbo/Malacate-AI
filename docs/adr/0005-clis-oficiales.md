@@ -1,8 +1,8 @@
 # 0005: Usar las CLIs oficiales como motores
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
-- Decisores: [Claude→MiguelRumbo], falta confirmar
+- Decisores: [Claude→MiguelRumbo]
 - Afecta a: motores, cuotas, permisos
 
 ## Contexto y problema

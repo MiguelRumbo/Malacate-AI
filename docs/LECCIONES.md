@@ -52,3 +52,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Delimita como dato todo texto que no escribió la persona.
 - **Cómo detectarlo:** Prueba con una acción que contiene un encabezado del paquete.
 - **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0006 · El encierro de una CLI se prueba, no se supone
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores
+- **Qué pasó:** El modo de Codex «solo la carpeta» leía todo el disco y dejaba publicar en un remoto local.
+- **Causa:** Se confió en el nombre del modo y no se midió qué permitía.
+- **Regla:** Comprueba con comandos reales qué deja leer, escribir y publicar cada modo antes de ofrecerlo.
+- **Cómo detectarlo:** `codex sandbox` con lecturas y escrituras fuera de la copia, sin gastar cuota.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]

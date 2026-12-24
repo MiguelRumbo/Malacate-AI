@@ -1,8 +1,8 @@
 # 0003: Un crate por módulo y contratos aparte
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
-- Decisores: [Claude→MiguelRumbo], falta confirmar
+- Decisores: [Claude→MiguelRumbo]
 - Afecta a: todos los módulos
 
 ## Contexto y problema

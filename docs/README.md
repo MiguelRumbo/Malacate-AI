@@ -10,7 +10,7 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md) y [0009, consumo local](adr/0009-consumo-local.md)
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md) y [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md)
 - [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md), [telemetría y precios](investigacion/telemetria.md)
 - [Planes](planes/) — planes de implementación por tema
 
@@ -18,17 +18,17 @@
 
 | Módulo | Estado | Contrato | Doc |
 |---|---|---|---|
-| nucleo | planeado, etapa 0 | sin contrato | [arquitectura.md](arquitectura.md) |
+| nucleo | planeado, etapa 1 | sin contrato | [arquitectura.md](arquitectura.md) |
 | proyectos | planeado, etapa 1 | 0.1.0 borrador | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/hilos.md](modulos/hilos.md) |
-| motores | planeado, etapa 0 | 0.1.0 borrador | [modulos/motores.md](modulos/motores.md) |
+| motores | en construcción, etapa 0 | 0.2.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | planeado, etapa 1 | 0.1.0 borrador | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/reparto.md](modulos/reparto.md) |
 | delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |
 | consumo | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | planeado, etapa 1 | 0.1.0 borrador | [modulos/contexto.md](modulos/contexto.md) |
-| permisos | planeado, etapa 1 | 0.1.0 borrador | [modulos/permisos.md](modulos/permisos.md) |
+| permisos | en construcción, etapa 0–1 | 0.2.0 | [modulos/permisos.md](modulos/permisos.md) |
 | git | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/git.md](modulos/git.md) |
 
 Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.

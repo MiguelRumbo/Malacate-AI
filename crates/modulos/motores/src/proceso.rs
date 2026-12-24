@@ -1,0 +1,296 @@
+//! Abre una CLI, conversa con ella línea por línea y la cierra con todo lo que abrió.
+
+use contratos::motores::ErrorMotor;
+use serde_json::Value;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::thread;
+use std::time::{Duration, Instant};
+
+/// Tiempo para que la CLI guarde su sesión antes de cerrarla a la fuerza.
+const DESPEDIDA: Duration = Duration::from_secs(3);
+const RESPIRO: Duration = Duration::from_millis(20);
+const LINEA_MAXIMA: u64 = 16 * 1024 * 1024;
+
+pub struct Arranque<'a> {
+    pub programa: &'a str,
+    pub argumentos: Vec<String>,
+    pub carpeta: &'a Path,
+    /// Variables que confundirían a la CLI si Malacate corre dentro de otra IA.
+    pub quitar_entorno: &'a [&'a str],
+}
+
+pub enum Llegada {
+    Mensaje(Value),
+    Nada,
+    Cerro,
+}
+
+pub struct Proceso {
+    hijo: Child,
+    entrada: Option<Sender<String>>,
+    lineas: Receiver<String>,
+    errores: Receiver<String>,
+}
+
+impl Proceso {
+    pub fn abrir(arranque: &Arranque<'_>) -> Result<Self, ErrorMotor> {
+        let programa = buscar(arranque.programa)?;
+        let mut orden = Command::new(programa);
+        orden
+            .args(&arranque.argumentos)
+            .current_dir(arranque.carpeta)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for variable in arranque.quitar_entorno {
+            orden.env_remove(variable);
+        }
+        // En su propio grupo, para poder cerrar también lo que la CLI abra.
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut orden, 0);
+        #[cfg(windows)]
+        std::os::windows::process::CommandExt::creation_flags(&mut orden, 0x0800_0000);
+        let mut hijo = orden.spawn().map_err(|e| ErrorMotor::Falla(format!("No pude abrir {}: {e}", arranque.programa)))?;
+
+        // Un hilo por tubo: si uno se llena sin que nadie lo lea, la CLI se congela.
+        let mut tubo = hijo.stdin.take().expect("entrada pedida");
+        let (entrada, por_escribir) = mpsc::channel::<String>();
+        thread::spawn(move || {
+            for linea in por_escribir {
+                if tubo.write_all(linea.as_bytes()).and_then(|()| tubo.flush()).is_err() {
+                    break;
+                }
+            }
+        });
+        let salida = hijo.stdout.take().expect("salida pedida");
+        let (enviar, lineas) = mpsc::sync_channel::<String>(1024);
+        thread::spawn(move || {
+            let mut lector = BufReader::new(salida);
+            let mut linea = Vec::new();
+            while lector.by_ref().take(LINEA_MAXIMA).read_until(b'\n', &mut linea).is_ok_and(|n| n > 0) {
+                // Una línea sin fin agotaría la memoria: se deja de leer y el turno acaba.
+                if linea.len() as u64 == LINEA_MAXIMA {
+                    break;
+                }
+                if enviar.send(String::from_utf8_lossy(&linea).into_owned()).is_err() {
+                    break;
+                }
+                linea.clear();
+            }
+        });
+        let avisos = hijo.stderr.take().expect("errores pedidos");
+        let (avisar, errores) = mpsc::channel();
+        thread::spawn(move || avisar.send(ultimas_lineas(avisos)));
+        Ok(Self { hijo, entrada: Some(entrada), lineas, errores })
+    }
+
+    pub fn enviar(&self, mensaje: &Value) {
+        // Si la CLI ya cerró, su salida dirá por qué.
+        if let Some(entrada) = &self.entrada {
+            let _ = entrada.send(format!("{mensaje}\n"));
+        }
+    }
+
+    /// Espera el siguiente mensaje JSON. Lo que no es JSON se descarta.
+    pub fn recibir(&mut self, espera: Duration) -> Llegada {
+        let hasta = Instant::now() + espera;
+        loop {
+            // Un programa que la CLI dejó abierto puede retener el tubo después de que ella cerró.
+            let cerro = matches!(self.hijo.try_wait(), Ok(Some(_)));
+            let falta = hasta.saturating_duration_since(Instant::now());
+            let turno = if cerro { RESPIRO * 5 } else { falta.min(Duration::from_millis(250)) };
+            match self.lineas.recv_timeout(turno) {
+                Ok(linea) => {
+                    if let Ok(valor) = serde_json::from_str(linea.trim()) {
+                        return Llegada::Mensaje(valor);
+                    }
+                }
+                Err(RecvTimeoutError::Disconnected) => return Llegada::Cerro,
+                Err(RecvTimeoutError::Timeout) if cerro => return Llegada::Cerro,
+                Err(RecvTimeoutError::Timeout) => {}
+            }
+            if Instant::now() >= hasta {
+                return Llegada::Nada;
+            }
+        }
+    }
+
+    /// Lo último que la CLI escribió como error, tras cerrarse.
+    pub fn motivo(&self) -> String {
+        self.errores.recv_timeout(Duration::from_millis(250)).unwrap_or_default()
+    }
+
+    /// Cierra la entrada, espera un momento y termina lo que quede.
+    pub fn despedir(&mut self) {
+        // Al cerrar la CLI sus hijos quedan huérfanos: hay que anotarlos antes.
+        #[cfg(unix)]
+        let hijos = descendientes(self.hijo.id());
+        self.entrada = None;
+        let hasta = Instant::now() + DESPEDIDA;
+        while Instant::now() < hasta && matches!(self.hijo.try_wait(), Ok(None)) {
+            // La CLI se atora al despedirse si nadie lee su salida.
+            while self.lineas.try_recv().is_ok() {}
+            thread::sleep(RESPIRO);
+        }
+        self.matar();
+        #[cfg(unix)]
+        {
+            let vivos = procesos();
+            terminar(hijos.iter().filter(|h| vivos.iter().any(|v| v.id == h.id && v.grupo == h.grupo)));
+        }
+    }
+
+    fn matar(&mut self) {
+        let id = self.hijo.id();
+        // Claude abre cada comando en su propio grupo, así que no basta con el de la CLI.
+        #[cfg(unix)]
+        {
+            let hijos = descendientes(id);
+            callado("kill", &["-KILL".into(), "--".into(), format!("-{id}")]);
+            terminar(hijos.iter());
+        }
+        #[cfg(windows)]
+        callado("taskkill", &["/T".into(), "/F".into(), "/PID".into(), id.to_string()]);
+        let _ = self.hijo.kill();
+        let _ = self.hijo.wait();
+    }
+}
+
+impl Drop for Proceso {
+    fn drop(&mut self) {
+        self.matar();
+    }
+}
+
+fn callado(programa: &str, argumentos: &[String]) {
+    let _ = Command::new(programa).args(argumentos).stdout(Stdio::null()).stderr(Stdio::null()).status();
+}
+
+#[cfg(unix)]
+struct EnMarcha {
+    id: u32,
+    padre: u32,
+    grupo: u32,
+}
+
+#[cfg(unix)]
+fn procesos() -> Vec<EnMarcha> {
+    let salida = Command::new("ps").args(["-A", "-o", "pid=,ppid=,pgid="]).output().map(|s| s.stdout).unwrap_or_default();
+    String::from_utf8_lossy(&salida)
+        .lines()
+        .filter_map(|linea| {
+            let mut n = linea.split_whitespace().map(|n| n.parse().ok());
+            Some(EnMarcha { id: n.next()??, padre: n.next()??, grupo: n.next()?? })
+        })
+        .collect()
+}
+
+/// Todo lo que cuelga de un proceso, sin contarlo a él.
+#[cfg(unix)]
+fn descendientes(raiz: u32) -> Vec<EnMarcha> {
+    let mut familia = vec![raiz];
+    let (mut hallados, mut resto) = (Vec::new(), procesos());
+    loop {
+        let (nuevos, otros): (Vec<_>, Vec<_>) = resto.into_iter().partition(|p| familia.contains(&p.padre));
+        if nuevos.is_empty() {
+            return hallados;
+        }
+        familia.extend(nuevos.iter().map(|p| p.id));
+        hallados.extend(nuevos);
+        resto = otros;
+    }
+}
+
+#[cfg(unix)]
+fn terminar<'a>(procesos: impl Iterator<Item = &'a EnMarcha>) {
+    let ids: Vec<String> = procesos.map(|p| p.id.to_string()).collect();
+    if !ids.is_empty() {
+        callado("kill", &[vec!["-KILL".to_string(), "--".into()], ids].concat());
+    }
+}
+
+/// Conversación corta para preguntar un dato sin enviar mensajes a un modelo.
+pub fn consultar<T>(
+    arranque: &Arranque<'_>,
+    preguntas: &[Value],
+    limite: Duration,
+    mut leer: impl FnMut(&Value) -> Option<Result<T, ErrorMotor>>,
+) -> Result<T, ErrorMotor> {
+    let mut proceso = Proceso::abrir(arranque)?;
+    for pregunta in preguntas {
+        proceso.enviar(pregunta);
+    }
+    let hasta = Instant::now() + limite;
+    loop {
+        match proceso.recibir(hasta.saturating_duration_since(Instant::now())) {
+            Llegada::Mensaje(valor) => {
+                if let Some(respuesta) = leer(&valor) {
+                    return respuesta;
+                }
+            }
+            Llegada::Cerro => return Err(ErrorMotor::NoDisponible(proceso.motivo())),
+            Llegada::Nada => return Err(ErrorMotor::NoDisponible(format!("{} no respondió", arranque.programa))),
+        }
+    }
+}
+
+/// Corre un comando que termina solo y devuelve su salida.
+pub fn ejecutar(arranque: &Arranque<'_>, limite: Duration) -> Result<String, ErrorMotor> {
+    let mut proceso = Proceso::abrir(arranque)?;
+    proceso.entrada = None;
+    let hasta = Instant::now() + limite;
+    let mut salida = String::new();
+    loop {
+        match proceso.lineas.recv_timeout(hasta.saturating_duration_since(Instant::now())) {
+            Ok(linea) => salida.push_str(&linea),
+            Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Timeout) => {
+                return Err(ErrorMotor::NoDisponible(format!("{} no respondió", arranque.programa)));
+            }
+        }
+    }
+    loop {
+        match proceso.hijo.try_wait() {
+            Ok(Some(estado)) if estado.success() => return Ok(salida),
+            Ok(None) if Instant::now() < hasta => thread::sleep(RESPIRO),
+            Ok(None) => return Err(ErrorMotor::NoDisponible(format!("{} no terminó", arranque.programa))),
+            _ => return Err(ErrorMotor::NoDisponible(proceso.motivo())),
+        }
+    }
+}
+
+fn ultimas_lineas(mut tubo: impl Read) -> String {
+    let mut todo = Vec::new();
+    let mut parte = [0u8; 4096];
+    while let Ok(n) = tubo.read(&mut parte) {
+        if n == 0 {
+            break;
+        }
+        todo.extend_from_slice(&parte[..n]);
+        if todo.len() > 16_384 {
+            todo.drain(..todo.len() - 8_192);
+        }
+    }
+    let texto = String::from_utf8_lossy(&todo);
+    let lineas: Vec<&str> = texto.lines().filter(|l| !l.trim().is_empty()).collect();
+    lineas[lineas.len().saturating_sub(3)..].join(" | ")
+}
+
+/// En Windows prueba también `.cmd`: Rust solo encuentra `.exe` por sí mismo.
+pub fn buscar(nombre: &str) -> Result<PathBuf, ErrorMotor> {
+    let ruta = Path::new(nombre);
+    if ruta.is_absolute() && ruta.is_file() {
+        return Ok(ruta.to_path_buf());
+    }
+    let extensiones: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
+    std::env::var_os("PATH")
+        .iter()
+        .flat_map(std::env::split_paths)
+        .filter(|carpeta| carpeta.is_absolute())
+        .flat_map(|carpeta| extensiones.iter().map(move |e| carpeta.join(format!("{nombre}{e}"))))
+        .find(|candidato| candidato.is_file())
+        .ok_or_else(|| ErrorMotor::NoInstalado(nombre.to_string()))
+}

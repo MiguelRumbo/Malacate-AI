@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa de diseño. **No hay código de la app y no se escribe hasta que MiguelRumbo apruebe** el [diseño](docs/specs/2026-12-23-malacate-design.md) y después un plan en `docs/planes/`.
+Etapa 0, en construcción: `crates/` tiene los contratos, los motores, el freno y el ensayo. Todavía no hay ventana. Sigue el [plan](docs/planes/2026-12-23-etapa-0-prueba-real.md).
 
 ## Con quién trabajas
 
@@ -62,7 +62,11 @@ MiguelRumbo dirige el producto y no programa. Por eso:
 | Datos | SQLite local, con migraciones |
 | Diseño | OpenPencil, `diseno/malacate.fig` |
 
-Los comandos de instalar, probar, revisar y compilar se agregan aquí con el primer código.
+| Para… | Comando |
+|---|---|
+| Probar todo, sin red ni cuota | `cargo test --workspace` |
+| Ver versión, modelos y cuota de cada IA, sin gastar | `cargo run -p ensayo -- consultar` |
+| Ensayo con IAs reales. **Gasta cuota: pregunta antes** | `cargo run -p ensayo -- real --gasta-cuota` |
 
 ## UI
 

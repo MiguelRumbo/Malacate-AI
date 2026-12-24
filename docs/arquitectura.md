@@ -1,6 +1,6 @@
 # Arquitectura de Malacate AI
 
-- Estado: **propuesta**, 2026-12-23. Los porqués están en [adr/](adr/).
+- Estado: **aprobada**, 2026-12-23. Los porqués están en [adr/](adr/).
 
 ## Resumen
 
@@ -127,10 +127,10 @@ Las líneas punteadas son etapas posteriores.
 
 | Módulo | Ofrece | Usa | Apagable | Etapa |
 |---|---|---|---|---|
-| `nucleo` | registro, eventos, configuración, base de datos | nada | no | 0 |
+| `nucleo` | registro, eventos, configuración, base de datos | nada | no | 1 |
 | `motores` | sesiones con cada IA | nada | cada motor por separado | 0 |
 | `proyectos` | proyectos y sus reglas | nada | no | 1 |
-| `permisos` | decidir si una acción procede | nada | no | 1 |
+| `permisos` | decidir si una acción procede | nada | no | 0–1 |
 | `contexto` | paquete de contexto y memoria | nada | no | 1 |
 | `git` | worktrees, cambios y rescate | nada | no | 1 |
 | `cuotas` | cuánto queda | `motores` | no | 1 |
@@ -243,3 +243,4 @@ stateDiagram-v2
 - [0007: reparto por reglas y agentes de varias IAs](adr/0007-reparto-y-delegacion.md)
 - [0008: aprendizaje continuo con conteos y límites](adr/0008-aprendizaje-continuo.md)
 - [0009: medir consumo y tiempo en este equipo](adr/0009-consumo-local.md)
+- [0010: sesiones en dos sentidos y freno decidido por la app](adr/0010-sesiones-y-freno-en-la-app.md)

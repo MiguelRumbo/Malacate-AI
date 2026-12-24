@@ -267,7 +267,7 @@ Fuentes: [Claude](https://code.claude.com/docs/en/sub-agents) · [Codex](https:/
 
 ## 7. Pendiente para la etapa 0
 
-Todo esto exige enviar mensajes (gasta cuota) y queda [S]:
+Los puntos 1 a 4 se comprobaron el 2026-12-23: ver el [resultado del ensayo](../planes/2026-12-23-etapa-0-prueba-real.md#resultado-del-ensayo-real-2026-12-23). El resto queda [S]:
 
 1. Provocar un permiso real en las tres y guardar las muestras.
 2. Formato exacto de `can_use_tool` por `stream-json` y estabilidad de `get_usage`.

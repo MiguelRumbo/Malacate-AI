@@ -1,9 +1,9 @@
 # Módulo `motores`
 
-- Estado: planeado
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.1.0 (borrador)
+- Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.2.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
-- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
+- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
 ## Propósito
 
@@ -15,12 +15,18 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `disponibles` | nada | lista de `Motor`: IA, versión, capacidades, cuenta | ninguno propio |
-| `modelos` | IA | lista de `Modelo`: nombre, empresa, esfuerzos que admite y si admite Auto | `NoInstalado`, `SinSesion` |
-| `iniciar` | IA, modelo, esfuerzo, modo, carpeta, paquete, sesión previa opcional, llave de ayudantes opcional | flujo de `EventoMotor` | `NoInstalado`, `SinSesion`, `VersionNoSoportada` |
-| `responder` | sesión, decisión sobre un permiso | nada | `SesionCerrada` |
-| `interrumpir` | sesión | nada | `SesionCerrada` |
-| `cuota` | cuenta | `Cuota`: ventanas, porcentaje, reinicio y si es dato informado | `NoDisponible` |
+| `version` | nada | versión instalada | `NoInstalado` |
+| `modelos` | nada | lista de `Modelo`: id, nombre y esfuerzos que admite | `NoInstalado`, `SinSesion`, `NoDisponible` |
+| `cuota` | nada | lista de `Ventana`: grupo, duración, porcentaje usado y reinicio | `NoDisponible` |
+| `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes | `Sesion` | `NoInstalado`, `Falla` |
+
+Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
+
+| Método | Recibe | Devuelve | Errores |
+|---|---|---|---|
+| `siguiente` | cuánto esperar | `EventoMotor`, o nada si no hubo novedades | `SesionCerrada` |
+| `responder` | id del permiso, decisión | nada | `SesionCerrada`, `PermisoVencido` |
+| `interrumpir` | nada | nada | `SesionCerrada` |
 
 ### Eventos que emite
 
@@ -61,14 +67,22 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 
 Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-traducción-de-modos).
 
-| Malacate | Claude | Codex (`app-server` / CLI) | Antigravity (ACP / CLI) |
+| Malacate | Claude | Codex (`app-server`) | Antigravity (ACP) |
 |---|---|---|---|
-| Plan | `--permission-mode plan` | `collaborationMode.mode="plan"`, `read-only`, `on-request` / `-s read-only -a on-request` | `plan` / `--mode plan` |
-| Preguntar | `--permission-mode manual` | `read-only`, `on-request`, `approvalsReviewer="user"` / `-s read-only -a on-request` | `default` / sin `--mode`; usar ACP |
-| Auto | `--permission-mode auto` | `workspace-write`, `on-request`, `auto_review` / `--approve-for-me` | `auto` / `--mode auto` |
-| Sin freno | `--permission-mode bypassPermissions` | `danger-full-access`, `never` / `--dangerously-bypass-approvals-and-sandbox` | `--dangerously-skip-permissions` |
+| Plan | `plan` | modo `plan`, perfil propio | `plan` |
+| Preguntar | `manual` y reglas `ask` | perfil propio, `on-request`, revisa `user` | `default` |
+| Auto | igual que Preguntar; contesta `permisos` | igual que Preguntar; contesta `permisos` | `default`; contesta `permisos` |
+| Sin freno | `bypassPermissions` | acceso total, `never` | `--dangerously-skip-permissions` |
 
-Si un motor o modelo no admite Auto, se cae a Preguntar, nunca a Sin freno. El freno propio de Malacate se agrega encima ([ADR 0006](../adr/0006-permisos-automaticos.md)).
+### Lo que se apaga para que el freno valga
+
+Con cualquier modo que no sea Sin freno, y solo durante el turno:
+
+- **Claude:** hooks y servidores MCP personales. Conserva la sesión y el `CLAUDE.md`.
+- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta. Al abrir la conversación se le explica ese límite, o confunde «no lo veo» con «no existe» y se rinde.
+- **Antigravity:** nada. No se encontró cómo ignorar sus permisos guardados en una ejecución.
+
+La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
 
 ## Decisiones de diseño
 
@@ -84,5 +98,8 @@ RF-01, RF-02, RF-14, RF-25 y RF-26. Cada adaptador se prueba con muestras guarda
 ## Pendientes y riesgos
 
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
+- **Antigravity no ofrece Auto todavía:** crea archivos del proyecto sin consultar, también en Preguntar, y un permiso guardado antes por la persona se cumple sin consultar a Malacate.
+- **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
+- El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.
+- En Claude, al retomar una sesión, el consumo no incluye a sus subagentes.
 - Las conexiones candidatas (`codex app-server`, flujo JSON de Claude y `agy acp`) se confirman en la etapa 0.
-- Falta comprobar de dónde sale el uso de contexto en cada CLI.
