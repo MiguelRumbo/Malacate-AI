@@ -1,27 +1,25 @@
-import { Plus } from "lucide-react";
-import type { Estado, Ia, Proyecto } from "../../contratos";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import type { Hilo, Proyecto, Solicitud } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
+import { hace } from "../../ui/hora";
+import { MarcaEstado } from "../../ui/MarcaEstado";
+import { marcaDe, ordenar } from "../../ui/estados";
 import "./proyectos.css";
 
 const t = textos.proyectos;
 
-type HiloEnBarra = { id: number; nombre: string; ia: Ia | null; estado: Estado };
+export type HiloEnBarra = { hilo: Hilo; nombre: string; pide?: Solicitud };
 export type ProyectoEnBarra = {
   proyecto: Proyecto;
-  estado: Estado | undefined;
-  teNecesita: boolean;
-  /** Los que están abiertos, sin el chat del proyecto. */
+  /** Su chat principal y los ayudantes: cuentan para el estado del proyecto. */
+  propios: HiloEnBarra[];
+  /** Los que la persona abrió y no archivó. */
   hilos: HiloEnBarra[];
 };
 
-function estadoDe({ estado, teNecesita }: Pick<ProyectoEnBarra, "estado"> & { teNecesita?: boolean }) {
-  if (teNecesita || estado?.tipo === "EsperaPermiso") return "teNecesita";
-  if (estado?.tipo === "Trabajando") return "trabajando";
-  if (estado?.tipo === "EsperaCuota") return "espera";
-  if (estado?.tipo === "EsperaLugar") return "enFila";
-  return estado?.tipo === "Interrumpido" ? "interrumpido" : "quieto";
-}
+const conMarca = (h: HiloEnBarra) => ({ ...h, ...marcaDe(h.hilo, h.pide) });
 
 type Props = {
   proyectos: ProyectoEnBarra[];
@@ -29,14 +27,46 @@ type Props = {
   alElegir: (id: number) => void;
   /** El que se ve ahora; `null`, el chat del proyecto. */
   hiloElegido: number | null;
-  alElegirHilo: (hilo: number) => void;
-  alAbrirHilo: () => void;
+  alElegirHilo: (hilo: Hilo) => void;
   alAgregar: () => void;
+  ahora: number;
 };
 
-export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alElegirHilo, alAbrirHilo, alAgregar }: Props) {
+export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alElegirHilo, alAgregar, ahora }: Props) {
+  // Lo que la persona abrió o cerró a mano. Los demás: solo el elegido está abierto.
+  const [abiertos, setAbiertos] = useState<Record<number, boolean>>({});
+  const [terminados, setTerminados] = useState<Record<number, boolean>>({});
+  // Nada cambia de lugar mientras el cursor está encima.
+  const [encima, setEncima] = useState(false);
+  const orden = useRef(new Map<number, number>());
+
+  function acomodar(hilos: HiloEnBarra[]) {
+    const lista = ordenar(hilos.map(conMarca));
+    if (encima) return lista.sort((a, b) => (orden.current.get(a.hilo.id) ?? Infinity) - (orden.current.get(b.hilo.id) ?? Infinity));
+    lista.forEach((h, i) => orden.current.set(h.hilo.id, i));
+    return lista;
+  }
+
+  const renglon = ({ hilo, nombre, marca, texto }: ReturnType<typeof conMarca>) => (
+    <li key={hilo.id}>
+      <button type="button" className={`barra-hilo ${hilo.ia ? `ia-${hilo.ia}` : ""}`} aria-current={hilo.id === hiloElegido ? "page" : undefined} onClick={() => alElegirHilo(hilo)}>
+        <span className="barra-tramo" aria-hidden="true">
+          {hilo.antes && <span className={`ia-${hilo.antes}`} />}
+          <span />
+        </span>
+        <span className="proyectos-nombre">{nombre}</span>
+        {hilo.movido !== null && <span className="barra-hace">{hace(hilo.movido, ahora)}</span>}
+        <span className={`proyectos-estado ${marca}`}>
+          <MarcaEstado marca={marca} />
+          <span>{texto}</span>
+          {hilo.ia && <span className="solo-lectores">, {textos.ias[hilo.ia]}</span>}
+        </span>
+      </button>
+    </li>
+  );
+
   return (
-    <nav className="proyectos" aria-label={textos.barra.proyectos}>
+    <nav className="proyectos" aria-label={textos.barra.proyectos} onPointerEnter={() => setEncima(true)} onPointerLeave={() => setEncima(false)}>
       <div className="barra-titulo">
         {textos.barra.proyectos}
         <Boton className="proyectos-mas" aria-label={t.agregar} title={t.agregar} onClick={alAgregar}>
@@ -44,40 +74,42 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
         </Boton>
       </div>
       <ul>
-        {proyectos.map((p) => {
-          const estado = estadoDe(p);
+        {proyectos.map(({ proyecto: p, propios, hilos }) => {
+          const abierto = abiertos[p.id] ?? p.id === elegido;
+          // Plegado, dice lo que más urge de todo el proyecto.
+          const { marca, texto } = ordenar((abierto ? propios : [...propios, ...hilos]).map(conMarca))[0] ?? { marca: "quieto" as const, texto: "" };
+          const vivos = acomodar(hilos.filter((h) => h.hilo.situacion !== "Terminado"));
+          const hechos = acomodar(hilos.filter((h) => h.hilo.situacion === "Terminado"));
+          const Flecha = abierto ? ChevronDown : ChevronRight;
           return (
-            <li key={p.proyecto.id}>
-              <button type="button" aria-current={p.proyecto.id === elegido ? (hiloElegido === null ? "page" : "true") : undefined} onClick={() => alElegir(p.proyecto.id)}>
-                <span className="proyectos-nombre">{p.proyecto.nombre}</span>
-                <span className={`proyectos-estado ${estado}`}>{t.estado[estado]}</span>
-              </button>
-              {p.proyecto.id === elegido && (
-                <ul className="proyectos-hilos" aria-label={t.hilos(p.proyecto.nombre)}>
-                  {p.hilos.map((h) => {
-                    const suyo = estadoDe(h);
-                    return (
-                      <li key={h.id}>
-                        <button type="button" className={h.ia ? `ia-${h.ia}` : undefined} aria-current={h.id === hiloElegido ? "page" : undefined} onClick={() => alElegirHilo(h.id)}>
-                          <span className="proyectos-nombre">{h.nombre}</span>
-                          <span className={`proyectos-estado ${suyo}`}>
-                            {h.ia && (
-                              <>
-                                <span className="punto" aria-hidden="true" /> {textos.ias[h.ia]}
-                                {" · "}
-                              </>
-                            )}
-                            {t.estado[suyo]}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                  <li>
-                    <button type="button" className="proyectos-abrir" onClick={alAbrirHilo}>
-                      <Plus size={14} aria-hidden="true" /> {textos.abrirHilo.abrir}
-                    </button>
-                  </li>
+            <li key={p.id}>
+              <div className="barra-proyecto">
+                <button type="button" className="barra-flecha" aria-expanded={abierto} aria-label={t.hilos(p.nombre)} onClick={() => setAbiertos({ ...abiertos, [p.id]: !abierto })}>
+                  <Flecha size={14} aria-hidden="true" />
+                </button>
+                <button type="button" className="barra-nombre" aria-current={p.id === elegido ? (hiloElegido === null ? "page" : "true") : undefined} onClick={() => alElegir(p.id)}>
+                  <span className="proyectos-nombre">{p.nombre}</span>
+                  {vivos.length > 0 && <span className="barra-hace">{t.cuantos(vivos.length)}</span>}
+                  {marca !== "quieto" && (
+                    <span className={`proyectos-estado ${marca}`}>
+                      <MarcaEstado marca={marca} />
+                      <span>{texto}</span>
+                    </span>
+                  )}
+                </button>
+              </div>
+              {abierto && (
+                <ul className="proyectos-hilos" aria-label={t.hilos(p.nombre)}>
+                  {vivos.map(renglon)}
+                  {hechos.length > 0 && (
+                    <li>
+                      <button type="button" className="barra-terminados" aria-expanded={!!terminados[p.id]} onClick={() => setTerminados({ ...terminados, [p.id]: !terminados[p.id] })}>
+                        {t.terminados} <span>{hechos.length}</span>
+                        {terminados[p.id] ? <ChevronDown size={13} aria-hidden="true" /> : <ChevronRight size={13} aria-hidden="true" />}
+                      </button>
+                    </li>
+                  )}
+                  {terminados[p.id] && hechos.map(renglon)}
                 </ul>
               )}
             </li>

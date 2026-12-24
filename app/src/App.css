@@ -91,11 +91,12 @@
 }
 
 .app-cabecera .app-entorno {
-  margin-left: auto;
+  flex: none;
 }
 
 .app-hilo {
   display: flex;
+  position: relative;
   flex: 1;
   min-height: 0;
 }
@@ -134,32 +135,53 @@
   margin-left: auto;
 }
 
-.app-necesita {
+.app-accesos {
   display: flex;
   flex: none;
+  flex-direction: column;
+}
+
+.app-accesos button {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: var(--alto-boton);
+  gap: 10px;
+  min-height: 32px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--radio-boton);
-  background: var(--grana-velo);
-  color: var(--grana-texto);
-  font-weight: 700;
+  background: transparent;
+  color: var(--tinta2);
   cursor: pointer;
 }
 
-.app-necesita[aria-current="page"] {
-  outline: 1px solid var(--grana);
+.app-accesos button:hover,
+.app-accesos button[aria-current="page"] {
+  background: var(--superficie);
+  color: var(--tinta);
 }
 
-.app-necesita span {
+.app-accesos button[aria-current="page"] {
+  font-weight: 700;
+}
+
+.app-accesos span {
+  margin-left: auto;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.app-accesos .urge svg {
+  color: var(--grana-texto);
+}
+
+.app-accesos .urge span {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;
   background: var(--grana);
   color: var(--sobre-grana);
-  font-size: 12px;
+  font-weight: 700;
   line-height: 20px;
   text-align: center;
 }
@@ -292,4 +314,9 @@
 
 .formulario textarea {
   resize: vertical;
+}
+
+.app-cabecera .app-nuevo {
+  flex: none;
+  margin-left: auto;
 }

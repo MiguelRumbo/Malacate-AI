@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { memo, type ComponentType, type ReactNode } from "react";
 import type { Evento, Ia, Respuesta as RespuestaPermiso, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -9,6 +10,7 @@ import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
 import { visible } from "../../ui/BloqueGrana";
 import { esHoy, hora } from "../../ui/hora";
+import { archivosDe, comandoDe } from "./acciones";
 import { LineaAyudante } from "./LineaAyudante";
 import { Nudo } from "./Nudo";
 import { Propuesta } from "./Propuesta";
@@ -18,6 +20,8 @@ export type Props = {
   puente: Puente;
   /** Otra IA siguió, o el hilo está esperando: quedarse sin cuota no es un fallo. */
   seguido: boolean;
+  /** Uno que ya quedó atrás: sus acciones van plegadas. */
+  plegado: boolean;
   /** Su mensaje lo escribió la IA que pidió este ayudante. */
   deOtraIa: boolean;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
@@ -32,7 +36,17 @@ export const iaDe = (eventos: Evento[]) => {
   return null;
 };
 
-function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso }: Props) {
+/** «Trabajó 13 min, cambió 4 archivos y corrió 2 comandos». */
+function resumen(eventos: Evento[], ques: string[]) {
+  const t = textos.turno;
+  const desde = eventos.find((e) => e.contenido.tipo === "Inicio")?.cuando ?? eventos[0]!.cuando;
+  const archivos = new Set(ques.flatMap(archivosDe)).size;
+  const comandos = ques.filter((q) => comandoDe(q) !== null).length;
+  const partes = [archivos > 0 && t.archivos(archivos), comandos > 0 && t.comandos(comandos)].filter((p) => p !== false);
+  return t.y([t.trabajo(Math.floor((eventos.at(-1)!.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
+}
+
+function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, LineaPermiso }: Props) {
   const inicio = eventos.find((e) => e.contenido.tipo === "Inicio")?.contenido;
   const paquete = inicio?.tipo === "Inicio" ? inicio.dato.paquete : null;
   const hayRelevo = eventos.some((e) => e.contenido.tipo === "Relevo");
@@ -53,9 +67,14 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
     if (tramo) salida.push(<Respuesta key={tramo.numero} texto={tramo.texto} />);
     tramo = null;
   };
+  const hechas: { que: string; linea: ReactNode }[] = [];
+  let lugar = -1;
   const accion = (numero: number, id: string, que: string) => {
     const fin = fines.get(id);
-    salida.push(<AccionLinea key={numero} que={que} bien={fin ? fin.bien : null} salida={fin?.salida ?? ""} />);
+    const linea = <AccionLinea key={numero} que={que} bien={fin ? fin.bien : null} salida={fin?.salida ?? ""} />;
+    if (!plegado) return void salida.push(linea);
+    if (!hechas.length) lugar = salida.push(null) - 1;
+    hechas.push({ que, linea });
   };
 
   for (const { numero, contenido: c } of eventos) {
@@ -164,6 +183,17 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
       );
   }
   cerrar();
+  if (hechas.length === 1) salida[lugar] = hechas[0]!.linea;
+  else if (hechas.length)
+    salida[lugar] = (
+      <details key="hecho" className="turno-plegado">
+        <summary>
+          {resumen(eventos, hechas.map((h) => h.que))}
+          <ChevronRight size={14} aria-hidden="true" />
+        </summary>
+        <div>{hechas.map((h) => h.linea)}</div>
+      </details>
+    );
   return { salida, nudo: nudo as { de: Ia; en: number } | null };
 }
 
@@ -185,6 +215,7 @@ export const Turno = memo(
   (a, b) =>
     a.puente === b.puente &&
     a.seguido === b.seguido &&
+    a.plegado === b.plegado &&
     a.nombreModelo === b.nombreModelo &&
     a.LineaPermiso === b.LineaPermiso &&
     a.eventos.length === b.eventos.length &&

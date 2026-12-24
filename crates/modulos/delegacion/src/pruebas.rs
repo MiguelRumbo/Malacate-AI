@@ -35,6 +35,8 @@ fn hilo(id: i64, estado: Estado) -> Hilo {
         situacion: Situacion::Abierto,
         estado,
         sin_ver: false,
+        movido: None,
+        antes: None,
     }
 }
 

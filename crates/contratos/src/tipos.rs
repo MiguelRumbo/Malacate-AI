@@ -1,12 +1,13 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
-use crate::ajustes::{Ajustes, Apariencia};
+use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
 use crate::consumo::{ErrorConsumo, Fila, Filtro, Informe, Por, Suma};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
+use crate::equipo::{Equipo, Uso};
 use crate::git::*;
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
@@ -32,6 +33,7 @@ fn tipos_de_pantalla_al_dia() {
         Respuesta,
         ErrorPermisos,
         Apariencia,
+        Fondo,
         Ajustes,
         ClaseRegla,
         Regla,
@@ -104,6 +106,8 @@ fn tipos_de_pantalla_al_dia() {
         Aprendido,
         ErrorAprendizaje,
         Aviso,
+        Uso,
+        Equipo,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
     let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");

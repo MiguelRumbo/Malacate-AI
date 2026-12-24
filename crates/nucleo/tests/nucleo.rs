@@ -128,23 +128,29 @@ fn ahora_va_en_milisegundos() {
 
 #[test]
 fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
-    use contratos::ajustes::{Ajustes, Apariencia};
+    use contratos::ajustes::{Ajustes, Apariencia, Fondo};
     let carpeta = tempfile::tempdir().unwrap();
     let archivo = carpeta.path().join("a.db");
     let base = Base::abrir(&archivo).unwrap();
     assert_eq!(
         nucleo::leer_ajustes(&base).unwrap(),
-        Ajustes { apariencia: Apariencia::Sistema, hilos_a_la_vez: 3, ayudantes: true }
+        Ajustes { apariencia: Apariencia::Sistema, fondo: Fondo::Tejido, hilos_a_la_vez: 3, ayudantes: true }
     );
-    nucleo::guardar_ajustes(&base, &Ajustes { apariencia: Apariencia::Clara, hilos_a_la_vez: 5, ayudantes: true })
-        .unwrap();
-    nucleo::guardar_ajustes(&base, &Ajustes { apariencia: Apariencia::Oscura, hilos_a_la_vez: 200, ayudantes: false })
-        .unwrap();
+    nucleo::guardar_ajustes(
+        &base,
+        &Ajustes { apariencia: Apariencia::Clara, fondo: Fondo::Tejido, hilos_a_la_vez: 5, ayudantes: true },
+    )
+    .unwrap();
+    nucleo::guardar_ajustes(
+        &base,
+        &Ajustes { apariencia: Apariencia::Oscura, fondo: Fondo::Liso, hilos_a_la_vez: 200, ayudantes: false },
+    )
+    .unwrap();
     drop(base);
     let base = Base::abrir(&archivo).unwrap();
     assert_eq!(
         nucleo::leer_ajustes(&base).unwrap(),
-        Ajustes { apariencia: Apariencia::Oscura, hilos_a_la_vez: 8, ayudantes: false }
+        Ajustes { apariencia: Apariencia::Oscura, fondo: Fondo::Liso, hilos_a_la_vez: 8, ayudantes: false }
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();
     assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes::default());

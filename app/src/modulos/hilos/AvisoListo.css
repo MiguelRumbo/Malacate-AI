@@ -1,0 +1,60 @@
+.aviso-listo {
+  display: flex;
+  position: fixed;
+  right: 32px;
+  bottom: 24px;
+  z-index: 5;
+  align-items: center;
+  gap: 12px;
+  width: 348px;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+/* Sobre la caja de escribir, sin taparla. */
+.app:has(.hilo-pie) .aviso-listo {
+  bottom: 148px;
+}
+
+.aviso-listo > svg {
+  flex: none;
+}
+
+.aviso-listo > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.aviso-listo strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aviso-listo small {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.aviso-listo .boton {
+  flex: none;
+  min-height: 30px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .aviso-listo {
+    animation: aviso-entra var(--t-entrada) var(--curva);
+  }
+
+  @keyframes aviso-entra {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+}

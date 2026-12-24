@@ -1,0 +1,26 @@
+.miniatura {
+  display: flex;
+  position: absolute;
+  top: 16px;
+  left: 14px;
+  z-index: 1;
+  flex-direction: column;
+  max-height: calc(100% - 32px);
+}
+
+.miniatura button {
+  flex: 0 1 6px;
+  width: 16px;
+  min-height: 3px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(var(--ia, var(--linea)), var(--ia, var(--linea))) left center / 8px 2px no-repeat;
+  opacity: 0.6;
+  cursor: pointer;
+}
+
+.miniatura button:hover,
+.miniatura button[aria-current] {
+  background-size: 12px 2px;
+  opacity: 1;
+}

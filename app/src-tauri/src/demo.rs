@@ -59,6 +59,12 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
         vec![texto("Empiezo a revisar.\n"), limite(12)]
     } else if mensaje.contains("falla") {
         vec![texto("Empiezo a revisar.\n"), EventoMotor::Error("La IA simulada se cerró".into())]
+    } else if mensaje.contains("cambia") {
+        let mut pasos = vec![texto("Hago el cambio en la copia de este hilo.\n\n")];
+        pasos.extend(accion("a1", "Edit: malacate-demo.md", true, "Guardado"));
+        pasos.extend(accion("a2", "Bash: cargo test", true, "12 pruebas pasan"));
+        pasos.push(texto("Listo. Míralo en **Cambios**, a la derecha.\n"));
+        pasos
     } else {
         let mut pasos = vec![texto("Reviso el proyecto y te digo qué encontré.\n\n")];
         pasos.extend(accion("a1", "cargo test", true, "12 pruebas pasan"));
@@ -76,6 +82,22 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
         ]);
         pasos
     }
+}
+
+/// Solo toca la copia de un hilo: en la carpeta de la persona nunca escribe.
+fn cambiar(ia: Ia, pedido: &Pedido) {
+    let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
+    let en_copia = pedido.carpeta.ancestors().nth(2).is_some_and(|c| c.ends_with("Malacate"));
+    if !en_copia || pedido.modo == Modo::Plan || !mensaje.contains("cambia") {
+        return;
+    }
+    let archivo = pedido.carpeta.join("malacate-demo.md");
+    if archivo.is_symlink() {
+        return;
+    }
+    let antes = std::fs::read_to_string(&archivo).unwrap_or_else(|_| "# Cambios de prueba\n".into());
+    let vez = antes.lines().count();
+    let _ = std::fs::write(&archivo, format!("{antes}{vez}. Lo escribió {:?} simulada.\n", ia));
 }
 
 /// Pide como lo haría una CLI: todo por el mismo puente, con la llave del turno.
@@ -175,6 +197,7 @@ impl Motor for Simulada {
         })
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        cambiar(self.0, &pedido);
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
         pasos.extend(repartido.unwrap_or_else(|| guion(&pedido.mensaje)));

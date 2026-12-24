@@ -11,16 +11,19 @@ const t = textos.ajustes;
 const PARTES = (["permisos", "hilos", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
+const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
 const A_LA_VEZ = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: String(n), nombre: String(n) }));
 
 type Props = {
   puente: Puente;
   alVolver: () => void;
+  /** Ya se guardó un cambio que se ve en toda la app. */
+  alCambiar: (ajustes: Valores) => void;
   /** Los permisos del proyecto elegido. */
   permisos: ReactNode;
 };
 
-export function Ajustes({ puente, alVolver, permisos }: Props) {
+export function Ajustes({ puente, alVolver, alCambiar, permisos }: Props) {
   const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>("permisos");
   return (
     <div className="ajustes">
@@ -29,13 +32,13 @@ export function Ajustes({ puente, alVolver, permisos }: Props) {
       </div>
       <h1>{t.titulo}</h1>
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
-      {parte === "permisos" ? (permisos ?? <p>{t.sinProyecto}</p>) : <Generales puente={puente} parte={parte} />}
+      {parte === "permisos" ? (permisos ?? <p>{t.sinProyecto}</p>) : <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
     </div>
   );
 }
 
 /** Lo que vale para toda la app. */
-function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "apariencia" }) {
+function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos" | "apariencia"; alCambiar: (ajustes: Valores) => void }) {
   const [valor, setValor] = useState<Valores | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +59,7 @@ function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "aparie
     setError(null);
     try {
       await puente.cambiarAjustes(nuevo);
+      alCambiar(nuevo);
     } catch (e) {
       setValor(antes);
       setError(explicar(e));
@@ -80,6 +84,13 @@ function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "aparie
       )}
       {valor && parte === "apariencia" && (
         <Pestanas juntas etiqueta={t.colores} opciones={APARIENCIAS} valor={valor.apariencia} alElegir={(apariencia) => void guardar({ apariencia })} />
+      )}
+      {valor && parte === "apariencia" && (
+        <>
+          <h2>{t.fondo}</h2>
+          <p>{t.fondoDetalle}</p>
+          <Pestanas juntas etiqueta={t.fondo} opciones={FONDOS} valor={valor.fondo} alElegir={(fondo) => void guardar({ fondo })} />
+        </>
       )}
       {error && <p role="alert">{error}</p>}
     </section>

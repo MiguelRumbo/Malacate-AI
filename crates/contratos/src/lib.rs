@@ -7,6 +7,7 @@ pub mod consumo;
 pub mod contexto;
 pub mod cuotas;
 pub mod delegacion;
+pub mod equipo;
 pub mod git;
 pub mod hilos;
 pub mod motores;

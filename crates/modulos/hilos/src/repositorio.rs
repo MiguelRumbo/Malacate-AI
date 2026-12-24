@@ -821,7 +821,10 @@ fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<
 
 const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
     (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1), padre,
-    EXISTS (SELECT 1 FROM eventos WHERE hilo = hilos.id AND numero > visto AND contenido = '{\"tipo\":\"Fin\"}')";
+    EXISTS (SELECT 1 FROM eventos WHERE hilo = hilos.id AND numero > visto AND contenido = '{\"tipo\":\"Fin\"}'),
+    (SELECT cuando FROM eventos WHERE hilo = hilos.id ORDER BY numero DESC LIMIT 1),
+    (SELECT t.ia FROM turnos t WHERE t.hilo = hilos.id
+        AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1)";
 
 const NOTA: &str = "id, hilo, sobre, texto, creada";
 
@@ -854,6 +857,7 @@ fn olvidar_puntos(c: &Transaction, hilo: i64, quedan: usize) -> rusqlite::Result
 
 fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
     let copia: String = fila.get(2)?;
+    let ia = |cual| fila.get::<_, Option<String>>(cual)?.map(|ia| json(serde_json::from_str(&ia))).transpose();
     Ok(Hilo {
         id: fila.get(0)?,
         proyecto: fila.get(1)?,
@@ -862,8 +866,10 @@ fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
         padre: fila.get(7)?,
         titulo: fila.get(4)?,
         situacion: json(serde_json::from_str(&fila.get::<_, String>(5)?))?,
-        ia: fila.get::<_, Option<String>>(6)?.map(|ia| json(serde_json::from_str(&ia))).transpose()?,
+        ia: ia(6)?,
         sin_ver: fila.get(8)?,
+        movido: fila.get(9)?,
+        antes: ia(10)?,
     })
 }
 

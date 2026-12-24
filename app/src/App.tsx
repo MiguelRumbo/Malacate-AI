@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import type { Abierto, CuotaDeIa, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
@@ -10,8 +10,11 @@ import { esPrincipal, nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Tra
 import { AbrirHilo } from "./modulos/hilos/AbrirHilo";
 import { Acciones } from "./modulos/hilos/Acciones";
 import { Conversacion } from "./modulos/hilos/Conversacion";
-import { Entorno } from "./modulos/hilos/Entorno";
+import { EnMarcha } from "./modulos/hilos/EnMarcha";
+import { enMarcha, marcaDe, ordenar } from "./ui/estados";
 import { detenido, Necesita } from "./modulos/hilos/Necesita";
+import { AvisoListo } from "./modulos/hilos/AvisoListo";
+import { PanelHilo, PESTANAS_PANEL, type PestanaPanel } from "./PanelHilo";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Trato } from "./modulos/hilos/trato";
 import { Controles } from "./modulos/motores/Controles";
@@ -26,29 +29,26 @@ import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyec
 import { Reparto } from "./modulos/reparto/Reparto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { ArrowLeft, ChartColumn, PanelRight, Settings } from "lucide-react";
+import { Activity, ArrowLeft, ChartColumn, GitBranchPlus, Inbox, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
 import { Pestanas } from "./ui/Pestanas";
+import { recordado, recordar } from "./ui/recordar";
 import { Simbolo } from "./ui/Simbolo";
 import { useAhora } from "./ui/useAhora";
 import "./App.css";
 
-const ANCHO_CON_ENTORNO = 1280;
+const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "aprendizaje", "nuevo", "necesita", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "aprendizaje", "nuevo", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 const PARTES_EQUIPO = (["reparto", "agentes", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
-
-/** Lo que más urge de varios hilos, para la barra. */
-const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "EsperaLugar", "Interrumpido", "Listo"];
-const urgente = (hilos: Hilo[]) => [...hilos].sort((a, b) => URGENCIA.indexOf(a.estado.tipo) - URGENCIA.indexOf(b.estado.tipo))[0]?.estado;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
 
@@ -84,7 +84,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [vista, setVista] = useState<Vista>(inicial);
   const [cuotas, setCuotas] = useState<Cuotas>({});
   // En una ventana angosta taparía la conversación.
-  const [entorno, setEntorno] = useState(() => window.innerWidth >= ANCHO_CON_ENTORNO);
+  const [panel, setPanel] = useState(() => window.innerWidth >= ANCHO_CON_PANEL);
+  const [ampliado, setAmpliado] = useState(false);
+  // La última pestaña del panel de cada proyecto.
+  const [pestanas, setPestanas] = useState<Record<number, PestanaPanel>>({});
+  const [fondo, setFondo] = useState<Fondo>("Liso");
+  // Uno que acabó mientras la persona veía otra cosa.
+  const [listo, setListo] = useState<number | null>(null);
+  const avisados = useRef(new Set<number>());
   const ahora = useAhora();
   // Hilos cuya copia nació sin sus archivos grandes.
   const [conLfs, setConLfs] = useState<number[]>([]);
@@ -111,10 +118,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setFallo(null);
     revisarIas();
     // Lo que ya llegó por aviso es más nuevo. Sin cuotas, lo demás sigue funcionando.
+    void puente.ajustes().then((a) => setFondo(a.fondo), () => {});
     void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
       const hilos = await Promise.all(proyectos.map((p) => puente.hiloPrincipal(p.id).then(() => puente.hilos(p.id))));
+      hilos.flat().forEach((h) => h.sin_ver && avisados.current.add(h.id));
       setDatos({ proyectos, hilos: hilos.flat() });
     } catch (e) {
       setFallo(explicar(e));
@@ -136,13 +145,26 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       else if (aviso.tipo === "Hilo") {
         const nuevo = aviso.dato;
         setEstados((e) => ({ ...e, [nuevo.id]: nuevo.estado }));
+        if (!nuevo.sin_ver) avisados.current.delete(nuevo.id);
+        else if (nuevo.padre === null && !avisados.current.has(nuevo.id)) {
+          avisados.current.add(nuevo.id);
+          setListo(nuevo.id);
+        }
         setDatos((d) => d && { ...d, hilos: nuevo.situacion === "Vaciado" ? d.hilos.filter((h) => h.id !== nuevo.id) : agregarA(d.hilos, nuevo) });
       } else if (aviso.tipo === "Cuota") setCuotas((c) => ({ ...c, [aviso.dato.ia]: aviso.dato }));
       else if (aviso.tipo === "HiloEvento") {
         const { hilo, evento } = aviso.dato;
         const { contenido } = evento;
-        if (contenido.tipo === "Inicio")
-          setDatos((d) => d && { ...d, hilos: d.hilos.map((h) => (h.id === hilo ? { ...h, ia: contenido.dato.ia } : h)) });
+        const ia = contenido.tipo === "Inicio" ? contenido.dato.ia : null;
+        // Con cada pedazo de respuesta no: se dibujaría todo otra vez.
+        if (ia || contenido.tipo === "Mensaje" || contenido.tipo === "Fin" || contenido.tipo === "Interrumpido")
+          setDatos(
+            (d) =>
+              d && {
+                ...d,
+                hilos: d.hilos.map((h) => (h.id === hilo ? { ...h, movido: evento.cuando, ...(ia && { ia, antes: h.ia && h.ia !== ia ? h.ia : h.antes }) } : h)),
+              },
+          );
         // Un relevo que no pidió la persona olvida lo que había elegido; el modo se queda.
         if (evento.contenido.tipo === "Relevo" && evento.contenido.dato.por_que !== "APeticion")
           setElecciones((es) => ({ ...es, [hilo]: { modo: es[hilo]?.modo } }));
@@ -156,6 +178,24 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     return dejar;
   }, [puente, cargar, conHilo]);
 
+  const proyecto = datos?.proyectos.find((p) => p.id === elegido) ?? datos?.proyectos[0];
+  const hilosDe = (p: Proyecto) =>
+    (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
+  const hilos = proyecto ? hilosDe(proyecto) : [];
+  const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id] && h.situacion !== "EnPapelera") ?? hilos.find(esPrincipal);
+
+  // Lo que la persona tiene delante ya no está «sin ver».
+  const sinVer = vista === "hilo" && !formulario && hilo?.sin_ver ? hilo.id : null;
+  useEffect(() => {
+    if (sinVer === null) return;
+    const ver = () => {
+      if (document.visibilityState === "visible") void puente.visto(sinVer).catch(() => {});
+    };
+    ver();
+    document.addEventListener("visibilitychange", ver);
+    return () => document.removeEventListener("visibilitychange", ver);
+  }, [puente, sinVer]);
+
   const modeloDe = useCallback((ia: Ia, id: string | null) => nombreModelo(motores ?? [], ia, id), [motores]);
 
   const avisoFallo = fallo && (
@@ -167,12 +207,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     </div>
   );
 
-  const proyecto = datos?.proyectos.find((p) => p.id === elegido) ?? datos?.proyectos[0];
-  const hilosDe = (p: Proyecto) =>
-    (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
-  const hilos = proyecto ? hilosDe(proyecto) : [];
-  const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id] && h.situacion !== "EnPapelera") ?? hilos.find(esPrincipal);
-  const enBarra = (p: Proyecto) => hilosDe(p).filter((h) => h.copia !== null && h.padre === null && h.situacion === "Abierto");
+  const enBarra = (h: Hilo) => h.copia !== null && h.padre === null && (h.situacion === "Abierto" || h.situacion === "Terminado");
   const nombreDe = (h: Hilo): string => {
     if (h.padre === null) return h.copia === null ? textos.necesita.chat : nombreHilo(h);
     const padre = datos?.hilos.find((x) => x.id === h.padre);
@@ -185,6 +220,13 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, permisos: <Permisos puente={puente} solicitudes={deHilo(h.id)} releer={releerPendientes} /> })),
   );
   const cuantos = esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
+  const marchando = ordenar(
+    (datos?.proyectos ?? []).flatMap((p) =>
+      hilosDe(p)
+        .filter(enMarcha)
+        .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, ...marcaDe(h, deHilo(h.id)[0]) })),
+    ),
+  );
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
   const enEquipo = vista === "reparto" || vista === "agentes" || vista === "aprendizaje";
   const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
@@ -261,6 +303,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   }
 
   function verHilo(h: Hilo) {
+    setAmpliado(false);
     setElegido(h.proyecto);
     setFormulario(false);
     setAbiertos(({ [h.proyecto]: _, ...resto }) => (esPrincipal(h) ? resto : { ...resto, [h.proyecto]: h.id }));
@@ -277,6 +320,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   function alAbiertos(nuevos: Abierto[]) {
     setDatos((d) => d && { ...d, hilos: nuevos.reduce((todos, a) => agregarA(todos, a.hilo), d.hilos) });
     setConLfs((l) => [...l, ...nuevos.filter((a) => a.con_lfs).map((a) => a.hilo.id)]);
+  }
+
+  const pestanaDe = (id: number) => pestanas[id] ?? PESTANAS_PANEL.find((x) => x === recordado(`pestana.${id}`)) ?? "detalles";
+
+  function verPestana(id: number, cual: PestanaPanel) {
+    setPanel(true);
+    setPestanas((p) => ({ ...p, [id]: cual }));
+    recordar(`pestana.${id}`, cual);
   }
 
   const verHiloDe = (id: number) => {
@@ -297,6 +348,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <Ajustes
           puente={puente}
           alVolver={alHilo}
+          alCambiar={(a) => setFondo(a.fondo)}
           permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
         />
       );
@@ -321,6 +373,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         />
       );
     if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} />;
+    if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} />;
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
     if (formulario)
       return (
@@ -389,8 +442,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
         />
-        {vista === "hilo" && (
-          <Boton className="app-entorno" aria-expanded={entorno} aria-label={entorno ? textos.entorno.ocultar : textos.entorno.ver} title={entorno ? textos.entorno.ocultar : textos.entorno.ver} onClick={() => setEntorno(!entorno)}>
+        <Boton className="app-nuevo" onClick={() => setVista("nuevo")}>
+          <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
+        </Boton>
+        {vista === "hilo" && !panel && (
+          <Boton className="app-entorno" aria-label={textos.panel.ver} title={textos.panel.ver} onClick={() => setPanel(true)}>
             <PanelRight size={16} aria-hidden="true" />
           </Boton>
         )}
@@ -438,6 +494,13 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             alCrear={() => setVista("nuevo")}
             nombreDe={nombreDe}
             alVer={verHilo}
+            alVerCambios={(h) => {
+              verHilo(h);
+              verPestana(h.proyecto, "cambios");
+              setAmpliado(true);
+            }}
+            pideDe={(id) => deHilo(id)[0]}
+            ahora={ahora}
             acciones={(h, nombre, alHecho) => <Acciones puente={puente} hilo={h} nombre={nombre} alHecho={alHecho} />}
           />
         </>
@@ -491,12 +554,22 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             />
             </Trato.Provider>
           </Resguardo>
-          {entorno && (
-            <Entorno
-              key={`entorno-${hilo.id}`}
+          {panel && (
+            <PanelHilo
+              key={`panel-${hilo.id}`}
               puente={puente}
               proyecto={proyecto}
               hilo={hilo}
+              pestana={pestanaDe(proyecto.id)}
+              alElegir={(cual) => verPestana(proyecto.id, cual)}
+              ampliado={ampliado}
+              alAmpliar={() => setAmpliado(!ampliado)}
+              alCerrar={() => {
+                setPanel(false);
+                setAmpliado(false);
+              }}
+              envio={caja(proyecto, hilo, hilo.ia).eleccion}
+              relevos={relevos(proyecto)}
               alVerConsumo={() => {
                 setConsumoHilo(hilo.id);
                 setVista("consumo");
@@ -508,34 +581,55 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     );
   }
 
+  // Alt+1 a Alt+4: las pestañas del panel. `code`, porque en Mac esas teclas escriben otra cosa.
+  const alPanel = vista === "hilo" && !formulario && proyecto ? proyecto.id : null;
+  const elegirPestana = useRef(verPestana);
+  elegirPestana.current = verPestana;
+  useEffect(() => {
+    if (alPanel === null) return;
+    const tecla = (e: KeyboardEvent) => {
+      const cual = e.altKey && !e.ctrlKey && !e.metaKey && PESTANAS_PANEL[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1];
+      if (!cual) return;
+      e.preventDefault();
+      elegirPestana.current(alPanel, cual);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, [alPanel]);
+
+  const hiloListo = datos?.hilos.find((h) => h.id === listo);
   return (
-    <div className="app">
+    <div className="app" data-fondo={fondo}>
       <aside className="app-barra">
         <div className="app-marca">
           <Simbolo />
           {textos.app}
         </div>
-        {cuantos > 0 && (
-          <button type="button" className="app-necesita" aria-current={vista === "necesita" ? "page" : undefined} onClick={() => setVista("necesita")}>
+        <nav className="app-accesos" aria-label={textos.barra.accesos}>
+          <button type="button" className={cuantos > 0 ? "urge" : undefined} aria-current={vista === "necesita" ? "page" : undefined} onClick={() => setVista("necesita")}>
+            <Inbox size={16} aria-hidden="true" />
             {textos.necesita.titulo}
-            <span aria-label={textos.necesita.cuantos(cuantos)}>{cuantos}</span>
+            {cuantos > 0 && <span aria-label={textos.necesita.cuantos(cuantos)}>{cuantos}</span>}
           </button>
-        )}
+          <button type="button" aria-current={vista === "marcha" ? "page" : undefined} onClick={() => setVista("marcha")}>
+            <Activity size={16} aria-hidden="true" />
+            {textos.enMarcha.titulo}
+            {marchando.length > 0 && <span aria-label={textos.enMarcha.cuantos(marchando.length)}>{marchando.length}</span>}
+          </button>
+        </nav>
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {
-            const suyos = hilosDe(p);
-            const vivos = suyos.filter((h) => esPrincipal(h) || h.situacion === "Abierto");
+            const suyos = hilosDe(p).map((h) => ({ hilo: h, nombre: esPrincipal(h) ? "" : nombreHilo(h), pide: deHilo(h.id)[0] }));
             return {
               proyecto: p,
-              estado: urgente(vivos),
-              teNecesita: pendientes.some((s) => suyos.some((h) => h.id === s.hilo)),
-              hilos: enBarra(p).map((h) => ({ id: h.id, nombre: nombreHilo(h), ia: h.ia, estado: h.estado })),
+              propios: suyos.filter(({ hilo: h }) => esPrincipal(h) || (h.padre !== null && h.situacion === "Abierto")),
+              hilos: suyos.filter(({ hilo: h }) => enBarra(h)),
             };
           })}
+          ahora={ahora}
           elegido={formulario ? null : (proyecto?.id ?? null)}
           hiloElegido={vista === "hilo" && hilo?.copia && hilo.padre === null ? hilo.id : null}
-          alElegirHilo={(id) => verHilo(hilos.find((h) => h.id === id)!)}
-          alAbrirHilo={() => setVista("nuevo")}
+          alElegirHilo={verHilo}
           alElegir={(id) => {
             setElegido(id);
             setFormulario(false);
@@ -568,6 +662,18 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         </button>
       </aside>
       <main className="app-hoja">{principal()}</main>
+      {hiloListo && !(vista === "hilo" && hilo?.id === listo) && (
+        <AvisoListo
+          key={hiloListo.id}
+          hilo={hiloListo}
+          nombre={esPrincipal(hiloListo) ? (datos!.proyectos.find((p) => p.id === hiloListo.proyecto)?.nombre ?? "") : nombreHilo(hiloListo)}
+          alAbrir={() => {
+            setListo(null);
+            verHilo(hiloListo);
+          }}
+          alCerrar={() => setListo(null)}
+        />
+      )}
     </div>
   );
 }

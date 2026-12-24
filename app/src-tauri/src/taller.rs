@@ -47,6 +47,8 @@ pub struct Taller {
     pub por_adjuntar: Mutex<Vec<PathBuf>>,
     /// Donde quedan las carpetas de los hilos borrados.
     pub papelera: PathBuf,
+    /// Donde guarda sus datos la app.
+    pub datos: PathBuf,
     _candado: Candado,
 }
 
@@ -133,6 +135,7 @@ impl Taller {
             elegida,
             por_adjuntar,
             papelera,
+            datos: datos.into(),
             _candado: candado,
         };
         // Sin esperar: cada IA tarda segundos en contestar.
@@ -387,6 +390,72 @@ mod pruebas {
         taller.hilos.borrar(dos.hilo.id).unwrap();
         taller.hilos.vaciar(dos.hilo.id).unwrap();
         assert!(git(&carpeta, &["branch", "--list", "hilo/*"]).contains("hilo/pago-con-tarjeta-2"));
+        assert_eq!(std::fs::read_to_string(carpeta.join("precios.txt")).unwrap(), "10\n");
+        taller.hilos.cerrar();
+    }
+
+    /// Lo que se ve en «Cambios» y en el mapa, con Git de verdad y una IA simulada que escribe en su copia.
+    #[test]
+    fn rf_40_se_revisa_lo_que_hizo_un_hilo_y_las_notas_le_llegan() {
+        use contratos::git::{ClaseCambio, ClaseLinea, Detalle};
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        git(&carpeta, &["init", "-q"]);
+        std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
+        git(&carpeta, &["add", "-A"]);
+        git(&carpeta, &["commit", "-qm", "uno"]);
+        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores()).unwrap();
+        let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        let nuevo = Nuevo { titulo: "Pago".into(), envio: envio("cambia el recibo") };
+        let hilo = taller.hilos.abrir(proyecto.id, nuevo).unwrap().hilo;
+        let actual = || taller.hilos.todos(proyecto.id).unwrap().into_iter().find(|h| h.id == hilo.id).unwrap();
+        let listo = |turnos: usize| {
+            esperar("el turno", || {
+                let fines = taller.hilos.historia(hilo.id, None, 500).unwrap();
+                let fines = fines.iter().filter(|e| e.contenido == Contenido::Fin).count();
+                (fines == turnos && actual().estado == Estado::Listo).then_some(())
+            })
+        };
+        listo(1);
+        assert!(actual().sin_ver);
+        taller.hilos.visto(hilo.id).unwrap();
+        assert!(!actual().sin_ver);
+        taller.hilos.enviar(hilo.id, envio("cambia otra cosa")).unwrap();
+        listo(2);
+
+        // El último turno agregó una línea; todo el hilo, el archivo entero.
+        let cambios = |periodo| taller.hilos.cambios(hilo.id, periodo).unwrap().archivos;
+        let (turno, todo) = (cambios(Periodo::UltimoTurno), cambios(Periodo::TodoElHilo));
+        assert_eq!((turno[0].clase, turno[0].mas, turno[0].menos), (ClaseCambio::Cambiado, Some(1), Some(0)));
+        assert_eq!((todo.len(), todo[0].clase, todo[0].mas), (1, ClaseCambio::Nuevo, Some(3)));
+        let ruta = todo[0].ruta.clone();
+        let Detalle::Texto(tramos) = taller.hilos.detalle(hilo.id, Periodo::UltimoTurno, &ruta, None).unwrap() else {
+            panic!("es texto");
+        };
+        let linea = tramos[0].iter().find(|l| l.clase == ClaseLinea::Mas).unwrap();
+        assert_eq!(linea.ahora, Some(3));
+        assert!(taller.hilos.archivos(hilo.id).unwrap().unwrap().contains(&ruta));
+
+        let sobre = Sobre::Linea { ruta, clase: ClaseLinea::Mas, numero: 3, codigo: linea.texto.clone() };
+        taller.hilos.anotar(hilo.id, sobre, "Que diga la fecha").unwrap();
+        taller.hilos.enviar_notas(hilo.id, envio("")).unwrap();
+        listo(3);
+        let historia = taller.hilos.historia(hilo.id, None, 500).unwrap();
+        let llego = |e: &Evento| matches!(&e.contenido, Contenido::Mensaje(m) if m.contains("línea 3") && m.contains("Que diga la fecha"));
+        assert!(historia.iter().any(llego));
+        assert!(taller.hilos.notas(hilo.id).unwrap().is_empty());
+
+        let mapa = taller.hilos.mapa(proyecto.id).unwrap();
+        assert!(!mapa.publicado.unwrap().remoto);
+        assert_eq!((mapa.trabajos.len(), mapa.trabajos[0].hilo), (1, Some(hilo.id)));
+        assert_eq!(mapa.trabajos[0].tramos.iter().map(|t| t.ia).collect::<Vec<_>>(), [Ia::Claude]);
+        // Las marcas no ensucian lo que ve la persona.
+        assert_eq!(git(&carpeta, &["status", "--porcelain"]), "");
+        assert_eq!(git(&carpeta, &["stash", "list"]), "");
+        assert!(!git(&carpeta, &["branch", "-a"]).contains("refs/malacate"));
         assert_eq!(std::fs::read_to_string(carpeta.join("precios.txt")).unwrap(), "10\n");
         taller.hilos.cerrar();
     }

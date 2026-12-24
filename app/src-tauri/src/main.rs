@@ -72,6 +72,7 @@ fn main() -> ExitCode {
             comandos::quitar_regla,
             comandos::ajustes,
             comandos::cambiar_ajustes,
+            comandos::equipo,
             comandos::consumo,
             comandos::exportar_consumo,
             comandos::consumo_en_pausa,

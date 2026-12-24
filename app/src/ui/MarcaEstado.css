@@ -1,0 +1,34 @@
+.marca {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  height: 12px;
+}
+
+.marca-trabajando::before,
+.marca-teNecesita::before,
+.marca-sinVer::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ia, var(--tinta));
+}
+
+.marca-teNecesita::before {
+  width: 10px;
+  height: 10px;
+  background: var(--grana);
+}
+
+.marca-sinVer::before {
+  background: var(--tinta);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .marca-trabajando::before {
+    animation: latido var(--t-latido) var(--curva) infinite;
+  }
+}

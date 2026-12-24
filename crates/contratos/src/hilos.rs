@@ -61,6 +61,10 @@ pub struct Hilo {
     pub estado: Estado,
     /// Una IA terminó un turno y la persona no ha abierto el hilo desde entonces.
     pub sin_ver: bool,
+    /// Su último movimiento, en milisegundos Unix. `None`: todavía no tiene ninguno.
+    pub movido: Option<i64>,
+    /// La última que trabajó antes de `ia`, si cambió.
+    pub antes: Option<Ia>,
 }
 
 /// En qué etapa de su vida está el hilo. El principal siempre está abierto.

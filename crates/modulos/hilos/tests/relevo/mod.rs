@@ -125,10 +125,17 @@ fn rf_15_al_volver_una_ia_recibe_solo_lo_que_no_vio() {
     mundo.codex.guion(vec![sesion("x1"), texto("dos"), fin()]);
     enviar(&mundo, "empieza");
     listo_con(&mundo, 1, 1);
+    let quienes = || {
+        let hilo = mundo.hilos.principal(1).unwrap();
+        assert!(hilo.movido.is_some());
+        (hilo.antes, hilo.ia)
+    };
+    assert_eq!(quienes(), (Some(Ia::Claude), Some(Ia::Codex)));
 
     // La persona la elige aunque parezca agotada.
     mundo.hilos.enviar(mundo.hilo, envio("sigue tú")).unwrap();
     listo_con(&mundo, 2, 1);
+    assert_eq!(quienes(), (Some(Ia::Codex), Some(Ia::Claude)));
     let pedido = mundo.claude.registro.recibidos.lock().unwrap()[1].clone();
     assert_eq!(pedido.mensaje, con_paquete(2, "sigue tú"));
     assert_eq!(pedido.sesion_previa.as_deref(), Some("s1"));

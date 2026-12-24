@@ -6,6 +6,7 @@ use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::consumo::{ErrorConsumo, Filtro, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
+use contratos::equipo::Equipo;
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
@@ -411,6 +412,12 @@ pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajust
     nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
     app.set_theme(tema(&ajustes));
     Ok(())
+}
+
+/// Tarda la primera vez: hace falta comparar dos lecturas.
+#[tauri::command(async)]
+pub fn equipo(taller: State<'_, Taller>) -> Equipo {
+    nucleo::leer_equipo(&taller.datos)
 }
 
 #[tauri::command(async)]

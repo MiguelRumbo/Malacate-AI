@@ -1,0 +1,270 @@
+.cambios {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cambios-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cuenta {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  margin-left: auto;
+  font: 400 12px/18px var(--letra-mono);
+}
+
+.cuenta .mas {
+  color: var(--mas);
+}
+
+.cuenta .menos {
+  color: var(--grana-texto);
+}
+
+.cambios-lista,
+.cambios-lista ul,
+.notas ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cambios-lista button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cambios-lista button:hover,
+.cambios-lista button[aria-current] {
+  background: var(--hundido);
+}
+
+.cambios-lista svg {
+  flex: none;
+  color: var(--tinta3);
+}
+
+.cambios-lista code {
+  overflow: hidden;
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arbol-hueco {
+  flex: none;
+  width: 13px;
+}
+
+.cambios-archivo {
+  min-width: 0;
+  border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-bloque);
+  overflow: hidden;
+}
+
+.cambios-archivo h3 {
+  margin: 0;
+  padding: 8px 12px;
+  background: var(--hundido);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.cambios-archivo > p {
+  padding: 10px 12px;
+}
+
+.codigo {
+  overflow-x: auto;
+}
+
+.codigo > .boton {
+  margin: 8px;
+}
+
+.codigo-tramo {
+  width: max-content;
+  min-width: 100%;
+  padding: 6px 0;
+}
+
+.codigo-tramo + .codigo-tramo {
+  border-top: 1px dashed var(--linea);
+}
+
+.codigo-linea {
+  display: flex;
+  font: 400 12.5px/22px var(--letra-mono);
+}
+
+.codigo-linea.Mas {
+  background: var(--mas-velo);
+}
+
+.codigo-linea.Menos {
+  background: var(--menos-velo);
+}
+
+.codigo-linea.elegida {
+  box-shadow: inset 2px 0 var(--tinta);
+}
+
+.codigo-linea > :first-child {
+  flex: none;
+  width: 48px;
+  padding: 0 8px 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--tinta3);
+  font: inherit;
+  text-align: right;
+}
+
+.codigo-linea > button {
+  cursor: pointer;
+}
+
+.codigo-linea > button:hover,
+.codigo-linea > button:focus-visible {
+  color: var(--tinta);
+  text-decoration: underline;
+}
+
+.codigo-linea > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.codigo-linea > span[aria-hidden] {
+  flex: none;
+  width: 16px;
+}
+
+.codigo-linea.Mas > span[aria-hidden] {
+  color: var(--mas);
+}
+
+.codigo-linea.Menos > span[aria-hidden] {
+  color: var(--grana-texto);
+}
+
+.codigo-linea code {
+  padding-right: 12px;
+  white-space: pre;
+}
+
+.comentario {
+  display: flex;
+  position: sticky;
+  left: 0;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 100%;
+  margin: 6px;
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+.comentario > div:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.comentario strong {
+  font-size: 13px;
+}
+
+.comentario textarea,
+.notas textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--superficie);
+  font-weight: 400;
+  resize: vertical;
+}
+
+.comentario-botones {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.notas {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.notas h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.notas ul {
+  width: 100%;
+}
+
+.notas li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 0;
+  border-top: 1px solid var(--linea-suave);
+  overflow-wrap: anywhere;
+}
+
+.notas li p {
+  color: var(--tinta);
+  white-space: pre-wrap;
+}
+
+.buscar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+}
+
+.buscar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.buscar:focus-within {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}

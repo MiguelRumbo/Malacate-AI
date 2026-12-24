@@ -1,5 +1,6 @@
 .hilo {
   display: flex;
+  position: relative;
   flex: 1;
   flex-direction: column;
   min-height: 0;
@@ -332,21 +333,17 @@ button.nudo-titulo {
   background: var(--hundido);
 }
 
-.entorno {
-  flex: none;
-  width: var(--panel);
-  padding: 20px 24px;
-  border-left: 1px solid var(--linea-suave);
-  overflow-y: auto;
-}
-
 .entorno h2 {
-  margin: 0 0 8px;
+  margin: 20px 0 8px;
   font-size: 14px;
 }
 
+.entorno h2:first-child {
+  margin-top: 0;
+}
+
 .entorno dl {
-  margin: 0 0 24px;
+  margin: 0 0 12px;
 }
 
 .entorno dl > div {
@@ -542,4 +539,129 @@ button.nudo-titulo {
 
 .propuesta .propuesta-fallas p {
   color: var(--grana-texto);
+}
+
+.trabajo .en-marcha {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.equipo-local h2 {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.equipo-local > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.equipo-arco {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 4px 8px;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+  font-size: 12px;
+  text-align: center;
+}
+
+.equipo-arco > div {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+}
+
+.equipo-arco > div > * {
+  grid-area: 1 / 1;
+}
+
+.equipo-arco strong {
+  font-size: 13px;
+}
+
+.equipo-arco svg {
+  /* El hueco queda abajo. */
+  transform: rotate(135deg);
+}
+
+.equipo-arco circle {
+  fill: none;
+  stroke: var(--tinta);
+  stroke-linecap: round;
+  stroke-width: 4;
+}
+
+.equipo-arco .fondo {
+  stroke: var(--linea);
+}
+
+.equipo-arco small {
+  font-size: 12px;
+}
+
+.turno-plegado {
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.turno-plegado > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+  cursor: pointer;
+  list-style: none;
+}
+
+.turno-plegado > summary::-webkit-details-marker {
+  display: none;
+}
+
+.turno-plegado > summary svg {
+  flex: none;
+}
+
+.turno-plegado[open] > summary svg {
+  transform: rotate(90deg);
+}
+
+.turno-plegado > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 0 10px;
+}
+
+/* El tejido va detrás; la caja y los bloques llevan su propia superficie. */
+.app[data-fondo="Tejido"] .hilo::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: 320px;
+  background: var(--linea-suave);
+  mask: url("../../ui/fondo-tejido.svg") center bottom / cover no-repeat;
+  pointer-events: none;
+}
+
+.app[data-fondo="Tejido"] .hilo > * {
+  position: relative;
+}
+
+.app[data-fondo="Tejido"] .hilo-columna .riel > * {
+  background: var(--superficie);
+}
+
+@media (prefers-contrast: more) {
+  .app[data-fondo] .hilo::before {
+    display: none;
+  }
 }

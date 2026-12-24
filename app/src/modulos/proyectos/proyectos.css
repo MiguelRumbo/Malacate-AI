@@ -15,10 +15,6 @@
 }
 
 .proyectos li button {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 8px 10px;
   border: 0;
   border-radius: var(--radio-boton);
   background: transparent;
@@ -35,6 +31,32 @@
   font-weight: 700;
 }
 
+.barra-proyecto {
+  display: flex;
+  align-items: flex-start;
+}
+
+.barra-proyecto .barra-flecha {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 34px;
+  padding: 0;
+  color: var(--tinta2);
+}
+
+.barra-proyecto .barra-nombre {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  padding: 7px 8px 7px 4px;
+}
+
 .proyectos-nombre {
   overflow: hidden;
   max-width: 100%;
@@ -42,10 +64,29 @@
   white-space: nowrap;
 }
 
-.proyectos-estado {
+.barra-hace {
   color: var(--tinta3);
   font-size: 12px;
   font-weight: 400;
+  white-space: nowrap;
+}
+
+.proyectos-estado {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.proyectos-estado > span:nth-child(2) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .proyectos-estado.teNecesita {
@@ -54,22 +95,51 @@
 }
 
 .proyectos .proyectos-hilos {
-  margin: 2px 0 6px 18px;
-  padding-left: 6px;
-  border-left: 1px solid var(--linea);
+  margin: 2px 0 8px;
 }
 
-.proyectos .proyectos-hilos button {
-  padding: 6px 8px;
+.proyectos .barra-hilo {
+  display: grid;
+  position: relative;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  column-gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 5px 8px 5px 24px;
+  font-size: 13.5px;
 }
 
-.proyectos .proyectos-hilos .proyectos-abrir {
-  flex-direction: row;
+.barra-tramo {
+  display: flex;
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 12px;
+  flex-direction: column;
+  gap: 2px;
+  width: 3px;
+}
+
+.barra-tramo > span {
+  flex: 1;
+  border-radius: 1px;
+  background: var(--ia, var(--linea));
+}
+
+.proyectos .barra-terminados {
+  display: flex;
   align-items: center;
   gap: 6px;
   min-height: 32px;
+  padding: 0 8px 0 24px;
   color: var(--tinta2);
   font-size: 13px;
+  font-weight: 400;
+}
+
+.barra-terminados span {
+  color: var(--tinta3);
 }
 
 .proyectos-centro,

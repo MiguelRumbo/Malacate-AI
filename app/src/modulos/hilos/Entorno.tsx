@@ -1,17 +1,27 @@
 import { BookOpen, File, Folder, GitBranch, Plug } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Entorno as Datos, Hilo, Proyecto, Resultado } from "../../contratos";
+import type { Entorno as Datos, Hilo, Ia, Proyecto, Resultado } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { hora } from "../../ui/hora";
+import { EsteEquipo } from "./EsteEquipo";
 
 const t = textos.entorno;
 const A_LA_VISTA = 6;
 
+type Props = {
+  puente: Puente;
+  proyecto: Proyecto;
+  hilo: Hilo;
+  /** Las que pueden seguir; las que tienen cuota, primero. */
+  relevos: { ia: Ia; conCuota: boolean }[];
+  alVerConsumo: () => void;
+};
+
 /** Dónde trabaja el hilo y qué han hecho las IAs en el proyecto. Se usa con `key` del hilo. */
-export function Entorno({ puente, proyecto, hilo, alVerConsumo }: { puente: Puente; proyecto: Proyecto; hilo: Hilo; alVerConsumo: () => void }) {
+export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [cuenta, setCuenta] = useState<{ archivos: number; decisiones: number } | null>(null);
   const [resultados, setResultados] = useState<Resultado[] | null>(null);
@@ -38,8 +48,10 @@ export function Entorno({ puente, proyecto, hilo, alVerConsumo }: { puente: Puen
 
   const lista = todos ? resultados : resultados?.slice(0, A_LA_VISTA);
   const git = datos?.git;
+  const ia = hilo.ia ?? proyecto.reglas.ias[0]!;
+  const sigue = relevos.find((r) => r.ia !== ia && r.conCuota)?.ia;
   return (
-    <aside className="entorno" aria-label={t.titulo}>
+    <div className="entorno">
       <h2>{t.titulo}</h2>
       {error && <p role="alert">{error}</p>}
       <dl>
@@ -74,6 +86,14 @@ export function Entorno({ puente, proyecto, hilo, alVerConsumo }: { puente: Puen
         </div>
       </dl>
       <Boton onClick={alVerConsumo}>{textos.consumo.verHilo}</Boton>
+      <h2>{t.sigue(textos.ias[ia])}</h2>
+      {proyecto.reglas.relevo.solo && sigue ? (
+        <p className={`ia-${sigue}`}>
+          <span className="punto" aria-hidden="true" /> {textos.ias[sigue]}
+        </p>
+      ) : (
+        <p>{proyecto.reglas.relevo.solo ? t.sigueEspera : t.sigueNadie}</p>
+      )}
       <h2>{t.resultados}</h2>
       {!resultados && !error && <p>{t.leyendo}</p>}
       {resultados?.length === 0 && <p>{datos && !git ? t.resultadosSinGit : t.sinResultados}</p>}
@@ -89,6 +109,7 @@ export function Entorno({ puente, proyecto, hilo, alVerConsumo }: { puente: Puen
         ))}
       </ul>
       {resultados && resultados.length > A_LA_VISTA && !todos && <Boton onClick={() => setTodos(true)}>{t.verTodos(resultados.length)}</Boton>}
-    </aside>
+      <EsteEquipo puente={puente} />
+    </div>
   );
 }

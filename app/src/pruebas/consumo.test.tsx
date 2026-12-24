@@ -54,7 +54,7 @@ test("rf_62_lo_que_no_se_sabe_dice_sin_dato_y_no_cero", async () => {
 });
 
 test("rf_62_el_alcance_y_el_periodo_llegan_al_informe_con_medianoche_local", async () => {
-  const hilo = { id: 30, proyecto: 1, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false };
+  const hilo = { id: 30, proyecto: 1, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null };
   const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], hilos: [hilo] });
   const ultimo = () => puente.consumo.mock.lastCall![0];
   await screen.findByText(t.noPagaste);
@@ -202,7 +202,7 @@ test("rf_62_desde_un_hilo_se_abre_su_consumo", async () => {
   const { puente } = doble();
   render(<App puente={puente} />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
-  await usuario.click(boton(textos.entorno.ver));
+  await usuario.click(boton(textos.panel.ver));
   await usuario.click(await screen.findByRole("button", { name: t.verHilo }));
   expect(puente.consumo.mock.lastCall![0]).toMatchObject({ proyecto: 1, hilo: 1 });
 });

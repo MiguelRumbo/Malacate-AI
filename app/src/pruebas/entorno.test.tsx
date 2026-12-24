@@ -7,7 +7,7 @@ import { textos } from "../textos/es";
 import { adjunto, doble, ev } from "./doble";
 
 const t = textos.entorno;
-const panel = async () => within(await screen.findByRole("complementary", { name: t.titulo }));
+const panel = async () => within(await screen.findByRole("complementary", { name: textos.panel.titulo }));
 const caja = () => screen.findByRole("textbox", { name: textos.caja.etiqueta });
 const resultado = (ruta: string, ia: Resultado["ia"]): Resultado => ({ hilo: 1, ia, ruta, cuando: 0 });
 beforeEach(() => void (window.innerWidth = 1440));
@@ -30,8 +30,8 @@ test("RF-64: carpeta, rama, conectores y archivos con la IA que los hizo", async
   const antes = puente.resultados.mock.calls.length;
   act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 1, estado: { tipo: "Trabajando" } } }));
   expect(puente.resultados.mock.calls.length).toBe(antes + 1);
-  await usuario.click(screen.getByRole("button", { name: t.ocultar }));
-  expect(screen.queryByRole("complementary", { name: t.titulo })).toBeNull();
+  await usuario.click(screen.getByRole("button", { name: textos.panel.ocultar }));
+  expect(screen.queryByRole("complementary", { name: textos.panel.titulo })).toBeNull();
 });
 
 test("RF-64: sin Git lo dice, y en una ventana angosta empieza cerrado", async () => {
@@ -40,8 +40,8 @@ test("RF-64: sin Git lo dice, y en una ventana angosta empieza cerrado", async (
   render(<App puente={doble({ eventos: [ev(1, { tipo: "Mensaje", dato: "hola" }), ev(2, { tipo: "Creados", dato: ["a", "b", "c", "d", "e", "f"] })] }).puente} />);
   await caja();
   expect(await screen.findByText("Archivos nuevos: a, b, c, d, e y 1 más")).toBeTruthy();
-  expect(screen.queryByRole("complementary", { name: t.titulo })).toBeNull();
-  await usuario.click(screen.getByRole("button", { name: t.ver }));
+  expect(screen.queryByRole("complementary", { name: textos.panel.titulo })).toBeNull();
+  await usuario.click(screen.getByRole("button", { name: textos.panel.ver }));
   const p = await panel();
   expect(await p.findByText(t.sinGit)).toBeTruthy();
   expect(await p.findByText(t.resultadosSinGit)).toBeTruthy();

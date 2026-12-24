@@ -5,6 +5,7 @@ mod avisos;
 mod base;
 mod candado;
 mod carpetas;
+mod equipo;
 mod nombres;
 mod secretos;
 
@@ -13,6 +14,7 @@ pub use avisos::Avisos;
 pub use base::{Base, ErrorBase};
 pub use candado::{Candado, ErrorCandado, candado};
 pub use carpetas::carpeta_de_trabajo;
+pub use equipo::leer_equipo;
 pub use nombres::{es_credencial, es_protegida};
 pub use rusqlite;
 pub use secretos::tapar;

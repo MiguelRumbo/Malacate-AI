@@ -34,7 +34,9 @@ export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | {
 
 export type Apariencia = "Sistema" | "Clara" | "Oscura";
 
-export type Ajustes = { apariencia: Apariencia, 
+export type Fondo = "Tejido" | "Liso";
+
+export type Ajustes = { apariencia: Apariencia, fondo: Fondo, 
 /**
  * Cuántos trabajan al mismo tiempo en toda la app, de 1 a 8. Los chats principales no cuentan.
  */
@@ -167,7 +169,15 @@ ia: Ia | null, situacion: Situacion, estado: Estado,
 /**
  * Una IA terminó un turno y la persona no ha abierto el hilo desde entonces.
  */
-sin_ver: boolean, };
+sin_ver: boolean, 
+/**
+ * Su último movimiento, en milisegundos Unix. `None`: todavía no tiene ninguno.
+ */
+movido: number | null, 
+/**
+ * La última que trabajó antes de `ia`, si cambió.
+ */
+antes: Ia | null, };
 
 export type Nuevo = { titulo: string, 
 /**
@@ -602,3 +612,15 @@ hacen_falta: number, };
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
 export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+
+export type Uso = { usado: number, total: number, };
+
+export type Equipo = { sistema: string, nucleos: number, 
+/**
+ * De 0 a 100. `None`: este sistema no lo informa.
+ */
+cpu: number | null, memoria: Uso | null, 
+/**
+ * El disco donde Malacate guarda sus datos.
+ */
+disco: Uso | null, };

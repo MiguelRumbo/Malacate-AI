@@ -164,7 +164,7 @@ test("esperando cuota: dice cuándo sigue, lo escrito va a la cola y se puede ca
   const { puente } = doble({ estado: { tipo: "EsperaCuota", dato: { ia: "Claude", hasta: a(23, 59), desde: Date.now() } }, eventos: relevado.slice(0, 3) });
   render(<App puente={puente} />);
   expect(await screen.findByRole("heading", { name: "Seguirá solo a las 23:59" })).toBeTruthy();
-  expect(barra().getByText("Espera cuota")).toBeTruthy();
+  expect(barra().getByText(/^Vuelve /)).toBeTruthy();
   expect(screen.queryByText("Interrumpido", { selector: ".hilo-nota" })).toBeNull();
   await usuario.type(await caja(), "además{Enter}");
   expect(puente.enviar).toHaveBeenCalledOnce();
