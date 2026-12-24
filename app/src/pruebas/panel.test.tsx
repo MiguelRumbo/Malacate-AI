@@ -54,6 +54,15 @@ test("rf_40_se_ven_los_archivos_y_las_lineas_desde_el_momento_elegido", async ()
   expect(await screen.findByText(textos.errores.SinPunto)).toBeTruthy();
 });
 
+test("rf_82_se_pide_el_revisor_de_una_cli_y_solo_mira", async () => {
+  const { usuario, puente } = await abrir({ hilos: [hiloAparte()], cambios: { archivos: [cambio("pagar.ts")], total: 1 } });
+  await usuario.click(boton(/^Pago con tarjeta/));
+  await usuario.click(pestana(/^Cambios/));
+  await usuario.click(await screen.findByRole("button", { name: new RegExp(t.revisar.etiqueta) }));
+  await usuario.click(screen.getByRole("menuitemradio", { name: new RegExp(t.revisar.nombre("Claude", "Seguridad")) }));
+  expect(puente.enviar).toHaveBeenCalledWith(30, expect.objectContaining({ ia: "Claude", revisor: "Seguridad", modo: "Plan", texto: t.revisar.pedido.Seguridad }));
+});
+
 test("rf_40_un_comentario_en_una_linea_llega_al_hilo_y_dice_que_no_va_a_github", async () => {
   const { usuario, puente } = await abrir({ hilos: [hiloAparte()], cambios: { archivos: [cambio("pagar.ts")], total: 1 } });
   await usuario.click(boton(/^Pago con tarjeta/));

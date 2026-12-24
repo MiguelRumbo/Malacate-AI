@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.5.0.
+//! Contrato de `motores`, versión 0.6.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -68,6 +68,22 @@ pub struct Pedido {
     pub imagenes: Vec<PathBuf>,
     /// Esquema JSON de la respuesta. La CLI que no lo admite contesta con texto.
     pub formato: Option<String>,
+    pub revisor: Option<Revision>,
+}
+
+/// Los revisores que alguna CLI trae hechos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Revisor {
+    Codigo,
+    Seguridad,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Revision {
+    pub cual: Revisor,
+    /// El commit desde el que se revisa. `None`: lo que no está guardado en Git.
+    pub desde: Option<String>,
 }
 
 /// Tokens de un turno. Las partes no se repiten entre sí. `None` es «no informado».

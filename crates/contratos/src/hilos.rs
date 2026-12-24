@@ -1,7 +1,7 @@
-//! Contrato de `hilos`, versión 0.15.0.
+//! Contrato de `hilos`, versión 0.16.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
-use crate::motores::{Consumo, Ia};
+use crate::motores::{Consumo, Ia, Revisor};
 use crate::permisos::{Modo, Respuesta, Solicitud};
 use crate::reparto::{Eleccion, PorQue, Tarea};
 use serde::{Deserialize, Serialize};
@@ -139,6 +139,10 @@ pub struct Envio {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub formato: Option<Formato>,
+    /// Que lo haga el revisor que trae la CLI, aparte de la conversación de esa IA. Si no trae ese, recibe `texto`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub revisor: Option<Revisor>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

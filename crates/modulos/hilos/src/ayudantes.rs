@@ -225,6 +225,7 @@ impl Interno {
             tarea: Some(tarea),
             imagenes: Vec::new(),
             formato: None,
+            revisor: None,
         };
         let (mensaje, hilo) = self.repo.encolar(id, &envio, false).map_err(delegando)?;
         self.anunciar(Aviso::Hilo(hilo));

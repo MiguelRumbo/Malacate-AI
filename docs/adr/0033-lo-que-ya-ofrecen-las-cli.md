@@ -1,9 +1,9 @@
 # 0033: Aprovechar lo que ya ofrecen las CLI
 
-- Estado: aceptado, en construcción
+- Estado: aceptado
 - Fecha: 2026-12-24
 - Decisores: [MiguelRumbo] seis mejoras y su orden; [Claude→MiguelRumbo] cómo
-- Afecta a: motores 0.5.0, permisos 0.8.0, hilos 0.15.0, git 0.7.0, pipelines, app
+- Afecta a: motores 0.6.0, permisos 0.8.0, hilos 0.16.0, git 0.7.0, pipelines, app
 
 ## Contexto y problema
 
@@ -21,6 +21,8 @@ Todo entra por el contrato común. Lo que una CLI no tiene se dice o no se ofrec
 4. **Respuesta con formato fijo (RF-80).** Hoy la usa la revisión de un pipeline: la IA contesta con un veredicto y una lista, no con una línea que haya que buscar en el texto. Claude y Codex la garantizan. A Antigravity se le sigue pidiendo la línea y se lee igual que antes. Si llega algo con otra forma, se muestra tal cual y el pipeline pregunta a la persona.
 
 5. **Seguir por otro camino (RF-81).** Desde cualquier turno terminado se abre otro hilo con la conversación hasta ahí y su propia copia, con los archivos como quedaron entonces. El original sigue igual y no se gasta nada hasta escribir. **Lo hace Malacate, no la CLI:** las suyas solo sirven para la misma IA y guardan la conversación por carpeta, y el camino nuevo vive en otra. La IA que siga recibe lo anterior en el mismo paquete que ya se usa al relevar. Se guardan los archivos de los últimos diez turnos; de los más viejos se dice que ya no se puede.
+
+6. **Sus propios revisores (RF-82).** En «Cambios», «Pedir una revisión» ofrece los que trae cada CLI: Claude revisa código o seguridad, y Codex, código. Nunca empiezan solos, van en Plan y avisan que gastan. Trabajan en una sesión de paso: no reemplazan la conversación de esa IA, que después recibe lo que encontraron. Si esa IA se queda sin cuota, la que releva hace la revisión como un mensaje común. Quedan fuera los que suben código a la nube.
 
 ## Opciones consideradas
 

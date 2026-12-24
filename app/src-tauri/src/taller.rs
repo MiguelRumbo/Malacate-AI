@@ -295,6 +295,7 @@ mod pruebas {
             tarea: None,
             imagenes: vec![],
             formato: None,
+            revisor: None,
         }
     }
 

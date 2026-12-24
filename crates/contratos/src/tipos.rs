@@ -94,6 +94,7 @@ fn tipos_de_pantalla_al_dia() {
         Origen,
         Adjunto,
         Dictamen,
+        Revisor,
         Formato,
         Candidato,
         ErrorContexto,

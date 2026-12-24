@@ -402,6 +402,11 @@ impl Motor for Simulada {
             return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
         }
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
+        if let Some(revision) = &pedido.revisor {
+            let que = format!("Revisor simulado ({:?}): el botón de pago no dice el total.\n", revision.cual);
+            pasos.extend([texto(&que), EventoMotor::Fin]);
+            return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
+        }
         if !pedido.imagenes.is_empty() {
             let pesan = pedido.imagenes.iter().filter_map(|r| std::fs::metadata(r).ok()).map(|m| m.len()).sum::<u64>();
             let varias = pedido.imagenes.len();

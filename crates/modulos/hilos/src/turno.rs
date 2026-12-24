@@ -158,6 +158,8 @@ struct Curso<'a> {
     pendientes: &'a mut Vec<Pendiente>,
     /// Las herramientas de conectores que se le dieron.
     de_conectores: Vec<Nombrada>,
+    /// Lo hace un revisor, en una sesión que no se guarda.
+    aparte: bool,
 }
 
 pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
@@ -529,8 +531,9 @@ impl Interno {
 
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
         let quien = if antes.padre.is_some() && envio.tarea.is_some() { "la IA que te llamó" } else { "la persona" };
-        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, formato, .. } = envio;
-        let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
+        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, formato, revisor, .. } = envio;
+        // Un revisor trabaja en una sesión de paso: ni sigue la de esa IA ni la reemplaza.
+        let sesion = if revisor.is_some() { None } else { self.repo.sesion(hilo, ia).map_err(fallo)? };
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
         let (dicho, texto, imagenes) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
             let relevado = releva.is_some_and(|(_, por_que)| por_que != PorQue::APeticion);
@@ -546,7 +549,10 @@ impl Interno {
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let eligio = para == Some(ia) && (modelo.is_some() || esfuerzo.is_some());
         let (modelo, esfuerzo) = if eligio { (modelo, esfuerzo) } else { sugerido };
-        let (paquete, mut sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
+        let (paquete, mut sabe) = match revisor {
+            Some(_) => (None, Sabe::default()),
+            None => self.paquete(&antes, &carpeta, ia, sesion.as_ref())?,
+        };
         let ciego = self.es_ciego(hilo);
         let skills = if ciego { Vec::new() } else { self.skills(antes.proyecto, ia) };
         let sabia = sesion.as_ref().map(|(_, sabe)| sabe.skills.as_str());
@@ -577,6 +583,7 @@ impl Interno {
             lecturas,
             imagenes: imagenes.iter().map(|id| self.ruta_de_imagen(*id)).collect::<Result<_, _>>().map_err(fallo)?,
             formato: formato.map(|f| esquema(f).to_string()),
+            revisor: revisor.map(|cual| self.revision(&antes, cual)).transpose()?,
         };
         let espero = match antes.estado {
             Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
@@ -649,6 +656,7 @@ impl Interno {
             _llave = Some(Llave(delegacion.clone(), hilo));
             pedido.ayudantes = delegacion.abrir(hilo, alcance);
         }
+        let aparte = pedido.revisor.is_some();
         let mut sesion = listo.motor.iniciar(pedido).map_err(motivo_motor)?;
         let mut curso = Curso {
             hilo,
@@ -660,6 +668,7 @@ impl Interno {
             llego: Instant::now(),
             pendientes,
             de_conectores,
+            aparte,
         };
         loop {
             if detenido() {
@@ -734,6 +743,9 @@ impl Interno {
             }
             EventoMotor::Sesion(id) => {
                 let Curso { hilo, turno, ia, ref sabe, .. } = *curso;
+                if curso.aparte {
+                    return self.repo.recibio_aparte(turno).map_err(fallo);
+                }
                 return self.repo.guardar_sesion(hilo, turno, ia, &id, sabe).map_err(fallo);
             }
             EventoMotor::Cuota(ventanas) => {
@@ -777,6 +789,15 @@ impl Interno {
             curso.texto = if a_medio_secreto(&resto) { resto } else { String::new() };
         }
         Ok(())
+    }
+
+    /// Lo que no está guardado en Git; si todo lo está, desde que nació la copia.
+    fn revision(&self, hilo: &Hilo, cual: Revisor) -> Result<Revision, Motivo> {
+        let proyecto = self.proyecto(hilo.proyecto).map_err(fallo)?;
+        let carpeta = self.carpeta(hilo, &proyecto)?;
+        let suelto = self.servicios.git.cambios(&carpeta, None).is_ok_and(|c| c.total > 0);
+        let desde = if suelto { None } else { self.repo.desde(hilo.id).map_err(fallo)? };
+        Ok(Revision { cual, desde })
     }
 
     fn volcar(&self, curso: &mut Curso) -> Result<(), Motivo> {

@@ -1007,6 +1007,7 @@ pub fn envio(texto: &str) -> Envio {
         tarea: None,
         imagenes: Vec::new(),
         formato: None,
+        revisor: None,
     }
 }
 

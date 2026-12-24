@@ -99,6 +99,10 @@ fn control(id: &str, subtipo: &str) -> Value {
     json!({"type":"control_request","request_id":id,"request":{"subtype":subtipo}})
 }
 
+fn mensaje_de(contenido: Value) -> Value {
+    json!({"type":"user","session_id":"","parent_tool_use_id":null,"message":{"role":"user","content":contenido}})
+}
+
 fn respuesta(id: &str, datos: Value) -> Value {
     json!({"type":"control_response","response":{"subtype":"success","request_id":id,"response":datos}})
 }
@@ -502,6 +506,14 @@ impl crate::sesion::Traductor for Traductor {
     }
 
     fn abrir(&mut self) -> Vec<Value> {
+        if let Some(revisor) = &self.pedido.revisor {
+            let orden = match revisor.cual {
+                Revisor::Codigo => "/code-review",
+                Revisor::Seguridad => "/security-review",
+            };
+            // Con algo delante, la CLI no lo toma como orden.
+            return vec![control("inicio", "initialize"), mensaje_de(json!(orden))];
+        }
         let mut contenido: Vec<Value> = imagenes(&self.pedido.imagenes)
             .into_iter()
             .map(|(tipo, datos)| json!({"type":"image","source":{"type":"base64","media_type":tipo,"data":datos}}))
@@ -509,11 +521,7 @@ impl crate::sesion::Traductor for Traductor {
         contenido.push(json!({"type":"text","text":self.pedido.mensaje}));
         // Sin imágenes va como siempre: las órdenes de la CLI solo se reconocen en un texto suelto.
         let contenido = if contenido.len() > 1 { contenido.into() } else { json!(self.pedido.mensaje) };
-        vec![
-            control("inicio", "initialize"),
-            json!({"type":"user","session_id":"","parent_tool_use_id":null,
-                "message":{"role":"user","content":contenido}}),
-        ]
+        vec![control("inicio", "initialize"), mensaje_de(contenido)]
     }
 
     fn leer(&mut self, mensaje: &Value) -> Paso {
@@ -610,6 +618,7 @@ mod pruebas {
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
+            revisor: None,
         }
     }
 
@@ -787,6 +796,15 @@ mod pruebas {
         let imagen = json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"Zm9v"}});
         assert_eq!(contenido(vec![ruta]), json!([imagen, {"type":"text","text":"mira"}]));
         assert_eq!(contenido(Vec::new()), "mira");
+    }
+
+    #[test]
+    fn rf_82_el_revisor_recibe_solo_su_orden() {
+        for (cual, orden) in [(Revisor::Codigo, "/code-review"), (Revisor::Seguridad, "/security-review")] {
+            let revisor = Some(Revision { cual, desde: None });
+            let mut t = Traductor::nuevo(Pedido { revisor, mensaje: "revisa".into(), ..pedido(Modo::Plan) });
+            assert_eq!(t.abrir()[1]["message"]["content"], orden);
+        }
     }
 
     #[test]

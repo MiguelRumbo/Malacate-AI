@@ -50,6 +50,7 @@ impl Manos for Mias {
             tarea: None,
             imagenes: Vec::new(),
             formato: None,
+            revisor: None,
         };
         let nuevo = Nuevo { titulo, repositorio, envio, agente, ciego: false, ensaya: None };
         let abierto = self.hilos.abrir(proyecto, nuevo).map_err(ComoFue::Hilo)?;

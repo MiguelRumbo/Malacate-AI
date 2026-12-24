@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Cambios as Lista, Envio, Hilo, Ia, Nota, Periodo, Proyecto } from "./contratos";
+import type { Cambios as Lista, Envio, Hilo, Ia, Nota, Periodo, Proyecto, Revisor } from "./contratos";
 import type { Puente } from "./puente";
 import { explicar, textos } from "./textos/es";
 import { Panel } from "./ui/Panel";
@@ -32,11 +32,12 @@ type Props = {
   envio: Omit<Envio, "texto"> | null;
   /** Las que pueden seguir si la actual se detiene; las que tienen cuota, primero. */
   relevos: { ia: Ia; conCuota: boolean }[];
+  revisores: { ia: Ia; cual: Revisor }[];
   alVerConsumo: () => void;
 };
 
 /** Lo que acompaña a un hilo, junto a su conversación. Se usa con `key` del hilo. */
-export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, alVerConsumo, ...panel }: Props) {
+export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, revisores, alVerConsumo, ...panel }: Props) {
   const pestana = pedida === "navegador" && !conVista ? "detalles" : pedida;
   const [notas, setNotas] = useState<Nota[]>([]);
   const leerNotas = useCallback(() => puente.notas(hilo.id).then(setNotas), [puente, hilo.id]);
@@ -71,7 +72,7 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, c
       {...panel}
     >
       {pestana === "cambios" ? (
-        <Cambios puente={puente} hilo={hilo.id} principal={principal} periodo={periodo} alPeriodo={setPeriodo} cambios={alDia.cambios} error={alDia.error} version={alDia.version} envio={envio} />
+        <Cambios puente={puente} hilo={hilo.id} principal={principal} periodo={periodo} alPeriodo={setPeriodo} cambios={alDia.cambios} error={alDia.error} version={alDia.version} envio={envio} revisores={revisores} />
       ) : pestana === "archivos" ? (
         <ArchivosHilo puente={puente} hilo={hilo.id} cambios={alDia.cambios?.archivos ?? []} version={alDia.version} />
       ) : pestana === "terminal" ? (

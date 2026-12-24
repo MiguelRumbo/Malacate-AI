@@ -1,11 +1,12 @@
 import { FileText } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { Cambios as Lista, Detalle, Envio, Linea, Nota, Periodo } from "../../contratos";
+import type { Cambios as Lista, Detalle, Envio, Ia, Linea, Nota, Periodo, Revisor } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Cuenta } from "../../ui/Cuenta";
+import { Menu } from "../../ui/Menu";
 import { Pestanas } from "../../ui/Pestanas";
 import { Codigo, numeroDe } from "../../ui/Codigo";
 import { Notas } from "./Notas";
@@ -26,12 +27,14 @@ type Props = {
   error: string | null;
   /** Con qué IA y modo salen las notas. `null`: ninguna sirve ahora. */
   envio: Omit<Envio, "texto"> | null;
+  /** Los que traen las CLI de este proyecto. Vacío: no se ofrecen. */
+  revisores: { ia: Ia; cual: Revisor }[];
   /** Otra lectura de `cambios` cambia esto: el archivo abierto se vuelve a leer. */
   version: number;
 };
 
 /** Se usa con `key` del hilo. */
-export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, version }: Props) {
+export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, revisores, version }: Props) {
   const [elegido, setElegido] = useState<string | null>(null);
   const [detalle, setDetalle] = useState<{ ruta: string; datos: Detalle } | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -59,6 +62,13 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
   }, [puente, hilo, periodo, ruta, antes, version]);
   useEffect(() => setLinea(null), [ruta, periodo]);
 
+  function revisar(id: string) {
+    const { ia, cual } = revisores.find((r) => `${r.ia} ${r.cual}` === id)!;
+    setFallo(null);
+    // Solo mira, en Plan. El texto es para la IA que releve si esa se queda sin cuota.
+    puente.enviar(hilo, { texto: t.revisar.pedido[cual], ia, modelo: null, esfuerzo: null, modo: "Plan", tarea: "Revisar", revisor: cual }).catch((e) => setFallo(explicar(e)));
+  }
+
   const opciones = (principal ? (["UltimoTurno", "SinGuardar"] as const) : (["UltimoTurno", "TodoElHilo", "SinGuardar"] as const)).map((id) => ({ id, nombre: t.periodos[id] }));
   const suma = (cual: "mas" | "menos") => archivos.reduce((n, a) => n + (a[cual] ?? 0), 0);
   return (
@@ -68,6 +78,15 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
         <Cuenta mas={suma("mas")} menos={suma("menos")} />
       </div>
       {error ? <p role="alert">{error}</p> : !cambios ? <p>{t.leyendo}</p> : !archivos.length && <p>{t.vacio}</p>}
+      {archivos.length > 0 && revisores.length > 0 && (
+        <Menu
+          etiqueta={t.revisar.etiqueta}
+          rotulo={t.revisar.etiqueta}
+          valor=""
+          opciones={revisores.map(({ ia, cual }) => ({ id: `${ia} ${cual}`, ia, nombre: t.revisar.nombre(textos.ias[ia], cual), detalle: t.revisar.detalle }))}
+          alElegir={revisar}
+        />
+      )}
       {archivos.length > 0 && (
         <ul className="cambios-lista" aria-label={t.archivos}>
           {archivos.slice(0, cuantos).map((a) => (

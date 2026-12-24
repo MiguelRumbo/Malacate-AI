@@ -138,6 +138,9 @@ CREATE TABLE imagenes (
 );
 ";
 
+/// Lo hizo en una sesión de paso: no cuenta como visto por esa IA.
+const APARTE: &str = "ALTER TABLE turnos ADD COLUMN aparte INTEGER NOT NULL DEFAULT 0;";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -148,7 +151,7 @@ pub(crate) struct SinMedir {
 }
 
 /// Lo que una sesión ya recibió, además de la conversación.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct Sabe {
     /// Como lo devolvió `Contexto::conoce`.
     pub proyecto: String,
@@ -180,7 +183,7 @@ impl Repositorio {
             "hilos",
             &[
                 TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS, ENSAYOS,
-                IMAGENES,
+                IMAGENES, APARTE,
             ],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
@@ -531,10 +534,10 @@ impl Repositorio {
         })
     }
 
-    /// La IA que hizo el último turno.
+    /// La IA que hizo el último turno. Un revisor de paso no cuenta: sigue quien hacía el trabajo.
     pub fn ultima_ia(&self, hilo: i64) -> Result<Option<Ia>, ErrorHilos> {
         self.con(|c| {
-            c.query_row("SELECT ia FROM turnos WHERE hilo = ?1 ORDER BY id DESC LIMIT 1", [hilo], |f| {
+            c.query_row("SELECT ia FROM turnos WHERE hilo = ?1 ORDER BY aparte, id DESC LIMIT 1", [hilo], |f| {
                 json(serde_json::from_str(&f.get::<_, String>(0)?))
             })
             .optional()
@@ -573,7 +576,7 @@ impl Repositorio {
                 "SELECT id FROM turnos t WHERE hilo = ?1
                    AND EXISTS (SELECT 1 FROM turnos u WHERE u.mensaje = t.mensaje AND u.id >= t.id AND u.recibido)
                    AND id > COALESCE(
-                     (SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido AND ?3), 0)
+                     (SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido AND NOT aparte AND ?3), 0)
                  ORDER BY id DESC",
             )?
             .query_map(params![hilo, json(serde_json::to_string(&ia))?, con_sesion], |f| f.get(0))?
@@ -687,6 +690,11 @@ impl Repositorio {
             let salida = json(serde_json::to_string(salida))?;
             c.execute("UPDATE hilos SET espera = ?1 WHERE id = ?2", params![salida, hilo]).map(drop)
         })
+    }
+
+    /// La IA recibió el mensaje en una sesión que no se vuelve a usar.
+    pub fn recibio_aparte(&self, turno: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE turnos SET recibido = 1, aparte = 1 WHERE id = ?1", [turno]).map(drop))
     }
 
     pub fn guardar_sesion(&self, hilo: i64, turno: i64, ia: Ia, sesion: &str, sabe: &Sabe) -> Result<(), ErrorHilos> {
@@ -842,7 +850,7 @@ impl Repositorio {
                     }
                 };
                 c.execute(
-                    "INSERT INTO turnos (hilo, mensaje, ia, recibido, medido) SELECT ?1, ?2, ia, recibido, 1 FROM turnos WHERE id = ?3",
+                    "INSERT INTO turnos (hilo, mensaje, ia, recibido, aparte, medido) SELECT ?1, ?2, ia, recibido, aparte, 1 FROM turnos WHERE id = ?3",
                     [a, copiado, turno],
                 )?;
                 ultimo = c.last_insert_rowid();
@@ -1006,11 +1014,11 @@ fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<
 }
 
 const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
-    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1), padre,
+    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY aparte, id DESC LIMIT 1), padre,
     EXISTS (SELECT 1 FROM eventos WHERE hilo = hilos.id AND numero > visto AND contenido = '{\"tipo\":\"Fin\"}'),
     (SELECT cuando FROM eventos WHERE hilo = hilos.id ORDER BY numero DESC LIMIT 1),
     (SELECT t.ia FROM turnos t WHERE t.hilo = hilos.id
-        AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1),
+        AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY aparte, id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1),
     agente";
 
 const NOTA: &str = "id, hilo, sobre, texto, creada";

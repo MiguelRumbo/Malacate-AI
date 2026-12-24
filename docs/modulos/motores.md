@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.5.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.6.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -95,6 +95,7 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 | Texto a pedazos | `--include-partial-messages` | `item/agentMessage/delta` | `agent_message_chunk` |
 | Imagen | bloque `image` en base64 | `localImage` con su ruta | bloque `image` si la CLI dice que las admite |
 | Formato fijo | `--json-schema`; llega en `structured_output` | `outputSchema`, para ese turno | no: contesta con texto |
+| Revisor | `/code-review`, `/security-review` | `review/start` | no trae |
 
 Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba ([ADR 0033](../adr/0033-lo-que-ya-ofrecen-las-cli.md)).
 

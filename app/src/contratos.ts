@@ -315,7 +315,11 @@ imagenes?: Array<number>,
 /**
  * La forma que debe tener la respuesta. La IA que no sepa contesta con texto.
  */
-formato?: Formato, };
+formato?: Formato, 
+/**
+ * Que lo haga el revisor que trae la CLI, aparte de la conversación de esa IA. Si no trae ese, recibe `texto`.
+ */
+revisor?: Revisor, };
 
 export type EnCola = { id: number, envio: Envio, };
 
@@ -496,6 +500,8 @@ creado: number,
 falta: boolean, };
 
 export type Dictamen = { bien: boolean, hallazgos: Array<string>, };
+
+export type Revisor = "Codigo" | "Seguridad";
 
 export type Formato = "Revision";
 

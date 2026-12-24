@@ -331,6 +331,8 @@ struct Traductor {
     permisos: HashMap<String, (Value, Respuesta)>,
     /// Lo que ya se dijo de cada mensaje sin terminar.
     en_vivo: HashMap<String, EnVivo>,
+    /// Su último mensaje entero.
+    ultimo: String,
     /// Rutas de cada cambio de archivos, por hilo e item.
     cambios: HashMap<(String, String), Vec<PathBuf>>,
     iniciadas: HashSet<String>,
@@ -359,6 +361,7 @@ impl Traductor {
             terminado: false,
             permisos: HashMap::new(),
             en_vivo: HashMap::new(),
+            ultimo: String::new(),
             cambios: HashMap::new(),
             iniciadas: HashSet::new(),
             bloqueo: false,
@@ -502,6 +505,15 @@ impl Traductor {
         if self.interrumpido {
             return self.error("Interrumpido");
         }
+        if let Some(Revision { cual: Revisor::Codigo, desde }) = &self.pedido.revisor {
+            let sobre = match desde {
+                Some(commit) => json!({"type": "baseBranch", "branch": commit}),
+                None => json!({"type": "uncommittedChanges"}),
+            };
+            let params = json!({"threadId": id, "target": sobre, "delivery": "inline"});
+            let enviar = vec![json!({"id": 3, "method": "review/start", "params": params})];
+            return Paso { eventos: Vec::new(), enviar };
+        }
         let plan = if self.pedido.modo == Modo::Plan { "plan" } else { "default" };
         let mut ajustes = json!({"model": modelo});
         let mut entrada: Vec<Value> =
@@ -633,9 +645,18 @@ impl Traductor {
                 let vivo = self.en_vivo.entry(texto_de(&p["itemId"])).or_default();
                 return solo(vivo.pedazo(&texto_de(&p["delta"])).into_iter().collect());
             }
+            // Lo que encontró el revisor. A veces lo dijo antes como mensaje.
+            "item/completed" if item["type"] == "exitedReviewMode" => {
+                let dicho = texto_de(&item["review"]);
+                let repite = self.ultimo.trim() == dicho.trim();
+                return solo(
+                    (!repite && !dicho.trim().is_empty()).then_some(EventoMotor::Texto(dicho)).into_iter().collect(),
+                );
+            }
             "item/completed" => {
                 if matches!(item["type"].as_str(), Some("agentMessage" | "plan")) {
                     let dicho = texto_de(&item["text"]);
+                    self.ultimo.clone_from(&dicho);
                     if self.pedido.formato.is_some()
                         && serde_json::from_str::<Value>(&dicho).is_ok_and(|v| v.is_object())
                     {
@@ -825,6 +846,7 @@ mod pruebas {
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
+            revisor: None,
         }
     }
 
@@ -856,6 +878,36 @@ mod pruebas {
         let entrada = &t.leer(&hilo_abierto()).enviar[0]["params"]["input"];
         assert_eq!(entrada[0], json!({"type": "localImage", "path": "/datos/1.png"}));
         assert_eq!(entrada[1]["type"], "text");
+    }
+
+    #[test]
+    fn rf_82_el_revisor_mira_lo_que_se_le_dice_y_cuenta_una_vez() {
+        let abre = |cual, desde: Option<&str>| {
+            let revisor = Some(Revision { cual, desde: desde.map(String::from) });
+            let mut t = Traductor::nuevo(Pedido { revisor, ..pedido(Modo::Plan) });
+            t.abrir();
+            t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            let enviar = t.leer(&hilo_abierto()).enviar.remove(0);
+            (t, enviar)
+        };
+        let (_, enviar) = abre(Revisor::Codigo, Some("abc"));
+        assert_eq!(enviar["method"], "review/start");
+        assert_eq!(enviar["params"]["target"], json!({"type": "baseBranch", "branch": "abc"}));
+        // No trae uno de seguridad: lo hace como cualquier mensaje.
+        assert_eq!(abre(Revisor::Seguridad, None).1["method"], "turn/start");
+
+        let (mut t, enviar) = abre(Revisor::Codigo, None);
+        assert_eq!(enviar["params"]["target"]["type"], "uncommittedChanges");
+        t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
+        let mut sale = |texto: &str| {
+            let item = json!({"type": "exitedReviewMode", "id": "r", "review": texto});
+            aviso(&mut t, "item/completed", json!({ "item": item }))
+        };
+        assert_eq!(sale("Falta el total"), [EventoMotor::Texto("Falta el total".into())]);
+        let dicho = json!({"item": {"type": "agentMessage", "id": "m", "text": "Otra cosa"}});
+        aviso(&mut t, "item/completed", dicho);
+        let item = json!({"type": "exitedReviewMode", "id": "r", "review": "Otra cosa\n"});
+        assert!(aviso(&mut t, "item/completed", json!({ "item": item })).is_empty());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud } from "./contratos";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
@@ -82,6 +82,9 @@ const ConPregunta = ({ nombre, que }: { nombre: string; que: string }) => (
 );
 
 /** `agregando` y `vista` eligen qué se abre primero; solo los usa el modo de navegador. */
+/** Los que trae hechos cada CLI. */
+const REVISORES: Record<Ia, Revisor[]> = { Claude: ["Codigo", "Seguridad"], Codex: ["Codigo"], Antigravity: [] };
+
 export function App({ puente, agregando = false, vista: inicial = "hilo" }: { puente: Puente; agregando?: boolean; vista?: Vista }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   // Revisar las IAs tarda segundos: lo demás no las espera. `null` mientras se revisan.
@@ -371,6 +374,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       .filter((ia) => motores?.some((m) => m.ia === ia && usable(m)))
       .map((ia) => ({ ia, conCuota: !sinCuota(cuotas[ia], ahora) }))
       .sort((a, b) => Number(b.conCuota) - Number(a.conCuota));
+
+  /** Los que traen las CLI que se pueden usar. Solo miran: van en Plan. */
+  const revisores = (proyecto: Proyecto) =>
+    relevos(proyecto)
+      .filter(({ ia }) => motores?.some((m) => m.ia === ia && m.modos.includes("Plan")))
+      .flatMap(({ ia }) => REVISORES[ia].map((cual) => ({ ia, cual })));
 
   /** Lo que la tarjeta de una propuesta puede ofrecer. */
   function paraPropuesta({ ias, modo }: Proyecto["reglas"]) {
@@ -908,6 +917,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               }}
               envio={caja(proyecto, hilo, hilo.ia).eleccion}
               relevos={relevos(proyecto)}
+              revisores={revisores(proyecto)}
               alVerConsumo={() => {
                 setConsumoHilo(hilo.id);
                 setVista("consumo");

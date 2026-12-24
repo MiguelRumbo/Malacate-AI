@@ -610,6 +610,15 @@ export const textos = {
     partes: { detalles: "Detalles", cambios: "Cambios", archivos: "Archivos", terminal: "Terminal", navegador: "Navegador" },
   },
   cambios: {
+    revisar: {
+      etiqueta: "Pedir una revisión",
+      nombre: (ia: string, cual: "Codigo" | "Seguridad") => `${ia}: ${cual === "Codigo" ? "errores en el código" : "seguridad"}`,
+      detalle: "No cambia archivos y gasta de tu plan",
+      pedido: {
+        Codigo: "Revisa los cambios de este hilo. Busca errores que rompan algo de verdad y di dónde están. No cambies archivos.",
+        Seguridad: "Revisa la seguridad de los cambios de este hilo. Di qué podría hacer alguien con mala intención y dónde. No cambies archivos.",
+      },
+    },
     desde: "Desde cuándo",
     periodos: { UltimoTurno: "Último turno", TodoElHilo: "Todo el hilo", SinGuardar: "Sin guardar" },
     archivos: "Archivos que cambiaron",
