@@ -141,6 +141,11 @@ pub fn retomar_copia(taller: State<'_, Taller>, proyecto: i64, copia: PathBuf) -
 }
 
 #[tauri::command(async)]
+pub fn bifurcar(taller: State<'_, Taller>, hilo: i64, turno: i64, titulo: String) -> Result<Abierto, ErrorHilos> {
+    taller.hilos.bifurcar(hilo, turno, &titulo)
+}
+
+#[tauri::command(async)]
 pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
     taller.hilos.abrir(proyecto, nuevo)
 }

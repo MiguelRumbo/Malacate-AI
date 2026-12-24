@@ -171,6 +171,10 @@ pub enum Contenido {
     Mensaje(String),
     /// Las que la persona mandó con ese mensaje.
     Imagenes(Vec<i64>),
+    /// Lo de antes viene de otro hilo; aquí empieza otro camino.
+    Bifurcado {
+        de: i64,
+    },
     /// Contestó con la forma que se le pidió.
     Dictamen(Dictamen),
     /// Esa IA no puede ver imágenes: solo supo que había.
@@ -480,6 +484,9 @@ pub trait Hilos: Send + Sync {
     fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos>;
     /// Quién haría esa tarea ahora, según las reglas del proyecto. No envía nada.
     fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos>;
+    /// Abre otro hilo con la conversación hasta ese turno y los archivos como quedaron entonces. No envía nada, y el
+    /// original sigue igual.
+    fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos>;
     /// Entrega su resumen al chat principal. Si ya no estaba abierto, no hace nada.
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Lo saca de la vista. No toca su carpeta.

@@ -243,3 +243,27 @@ fn rf_40_la_marca_vale_en_una_copia_sin_commits_o_sin_git() {
     assert_eq!(ModuloGit.cambios(&vacio, Some(&marca)).unwrap().total, 1);
     assert_eq!(ModuloGit.marcar(t.path()).unwrap(), None);
 }
+
+#[test]
+fn rf_81_una_copia_nueva_queda_como_en_la_marca() {
+    let t = tempdir().unwrap();
+    let r = con_copias(t.path(), &[]);
+    let r = r.as_path();
+    escribir(r, "a.txt", "guardado\n");
+    escribir(r, "borrar.txt", "x\n");
+    guardar(r, "dos");
+    escribir(r, "a.txt", "sin guardar\n");
+    escribir(r, "nuevo ñ.txt", "n\n");
+    fs::remove_file(r.join("borrar.txt")).unwrap();
+    let marca = ModuloGit.marcar(r).unwrap().unwrap();
+    escribir(r, "a.txt", "después\n");
+
+    let copia = ModuloGit.crear(r, &t.path().join("lugar"), "otro").unwrap().carpeta;
+    ModuloGit.poner(&copia, &marca).unwrap();
+    assert_eq!(fs::read_to_string(copia.join("a.txt")).unwrap(), "sin guardar\n");
+    assert_eq!(fs::read_to_string(copia.join("nuevo ñ.txt")).unwrap(), "n\n");
+    assert!(!copia.join("borrar.txt").exists());
+    assert_eq!(ModuloGit.cambios(&copia, None).unwrap().total, 3, "nada quedó guardado en Git");
+    assert_eq!(fs::read_to_string(r.join("a.txt")).unwrap(), "después\n");
+    assert!(ModuloGit.poner(&copia, "--quiet").is_err());
+}

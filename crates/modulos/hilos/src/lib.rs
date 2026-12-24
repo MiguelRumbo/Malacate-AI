@@ -1,6 +1,7 @@
 //! Guarda la conversación y dirige cada turno.
 
 mod ayudantes;
+mod bifurcar;
 mod cambios;
 mod conectores;
 mod espacio;
@@ -482,6 +483,10 @@ impl Hilos for ModuloHilos {
         let proyecto = self.0.proyecto(proyecto)?;
         let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea));
         Ok(self.0.servicios.reparto.elegir(&caso))
+    }
+
+    fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos> {
+        self.0.bifurcar(hilo, turno, titulo)
     }
 
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {

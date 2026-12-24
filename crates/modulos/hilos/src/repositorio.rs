@@ -804,6 +804,68 @@ impl Repositorio {
         self.con(|c| agregar(c, hilo, turno, contenidos, estado))
     }
 
+    pub fn turnos(&self, hilo: i64) -> Result<Vec<i64>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT id FROM turnos WHERE hilo = ?1 ORDER BY id")?.query_map([hilo], |f| f.get(0))?.collect()
+        })
+    }
+
+    /// Los turnos que siguieron, con cómo estaban los archivos antes de cada uno, si se sabe.
+    pub fn puntos_tras(&self, hilo: i64, turno: i64) -> Result<Vec<(i64, Option<String>)>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT id, punto FROM turnos WHERE hilo = ?1 AND id > ?2 ORDER BY id")?
+                .query_map([hilo, turno], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect()
+        })
+    }
+
+    /// La conversación de `de`, hasta ese turno, en `a`. No se vuelve a medir ni trae lo que solo vale en su hilo.
+    pub fn copiar_historia(&self, de: i64, hasta: i64, a: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let turnos: Vec<(i64, i64)> = c
+                .prepare("SELECT id, mensaje FROM turnos WHERE hilo = ?1 AND id <= ?2 ORDER BY id")?
+                .query_map([de, hasta], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            let mut mensajes: HashMap<i64, i64> = HashMap::new();
+            let mut ultimo = 0;
+            for (turno, mensaje) in turnos {
+                let copiado = match mensajes.get(&mensaje) {
+                    Some(copiado) => *copiado,
+                    None => {
+                        c.execute(
+                            "INSERT INTO mensajes (hilo, envio, situacion)
+                             SELECT ?1, envio, 'enviado' FROM mensajes WHERE id = ?2",
+                            [a, mensaje],
+                        )?;
+                        mensajes.insert(mensaje, c.last_insert_rowid());
+                        c.last_insert_rowid()
+                    }
+                };
+                c.execute(
+                    "INSERT INTO turnos (hilo, mensaje, ia, recibido, medido) SELECT ?1, ?2, ia, recibido, 1 FROM turnos WHERE id = ?3",
+                    [a, copiado, turno],
+                )?;
+                ultimo = c.last_insert_rowid();
+                c.execute("UPDATE mensajes SET turno = ?1 WHERE id = ?2", [ultimo, copiado])?;
+                let eventos: Vec<(i64, String)> = c
+                    .prepare("SELECT cuando, contenido FROM eventos WHERE hilo = ?1 AND turno = ?2 ORDER BY numero")?
+                    .query_map([de, turno], |f| Ok((f.get(0)?, f.get(1)?)))?
+                    .collect::<Result<_, _>>()?;
+                for (cuando, texto) in eventos {
+                    if viaja(&json(serde_json::from_str(&texto))?) {
+                        c.execute(
+                            "INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (?1, ?2, ?3, ?4)",
+                            params![a, ultimo, cuando, texto],
+                        )?;
+                    }
+                }
+            }
+            agregar(c, a, ultimo, &[Contenido::Bifurcado { de }], None)?;
+            c.execute("UPDATE hilos SET visto = (SELECT MAX(numero) FROM eventos WHERE hilo = ?1) WHERE id = ?1", [a])?;
+            Ok(())
+        })
+    }
+
     /// `false`: no había nada nuevo.
     pub fn visto(&self, hilo: i64) -> Result<bool, ErrorHilos> {
         self.con(|c| {
@@ -1059,6 +1121,20 @@ fn tapar_mensaje(c: &Transaction, id: i64) -> rusqlite::Result<()> {
 
 fn en_cola(fila: &Row) -> rusqlite::Result<EnCola> {
     Ok(EnCola { id: fila.get(0)?, envio: json(serde_json::from_str(&fila.get::<_, String>(1)?))? })
+}
+
+/// Al bifurcar. Lo que se gastó, las propuestas y los ayudantes son del hilo donde pasaron.
+fn viaja(contenido: &Contenido) -> bool {
+    !matches!(
+        contenido,
+        Contenido::Consumo(_)
+            | Contenido::Contexto { .. }
+            | Contenido::Propuesta(_)
+            | Contenido::PropuestaAbierta { .. }
+            | Contenido::Ayudante { .. }
+            | Contenido::EspacioLiberado { .. }
+            | Contenido::Entrega(_)
+    )
 }
 
 fn agregar(

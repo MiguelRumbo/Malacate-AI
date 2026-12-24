@@ -204,6 +204,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     ensayarReparto: vi.fn<Puente["ensayarReparto"]>(async () => ({ tipo: "Pregunta" })),
     copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
     retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null })),
+    bifurcar: vi.fn<Puente["bifurcar"]>(async (_hilo, _turno, titulo) => ({ hilo: hiloAparte({ id: 42, titulo }), sin_guardar: 0, con_lfs: false })),
     abrirHilo: vi.fn<Puente["abrirHilo"]>(async (proyecto, { titulo }) => ({ hilo: hiloAparte({ id: 41, proyecto, titulo }), sin_guardar: 0, con_lfs: false })),
     terminarHilo: vi.fn<Puente["terminarHilo"]>(async () => {}),
     equipo: vi.fn<Puente["equipo"]>(async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 18, memoria: { usado: 14, total: 32 }, disco: null })),

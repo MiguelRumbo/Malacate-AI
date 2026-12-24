@@ -35,7 +35,7 @@
 | aprendizaje | construido, corte 2C | 0.2.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | construido, corte 4A | 0.4.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, corte 4B | 0.8.0 | [modulos/permisos.md](modulos/permisos.md) |
-| git | en construcción, corte 3B | 0.6.0 | [modulos/git.md](modulos/git.md) |
+| git | en construcción, corte 3B | 0.7.0 | [modulos/git.md](modulos/git.md) |
 | github | en construcción, corte 3B | 0.1.0 | [modulos/github.md](modulos/github.md) |
 | comparaciones | construido con IAs simuladas, corte 5B | 0.2.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |
 | pipelines | construido con IAs simuladas, corte 5A | 0.2.0 | [modulos/pipelines.md](modulos/pipelines.md) |

@@ -116,6 +116,10 @@ impl Git for ModuloGit {
         cambios::marcar(copia)
     }
 
+    fn poner(&self, copia: &Path, marca: &str) -> Result<(), ErrorGit> {
+        cambios::poner(copia, marca)
+    }
+
     fn soltar_marcas(&self, carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
         cambios::soltar_marcas(carpeta, marcas)
     }

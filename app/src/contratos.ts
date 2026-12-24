@@ -363,7 +363,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */

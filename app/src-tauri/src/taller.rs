@@ -604,6 +604,79 @@ mod pruebas {
         taller.hilos.cerrar();
     }
 
+    /// Con Git de verdad: el segundo mensaje cambia el archivo otra vez, y el camino nuevo sale del primero.
+    #[test]
+    fn rf_81_se_sigue_por_otro_camino_desde_un_turno() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        git(&carpeta, &["init", "-q"]);
+        std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
+        git(&carpeta, &["add", "-A"]);
+        git(&carpeta, &["commit", "-qm", "uno"]);
+        let taller =
+            Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
+        let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        let nuevo = Nuevo {
+            agente: None,
+            ciego: false,
+            ensaya: None,
+            repositorio: None,
+            titulo: "Pago".into(),
+            envio: envio("cambia el recibo"),
+        };
+        let hilo = taller.hilos.abrir(proyecto.id, nuevo).unwrap().hilo;
+        let listo = |id: i64, turnos: usize| {
+            esperar("el turno", || {
+                let fines = taller.hilos.historia(id, None, 500).unwrap();
+                let fines = fines.iter().filter(|e| e.contenido == Contenido::Fin).count();
+                let estado = taller.hilos.todos(proyecto.id).unwrap().into_iter().find(|h| h.id == id)?.estado;
+                (fines == turnos && estado == Estado::Listo).then_some(())
+            })
+        };
+        listo(hilo.id, 1);
+        let demo = |copia: &Path| std::fs::read_to_string(copia.join("malacate-demo.md")).unwrap();
+        let copia = hilo.copia.clone().unwrap();
+        let tras_uno = demo(&copia);
+        let primero = taller.hilos.historia(hilo.id, None, 500).unwrap()[0].turno;
+        taller.hilos.enviar(hilo.id, envio("cambia otra vez")).unwrap();
+        listo(hilo.id, 2);
+        let tras_dos = demo(&copia);
+        assert_ne!(tras_uno, tras_dos);
+
+        let otro = taller.hilos.bifurcar(hilo.id, primero, "Otro camino").unwrap().hilo;
+        let suya = otro.copia.clone().unwrap();
+        assert_eq!((demo(&suya), demo(&copia)), (tras_uno, tras_dos.clone()));
+        let contenidos = |id| -> Vec<Contenido> {
+            taller.hilos.historia(id, None, 500).unwrap().into_iter().map(|e| e.contenido).collect()
+        };
+        let trae = contenidos(otro.id);
+        assert_eq!(trae.first(), Some(&Contenido::Mensaje("cambia el recibo".into())));
+        assert_eq!(trae.last(), Some(&Contenido::Bifurcado { de: hilo.id }));
+        assert!(!trae.iter().any(|c| matches!(c, Contenido::Consumo(_))), "lo gastado no se cuenta dos veces");
+        // La IA que siga recibe lo de antes, y el original no se entera.
+        let antes = contenidos(hilo.id).len();
+        taller.hilos.enviar(otro.id, envio("ahora distinto")).unwrap();
+        listo(otro.id, 2);
+        let paquete = contenidos(otro.id).into_iter().rev().find_map(|c| match c {
+            Contenido::Inicio { paquete, .. } => paquete,
+            _ => None,
+        });
+        let paquete = taller.contexto.paquete(paquete.expect("un paquete")).unwrap().texto;
+        assert!(paquete.contains("cambia el recibo") && !paquete.contains("cambia otra vez"));
+        assert_eq!((contenidos(hilo.id).len(), demo(&copia)), (antes, tras_dos.clone()));
+
+        // Desde el último turno valen los archivos de ahora, también lo que tocó la persona.
+        std::fs::write(copia.join("precios.txt"), "15\n").unwrap();
+        let ultimo = taller.hilos.historia(hilo.id, None, 1).unwrap()[0].turno;
+        let tercero = taller.hilos.bifurcar(hilo.id, ultimo, "Otro camino").unwrap().hilo.copia.unwrap();
+        assert_eq!(std::fs::read_to_string(tercero.join("precios.txt")).unwrap(), "15\n");
+        assert_eq!(demo(&tercero), tras_dos);
+        taller.hilos.cerrar();
+    }
+
     /// Lo que se ve en «Cambios» y en el mapa, con Git de verdad y una IA simulada que escribe en su copia.
     #[test]
     fn rf_40_se_revisa_lo_que_hizo_un_hilo_y_las_notas_le_llegan() {

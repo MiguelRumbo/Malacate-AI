@@ -156,6 +156,12 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           )}
         </section>,
       );
+    else if (c.tipo === "Bifurcado")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.bifurcar.desde}
+        </p>,
+      );
     else if (c.tipo === "ImagenesSinVer")
       salida.push(
         <p key={numero} className="hilo-nota">

@@ -17,7 +17,7 @@ const NOTA_MAXIMA: usize = 4000;
 /// De lo señalado: la IA lo puede leer entero en el archivo.
 const SENALADO: usize = 2000;
 
-fn de_git(error: ErrorGit) -> ErrorHilos {
+pub(crate) fn de_git(error: ErrorGit) -> ErrorHilos {
     ErrorHilos::Git(error.0)
 }
 

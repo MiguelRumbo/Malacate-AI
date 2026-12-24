@@ -19,6 +19,12 @@ export const textos = {
     noSeEnvio: "No se pudo enviar. Tu mensaje sigue aquí; inténtalo de nuevo.",
   },
 
+  bifurcar: {
+    accion: "Seguir por otro camino",
+    detalle: "Abre otro hilo con la conversación y los archivos como quedaron aquí. Este sigue igual.",
+    nombre: (titulo: string | null) => `Otro camino: ${titulo ?? "chat principal"}`,
+    desde: "Lo de arriba viene de otro hilo. Desde aquí empieza otro camino.",
+  },
   dictamen: { titulo: "Lo que dijo la revisión", bien: "No encontró nada que rompa algo", corregir: "Hay que corregir" },
 
   imagenes: {
@@ -1064,7 +1070,7 @@ export const textos = {
     SinAgente: "Ese agente ya no está o está apagado.",
     EsAyudante: "Eso no se puede hacer con un ayudante.",
     Git: (motivo: string) => `Git no pudo hacerlo y nada cambió. ${motivo}`,
-    SinPunto: "Todavía no hay un turno con el cual comparar.",
+    SinPunto: "No se guardó cómo estaban los archivos en ese momento.",
     EsPrincipal: "Eso no se puede hacer con el chat principal.",
     NadaQueEntregar: "Ninguna IA ha trabajado todavía en ese hilo.",
     EnPapelera: "Ese hilo está en la papelera. Restáuralo primero.",

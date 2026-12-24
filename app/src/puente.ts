@@ -106,6 +106,8 @@ export interface Puente {
   /** El hilo de esa copia; lo crea si falta. */
   retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
+  /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
+  bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
   /** Abre las partes de la propuesta de ese evento, como las dejó la persona. */
   abrirPropuesta(hilo: number, propuesta: number, partes: Nuevo[]): Promise<Apertura>;
   /** Quién haría esa tarea ahora. No envía nada. */
@@ -328,6 +330,7 @@ export const puenteTauri: Puente = {
   copias: (proyecto) => pedir("copias", { proyecto }),
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
+  bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
   terminarHilo: (hilo) => pedir("terminar_hilo", { hilo }),
@@ -728,6 +731,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null };
       hilos.set(hilo.id, hilo);
       return { ...hilo };
+    },
+    async bifurcar() {
+      throw { tipo: "SinPunto" };
     },
     async abrirHilo(proyecto, { titulo, envio, agente }) {
       const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente };

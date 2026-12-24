@@ -80,6 +80,9 @@ impl Git for GitDoble {
     fn marcar(&self, _: &Path) -> Result<Option<String>, ErrorGit> {
         no()
     }
+    fn poner(&self, _: &Path, _: &str) -> Result<(), ErrorGit> {
+        no()
+    }
     fn soltar_marcas(&self, _: &Path, _: &[String]) -> Result<(), ErrorGit> {
         no()
     }

@@ -884,6 +884,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               nombreModelo={modeloDe}
               LineaPermiso={LineaPermiso}
               alRevisarIas={revisarIas}
+              alAbierto={(abierto) => alAbierto(abierto)}
               borrador={borradores.current.get(hilo.id) ?? ""}
               alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
             />

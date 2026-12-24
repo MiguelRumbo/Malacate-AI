@@ -61,8 +61,9 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
 8. **Navegador de la IA:** en un hilo escribe «navega localhost:3000» con el puerto de una página tuya, y pulsa «Tomar el control». Con «navega https://example.com» te pregunta antes de abrir. La página es de verdad; solo la IA es simulada.
 9. **Imágenes y preguntas:** en un hilo, pega una captura en la caja o usa su botón, y mándala. Después escribe «pregunta algo» y contesta con los botones.
-10. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
-11. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
+10. **Otro camino:** pasa el cursor sobre un turno terminado y pulsa «Seguir por otro camino». Se abre otro hilo con la conversación y los archivos hasta ahí.
+11. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
+12. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
 
 ## Qué mirar
 

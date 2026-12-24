@@ -303,6 +303,15 @@ pub fn marcar(copia: &Path) -> Result<Option<String>, ErrorGit> {
     Ok(Some(marca))
 }
 
+pub fn poner(copia: &Path, marca: &str) -> Result<(), ErrorGit> {
+    if marca.len() < 40 || !marca.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(error("Ese momento no es una marca."));
+    }
+    let repo = repo_de(copia, LIMITE_MARCA)?;
+    let fuente = format!("--source={marca}");
+    repo.correr(&["restore", "--quiet", &fuente, "--worktree"], &["--", ":/"], &repo.filtros()?).map(drop)
+}
+
 pub fn soltar_marcas(carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
     let Some((carpeta, _)) = raiz(carpeta) else { return Ok(()) };
     let repo = Repo { programa: programa()?, carpeta, hasta: Instant::now() + LIMITE };

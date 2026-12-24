@@ -1,6 +1,6 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, GitFork } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Envio, Evento, Hilo, Ia } from "../../contratos";
+import type { Abierto, Envio, Evento, Hilo, Ia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Anillo } from "../../ui/Anillo";
@@ -30,6 +30,7 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   permisos: ReactNode;
   hayPermiso: boolean;
   alRevisarIas: () => void;
+  alAbierto: (abierto: Abierto) => void;
   borrador: string;
   alEscribir: (texto: string) => void;
 };
@@ -43,6 +44,9 @@ function porTurnos(eventos: Evento[]) {
   }
   return [...turnos];
 }
+
+/** Este turno terminó lo que otro dejó a medias. */
+const siguio = (eventos: Evento[]) => eventos.some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero");
 
 /** El último que empieza antes de la mitad de la vista. Se busca por mitades: pueden ser cientos. */
 function turnoEn(vista: HTMLElement) {
@@ -137,6 +141,13 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     }
   }
 
+  const [bifurcando, setBifurcando] = useState(false);
+  async function bifurcar(turno: number) {
+    setBifurcando(true);
+    await pedir(async () => props.alAbierto(await puente.bifurcar(hilo.id, turno, textos.bifurcar.nombre(hilo.titulo))));
+    setBifurcando(false);
+  }
+
   const detener = () => void pedir(() => puente.detener(hilo.id), "SinTurno");
 
   return (
@@ -178,12 +189,17 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               puente={puente}
               deOtraIa={i === 0 && !quedan && hilo.padre !== null}
               seguido={
-                turnos[i + 1]?.[1].some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero") ??
-                estado === "EsperaCuota"
+                i < turnos.length - 1 ? siguio(turnos[i + 1]![1]) : estado === "EsperaCuota"
               }
               nombreModelo={props.nombreModelo}
               LineaPermiso={props.LineaPermiso}
             />
+            {hilo.padre === null && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
+              <button type="button" className="hilo-bifurcar" disabled={bifurcando} title={textos.bifurcar.detalle} onClick={() => void bifurcar(turno)}>
+                <GitFork size={13} aria-hidden="true" />
+                {textos.bifurcar.accion}
+              </button>
+            )}
             </div>
           ))}
           </Abiertas.Provider>

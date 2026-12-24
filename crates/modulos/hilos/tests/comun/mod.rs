@@ -717,6 +717,9 @@ impl Git for GitRoto {
         self.4.lock().unwrap().push(marca.clone());
         Ok(Some(marca))
     }
+    fn poner(&self, _: &Path, _: &str) -> Result<(), ErrorGit> {
+        Ok(())
+    }
     fn soltar_marcas(&self, _: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
         self.4.lock().unwrap().retain(|m| !marcas.contains(m));
         Ok(())

@@ -751,3 +751,34 @@ button.nudo-titulo {
   margin: 6px 0 0;
   padding-left: 18px;
 }
+
+[data-turno] {
+  position: relative;
+}
+
+.hilo-bifurcar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--superficie);
+  color: var(--tinta3);
+  font: inherit;
+  font-size: 12px;
+  opacity: 0;
+}
+
+[data-turno]:hover > .hilo-bifurcar,
+[data-turno]:has(+ :not([data-turno])) > .hilo-bifurcar,
+.hilo-bifurcar:focus-visible {
+  opacity: 1;
+}
+
+.hilo-bifurcar:hover {
+  color: var(--tinta);
+}

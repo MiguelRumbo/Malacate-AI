@@ -1,7 +1,7 @@
 # Módulo `git`
 
 - Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.6.0
+- Contrato: `crates/contratos/src/git.rs` · versión 0.7.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito

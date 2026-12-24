@@ -48,6 +48,7 @@ fn main() -> ExitCode {
             comandos::copias,
             comandos::retomar_copia,
             comandos::abrir_hilo,
+            comandos::bifurcar,
             comandos::abrir_propuesta,
             comandos::ensayar_reparto,
             comandos::terminar_hilo,
