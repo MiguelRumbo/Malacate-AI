@@ -1,7 +1,7 @@
 # Módulo `github`
 
 - Estado: en curso (corte 3B). Sin comprobar con GitHub de verdad
-- Contrato: `crates/contratos/src/github.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/github.rs` · versión 0.2.0
 - Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
 
 ## Propósito
@@ -17,6 +17,7 @@ Ver pull requests e issues, saber si se puede unir o qué falta, publicar el tra
 | `issues`, `issue(numero)` | Los abiertos y su detalle |
 | `salida(copia)` | Todo lo que saldría de una copia. No publica |
 | `guardar(copia, titulo)` | Lo guarda en Git, en este equipo |
+| `traer(carpeta, numero)` | Baja lo de un pull request para empezar un hilo ahí. `Ajeno` si viene de la copia de otra cuenta |
 | `publicar(copia, commit, nuevo)` | Sube ese commit y, si se pide, abre su pull request. Si ya hay uno, lo actualiza |
 | `comentar`, `pedir_revision` | Escriben en GitHub al instante |
 | `unir(numero, commit)` | Une ese commit, como el repositorio lo permita, o nada |

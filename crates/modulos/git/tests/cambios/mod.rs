@@ -258,7 +258,7 @@ fn rf_81_una_copia_nueva_queda_como_en_la_marca() {
     let marca = ModuloGit.marcar(r).unwrap().unwrap();
     escribir(r, "a.txt", "después\n");
 
-    let copia = ModuloGit.crear(r, &t.path().join("lugar"), "otro").unwrap().carpeta;
+    let copia = ModuloGit.crear(r, &t.path().join("lugar"), "otro", None).unwrap().carpeta;
     ModuloGit.poner(&copia, &marca).unwrap();
     assert_eq!(fs::read_to_string(copia.join("a.txt")).unwrap(), "sin guardar\n");
     assert_eq!(fs::read_to_string(copia.join("nuevo ñ.txt")).unwrap(), "n\n");

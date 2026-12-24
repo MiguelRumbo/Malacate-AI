@@ -581,6 +581,8 @@ fn nuevo(titulo: &str) -> Nuevo {
         agente: None,
         ciego: false,
         ensaya: None,
+        pull: None,
+        desde: None,
         repositorio: None,
         titulo: titulo.into(),
         envio: envio("haz esto"),

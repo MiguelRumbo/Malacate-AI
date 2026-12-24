@@ -86,8 +86,8 @@ impl Git for ModuloGit {
             .is_some_and(|(_, comun)| registradas(&comun).iter().any(|(gitdir, c)| c == copia && es_copia(gitdir, c)))
     }
 
-    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
-        copias::crear(carpeta, lugar, nombre)
+    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str, desde: Option<&str>) -> Result<Creada, ErrorGit> {
+        copias::crear(carpeta, lugar, nombre, desde)
     }
 
     fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit> {
@@ -144,6 +144,10 @@ impl Git for ModuloGit {
 
     fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit> {
         salida::por_salir(copia)
+    }
+
+    fn traer(&self, carpeta: &Path, que: &Traida) -> Result<(), ErrorGit> {
+        salida::traer(carpeta, que)
     }
 
     fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit> {

@@ -148,7 +148,18 @@ pub fn bifurcar(taller: State<'_, Taller>, hilo: i64, turno: i64, titulo: String
 }
 
 #[tauri::command(async)]
-pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
+pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
+    if let Some(pull) = nuevo.pull {
+        let traido =
+            carpeta_de(&taller, proyecto, nuevo.repositorio.clone()).and_then(|c| taller.github.traer(&c, pull));
+        nuevo.desde = Some(traido.map_err(|e| match e {
+            ErrorGitHub::Ajeno => ErrorHilos::Git(
+                "Ese pull request viene de la copia de otra cuenta. Malacate no trae código de ahí.".into(),
+            ),
+            ErrorGitHub::Git(motivo) | ErrorGitHub::Fallo(motivo) => ErrorHilos::Git(motivo),
+            otro => ErrorHilos::Git(format!("No se pudo traer el pull request ({otro:?}).")),
+        })?);
+    }
     taller.hilos.abrir(proyecto, nuevo)
 }
 

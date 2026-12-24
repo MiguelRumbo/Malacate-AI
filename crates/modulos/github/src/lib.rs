@@ -3,7 +3,7 @@
 mod programa;
 mod veredicto;
 
-use contratos::git::{ClaseLinea, Detalle, ErrorGit, Git, Publicacion};
+use contratos::git::{ClaseLinea, Detalle, ErrorGit, Git, Publicacion, Traida};
 use contratos::github::*;
 use nucleo::Base;
 use serde_json::Value;
@@ -178,6 +178,13 @@ impl ModuloGitHub {
     }
 }
 
+/// Con esto `gh` le contesta a Git con la sesión de la persona.
+fn credencial(gh: &Path) -> Result<String, ErrorGitHub> {
+    let programa = gh.to_str().filter(|g| !g.contains(['\'', '\n']));
+    let programa = programa.ok_or_else(|| ErrorGitHub::Fallo("gh está en una carpeta con un nombre raro.".into()))?;
+    Ok(format!("!'{programa}' auth git-credential"))
+}
+
 impl GitHub for ModuloGitHub {
     fn repositorio(&self, carpeta: &Path) -> Result<Repositorio, ErrorGitHub> {
         self.encendido()?;
@@ -308,15 +315,11 @@ impl GitHub for ModuloGitHub {
         if rama == repo.principal {
             return Err(ErrorGitHub::RamaPrincipal);
         }
-        let programa = gh.to_str().filter(|g| !g.contains(['\'', '\n']));
-        let programa =
-            programa.ok_or_else(|| ErrorGitHub::Fallo("gh está en una carpeta con un nombre raro.".into()))?;
         let envio = Publicacion {
             url: format!("https://github.com/{}.git", repo.nombre),
             commit: commit.into(),
             rama: rama.clone(),
-            // `gh` le contesta a Git con la sesión de la persona.
-            credencial: format!("!'{programa}' auth git-credential"),
+            credencial: credencial(&gh)?,
         };
         self.git.publicar(copia, &envio).map_err(de_git)?;
         let ya = self.abierto_de(&repo.nombre, &rama)?;
@@ -330,6 +333,24 @@ impl GitHub for ModuloGitHub {
         let dicho = programa::correr(&gh, &orden, &nuevo.cuerpo)?;
         // Contesta con la dirección: su número va al final.
         Ok(String::from_utf8_lossy(&dicho).trim().rsplit('/').next().and_then(|n| n.parse().ok()))
+    }
+
+    fn traer(&self, carpeta: &Path, numero: u64) -> Result<String, ErrorGitHub> {
+        let gh = self.gh()?;
+        let repo = self.nombre(carpeta)?;
+        let dato = self.json(&["pr", "view", &numero.to_string(), "--repo", &repo, "--json", CAMPOS])?;
+        let pull = pull_de(&dato).ok_or(ErrorGitHub::NoExiste)?;
+        if pull.ajeno {
+            return Err(ErrorGitHub::Ajeno);
+        }
+        let que = Traida {
+            url: format!("https://github.com/{repo}.git"),
+            rama: pull.rama,
+            commit: pull.commit.clone(),
+            credencial: credencial(&gh)?,
+        };
+        self.git.traer(carpeta, &que).map_err(de_git)?;
+        Ok(pull.commit)
     }
 
     fn comentar(&self, carpeta: &Path, numero: u64, texto: &str) -> Result<(), ErrorGitHub> {

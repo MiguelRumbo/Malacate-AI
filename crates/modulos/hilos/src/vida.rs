@@ -99,8 +99,11 @@ impl Interno {
             })?;
         }
         let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
-        let creada =
-            self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "hilo")).map_err(|e| ErrorHilos::Git(e.0))?;
+        let creada = self
+            .servicios
+            .git
+            .crear(&carpeta, &lugar, &corto(&titulo, "hilo"), nuevo.desde.as_deref())
+            .map_err(|e| ErrorHilos::Git(e.0))?;
         // `crear` ya comprobó que la ruta se puede escribir como texto.
         let hilo = self.repo.abrir_hilo(proyecto.id, &creada.carpeta.to_string_lossy())?;
         if let Some(agente) = nuevo.agente {

@@ -333,7 +333,8 @@ fn rf_28_no_reintenta_sin_fin() {
         sin_cuota(&mundo)
     });
     assert_eq!(mundo.claude.registro.mensajes().len(), 5);
-    // La persona sí puede insistir.
+    // La persona sí puede insistir. El último límite pudo anotarse después de la última limpieza.
+    mundo.cuotas.0.lock().unwrap().clear();
     mundo.continuar(mundo.hilo, None);
     esperar("otra vez", || mundo.claude.registro.mensajes().len() == 6);
 }

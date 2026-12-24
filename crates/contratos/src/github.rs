@@ -1,4 +1,4 @@
-//! Contrato de `github`, versión 0.1.0. Usa el programa oficial `gh` con la sesión de la persona.
+//! Contrato de `github`, versión 0.2.0. Usa el programa oficial `gh` con la sesión de la persona.
 
 use crate::git::Cambios;
 use serde::{Deserialize, Serialize};
@@ -192,6 +192,8 @@ pub enum ErrorGitHub {
     /// Desde aquí no se publica directo donde está lo publicado.
     RamaPrincipal,
     SinGuardar,
+    /// Viene de la copia de otra cuenta: Malacate no trae código de desconocidos.
+    Ajeno,
     Tarde,
     Git(String),
     Fallo(String),
@@ -211,6 +213,8 @@ pub trait GitHub: Send + Sync {
     fn guardar(&self, copia: &Path, titulo: &str) -> Result<(), ErrorGitHub>;
     /// Sube la rama y, si trae `nuevo`, abre su pull request. `commit` es el que vio la persona.
     fn publicar(&self, copia: &Path, commit: &str, nuevo: Option<NuevoPull>) -> Result<Option<u64>, ErrorGitHub>;
+    /// Baja lo de ese pull request para trabajar sobre él, y dice en qué commit quedó. No toca ninguna rama.
+    fn traer(&self, carpeta: &Path, numero: u64) -> Result<String, ErrorGitHub>;
     fn comentar(&self, carpeta: &Path, numero: u64, texto: &str) -> Result<(), ErrorGitHub>;
     fn pedir_revision(&self, carpeta: &Path, numero: u64, quien: &str) -> Result<(), ErrorGitHub>;
     /// Une solo ese commit: si alguien subió otro, no une.

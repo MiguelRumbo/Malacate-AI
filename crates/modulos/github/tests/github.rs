@@ -28,6 +28,7 @@ struct GitDoble {
     remoto: Mutex<Option<String>>,
     salir: Mutex<PorSalir>,
     publicados: Mutex<Vec<Publicacion>>,
+    traidas: Mutex<Vec<Traida>>,
 }
 
 fn no<T>() -> Result<T, ErrorGit> {
@@ -47,7 +48,11 @@ impl Git for GitDoble {
     fn reconoce(&self, _: &Path, _: &Path) -> bool {
         false
     }
-    fn crear(&self, _: &Path, _: &Path, _: &str) -> Result<Creada, ErrorGit> {
+    fn traer(&self, _: &Path, que: &Traida) -> Result<(), ErrorGit> {
+        self.traidas.lock().unwrap().push(que.clone());
+        Ok(())
+    }
+    fn crear(&self, _: &Path, _: &Path, _: &str, _: Option<&str>) -> Result<Creada, ErrorGit> {
         no()
     }
     fn mover(&self, _: &Path, _: &Path, _: &Path) -> Result<(), ErrorGit> {
@@ -135,6 +140,7 @@ impl Mundo {
                 sin_guardar: 0,
             }),
             publicados: Mutex::default(),
+            traidas: Mutex::default(),
         });
         let github = ModuloGitHub::con_programa(base.clone(), git.clone(), gh);
         let mundo = Self { carpeta, base, git, github };
@@ -192,6 +198,23 @@ fn rf_45_un_pull_request_se_ve_completo() {
     let pedidos = m.lee("pedidos.txt");
     assert!(pedidos.contains("pr view 15 --repo ana/tienda"), "{pedidos}");
     assert!(pedidos.contains("preguntas=1 repo=\n"), "{pedidos}");
+}
+
+#[test]
+fn rf_71_trae_un_pull_request_propio_y_nunca_el_de_un_desconocido() {
+    let m = Mundo::nuevo();
+    m.contesta("pr-view.json", &pull(""));
+    assert_eq!(m.github.traer(&m.copia(), 15).unwrap(), "c1");
+    let traidas = m.git.traidas.lock().unwrap().clone();
+    assert_eq!(traidas.len(), 1);
+    assert_eq!(
+        (traidas[0].url.as_str(), traidas[0].rama.as_str(), traidas[0].commit.as_str()),
+        ("https://github.com/ana/tienda.git", "hilo/pago", "c1")
+    );
+    assert!(traidas[0].credencial.ends_with("auth git-credential"));
+    m.contesta("pr-view.json", &pull("").replace("\"isCrossRepository\":false", "\"isCrossRepository\":true"));
+    assert_eq!(m.github.traer(&m.copia(), 15), Err(ErrorGitHub::Ajeno));
+    assert_eq!(m.git.traidas.lock().unwrap().len(), 1);
 }
 
 #[test]

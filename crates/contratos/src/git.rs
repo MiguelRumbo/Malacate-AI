@@ -1,4 +1,4 @@
-//! Contrato de `git`, versión 0.7.0.
+//! Contrato de `git`, versión 0.8.0.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -189,6 +189,16 @@ pub struct Publicacion {
     pub credencial: String,
 }
 
+/// Una rama del servidor, para trabajar sobre ella en este equipo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Traida {
+    pub url: String,
+    pub rama: String,
+    /// El que vio la persona. Si allá la rama ya no está ahí, no se usa.
+    pub commit: String,
+    pub credencial: String,
+}
+
 pub trait Git: Send + Sync {
     /// `None` si la carpeta no es la raíz de un repositorio. Leer no ejecuta nada del repositorio.
     fn estado(&self, carpeta: &Path) -> Result<Option<EstadoGit>, ErrorGit>;
@@ -200,7 +210,7 @@ pub trait Git: Send + Sync {
     fn reconoce(&self, carpeta: &Path, copia: &Path) -> bool;
     /// Una copia en `lugar/nombre`, con la rama `hilo/nombre` desde el último commit. Si alguna existe, prueba
     /// `nombre-2` y las que siguen. No ejecuta nada del repositorio.
-    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit>;
+    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str, desde: Option<&str>) -> Result<Creada, ErrorGit>;
     /// Cambia una copia de lugar con todo lo que tiene, también lo que Git ignora. Si no se puede, no toca nada.
     fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit>;
     /// Borra para siempre una copia que está directamente en `papelera`. La rama se queda.
@@ -231,4 +241,6 @@ pub trait Git: Send + Sync {
     fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit>;
     /// Lo único de Malacate que saca código del equipo. Nunca pisa lo que ya está en el servidor.
     fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit>;
+    /// Baja esos commits. No toca ninguna rama ni archivo: sirven para `crear` una copia `desde` ahí.
+    fn traer(&self, carpeta: &Path, que: &Traida) -> Result<(), ErrorGit>;
 }

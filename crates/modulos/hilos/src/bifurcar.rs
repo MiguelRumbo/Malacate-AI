@@ -35,7 +35,7 @@ impl Interno {
             None => (git.marcar(&carpeta).map_err(de_git)?.ok_or(ErrorHilos::SinPunto)?, true),
         };
         let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
-        let creada = git.crear(&carpeta, &lugar, &corto(&nombre, "hilo")).and_then(|creada| {
+        let creada = git.crear(&carpeta, &lugar, &corto(&nombre, "hilo"), None).and_then(|creada| {
             git.poner(&creada.carpeta, &marca)?;
             Ok(creada)
         });

@@ -197,6 +197,8 @@ impl Comparaciones for ModuloComparaciones {
                 agente: None,
                 ciego: true,
                 ensaya: que.ensaya.as_ref().filter(|_| parte.con_regla == Some(true)).map(|e| e.regla.clone()),
+                pull: None,
+                desde: None,
             };
             match self.hilos.abrir(proyecto, nuevo) {
                 Ok(abierto) => {

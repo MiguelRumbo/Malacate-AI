@@ -207,7 +207,7 @@ impl Interno {
             (compartida.unwrap_or_default(), None, 0, objetivo)
         } else {
             let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
-            let creada = self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "ayudante"));
+            let creada = self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "ayudante"), None);
             let creada = creada.map_err(|e| ErrorDelegar::Fallo(e.0))?;
             let texto = format!("{objetivo}\n\n{GUARDA}");
             (creada.carpeta.to_string_lossy().into_owned(), Some(creada.desde), creada.sin_guardar, texto)

@@ -1,7 +1,7 @@
 # Módulo `git`
 
 - Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.7.0
+- Contrato: `crates/contratos/src/git.rs` · versión 0.8.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -33,7 +33,7 @@ Para los hilos ([ADR 0015](../adr/0015-hilos-en-paralelo-y-papelera.md)):
 
 | Función | Qué hace | Cuándo se niega |
 |---|---|---|
-| `crear(carpeta, lugar, nombre)` | Copia en `lugar/nombre`, rama `hilo/nombre`, desde el último commit. Si alguna existe, prueba con `-2` hasta `-99`. Dice cuántos archivos sin guardar no viajaron y si hay Git LFS | Sin Git, sin commits, nombre con algo más que `a-z`, `0-9` y `-`, o `lugar` pasa por un enlace |
+| `crear(carpeta, lugar, nombre, desde)` | Copia en `lugar/nombre`, rama `hilo/nombre`, desde el último commit o desde el que se diga. Si alguna existe, prueba con `-2` hasta `-99`. Dice cuántos archivos sin guardar no viajaron y si hay Git LFS | Sin Git, sin commits, nombre con algo más que `a-z`, `0-9` y `-`, o `lugar` pasa por un enlace |
 | `mover(carpeta, copia, destino)` | La cambia de lugar con todo, también lo que Git ignora. Sirve para la papelera y para restaurar | El destino existe, o Git no puede: submódulos, copia bloqueada u otro disco. Nada cambia |
 | `eliminar(carpeta, copia, papelera)` | Borra la carpeta para siempre. La rama se queda | La copia no está directamente en `papelera`, o no está en ninguna rama |
 | `cambiados(copia, desde)` | Archivos distintos desde ese commit, guardados en Git o no | `desde` no es un commit completo |
@@ -61,6 +61,7 @@ Para publicar ([ADR 0020](../adr/0020-github-con-el-programa-oficial.md)):
 | `remoto(carpeta)` | La dirección de `origin`, tal como está escrita | |
 | `guardar(copia, titulo)` | Todo lo de la copia en un commit, a nombre de la persona y sin ganchos ni firma | Sin nombre o correo en Git, sin cambios, o con Git LFS o filtros |
 | `por_salir(copia)` | La rama, su commit, los títulos que el servidor no tiene y cuántos archivos faltan por guardar | |
+| `traer(carpeta, que)` | Baja una rama por https, con el mismo repositorio prestado: no crea ramas, no cambia archivos y no usa su configuración | La rama ya no está en el commit que se vio, o no existe |
 | `publicar(copia, envio)` | Sube ese commit a esa rama por https, desde un repositorio prestado | Hay algo sin guardar, el commit o la rama ya no son esos, o el servidor tiene algo que aquí no está |
 
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.

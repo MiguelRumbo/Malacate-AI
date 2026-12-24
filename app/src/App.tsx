@@ -607,7 +607,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           conAgente={conAgente}
           puente={puente}
           proyecto={proyecto}
-          inicial={encargo && { titulo: encargo.titulo, objetivo: encargo.texto }}
+          inicial={encargo && { titulo: encargo.titulo, objetivo: encargo.texto, repositorio: encargo.repositorio, pull: encargo.pull }}
           principal={principal.id}
           eleccion={eleccion}
           controles={controles}

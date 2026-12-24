@@ -184,6 +184,13 @@ impl GitHub for GitHubDemo {
         pulls.insert(0, propio);
         Ok(Some(numero))
     }
+    /// Aquí no hay servidor: se queda en lo que ya tiene el repositorio.
+    fn traer(&self, carpeta: &Path, numero: u64) -> Result<String, ErrorGitHub> {
+        if self.pull(carpeta, numero)?.pull.ajeno {
+            return Err(ErrorGitHub::Ajeno);
+        }
+        self.git.por_salir(carpeta).map(|s| s.commit).map_err(de_git)
+    }
     fn comentar(&self, _: &Path, numero: u64, texto: &str) -> Result<(), ErrorGitHub> {
         if texto.trim().is_empty() {
             return Err(ErrorGitHub::TextoVacio);

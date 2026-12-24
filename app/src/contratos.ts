@@ -257,7 +257,11 @@ envio: Envio,
 /**
  * Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
  */
-agente: number | null, };
+agente: number | null, 
+/**
+ * Un pull request de ese repositorio: la app lo trae y pone `desde`.
+ */
+pull?: number, };
 
 export type Abierto = { hilo: Hilo, 
 /**
@@ -1088,7 +1092,7 @@ pull: number | null, };
 
 export type NuevoPull = { titulo: string, cuerpo: string, borrador: boolean, };
 
-export type ErrorGitHub = { "tipo": "Apagado" } | { "tipo": "SinPrograma" } | { "tipo": "SinSesion" } | { "tipo": "SinRemoto" } | { "tipo": "NoExiste" } | { "tipo": "SinPermiso" } | { "tipo": "TextoVacio" } | { "tipo": "Cambio" } | { "tipo": "RamaPrincipal" } | { "tipo": "SinGuardar" } | { "tipo": "Tarde" } | { "tipo": "Git", "dato": string } | { "tipo": "Fallo", "dato": string };
+export type ErrorGitHub = { "tipo": "Apagado" } | { "tipo": "SinPrograma" } | { "tipo": "SinSesion" } | { "tipo": "SinRemoto" } | { "tipo": "NoExiste" } | { "tipo": "SinPermiso" } | { "tipo": "TextoVacio" } | { "tipo": "Cambio" } | { "tipo": "RamaPrincipal" } | { "tipo": "SinGuardar" } | { "tipo": "Ajeno" } | { "tipo": "Tarde" } | { "tipo": "Git", "dato": string } | { "tipo": "Fallo", "dato": string };
 
 export type Senalado = { pagina: string, selector: string, 
 /**

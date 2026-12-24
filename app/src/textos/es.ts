@@ -552,6 +552,8 @@ export const textos = {
       n === 1
         ? "Hay 1 archivo sin guardar en Git. El hilo nace de lo último guardado, así que no lo verá."
         : `Hay ${n} archivos sin guardar en Git. El hilo nace de lo último guardado, así que no los verá.`,
+    conPull: (n: number) => `Empezar con lo que ya trae el pull request #${n}`,
+    conPullDetalle: "Se baja de GitHub a una copia nueva. Si publicas este hilo, abre otro pull request.",
     conLfs: "Este proyecto guarda archivos grandes con Git LFS. En la copia solo hay referencias a ellos.",
     sinGit: "Este proyecto solo tiene su chat",
     sinGitDetalle: "Cada hilo trabaja en su propia copia, y para crearla la carpeta debe ser un repositorio de Git. Puedes pedirle a una IA que lo prepare.",

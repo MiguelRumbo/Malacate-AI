@@ -19,7 +19,7 @@ type Props = {
   /** La elección se puso sola, por lo aprendido. */
   puesto: boolean;
   /** Lo que ya viene escrito, por ejemplo desde un issue. */
-  inicial?: { titulo: string; objetivo: string } | null;
+  inicial?: { titulo: string; objetivo: string; repositorio?: string | null; pull?: number | null } | null;
   /** Los encendidos del proyecto. Vacío: no se ofrecen. */
   agentes: Agente[];
   /** El que ya viene elegido. */
@@ -35,7 +35,11 @@ type Props = {
 export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, agentes, conAgente = null, rivales, alComparar, alAbierto, alCancelar }: Props) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [objetivo, setObjetivo] = useState(inicial?.objetivo ?? "");
-  const [repositorio, setRepositorio] = useState<string | null>(null);
+  const [repositorio, setRepositorio] = useState<string | null>(inicial?.repositorio ?? null);
+  const [conPull, setConPull] = useState(true);
+  // Solo existe en el repositorio de donde vino.
+  const ofrecePull = !!inicial?.pull && repositorio === (inicial.repositorio ?? null);
+  const pull = ofrecePull && conPull ? inicial.pull! : undefined;
   const [comparar, setComparar] = useState(false);
   const [cual, setCual] = useState(conAgente);
   const agente = agentes.find((a) => a.id === cual) ?? null;
@@ -64,10 +68,10 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
       if (agente) {
         // La IA, el modelo y el modo salen de su ficha.
         const envio = { texto: objetivo, ia: null, modelo: null, esfuerzo: null, modo: agente.ficha.modo };
-        return alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: agente.id, envio }));
+        return alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: agente.id, envio, pull }));
       }
       if (!eleccion) return;
-      if (comparar && una && rival) {
+      if (!pull && comparar && una && rival) {
         const { modelo, esfuerzo, modo, tarea = "Implementar" } = eleccion;
         const ias: [Preferencia, Preferencia] = [
           { ia: una, modelo, esfuerzo },
@@ -75,7 +79,7 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
         ];
         return alComparar(await puente.comparar(proyecto.id, { titulo: titulo.trim(), objetivo, repositorio, ias, modo, tarea, ensaya: null }));
       }
-      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: null, envio: { ...eleccion, texto: objetivo } }));
+      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: null, envio: { ...eleccion, texto: objetivo }, pull }));
     } catch (fallo) {
       setError(explicar(fallo));
       setOcupado(false);
@@ -130,7 +134,16 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
       )}
       {controles && !agente && <div className="abrir-controles">{controles}</div>}
       {puesto && !agente && <p>{t.puesto}</p>}
-      {!agente && una && rival && (
+      {ofrecePull && (
+        <label className="opcion">
+          <input type="checkbox" checked={conPull} onChange={(e) => setConPull(e.target.checked)} />
+          <span>
+            {t.conPull(inicial.pull!)}
+            <small>{t.conPullDetalle}</small>
+          </span>
+        </label>
+      )}
+      {!agente && !pull && una && rival && (
         <div className="abrir-comparar">
           <label className="opcion">
             <input type="checkbox" checked={comparar} onChange={(e) => setComparar(e.target.checked)} />
@@ -152,7 +165,7 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
       {error && <p role="alert">{error}</p>}
       <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo}>
-          {ocupado ? t.abriendo : !agente && comparar && rival ? textos.comparar.empezar : t.empezar}
+          {ocupado ? t.abriendo : !agente && !pull && comparar && rival ? textos.comparar.empezar : t.empezar}
         </Boton>
         <Boton onClick={alCancelar}>{textos.proyectos.cancelar}</Boton>
       </div>

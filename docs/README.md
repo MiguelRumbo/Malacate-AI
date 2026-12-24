@@ -22,7 +22,7 @@
 | app | en construcción, corte 3A | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | construido, corte 3C | 0.5.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | construido con IAs simuladas, corte 5B | 0.18.0 | [modulos/hilos.md](modulos/hilos.md) |
+| hilos | construido con IAs simuladas, corte 5B | 0.19.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.6.0 | [modulos/motores.md](modulos/motores.md) |
 | credenciales | construido, probado con claves de mentira | 0.1.0 | [modulos/credenciales.md](modulos/credenciales.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
@@ -36,8 +36,8 @@
 | aprendizaje | construido, corte 2C | 0.2.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | construido, corte 4A | 0.4.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, corte 4B | 0.9.0 | [modulos/permisos.md](modulos/permisos.md) |
-| git | en construcción, corte 3B | 0.7.0 | [modulos/git.md](modulos/git.md) |
-| github | en construcción, corte 3B | 0.1.0 | [modulos/github.md](modulos/github.md) |
+| git | en construcción, corte 3B | 0.8.0 | [modulos/git.md](modulos/git.md) |
+| github | en construcción, corte 3B | 0.2.0 | [modulos/github.md](modulos/github.md) |
 | comparaciones | construido con IAs simuladas, corte 5B | 0.2.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |
 | pipelines | construido con IAs simuladas, corte 5A | 0.2.0 | [modulos/pipelines.md](modulos/pipelines.md) |
 | navegador | en construcción, cortes 3D y 6A | 0.4.0 | [modulos/navegador.md](modulos/navegador.md) |

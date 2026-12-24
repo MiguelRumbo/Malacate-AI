@@ -15,7 +15,8 @@ const t = textos.github;
 
 export type Elegido = { tipo: "pull" | "issue"; numero: number };
 /** Lo que se le pasa a un hilo. `rama`, si ya hay una que trabaja en eso. */
-export type Encargo = { rama: string | null; titulo: string; texto: string };
+/** `pull`: se puede empezar desde lo que ya trae. `null`: no. */
+export type Encargo = { rama: string | null; repositorio: string | null; pull: number | null; titulo: string; texto: string };
 
 type Props = {
   puente: Puente;
@@ -197,7 +198,7 @@ function DetallePull({ puente, proyecto, repositorio, repo, numero, version, alC
   function pasar() {
     const fallan = comprobaciones.filter((c) => c.estado === "Fallo").map((c) => t.pasar.fallo(c.nombre));
     const dichos = comentarios.filter((c) => c.texto).map(comoCita);
-    alPasar({ rama: pull.rama, titulo: pull.titulo.slice(0, 80), texto: citar(t.pasar.pull(pull.numero), [`# ${pull.titulo}`, ...fallan, ...dichos]) });
+    alPasar({ rama: pull.rama, repositorio, pull: enCurso && !pull.ajeno ? numero : null, titulo: pull.titulo.slice(0, 80), texto: citar(t.pasar.pull(pull.numero), [`# ${pull.titulo}`, ...fallan, ...dichos]) });
   }
 
   return (
@@ -336,7 +337,7 @@ function DetalleIssue({ puente, proyecto, repositorio, repo, numero, version, al
           <Boton
             variante="principal"
             onClick={() =>
-              alPasar({ rama: null, titulo: issue.titulo.slice(0, 80), texto: citar(t.pasar.issue(issue.numero), [`# ${issue.titulo}`, cuerpo, ...comentarios.map(comoCita)].filter(Boolean)) })
+              alPasar({ rama: null, repositorio, pull: null, titulo: issue.titulo.slice(0, 80), texto: citar(t.pasar.issue(issue.numero), [`# ${issue.titulo}`, cuerpo, ...comentarios.map(comoCita)].filter(Boolean)) })
             }
           >
             {t.pasar.trabajar}

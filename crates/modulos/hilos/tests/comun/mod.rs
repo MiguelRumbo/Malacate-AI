@@ -675,7 +675,10 @@ impl Git for GitRoto {
     fn reconoce(&self, _: &Path, copia: &Path) -> bool {
         self.1.lock().unwrap().iter().any(|c| c == copia)
     }
-    fn crear(&self, desde: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
+    fn traer(&self, _: &Path, _: &Traida) -> Result<(), ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
+    fn crear(&self, desde: &Path, lugar: &Path, nombre: &str, commit: Option<&str>) -> Result<Creada, ErrorGit> {
         self.2.lock().unwrap().push(desde.into());
         let mut carpeta = lugar.join(nombre);
         for n in 2.. {
@@ -686,7 +689,13 @@ impl Git for GitRoto {
         }
         std::fs::create_dir_all(&carpeta).map_err(|e| ErrorGit(e.to_string()))?;
         self.1.lock().unwrap().push(carpeta.clone());
-        Ok(Creada { carpeta, rama: format!("hilo/{nombre}"), desde: "c0".into(), sin_guardar: 2, con_lfs: false })
+        Ok(Creada {
+            carpeta,
+            rama: format!("hilo/{nombre}"),
+            desde: commit.unwrap_or("c0").into(),
+            sin_guardar: 2,
+            con_lfs: false,
+        })
     }
     fn mover(&self, _: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit> {
         std::fs::create_dir_all(destino.parent().unwrap()).unwrap();

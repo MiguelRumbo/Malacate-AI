@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.18.0.
+//! Contrato de `hilos`, versión 0.19.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor};
@@ -97,6 +97,14 @@ pub struct Nuevo {
     /// Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
     #[serde(default)]
     pub agente: Option<i64>,
+    /// Un pull request de ese repositorio: la app lo trae y pone `desde`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub pull: Option<u64>,
+    /// El commit del que nace la copia. `None`: el actual del repositorio. Lo pone la app, nunca la pantalla.
+    #[serde(skip)]
+    #[cfg_attr(test, ts(skip))]
+    pub desde: Option<String>,
     /// Para comparar sin saber quién lo hizo. Lo pone la app, nunca la pantalla.
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]

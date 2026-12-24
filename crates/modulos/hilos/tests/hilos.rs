@@ -626,6 +626,8 @@ fn rf_25_usa_lo_elegido() {
         agente: None,
         ciego: false,
         ensaya: None,
+        pull: None,
+        desde: None,
     };
     assert_eq!(mundo.hilos.abrir(1, nuevo).unwrap_err(), ErrorHilos::MuyLargo);
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
@@ -837,6 +839,8 @@ fn rnf_un_mensaje_enorme_o_un_modelo_que_parece_opcion_no_entran() {
         agente: None,
         ciego: false,
         ensaya: None,
+        pull: None,
+        desde: None,
     };
     assert_eq!(mundo.hilos.abrir(1, nuevo).unwrap_err(), ErrorHilos::MuyLargo);
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);

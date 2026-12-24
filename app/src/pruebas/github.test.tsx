@@ -116,6 +116,11 @@ test("rf_45_sin_un_hilo_suyo_se_abre_el_formulario_ya_escrito", async () => {
   const objetivo = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: textos.abrirHilo.objetivo });
   expect(objetivo.value).toContain(t.pasar.pull(15));
   expect(puente.abrirHilo).not.toHaveBeenCalled();
+  // Empieza con lo que ya trae el pull request, salvo que la persona no quiera.
+  const conPull = screen.getByRole<HTMLInputElement>("checkbox", { name: new RegExp(`^${textos.abrirHilo.conPull(15)}`) });
+  expect(conPull.checked).toBe(true);
+  await usuario.click(boton(textos.abrirHilo.empezar));
+  expect(puente.abrirHilo).toHaveBeenLastCalledWith(1, expect.objectContaining({ pull: 15 }));
 });
 
 test("rf_41_publicar_ensena_todo_y_pide_revisar_las_contrasenas", async () => {
