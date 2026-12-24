@@ -43,6 +43,8 @@ pub struct Pedido<'a> {
     pub programa: &'a str,
     pub argumentos: Vec<String>,
     pub carpeta: &'a Path,
+    /// De fuera, solo para leer.
+    pub lecturas: &'a [PathBuf],
     /// La carpeta personal: queda vacía salvo lo que se nombra aquí.
     pub casa: &'a Path,
     pub escribe: bool,
@@ -185,6 +187,16 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
         }
     }
 
+    // Antes que el proyecto: si una lo contiene, el proyecto sigue siendo suyo.
+    for lectura in pedido.lecturas {
+        let real = lectura.canonicalize().ok().filter(|r| !casa.starts_with(r));
+        let real = real.ok_or_else(|| falla("una carpeta adjunta ya no se puede abrir"))?;
+        let hallado = revisar(&real).ok_or_else(|| falla("una carpeta adjunta es demasiado grande para revisarla"))?;
+        m.leer(&real);
+        hallado.credenciales.iter().for_each(|c| m.tapar(c));
+        // La dirección de un repositorio puede llevar su contraseña.
+        hallado.protegidas.iter().filter(|(p, _)| p.ends_with(".git") && p.is_dir()).for_each(|(p, _)| m.tapar(p));
+    }
     m.poner(&[&if pedido.escribe { "--bind" } else { "--ro-bind" }, &carpeta, &carpeta]);
     hallado.protegidas.iter().filter(|(p, _)| !p.is_symlink()).for_each(|(p, _)| m.leer(p));
     let comun = git_comun(&carpeta);
@@ -520,6 +532,7 @@ mod pruebas {
             programa: "sh",
             argumentos: vec!["-c".into(), guion.into()],
             carpeta,
+            lecturas: &[],
             casa: &e.casa,
             escribe,
             propia: ".ia",
@@ -602,6 +615,33 @@ mod pruebas {
         let encierro = encerrar(&pedido(&e, &e.carpeta, true, guion)).unwrap();
         Command::new(BWRAP).args(&encierro.argumentos).output().unwrap();
         assert!(encierro.aviso().unwrap().contains("web/.vscode"));
+    }
+
+    #[test]
+    fn rf_54_lee_lo_adjunto_y_no_lo_cambia() {
+        let e = escena();
+        let adjunta = e.casa.join("docs/marca");
+        fs::create_dir_all(adjunta.join("sub/.git")).unwrap();
+        fs::write(adjunta.join("sub/.git/config"), format!("url = https://yo:{}@sitio", "secreto")).unwrap();
+        fs::write(adjunta.join("guia.md"), "azul").unwrap();
+        fs::write(adjunta.join(".env"), "CLAVE=secreto").unwrap();
+        let guion =
+            "cat ../marca/guia.md; cat ../marca/.env ../marca/sub/.git/config ../otro.txt; echo x > ../marca/guia.md";
+        // La segunda contiene al proyecto: no le quita poder escribir en él.
+        for lecturas in [vec![adjunta.clone()], vec![e.casa.join("docs")]] {
+            let pedido =
+                Pedido { lecturas: &lecturas, ..pedido(&e, &e.carpeta, true, &format!("{guion}; echo y > y")) };
+            let salida = Command::new(BWRAP).args(encerrar(&pedido).unwrap().argumentos.iter()).output().unwrap();
+            let salida = String::from_utf8_lossy(&salida.stdout).into_owned();
+            assert!(salida.starts_with("azul") && !salida.contains("secreto"), "{salida}");
+            assert_eq!(salida.contains("de otro proyecto"), lecturas[0].ends_with("docs"));
+            assert_eq!(fs::read_to_string(adjunta.join("guia.md")).unwrap(), "azul");
+            assert!(e.carpeta.join("y").exists());
+            fs::remove_file(e.carpeta.join("y")).unwrap();
+        }
+        for mala in [e.casa.clone(), e.raiz.path().to_path_buf(), e.casa.join("no-existe")] {
+            assert!(encerrar(&Pedido { lecturas: &[mala], ..pedido(&e, &e.carpeta, true, "true") }).is_err());
+        }
     }
 
     #[test]

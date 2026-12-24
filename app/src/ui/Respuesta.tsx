@@ -1,3 +1,4 @@
+import { memo } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { textos } from "../textos/es";
@@ -26,7 +27,8 @@ const piezas: Components = {
   },
 };
 
-export function Respuesta({ texto }: { texto: string }) {
+/** Leer Markdown es lo más caro de la conversación: solo se repite si cambió el texto. */
+export const Respuesta = memo(function Respuesta({ texto }: { texto: string }) {
   return (
     <div className="respuesta">
       <Markdown remarkPlugins={[remarkGfm]} components={piezas}>
@@ -34,4 +36,4 @@ export function Respuesta({ texto }: { texto: string }) {
       </Markdown>
     </div>
   );
-}
+});

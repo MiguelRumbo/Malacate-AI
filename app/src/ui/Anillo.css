@@ -2,7 +2,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
   color: var(--tinta3);
   font-size: 13px;
   font-weight: 400;
@@ -21,8 +20,4 @@
   stroke: var(--tinta2);
   transform: rotate(-90deg);
   transform-origin: center;
-}
-
-.anillo ~ .caja-boton {
-  margin-left: 0;
 }

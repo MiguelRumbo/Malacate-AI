@@ -1,7 +1,7 @@
-//! Contrato de `permisos`, versión 0.3.0.
+//! Contrato de `permisos`, versión 0.5.0.
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -10,6 +10,16 @@ pub enum Modo {
     Preguntar,
     Auto,
     SinFreno,
+}
+
+/// Dónde trabaja el hilo que pide la acción.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lugar {
+    pub proyecto: i64,
+    /// La copia de trabajo.
+    pub carpeta: PathBuf,
+    /// Carpetas de fuera que esta IA puede leer, nunca cambiar: lo que la persona adjuntó.
+    pub lecturas: Vec<PathBuf>,
 }
 
 /// Lo que una IA quiere hacer, dicho igual para todas.
@@ -43,8 +53,14 @@ pub enum Accion {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Veredicto {
     Permitir,
-    Preguntar { motivo: String },
-    Negar { motivo: String },
+    /// `recordable`: la persona puede permitir ese comando para siempre.
+    Preguntar {
+        motivo: String,
+        recordable: bool,
+    },
+    Negar {
+        motivo: String,
+    },
 }
 
 /// Una acción detenida que espera a la persona.
@@ -57,6 +73,30 @@ pub struct Solicitud {
     pub motivo: String,
     /// Milisegundos Unix.
     pub creada: i64,
+    /// Se puede permitir para siempre.
+    #[serde(default)]
+    pub recordable: bool,
+}
+
+/// Lo que la persona decidió de antemano para un proyecto. Vale igual para cualquier IA.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Regla {
+    pub id: i64,
+    pub proyecto: i64,
+    pub clase: ClaseRegla,
+    pub texto: String,
+    /// Milisegundos Unix.
+    pub creada: i64,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ClaseRegla {
+    /// Pregunta si el comando o la ruta contiene ese texto. Gana sobre cualquier permiso.
+    Freno,
+    /// Permite ese comando exacto, en Auto y desde la carpeta del hilo.
+    Permiso,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -75,15 +115,34 @@ pub enum ErrorPermisos {
     YaResuelta,
     Vencida,
     NoExiste,
+    /// Esa acción no se puede permitir para siempre.
+    NoRecordable,
+    TextoVacio,
+    MuyLargo,
+    YaEsta,
+    /// El texto parece llevar una contraseña o una llave.
+    ConSecreto,
     Base(String),
 }
 
 pub trait Permisos: Send + Sync {
-    fn evaluar(&self, modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto;
-    fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos>;
+    fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto;
+    fn pedir(
+        &self,
+        hilo: i64,
+        proyecto: i64,
+        accion: &Accion,
+        motivo: &str,
+        recordable: bool,
+    ) -> Result<Solicitud, ErrorPermisos>;
     /// `None` mientras la persona no decide. Un error nunca es un sí.
     fn respuesta(&self, id: i64) -> Result<Option<Respuesta>, ErrorPermisos>;
     fn resolver(&self, id: i64, permitir: bool) -> Result<(), ErrorPermisos>;
+    /// Permite lo que se pide y guarda la regla para ese proyecto.
+    fn permitir_siempre(&self, id: i64) -> Result<Regla, ErrorPermisos>;
+    fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos>;
+    fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos>;
+    fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos>;
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos>;
     /// Vence lo pendiente de un hilo, o todo con `None`.
     fn vencer(&self, hilo: Option<i64>) -> Result<(), ErrorPermisos>;

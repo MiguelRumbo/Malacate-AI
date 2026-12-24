@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
-import { Memoria } from "./modulos/contexto/Memoria";
+import { Ajustes } from "./modulos/ajustes/Ajustes";
+import { Contexto } from "./modulos/contexto/Contexto";
+import { nombreCopia, Trabajo } from "./modulos/git/Trabajo";
 import { Conversacion } from "./modulos/hilos/Conversacion";
+import { Entorno } from "./modulos/hilos/Entorno";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
@@ -10,18 +13,30 @@ import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, usable, type Eleccion } from "./modulos/motores/motores";
 import { Relevo } from "./modulos/motores/Relevo";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
+import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
+import { ArrowLeft, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
+import { Pestanas } from "./ui/Pestanas";
 import { Simbolo } from "./ui/Simbolo";
 import { useAhora } from "./ui/useAhora";
 import "./App.css";
 
+const ANCHO_CON_ENTORNO = 1280;
+
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export type Vista = "hilo" | "motores" | "memoria";
+export const VISTAS = ["hilo", "trabajo", "contexto", "motores", "ajustes"] as const;
+export type Vista = (typeof VISTAS)[number];
+/** Las partes del proyecto elegido. */
+const PESTANAS = (["hilo", "trabajo", "contexto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+
+/** Lo que más urge de varios hilos, para la barra. */
+const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "Interrumpido", "Listo"];
+const urgente = (hilos: Hilo[]) => [...hilos].sort((a, b) => URGENCIA.indexOf(a.estado.tipo) - URGENCIA.indexOf(b.estado.tipo))[0]?.estado;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
 
@@ -41,10 +56,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const conocidos = useRef<Solicitud[]>([]);
   conocidos.current = pendientes;
   const [elegido, setElegido] = useState<number | null>(null);
+  // Por proyecto, el hilo abierto. Sin nada, el principal.
+  const [abiertos, setAbiertos] = useState<Record<number, number>>({});
   const [formulario, setFormulario] = useState(agregando);
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
   const [cuotas, setCuotas] = useState<Cuotas>({});
+  // En una ventana angosta taparía la conversación.
+  const [entorno, setEntorno] = useState(() => window.innerWidth >= ANCHO_CON_ENTORNO);
   const ahora = useAhora();
   const borradores = useRef(new Map<number, string>());
 
@@ -69,8 +88,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
-      const hilos = await Promise.all(proyectos.map((p) => puente.hiloPrincipal(p.id)));
-      setDatos({ proyectos, hilos });
+      const hilos = await Promise.all(proyectos.map((p) => puente.hiloPrincipal(p.id).then(() => puente.hilos(p.id))));
+      setDatos({ proyectos, hilos: hilos.flat() });
     } catch (e) {
       setFallo(explicar(e));
     }
@@ -116,11 +135,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
 
   const proyecto = datos?.proyectos.find((p) => p.id === elegido) ?? datos?.proyectos[0];
-  const hiloDe = (p: Proyecto) => {
-    const hilo = datos?.hilos.find((h) => h.proyecto === p.id);
-    return hilo && { ...hilo, estado: estados[hilo.id] ?? hilo.estado };
-  };
-  const hilo = proyecto && hiloDe(proyecto);
+  const hilosDe = (p: Proyecto) =>
+    (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
+  const hilos = proyecto ? hilosDe(proyecto) : [];
+  const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id]) ?? hilos.find((h) => h.copia === null);
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
 
   const elegir = (id: number, cambio: Partial<Eleccion>) => setElecciones((es) => ({ ...es, [id]: { ...es[id], ...cambio } }));
@@ -130,9 +148,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const elegida = elecciones[hilo.id];
     // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
     if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null };
-    const { ia, motor, eleccion } = eleccionValida(motores, ias, ultima, modo, elegida);
+    // Sin freno solo se ofrece donde la persona lo encendió, en Ajustes.
+    const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
+    const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const controles = motor && eleccion && (
-      <Controles motores={motores} ias={ias} motor={motor} eleccion={eleccion} alElegir={(cambio) => elegir(hilo.id, cambio)} />
+      <Controles motores={ofrecidos} ias={ias} motor={motor} eleccion={eleccion} alElegir={(cambio) => elegir(hilo.id, cambio)} />
     );
     return { ia, eleccion, controles };
   }
@@ -152,7 +172,24 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
 
   const alHilo = () => setVista("hilo");
 
+  function abrirHilo(nuevo: Hilo, estrena: boolean) {
+    setDatos((d) => d && { ...d, hilos: agregarA(d.hilos, nuevo) });
+    setAbiertos((a) => ({ ...a, [nuevo.proyecto]: nuevo.id }));
+    if (estrena) borradores.current.set(nuevo.id, textos.trabajo.borrador);
+    alHilo();
+  }
+
+  const alGuardado = (p: Proyecto) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) });
+
   function principal() {
+    if (vista === "ajustes")
+      return (
+        <Ajustes
+          puente={puente}
+          alVolver={alHilo}
+          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
+        />
+      );
     if (vista === "motores")
       return (
         <Motores
@@ -167,7 +204,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
                 puente={puente}
                 proyecto={proyecto}
                 motores={motores}
-                alGuardado={(p) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) })}
+                alGuardado={alGuardado}
               />
             )
           }
@@ -195,33 +232,67 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }
         />
       );
-    if (vista === "memoria" && proyecto) return <Memoria key={proyecto.id} puente={puente} proyecto={proyecto} alVolver={alHilo} />;
     if (!proyecto || !hilo) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
+    const cabecera = (
+      <header className="app-cabecera">
+        <h1>{proyecto.nombre}</h1>
+        <Pestanas etiqueta={textos.pestanas.etiqueta} opciones={PESTANAS} valor={vista as (typeof PESTANAS)[number]["id"]} alElegir={setVista} />
+        {vista === "hilo" && (
+          <Boton className="app-entorno" aria-expanded={entorno} aria-label={entorno ? textos.entorno.ocultar : textos.entorno.ver} title={entorno ? textos.entorno.ocultar : textos.entorno.ver} onClick={() => setEntorno(!entorno)}>
+            <PanelRight size={16} aria-hidden="true" />
+          </Boton>
+        )}
+      </header>
+    );
+    if (vista === "contexto")
+      return (
+        <>
+          {cabecera}
+          <Contexto key={proyecto.id} puente={puente} proyecto={proyecto} />
+        </>
+      );
+    if (vista === "trabajo")
+      return (
+        <>
+          {cabecera}
+          <Trabajo key={proyecto.id} puente={puente} proyecto={proyecto} hilos={hilos} alAbrir={(h, nuevo) => abrirHilo(h, nuevo)} />
+        </>
+      );
     return (
       <>
-        <header className="app-cabecera">
-          <h1>{proyecto.nombre}</h1>
-          <code>{proyecto.carpeta}</code>
-          <Boton className="app-memoria" onClick={() => setVista("memoria")}>
-            {textos.memoria.boton}
-          </Boton>
-        </header>
+        {cabecera}
+        {hilo.copia !== null && (
+          <div className="app-copia">
+            <Boton aria-label={textos.trabajo.volver} title={textos.trabajo.volver} onClick={() => setAbiertos(({ [proyecto.id]: _, ...resto }) => resto)}>
+              <ArrowLeft size={16} aria-hidden="true" />
+            </Boton>
+            <div>
+              <strong>{nombreCopia({ carpeta: hilo.copia })}</strong>
+              <small>
+                {textos.trabajo.hilo(proyecto.nombre)} <code>{hilo.copia}</code>
+              </small>
+            </div>
+          </div>
+        )}
         {avisoFallo}
-        <Resguardo key={hilo.id}>
-          <Conversacion
-            puente={puente}
-            hilo={hilo}
-            caja={(ultima) => caja(proyecto, hilo, ultima)}
-            relevos={relevos(proyecto)}
-            permisos={<Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />}
-            hayPermiso={delHilo.length > 0}
-            nombreModelo={modeloDe}
-            LineaPermiso={LineaPermiso}
-            alRevisarIas={revisarIas}
-            borrador={borradores.current.get(hilo.id) ?? ""}
-            alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
-          />
-        </Resguardo>
+        <div className="app-hilo">
+          <Resguardo key={hilo.id}>
+            <Conversacion
+              puente={puente}
+              hilo={hilo}
+              caja={(ultima) => caja(proyecto, hilo, ultima)}
+              relevos={relevos(proyecto)}
+              permisos={<Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />}
+              hayPermiso={delHilo.length > 0}
+              nombreModelo={modeloDe}
+              LineaPermiso={LineaPermiso}
+              alRevisarIas={revisarIas}
+              borrador={borradores.current.get(hilo.id) ?? ""}
+              alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
+            />
+          </Resguardo>
+          {entorno && <Entorno key={`entorno-${hilo.id}`} puente={puente} proyecto={proyecto} hilo={hilo} />}
+        </div>
       </>
     );
   }
@@ -235,14 +306,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         </div>
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {
-            const h = hiloDe(p);
-            return { proyecto: p, estado: h?.estado, teNecesita: pendientes.some((s) => s.hilo === h?.id) };
+            const suyos = hilosDe(p);
+            return { proyecto: p, estado: urgente(suyos), teNecesita: pendientes.some((s) => suyos.some((h) => h.id === s.hilo)) };
           })}
           elegido={formulario ? null : (proyecto?.id ?? null)}
           alElegir={(id) => {
             setElegido(id);
             setFormulario(false);
-            setVista("hilo");
+            // En Ajustes, elegir otro proyecto enseña sus permisos.
+            setVista((v) => (v === "ajustes" ? v : "hilo"));
           }}
           alAgregar={() => {
             setFormulario(true);
@@ -250,6 +322,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }}
         />
         <ListaMotores motores={motores} cuotas={cuotas} alAbrir={() => setVista("motores")} />
+        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => setVista("ajustes")}>
+          <Settings size={16} aria-hidden="true" />
+          {textos.ajustes.titulo}
+        </button>
       </aside>
       <main className="app-hoja">{principal()}</main>
     </div>

@@ -54,7 +54,8 @@ impl Motor for MotorAntigravity {
         Ia::Antigravity
     }
     fn modos(&self) -> Vec<Modo> {
-        // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira (ADR 0012).
+        // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira. Sin freno también lo sería:
+        // sigue encerrada (ADR 0012).
         if encierro::disponible() { vec![Modo::Plan, Modo::Auto] } else { Vec::new() }
     }
 
@@ -73,11 +74,13 @@ impl Motor for MotorAntigravity {
         }
         let casa = std::env::home_dir().ok_or_else(|| ErrorMotor::Falla("No encuentro la carpeta personal".into()))?;
         let (carpeta, escribe) = (pedido.carpeta.clone(), pedido.modo != Modo::Plan);
+        let lecturas = pedido.lecturas.clone();
         let traductor = Traductor::nuevo(pedido);
         let mut encierro = encerrar(&encierro::Pedido {
             programa: PROGRAMA,
             argumentos: traductor.argumentos(),
             carpeta: &carpeta,
+            lecturas: &lecturas,
             casa: &casa,
             escribe,
             propia: PROPIA,
@@ -662,6 +665,7 @@ mod pruebas {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+            lecturas: Vec::new(),
         }
     }
 
@@ -1120,6 +1124,7 @@ mod pruebas {
             programa: PROGRAMA,
             argumentos: vec!["acp".into()],
             carpeta,
+            lecturas: &[],
             casa: &casa,
             escribe: true,
             propia: PROPIA,

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import type { Contenido, Evento, Ia } from "../contratos";
+import { textos } from "../textos/es";
 import { eleccionValida } from "../modulos/motores/motores";
 import { cuota, doble, ev, motor, paquete, proyecto, texto } from "./doble";
 
@@ -139,7 +140,7 @@ test("sin Git dice «No disponible» y un paquete sin relevo se anuncia discreto
   const { puente } = doble({ eventos: [ev(1, inicio("Claude", { paquete: 8 }))] });
   puente.paquete.mockResolvedValue(paquete({ archivos: null }));
   render(<App puente={puente} />);
-  await usuario.click(await screen.findByRole("button", { name: /Recibió las decisiones del proyecto/ }));
+  await usuario.click(await screen.findByRole("button", { name: /Recibió las novedades del proyecto/ }));
   expect(await screen.findByText("No disponible", { selector: ".recibido dd" })).toBeTruthy();
 });
 
@@ -228,12 +229,49 @@ test("el anillo de contexto no es la cuota y sin dato no inventa", async () => {
   const { puente, avisar } = doble({ eventos: [ev(1, inicio("Claude"))] });
   render(<App puente={puente} />);
   await caja();
-  expect(screen.getByRole("img", { name: /Contexto.*No disponible.*no es la cuota/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Contexto.*No disponible.*no es la cuota/ })).toBeTruthy();
   const manda = (e: Evento) => act(() => avisar({ tipo: "HiloEvento", dato: { hilo: 1, evento: e } }));
   manda(ev(2, { tipo: "Contexto", dato: { usados: 84_000, ventana: 200_000 } }));
-  expect(screen.getByRole("img", { name: /42 %/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /42 %/ })).toBeTruthy();
   manda(ev(3, { tipo: "Contexto", dato: { usados: 114_000, ventana: null } }));
-  expect(screen.getByRole("img", { name: /114,000 tokens/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /114,000 tokens/ })).toBeTruthy();
+});
+
+test("RF-56: las partes se ven como estimadas, liberar vacía el anillo y no toca la conversación", async () => {
+  const usuario = userEvent.setup();
+  const eventos = [ev(1, { tipo: "Mensaje", dato: "hola" }), ev(2, inicio("Claude")), ev(3, { tipo: "Contexto", dato: { usados: 84_000, ventana: 200_000 } }), ev(4, { tipo: "Fin" })];
+  const { puente, avisar } = doble({ eventos });
+  puente.desglose.mockResolvedValue({ ia: "Claude", usados: 84_000, ventana: 200_000, partes: [{ que: "Mensajes", tokens: 30_000 }, { que: "Propio", tokens: 54_000 }] });
+  render(<App puente={puente} />);
+  await caja();
+  await usuario.click(await screen.findByTitle(textos.contexto.abrir));
+  const panel = within(await screen.findByRole("dialog"));
+  expect(await panel.findByText("84,000 de 200,000 tokens")).toBeTruthy();
+  expect(panel.getByText(/las partes son estimadas/)).toBeTruthy();
+  expect(panel.getAllByRole("listitem").map((f) => f.textContent)).toEqual(["Mensajes30,00015 %", "Lo que la IA carga por su cuenta54,00027 %", "Espacio libre116,00058 %"]);
+  await usuario.click(panel.getByRole("button", { name: textos.contexto.liberar }));
+  expect(puente.liberar).toHaveBeenCalledWith(1, "Claude");
+  act(() => avisar({ tipo: "HiloEvento", dato: { hilo: 1, evento: ev(5, { tipo: "EspacioLiberado", dato: { ia: "Claude" } }) } }));
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(screen.queryByRole("button", { name: /42 %/ })).toBeNull();
+  expect(cuerpo()).toContain("Liberaste espacio en Claude");
+  expect(screen.getByText("hola")).toBeTruthy();
+});
+
+test("RF-56: sin desglose solo se ve el total, y no se libera a media tarea", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({ estado: { tipo: "Trabajando" }, eventos: [ev(1, { tipo: "Mensaje", dato: "hola" }), ev(2, inicio("Claude"))] });
+  puente.desglose.mockResolvedValue({ ia: "Claude", usados: 9_000, ventana: null, partes: [] });
+  render(<App puente={puente} />);
+  await caja();
+  await usuario.click(await screen.findByTitle(textos.contexto.abrir));
+  const panel = within(await screen.findByRole("dialog"));
+  expect(await panel.findByText("9,000 tokens")).toBeTruthy();
+  expect(panel.queryAllByRole("listitem")).toEqual([]);
+  await usuario.click(panel.getByRole("button", { name: textos.contexto.liberar }));
+  expect(puente.liberar).not.toHaveBeenCalled();
+  await usuario.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 test("Memoria: agregar, editar, quitar con confirmación y errores explicados", async () => {
@@ -241,6 +279,7 @@ test("Memoria: agregar, editar, quitar con confirmación y errores explicados", 
   const { puente } = doble({ decisiones: [{ id: 1, proyecto: 1, texto: "Precios con IVA" }] });
   render(<App puente={puente} />);
   await caja();
+  await usuario.click(boton("Contexto"));
   await usuario.click(boton("Memoria"));
   expect(await screen.findByText("Precios con IVA")).toBeTruthy();
   expect(cuerpo()).toContain("Todas las IAs de este proyecto");

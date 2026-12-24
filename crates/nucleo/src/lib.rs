@@ -1,14 +1,18 @@
 //! Base de datos, avisos, candado y reloj que comparten los módulos.
 
+mod ajustes;
 mod avisos;
 mod base;
 mod candado;
+mod carpetas;
 mod nombres;
 mod secretos;
 
+pub use ajustes::{guardar_ajustes, leer_ajustes};
 pub use avisos::Avisos;
 pub use base::{Base, ErrorBase};
 pub use candado::{Candado, ErrorCandado, candado};
+pub use carpetas::carpeta_de_trabajo;
 pub use nombres::{es_credencial, es_protegida};
 pub use rusqlite;
 pub use secretos::tapar;
@@ -29,7 +33,8 @@ fn bloquear<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-fn crear_carpeta(carpeta: &Path) -> io::Result<()> {
+/// Solo la persona puede entrar.
+pub fn crear_carpeta(carpeta: &Path) -> io::Result<()> {
     let mut constructor = DirBuilder::new();
     constructor.recursive(true);
     #[cfg(unix)]

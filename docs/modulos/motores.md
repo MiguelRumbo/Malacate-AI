@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.4.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -73,7 +73,9 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 | Plan | `plan` | modo `plan`, perfil propio | `plan` |
 | Preguntar | `manual` y reglas `ask` | perfil propio, `on-request`, revisa `user` | `default` |
 | Auto | igual que Preguntar; contesta `permisos` | igual que Preguntar; contesta `permisos` | `default`; contesta `permisos` |
-| Sin freno | `bypassPermissions` | acceso total, `never` | `--dangerously-skip-permissions` |
+| Sin freno | `bypassPermissions` | acceso total, `never` | no se ofrece: sigue encerrada |
+
+Sin freno se enciende en Ajustes desde el corte 1C. Falta probarlo con las CLIs reales.
 
 ### Lo que se apaga para que el freno valga
 
@@ -119,6 +121,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 ## Pendientes y riesgos
 
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
+- **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.
 - **Antigravity trabaja encerrada** (`encierro.rs`, solo Linux): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
 - **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
 - El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.

@@ -6,7 +6,7 @@ use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos, Reglas, Relevo};
-use nucleo::{Avisos, Base, ErrorBase};
+use nucleo::{Avisos, Base, ErrorBase, carpeta_de_trabajo};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -25,34 +25,8 @@ impl ModuloProyectos {
     }
 
     fn carpeta_valida(&self, carpeta: &Path) -> Result<String, ErrorProyectos> {
-        let real = fs::canonicalize(carpeta).map_err(|e| {
-            invalida(match e.kind() {
-                std::io::ErrorKind::NotFound => "Esa carpeta no existe.".into(),
-                _ => format!("No pude abrir esa carpeta: {e}"),
-            })
-        })?;
-        if !real.is_dir() {
-            return Err(invalida("Eso es un archivo. Elige una carpeta."));
-        }
-        if real.parent().is_none() {
-            return Err(invalida("Esa es la raíz del disco. Elige la carpeta de un proyecto."));
-        }
-        if real == self.casa {
-            return Err(invalida("Esa es tu carpeta personal. Elige una carpeta que esté dentro."));
-        }
-        if self.casa.starts_with(&real) {
-            return Err(invalida("Esa carpeta contiene tu carpeta personal. Elige la carpeta de un proyecto."));
-        }
-        // ~/.ssh, ~/.config, ~/.local… guardan llaves, sesiones y ajustes de otros programas.
-        let oculta = real.strip_prefix(&self.casa).ok().and_then(|r| r.components().next());
-        if oculta.is_some_and(|c| c.as_os_str().as_encoded_bytes().starts_with(b".")) {
-            return Err(invalida(
-                "Esa carpeta guarda ajustes o llaves de tus programas. Elige la carpeta de un proyecto.",
-            ));
-        }
-        real.into_os_string().into_string().map_err(|_| {
-            invalida("El nombre de esa carpeta tiene caracteres que no puedo guardar. Cámbiale el nombre.")
-        })
+        let real = carpeta_de_trabajo(carpeta, &self.casa).map_err(invalida)?;
+        Ok(real.to_string_lossy().into_owned())
     }
 
     fn anunciar(&self, proyecto: Proyecto) -> Result<Proyecto, ErrorProyectos> {
@@ -90,9 +64,6 @@ impl Proyectos for ModuloProyectos {
         }
         if reglas.ias.iter().enumerate().any(|(i, ia)| reglas.ias[..i].contains(ia)) {
             return regla("Hay una IA repetida en la lista.");
-        }
-        if reglas.modo == Modo::SinFreno {
-            return regla("El modo Sin freno todavía no está disponible.");
         }
         let proyecto =
             repositorio::guardar_reglas(&self.base, id, &reglas).map_err(de_base)?.ok_or(ErrorProyectos::NoExiste)?;

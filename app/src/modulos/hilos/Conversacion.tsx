@@ -9,6 +9,7 @@ import { Boton } from "../../ui/Boton";
 import { CajaEscribir } from "../../ui/CajaEscribir";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
+import { Ocupado } from "./Ocupado";
 import { EsperaCuota, Interrumpido } from "./Interrumpido";
 import { iaDe, Turno, type Props as PropsTurno } from "./Turno";
 import { useHilo } from "./useHilo";
@@ -52,10 +53,12 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
   const enMarcha = estado === "Trabajando" || estado === "EsperaPermiso" || estado === "EsperaCuota";
   const ultima = turnos.reduceRight<Ia | null>((ia, [, delTurno]) => ia ?? iaDe(delTurno), null);
   const { ia, eleccion, controles } = caja(ultima);
+  // Lo último que dijo esa IA. Al liberar espacio deja de valer.
   const contexto = turnos
     .filter(([, delTurno]) => iaDe(delTurno) === ia)
-    .flatMap(([, delTurno]) => delTurno.flatMap((e) => (e.contenido.tipo === "Contexto" ? [e.contenido.dato] : [])))
+    .flatMap(([, delTurno]) => delTurno.flatMap(({ contenido: c }) => (c.tipo === "Contexto" ? [c.dato] : c.tipo === "EspacioLiberado" ? [null] : [])))
     .at(-1);
+  const [viendoEspacio, setViendoEspacio] = useState(false);
 
   const vacio = cargado && !eventos.length && !cola.length && !hayPermiso && estado === "Listo";
   const primero = eventos[0]?.numero;
@@ -187,6 +190,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
       </div>
 
       <div className="hilo-pie">
+        {viendoEspacio && <Ocupado key={ia} puente={puente} hilo={hilo.id} ia={ia} enMarcha={enMarcha} alCerrar={() => setViendoEspacio(false)} />}
         {lejos && (
           <Boton className="hilo-al-final" onClick={irAlFinal}>
             <ArrowDown size={14} aria-hidden="true" />
@@ -209,7 +213,9 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
             controles={
               <>
                 {controles}
-                <Anillo usados={contexto?.usados ?? null} ventana={contexto?.ventana ?? null} />
+                <button type="button" className="ocupado-boton" aria-expanded={viendoEspacio} title={textos.contexto.abrir} onClick={() => setViendoEspacio(!viendoEspacio)}>
+                  <Anillo usados={contexto?.usados ?? null} ventana={contexto?.ventana ?? null} />
+                </button>
               </>
             }
             estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" ? t.estado[estado] : undefined}

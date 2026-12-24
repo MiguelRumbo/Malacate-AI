@@ -70,7 +70,7 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
                     let veredicto = permisos::evaluar(modo, &solicitud.accion, &carpeta);
                     let decision = match &veredicto {
                         Veredicto::Permitir => Decision::Permitir,
-                        Veredicto::Preguntar { motivo } | Veredicto::Negar { motivo } => Decision::Negar {
+                        Veredicto::Preguntar { motivo, .. } | Veredicto::Negar { motivo } => Decision::Negar {
                             motivo: format!("No autorizado: {motivo}. No busques otra forma de hacerlo."),
                         },
                     };

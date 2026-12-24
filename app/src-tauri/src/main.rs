@@ -21,15 +21,28 @@ fn main() {
             comandos::registrar_proyecto,
             comandos::motores,
             comandos::hilo_principal,
+            comandos::hilos,
+            comandos::copias,
+            comandos::retomar_copia,
             comandos::historia,
             comandos::cola,
             comandos::enviar,
             comandos::retirar,
             comandos::detener,
             comandos::continuar,
+            comandos::entorno,
+            comandos::resultados,
+            comandos::desglose,
+            comandos::liberar,
             comandos::permisos_pendientes,
             comandos::resolver_permiso,
             comandos::cambiar_reglas,
+            comandos::permitir_siempre,
+            comandos::reglas_de_permiso,
+            comandos::agregar_freno,
+            comandos::quitar_regla,
+            comandos::ajustes,
+            comandos::cambiar_ajustes,
             comandos::cuotas,
             comandos::actualizar_cuotas,
             comandos::paquete,
@@ -37,6 +50,12 @@ fn main() {
             comandos::guardar_decision,
             comandos::cambiar_decision,
             comandos::quitar_decision,
+            comandos::adjuntos,
+            comandos::elegir_para_adjuntar,
+            comandos::adjuntar,
+            comandos::adjuntar_enlace,
+            comandos::cambiar_adjunto,
+            comandos::quitar_adjunto,
         ])
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
@@ -67,6 +86,8 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let motores = if simulado { demo::motores() } else { taller::motores(&datos) };
     let taller = Taller::abrir(&datos, &app.path().home_dir()?, motores)?;
 
+    // Antes de abrir la ventana: así no nace con otros colores.
+    app.set_theme(comandos::tema(&nucleo::leer_ajustes(&taller.base)?));
     let avisos = taller.avisos.escuchar();
     app.manage(taller);
     let pantalla = app.clone();

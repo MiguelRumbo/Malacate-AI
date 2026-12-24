@@ -1,15 +1,15 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
+use crate::resultados::creados;
 use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::{Modo, Respuesta, Veredicto};
+use contratos::permisos::{Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
 use nucleo::{ahora, tapar};
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, MutexGuard, mpsc};
 use std::thread;
@@ -101,6 +101,8 @@ struct Cierre {
     motivo: Option<Motivo>,
     /// Peticiones que nadie llegó a contestar.
     pendientes: Vec<Pendiente>,
+    /// Lo que apareció en la carpeta.
+    creados: Option<Vec<String>>,
 }
 
 struct Pendiente {
@@ -119,8 +121,8 @@ struct Listo {
     ia: Ia,
     motor: Arc<dyn Motor>,
     pedido: Pedido,
-    /// Las que la IA conocerá al recibir el mensaje.
-    decisiones: String,
+    /// Lo que la IA sabrá del proyecto al recibir el mensaje.
+    conoce: String,
     salida: Salida,
 }
 
@@ -128,7 +130,7 @@ struct Curso<'a> {
     hilo: i64,
     turno: i64,
     ia: Ia,
-    decisiones: String,
+    conoce: String,
     texto: String,
     desde: Instant,
     /// Cuándo llegó lo último.
@@ -337,6 +339,7 @@ impl Interno {
             .iter()
             .map(|p| Contenido::PermisoResuelto { solicitud: p.solicitud, respuesta: Respuesta::Vencida })
             .collect();
+        contenidos.extend(cierre.creados.map(Contenido::Creados));
         let (ultimo, estado, sigue) = match cierre.motivo {
             None => (Contenido::Fin, Estado::Listo, true),
             // Falta ver si sigue otra IA o se espera; hasta entonces el hilo no se ha detenido.
@@ -363,11 +366,24 @@ impl Interno {
             Ok(Preparado::Listo(listo)) => listo,
             Ok(Preparado::Otra(vuelta)) => return vuelta,
             Err(motivo) => {
-                return Vuelta::Turno(Cierre { turno: None, salida: None, motivo: Some(motivo), pendientes });
+                return Vuelta::Turno(Cierre {
+                    turno: None,
+                    salida: None,
+                    motivo: Some(motivo),
+                    pendientes,
+                    creados: None,
+                });
             }
         };
         let (turno, ia, mut salida) = (listo.turno, listo.ia, listo.salida.clone());
+        let carpeta = listo.pedido.carpeta.clone();
+        let antes = self.inventario(&carpeta);
+        if let Some(antes) = &antes {
+            // Si no se guarda, solo se pierde saber qué creó un turno que la app no alcanzó a cerrar.
+            let _ = self.repo.guardar_antes(turno, antes);
+        }
         let motivo = self.conducir(hilo, *listo, parar, &mut pendientes).err();
+        let creados = antes.and_then(|antes| creados(Some(&antes), self.inventario(&carpeta).as_ref()));
         // Con hora, `cuotas` ya la da por agotada hasta entonces.
         if let Some(Motivo::SinCuota { reinicio: None }) = motivo {
             salida.intentadas.push(ia);
@@ -380,7 +396,7 @@ impl Interno {
         // Aparte: preguntar tarda segundos y el siguiente mensaje no espera por eso.
         let cuotas = self.servicios.cuotas.clone();
         thread::spawn(move || cuotas.actualizar(ia));
-        Vuelta::Turno(Cierre { turno: Some(turno), salida: Some(salida), motivo, pendientes })
+        Vuelta::Turno(Cierre { turno: Some(turno), salida: Some(salida), motivo, pendientes, creados })
     }
 
     /// Deja en disco el mensaje, el paquete y el turno.
@@ -395,11 +411,7 @@ impl Interno {
         let Some((antes, proyecto, envio)) = self.cargar(hilo, &salida).map_err(fallo)? else {
             return Ok(Preparado::Otra(Vuelta::Retirado));
         };
-        // Cambiada por un enlace, la IA trabajaría en una carpeta que nadie aprobó.
-        if proyecto.carpeta.canonicalize().ok().as_ref() != Some(&proyecto.carpeta) {
-            let carpeta = proyecto.carpeta.display();
-            return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));
-        }
+        let carpeta = self.carpeta(&antes, &proyecto)?;
         let actual = self.repo.ultima_ia(hilo).map_err(fallo)?;
         let sin_cuota = |reinicio, salida| Ok(Preparado::Otra(Vuelta::SinCuota { reinicio, salida }));
         let vuelve = |ia: Option<Ia>| self.servicios.cuotas.agotada(ia?).ok()?;
@@ -433,19 +445,22 @@ impl Interno {
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
-        let (paquete, decisiones) = self.paquete(hilo, &proyecto, ia, sesion.as_ref())?;
+        let (paquete, conoce) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
         let mensaje = match &paquete {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
             None => texto,
         };
+        let lecturas =
+            self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
         let pedido = Pedido {
-            carpeta: proyecto.carpeta,
+            carpeta,
             mensaje,
             modo,
             modelo: modelo.clone(),
             esfuerzo: esfuerzo.clone(),
             sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
+            lecturas,
         };
         let espero = match antes.estado {
             Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
@@ -471,7 +486,7 @@ impl Interno {
             ia,
             motor,
             pedido,
-            decisiones,
+            conoce,
             salida,
         })))
     }
@@ -488,7 +503,12 @@ impl Interno {
         if detenido() {
             return Err(self.por_que_para());
         }
-        let (modo, carpeta) = (listo.pedido.modo, listo.pedido.carpeta.clone());
+        let modo = listo.pedido.modo;
+        let lugar = Lugar {
+            proyecto: listo.proyecto,
+            carpeta: listo.pedido.carpeta.clone(),
+            lecturas: listo.pedido.lecturas.clone(),
+        };
         // Armar el paquete tarda: en ese rato pudieron quitar a esta IA de la lista o cambiar el modo.
         let reglas = self.proyecto(listo.proyecto).map_err(fallo)?.reglas;
         if !reglas.ias.contains(&listo.ia) || reglas.modo != listo.modo {
@@ -499,7 +519,7 @@ impl Interno {
             hilo,
             turno: listo.turno,
             ia: listo.ia,
-            decisiones: listo.decisiones,
+            conoce: listo.conoce,
             texto: String::new(),
             desde: Instant::now(),
             llego: Instant::now(),
@@ -525,7 +545,7 @@ impl Interno {
             match evento {
                 EventoMotor::Permiso(peticion) => {
                     self.volcar(&mut curso)?;
-                    self.decidir(&mut *sesion, peticion, modo, &carpeta, &mut curso)?;
+                    self.decidir(&mut *sesion, peticion, modo, &lugar, &mut curso)?;
                 }
                 EventoMotor::Limite { reinicio, .. } => {
                     self.volcar(&mut curso)?;
@@ -570,8 +590,8 @@ impl Interno {
                 return Ok(());
             }
             EventoMotor::Sesion(id) => {
-                let Curso { hilo, turno, ia, ref decisiones, .. } = *curso;
-                return self.repo.guardar_sesion(hilo, turno, ia, &id, decisiones).map_err(fallo);
+                let Curso { hilo, turno, ia, ref conoce, .. } = *curso;
+                return self.repo.guardar_sesion(hilo, turno, ia, &id, conoce).map_err(fallo);
             }
             EventoMotor::Cuota(ventanas) => {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
@@ -624,15 +644,17 @@ impl Interno {
         &self,
         sesion: &mut dyn Sesion,
         peticion: SolicitudPermiso,
-        modo: contratos::permisos::Modo,
-        carpeta: &Path,
+        modo: Modo,
+        lugar: &Lugar,
         curso: &mut Curso,
     ) -> Result<(), Motivo> {
-        match self.servicios.permisos.evaluar(modo, &peticion.accion, carpeta) {
+        match self.servicios.permisos.evaluar(modo, &peticion.accion, lugar) {
             Veredicto::Permitir => responder(sesion, &peticion.id, Decision::Permitir),
             Veredicto::Negar { motivo } => responder(sesion, &peticion.id, negar(&motivo)),
-            Veredicto::Preguntar { motivo } => {
-                let Ok(solicitud) = self.servicios.permisos.pedir(curso.hilo, &peticion.accion, &motivo) else {
+            Veredicto::Preguntar { motivo, recordable } => {
+                let permisos = &self.servicios.permisos;
+                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, &peticion.accion, &motivo, recordable);
+                let Ok(solicitud) = pedida else {
                     return responder(sesion, &peticion.id, negar(&motivo));
                 };
                 curso.pendientes.push(Pendiente { solicitud: solicitud.id, peticion: peticion.id, motivo });

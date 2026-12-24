@@ -1,0 +1,68 @@
+.trabajo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: calc(var(--columna) + 48px);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.trabajo h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.trabajo p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.trabajo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trabajo li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.trabajo li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.trabajo li .boton {
+  flex: none;
+}
+
+.trabajo li span {
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.trabajo li .a-medias,
+.trabajo-error {
+  color: var(--grana-texto);
+}
+
+.trabajo small,
+.trabajo-nota {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.trabajo code {
+  font-size: 12px;
+}

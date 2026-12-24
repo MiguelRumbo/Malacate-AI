@@ -1,7 +1,7 @@
 # Módulo `nucleo`
 
 - Estado: activo
-- Contrato: `crates/nucleo/src/lib.rs` · versión 0.1.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
+- Contrato: `crates/nucleo/src/lib.rs` · versión 0.2.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
 - Responsable de la decisión de crearlo: [Claude→MiguelRumbo], 2026-12-23
 
 ## Propósito
@@ -21,6 +21,8 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | `Avisos` | `escuchar` | | receptor de los avisos siguientes | |
 | función | `candado` | carpeta de datos | `Candado`; se suelta al descartarlo o al cerrar el proceso | `YaAbierta`, `Archivo` |
 | función | `ahora` | | milisegundos Unix | |
+| función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
+| función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 
 También reexporta `rusqlite`, para que los módulos usen la misma versión.
@@ -35,7 +37,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.1.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo

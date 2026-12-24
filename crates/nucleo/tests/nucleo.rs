@@ -1,7 +1,6 @@
 use contratos::avisos::Aviso;
 use nucleo::{Avisos, Base, ErrorBase, ErrorCandado, candado, rusqlite};
 use std::fs;
-use std::path::Path;
 
 const UNO: &str = "CREATE TABLE cosas (nombre TEXT)";
 const DOS: &str = "ALTER TABLE cosas ADD COLUMN nota TEXT";
@@ -61,7 +60,7 @@ fn un_paso_que_falla_no_deja_nada_a_medias() {
 #[test]
 fn la_base_es_solo_de_la_persona() {
     use std::os::unix::fs::PermissionsExt;
-    let modo = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    let modo = |p: &std::path::Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
     let dir = tempfile::tempdir().unwrap();
     let carpeta = dir.path().join("datos");
     let base = Base::abrir(&carpeta.join("malacate.db")).unwrap();
@@ -125,4 +124,20 @@ fn un_oyente_cerrado_no_estorba() {
 #[test]
 fn ahora_va_en_milisegundos() {
     assert!(nucleo::ahora() > 1_700_000_000_000);
+}
+
+#[test]
+fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
+    use contratos::ajustes::{Ajustes, Apariencia};
+    let carpeta = tempfile::tempdir().unwrap();
+    let archivo = carpeta.path().join("a.db");
+    let base = Base::abrir(&archivo).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes { apariencia: Apariencia::Sistema });
+    nucleo::guardar_ajustes(&base, &Ajustes { apariencia: Apariencia::Clara }).unwrap();
+    nucleo::guardar_ajustes(&base, &Ajustes { apariencia: Apariencia::Oscura }).unwrap();
+    drop(base);
+    let base = Base::abrir(&archivo).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes { apariencia: Apariencia::Oscura });
+    base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes::default());
 }

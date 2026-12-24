@@ -1,15 +1,18 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
-use contratos::contexto::{Decision, ErrorContexto, Paquete};
+use contratos::ajustes::{Ajustes, Apariencia};
+use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
+use contratos::git::{Copia, ErrorGit};
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
-use contratos::permisos::{ErrorPermisos, Modo, Solicitud};
+use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::PoisonError;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, Theme};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
@@ -86,6 +89,23 @@ pub fn hilo_principal(taller: State<'_, Taller>, proyecto: i64) -> Result<Hilo, 
 }
 
 #[tauri::command(async)]
+pub fn hilos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+    taller.hilos.todos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn copias(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Copia>, ErrorGit> {
+    let proyecto = taller.proyectos.obtener(proyecto).map_err(|e| ErrorGit(format!("{e:?}")))?;
+    taller.git.copias(&proyecto.carpeta)
+}
+
+/// `copia` viene de la pantalla, pero `hilos` solo acepta una que el repositorio reconozca.
+#[tauri::command(async)]
+pub fn retomar_copia(taller: State<'_, Taller>, proyecto: i64, copia: PathBuf) -> Result<Hilo, ErrorHilos> {
+    taller.hilos.de_copia(proyecto, &copia)
+}
+
+#[tauri::command(async)]
 pub fn historia(
     taller: State<'_, Taller>,
     hilo: i64,
@@ -118,6 +138,26 @@ pub fn detener(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
 #[tauri::command(async)]
 pub fn continuar(taller: State<'_, Taller>, hilo: i64, ia: Option<Ia>) -> Result<(), ErrorHilos> {
     taller.hilos.continuar(hilo, ia)
+}
+
+#[tauri::command(async)]
+pub fn entorno(taller: State<'_, Taller>, hilo: i64) -> Result<Entorno, ErrorHilos> {
+    taller.hilos.entorno(hilo)
+}
+
+#[tauri::command(async)]
+pub fn resultados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+    taller.hilos.resultados(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn desglose(taller: State<'_, Taller>, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {
+    taller.hilos.desglose(hilo, ia)
+}
+
+#[tauri::command(async)]
+pub fn liberar(taller: State<'_, Taller>, hilo: i64, ia: Ia) -> Result<(), ErrorHilos> {
+    taller.hilos.liberar(hilo, ia)
 }
 
 #[tauri::command(async)]
@@ -171,4 +211,101 @@ pub fn cambiar_decision(taller: State<'_, Taller>, id: i64, texto: String) -> Re
 #[tauri::command(async)]
 pub fn quitar_decision(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorContexto> {
     taller.contexto.quitar_decision(id)
+}
+
+#[tauri::command(async)]
+pub fn adjuntos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
+    taller.contexto.adjuntos(proyecto)
+}
+
+/// Lo elegido en el diálogo del sistema, ya revisado. Vacío: la persona lo cerró.
+#[tauri::command(async)]
+pub fn elegir_para_adjuntar(app: AppHandle, taller: State<'_, Taller>, carpeta: bool) -> Vec<Candidato> {
+    let dialogo = app.dialog().file();
+    let elegidos =
+        if carpeta { dialogo.blocking_pick_folder().map(|c| vec![c]) } else { dialogo.blocking_pick_files() };
+    let rutas: Vec<PathBuf> = elegidos.into_iter().flatten().filter_map(|r| r.into_path().ok()).collect();
+    let candidatos = rutas.iter().map(|r| taller.contexto.revisar(r)).collect();
+    *taller.por_adjuntar.lock().unwrap_or_else(PoisonError::into_inner) = rutas;
+    candidatos
+}
+
+/// `cual` es el lugar que ocupa en lo último que se eligió: la ruta no viene de la pantalla.
+#[tauri::command(async)]
+pub fn adjuntar(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cual: usize,
+    tapar: bool,
+    apagadas: Vec<Ia>,
+) -> Result<Adjunto, ErrorContexto> {
+    let ruta = taller.por_adjuntar.lock().unwrap_or_else(PoisonError::into_inner).get(cual).cloned();
+    let ruta = ruta.ok_or_else(|| ErrorContexto::NoSePuede("Elígelo otra vez.".into()))?;
+    taller.contexto.adjuntar(proyecto, &ruta, tapar, &apagadas)
+}
+
+#[tauri::command(async)]
+pub fn adjuntar_enlace(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    url: String,
+    apagadas: Vec<Ia>,
+) -> Result<Adjunto, ErrorContexto> {
+    taller.contexto.adjuntar_enlace(proyecto, &url, &apagadas)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_adjunto(
+    taller: State<'_, Taller>,
+    id: i64,
+    fijado: bool,
+    apagadas: Vec<Ia>,
+) -> Result<Adjunto, ErrorContexto> {
+    taller.contexto.cambiar_adjunto(id, fijado, &apagadas)
+}
+
+#[tauri::command(async)]
+pub fn quitar_adjunto(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorContexto> {
+    taller.contexto.quitar_adjunto(id)
+}
+
+#[tauri::command(async)]
+pub fn permitir_siempre(taller: State<'_, Taller>, id: i64) -> Result<Regla, ErrorPermisos> {
+    taller.permisos.permitir_siempre(id)
+}
+
+#[tauri::command(async)]
+pub fn reglas_de_permiso(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos> {
+    taller.permisos.reglas(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn agregar_freno(taller: State<'_, Taller>, proyecto: i64, texto: String) -> Result<Regla, ErrorPermisos> {
+    taller.permisos.agregar_freno(proyecto, &texto)
+}
+
+#[tauri::command(async)]
+pub fn quitar_regla(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermisos> {
+    taller.permisos.quitar_regla(id)
+}
+
+#[tauri::command(async)]
+pub fn ajustes(taller: State<'_, Taller>) -> Result<Ajustes, String> {
+    nucleo::leer_ajustes(&taller.base).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajustes) -> Result<(), String> {
+    nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
+    app.set_theme(tema(&ajustes));
+    Ok(())
+}
+
+/// La ventana entera cambia de tema, y con ella los colores de la pantalla. `None`: el del equipo.
+pub fn tema(ajustes: &Ajustes) -> Option<Theme> {
+    match ajustes.apariencia {
+        Apariencia::Sistema => None,
+        Apariencia::Clara => Some(Theme::Light),
+        Apariencia::Oscura => Some(Theme::Dark),
+    }
 }

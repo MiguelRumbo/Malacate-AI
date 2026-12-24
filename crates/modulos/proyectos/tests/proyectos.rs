@@ -180,7 +180,7 @@ fn cambiar_reglas_guarda_y_avisa() {
 }
 
 #[test]
-fn cambiar_reglas_rechaza_vacia_repetida_y_sin_freno() {
+fn cambiar_reglas_rechaza_vacia_y_repetida() {
     let mesa = Mesa::nueva();
     let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
     let antes = mesa.modulo.obtener(id).unwrap();
@@ -189,13 +189,22 @@ fn cambiar_reglas_rechaza_vacia_repetida_y_sin_freno() {
     for reglas in [
         Reglas { ias: vec![], modo: Modo::Auto, relevo: Relevo::default() },
         Reglas { ias: vec![Ia::Claude, Ia::Codex, Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
-        Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno, relevo: Relevo::default() },
     ] {
         let resultado = mesa.modulo.cambiar_reglas(id, reglas);
         assert!(matches!(resultado, Err(ErrorProyectos::ReglaInvalida(_))), "{resultado:?}");
     }
     assert_eq!(mesa.modulo.obtener(id), Ok(antes));
     assert!(avisos.try_recv().is_err());
+}
+
+#[test]
+fn rf_29_sin_freno_se_guarda_por_proyecto() {
+    let mesa = Mesa::nueva();
+    let [uno, otro] = ["casa/web", "casa/api"].map(|c| mesa.registrar(&mesa.carpeta(c)).unwrap());
+    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno, relevo: Relevo::default() };
+    mesa.modulo.cambiar_reglas(uno, reglas).unwrap();
+    assert_eq!(mesa.modulo.obtener(uno).unwrap().reglas.modo, Modo::SinFreno);
+    assert_eq!(mesa.modulo.obtener(otro).unwrap().reglas.modo, Modo::Auto);
 }
 
 #[test]

@@ -17,6 +17,8 @@ const CON_COMODIN: [&str; 17] = [
     "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "diff", "echo", "find", "touch", "mkdir", "cp",
     "mv", "git",
 ];
+/// Los que solo leen y muestran: pueden abrir lo adjunto.
+const LECTORES: [&str; 12] = ["ls", "cat", "head", "tail", "wc", "sort", "uniq", "diff", "sed", "grep", "rg", "find"];
 const TAREAS: [&str; 4] = ["test", "build", "lint", "typecheck"];
 
 pub struct Revision<'a> {
@@ -33,6 +35,8 @@ pub struct Revision<'a> {
     pub cambia: bool,
     /// Ya corrió código del proyecto, que pudo crear enlaces.
     ejecuto: bool,
+    /// El programa en curso es uno de `LECTORES`.
+    lector: bool,
     /// Un comodín del tubo en curso podría volverse opción.
     comodin_en_tubo: bool,
 }
@@ -162,6 +166,7 @@ impl<'a> Revision<'a> {
             motivos: vec![],
             cambia: false,
             ejecuto: false,
+            lector: false,
             comodin_en_tubo: false,
         }
     }
@@ -237,7 +242,10 @@ impl<'a> Revision<'a> {
             exige(!en_tubo && !externo)?;
             return self.cd(&args);
         }
-        self.programa(programa, &args, nivel)
+        self.lector = LECTORES.contains(&programa);
+        let r = self.programa(programa, &args, nivel);
+        self.lector = false;
+        r
     }
 
     fn expandir(&mut self, programa: &str, palabras: &[Palabra], cambiaba: bool) -> R<Vec<String>> {
@@ -303,7 +311,11 @@ impl<'a> Revision<'a> {
 
     fn resolver(&self, base: &Path, ruta: &str, escribe: bool) -> R<Ruta> {
         let ruta = Path::new(ruta);
-        let r = if escribe { self.carpeta.escribir(base, ruta) } else { self.carpeta.leer(base, ruta) }?;
+        let r = match (escribe, self.lector) {
+            (true, _) => self.carpeta.escribir(base, ruta),
+            (false, true) => self.carpeta.leer_adjunto(base, ruta),
+            (false, false) => self.carpeta.leer(base, ruta),
+        }?;
         // Una instalación puede dejar ahí un enlace hacia afuera.
         if self.ejecuto && !r.real.exists() {
             return Err(RUTA_DUDOSA);

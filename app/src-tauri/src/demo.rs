@@ -44,6 +44,10 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
             texto("Los cambios están listos. Falta publicarlos.\n\n"),
             EventoMotor::Permiso(SolicitudPermiso { id: "p1".into(), accion }),
         ]
+    } else if mensaje.contains("comando") {
+        // Uno que el freno no conoce: se puede permitir siempre.
+        let accion = Accion::Ejecutar { comando: "python3 precios.py".into(), carpeta: None };
+        vec![texto("Reviso los precios.\n\n"), EventoMotor::Permiso(SolicitudPermiso { id: "p1".into(), accion })]
     } else if mensaje.contains("largo") {
         (1..=40)
             .map(|n| texto(&format!("{n}. Una línea más de una respuesta larga, para probar **Detener**.\n")))
@@ -81,7 +85,7 @@ impl Motor for Simulada {
         if self.0 == Ia::Antigravity {
             vec![Modo::Plan, Modo::Auto]
         } else {
-            vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+            vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
         }
     }
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -138,9 +142,9 @@ impl Sesion for Turno {
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
         self.espera.take_if(|e| e == permiso).ok_or(ErrorMotor::PermisoVencido)?;
         self.pasos.push_back(texto(if decision == Decision::Permitir {
-            "Listo, quedó publicado (de mentira).\n"
+            "Listo, quedó hecho (de mentira).\n"
         } else {
-            "De acuerdo, no publiqué nada.\n"
+            "De acuerdo, no hice nada.\n"
         }));
         Ok(())
     }

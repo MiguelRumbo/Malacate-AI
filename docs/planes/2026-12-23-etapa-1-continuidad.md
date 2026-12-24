@@ -322,6 +322,23 @@ Decisiones en el [ADR 0013](../adr/0013-relevo-entre-ias.md). Rama `feat/etapa-1
 | C7 | Conversación de 10,000 eventos | app, hilos | RNF-09: se mide y se fija el umbral |
 | C8 | Windows 11 | todos | RNF-08: compilar y probar; Antigravity apagado |
 
+## Cómo se construye
+
+Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa-1c-contexto-y-rescate`. Rigen las reglas del 1A. Se construye desde la nube, sin las CLIs ni cuentas reales: cada pieza se sube completa, con sus pruebas, para poder retomarla en cualquier momento.
+
+- [x] C1. Copias a medias: lista, estado, hilo propio y pantalla «Trabajo»
+- [x] C2. Archivos, carpetas y enlaces: fijar, elegir qué IA recibe cada uno, contraseñas tapadas y pantalla «Contexto»
+- [x] C3. Desglose del anillo, partes marcadas como estimadas y «Liberar espacio»
+- [x] C4. Frenos propios y «Permitir siempre este comando», con su pantalla en Ajustes
+- [x] C5. Ajustes: colores de la app, modo inicial por proyecto y Sin freno con confirmación. Falta probar Sin freno con las CLIs reales
+- [x] C6. Panel «Entorno» y archivos creados con la IA que los hizo
+- [x] C7. Medida con 10,024 eventos en la ventana; umbral en RNF-09 y dos pruebas
+- [ ] C8. Hecho desde Linux: todo el código y las pruebas pasan la revisión de tipos para Windows (`cargo check --target x86_64-pc-windows-gnu`), y se agregó el icono `.ico` que faltaba para compilar. Falta, en un Windows 11 de verdad:
+  - compilar y correr las pruebas; varias crean enlaces, que ahí piden el modo de desarrollador;
+  - revisar el freno con PowerShell y `cmd`: hoy solo conoce los comandos de Linux y macOS;
+  - abrir la ventana, y confirmar que Antigravity sale apagada
+- [x] C9. Anotar los archivos creados aunque la app muera a mitad del turno (RF-64). Salió de la prueba real del 2026-12-24
+
 ## Lo que hace falta de MiguelRumbo
 
 1. Aprobar este plan y los ADR [0011](../adr/0011-dependencias-de-la-ventana.md) y [0012](../adr/0012-encierro-de-antigravity.md).

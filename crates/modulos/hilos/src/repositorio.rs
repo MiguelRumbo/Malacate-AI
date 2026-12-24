@@ -1,6 +1,7 @@
 //! Todo el SQL del módulo.
 
 use crate::turno::Salida;
+use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::Ia;
 use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
@@ -42,6 +43,27 @@ CREATE INDEX eventos_de_un_turno ON eventos (turno, numero);
 CREATE INDEX turnos_de_un_hilo ON turnos (hilo, id);
 ";
 
+/// Un proyecto pasa a tener varios hilos: SQLite no quita un UNIQUE sin rehacer la tabla. Al volver a entrar las mismas
+/// filas, las que las nombran quedan como estaban.
+const COPIAS: &str = "
+CREATE TABLE hilos_antes AS SELECT * FROM hilos;
+PRAGMA defer_foreign_keys = ON;
+DROP TABLE hilos;
+CREATE TABLE hilos (
+    id INTEGER PRIMARY KEY,
+    proyecto INTEGER NOT NULL,
+    copia TEXT NOT NULL DEFAULT '',
+    estado TEXT NOT NULL,
+    espera TEXT,
+    UNIQUE (proyecto, copia)
+);
+INSERT INTO hilos (id, proyecto, estado, espera) SELECT id, proyecto, estado, espera FROM hilos_antes;
+DROP TABLE hilos_antes;
+";
+
+/// Los archivos que había al empezar el turno, mientras no se cierre: si la app muere, dicen cuáles aparecieron.
+const INVENTARIO: &str = "ALTER TABLE turnos ADD COLUMN antes TEXT;";
+
 pub(crate) fn en_marcha(estado: &Estado) -> bool {
     matches!(estado, Estado::Trabajando | Estado::EsperaPermiso | Estado::EsperaCuota { .. })
 }
@@ -55,7 +77,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO]).map_err(|e| ErrorHilos::Base(e.to_string()))?;
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO]).map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
 
@@ -70,24 +92,33 @@ impl Repositorio {
             .map_err(|e| ErrorHilos::Base(e.to_string()))
     }
 
-    pub fn principal(&self, proyecto: i64) -> Result<Hilo, ErrorHilos> {
+    /// El hilo de esa copia, o el principal con `""`. Lo crea si falta.
+    pub fn abrir_hilo(&self, proyecto: i64, copia: &str) -> Result<Hilo, ErrorHilos> {
         self.con(|c| {
             let listo = json(serde_json::to_string(&Estado::Listo))?;
-            c.execute("INSERT OR IGNORE INTO hilos (proyecto, estado) VALUES (?1, ?2)", params![proyecto, listo])?;
-            c.query_row("SELECT id, estado FROM hilos WHERE proyecto = ?1", [proyecto], |f| {
-                Ok(Hilo { id: f.get(0)?, proyecto, estado: json(serde_json::from_str(&f.get::<_, String>(1)?))? })
-            })
+            c.execute(
+                "INSERT OR IGNORE INTO hilos (proyecto, copia, estado) VALUES (?1, ?2, ?3)",
+                params![proyecto, copia, listo],
+            )?;
+            c.query_row(
+                &format!("SELECT {HILO} FROM hilos WHERE proyecto = ?1 AND copia = ?2"),
+                params![proyecto, copia],
+                leer_hilo,
+            )
+        })
+    }
+
+    pub fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(&format!("SELECT {HILO} FROM hilos WHERE proyecto = ?1 ORDER BY id"))?
+                .query_map([proyecto], leer_hilo)?
+                .collect()
         })
     }
 
     pub fn hilo(&self, id: i64) -> Result<Hilo, ErrorHilos> {
-        self.con(|c| {
-            c.query_row("SELECT proyecto, estado FROM hilos WHERE id = ?1", [id], |f| {
-                Ok(Hilo { id, proyecto: f.get(0)?, estado: json(serde_json::from_str(&f.get::<_, String>(1)?))? })
-            })
-            .optional()
-        })?
-        .ok_or(ErrorHilos::NoExiste)
+        self.con(|c| c.query_row(&format!("SELECT {HILO} FROM hilos WHERE id = ?1"), [id], leer_hilo).optional())?
+            .ok_or(ErrorHilos::NoExiste)
     }
 
     /// Los que tenían un turno en marcha o un mensaje que no alcanzó a salir.
@@ -195,6 +226,22 @@ impl Repositorio {
             })
             .optional()
         })
+    }
+
+    pub fn guardar_antes(&self, turno: i64, antes: &Inventario) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let antes = json(serde_json::to_string(&(&antes.rama, &antes.archivos)))?;
+            c.execute("UPDATE turnos SET antes = ?2 WHERE id = ?1", params![turno, antes]).map(drop)
+        })
+    }
+
+    /// `None`: el turno se cerró, o no se pudo saber qué había.
+    pub fn antes(&self, turno: i64) -> Result<Option<Inventario>, ErrorHilos> {
+        self.con(|c| {
+            let antes: Option<String> = c.query_row("SELECT antes FROM turnos WHERE id = ?1", [turno], |f| f.get(0))?;
+            antes.map(|a| json(serde_json::from_str(&a))).transpose()
+        })
+        .map(|antes| antes.map(|(rama, archivos)| Inventario { rama, archivos }))
     }
 
     pub fn eventos_de(&self, turno: i64) -> Result<Vec<Evento>, ErrorHilos> {
@@ -347,6 +394,52 @@ impl Repositorio {
         })
     }
 
+    /// Olvida la sesión y lo deja escrito. `None`: no había.
+    pub fn soltar_sesion(&self, hilo: i64, ia: Ia) -> Result<Option<Evento>, ErrorHilos> {
+        self.con(|c| {
+            let texto = json(serde_json::to_string(&ia))?;
+            if c.execute("DELETE FROM sesiones WHERE hilo = ?1 AND ia = ?2", params![hilo, texto])? == 0 {
+                return Ok(None);
+            }
+            let turno = c.query_row(
+                "SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido",
+                params![hilo, texto],
+                |f| f.get(0),
+            )?;
+            Ok(agregar(c, hilo, turno, &[Contenido::EspacioLiberado { ia }], None)?.pop())
+        })
+    }
+
+    /// Los archivos que aparecieron en los turnos del proyecto, del más nuevo al más viejo.
+    pub fn creados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+        self.con(|c| {
+            let mut consulta = c.prepare(
+                "SELECT e.hilo, t.ia, e.cuando, e.contenido
+                 FROM eventos e JOIN turnos t ON t.id = e.turno JOIN hilos h ON h.id = e.hilo
+                 WHERE h.proyecto = ?1 AND e.contenido LIKE '{\"tipo\":\"Creados\"%' ORDER BY e.numero DESC",
+            )?;
+            let mut filas = consulta.query([proyecto])?;
+            let mut salida = Vec::new();
+            while let Some(f) = filas.next()? {
+                let ia: Ia = json(serde_json::from_str(&f.get::<_, String>(1)?))?;
+                let Contenido::Creados(rutas) = json(serde_json::from_str(&f.get::<_, String>(3)?))? else { continue };
+                let (hilo, cuando) = (f.get(0)?, f.get(2)?);
+                salida.extend(rutas.into_iter().map(|ruta| Resultado { hilo, ia, ruta, cuando }));
+            }
+            Ok(salida)
+        })
+    }
+
+    /// Los que esa IA recibió, del más viejo al más nuevo.
+    pub fn turnos_de(&self, hilo: i64, ia: Ia) -> Result<Vec<i64>, ErrorHilos> {
+        self.con(|c| {
+            let ia = json(serde_json::to_string(&ia))?;
+            c.prepare("SELECT id FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido ORDER BY id")?
+                .query_map(params![hilo, ia], |f| f.get(0))?
+                .collect()
+        })
+    }
+
     /// Crea el turno con sus primeros eventos. `None`: el mensaje ya no estaba en la cola.
     pub fn abrir_turno(
         &self,
@@ -399,6 +492,18 @@ impl Repositorio {
     }
 }
 
+const HILO: &str = "id, proyecto, copia, estado";
+
+fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
+    let copia: String = fila.get(2)?;
+    Ok(Hilo {
+        id: fila.get(0)?,
+        proyecto: fila.get(1)?,
+        copia: (!copia.is_empty()).then(|| copia.into()),
+        estado: json(serde_json::from_str(&fila.get::<_, String>(3)?))?,
+    })
+}
+
 fn evento(fila: &Row) -> rusqlite::Result<Evento> {
     Ok(Evento {
         numero: fila.get(0)?,
@@ -416,6 +521,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
         Contenido::AccionInicia { id, que } => Contenido::AccionInicia { id, que: tapar(&que) },
         Contenido::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida: tapar(&salida) },
         Contenido::Interrumpido(Motivo::Error(detalle)) => Contenido::Interrumpido(Motivo::Error(tapar(&detalle))),
+        Contenido::Creados(rutas) => Contenido::Creados(rutas.iter().map(|r| tapar(r)).collect()),
         otro => otro,
     }
 }
@@ -452,6 +558,9 @@ fn agregar(
             "INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (?1, ?2, ?3, ?4)",
             params![hilo, turno, cuando, json(serde_json::to_string(&contenido))?],
         )?;
+        if matches!(contenido, Contenido::Fin | Contenido::Interrumpido(_)) {
+            c.execute("UPDATE turnos SET antes = NULL WHERE id = ?1", [turno])?;
+        }
         eventos.push(Evento { numero: c.last_insert_rowid(), turno, cuando, contenido });
     }
     if let Some(estado) = estado {
@@ -461,4 +570,75 @@ fn agregar(
         )?;
     }
     Ok(eventos)
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rnf_09_diez_mil_eventos_se_leen_por_paginas() {
+        const TOTAL: i64 = 10_000;
+        let t = tempfile::tempdir().unwrap();
+        let base = Base::abrir(&t.path().join("a.db")).unwrap();
+        let repo = Repositorio::nuevo(base.clone()).unwrap();
+        // Dos hilos mezclados: leer uno no recorre el otro.
+        let (hilo, otro) = (repo.abrir_hilo(1, "").unwrap().id, repo.abrir_hilo(2, "").unwrap().id);
+        base.con(|c| {
+            c.execute(
+                "WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < ?3 * 2 - 1)
+                 INSERT INTO eventos (hilo, turno, cuando, contenido)
+                 SELECT iif(i % 2, ?1, ?2), i / 40, i, json_object('tipo', 'Texto', 'dato', hex(zeroblob(500))) FROM n",
+                params![hilo, otro, TOTAL],
+            )
+        })
+        .unwrap();
+
+        let (mut vistos, mut desde) = (0, None);
+        loop {
+            let empezo = std::time::Instant::now();
+            let pagina = repo.historia(hilo, desde, 200).unwrap();
+            // Tarda unos milisegundos; el margen es para una máquina ocupada.
+            assert!(empezo.elapsed().as_millis() < 250, "{:?}", empezo.elapsed());
+            assert!(pagina.is_sorted_by_key(|e| e.numero));
+            let Some(primero) = pagina.first() else { break };
+            assert!(desde.is_none_or(|d| pagina.last().unwrap().numero < d));
+            vistos += pagina.len() as i64;
+            desde = Some(primero.numero);
+        }
+        assert_eq!(vistos, TOTAL);
+    }
+
+    #[test]
+    fn rnf_12_abre_una_base_con_un_solo_hilo_por_proyecto() {
+        let t = tempfile::tempdir().unwrap();
+        let base = Base::abrir(&t.path().join("a.db")).unwrap();
+        base.migrar("hilos", &[TABLAS, RELEVO]).unwrap();
+        base.con(|c| {
+            c.execute_batch(
+                r#"INSERT INTO hilos (id, proyecto, estado, espera) VALUES (3, 1, '{"tipo":"Listo"}', NULL),
+                       (4, 2, '{"tipo":"Interrumpido","dato":{"tipo":"Detenido"}}', NULL);
+                   INSERT INTO mensajes (id, hilo, envio, situacion) VALUES
+                       (9, 3, '{"texto":"hola","ia":null,"modelo":null,"esfuerzo":null,"modo":"Auto"}', 'enviado');
+                   INSERT INTO turnos (id, hilo, mensaje, ia, recibido) VALUES (5, 3, 9, '"Claude"', 1);
+                   INSERT INTO sesiones (hilo, ia, sesion) VALUES (3, '"Claude"', 's1');
+                   INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (3, 5, 1, '{"tipo":"Mensaje","dato":"hola"}');"#,
+            )
+        })
+        .unwrap();
+
+        let repo = Repositorio::nuevo(base.clone()).unwrap();
+        assert_eq!(repo.abrir_hilo(1, "").unwrap().id, 3);
+        assert_eq!(repo.hilo(4).unwrap().estado, Estado::Interrumpido(Motivo::Detenido));
+        assert_eq!(repo.historia(3, None, 10).unwrap()[0].contenido, Contenido::Mensaje("hola".into()));
+        assert_eq!(repo.sesion(3, Ia::Claude).unwrap().unwrap().0, "s1");
+        let copia = repo.abrir_hilo(1, "/copia").unwrap();
+        assert_ne!(copia.id, 3);
+        assert_eq!(repo.todos(1).unwrap().len(), 2);
+        // Las filas siguen unidas a su hilo: nada quedó suelto y borrarlo sigue sin permitirse.
+        let sueltas: i64 =
+            base.con(|c| c.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |f| f.get(0))).unwrap();
+        assert_eq!(sueltas, 0);
+        assert!(base.con(|c| c.execute("DELETE FROM hilos WHERE id = 3", [])).is_err());
+    }
 }

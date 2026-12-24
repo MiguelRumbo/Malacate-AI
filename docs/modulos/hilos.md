@@ -1,13 +1,13 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1B, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.2.0
+- Estado: construido hasta el corte 1B; del 1C, los hilos de copias, el espacio de cada sesión, el entorno y los archivos creados, con pantalla
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.5.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
 
-Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Por ahora solo hay chat principal, uno por proyecto; los hilos paralelos y los **ayudantes** llegan después.
+Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Cada proyecto tiene su chat principal y un hilo por cada copia de trabajo que se retoma. Crear hilos nuevos y los **ayudantes** llegan después.
 
 ## Contrato
 
@@ -16,12 +16,18 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | Método | Qué hace | Errores propios |
 |---|---|---|
 | `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
+| `de_copia(proyecto, copia)` | El hilo que trabaja en esa copia del repositorio; lo crea si falta | `CopiaInvalida`, `NoExiste` |
+| `todos(proyecto)` | El principal, si ya existe, y los de copias | |
 | `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible` |
 | `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
 | `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
 | `continuar(hilo, ia)` | Retoma un hilo interrumpido, con la IA indicada o la que toque | `NadaQueContinuar`, `IaNoPermitida`, `ModoNoDisponible` |
 | `historia(hilo, antes_de, cuantos)` | Los últimos eventos (tope 500), del más viejo al más nuevo | `NoExiste` |
+| `entorno(hilo)` | Su carpeta, la rama y cuántos archivos faltan de guardar en Git | `NoExiste` |
+| `resultados(proyecto)` | Los archivos que aparecieron en los turnos y siguen ahí, con su IA; hasta 200 | `NoExiste` |
+| `desglose(hilo, ia)` | Qué ocupa la sesión de esa IA; `None` si no lo ha informado | `NoExiste` |
+| `liberar(hilo, ia)` | Olvida la sesión de esa IA; la conversación no se borra | `Ocupado`, `NadaQueLiberar`, `NoExiste` |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
 Todos pueden dar `Base`.
@@ -69,11 +75,30 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 6. Lo que sigue solo, y la cola que sale después de una espera, usan el modo con menos libertad entre el que se pidió y el que tiene hoy el proyecto.
 7. Justo antes de abrir la IA se leen otra vez las reglas: si ya no está en la lista o cambió el modo, el hilo se detiene y lo dice. Quitarla no detiene un turno que ya está en marcha.
 
+**Qué ocupa una sesión** (`espacio.rs`): el total es lo último que informó la IA en `Contexto`. Las partes se estiman con lo guardado desde que empezó la sesión, a 4 bytes por token: mensajes, acciones y paquetes. Lo que falta para el total es lo que la IA carga por su cuenta. Siempre suman el total; si la estimación se pasa, se encoge en proporción. Sin un paquete guardado no hay partes, solo total.
+
+**Liberar espacio** borra la sesión de esa IA y anota `EspacioLiberado`. Su próximo mensaje abre otra con un paquete, igual que en un relevo. No le pide a la IA un resumen: eso gastaría cuota.
+
+**Dónde trabaja:** el chat principal, en la carpeta del proyecto; los demás, en su copia. Antes de cada turno se comprueba que esa carpeta siga siendo la misma y, si es una copia, que `git` la reconozca y no esté dentro de otro proyecto. Si no, el turno no empieza y el mensaje queda en cola. La primera IA de una copia recibe el paquete con el estado de Git, aunque nadie haya hablado antes.
+
 **La espera** está en disco (`hilos.espera`): qué mensaje es, si seguía en la cola y qué se intentó ya. Cada segundo vuelve a preguntar a `reparto`, porque la cuota o las reglas pueden cambiar, y sigue 5 segundos después de la hora anunciada. Al cerrar la app se queda como está y al abrirla continúa. `detener` la cancela. Lo que se escriba mientras tanto espera en la cola.
 
 **El paquete** se arma en `paquete.rs` solo si hace falta: la IA no vio turnos que otra recibió, no tiene sesión o cambiaron las decisiones del proyecto. Va antes del mensaje, separado por «Mensaje actual:». Lleva lo que esa IA no vio y se guarda antes de enviarse. Si Git no contesta, viaja sin su estado.
 
 **La IA elegida a mano** se intenta aunque parezca agotada, si ya lo parecía cuando la persona la eligió (`mensajes.insiste`). Si se agotó mientras el mensaje esperaba en la cola, decide el relevo. El modelo y el esfuerzo solo valen para la IA con la que se eligieron.
+
+## Conversaciones largas
+
+RNF-09, medido el 2026-12-24 en la ventana de Linux, compilada para desarrollo, con motores simulados y sin tarjeta gráfica. 10,024 eventos en 500 turnos, todos cargados:
+
+| Qué | 10,024 eventos | 204 eventos |
+|---|---|---|
+| Traer 200 eventos anteriores | 95 a 212 ms | 64 ms |
+| Escribir en la caja, por cuadro (95 %) | 24 ms | 20 ms |
+| Un turno nuevo, el cuadro más lento | 148 ms | 118 ms |
+| Desplazarse, por cuadro (95 %) | 57 ms | 24 ms |
+
+Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelven a dibujar, y una respuesta solo se vuelve a leer como Markdown si cambió su texto. `content-visibility` no mejoró nada en WebKitGTK, así que no se usa.
 
 ## Decisiones de diseño
 
@@ -100,6 +125,9 @@ Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `pa
 ## Pendientes y riesgos
 
 - La IA que entra puede repetir una acción que la anterior dejó a medias. El mensaje le pide revisar primero.
+- Si dos hilos trabajan a la vez en la misma carpeta, o la persona crea un archivo durante un turno, se le anota a la IA de ese turno.
+- Si la app muere a mitad de un turno, lo creado se anota al abrirla, comparando con la lista de archivos que se guardó al empezar (`turnos.antes`, que se borra al cerrar el turno). Lo que la persona cree en ese rato también se le anota a esa IA.
+- Un archivo que la IA renombra aparece como nuevo. Un turno anota hasta 100.
 - Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
 - Detener puede tardar unos 13 segundos si la IA no responde; la pantalla no lo explica.
 - Definir cómo propone hilos el chat principal con cada IA.

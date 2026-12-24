@@ -3,38 +3,39 @@
 use crate::Interno;
 use crate::turno::fallo;
 use contratos::contexto::{Intervencion, Material, Paquete};
-use contratos::hilos::{Contenido, Evento, Motivo};
+use contratos::hilos::{Contenido, Evento, Hilo, Motivo};
 use contratos::motores::Ia;
-use contratos::proyectos::Proyecto;
 use std::collections::HashMap;
+use std::path::Path;
 
 /// Con esto ya se llena cualquier paquete: lo más viejo solo se cuenta.
 const SUFICIENTE: usize = 256 * 1024;
 
 impl Interno {
-    /// El paquete, si hace falta, y las decisiones que la IA conocerá al recibirlo.
+    /// El paquete, si hace falta, y lo que la IA sabrá del proyecto al recibirlo.
     pub(crate) fn paquete(
         &self,
-        hilo: i64,
-        proyecto: &Proyecto,
+        hilo: &Hilo,
+        carpeta: &Path,
         ia: Ia,
         sesion: Option<&(String, String)>,
     ) -> Result<(Option<Paquete>, String), Motivo> {
         let no_se_pudo = |e| Motivo::Error(format!("No pude preparar lo que recibe la IA: {e:?}"));
-        let decisiones = self.servicios.contexto.decisiones(proyecto.id).map_err(no_se_pudo)?;
-        let decisiones: Vec<String> = decisiones.into_iter().map(|d| d.texto).collect();
-        let decisiones = serde_json::to_string(&decisiones).map_err(|e| Motivo::Error(e.to_string()))?;
-        let no_vistos = self.repo.no_vistos(hilo, ia, sesion.is_some()).map_err(fallo)?;
+        let conocera = self.servicios.contexto.conoce(hilo.proyecto, ia).map_err(no_se_pudo)?;
+        let no_vistos = self.repo.no_vistos(hilo.id, ia, sesion.is_some()).map_err(fallo)?;
         let conoce = sesion.map_or("[]", |(_, conoce)| conoce);
-        if no_vistos.is_empty() && conoce == decisiones {
-            return Ok((None, decisiones));
+        // En una copia a medias, hasta la primera IA necesita saber cómo quedó.
+        let rescata = hilo.copia.is_some() && sesion.is_none();
+        if no_vistos.is_empty() && !rescata && conoce == conocera {
+            return Ok((None, conocera));
         }
 
-        let mut material = Material { proyecto: proyecto.id, ..Material::default() };
-        if !no_vistos.is_empty() {
-            material.objetivo = self.repo.objetivo(hilo).map_err(fallo)?;
+        let mut material =
+            Material { proyecto: hilo.proyecto, ia: Some(ia), sabia: Some(conoce.into()), ..Material::default() };
+        if !no_vistos.is_empty() || rescata {
+            material.objetivo = self.repo.objetivo(hilo.id).map_err(fallo)?;
             // Sin el estado de Git se puede seguir: la IA lo consulta por su cuenta.
-            material.git = self.servicios.git.estado(&proyecto.carpeta).unwrap_or_default();
+            material.git = self.servicios.git.estado(carpeta).unwrap_or_default();
             let mut reunido = 0;
             for turno in no_vistos {
                 let turno = if reunido < SUFICIENTE {
@@ -47,7 +48,7 @@ impl Interno {
             }
             material.historia.reverse();
         }
-        self.servicios.contexto.armar(&material).map_err(no_se_pudo).map(|paquete| (Some(paquete), decisiones))
+        self.servicios.contexto.armar(&material).map_err(no_se_pudo).map(|paquete| (Some(paquete), conocera))
     }
 }
 

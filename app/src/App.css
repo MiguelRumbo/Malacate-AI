@@ -38,6 +38,26 @@
   margin-top: auto;
 }
 
+.app-ajustes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta2);
+  cursor: pointer;
+}
+
+.app-ajustes:hover,
+.app-ajustes[aria-current="page"] {
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
 .app-hoja {
   display: flex;
   flex-direction: column;
@@ -51,9 +71,9 @@
 
 .app-cabecera {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 16px 24px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 24px;
   border-bottom: 1px solid var(--linea-suave);
 }
 
@@ -65,20 +85,39 @@
   white-space: nowrap;
 }
 
-.app-cabecera code {
-  overflow: hidden;
-  min-width: 0;
-  color: var(--tinta3);
-  font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.app-cabecera .app-entorno {
+  margin-left: auto;
 }
 
-.app-memoria {
-  flex: none;
-  align-self: center;
-  min-height: var(--alto-boton-cabecera);
-  margin-left: auto;
+.app-hilo {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.app-hilo > .hilo {
+  min-width: 0;
+}
+
+.app-copia {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.app-copia > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-copia small {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .app-cargando {

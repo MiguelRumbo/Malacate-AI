@@ -36,6 +36,7 @@ impl Opciones {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+            lecturas: Vec::new(),
         }
     }
 }

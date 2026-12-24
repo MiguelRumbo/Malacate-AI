@@ -4,6 +4,7 @@ import type { Ia, Proyecto, Reglas } from "../../contratos";
 import type { Motor, Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
+import { Interruptor } from "../../ui/Interruptor";
 import { usable } from "./motores";
 import "./motores.css";
 
@@ -73,14 +74,11 @@ export function Relevo({ puente, proyecto, motores, alGuardado }: Props) {
                   </Boton>
                 </>
               )}
-              <button
-                type="button"
-                role="switch"
-                className="interruptor"
-                aria-label={nombre}
-                aria-checked={encendida}
+              <Interruptor
+                etiqueta={nombre}
+                encendido={encendida}
                 disabled={ultima || (!encendida && !sirve)}
-                onClick={() =>
+                alCambiar={() =>
                   void guardar(
                     { ias: encendida ? reglas.ias.filter((x) => x !== ia) : [...reglas.ias, ia] },
                     encendida ? null : t.encendida(nombre),
@@ -101,13 +99,10 @@ export function Relevo({ puente, proyecto, motores, alGuardado }: Props) {
             {t.opciones[clave].nombre}
             <small>{t.opciones[clave].detalle}</small>
           </div>
-          <button
-            type="button"
-            role="switch"
-            className="interruptor"
-            aria-label={t.opciones[clave].nombre}
-            aria-checked={reglas.relevo[clave]}
-            onClick={() => void guardar({ relevo: { ...reglas.relevo, [clave]: !reglas.relevo[clave] } })}
+          <Interruptor
+            etiqueta={t.opciones[clave].nombre}
+            encendido={reglas.relevo[clave]}
+            alCambiar={() => void guardar({ relevo: { ...reglas.relevo, [clave]: !reglas.relevo[clave] } })}
           />
         </div>
       ))}

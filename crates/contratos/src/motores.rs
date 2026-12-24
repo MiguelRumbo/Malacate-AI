@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.3.0.
+//! Contrato de `motores`, versión 0.4.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -59,6 +59,8 @@ pub struct Pedido {
     /// Id que entregó antes `EventoMotor::Sesion` de la misma IA.
     pub sesion_previa: Option<String>,
     pub ayudantes: Option<ServidorAyudantes>,
+    /// Carpetas de fuera que puede leer, nunca cambiar.
+    pub lecturas: Vec<PathBuf>,
 }
 
 /// Tokens de un turno. Las partes no se repiten entre sí. `None` es «no informado».

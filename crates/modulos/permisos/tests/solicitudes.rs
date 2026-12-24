@@ -1,5 +1,5 @@
 use contratos::avisos::Aviso;
-use contratos::permisos::{Accion, ErrorPermisos, Modo, Permisos, Respuesta, Veredicto};
+use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Respuesta, Veredicto};
 use nucleo::{Avisos, Base};
 use permisos::ModuloPermisos;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ impl Mesa {
     }
 
     fn pedir(&self, hilo: i64) -> i64 {
-        self.permisos.pedir(hilo, &publicar(), "Publica cambios fuera de tu equipo").unwrap().id
+        self.permisos.pedir(hilo, 1, &publicar(), "Publica cambios fuera de tu equipo", false).unwrap().id
     }
 
     fn sql(&self, orden: &str) {
@@ -50,7 +50,7 @@ fn rf_20_guarda_completo_lo_que_la_persona_va_a_aprobar() {
         carpeta: Some(PathBuf::from("sub carpeta")),
     };
     let motivo = "Publica \u{202e}cambios'; DROP TABLE solicitudes;--";
-    let pedida = mesa.permisos.pedir(7, &accion, motivo).unwrap();
+    let pedida = mesa.permisos.pedir(7, 1, &accion, motivo, false).unwrap();
 
     assert_eq!((pedida.hilo, &pedida.accion, pedida.motivo.as_str()), (7, &accion, motivo));
     assert!(pedida.creada > 0);
@@ -161,7 +161,7 @@ fn rnf_03_un_error_de_la_base_no_es_un_si() {
     assert!(mesa.permisos.resolver(id, true).is_err_and(base));
     assert!(mesa.permisos.pendientes().is_err_and(base));
     assert!(mesa.permisos.vencer(None).is_err_and(base));
-    assert!(mesa.permisos.pedir(1, &publicar(), "x").is_err_and(base));
+    assert!(mesa.permisos.pedir(1, 1, &publicar(), "x", false).is_err_and(base));
     assert_eq!(recibidos(&oyente), [], "no se avisa lo que no se guardó");
 }
 
@@ -226,9 +226,10 @@ fn el_aviso_llega_despues_de_guardarse() {
 fn evaluar_usa_el_mismo_freno() {
     let mesa = Mesa::nueva();
     let carpeta: &Path = mesa.carpeta.path();
+    let lugar = Lugar { carpeta: carpeta.into(), ..Lugar::default() };
     for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno] {
         let accion = publicar();
-        assert_eq!(mesa.permisos.evaluar(modo, &accion, carpeta), permisos::evaluar(modo, &accion, carpeta));
+        assert_eq!(mesa.permisos.evaluar(modo, &accion, &lugar), permisos::evaluar(modo, &accion, carpeta));
     }
-    assert!(matches!(mesa.permisos.evaluar(Modo::Auto, &publicar(), carpeta), Veredicto::Preguntar { .. }));
+    assert!(matches!(mesa.permisos.evaluar(Modo::Auto, &publicar(), &lugar), Veredicto::Preguntar { .. }));
 }

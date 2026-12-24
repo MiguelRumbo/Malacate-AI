@@ -247,3 +247,4 @@ stateDiagram-v2
 - [0011: dependencias de la primera ventana](adr/0011-dependencias-de-la-ventana.md)
 - [0012: encerrar a Antigravity en su copia](adr/0012-encierro-de-antigravity.md)
 - [0013: relevo entre IAs](adr/0013-relevo-entre-ias.md)
+- [0014: contexto, reglas y rescate de copias](adr/0014-contexto-y-rescate.md)

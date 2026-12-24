@@ -67,7 +67,7 @@
 
 ## Etapas 3 a 6: en grandes rasgos
 
-Se detallan antes de empezar cada etapa.
+El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-github.md), la [4](planes/2026-12-24-etapa-4-capacidades.md), la [5](planes/2026-12-24-etapa-5-pipelines.md) y la [6](planes/2026-12-24-etapa-6-alcance.md).
 
 | Código | Requisito | Módulo | Etapa |
 |---|---|---|---|
@@ -99,7 +99,7 @@ Se detallan antes de empezar cada etapa.
 | RNF-06 | **Módulos apagables:** los opcionales se apagan sin romper la app | La app arranca con cada uno apagado |
 | RNF-07 | **Pruebas sin gastar cuota:** todo se prueba con motores simulados | Las pruebas pasan sin CLIs instaladas |
 | RNF-08 | **Linux y Windows:** primero Ubuntu, después Windows 11 | Compilación y pruebas en ambos |
-| RNF-09 | **Conversación larga fluida:** 10,000 eventos sin trabarse | Prueba de rendimiento; el umbral se fija en la etapa 1 |
+| RNF-09 | **Conversación larga fluida:** 10,000 eventos sin trabarse | Con todo cargado: 200 eventos más o uno nuevo, menos de 250 ms; escribir y desplazarse, menos de 100 ms por cuadro en el 95 % ([medición](modulos/hilos.md#conversaciones-largas)) |
 | RNF-10 | **Accesible:** se usa con teclado, contraste AA y sin depender solo del color | Revisión de cada pantalla |
 | RNF-11 | **Español primero:** los textos quedan en un solo lugar para traducirlos | Sin textos sueltos en los componentes |
 | RNF-12 | **Datos que evolucionan:** cada cambio de base de datos lleva migración | Prueba que abre una base de la versión anterior |

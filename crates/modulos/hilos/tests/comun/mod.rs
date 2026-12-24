@@ -1,7 +1,7 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
 use contratos::consumo::*;
-use contratos::contexto::{self, Contexto, ErrorContexto, Material, Paquete};
+use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
 use contratos::git::*;
 use contratos::hilos::*;
@@ -85,7 +85,7 @@ impl Motor for MotorDoble {
         self.ia
     }
     fn modos(&self) -> Vec<Modo> {
-        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
     }
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("doble".into())
@@ -221,16 +221,22 @@ pub struct PermisosDoble {
 }
 
 impl Permisos for PermisosDoble {
-    fn evaluar(&self, _: Modo, _: &Accion, _: &Path) -> Veredicto {
+    fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         self.veredicto.lock().unwrap().clone()
     }
-    fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos> {
+    fn pedir(&self, hilo: i64, _: i64, accion: &Accion, motivo: &str, _: bool) -> Result<Solicitud, ErrorPermisos> {
         if self.falla_pedir.load(Ordering::SeqCst) {
             return Err(ErrorPermisos::Base("sin disco".into()));
         }
         let mut todas = self.solicitudes.lock().unwrap();
-        let solicitud =
-            Solicitud { id: todas.len() as i64 + 1, hilo, accion: accion.clone(), motivo: motivo.into(), creada: 0 };
+        let solicitud = Solicitud {
+            id: todas.len() as i64 + 1,
+            hilo,
+            accion: accion.clone(),
+            motivo: motivo.into(),
+            creada: 0,
+            recordable: false,
+        };
         todas.push((solicitud.clone(), None));
         Ok(solicitud)
     }
@@ -244,6 +250,18 @@ impl Permisos for PermisosDoble {
         let respuesta = if permitir { Respuesta::Permitida } else { Respuesta::Negada };
         self.solicitudes.lock().unwrap()[id as usize - 1].1 = Some(respuesta);
         Ok(())
+    }
+    fn permitir_siempre(&self, _: i64) -> Result<Regla, ErrorPermisos> {
+        Err(ErrorPermisos::NoRecordable)
+    }
+    fn reglas(&self, _: i64) -> Result<Vec<Regla>, ErrorPermisos> {
+        Ok(Vec::new())
+    }
+    fn agregar_freno(&self, _: i64, _: &str) -> Result<Regla, ErrorPermisos> {
+        Err(ErrorPermisos::TextoVacio)
+    }
+    fn quitar_regla(&self, _: i64) -> Result<(), ErrorPermisos> {
+        Err(ErrorPermisos::NoExiste)
     }
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos> {
         let todas = self.solicitudes.lock().unwrap();
@@ -325,6 +343,7 @@ impl Reparto for RepartoDoble {
 pub struct ContextoDoble {
     pub armados: Mutex<Vec<Material>>,
     pub decisiones: Mutex<Vec<String>>,
+    pub lecturas: Mutex<Vec<(Ia, PathBuf)>>,
 }
 
 impl Contexto for ContextoDoble {
@@ -334,7 +353,8 @@ impl Contexto for ContextoDoble {
         let id = armados.len() as i64;
         let objetivo = material.objetivo.clone();
         let turnos = material.historia.len() as u32;
-        Ok(Paquete { id, texto: format!("PAQUETE {id}"), objetivo, decisiones: 0, archivos: None, turnos, omitidos: 0 })
+        let texto = format!("PAQUETE {id}");
+        Ok(Paquete { id, texto, objetivo, decisiones: 0, adjuntos: 0, archivos: None, turnos, omitidos: 0 })
     }
     fn paquete(&self, _: i64) -> Result<Paquete, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
@@ -352,16 +372,57 @@ impl Contexto for ContextoDoble {
     fn quitar_decision(&self, _: i64) -> Result<(), ErrorContexto> {
         Err(ErrorContexto::NoExiste)
     }
+    fn adjuntos(&self, _: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
+        Ok(Vec::new())
+    }
+    fn revisar(&self, _: &Path) -> Candidato {
+        unimplemented!()
+    }
+    fn adjuntar(&self, _: i64, _: &Path, _: bool, _: &[Ia]) -> Result<Adjunto, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn adjuntar_enlace(&self, _: i64, _: &str, _: &[Ia]) -> Result<Adjunto, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn cambiar_adjunto(&self, _: i64, _: bool, _: &[Ia]) -> Result<Adjunto, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn quitar_adjunto(&self, _: i64) -> Result<(), ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn lecturas(&self, _: i64, ia: Ia) -> Result<Vec<PathBuf>, ErrorContexto> {
+        Ok(self.lecturas.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, r)| r.clone()).collect())
+    }
+    fn conoce(&self, _: i64, ia: Ia) -> Result<String, ErrorContexto> {
+        let (decisiones, lecturas) = (self.decisiones.lock().unwrap(), self.lecturas(0, ia)?);
+        Ok(if decisiones.is_empty() && lecturas.is_empty() {
+            "[]".into()
+        } else {
+            format!("{decisiones:?}{lecturas:?}")
+        })
+    }
 }
 
-/// Git no contesta. Mientras tanto puede pasar algo.
+/// Git no contesta. Mientras tanto puede pasar algo. Lo segundo son las copias que reconoce.
 #[derive(Default)]
-pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>);
+pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>, pub Mutex<Vec<PathBuf>>);
 
 impl Git for GitRoto {
     fn estado(&self, _: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
         self.0.lock().unwrap().take().into_iter().for_each(|pasa| pasa());
         Err(ErrorGit("no contesta".into()))
+    }
+    /// Lo que hay en la carpeta, sin bajar a otras.
+    fn inventario(&self, carpeta: &Path) -> Result<Option<Inventario>, ErrorGit> {
+        let entradas = std::fs::read_dir(carpeta).map_err(|e| ErrorGit(e.to_string()))?;
+        let archivos = entradas.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        Ok(Some(Inventario { rama: None, archivos }))
+    }
+    fn copias(&self, _: &Path) -> Result<Vec<Copia>, ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
+    fn reconoce(&self, _: &Path, copia: &Path) -> bool {
+        self.1.lock().unwrap().iter().any(|c| c == copia)
     }
 }
 
@@ -421,7 +482,7 @@ impl Mundo {
             reglas: Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
         })));
         let permisos = Arc::new(PermisosDoble {
-            veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into() }),
+            veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }),
             solicitudes: Mutex::default(),
             falla_pedir: AtomicBool::new(false),
             falla_respuesta: AtomicBool::new(false),

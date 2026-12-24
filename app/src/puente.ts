@@ -2,11 +2,17 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Adjunto,
+  Ajustes,
   Aviso,
+  Candidato,
   Contenido,
+  Copia,
   CuotaDeIa,
   Decision,
+  Desglose,
   EnCola,
+  Entorno,
   Envio,
   Estado,
   Evento,
@@ -16,7 +22,9 @@ import type {
   Modo,
   Paquete,
   Proyecto,
+  Regla,
   Reglas,
+  Resultado,
   Solicitud,
 } from "./contratos";
 import { textos } from "./textos/es";
@@ -30,6 +38,11 @@ export interface Puente {
   registrarProyecto(nombre: string, ia: Ia): Promise<Proyecto>;
   motores(): Promise<Motor[]>;
   hiloPrincipal(proyecto: number): Promise<Hilo>;
+  /** El principal y los de copias. */
+  hilos(proyecto: number): Promise<Hilo[]>;
+  copias(proyecto: number): Promise<Copia[]>;
+  /** El hilo de esa copia; lo crea si falta. */
+  retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
   /** Los últimos `cuantos` eventos anteriores a `antesDe`, del más viejo al más nuevo. */
   historia(hilo: number, antesDe: number | null, cuantos: number): Promise<Evento[]>;
   cola(hilo: number): Promise<EnCola[]>;
@@ -38,6 +51,12 @@ export interface Puente {
   detener(hilo: number): Promise<void>;
   /** Con `ia`, continúa esa; `null`, la que toque. */
   continuar(hilo: number, ia: Ia | null): Promise<void>;
+  entorno(hilo: number): Promise<Entorno>;
+  /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
+  resultados(proyecto: number): Promise<Resultado[]>;
+  /** `null`: la IA no ha informado cuánto ocupa. */
+  desglose(hilo: number, ia: Ia): Promise<Desglose | null>;
+  liberar(hilo: number, ia: Ia): Promise<void>;
   cuotas(): Promise<CuotaDeIa[]>;
   actualizarCuotas(): Promise<void>;
   cambiarReglas(proyecto: number, reglas: Reglas): Promise<Proyecto>;
@@ -46,8 +65,23 @@ export interface Puente {
   guardarDecision(proyecto: number, texto: string): Promise<Decision>;
   cambiarDecision(id: number, texto: string): Promise<Decision>;
   quitarDecision(id: number): Promise<void>;
+  adjuntos(proyecto: number): Promise<Adjunto[]>;
+  /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
+  elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
+  /** `cual` es el lugar en lo último que devolvió `elegirParaAdjuntar`. */
+  adjuntar(proyecto: number, cual: number, tapar: boolean, apagadas: Ia[]): Promise<Adjunto>;
+  adjuntarEnlace(proyecto: number, url: string, apagadas: Ia[]): Promise<Adjunto>;
+  cambiarAdjunto(id: number, fijado: boolean, apagadas: Ia[]): Promise<Adjunto>;
+  quitarAdjunto(id: number): Promise<void>;
   permisosPendientes(): Promise<Solicitud[]>;
   resolverPermiso(id: number, permitir: boolean): Promise<void>;
+  /** Lo permite y guarda la regla para el proyecto. */
+  permitirSiempre(id: number): Promise<Regla>;
+  reglasDePermiso(proyecto: number): Promise<Regla[]>;
+  agregarFreno(proyecto: number, texto: string): Promise<Regla>;
+  quitarRegla(id: number): Promise<void>;
+  ajustes(): Promise<Ajustes>;
+  cambiarAjustes(ajustes: Ajustes): Promise<void>;
   /** Devuelve la función que deja de escuchar. */
   escuchar(cb: (aviso: Aviso) => void): () => void;
 }
@@ -62,12 +96,19 @@ export const puenteTauri: Puente = {
   registrarProyecto: (nombre, ia) => pedir("registrar_proyecto", { nombre, ia }),
   motores: () => pedir("motores"),
   hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
+  hilos: (proyecto) => pedir("hilos", { proyecto }),
+  copias: (proyecto) => pedir("copias", { proyecto }),
+  retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   historia: (hilo, antesDe, cuantos) => pedir("historia", { hilo, antesDe, cuantos }),
   cola: (hilo) => pedir("cola", { hilo }),
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
+  entorno: (hilo) => pedir("entorno", { hilo }),
+  resultados: (proyecto) => pedir("resultados", { proyecto }),
+  desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
+  liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
   cuotas: () => pedir("cuotas"),
   actualizarCuotas: () => pedir("actualizar_cuotas"),
   cambiarReglas: (proyecto, reglas) => pedir("cambiar_reglas", { proyecto, reglas }),
@@ -76,8 +117,20 @@ export const puenteTauri: Puente = {
   guardarDecision: (proyecto, texto) => pedir("guardar_decision", { proyecto, texto }),
   cambiarDecision: (id, texto) => pedir("cambiar_decision", { id, texto }),
   quitarDecision: (id) => pedir("quitar_decision", { id }),
+  adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
+  elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
+  adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),
+  adjuntarEnlace: (proyecto, url, apagadas) => pedir("adjuntar_enlace", { proyecto, url, apagadas }),
+  cambiarAdjunto: (id, fijado, apagadas) => pedir("cambiar_adjunto", { id, fijado, apagadas }),
+  quitarAdjunto: (id) => pedir("quitar_adjunto", { id }),
   permisosPendientes: () => pedir("permisos_pendientes"),
   resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
+  permitirSiempre: (id) => pedir("permitir_siempre", { id }),
+  reglasDePermiso: (proyecto) => pedir("reglas_de_permiso", { proyecto }),
+  agregarFreno: (proyecto, texto) => pedir("agregar_freno", { proyecto, texto }),
+  quitarRegla: (id) => pedir("quitar_regla", { id }),
+  ajustes: () => pedir("ajustes"),
+  cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
   escuchar(cb) {
     const dejar = listen<Aviso>("aviso", (e) => cb(e.payload));
     escuchando = Promise.all([escuchando, dejar]);
@@ -122,6 +175,17 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { ia: "Codex", ventanas: [ventana(300, escena === "espera" ? 100 : 34, 9000), ventana(10080, 22, 4 * 86400)], leida: Date.now() - 60_000, limite: null, problema: null },
     { ia: "Antigravity", ventanas: [], leida: null, limite: null, problema: null },
   ];
+  const copia = (rama: string, dias: number, estado: Copia["estado"]): Copia => ({
+    carpeta: `${t.copias.base}/${rama.split("/")[1]}`,
+    rama,
+    estado,
+    movida: Date.now() - dias * 86_400_000,
+  });
+  const copias = [
+    copia(t.copias.limpia, 0.1, { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }),
+    copia(t.copias.aMedias, 4, { tipo: "Sana", dato: { cambios: 6, adelante: 2 } }),
+    copia(t.copias.borrada, 9, { tipo: "Borrada" }),
+  ];
   let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto }));
   let ultima = decisiones.length;
   const decision = (id: number) => {
@@ -134,10 +198,35 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     if (texto.length > 2000) throw { tipo: "MuyLargo" };
     return texto.trim();
   };
+  const adjunto = (proyecto: number, nombre: string, origen: Adjunto["origen"], apagadas: Ia[], tokens: number | null): Adjunto => ({
+    id: ++ultima,
+    proyecto,
+    nombre,
+    origen,
+    fijado: false,
+    apagadas,
+    tokens,
+    creado: Date.now(),
+    falta: false,
+  });
+  let adjuntos: Adjunto[] = [
+    { ...adjunto(1, t.adjuntos.plan, { tipo: "Archivo" }, [], 1_800), fijado: true },
+    adjunto(1, t.adjuntos.carpeta, { tipo: "Carpeta", dato: { ruta: `/ejemplo/${t.adjuntos.carpeta}` } }, [], null),
+    adjunto(1, t.adjuntos.enlace, { tipo: "Enlace", dato: { url: t.adjuntos.enlace } }, ["Antigravity"], null),
+    adjunto(1, t.adjuntos.foto, { tipo: "Archivo" }, [], null),
+  ];
+  let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
-    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now() },
+    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
+  let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
+  let ajustes: Ajustes = { apariencia: "Sistema" };
+  const resolver = (id: number, permitir: boolean) => {
+    if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
+    pendientes = pendientes.filter((s) => s.id !== id);
+    avisar({ tipo: "PermisoResuelto", dato: { id, respuesta: permitir ? "Permitida" : "Negada" } });
+  };
 
   const hiloDe = (id: number) => {
     const hilo = hilos.get(id);
@@ -176,7 +265,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 
   // El primer proyecto ya trae conversación.
-  hilos.set(1, { id: 1, proyecto: 1, estado: { tipo: "Listo" } });
+  hilos.set(1, { id: 1, proyecto: 1, copia: null, estado: { tipo: "Listo" } });
   anotar(1, { tipo: "Mensaje", dato: t.pedido });
   anotar(1, inicio("Claude"));
   anotar(1, { tipo: "Texto", dato: t.respuesta });
@@ -198,6 +287,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     }
   }
   if (escena === "permiso") {
+    pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true });
     hiloDe(1).estado = { tipo: "EsperaPermiso" };
     anotar(1, { tipo: "Permiso", dato: pendientes[0]! });
   }
@@ -216,14 +306,23 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return proyecto;
     },
     motores: async () => [
-      { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto"] },
-      { ia: "Codex", version: "1.0", problema: null, modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto"] },
+      { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
+      { ia: "Codex", version: "1.0", problema: null, modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
       { ia: "Antigravity", version: null, problema: t.sinCli, modelos: [], modos: [] },
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.
-      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, estado: { tipo: "Listo" } });
+      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, estado: { tipo: "Listo" } });
       return { ...hiloDe(proyecto) };
+    },
+    hilos: async (proyecto) => [...hilos.values()].filter((h) => h.proyecto === proyecto).map((h) => ({ ...h })),
+    copias: async (proyecto) => (proyecto === 1 ? structuredClone(copias) : []),
+    async retomarCopia(proyecto, copia) {
+      const ya = [...hilos.values()].find((h) => h.copia === copia);
+      if (ya) return { ...ya };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, estado: { tipo: "Listo" } };
+      hilos.set(hilo.id, hilo);
+      return { ...hilo };
     },
     historia: async (hilo, antesDe, cuantos) =>
       (eventos.get(hilo) ?? []).filter((e) => antesDe === null || e.numero < antesDe).slice(-cuantos),
@@ -260,6 +359,22 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (hiloDe(hilo).estado.tipo !== "Interrumpido") throw { tipo: "NadaQueContinuar" };
       trabajar(hilo, t.continuar, ia);
     },
+    entorno: async (hilo) => ({ carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 } }),
+    resultados: async (proyecto) => (proyecto === 1 ? t.resultados.map(([ruta, ia], i) => ({ hilo: 1, ia, ruta, cuando: Date.now() - i * 3_600_000 })) : []),
+    async desglose(hilo, ia) {
+      const suyos = (eventos.get(hilo) ?? []).map((e) => e.contenido).filter((c) => c.tipo === "Contexto" || c.tipo === "EspacioLiberado");
+      const ultimo = suyos.at(-1);
+      if (ultimo?.tipo !== "Contexto") return null;
+      const { usados, ventana } = ultimo.dato;
+      const partes: Desglose["partes"] = [
+        { que: "Mensajes", tokens: 31_000 },
+        { que: "Acciones", tokens: 28_500 },
+        { que: "Paquetes", tokens: 5_000 },
+        { que: "Propio", tokens: usados - 64_500 },
+      ];
+      return { ia, usados, ventana, partes };
+    },
+    liberar: async (hilo, ia) => anotar(hilo, { tipo: "EspacioLiberado", dato: { ia } }),
     cuotas: async () => structuredClone(cuotas),
     async actualizarCuotas() {
       for (const cuota of cuotas) {
@@ -275,7 +390,42 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       avisar({ tipo: "Proyecto", dato: structuredClone(proyecto) });
       return structuredClone(proyecto);
     },
-    paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, archivos: 6, turnos: 2, omitidos: 0 }),
+    adjuntos: async (proyecto) => structuredClone(adjuntos.filter((a) => a.proyecto === proyecto)),
+    async elegirParaAdjuntar(carpeta) {
+      const uno = { carpeta, tokens: null, secretos: [], problema: null };
+      candidatos = carpeta
+        ? [{ ...uno, nombre: t.adjuntos.otraCarpeta }]
+        : [
+            { ...uno, nombre: t.adjuntos.manual, tokens: 4_200 },
+            { ...uno, nombre: t.adjuntos.claves, tokens: 90, secretos: [3] },
+          ];
+      return structuredClone(candidatos);
+    },
+    async adjuntar(proyecto, cual, tapar, apagadas) {
+      const c = candidatos[cual];
+      if (!c) throw { tipo: "NoSePuede", dato: "" };
+      if (c.secretos.length && !tapar) throw { tipo: "Secretos", dato: c.secretos };
+      const origen: Adjunto["origen"] = c.carpeta ? { tipo: "Carpeta", dato: { ruta: `/ejemplo/${c.nombre}` } } : { tipo: "Archivo" };
+      const nuevo = adjunto(proyecto, c.nombre, origen, apagadas, c.tokens);
+      adjuntos.push(nuevo);
+      return structuredClone(nuevo);
+    },
+    async adjuntarEnlace(proyecto, url, apagadas) {
+      if (!/^https?:\/\/\S+$/.test(url.trim())) throw { tipo: "NoSePuede", dato: t.adjuntos.malEnlace };
+      const nuevo = adjunto(proyecto, url.trim(), { tipo: "Enlace", dato: { url: url.trim() } }, apagadas, null);
+      adjuntos.push(nuevo);
+      return structuredClone(nuevo);
+    },
+    async cambiarAdjunto(id, fijado, apagadas) {
+      const uno = adjuntos.find((a) => a.id === id);
+      if (!uno) throw { tipo: "NoExiste" };
+      Object.assign(uno, { fijado, apagadas });
+      return structuredClone(uno);
+    },
+    async quitarAdjunto(id) {
+      adjuntos = adjuntos.filter((a) => a.id !== id);
+    },
+    paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, adjuntos: 4, archivos: 6, turnos: 2, omitidos: 0 }),
     decisiones: async (proyecto) => structuredClone(decisiones.filter((d) => d.proyecto === proyecto)),
     async guardarDecision(proyecto, texto) {
       const nueva = { id: ++ultima, proyecto, texto: conTexto(texto) };
@@ -292,10 +442,28 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decisiones = decisiones.filter((d) => d.id !== id);
     },
     permisosPendientes: async () => [...pendientes],
-    async resolverPermiso(id, permitir) {
-      if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
-      pendientes = pendientes.filter((s) => s.id !== id);
-      avisar({ tipo: "PermisoResuelto", dato: { id, respuesta: permitir ? "Permitida" : "Negada" } });
+    resolverPermiso: async (id, permitir) => resolver(id, permitir),
+    async permitirSiempre(id) {
+      const accion = pendientes.find((s) => s.id === id)?.accion;
+      resolver(id, true);
+      const regla: Regla = { id: ++ultima, proyecto: 1, clase: "Permiso", texto: accion?.tipo === "Ejecutar" ? accion.dato.comando : "", creada: Date.now() };
+      reglas.push(regla);
+      return { ...regla };
+    },
+    reglasDePermiso: async (proyecto) => structuredClone(reglas.filter((r) => r.proyecto === proyecto)),
+    async agregarFreno(proyecto, texto) {
+      if (!texto.trim()) throw { tipo: "TextoVacio" };
+      if (reglas.some((r) => r.proyecto === proyecto && r.texto === texto.trim())) throw { tipo: "YaEsta" };
+      const regla: Regla = { id: ++ultima, proyecto, clase: "Freno", texto: texto.trim(), creada: Date.now() };
+      reglas.push(regla);
+      return { ...regla };
+    },
+    async quitarRegla(id) {
+      reglas = reglas.filter((r) => r.id !== id);
+    },
+    ajustes: async () => ({ ...ajustes }),
+    async cambiarAjustes(nuevos) {
+      ajustes = { ...nuevos };
     },
     escuchar(cb) {
       oyentes.add(cb);

@@ -36,6 +36,7 @@ function Recibido({ puente, id }: { puente: Puente; id: number }) {
   const filas = [
     [t.objetivo, paquete.objetivo === null ? textos.motores.noDisponible : visible(paquete.objetivo)],
     [t.decisiones, t.delProyecto(paquete.decisiones)],
+    ...(paquete.adjuntos ? [[t.adjuntos, t.aSuAlcance(paquete.adjuntos)]] : []),
     [t.codigo, paquete.archivos === null ? textos.motores.noDisponible : t.archivos(paquete.archivos)],
     [t.conversacion, t.turnos(paquete.turnos)],
     [t.noViajo, t.fuera(paquete.omitidos)],

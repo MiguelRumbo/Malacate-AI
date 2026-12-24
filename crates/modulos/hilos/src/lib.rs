@@ -1,8 +1,10 @@
 //! Guarda la conversación y dirige cada turno.
 
+mod espacio;
 mod medir;
 mod paquete;
 mod repositorio;
+mod resultados;
 mod turno;
 
 use contratos::avisos::Aviso;
@@ -18,6 +20,7 @@ use contratos::reparto::{Caso, Eleccion, Reparto};
 use nucleo::{Avisos, Base};
 use repositorio::{Repositorio, en_marcha, estado_tapado};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use turno::Salida;
@@ -112,9 +115,12 @@ impl Interno {
         let mut contenidos: Vec<Contenido> = sin_respuesta
             .map(|s| Contenido::PermisoResuelto { solicitud: s.id, respuesta: Respuesta::Vencida })
             .collect();
-        contenidos.push(Contenido::Interrumpido(motivo));
         match self.repo.ultimo_turno(hilo)? {
-            Some((turno, ..)) => self.guardar(hilo, turno, &contenidos, estado),
+            Some((turno, ..)) => {
+                contenidos.extend(self.creados_sin_anotar(hilo, turno).map(Contenido::Creados));
+                contenidos.push(Contenido::Interrumpido(motivo));
+                self.guardar(hilo, turno, &contenidos, estado)
+            }
             None => self.guardar(hilo, 0, &[], estado),
         }
     }
@@ -137,6 +143,30 @@ impl Interno {
         })
     }
 
+    /// Dónde trabaja el hilo. Se comprueba cada vez: cambiada por un enlace, la IA trabajaría donde nadie aprobó.
+    fn carpeta(&self, hilo: &Hilo, proyecto: &Proyecto) -> Result<PathBuf, Motivo> {
+        let real = |c: &Path| c.canonicalize().is_ok_and(|r| r == c);
+        if !real(&proyecto.carpeta) {
+            let carpeta = proyecto.carpeta.display();
+            return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));
+        }
+        let Some(copia) = &hilo.copia else { return Ok(proyecto.carpeta.clone()) };
+        self.copia_valida(proyecto, copia).map_err(Motivo::Error)?;
+        Ok(copia.clone())
+    }
+
+    fn copia_valida(&self, proyecto: &Proyecto, copia: &Path) -> Result<(), String> {
+        // Trabajar ahí se saltaría la lista de IAs del otro proyecto.
+        let otros = self.servicios.proyectos.listar().map_err(|e| format!("{e:?}"))?;
+        if let Some(otro) = otros.iter().find(|p| p.id != proyecto.id && copia.starts_with(&p.carpeta)) {
+            return Err(format!("Esa copia está dentro del proyecto «{}»", otro.nombre));
+        }
+        if !self.servicios.git.reconoce(&proyecto.carpeta, copia) {
+            return Err(format!("La carpeta {} ya no es una copia de este proyecto", copia.display()));
+        }
+        Ok(())
+    }
+
     /// El mensaje del último turno, si ninguna IA llegó a recibirlo.
     fn no_recibido(&self, hilo: i64) -> Result<Option<Salida>, ErrorHilos> {
         let Some((_, mensaje, false)) = self.repo.ultimo_turno(hilo)? else { return Ok(None) };
@@ -154,6 +184,10 @@ impl Interno {
         if permitidas.is_empty() || pedida.is_some_and(|ia| !permitidas.contains(&ia)) {
             return Err(ErrorHilos::IaNoPermitida);
         }
+        // Se enciende en Ajustes, con aviso: un mensaje no puede traerlo por su cuenta.
+        if modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
+            return Err(ErrorHilos::ModoNoDisponible);
+        }
         let disponibles = self.disponibles(modo);
         let sirve = |ia: &Ia| disponibles.contains(ia) && pedida.is_none_or(|p| p == *ia);
         if permitidas.iter().any(sirve) { Ok(()) } else { Err(ErrorHilos::ModoNoDisponible) }
@@ -164,6 +198,10 @@ impl Interno {
         let hilo = self.repo.hilo(hilo)?;
         let proyecto = self.proyecto(hilo.proyecto)?;
         let Some(mut envio) = self.repo.envio(salida.mensaje, salida.en_cola)? else { return Ok(None) };
+        // Lo apagaron con el mensaje en cola.
+        if envio.modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
+            envio.modo = proyecto.reglas.modo;
+        }
         // Sale sin la persona delante: vale lo más estricto entre lo que pidió y lo que dice hoy el proyecto.
         if salida.sola || salida.tarde || matches!(hilo.estado, Estado::EsperaCuota { .. }) {
             let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];
@@ -204,7 +242,18 @@ impl Interno {
 impl Hilos for ModuloHilos {
     fn principal(&self, proyecto: i64) -> Result<Hilo, ErrorHilos> {
         self.0.proyecto(proyecto)?;
-        self.0.repo.principal(proyecto)
+        self.0.repo.abrir_hilo(proyecto, "")
+    }
+
+    fn de_copia(&self, proyecto: i64, copia: &Path) -> Result<Hilo, ErrorHilos> {
+        let proyecto = self.0.proyecto(proyecto)?;
+        self.0.copia_valida(&proyecto, copia).map_err(ErrorHilos::CopiaInvalida)?;
+        let ilegible = || ErrorHilos::CopiaInvalida("El nombre de esa carpeta no se puede guardar".into());
+        self.0.repo.abrir_hilo(proyecto.id, copia.to_str().ok_or_else(ilegible)?)
+    }
+
+    fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+        self.0.repo.todos(proyecto)
     }
 
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
@@ -299,6 +348,32 @@ impl Hilos for ModuloHilos {
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos> {
         self.0.repo.hilo(hilo)?;
         self.0.repo.historia(hilo, antes_de, cuantos)
+    }
+
+    fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos> {
+        self.0.entorno(hilo)
+    }
+
+    fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
+        self.0.resultados(proyecto)
+    }
+
+    fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {
+        self.0.repo.hilo(hilo)?;
+        self.0.desglose(hilo, ia)
+    }
+
+    fn liberar(&self, hilo: i64, ia: Ia) -> Result<(), ErrorHilos> {
+        let interno = &self.0;
+        interno.repo.hilo(hilo)?;
+        // Con el candado puesto ningún turno empieza mientras se suelta su sesión.
+        let activos = interno.activos();
+        if activos.contains_key(&hilo) {
+            return Err(ErrorHilos::Ocupado);
+        }
+        let evento = interno.repo.soltar_sesion(hilo, ia)?.ok_or(ErrorHilos::NadaQueLiberar)?;
+        interno.publicar(hilo, vec![evento], None);
+        Ok(())
     }
 
     fn cerrar(&self) {

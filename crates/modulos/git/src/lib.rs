@@ -1,6 +1,6 @@
 //! Lee el repositorio de la persona sin ejecutar nada de él.
 
-use contratos::git::{ErrorGit, EstadoGit, Git};
+use contratos::git::{Copia, ErrorGit, EstadoCopia, EstadoGit, Git, Inventario};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::Read;
@@ -8,13 +8,18 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 const LIMITE: Duration = Duration::from_secs(10);
 /// Unos cien mil cambios. Más allá se rechaza antes que contar de menos.
 const TOPE: u64 = 8 * 1024 * 1024;
 const MOSTRADOS: usize = 50;
 const LARGO_TITULO: usize = 200;
+/// Se hace antes y después de cada turno: no puede retrasar la conversación.
+const LIMITE_INVENTARIO: Duration = Duration::from_secs(3);
+/// Para revisar todas las copias. Las que no alcancen se listan sin su estado.
+const LIMITE_COPIAS: Duration = Duration::from_secs(20);
+const COPIAS_MAXIMAS: usize = 200;
 
 /// Ajustes que mandan sobre los del repositorio.
 const AJUSTES: &[(&str, &str)] = &[
@@ -33,6 +38,108 @@ impl Git for ModuloGit {
     fn estado(&self, carpeta: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
         leer(carpeta, LIMITE)
     }
+
+    fn inventario(&self, carpeta: &Path) -> Result<Option<Inventario>, ErrorGit> {
+        let Ok(carpeta) = std::path::absolute(carpeta) else { return Ok(None) };
+        if !es_raiz(&carpeta) {
+            return Ok(None);
+        }
+        let repo = Repo { programa: programa()?, carpeta, hasta: Instant::now() + LIMITE_INVENTARIO };
+        let salida = repo.correr(&["ls-files", "-z", "--cached", "--others", "--exclude-standard"], &[], &[])?;
+        let salida = String::from_utf8_lossy(&salida);
+        let archivos = salida.split('\0').filter(|a| !a.is_empty()).map(str::to_string).collect();
+        // Falla si no está en ninguna rama.
+        let rama = repo.correr(&["symbolic-ref", "--short", "HEAD"], &[], &[]).ok();
+        let rama = rama.and_then(|r| Some(String::from_utf8(r).ok()?.trim().to_string()));
+        Ok(Some(Inventario { rama, archivos }))
+    }
+
+    fn copias(&self, carpeta: &Path) -> Result<Vec<Copia>, ErrorGit> {
+        let Some((carpeta, comun)) = raiz(carpeta) else { return Ok(Vec::new()) };
+        let hasta = Instant::now() + LIMITE_COPIAS;
+        let base = Repo { programa: programa()?, carpeta: carpeta.clone(), hasta };
+        let base = base.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[]).ok();
+        let base = base.and_then(|s| Some(String::from_utf8(s).ok()?.trim().to_string()));
+        let mut copias: Vec<Copia> = registradas(&comun)
+            .into_iter()
+            .take(COPIAS_MAXIMAS)
+            .filter(|(gitdir, _)| fs::canonicalize(carpeta.join(".git")).ok().as_ref() != Some(gitdir))
+            .filter(|(_, copia)| *copia != carpeta && copia.to_str().is_some())
+            .map(|(gitdir, copia)| describir(&gitdir, copia, base.as_deref(), hasta))
+            .collect();
+        copias.sort_by_key(|c| std::cmp::Reverse(c.movida));
+        Ok(copias)
+    }
+
+    fn reconoce(&self, carpeta: &Path, copia: &Path) -> bool {
+        raiz(carpeta)
+            .is_some_and(|(_, comun)| registradas(&comun).iter().any(|(gitdir, c)| c == copia && es_copia(gitdir, c)))
+    }
+}
+
+/// La carpeta y la de Git que comparten todas sus copias.
+fn raiz(carpeta: &Path) -> Option<(PathBuf, PathBuf)> {
+    let carpeta = std::path::absolute(carpeta).ok()?;
+    if !es_raiz(&carpeta) {
+        return None;
+    }
+    let punto = carpeta.join(".git");
+    let comun = if punto.is_dir() { fs::canonicalize(punto).ok()? } else { es_worktree(&carpeta, &punto)? };
+    Some((carpeta, comun))
+}
+
+/// Las copias que Git anotó: su carpeta dentro de `worktrees/` y dónde dice que están.
+fn registradas(comun: &Path) -> Vec<(PathBuf, PathBuf)> {
+    let Ok(entradas) = fs::read_dir(comun.join("worktrees")) else { return Vec::new() };
+    entradas
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter_map(|e| {
+            let punto = e.path().join(ruta_en(&e.path().join("gitdir"), "")?);
+            // Con rutas relativas quedan `..`: se resuelve la carpeta si todavía existe.
+            let copia = punto.parent()?;
+            let relativa = copia.components().any(|c| c == std::path::Component::ParentDir);
+            let copia = if relativa { fs::canonicalize(copia).unwrap_or(copia.into()) } else { copia.into() };
+            Some((e.path(), copia))
+        })
+        .collect()
+}
+
+/// La carpeta y Git se reconocen el uno al otro, sin enlaces de por medio.
+fn es_copia(gitdir: &Path, copia: &Path) -> bool {
+    let punto = copia.join(".git");
+    let suya = || fs::canonicalize(copia.join(ruta_en(&punto, "gitdir: ")?)).ok();
+    fs::canonicalize(copia).is_ok_and(|real| real == copia)
+        && es_worktree(copia, &punto).is_some()
+        && suya() == fs::canonicalize(gitdir).ok()
+}
+
+fn describir(gitdir: &Path, carpeta: PathBuf, base: Option<&str>, hasta: Instant) -> Copia {
+    let cuando = |n: &str| {
+        let hora = fs::symlink_metadata(gitdir.join(n)).ok()?.modified().ok()?;
+        i64::try_from(hora.duration_since(UNIX_EPOCH).ok()?.as_millis()).ok()
+    };
+    let movida = ["HEAD", "index", "logs/HEAD"].into_iter().filter_map(cuando).max();
+    let rama = ruta_en(&gitdir.join("HEAD"), "ref: refs/heads/").map(|r| r.to_string_lossy().into_owned());
+    let estado = if fs::symlink_metadata(&carpeta).is_err() {
+        EstadoCopia::Borrada
+    } else if !es_copia(gitdir, &carpeta) {
+        EstadoCopia::Ajena
+    } else {
+        match leer(&carpeta, hasta.saturating_duration_since(Instant::now()).min(LIMITE)) {
+            Ok(Some(e)) => EstadoCopia::Sana { cambios: e.total, adelante: adelante(&carpeta, base, hasta) },
+            Ok(None) => EstadoCopia::Ajena,
+            Err(e) => EstadoCopia::Ilegible(e.0),
+        }
+    };
+    Copia { carpeta, rama, estado, movida }
+}
+
+/// Commits de la copia que no están en `base`.
+fn adelante(copia: &Path, base: Option<&str>, hasta: Instant) -> Option<u32> {
+    let repo = Repo { programa: programa().ok()?, carpeta: copia.into(), hasta };
+    let salida = repo.correr(&["rev-list", "--count", "HEAD", &format!("^{}", base?)], &["--"], &[]).ok()?;
+    String::from_utf8(salida).ok()?.trim().parse().ok()
 }
 
 fn leer(carpeta: &Path, limite: Duration) -> Result<Option<EstadoGit>, ErrorGit> {
@@ -75,14 +182,15 @@ fn es_raiz(carpeta: &Path) -> bool {
     datos.is_file() && es_worktree(carpeta, &punto).is_some()
 }
 
-fn es_worktree(carpeta: &Path, punto: &Path) -> Option<()> {
+/// La carpeta de Git que comparte con su repositorio, si este lo reconoce.
+fn es_worktree(carpeta: &Path, punto: &Path) -> Option<PathBuf> {
     let gitdir = fs::canonicalize(carpeta.join(ruta_en(punto, "gitdir: ")?)).ok()?;
     let vuelta = gitdir.join(ruta_en(&gitdir.join("gitdir"), "")?);
     let comun = fs::canonicalize(gitdir.join(ruta_en(&gitdir.join("commondir"), "")?)).ok()?;
     // Sin lo segundo, una carpeta fabricada se reconocería sola y señalaría el historial de otro.
     let reconoce =
         fs::canonicalize(vuelta).ok()? == fs::canonicalize(punto).ok()? && gitdir.parent()? == comun.join("worktrees");
-    (reconoce && sin_enlaces(&gitdir) && sin_enlaces(&comun)).then_some(())
+    (reconoce && sin_enlaces(&gitdir) && sin_enlaces(&comun)).then_some(comun)
 }
 
 /// Nada de lo que git lee para el estado vive fuera de su carpeta.

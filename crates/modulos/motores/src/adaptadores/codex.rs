@@ -25,7 +25,7 @@ impl Motor for MotorCodex {
     }
 
     fn modos(&self) -> Vec<Modo> {
-        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -270,7 +270,7 @@ fn instalacion(programa: &Path) -> Option<&Path> {
     programa.ancestors().find(|a| a.ends_with("node_modules/@openai")).or(programa.parent())
 }
 
-fn archivos_del_perfil() -> String {
+fn archivos_del_perfil(lecturas: &[PathBuf]) -> String {
     let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
     // Codex se lanza a sí mismo dentro de su encierro.
     let propia =
@@ -279,7 +279,10 @@ fn archivos_del_perfil() -> String {
         .ok()
         .and_then(|p| Some(format!(r#"{}="read","#, toml(&instalacion(&p)?.to_string_lossy()))))
         .unwrap_or_default();
-    format!(r#"{{":minimal"="read",{propia}":project_roots"={{"."="read",{}}}}}"#, negados.join(","))
+    let negados = negados.join(",");
+    let lecturas: String =
+        lecturas.iter().map(|l| format!(r#"{}={{"."="read",{negados}}},"#, toml(&l.to_string_lossy()))).collect();
+    format!(r#"{{":minimal"="read",{propia}{lecturas}":project_roots"={{"."="read",{negados}}}}}"#)
 }
 
 /// Rutas de un cambio. Vacío si borra o mueve: eso no es solo escribir.
@@ -697,7 +700,7 @@ impl crate::sesion::Traductor for Traductor {
                 r#"approval_policy="on-request""#.into(),
                 r#"approvals_reviewer="user""#.into(),
                 format!("default_permissions={}", toml(PERFIL)),
-                format!("permissions.{PERFIL}.filesystem={}", archivos_del_perfil()),
+                format!("permissions.{PERFIL}.filesystem={}", archivos_del_perfil(&self.pedido.lecturas)),
                 // Su búsqueda web no consulta.
                 r#"web_search="disabled""#.into(),
             ]);
@@ -779,6 +782,7 @@ mod pruebas {
             esfuerzo: Some("high".into()),
             sesion_previa: None,
             ayudantes: None,
+            lecturas: Vec::new(),
         }
     }
 

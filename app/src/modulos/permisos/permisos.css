@@ -16,3 +16,111 @@
   color: var(--grana-texto);
   font-size: 13px;
 }
+
+.reglas {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.reglas section {
+  width: 100%;
+  padding-top: 16px;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.reglas p svg {
+  vertical-align: -2px;
+}
+
+.reglas .reglas-modo {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.reglas ul {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reglas li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+
+.reglas li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reglas small {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.reglas .reglas-fijas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  font-weight: 400;
+}
+
+.reglas form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.reglas input {
+  flex: 1 1 240px;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+}
+
+.reglas .reglas-libre {
+  flex-direction: row;
+  align-items: flex-start;
+  padding: 16px;
+  border: 0;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+}
+
+.reglas .reglas-libre.encendido {
+  background: var(--grana-velo);
+}
+
+.reglas-libre > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+.reglas-libre > div {
+  flex: 1;
+}
+
+.reglas-seguro {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.reglas-seguro strong,
+.reglas-seguro p {
+  flex-basis: 100%;
+}

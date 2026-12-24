@@ -9,7 +9,7 @@ import "./memoria.css";
 const t = textos.memoria;
 
 /** Se usa con `key` del proyecto. */
-export function Memoria({ puente, proyecto, alVolver }: { puente: Puente; proyecto: Proyecto; alVolver: () => void }) {
+export function Memoria({ puente, proyecto }: { puente: Puente; proyecto: Proyecto }) {
   const [lista, setLista] = useState<Decision[] | null>(null);
   const [nueva, setNueva] = useState("");
   const [abierta, setAbierta] = useState<{ id: number; como: "editar" | "quitar"; texto: string } | null>(null);
@@ -74,7 +74,6 @@ export function Memoria({ puente, proyecto, alVolver }: { puente: Puente; proyec
 
   return (
     <div className="memoria">
-      <Boton onClick={alVolver}>{textos.motores.volver}</Boton>
       <h1>{t.titulo}</h1>
       <p>{t.detalle(proyecto.nombre)}</p>
       <form onSubmit={agregar}>

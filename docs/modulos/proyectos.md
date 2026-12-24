@@ -49,7 +49,7 @@ No se apaga: es parte del corazón de la app.
 
 `Reglas.relevo` tiene tres interruptores: relevar solo (encendido), volver a la primera de la lista cuando recupere cuota (apagado) y esperar si no queda ninguna (encendido). Un proyecto del corte 1A los recibe así al abrirse.
 
-`cambiar_reglas` rechaza una lista de IAs vacía, una IA repetida y Sin freno.
+`cambiar_reglas` rechaza una lista de IAs vacía y una IA repetida.
 
 ## Decisiones de diseño
 

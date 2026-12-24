@@ -5,10 +5,11 @@ use crate::reabrir;
 use contratos::contexto::Intervencion;
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::Modo;
+use contratos::permisos::{Modo, Veredicto};
 use contratos::proyectos::Relevo;
 use contratos::reparto::PorQue;
 use nucleo::ahora;
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -510,4 +511,86 @@ fn rf_16_continuar_tras_un_relevo_sigue_con_la_que_trabajaba() {
     mundo.cuotas.0.lock().unwrap().clear();
     mundo.hilos.continuar(mundo.hilo, None).unwrap();
     listo_con(&mundo, 1, 2);
+}
+
+#[test]
+fn rf_54_cada_ia_recibe_solo_las_lecturas_suyas() {
+    let mundo = Mundo::nuevo();
+    let sube = |ruta: &str| mundo.contexto.lecturas.lock().unwrap().push((Ia::Claude, ruta.into()));
+    mundo.contexto.lecturas.lock().unwrap().push((Ia::Codex, "/ajeno".into()));
+    for (i, ruta) in [None, Some("/marca"), None].into_iter().enumerate() {
+        ruta.into_iter().for_each(sube);
+        mundo.claude.guion(vec![sesion("s1"), fin()]);
+        mundo.enviar("sigue");
+        listo_con(&mundo, i + 1, 0);
+    }
+    let recibidos = mundo.claude.registro.recibidos.lock().unwrap();
+    let lecturas: Vec<_> = recibidos.iter().map(|p| p.lecturas.clone()).collect();
+    assert_eq!(lecturas, [vec![], vec![PathBuf::from("/marca")], vec!["/marca".into()]]);
+    // Un archivo nuevo se anuncia una vez.
+    let armados = mundo.contexto.armados.lock().unwrap();
+    assert_eq!((armados.len(), armados[0].ia, armados[0].sabia.as_deref()), (1, Some(Ia::Claude), Some("[]")));
+}
+
+#[test]
+fn rf_56_desglose_y_liberar_espacio() {
+    let mundo = Mundo::nuevo();
+    let (hilo, ia) = (mundo.hilo, Ia::Claude);
+    assert_eq!(mundo.hilos.desglose(hilo, ia), Ok(None));
+    assert_eq!(mundo.hilos.liberar(hilo, ia), Err(ErrorHilos::NadaQueLiberar));
+    let mide = |usados| Paso::Emite(EventoMotor::Contexto { usados, ventana: Some(200_000) });
+    mundo.claude.guion(vec![sesion("s1"), texto(&"a".repeat(400)), mide(9_000), fin()]);
+    mundo.enviar("hola");
+    listo_con(&mundo, 1, 0);
+    let d = mundo.hilos.desglose(hilo, ia).unwrap().unwrap();
+    assert_eq!((d.usados, d.ventana, d.partes.iter().map(|p| p.tokens).sum()), (9_000, Some(200_000), 9_000_u64));
+    assert_eq!((d.partes[0].que, d.partes[0].tokens), (QueOcupa::Mensajes, 101));
+    assert_eq!(mundo.hilos.desglose(hilo, Ia::Codex), Ok(None));
+
+    let antes = mundo.hilos.historia(hilo, None, 100).unwrap();
+    mundo.hilos.liberar(hilo, ia).unwrap();
+    assert_eq!(mundo.hilos.desglose(hilo, ia), Ok(None));
+    let despues = mundo.hilos.historia(hilo, None, 100).unwrap();
+    assert_eq!(despues[..antes.len()], antes[..], "la conversación no se borra");
+    assert_eq!(despues.last().unwrap().contenido, Contenido::EspacioLiberado { ia });
+    assert_eq!(mundo.hilos.liberar(hilo, ia), Err(ErrorHilos::NadaQueLiberar));
+
+    // Otra sesión, con lo anterior en un paquete. El doble no lo guarda: solo se sabe el total.
+    let llave = Llave::default();
+    mundo.claude.guion(vec![sesion("s2"), mide(1_000), Paso::Espera(llave.clone()), fin()]);
+    mundo.enviar("sigue");
+    esperar("el turno", || mundo.hilos.desglose(hilo, ia).unwrap().is_some());
+    assert_eq!(mundo.hilos.liberar(hilo, ia), Err(ErrorHilos::Ocupado));
+    llave.abrir();
+    listo_con(&mundo, 2, 0);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].sesion_previa, None);
+    assert_eq!(mundo.claude.registro.mensajes()[1], con_paquete(1, "sigue"));
+    let d = mundo.hilos.desglose(hilo, ia).unwrap().unwrap();
+    assert_eq!((d.usados, d.partes), (1_000, vec![]));
+}
+
+#[test]
+fn rf_64_cada_archivo_dice_que_ia_lo_hizo() {
+    let mundo = dos();
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    std::fs::write(mundo.carpeta.path().join("viejo.txt"), "x").unwrap();
+    mundo.claude.guion(vec![sesion("s1"), Paso::Pide("viejo.txt"), Paso::Pide("plan.md"), Paso::Respuestas, fin()]);
+    mundo.enviar("haz el plan");
+    listo_con(&mundo, 1, 0);
+    mundo.codex.guion(vec![sesion("x1"), Paso::Pide("foto.png"), Paso::Respuestas, limite_sin_hora()]);
+    let a_codex = Envio { ia: Some(Ia::Codex), modelo: None, esfuerzo: None, ..envio("haz la foto") };
+    mundo.hilos.enviar(mundo.hilo, a_codex).unwrap();
+    esperar("codex", || mundo.hilos.resultados(1).unwrap().len() == 2);
+    let hechos = || {
+        let todos = mundo.hilos.resultados(1).unwrap();
+        todos.into_iter().map(|r| (r.ia, r.ruta)).collect::<Vec<_>>()
+    };
+    // Aunque el turno no haya terminado bien.
+    assert_eq!(hechos(), [(Ia::Codex, "foto.png".to_string()), (Ia::Claude, "plan.md".into())]);
+    std::fs::remove_file(mundo.carpeta.path().join("plan.md")).unwrap();
+    assert_eq!(hechos(), [(Ia::Codex, "foto.png".to_string())]);
+
+    let entorno = mundo.hilos.entorno(mundo.hilo).unwrap();
+    assert_eq!((entorno.carpeta.as_path(), entorno.git), (mundo.carpeta.path(), None));
+    assert_eq!(mundo.hilos.resultados(99), Err(ErrorHilos::NoExiste));
 }

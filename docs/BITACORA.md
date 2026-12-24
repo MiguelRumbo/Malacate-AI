@@ -290,3 +290,71 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Pendientes:**
 - [ ] Repetir el relevo real con Codex actualizado. Pide permiso porque gasta cuota.
 - [ ] Ver cómo se nota un bloqueo en macOS y Windows.
+
+## 2026-12-23: Corte 1C, contexto y rescate
+
+**Contexto:** MiguelRumbo se quedó sin límite en su PC y pidió seguir el 1C desde la nube, para retomarlo ahí después. Se construyó sin sus CLIs ni sus cuentas.
+
+**Hecho:**
+- C1 a C7 del [plan](planes/2026-12-23-etapa-1-continuidad.md): retomar copias a medias, adjuntar archivos y elegir qué IA los recibe, ver y liberar espacio, reglas por proyecto, ajustes y Sin freno, entorno con los archivos de cada IA, y conversaciones de 10,000 eventos.
+- C8 a medias: el código y las pruebas pasan la revisión de tipos para Windows. Nadie lo ha abierto ahí.
+- La rama incluye la corrección de Codex (PR 6), que se une primero.
+
+**Decisiones**, todas en el [ADR 0014](adr/0014-contexto-y-rescate.md):
+- [Claude] Retomar una copia abre su propio hilo; el chat principal no cambia de carpeta.
+- [Claude] «Permitir siempre» recuerda un comando exacto, nunca un patrón, y nada de la lista fija.
+- [Claude] Sin freno es de todo el proyecto y pide confirmación; Antigravity no lo ofrece.
+- [Claude] Un archivo es de la IA en cuyo turno apareció, según Git, no según lo que ella diga.
+- [Claude] RNF-09 queda con umbral: 250 ms para cargar 200 eventos o recibir uno, 100 ms por cuadro al escribir o desplazarse.
+
+**Comprobado:**
+- Pruebas de Rust y de pantalla, y los controles de GitHub.
+- Ventana de Linux con IAs simuladas: retomar una copia, frenos, «Permitir siempre», Sin freno, «Liberar espacio», colores, enlaces, entorno y archivos creados, y la medición con 10,024 eventos.
+- Codex 0.180 real, sin cuenta ni mensajes: con una carpeta adjunta lee lo adjunto y no lo demás.
+
+**Imprevistos:**
+- La revisión para Windows encontró que faltaba el icono `.ico`: ahí la app no habría compilado. Dejó la lección L-0014.
+- Cada evento de un turno largo volvía a leer todas sus respuestas como Markdown. Corregido.
+
+**Pendientes:**
+- [ ] Probar el 1C con las tres IAs reales, Sin freno incluido. Pide permiso porque gasta cuota.
+- [ ] En la ventana: elegir archivos y carpetas con el diálogo del sistema.
+- [ ] Windows 11: compilar, pruebas, freno con PowerShell y `cmd`, y abrir la ventana.
+- [ ] MiguelRumbo decide si acepta los límites nuevos de [permisos](modulos/permisos.md) y de los adjuntos.
+
+## 2026-12-24: Prueba real de Codex al escribir
+
+**Contexto:** MiguelRumbo aprobó hasta 5 mensajes para comprobar el PR 6 antes de unirlo, con su Codex ya en 0.180. Se usaron los 5: 1 de Claude y 4 de Codex, en un proyecto desechable y con la rama del 1C, que incluye el PR 6.
+
+**Comprobado, en la ventana real de Linux:**
+- Claude escribió los capítulos 02 y 03 de seis y la app se terminó de golpe a la mitad. Al continuar, con el límite de Claude anotado a mano, Codex conservó esos dos y escribió del 04 al 07.
+- En una conversación retomada, Codex sigue el aviso: usa `apply_patch` aunque se le pida un comando de terminal. Si la persona le prohíbe esa herramienta, dice que no lo hizo.
+- Todas las pruebas de Rust y de pantalla, en esta PC.
+
+**Imprevistos:**
+- Los capítulos 02 y 03 no salen en «Archivos que hicieron las IAs». Lo creado se anota al terminar el turno, y ese turno murió con la app.
+
+**Pendientes:**
+- [x] Anotar lo creado también cuando la app muere de golpe a la mitad; con un cierre normal sí se anota, según el código. Hecho el mismo día.
+- [ ] El empujón a mitad del turno no se vio con la IA real: Codex nunca chocó con el encierro. Queda comprobado solo con un modelo falso.
+
+## 2026-12-24: Planes de las etapas 2 a 6 y guía de la nube
+
+**Contexto:** MiguelRumbo aprobó unir el PR 6 y pidió dejar documentado todo lo planeado, para que el desarrollo siga en la nube cuando se acabe su límite en esta PC.
+
+**Hecho:**
+- PR 6 unido a `main`.
+- Planes de la [etapa 2](planes/2026-12-24-etapa-2-hilos.md), con detalle para construir; [3](planes/2026-12-24-etapa-3-git-y-github.md), [4](planes/2026-12-24-etapa-4-capacidades.md) y [5](planes/2026-12-24-etapa-5-pipelines.md), por cortes y piezas; y [6](planes/2026-12-24-etapa-6-alcance.md), solo alcance.
+- [Guía para seguir en la nube](guias/seguir-en-la-nube.md), con el texto para empezar.
+- C9: lo que creó una IA se anota aunque la app muera a mitad del turno (RF-64).
+
+**Decisiones:**
+- [MiguelRumbo] Seguir en la nube después de agotar el límite local.
+- [Claude→MiguelRumbo] Las decisiones que faltaban en las etapas 2 a 5 van como propuesta dentro de cada plan. Las que más conviene mirar: borrar un hilo lo mueve a una papelera, las copias viven en `~/Malacate`, y Malacate no guarda claves de conectores.
+- [Claude] La nube construye la etapa 2 sin parar. La 3 en adelante espera un sí, porque el diseño aprobado pide usar antes la anterior.
+
+**Comprobado:** las 317 pruebas de Rust y las 85 de pantalla en esta PC. Los planes cubren todos los requisitos de las etapas 2 a 6.
+
+**Pendientes:**
+- [ ] MiguelRumbo elige cómo arranca la nube: una sesión de nube comparte el límite del plan con esta PC.
+- [ ] Todo lo anotado en «Necesito de MiguelRumbo» de la guía.

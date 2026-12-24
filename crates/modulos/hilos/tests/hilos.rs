@@ -145,6 +145,7 @@ fn una_salida_enorme_se_recorta() {
     assert!(salida.len() < 70_000 && salida.ends_with("KB]"));
 }
 
+#[cfg(unix)]
 #[test]
 fn una_carpeta_cambiada_por_un_enlace_no_se_abre() {
     let mundo = Mundo::nuevo();
@@ -295,7 +296,7 @@ fn rf_20_lo_que_no_se_pregunta() {
         (Veredicto::Permitir, false, Decision::Permitir),
         (Veredicto::Negar { motivo: "cambia un archivo".into() }, false, negar()),
         // Si no se puede preguntar, se niega.
-        (Veredicto::Preguntar { motivo: "cambia un archivo".into() }, true, negar()),
+        (Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }, true, negar()),
     ];
     for (veredicto, falla_pedir, decision) in casos {
         let mundo = Mundo::nuevo();
@@ -432,6 +433,28 @@ fn rf_24_al_abrir_marca_lo_interrumpido() {
 }
 
 #[test]
+fn rf_64_lo_creado_se_anota_aunque_la_app_muera() {
+    let mundo = Mundo::nuevo();
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    std::fs::write(mundo.carpeta.path().join("viejo.txt"), "x").unwrap();
+    let pasos = vec![Paso::Pide("viejo.txt"), Paso::Pide("plan.md"), Paso::Respuestas, Paso::Espera(Llave::default())];
+    mundo.claude.guion(pasos);
+    mundo.enviar("haz el plan");
+    esperar("el archivo", || mundo.escrito("plan.md"));
+
+    let (base, _nuevo, hilos) = reabrir(&mundo);
+
+    let hechos: Vec<_> = hilos.resultados(1).unwrap().into_iter().map(|r| (r.ia, r.ruta)).collect();
+    assert!(hechos.contains(&(Ia::Claude, "plan.md".into())), "{hechos:?}");
+    assert!(!hechos.iter().any(|(_, ruta)| ruta == "viejo.txt"), "{hechos:?}");
+    let historia = hilos.historia(mundo.hilo, None, 500).unwrap();
+    assert_eq!(historia.last().unwrap().contenido, Contenido::Interrumpido(Motivo::AppCerrada));
+    // Cerrado el turno, la lista de archivos ya no se guarda y no se anotan dos veces.
+    let guardadas = "SELECT COUNT(*) FROM turnos WHERE antes IS NOT NULL";
+    assert_eq!(base.con(|c| c.query_row(guardadas, [], |f| f.get::<_, i64>(0))).unwrap(), 0);
+}
+
+#[test]
 fn rf_24_un_mensaje_guardado_sin_turno_no_queda_varado() {
     let mundo = Mundo::nuevo();
     let envio = serde_json::to_string(&envio("no salí")).unwrap();
@@ -535,6 +558,25 @@ fn rf_25_usa_lo_elegido() {
 }
 
 #[test]
+fn rf_29_sin_freno_solo_si_el_proyecto_lo_encendio() {
+    let mundo = Mundo::nuevo();
+    let libre = |texto: &str| Envio { modo: Modo::SinFreno, ..envio(texto) };
+    assert_eq!(mundo.hilos.enviar(mundo.hilo, libre("uno")), Err(ErrorHilos::ModoNoDisponible));
+    mundo.proyectos.modo(Modo::SinFreno);
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), Paso::Espera(llave.clone()), fin()]);
+    mundo.hilos.enviar(mundo.hilo, libre("uno")).unwrap();
+    esperar("en marcha", || mundo.abiertas() == 1);
+    mundo.hilos.enviar(mundo.hilo, libre("dos")).unwrap();
+    // Se apaga con otro mensaje en cola: ese ya no sale sin freno.
+    mundo.proyectos.modo(Modo::Auto);
+    llave.abrir();
+    esperar("los dos", || mundo.claude.registro.mensajes().len() == 2);
+    let modos: Vec<_> = mundo.claude.registro.recibidos.lock().unwrap().iter().map(|p| p.modo).collect();
+    assert_eq!(modos, [Modo::SinFreno, Modo::Auto]);
+}
+
+#[test]
 fn rf_11_una_ia_no_permitida_no_recibe_nada() {
     for nuevas in [vec![Ia::Codex], vec![]] {
         let mundo = Mundo::nuevo();
@@ -630,4 +672,50 @@ fn historia_por_paginas() {
     assert_eq!(mundo.hilos.historia(mundo.hilo, None, 2).unwrap(), todo[1..]);
     assert_eq!(mundo.hilos.historia(mundo.hilo, Some(todo[2].numero), 1).unwrap(), todo[1..2]);
     assert_eq!(mundo.hilos.historia(99, None, 1), Err(ErrorHilos::NoExiste));
+}
+
+#[test]
+fn rf_23_abre_un_hilo_sobre_la_copia_elegida() {
+    let mundo = Mundo::nuevo();
+    let copia = mundo.carpeta.path().canonicalize().unwrap().join("copia");
+    std::fs::create_dir(&copia).unwrap();
+    assert!(matches!(mundo.hilos.de_copia(1, &copia), Err(ErrorHilos::CopiaInvalida(_))));
+    mundo.git.1.lock().unwrap().push(copia.clone());
+
+    let hilo = mundo.hilos.de_copia(1, &copia).unwrap();
+    assert_eq!((hilo.copia.as_ref(), hilo.id == mundo.hilo), (Some(&copia), false));
+    assert_eq!(mundo.hilos.de_copia(1, &copia).unwrap().id, hilo.id);
+    let todos: Vec<_> = mundo.hilos.todos(1).unwrap().into_iter().map(|h| h.id).collect();
+    assert_eq!(todos, [mundo.hilo, hilo.id]);
+
+    let en_copia = |texto: &str| {
+        mundo.hilos.enviar(hilo.id, envio(texto)).unwrap();
+        esperar("la copia", || mundo.hilos.cola(hilo.id).unwrap().is_empty() && !trabaja(&mundo, hilo.id));
+    };
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("c".into())), texto("sigo"), fin()]);
+    en_copia("sigue");
+    mundo.enviar("en el principal");
+    esperar("los dos", || mundo.claude.registro.recibidos.lock().unwrap().len() == 2);
+    {
+        let recibidos = mundo.claude.registro.recibidos.lock().unwrap();
+        assert_eq!((&recibidos[0].carpeta, &recibidos[1].carpeta), (&copia, &mundo.carpeta.path().to_path_buf()));
+        // La primera IA de una copia a medias recibe cómo quedó; la del chat principal no lo necesita.
+        assert_eq!(recibidos[0].mensaje, "PAQUETE 1\n\nMensaje actual:\nsigue");
+        assert_eq!((recibidos[1].mensaje.as_str(), &recibidos[1].sesion_previa), ("en el principal", &None));
+    }
+    assert!(!mundo.contenidos().contains(&Contenido::Mensaje("sigue".into())));
+
+    // Borrada o cambiada después de abrir el hilo: no trabaja en otro lado.
+    mundo.git.1.lock().unwrap().clear();
+    mundo.hilos.enviar(hilo.id, envio("otra")).unwrap();
+    esperar("que lo diga", || {
+        let estado = &mundo.hilos.todos(1).unwrap()[1].estado;
+        matches!(estado, Estado::Interrumpido(Motivo::Error(d)) if d.contains("ya no es una copia"))
+    });
+    assert_eq!(mundo.hilos.cola(hilo.id).unwrap().len(), 1);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap().len(), 2);
+}
+
+fn trabaja(mundo: &Mundo, hilo: i64) -> bool {
+    mundo.hilos.todos(1).unwrap().iter().any(|h| h.id == hilo && h.estado == Estado::Trabajando)
 }

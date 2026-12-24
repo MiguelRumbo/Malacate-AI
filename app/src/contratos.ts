@@ -22,11 +22,27 @@ export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: stri
 /**
  * Milisegundos Unix.
  */
-creada: number, };
+creada: number, 
+/**
+ * Se puede permitir para siempre.
+ */
+recordable: boolean, };
 
 export type Respuesta = "Permitida" | "Negada" | "Vencida";
 
-export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "NoRecordable" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
+
+export type Apariencia = "Sistema" | "Clara" | "Oscura";
+
+export type Ajustes = { apariencia: Apariencia, };
+
+export type ClaseRegla = "Freno" | "Permiso";
+
+export type Regla = { id: number, proyecto: number, clase: ClaseRegla, texto: string, 
+/**
+ * Milisegundos Unix.
+ */
+creada: number, };
 
 export type Relevo = { 
 /**
@@ -74,7 +90,11 @@ hasta: number,
  */
 desde: number, } } | { "tipo": "Interrumpido", "dato": Motivo };
 
-export type Hilo = { id: number, proyecto: number, estado: Estado, };
+export type Hilo = { id: number, proyecto: number, 
+/**
+ * La copia de trabajo (worktree) que retomó. `None`: el chat principal, en la carpeta del proyecto.
+ */
+copia: string | null, estado: Estado, };
 
 export type Envio = { texto: string, 
 /**
@@ -88,6 +108,46 @@ modelo: string | null, esfuerzo: string | null, modo: Modo, };
 
 export type EnCola = { id: number, envio: Envio, };
 
+export type QueOcupa = "Mensajes" | "Acciones" | "Paquetes" | "Propio";
+
+export type GitDelHilo = { 
+/**
+ * `None`: no está en ninguna rama.
+ */
+rama: string | null, 
+/**
+ * Archivos sin guardar en Git.
+ */
+cambios: number, };
+
+export type Entorno = { carpeta: string, 
+/**
+ * `None`: no es un repositorio o no se pudo leer.
+ */
+git: GitDelHilo | null, };
+
+export type Resultado = { hilo: number, ia: Ia, 
+/**
+ * Dentro de la carpeta del hilo.
+ */
+ruta: string, 
+/**
+ * Milisegundos Unix.
+ */
+cuando: number, };
+
+export type ParteUsada = { que: QueOcupa, tokens: number, };
+
+export type Desglose = { ia: Ia, 
+/**
+ * Lo informó la IA.
+ */
+usados: number, ventana: number | null, 
+/**
+ * Estimadas. Vacío: no hay con qué, y solo se conoce el total.
+ */
+partes: Array<ParteUsada>, };
+
 export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
@@ -96,7 +156,7 @@ paquete: number | null, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_q
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -108,7 +168,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -154,12 +214,72 @@ texto: string, objetivo: string | null, decisiones: number,
 /**
  * Archivos cambiados. `None`: sin repositorio o no se pudo leer.
  */
-archivos: number | null, turnos: number, 
+archivos: number | null, 
+/**
+ * Los que puede usar, fijados o no.
+ */
+adjuntos: number, turnos: number, 
 /**
  * Turnos que no cupieron.
  */
 omitidos: number, };
 
-export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+export type Origen = { "tipo": "Archivo" } | { "tipo": "Carpeta", "dato": { ruta: string, } } | { "tipo": "Enlace", "dato": { url: string, } };
+
+export type Adjunto = { id: number, proyecto: number, nombre: string, origen: Origen, 
+/**
+ * Viaja completo en cada hilo nuevo. Si no, la IA sabe que existe y lo abre si le hace falta.
+ */
+fijado: boolean, 
+/**
+ * Las IAs que no lo reciben ni ven su nombre.
+ */
+apagadas: Array<Ia>, 
+/**
+ * Estimado, si se enviara completo. `None`: no es texto y no se puede saber.
+ */
+tokens: number | null, 
+/**
+ * Milisegundos Unix.
+ */
+creado: number, 
+/**
+ * Ya no está donde se dejó.
+ */
+falta: boolean, };
+
+export type Candidato = { nombre: string, carpeta: boolean, tokens: number | null, 
+/**
+ * Líneas que parecen tener una contraseña o una llave.
+ */
+secretos: Array<number>, 
+/**
+ * Por qué no se puede agregar.
+ */
+problema: string | null, };
+
+export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoCabe" } | { "tipo": "Secretos", "dato": Array<number> } | { "tipo": "NoSePuede", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+
+export type EstadoCopia = { "tipo": "Sana", "dato": { 
+/**
+ * Archivos sin guardar en Git.
+ */
+cambios: number, 
+/**
+ * Commits que la carpeta del proyecto no tiene. `None`: no se pudo comparar.
+ */
+adelante: number | null, } } | { "tipo": "Borrada" } | { "tipo": "Ajena" } | { "tipo": "Ilegible", "dato": string };
+
+export type Copia = { carpeta: string, 
+/**
+ * `None`: no está en ninguna rama.
+ */
+rama: string | null, estado: EstadoCopia, 
+/**
+ * Milisegundos Unix de lo último que Git anotó en ella.
+ */
+movida: number | null, };
+
+export type ErrorGit = string;
 
 export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };

@@ -124,3 +124,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Si el encierro bloqueó algo y la IA no pidió permiso, el turno no termina con `Fin`.
 - **Cómo detectarlo:** Un motor simulado que choca con el encierro y cierra el turno sin preguntar.
 - **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0014 · Lo que no se puede probar en otro sistema, al menos se compila
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** todos
+- **Qué pasó:** La app no habría compilado en Windows: faltaba un icono y tres pruebas usaban enlaces de Unix. Nadie lo notó en dos cortes.
+- **Causa:** Todos los controles corren en Linux y el soporte de Windows se daba por escrito.
+- **Regla:** Al cerrar un corte, revisa los tipos para Windows y di con claridad que eso no es haberlo probado.
+- **Cómo detectarlo:** `cargo check --workspace --all-targets --target x86_64-pc-windows-gnu`; pide el compilador de `mingw-w64`.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
