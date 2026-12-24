@@ -5,7 +5,7 @@ mod repositorio;
 use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
-use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos, Reglas};
+use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos, Reglas, Relevo};
 use nucleo::{Avisos, Base, ErrorBase};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -68,7 +68,7 @@ impl Proyectos for ModuloProyectos {
             return Err(ErrorProyectos::NombreVacio);
         }
         let carpeta = self.carpeta_valida(carpeta)?;
-        let reglas = Reglas { ias: vec![ia], modo: Modo::Auto };
+        let reglas = Reglas { ias: vec![ia], modo: Modo::Auto, relevo: Relevo::default() };
         let proyecto = repositorio::insertar(&self.base, nombre, &carpeta, &reglas)
             .map_err(de_base)?
             .map_err(|proyecto| ErrorProyectos::CarpetaEnUso { proyecto })?;

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import type { CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import { Memoria } from "./modulos/contexto/Memoria";
 import { Conversacion } from "./modulos/hilos/Conversacion";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
+import { sinCuota } from "./modulos/motores/cuotas";
+import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, usable, type Eleccion } from "./modulos/motores/motores";
+import { Relevo } from "./modulos/motores/Relevo";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
@@ -12,15 +16,20 @@ import type { Motor, Puente } from "./puente";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
 import { Simbolo } from "./ui/Simbolo";
+import { useAhora } from "./ui/useAhora";
 import "./App.css";
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
+type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
+export type Vista = "hilo" | "motores" | "memoria";
+
+const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
 
 const agregarA = <T extends { id: number }>(lista: T[], uno: T) =>
   lista.some((x) => x.id === uno.id) ? lista.map((x) => (x.id === uno.id ? uno : x)) : [...lista, uno];
 
-/** `agregando` abre el formulario de entrada; solo lo usa el modo de navegador. */
-export function App({ puente, agregando = false }: { puente: Puente; agregando?: boolean }) {
+/** `agregando` y `vista` eligen qué se abre primero; solo los usa el modo de navegador. */
+export function App({ puente, agregando = false, vista: inicial = "hilo" }: { puente: Puente; agregando?: boolean; vista?: Vista }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   // Revisar las IAs tarda segundos: lo demás no las espera. `null` mientras se revisan.
   const [motores, setMotores] = useState<Motor[] | null>(null);
@@ -33,7 +42,10 @@ export function App({ puente, agregando = false }: { puente: Puente; agregando?:
   conocidos.current = pendientes;
   const [elegido, setElegido] = useState<number | null>(null);
   const [formulario, setFormulario] = useState(agregando);
-  const [elecciones, setElecciones] = useState<Record<number, Eleccion>>({});
+  const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
+  const [vista, setVista] = useState<Vista>(inicial);
+  const [cuotas, setCuotas] = useState<Cuotas>({});
+  const ahora = useAhora();
   const borradores = useRef(new Map<number, string>());
 
   const releerPendientes = useCallback(async () => {
@@ -53,6 +65,8 @@ export function App({ puente, agregando = false }: { puente: Puente; agregando?:
   const cargar = useCallback(async () => {
     setFallo(null);
     revisarIas();
+    // Lo que ya llegó por aviso es más nuevo. Sin cuotas, lo demás sigue funcionando.
+    void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
       const hilos = await Promise.all(proyectos.map((p) => puente.hiloPrincipal(p.id)));
@@ -74,7 +88,13 @@ export function App({ puente, agregando = false }: { puente: Puente; agregando?:
     // Primero escuchar, después pedir.
     const dejar = puente.escuchar((aviso) => {
       if (aviso.tipo === "HiloEstado") setEstados((e) => ({ ...e, [aviso.dato.hilo]: aviso.dato.estado }));
-      else if (aviso.tipo === "Permiso") setPendientes((p) => agregarA(p, aviso.dato));
+      else if (aviso.tipo === "Cuota") setCuotas((c) => ({ ...c, [aviso.dato.ia]: aviso.dato }));
+      else if (aviso.tipo === "HiloEvento") {
+        const { hilo, evento } = aviso.dato;
+        // Un relevo que no pidió la persona olvida lo que había elegido; el modo se queda.
+        if (evento.contenido.tipo === "Relevo" && evento.contenido.dato.por_que !== "APeticion")
+          setElecciones((es) => ({ ...es, [hilo]: { modo: es[hilo]?.modo } }));
+      } else if (aviso.tipo === "Permiso") setPendientes((p) => agregarA(p, aviso.dato));
       else if (aviso.tipo === "PermisoResuelto") {
         resueltos.current.add(aviso.dato.id);
         setPendientes((p) => p.filter((s) => s.id !== aviso.dato.id));
@@ -101,17 +121,58 @@ export function App({ puente, agregando = false }: { puente: Puente; agregando?:
     return hilo && { ...hilo, estado: estados[hilo.id] ?? hilo.estado };
   };
   const hilo = proyecto && hiloDe(proyecto);
-  const ia = proyecto?.reglas.ias[0];
-  const motor = motores?.find((m) => m.ia === ia);
-  const eleccion =
-    !proyecto || !hilo
-      ? null
-      : motores
-        ? eleccionValida(motor, proyecto.reglas.modo, elecciones[hilo.id])
-        : { modelo: null, esfuerzo: null, modo: proyecto.reglas.modo };
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
 
+  const elegir = (id: number, cambio: Partial<Eleccion>) => setElecciones((es) => ({ ...es, [id]: { ...es[id], ...cambio } }));
+
+  function caja(proyecto: Proyecto, hilo: Hilo, ultima: Ia | null) {
+    const { ias, modo } = proyecto.reglas;
+    const elegida = elecciones[hilo.id];
+    // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
+    if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null };
+    const { ia, motor, eleccion } = eleccionValida(motores, ias, ultima, modo, elegida);
+    const controles = motor && eleccion && (
+      <Controles motores={motores} ias={ias} motor={motor} eleccion={eleccion} alElegir={(cambio) => elegir(hilo.id, cambio)} />
+    );
+    return { ia, eleccion, controles };
+  }
+
+  /** Las que pueden seguir si la actual se detiene; las que tienen cuota, primero. */
+  const relevos = (proyecto: Proyecto) =>
+    proyecto.reglas.ias
+      .filter((ia) => motores?.some((m) => m.ia === ia && usable(m)))
+      .map((ia) => ({ ia, conCuota: !sinCuota(cuotas[ia], ahora) }))
+      .sort((a, b) => Number(b.conCuota) - Number(a.conCuota));
+
+  async function actualizarCuotas() {
+    await puente.actualizarCuotas();
+    const lista = await puente.cuotas();
+    setCuotas((c) => ({ ...c, ...porIa(lista) }));
+  }
+
+  const alHilo = () => setVista("hilo");
+
   function principal() {
+    if (vista === "motores")
+      return (
+        <Motores
+          motores={motores}
+          cuotas={cuotas}
+          actualizar={actualizarCuotas}
+          alVolver={alHilo}
+          panel={
+            proyecto && (
+              <Relevo
+                key={proyecto.id}
+                puente={puente}
+                proyecto={proyecto}
+                motores={motores}
+                alGuardado={(p) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) })}
+              />
+            )
+          }
+        />
+      );
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
     if (formulario)
       return (
@@ -134,23 +195,24 @@ export function App({ puente, agregando = false }: { puente: Puente; agregando?:
           }
         />
       );
-    if (!proyecto || !hilo || !ia) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
+    if (vista === "memoria" && proyecto) return <Memoria key={proyecto.id} puente={puente} proyecto={proyecto} alVolver={alHilo} />;
+    if (!proyecto || !hilo) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
     return (
       <>
         <header className="app-cabecera">
           <h1>{proyecto.nombre}</h1>
           <code>{proyecto.carpeta}</code>
+          <Boton className="app-memoria" onClick={() => setVista("memoria")}>
+            {textos.memoria.boton}
+          </Boton>
         </header>
         {avisoFallo}
         <Resguardo key={hilo.id}>
           <Conversacion
             puente={puente}
             hilo={hilo}
-            ia={ia}
-            eleccion={eleccion}
-            controles={
-              motor && eleccion && <Controles motor={motor} eleccion={eleccion} alElegir={(e) => setElecciones((es) => ({ ...es, [hilo.id]: e }))} />
-            }
+            caja={(ultima) => caja(proyecto, hilo, ultima)}
+            relevos={relevos(proyecto)}
             permisos={<Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />}
             hayPermiso={delHilo.length > 0}
             nombreModelo={modeloDe}
@@ -180,10 +242,14 @@ export function App({ puente, agregando = false }: { puente: Puente; agregando?:
           alElegir={(id) => {
             setElegido(id);
             setFormulario(false);
+            setVista("hilo");
           }}
-          alAgregar={() => setFormulario(true)}
+          alAgregar={() => {
+            setFormulario(true);
+            setVista("hilo");
+          }}
         />
-        <ListaMotores motores={motores} />
+        <ListaMotores motores={motores} cuotas={cuotas} alAbrir={() => setVista("motores")} />
       </aside>
       <main className="app-hoja">{principal()}</main>
     </div>

@@ -1,17 +1,17 @@
 # Módulo `hilos`
 
-- Estado: corte 1A construido, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.1.0
+- Estado: construido hasta el corte 1B, con pantalla
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.2.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
 
-Es el corazón: guarda la conversación y dirige cada turno. En el corte 1A solo hay chat principal, uno por proyecto; los hilos paralelos y los **ayudantes** llegan después.
+Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Por ahora solo hay chat principal, uno por proyecto; los hilos paralelos y los **ayudantes** llegan después.
 
 ## Contrato
 
-Se construye con `ModuloHilos::abrir(base, avisos, proyectos, permisos, motores)` e implementa `contratos::hilos::Hilos`.
+Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios` reúne lo que pide a otros módulos, e implementa `contratos::hilos::Hilos`.
 
 | Método | Qué hace | Errores propios |
 |---|---|---|
@@ -20,7 +20,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, proyectos, permisos, motores)
 | `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
 | `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
-| `continuar(hilo)` | Retoma un hilo interrumpido | `NadaQueContinuar` |
+| `continuar(hilo, ia)` | Retoma un hilo interrumpido, con la IA indicada o la que toque | `NadaQueContinuar`, `IaNoPermitida`, `ModoNoDisponible` |
 | `historia(hilo, antes_de, cuantos)` | Los últimos eventos (tope 500), del más viejo al más nuevo | `NoExiste` |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
@@ -28,12 +28,13 @@ Todos pueden dar `Base`.
 
 Avisos que publica, siempre después de guardar: `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
 
-Previsto para cortes posteriores, todavía fuera del contrato: abrir y archivar hilos hijos, cambiar de motor con nudo, terminar con resumen e identificar un turno.
+Previsto para cortes posteriores, todavía fuera del contrato: abrir y archivar hilos hijos, terminar con resumen e identificar un turno.
 
 ## Dependencias
 
 - Del núcleo: base de datos, avisos, reloj.
-- De otros contratos: `proyectos`, `motores`, `permisos`.
+- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git` y `consumo`.
+- Del núcleo también `tapar`, que quita los secretos.
 
 ## Cómo apagarlo
 
@@ -42,11 +43,11 @@ No se apaga: es parte del corazón de la app.
 ## Flujo principal
 
 1. `enviar` valida, guarda el mensaje en la cola y arranca un hilo del sistema si el hilo de conversación no tiene uno.
-2. Al abrir cada turno se leen de nuevo las reglas del proyecto; la IA es la primera de la lista.
-3. En una sola transacción: el mensaje pasa a enviado, se crea el turno, se agregan `Mensaje` e `Inicio` y el hilo pasa a `Trabajando`. Solo después se llama a la IA.
+2. Al abrir cada turno se leen de nuevo las reglas del proyecto; `reparto` elige la IA con ellas, con lo que dice `cuotas` y con la IA que venía trabajando.
+3. En una sola transacción: el mensaje pasa a enviado, se crea el turno, se agregan `Mensaje` e `Inicio` (y `Espero` o `Relevo` si los hubo) y el hilo pasa a `Trabajando`. Solo después se llama a la IA.
 4. La respuesta se guarda cada 500 ms y al cambiar de evento. Cada evento se guarda conforme llega.
 5. Si la IA pide permiso, decide `permisos`: permitir, negar o preguntar. Al preguntar el hilo queda en `EsperaPermiso`; puede haber varias a la vez. La decisión se guarda antes de contestar a la IA, y todo error cuenta como no.
-6. Al terminar bien sale el siguiente mensaje de la cola. Con límite, error o `detener` queda `Interrumpido` y la cola no avanza sola: la reactivan `enviar` (al final de la cola) o `continuar`.
+6. Al terminar bien sale el siguiente mensaje de la cola. Con error o `detener` queda `Interrumpido` y la cola no avanza sola: la reactivan `enviar` (al final de la cola) o `continuar`.
 7. Si la IA no recibió el mensaje interrumpido, `enviar` lo saca antes que la cola. Si la persona lo detuvo, no: escribir otra cosa no revive lo que canceló.
 
 `continuar` retoma la sesión guardada de la IA con «Continúa donde quedaste. Revisa primero qué quedó hecho.» y el modelo, esfuerzo y modo del último envío; si la IA nunca recibió ese mensaje (lo dice `EventoMotor::Sesion`), manda otra vez el original para no perderlo. Si el último turno sí había acabado, solo saca la cola.
@@ -55,25 +56,50 @@ Si la app se cerró a medias, al abrir todo turno en marcha queda `Interrumpido(
 
 Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesión guardada y el error lo dice: el siguiente empieza sin memoria, pero el hilo tiene salida.
 
+## Cuando una IA se queda sin cuota
+
+1. El turno se cierra con `Interrumpido(SinCuota)` y `cuotas` anota hasta cuándo.
+2. `reparto` decide con el mismo mensaje:
+   - **otra IA sigue:** se guarda el nudo (`Relevo`) y se abre otro turno;
+   - **se espera:** el hilo queda en `EsperaCuota`, con la IA, la hora y desde cuándo;
+   - **se detiene:** si el proyecto no releva solo, si no espera o si nadie sabe la hora. La persona continúa con la IA que elija.
+3. Si alguna IA ya había recibido el mensaje, la siguiente recibe «Continúa donde quedaste…», y también el pedido completo cuando ella no lo vio; si nadie lo había recibido, el original. En los dos casos, con los secretos tapados. La conversación no muestra un mensaje que la persona no escribió.
+4. Un error que no sea de cuota nunca releva solo: hay que verlo.
+5. No se reintenta sin fin. Una IA que llegó a su límite sin decir la hora no se prueba otra vez con ese mensaje, y un mensaje tiene como mucho 5 turnos por hora y 20 por día sin que la persona intervenga. «Continuar» empieza la cuenta de nuevo.
+6. Lo que sigue solo, y la cola que sale después de una espera, usan el modo con menos libertad entre el que se pidió y el que tiene hoy el proyecto.
+7. Justo antes de abrir la IA se leen otra vez las reglas: si ya no está en la lista o cambió el modo, el hilo se detiene y lo dice. Quitarla no detiene un turno que ya está en marcha.
+
+**La espera** está en disco (`hilos.espera`): qué mensaje es, si seguía en la cola y qué se intentó ya. Cada segundo vuelve a preguntar a `reparto`, porque la cuota o las reglas pueden cambiar, y sigue 5 segundos después de la hora anunciada. Al cerrar la app se queda como está y al abrirla continúa. `detener` la cancela. Lo que se escriba mientras tanto espera en la cola.
+
+**El paquete** se arma en `paquete.rs` solo si hace falta: la IA no vio turnos que otra recibió, no tiene sesión o cambiaron las decisiones del proyecto. Va antes del mensaje, separado por «Mensaje actual:». Lleva lo que esa IA no vio y se guarda antes de enviarse. Si Git no contesta, viaja sin su estado.
+
+**La IA elegida a mano** se intenta aunque parezca agotada, si ya lo parecía cuando la persona la eligió (`mensajes.insiste`). Si se agotó mientras el mensaje esperaba en la cola, decide el relevo. El modelo y el esfuerzo solo valen para la IA con la que se eligieron.
+
 ## Decisiones de diseño
+
+- El relevo es otro turno con el mismo mensaje, no un camino aparte ([ADR 0013](../adr/0013-relevo-entre-ias.md)).
+- La IA actual es la del último turno: no se guarda en otro lugar que pueda contradecirlo.
+- Los secretos se tapan en un solo sitio, al escribir eventos. El mensaje original queda intacto hasta que una IA lo recibe. Una solicitud de permiso se guarda exacta, porque es lo que se aprueba.
+- El texto que va llegando no se corta donde partiría un secreto: a la mitad no se reconocería. Para saberlo se le agrega un valor de prueba y se mira si `tapar` lo cubre. Tras 2 segundos de silencio se guarda completo, salvo que termine a medio secreto. Al llegar a 64 KB se guarda siempre; si había una llave privada abierta, lo que falta de ella también se tapa.
+- El consumo se deduce de los eventos con una sola función (`medir.rs`), al cerrar cada turno y al abrir la app. `medido` marca los que ya pasaron.
 
 - Registro de eventos: solo se agrega, no se edita. Evento y cambio de estado van en la misma transacción. Ver ADR 0004.
 - Un hilo del sistema por conversación con trabajo, sin ejecutor asíncrono. El cierre de cada turno se guarda con el candado de turnos activos puesto, para que un `enviar` simultáneo no quede olvidado en la cola.
 - Si la base falla, se suelta la sesión (eso cierra la CLI). Si tampoco se puede guardar el cierre, el hilo se repara en el siguiente `enviar`, `detener` o `continuar`, o al abrir la app.
 - Las reglas del proyecto no se copian: se leen al abrir cada turno.
 - El historial se lee por páginas.
-- Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Las solicitudes de permiso nunca.
+- Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
-- `EventoMotor::Cuota` se ignora hasta el 1B.
 
-Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo), `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
 
 ## Cómo probarlo
 
-`cargo test -p hilos`: RF-11 a RF-14, RF-20, RF-24, RF-25, el límite, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de `Motor`, `Proyectos` y `Permisos` en `tests/comun/`. Sin red ni cuota.
+`cargo test -p hilos`: RF-11 a RF-16, RF-18, RF-20, RF-22, RF-24, RF-25, RF-28 y RF-57, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de los demás módulos en `tests/comun/`. Las del relevo están en `tests/relevo/`. Sin red ni cuota.
 
 ## Pendientes y riesgos
 
+- La IA que entra puede repetir una acción que la anterior dejó a medias. El mensaje le pide revisar primero.
 - Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
 - Detener puede tardar unos 13 segundos si la IA no responde; la pantalla no lo explica.
 - Definir cómo propone hilos el chat principal con cada IA.

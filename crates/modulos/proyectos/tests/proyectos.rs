@@ -1,7 +1,7 @@
 use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
-use contratos::proyectos::{ErrorProyectos, Proyectos, Reglas};
+use contratos::proyectos::{ErrorProyectos, Proyectos, Reglas, Relevo};
 use nucleo::{Avisos, Base};
 use proyectos::ModuloProyectos;
 use std::fs;
@@ -64,7 +64,7 @@ fn empieza_con_una_ia_y_en_auto() {
 
     assert_eq!(proyecto.nombre, "Mi web");
     assert_eq!(proyecto.carpeta, carpeta);
-    assert_eq!(proyecto.reglas, Reglas { ias: vec![Ia::Codex], modo: Modo::Auto });
+    assert_eq!(proyecto.reglas, Reglas { ias: vec![Ia::Codex], modo: Modo::Auto, relevo: Relevo::default() });
     assert_eq!(mesa.modulo.obtener(proyecto.id), Ok(proyecto.clone()));
     assert_eq!(mesa.modulo.listar(), Ok(vec![proyecto.clone()]));
     assert_eq!(avisos.try_recv(), Ok(Aviso::Proyecto(proyecto)));
@@ -170,7 +170,7 @@ fn cambiar_reglas_guarda_y_avisa() {
     let mesa = Mesa::nueva();
     let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
     let avisos = mesa.avisos.escuchar();
-    let reglas = Reglas { ias: vec![Ia::Antigravity, Ia::Claude], modo: Modo::Plan };
+    let reglas = Reglas { ias: vec![Ia::Antigravity, Ia::Claude], modo: Modo::Plan, relevo: Relevo::default() };
 
     let proyecto = mesa.modulo.cambiar_reglas(id, reglas.clone()).unwrap();
 
@@ -187,9 +187,9 @@ fn cambiar_reglas_rechaza_vacia_repetida_y_sin_freno() {
     let avisos = mesa.avisos.escuchar();
 
     for reglas in [
-        Reglas { ias: vec![], modo: Modo::Auto },
-        Reglas { ias: vec![Ia::Claude, Ia::Codex, Ia::Claude], modo: Modo::Auto },
-        Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno },
+        Reglas { ias: vec![], modo: Modo::Auto, relevo: Relevo::default() },
+        Reglas { ias: vec![Ia::Claude, Ia::Codex, Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
+        Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno, relevo: Relevo::default() },
     ] {
         let resultado = mesa.modulo.cambiar_reglas(id, reglas);
         assert!(matches!(resultado, Err(ErrorProyectos::ReglaInvalida(_))), "{resultado:?}");
@@ -201,7 +201,7 @@ fn cambiar_reglas_rechaza_vacia_repetida_y_sin_freno() {
 #[test]
 fn cambiar_reglas_de_un_proyecto_que_no_existe() {
     let mesa = Mesa::nueva();
-    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::Auto };
+    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() };
     assert_eq!(mesa.modulo.cambiar_reglas(7, reglas), Err(ErrorProyectos::NoExiste));
     assert_eq!(mesa.modulo.obtener(7), Err(ErrorProyectos::NoExiste));
 }
@@ -220,7 +220,7 @@ fn unas_reglas_ilegibles_son_un_error() {
 fn todo_sigue_al_reabrir_la_base() {
     let mesa = Mesa::nueva();
     let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
-    let reglas = Reglas { ias: vec![Ia::Codex, Ia::Claude], modo: Modo::Preguntar };
+    let reglas = Reglas { ias: vec![Ia::Codex, Ia::Claude], modo: Modo::Preguntar, relevo: Relevo::default() };
     let guardado = mesa.modulo.cambiar_reglas(id, reglas).unwrap();
     let Mesa { dir, modulo, .. } = mesa;
     drop(modulo);
@@ -256,4 +256,14 @@ fn dos_registros_a_la_vez_no_se_cuelan() {
         assert!(resultados.iter().any(|r| matches!(r, Err(ErrorProyectos::CarpetaEnUso { .. }))), "{resultados:?}");
         assert_eq!(mesa.modulo.listar().unwrap().len(), 1);
     }
+}
+
+#[test]
+fn rnf_12_un_proyecto_anterior_recibe_el_relevo_de_fabrica() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let anterior = r#"{"ias":["Codex"],"modo":"Plan"}"#;
+    base(mesa.dir.path()).con(|c| c.execute("UPDATE proyectos SET reglas = ?1", [anterior])).unwrap();
+    let reglas = Reglas { ias: vec![Ia::Codex], modo: Modo::Plan, relevo: Relevo::default() };
+    assert_eq!(mesa.modulo.obtener(id).unwrap().reglas, reglas);
 }

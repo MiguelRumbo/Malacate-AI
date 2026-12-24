@@ -74,6 +74,13 @@
   white-space: nowrap;
 }
 
+.app-memoria {
+  flex: none;
+  align-self: center;
+  min-height: var(--alto-boton-cabecera);
+  margin-left: auto;
+}
+
 .app-cargando {
   margin: auto;
   color: var(--tinta3);

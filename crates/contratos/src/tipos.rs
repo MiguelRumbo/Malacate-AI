@@ -1,5 +1,8 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
+use crate::contexto::{Decision, ErrorContexto, Paquete};
+use crate::cuotas::{CuotaDeIa, ErrorCuotas};
+use crate::reparto::PorQue;
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
 use ts_rs::{Config, TS};
@@ -22,9 +25,11 @@ fn tipos_de_pantalla_al_dia() {
         Solicitud,
         Respuesta,
         ErrorPermisos,
+        Relevo,
         Reglas,
         Proyecto,
         ErrorProyectos,
+        PorQue,
         Motivo,
         Estado,
         Hilo,
@@ -33,6 +38,12 @@ fn tipos_de_pantalla_al_dia() {
         Contenido,
         Evento,
         ErrorHilos,
+        Ventana,
+        CuotaDeIa,
+        ErrorCuotas,
+        Decision,
+        Paquete,
+        ErrorContexto,
         Aviso,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");

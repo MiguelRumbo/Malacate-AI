@@ -1,4 +1,4 @@
-//! Contrato de `proyectos`, versión 0.1.0.
+//! Contrato de `proyectos`, versión 0.2.0.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
@@ -11,6 +11,26 @@ pub struct Reglas {
     /// En orden de preferencia. Una IA que no está aquí nunca recibe nada.
     pub ias: Vec<Ia>,
     pub modo: Modo,
+    #[serde(default)]
+    pub relevo: Relevo,
+}
+
+/// Qué hacer cuando una IA se queda sin cuota.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Relevo {
+    /// Cambiar de IA sin preguntar.
+    pub solo: bool,
+    /// Volver a la primera de la lista cuando recupere su cuota.
+    pub volver: bool,
+    /// Si ninguna tiene cuota, esperar y continuar sin que la persona lo pida.
+    pub esperar: bool,
+}
+
+impl Default for Relevo {
+    fn default() -> Self {
+        Self { solo: true, volver: false, esperar: true }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

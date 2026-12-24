@@ -1,11 +1,12 @@
 mod comun;
+mod relevo;
 
 use comun::*;
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::*;
-use hilos::ModuloHilos;
+use hilos::{ModuloHilos, Servicios};
 use nucleo::{Avisos, Base};
 use std::sync::atomic::Ordering;
 use std::thread;
@@ -113,12 +114,12 @@ fn una_sesion_perdida_no_deja_el_hilo_sin_salida() {
     mundo.enviar("dos");
     mundo.esperar_estado(Estado::Interrumpido(Motivo::Error("no existe esa sesión".into())));
     mundo.claude.guion(perdida());
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar(
         "lo dice",
-        || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(d)) if d.contains("sin recordarla")),
+        || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(d)) if d.contains("empezará una nueva")),
     );
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar("sale", || mundo.claude.registro.mensajes().len() == 4 && mundo.estado() == Estado::Listo);
     let previas: Vec<_> = mundo
         .claude
@@ -129,8 +130,8 @@ fn una_sesion_perdida_no_deja_el_hilo_sin_salida() {
         .iter()
         .map(|p| (p.mensaje.clone(), p.sesion_previa.is_some()))
         .collect();
-    let dos = |con| ("dos".to_string(), con);
-    assert_eq!(previas[1..], [dos(true), dos(true), dos(false)]);
+    let con_paquete = "PAQUETE 1\n\nMensaje actual:\ndos".to_string();
+    assert_eq!(previas[1..], [("dos".into(), true), ("dos".into(), true), (con_paquete, false)]);
 }
 
 #[test]
@@ -399,14 +400,8 @@ fn reabrir(mundo: &Mundo) -> (Base, std::sync::Arc<MotorDoble>, ModuloHilos) {
     mundo.base.con(|c| c.execute("VACUUM INTO ?1", [archivo.to_str().unwrap()])).unwrap();
     let base = Base::abrir(&archivo).unwrap();
     let nuevo = motor(Ia::Claude, &base);
-    let hilos = ModuloHilos::abrir(
-        base.clone(),
-        Avisos::default(),
-        mundo.proyectos.clone(),
-        mundo.permisos.clone(),
-        vec![nuevo.clone()],
-    )
-    .unwrap();
+    let servicios = Servicios { motores: vec![nuevo.clone()], ..mundo.servicios.clone() };
+    let hilos = ModuloHilos::abrir(base.clone(), Avisos::default(), servicios).unwrap();
     (base, nuevo, hilos)
 }
 
@@ -443,14 +438,14 @@ fn rf_24_un_mensaje_guardado_sin_turno_no_queda_varado() {
     let sql = "INSERT INTO mensajes (hilo, envio, situacion) VALUES (?1, ?2, 'en_cola')";
     mundo.base.con(|c| c.execute(sql, (mundo.hilo, envio))).unwrap();
     let (_base, nuevo, hilos) = reabrir(&mundo);
-    hilos.continuar(mundo.hilo).unwrap();
+    hilos.continuar(mundo.hilo, None).unwrap();
     esperar("sale", || nuevo.registro.mensajes() == ["no salí"]);
 }
 
 #[test]
 fn rf_24_continuar_retoma_la_sesion() {
     let mundo = Mundo::nuevo();
-    assert_eq!(mundo.hilos.continuar(mundo.hilo), Err(ErrorHilos::NadaQueContinuar));
+    assert_eq!(mundo.hilos.continuar(mundo.hilo, None), Err(ErrorHilos::NadaQueContinuar));
     mundo.claude.guion(vec![
         Paso::Emite(EventoMotor::Sesion("s1".into())),
         Paso::Emite(EventoMotor::Sesion("s2".into())),
@@ -458,7 +453,7 @@ fn rf_24_continuar_retoma_la_sesion() {
     ]);
     mundo.enviar("haz algo");
     interrumpido_error(&mundo);
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     mundo.esperar_estado(Estado::Listo);
     esperar("el segundo", || mundo.claude.registro.mensajes().len() == 2);
 
@@ -470,7 +465,7 @@ fn rf_24_continuar_retoma_la_sesion() {
         (Some("m1"), Some("alto"), Modo::Auto)
     );
     assert!(mundo.contenidos().contains(&Contenido::Mensaje(pedido.mensaje)));
-    assert_eq!(mundo.hilos.continuar(mundo.hilo), Err(ErrorHilos::NadaQueContinuar));
+    assert_eq!(mundo.hilos.continuar(mundo.hilo, None), Err(ErrorHilos::NadaQueContinuar));
 }
 
 #[test]
@@ -486,14 +481,14 @@ fn rf_24_continuar_no_pierde_un_mensaje_que_la_ia_no_recibio() {
 
     // Se envía el original, pero ya recibido no se repite: la IA pudo haber hecho algo.
     mundo.claude.guion(vec![sesion(), Paso::Emite(EventoMotor::Error("se cayó".into()))]);
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar("el original", || mundo.claude.registro.mensajes().len() == 3);
     interrumpido_error(&mundo);
     mundo.claude.falla_al_iniciar(ErrorMotor::Falla("no arrancó".into()));
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar("continúa", || mundo.claude.registro.mensajes().len() == 4);
     interrumpido_error(&mundo);
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar("otra vez", || mundo.claude.registro.mensajes().len() == 5 && mundo.estado() == Estado::Listo);
 
     let continua = "Continúa donde quedaste. Revisa primero qué quedó hecho.";
@@ -512,7 +507,7 @@ fn rf_24_continuar_sin_sesion_manda_el_original_y_antes_que_la_cola() {
     llave.abrir();
     interrumpido_error(&mundo);
 
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar("todo", || mundo.claude.registro.mensajes().len() == 3 && mundo.estado() == Estado::Listo);
     assert_eq!(mundo.claude.registro.mensajes(), ["original", "original", "después"]);
     assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].sesion_previa, None);
@@ -576,13 +571,13 @@ fn continuar_tras_un_turno_acabado_solo_saca_la_cola() {
     interrumpido_error(&mundo);
     mundo.proyectos.ias(vec![Ia::Claude]);
 
-    mundo.hilos.continuar(mundo.hilo).unwrap();
+    mundo.hilos.continuar(mundo.hilo, None).unwrap();
     esperar("la cola", || mundo.claude.registro.mensajes().len() == 2 && mundo.estado() == Estado::Listo);
     assert_eq!(mundo.claude.registro.mensajes(), ["uno", "dos"]);
 }
 
 #[test]
-fn un_limite_deja_la_hora_y_no_pierde_el_mensaje() {
+fn un_limite_sin_hora_util_se_detiene_y_no_pierde_el_mensaje() {
     let mundo = Mundo::nuevo();
     let llave = Llave::default();
     mundo.claude.guion(vec![
@@ -594,7 +589,7 @@ fn un_limite_deja_la_hora_y_no_pierde_el_mensaje() {
     mundo.enviar("dos");
     llave.abrir();
 
-    mundo.esperar_estado(Estado::Interrumpido(Motivo::SinCuota { reinicio: Some(123) }));
+    mundo.esperar_estado(Estado::Interrumpido(Motivo::SinCuota { reinicio: None }));
     assert_eq!(mundo.contenidos()[0], Contenido::Mensaje("uno".into()));
     assert_eq!(mundo.cola(), ["dos"]);
     assert_eq!(mundo.claude.registro.mensajes(), ["uno"]);

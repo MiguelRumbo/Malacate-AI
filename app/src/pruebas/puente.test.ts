@@ -4,7 +4,7 @@ import { crearPuenteSimulado } from "../puente";
 
 afterEach(() => vi.useRealTimers());
 
-const envio = { texto: "hola", modelo: null, esfuerzo: null, modo: "Auto" } as const;
+const envio = { texto: "hola", ia: null, modelo: null, esfuerzo: null, modo: "Auto" } as const;
 
 test("el puente simulado responde, avisa y detiene", async () => {
   vi.useFakeTimers();
@@ -31,7 +31,7 @@ test("el puente simulado responde, avisa y detiene", async () => {
 
   dejar();
   const antes = avisos.length;
-  await puente.continuar(hilo.id);
+  await puente.continuar(hilo.id, null);
   await vi.runAllTimersAsync();
   expect(avisos).toHaveLength(antes);
 });
@@ -42,4 +42,19 @@ test("un permiso se resuelve una sola vez", async () => {
   await puente.resolverPermiso(solicitud!.id, false);
   expect(await puente.permisosPendientes()).toEqual([]);
   await expect(puente.resolverPermiso(solicitud!.id, true)).rejects.toEqual({ tipo: "YaResuelta" });
+});
+
+test("el simulado enseña un relevo con su paquete, una espera que se cancela y las cuotas", async () => {
+  const relevo = crearPuenteSimulado("relevo");
+  const historia = await relevo.historia(1, null, 200);
+  expect(historia.map((e) => e.contenido.tipo)).toContain("Relevo");
+  const inicio = historia.filter((e) => e.contenido.tipo === "Inicio").at(-1)!.contenido;
+  if (inicio.tipo !== "Inicio") throw new Error("sin inicio");
+  expect((await relevo.paquete(inicio.dato.paquete!)).texto).toBeTruthy();
+  expect((await relevo.cuotas()).map((c) => c.ia)).toEqual(["Claude", "Codex", "Antigravity"]);
+
+  const espera = crearPuenteSimulado("espera");
+  expect((await espera.hiloPrincipal(1)).estado.tipo).toBe("EsperaCuota");
+  await espera.detener(1);
+  expect((await espera.hiloPrincipal(1)).estado.tipo).toBe("Interrumpido");
 });

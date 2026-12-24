@@ -275,7 +275,39 @@ Primero con motores simulados, sin cuota. Después, **con permiso**, en un proye
 | B6 | Medir tokens y tiempos, incluidos los turnos del 1A | consumo | RF-57, RF-59: el mismo turno dos veces |
 | B7 | Medidores, nudo, «Ver lo que recibió», anillo de contexto y lista de IAs del proyecto | app | RF-26 y pantallas 02, 19 y 25 |
 
-**Decisión para entonces:** cuántas conversaciones recientes viajan en el paquete; más contexto gasta más cuota en cada relevo.
+## Cómo se construye
+
+Decisiones en el [ADR 0013](../adr/0013-relevo-entre-ias.md). Rama `feat/etapa-1b-relevo`. Rigen las reglas del 1A.
+
+| Tarea | Puntaje | Quién | Ronda |
+|---|---|---|---|
+| B0 Contratos y esqueletos | A3 R1 I1 C0 V0 = 6 | orquestador, Opus | 1 |
+| B1 `cuotas` | A1 R1 I1 C1 V0 = 5 | implementador, Sonnet | 2 |
+| B2 `reparto` | A1 R1 I0 C0 V0 = 3 | orquestador | 2 |
+| B3 `contexto` y tapar secretos en `nucleo` | A2 R2 I1 C1 V0 = 8 | implementador, Sonnet | 2 |
+| B4 `git` | A1 R2 I1 C1 V0 = 7 | implementador, Sonnet | 2 |
+| B6 `consumo` | A1 R1 I0 C1 V0 = 4 | implementador, Sonnet | 2 |
+| B5 `hilos` y armado de la app | A3 R2 I1 C0 V1 = 9 | orquestador, Opus | 3 |
+| B7 Pantallas | A2 R1 I1 C2 V3 = 10 | implementador; revisa Opus | 3 |
+| B8 Auditoría, revisión y ventana real | A2 R3 I1 C2 V2 = 13 | auditor, revisor y orquestador, Opus | 4 |
+
+## Lo que más puede fallar
+
+1. **Un relevo manda contexto a una IA quitada de la lista.** Las reglas se leen en cada elección, también al terminar la espera (B5).
+2. **Dos IAs agotadas se relevan sin fin.** Cada mensaje recuerda las que ya no pudieron y tiene un tope de turnos (B2 y B5).
+3. **La hora de reinicio ya pasó o es de hace un segundo.** No se repite sin pausa: cuenta como desconocida (B1).
+4. **Se cierra la app durante la espera.** Al abrir sigue esperando, o continúa si ya es hora (B5).
+5. **La historia trae un texto que imita al paquete o una llave.** Va como dato y tapada (B3).
+
+- [x] B0
+- [x] B1
+- [x] B2
+- [x] B3
+- [x] B4
+- [x] B5
+- [x] B6
+- [x] B7
+- [x] B8
 
 # Corte 1C: contexto y rescate
 

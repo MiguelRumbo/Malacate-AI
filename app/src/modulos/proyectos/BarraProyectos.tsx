@@ -11,6 +11,7 @@ export type ProyectoEnBarra = { proyecto: Proyecto; estado: Estado | undefined; 
 function estadoDe({ estado, teNecesita }: ProyectoEnBarra) {
   if (teNecesita || estado?.tipo === "EsperaPermiso") return "teNecesita";
   if (estado?.tipo === "Trabajando") return "trabajando";
+  if (estado?.tipo === "EsperaCuota") return "espera";
   return estado?.tipo === "Interrumpido" ? "interrumpido" : "quieto";
 }
 

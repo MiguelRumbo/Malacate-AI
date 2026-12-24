@@ -1,8 +1,8 @@
 # Módulo `reparto`
 
-- Estado: planeado. Etapa 1 para el relevo y etapa 2 para los ayudantes
-- Contrato: `crates/contratos/src/reparto.rs` · versión 0.1.0 (borrador)
-- Código: `crates/modulos/reparto/` · pantalla: `app/src/modulos/reparto/`
+- Estado: relevo construido en el corte 1B; los ayudantes y las reglas de fábrica llegan en la etapa 2
+- Contrato: `crates/contratos/src/reparto.rs` · versión 0.1.0
+- Código: `crates/modulos/reparto/` · pantalla: el menú de IAs, en `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
 
 ## Propósito
@@ -15,9 +15,11 @@ Es la única puerta que decide quién trabaja: al empezar, al delegar y al relev
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `elegir` | tipo de tarea, reglas del proyecto, empresa del modelo que construyó (si ya hay algo construido), intentos previos | `Eleccion`: **motor, modelo, esfuerzo, motivo y regla aplicada**; esperar hasta una hora; **preguntar**, con las opciones y el motivo; o ninguna | ninguno propio |
+| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona y las reglas de relevo | `Eleccion`: trabaja una IA (y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
 
-El módulo lee las cuotas de `cuotas` y decide con una **función sin efectos**: recibe todo como dato, incluidas las cuotas, y las mismas entradas dan la misma respuesta.
+Es una **función sin efectos**: recibe todo como dato, incluidas las cuotas, y las mismas entradas dan la misma respuesta.
+
+En la etapa 2 se agregan tipo de tarea, modelo, esfuerzo y regla aplicada.
 
 ### Eventos que emite
 
@@ -29,8 +31,7 @@ Ninguno.
 
 ## Dependencias
 
-- Del núcleo: reloj.
-- De otros contratos: `cuotas` (`cuotas`) y `motores` (`disponibles`), para saber qué IAs y modelos hay.
+Ninguna: `hilos` le pasa todo.
 
 ## Cómo apagarlo
 
@@ -39,11 +40,13 @@ Ninguno.
 
 ## Flujo principal
 
-1. Quita las IAs no permitidas en el proyecto, apagadas o ya intentadas.
-2. Quita las que no tienen cuota.
-3. Aplica las reglas. Si dos chocan, **gana la más específica**; si empatan, la que esté más arriba.
-4. Donde la evidencia no distingue, gana la que tenga más cuota.
-5. Si no queda ninguna con cuota, devuelve la hora del reinicio más cercano.
+1. Solo cuentan las IAs permitidas que ofrecen el modo.
+2. El orden es: la que pidió la persona, la que venía trabajando y la lista del proyecto. Con «volver a la primera» encendido, la que venía trabajando no tiene ventaja.
+3. Trabaja la primera con cuota que no se haya intentado ya con este mensaje.
+4. Si hay que cambiar de IA por falta de cuota y el proyecto no releva solo, pregunta.
+5. Si no queda ninguna, espera a la que vuelva antes; sin hora conocida, o si el proyecto no espera, se detiene.
+
+En la etapa 2 las reglas se aplican entre los pasos 2 y 3. Si dos chocan, **gana la más específica**; si empatan, la que esté más arriba.
 
 Al relevar, la IA que entra recibe el paquete de [`contexto`](contexto.md), que **no depende de un resumen de la IA agotada**.
 
@@ -87,7 +90,7 @@ Malacate avisa cuando sus resultados contradigan una regla. No se concluye nada 
 
 ## Cómo probarlo
 
-Una tabla de casos, sin gastar cuota. RF-15, RF-16, RF-18 y RF-38. Casos: ninguna permitida, todas agotadas, reinicio desconocido, dos reglas que chocan, revisor de la misma empresa y cambio de regla a medio turno.
+`cargo test -p reparto`: una tabla de casos, sin cuota. Cubre ninguna permitida, todas agotadas, reinicio desconocido, la IA pedida y los tres interruptores. Para la etapa 2 (RF-38) faltan dos reglas que chocan y revisor de la misma empresa.
 
 ## Pendientes y riesgos
 

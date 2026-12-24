@@ -4,12 +4,14 @@ mod avisos;
 mod base;
 mod candado;
 mod nombres;
+mod secretos;
 
 pub use avisos::Avisos;
 pub use base::{Base, ErrorBase};
 pub use candado::{Candado, ErrorCandado, candado};
 pub use nombres::{es_credencial, es_protegida};
 pub use rusqlite;
+pub use secretos::tapar;
 
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io;

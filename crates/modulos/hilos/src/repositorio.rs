@@ -1,9 +1,10 @@
 //! Todo el SQL del módulo.
 
+use crate::turno::Salida;
 use contratos::hilos::*;
 use contratos::motores::Ia;
 use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
-use nucleo::{Base, ahora};
+use nucleo::{Base, ahora, tapar};
 
 const TABLAS: &str = "
 CREATE TABLE hilos (id INTEGER PRIMARY KEY, proyecto INTEGER NOT NULL UNIQUE, estado TEXT NOT NULL);
@@ -32,8 +33,17 @@ CREATE TABLE eventos (
 CREATE INDEX eventos_de_un_hilo ON eventos (hilo, numero);
 ";
 
-pub(crate) fn ocupado(estado: &Estado) -> bool {
-    matches!(estado, Estado::Trabajando | Estado::EsperaPermiso)
+const RELEVO: &str = "
+ALTER TABLE sesiones ADD COLUMN decisiones TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE turnos ADD COLUMN medido INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE hilos ADD COLUMN espera TEXT;
+ALTER TABLE mensajes ADD COLUMN insiste INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX eventos_de_un_turno ON eventos (turno, numero);
+CREATE INDEX turnos_de_un_hilo ON turnos (hilo, id);
+";
+
+pub(crate) fn en_marcha(estado: &Estado) -> bool {
+    matches!(estado, Estado::Trabajando | Estado::EsperaPermiso | Estado::EsperaCuota { .. })
 }
 
 fn json<T>(resultado: serde_json::Result<T>) -> rusqlite::Result<T> {
@@ -45,7 +55,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS]).map_err(|e| ErrorHilos::Base(e.to_string()))?;
+        base.migrar("hilos", &[TABLAS, RELEVO]).map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
 
@@ -81,7 +91,7 @@ impl Repositorio {
     }
 
     /// Los que tenían un turno en marcha o un mensaje que no alcanzó a salir.
-    pub fn a_medias(&self) -> Result<Vec<i64>, ErrorHilos> {
+    pub fn a_medias(&self) -> Result<Vec<(i64, Estado)>, ErrorHilos> {
         let todos: Vec<(i64, String, bool)> = self.con(|c| {
             c.prepare(
                 "SELECT id, estado, EXISTS (SELECT 1 FROM mensajes m WHERE m.hilo = hilos.id AND situacion = 'en_cola')
@@ -90,19 +100,20 @@ impl Repositorio {
             .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
             .collect()
         })?;
-        let a_medias = |estado: &str, cola: bool| {
-            serde_json::from_str(estado).is_ok_and(|e| ocupado(&e) || cola && e == Estado::Listo)
+        let a_medias = |(id, estado, cola): (i64, String, bool)| {
+            let estado = serde_json::from_str(&estado).ok()?;
+            (en_marcha(&estado) || cola && estado == Estado::Listo).then_some((id, estado))
         };
-        Ok(todos.into_iter().filter(|(_, estado, cola)| a_medias(estado, *cola)).map(|(id, ..)| id).collect())
+        Ok(todos.into_iter().filter_map(a_medias).collect())
     }
 
-    /// Devuelve el mensaje y cómo estaba el hilo al guardarlo.
-    pub fn encolar(&self, hilo: i64, envio: &Envio) -> Result<(i64, Estado), ErrorHilos> {
+    /// Devuelve el mensaje y cómo estaba el hilo al guardarlo. `insiste`: quiere a esa IA aunque no tenga cuota.
+    pub fn encolar(&self, hilo: i64, envio: &Envio, insiste: bool) -> Result<(i64, Estado), ErrorHilos> {
         self.con(|c| {
             let texto = json(serde_json::to_string(envio))?;
             c.execute(
-                "INSERT INTO mensajes (hilo, envio, situacion) VALUES (?1, ?2, 'en_cola')",
-                params![hilo, texto],
+                "INSERT INTO mensajes (hilo, envio, situacion, insiste) VALUES (?1, ?2, 'en_cola', ?3)",
+                params![hilo, texto, insiste],
             )?;
             let id = c.last_insert_rowid();
             let estado = c.query_row("SELECT estado FROM hilos WHERE id = ?1", [hilo], |f| {
@@ -120,9 +131,25 @@ impl Repositorio {
         })
     }
 
+    /// El que sigue en la cola.
+    pub fn siguiente(&self, hilo: i64) -> Result<Option<Salida>, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                "SELECT id, envio, insiste FROM mensajes WHERE hilo = ?1 AND situacion = 'en_cola' ORDER BY id LIMIT 1",
+                [hilo],
+                |f| {
+                    let EnCola { id, envio } = en_cola(f)?;
+                    let forzada = envio.ia.filter(|_| f.get(2).unwrap_or(false));
+                    Ok(Salida { en_cola: true, forzada, ..Salida::nueva(id) })
+                },
+            )
+            .optional()
+        })
+    }
+
     /// El hilo del mensaje retirado.
     pub fn retirar(&self, mensaje: i64) -> Result<i64, ErrorHilos> {
-        self.con(|c| {
+        let retirado = self.con(|c| {
             let retirado = c
                 .query_row(
                     "UPDATE mensajes SET situacion = 'retirado' WHERE id = ?1 AND situacion = 'en_cola' RETURNING hilo",
@@ -131,6 +158,7 @@ impl Repositorio {
                 )
                 .optional()?;
             if let Some(hilo) = retirado {
+                tapar_mensaje(c, mensaje)?;
                 return Ok(Ok(hilo));
             }
             let situacion: Option<String> =
@@ -139,7 +167,9 @@ impl Repositorio {
                 Some("enviado") => ErrorHilos::YaEnviado,
                 _ => ErrorHilos::NoExiste,
             }))
-        })?
+        })?;
+        let _ = self.0.limpiar();
+        retirado
     }
 
     /// El último turno: su número, el mensaje que lo abrió y si la IA lo acabó.
@@ -157,33 +187,150 @@ impl Repositorio {
         })
     }
 
-    pub fn sesion(&self, hilo: i64, ia: Ia) -> Result<Option<String>, ErrorHilos> {
+    /// La IA que hizo el último turno.
+    pub fn ultima_ia(&self, hilo: i64) -> Result<Option<Ia>, ErrorHilos> {
         self.con(|c| {
-            let ia = json(serde_json::to_string(&ia))?;
-            c.query_row("SELECT sesion FROM sesiones WHERE hilo = ?1 AND ia = ?2", params![hilo, ia], |f| f.get(0))
-                .optional()
+            c.query_row("SELECT ia FROM turnos WHERE hilo = ?1 ORDER BY id DESC LIMIT 1", [hilo], |f| {
+                json(serde_json::from_str(&f.get::<_, String>(0)?))
+            })
+            .optional()
         })
     }
 
-    /// Si esa IA llegó a abrir sesión con este mensaje, aunque no lo terminara.
-    pub fn recibio(&self, mensaje: i64, ia: Ia) -> Result<bool, ErrorHilos> {
+    pub fn eventos_de(&self, turno: i64) -> Result<Vec<Evento>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT numero, turno, cuando, contenido FROM eventos WHERE turno = ?1 ORDER BY numero")?
+                .query_map([turno], evento)?
+                .collect()
+        })
+    }
+
+    /// Los turnos que esta IA no vio, del más nuevo al más viejo. Cuenta también el que no se recibió si otra IA
+    /// siguió con su mensaje: ahí quedó escrito.
+    pub fn no_vistos(&self, hilo: i64, ia: Ia, con_sesion: bool) -> Result<Vec<i64>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(
+                "SELECT id FROM turnos t WHERE hilo = ?1
+                   AND EXISTS (SELECT 1 FROM turnos u WHERE u.mensaje = t.mensaje AND u.id >= t.id AND u.recibido)
+                   AND id > COALESCE(
+                     (SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido AND ?3), 0)
+                 ORDER BY id DESC",
+            )?
+            .query_map(params![hilo, json(serde_json::to_string(&ia))?, con_sesion], |f| f.get(0))?
+            .collect()
+        })
+    }
+
+    /// El primer mensaje de la conversación.
+    pub fn objetivo(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                "SELECT m.id, m.envio FROM turnos t JOIN mensajes m ON m.id = t.mensaje WHERE t.hilo = ?1 ORDER BY t.id LIMIT 1",
+                [hilo],
+                en_cola,
+            )
+            .optional()
+        })
+        .map(|m| m.map(|m| m.envio.texto))
+    }
+
+    /// Los turnos cerrados que falta medir, con su proyecto.
+    pub fn sin_medir(&self) -> Result<Vec<(i64, i64, i64)>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(
+                "SELECT t.id, t.hilo, h.proyecto FROM turnos t JOIN hilos h ON h.id = t.hilo WHERE NOT t.medido ORDER BY t.id",
+            )?
+            .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
+            .collect()
+        })
+    }
+
+    pub fn medido(&self, turno: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE turnos SET medido = 1 WHERE id = ?1", [turno]).map(drop))
+    }
+
+    /// La conversación guardada de esa IA y las decisiones que ya conoce.
+    pub fn sesion(&self, hilo: i64, ia: Ia) -> Result<Option<(String, String)>, ErrorHilos> {
         self.con(|c| {
             let ia = json(serde_json::to_string(&ia))?;
+            c.query_row("SELECT sesion, decisiones FROM sesiones WHERE hilo = ?1 AND ia = ?2", params![hilo, ia], |f| {
+                Ok((f.get(0)?, f.get(1)?))
+            })
+            .optional()
+        })
+    }
+
+    /// Si alguna IA, o esa, llegó a recibir este mensaje, aunque no lo terminara.
+    pub fn recibido(&self, mensaje: i64, ia: Option<Ia>) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            let ia = ia.map(|ia| json(serde_json::to_string(&ia))).transpose()?;
             c.query_row(
-                "SELECT EXISTS (SELECT 1 FROM turnos WHERE mensaje = ?1 AND ia = ?2 AND recibido)",
+                "SELECT EXISTS (SELECT 1 FROM turnos WHERE mensaje = ?1 AND recibido AND (?2 IS NULL OR ia = ?2))",
                 params![mensaje, ia],
                 |f| f.get(0),
             )
         })
     }
 
-    pub fn guardar_sesion(&self, hilo: i64, turno: i64, ia: Ia, sesion: &str) -> Result<(), ErrorHilos> {
+    /// La primera IA que llevó este mensaje.
+    pub fn primera_ia(&self, mensaje: i64) -> Result<Option<Ia>, ErrorHilos> {
+        self.con(|c| {
+            c.query_row("SELECT ia FROM turnos WHERE mensaje = ?1 ORDER BY id LIMIT 1", [mensaje], |f| {
+                json(serde_json::from_str(&f.get::<_, String>(0)?))
+            })
+            .optional()
+        })
+    }
+
+    /// `None`: se pidió de la cola y ya no está ahí.
+    pub fn envio(&self, mensaje: i64, en_la_cola: bool) -> Result<Option<Envio>, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                "SELECT id, envio FROM mensajes WHERE id = ?1 AND (NOT ?2 OR situacion = 'en_cola')",
+                params![mensaje, en_la_cola],
+                en_cola,
+            )
+            .optional()
+        })
+        .map(|m| m.map(|m| m.envio))
+    }
+
+    /// Lo que quedó sin salir por falta de cuota.
+    pub fn espera(&self, hilo: i64) -> Result<Option<Salida>, ErrorHilos> {
+        self.con(|c| {
+            let espera: Option<String> = c.query_row("SELECT espera FROM hilos WHERE id = ?1", [hilo], |f| f.get(0))?;
+            espera.map(|e| json(serde_json::from_str(&e))).transpose()
+        })
+    }
+
+    pub fn guardar_espera(&self, hilo: i64, salida: &Salida) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let salida = json(serde_json::to_string(salida))?;
+            c.execute("UPDATE hilos SET espera = ?1 WHERE id = ?2", params![salida, hilo]).map(drop)
+        })
+    }
+
+    pub fn guardar_sesion(
+        &self,
+        hilo: i64,
+        turno: i64,
+        ia: Ia,
+        sesion: &str,
+        decisiones: &str,
+    ) -> Result<(), ErrorHilos> {
         self.con(|c| {
             let ia = json(serde_json::to_string(&ia))?;
             c.execute("UPDATE turnos SET recibido = 1 WHERE id = ?1", [turno])?;
-            c.execute("INSERT OR REPLACE INTO sesiones VALUES (?1, ?2, ?3)", params![hilo, ia, sesion])?;
-            Ok(())
-        })
+            c.execute(
+                "INSERT OR REPLACE INTO sesiones (hilo, ia, sesion, decisiones) VALUES (?1, ?2, ?3, ?4)",
+                params![hilo, ia, sesion, decisiones],
+            )?;
+            // Ya no hace falta intacto: no se vuelve a enviar.
+            let mensaje = c.query_row("SELECT mensaje FROM turnos WHERE id = ?1", [turno], |f| f.get(0))?;
+            tapar_mensaje(c, mensaje)
+        })?;
+        let _ = self.0.limpiar();
+        Ok(())
     }
 
     /// Si dos turnos seguidos fallan sin que la IA reciba el mensaje, su conversación guardada ya no sirve.
@@ -220,6 +367,7 @@ impl Repositorio {
                 }
             }
             let ia = json(serde_json::to_string(&ia))?;
+            c.execute("UPDATE hilos SET espera = NULL WHERE id = ?1", [hilo])?;
             c.execute("INSERT INTO turnos (hilo, mensaje, ia) VALUES (?1, ?2, ?3)", params![hilo, mensaje, ia])?;
             let turno = c.last_insert_rowid();
             c.execute("UPDATE mensajes SET turno = ?1 WHERE id = ?2", [turno, mensaje])?;
@@ -243,19 +391,47 @@ impl Repositorio {
                 "SELECT numero, turno, cuando, contenido FROM eventos
                  WHERE hilo = ?1 AND numero < ?2 ORDER BY numero DESC LIMIT ?3",
             )?
-            .query_map(params![hilo, antes_de.unwrap_or(i64::MAX), cuantos.min(500)], |f| {
-                Ok(Evento {
-                    numero: f.get(0)?,
-                    turno: f.get(1)?,
-                    cuando: f.get(2)?,
-                    contenido: json(serde_json::from_str(&f.get::<_, String>(3)?))?,
-                })
-            })?
+            .query_map(params![hilo, antes_de.unwrap_or(i64::MAX), cuantos.min(500)], evento)?
             .collect()
         })?;
         eventos.reverse();
         Ok(eventos)
     }
+}
+
+fn evento(fila: &Row) -> rusqlite::Result<Evento> {
+    Ok(Evento {
+        numero: fila.get(0)?,
+        turno: fila.get(1)?,
+        cuando: fila.get(2)?,
+        contenido: json(serde_json::from_str(&fila.get::<_, String>(3)?))?,
+    })
+}
+
+/// Todo lo que entra a la conversación pasa por aquí. Una solicitud de permiso se queda exacta: es lo que se aprueba.
+fn tapado(contenido: &Contenido) -> Contenido {
+    match contenido.clone() {
+        Contenido::Mensaje(texto) => Contenido::Mensaje(tapar(&texto)),
+        Contenido::Texto(texto) => Contenido::Texto(tapar(&texto)),
+        Contenido::AccionInicia { id, que } => Contenido::AccionInicia { id, que: tapar(&que) },
+        Contenido::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida: tapar(&salida) },
+        Contenido::Interrumpido(Motivo::Error(detalle)) => Contenido::Interrumpido(Motivo::Error(tapar(&detalle))),
+        otro => otro,
+    }
+}
+
+pub fn estado_tapado(estado: &Estado) -> Estado {
+    match estado.clone() {
+        Estado::Interrumpido(Motivo::Error(detalle)) => Estado::Interrumpido(Motivo::Error(tapar(&detalle))),
+        otro => otro,
+    }
+}
+
+fn tapar_mensaje(c: &Transaction, id: i64) -> rusqlite::Result<()> {
+    let mut envio = c.query_row("SELECT id, envio FROM mensajes WHERE id = ?1", [id], en_cola)?.envio;
+    envio.texto = tapar(&envio.texto);
+    c.execute("UPDATE mensajes SET envio = ?1 WHERE id = ?2", params![json(serde_json::to_string(&envio))?, id])?;
+    Ok(())
 }
 
 fn en_cola(fila: &Row) -> rusqlite::Result<EnCola> {
@@ -270,16 +446,19 @@ fn agregar(
     estado: Option<&Estado>,
 ) -> rusqlite::Result<Vec<Evento>> {
     let mut eventos = Vec::new();
-    for contenido in contenidos {
+    for contenido in contenidos.iter().map(tapado) {
         let cuando = ahora();
         c.execute(
             "INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (?1, ?2, ?3, ?4)",
-            params![hilo, turno, cuando, json(serde_json::to_string(contenido))?],
+            params![hilo, turno, cuando, json(serde_json::to_string(&contenido))?],
         )?;
-        eventos.push(Evento { numero: c.last_insert_rowid(), turno, cuando, contenido: contenido.clone() });
+        eventos.push(Evento { numero: c.last_insert_rowid(), turno, cuando, contenido });
     }
     if let Some(estado) = estado {
-        c.execute("UPDATE hilos SET estado = ?1 WHERE id = ?2", params![json(serde_json::to_string(estado))?, hilo])?;
+        c.execute(
+            "UPDATE hilos SET estado = ?1 WHERE id = ?2",
+            params![json(serde_json::to_string(&estado_tapado(estado)))?, hilo],
+        )?;
     }
     Ok(eventos)
 }

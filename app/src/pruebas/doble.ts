@@ -1,12 +1,32 @@
 import { vi } from "vitest";
-import type { Aviso, Contenido, Estado, Evento, Proyecto, Solicitud } from "../contratos";
+import type { Aviso, Contenido, CuotaDeIa, Decision, Estado, Evento, Paquete, Proyecto, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
   id,
   nombre,
   carpeta: `/p/${nombre}`,
-  reglas: { ias: ["Claude"], modo: "Auto" },
+  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true } },
+});
+
+export const cuota = (mas: Partial<CuotaDeIa> = {}): CuotaDeIa => ({
+  ia: "Claude",
+  ventanas: [],
+  leida: null,
+  limite: null,
+  problema: null,
+  ...mas,
+});
+
+export const paquete = (mas: Partial<Paquete> = {}): Paquete => ({
+  id: 3,
+  texto: "Contexto <b>del proyecto</b>\u200B",
+  objetivo: "Cobrar con tarjeta",
+  decisiones: 4,
+  archivos: 6,
+  turnos: 12,
+  omitidos: 31,
+  ...mas,
 });
 
 export const motor = (mas: Partial<Motor> = {}): Motor => ({
@@ -31,7 +51,7 @@ export const solicitud = (comando: string, hilo = 1, id = 7): Solicitud => ({
 });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[] } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[] } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -46,6 +66,14 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     retirar: vi.fn<Puente["retirar"]>(async () => {}),
     detener: vi.fn<Puente["detener"]>(async () => {}),
     continuar: vi.fn<Puente["continuar"]>(async () => {}),
+    cuotas: vi.fn<Puente["cuotas"]>(async () => datos.cuotas ?? []),
+    actualizarCuotas: vi.fn<Puente["actualizarCuotas"]>(async () => {}),
+    cambiarReglas: vi.fn<Puente["cambiarReglas"]>(async (id, reglas) => ({ ...proyectos.find((p) => p.id === id)!, reglas })),
+    paquete: vi.fn<Puente["paquete"]>(async (id) => paquete({ id })),
+    decisiones: vi.fn<Puente["decisiones"]>(async () => datos.decisiones ?? []),
+    guardarDecision: vi.fn<Puente["guardarDecision"]>(async (proyecto, texto) => ({ id: 50, proyecto, texto })),
+    cambiarDecision: vi.fn<Puente["cambiarDecision"]>(async (id, texto) => ({ id, proyecto: 1, texto })),
+    quitarDecision: vi.fn<Puente["quitarDecision"]>(async () => {}),
     permisosPendientes: vi.fn<Puente["permisosPendientes"]>(async () => datos.pendientes ?? []),
     resolverPermiso: vi.fn<Puente["resolverPermiso"]>(async () => {}),
     escuchar: vi.fn<Puente["escuchar"]>((cb) => {

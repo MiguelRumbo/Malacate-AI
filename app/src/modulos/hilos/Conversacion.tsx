@@ -3,12 +3,13 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "reac
 import type { Envio, Evento, Hilo, Ia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
+import { Anillo } from "../../ui/Anillo";
 import { AvisoEstado } from "../../ui/AvisoEstado";
 import { Boton } from "../../ui/Boton";
 import { CajaEscribir } from "../../ui/CajaEscribir";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
-import { Interrumpido } from "./Interrumpido";
+import { EsperaCuota, Interrumpido } from "./Interrumpido";
 import { iaDe, Turno, type Props as PropsTurno } from "./Turno";
 import { useHilo } from "./useHilo";
 import "./hilos.css";
@@ -18,11 +19,10 @@ const t = textos.hilo;
 type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   puente: Puente;
   hilo: Hilo;
-  /** La IA del proyecto. */
-  ia: Ia;
-  /** `null` si esa IA no se puede usar ahora. */
-  eleccion: Omit<Envio, "texto"> | null;
-  controles: ReactNode;
+  /** Para la caja, según la IA del último turno. `eleccion` es `null` si ninguna sirve ahora. */
+  caja: (ultima: Ia | null) => { ia: Ia; eleccion: Omit<Envio, "texto"> | null; controles: ReactNode };
+  /** Las IAs del proyecto que se pueden usar; las que tienen cuota, primero. */
+  relevos: { ia: Ia; conCuota: boolean }[];
   permisos: ReactNode;
   hayPermiso: boolean;
   alRevisarIas: () => void;
@@ -40,7 +40,7 @@ function porTurnos(eventos: Evento[]) {
   return [...turnos];
 }
 
-export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, hayPermiso, ...props }: Props) {
+export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, ...props }: Props) {
   const { eventos, cola, cargado, error, reintentar, quedan, falloAnteriores, cargarAnteriores, releerCola } = useHilo(puente, hilo.id);
   const turnos = useMemo(() => porTurnos(eventos), [eventos]);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -49,7 +49,14 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
   const alFinal = useRef(true);
   const antes = useRef<{ primero?: number; alto: number }>({ alto: 0 });
   const estado = hilo.estado.tipo;
-  const enMarcha = estado === "Trabajando" || estado === "EsperaPermiso";
+  const enMarcha = estado === "Trabajando" || estado === "EsperaPermiso" || estado === "EsperaCuota";
+  const ultima = turnos.reduceRight<Ia | null>((ia, [, delTurno]) => ia ?? iaDe(delTurno), null);
+  const { ia, eleccion, controles } = caja(ultima);
+  const contexto = turnos
+    .filter(([, delTurno]) => iaDe(delTurno) === ia)
+    .flatMap(([, delTurno]) => delTurno.flatMap((e) => (e.contenido.tipo === "Contexto" ? [e.contenido.dato] : [])))
+    .at(-1);
+
   const vacio = cargado && !eventos.length && !cola.length && !hayPermiso && estado === "Listo";
   const primero = eventos[0]?.numero;
 
@@ -128,8 +135,18 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
             </p>
           )}
           {quedan && <Boton onClick={() => void cargarAnteriores()}>{t.anteriores}</Boton>}
-          {turnos.map(([turno, delTurno]) => (
-            <Turno key={turno} eventos={delTurno} nombreModelo={props.nombreModelo} LineaPermiso={props.LineaPermiso} />
+          {turnos.map(([turno, delTurno], i) => (
+            <Turno
+              key={turno}
+              eventos={delTurno}
+              puente={puente}
+              seguido={
+                turnos[i + 1]?.[1].some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero") ??
+                estado === "EsperaCuota"
+              }
+              nombreModelo={props.nombreModelo}
+              LineaPermiso={props.LineaPermiso}
+            />
           ))}
           {/* Siempre montado: el aviso de un permiso no se pierde aunque no quede nada que enseñar. */}
           <Riel ia={iaDe(turnos.at(-1)?.[1] ?? [])} trabajando={estado === "Trabajando"}>
@@ -137,11 +154,13 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
             {hilo.estado.tipo === "Interrumpido" && (
               <Interrumpido
                 motivo={hilo.estado.dato}
-                ia={iaDe(turnos.at(-1)?.[1] ?? []) ?? ia}
+                ia={ultima ?? ia}
                 hayCola={cola.length > 0}
-                alContinuar={() => void pedir(() => puente.continuar(hilo.id))}
+                otras={relevos.filter((r) => r.ia !== (ultima ?? ia))}
+                alContinuar={(otra) => void pedir(() => puente.continuar(hilo.id, otra))}
               />
             )}
+            {hilo.estado.tipo === "EsperaCuota" && <EsperaCuota {...hilo.estado.dato} hayCola={cola.length > 0} alCancelar={detener} />}
             {cola.map((m) => (
               <MensajePersona
                 key={m.id}
@@ -187,8 +206,13 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
             }}
             trabajando={enMarcha}
             alDetener={detener}
-            controles={controles}
-            estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" ? t.estado.Trabajando : undefined}
+            controles={
+              <>
+                {controles}
+                <Anillo usados={contexto?.usados ?? null} ventana={contexto?.ventana ?? null} />
+              </>
+            }
+            estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" ? t.estado[estado] : undefined}
             marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : vacio ? t.nuevo.marcador : undefined}
             explicar={(e) => `${textos.caja.noSeEnvio} ${explicar(e)}`}
             textoInicial={props.borrador}

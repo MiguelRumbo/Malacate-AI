@@ -108,3 +108,104 @@
 .hilo.vacio .riel::before {
   display: none;
 }
+
+.nudo {
+  position: relative;
+}
+
+/* Sobre el riel: el hilo va en x = 2 y el contenido empieza en 32. */
+.nudo:not(.discreto)::before {
+  content: "";
+  position: absolute;
+  top: 11px;
+  left: -37px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--tinta);
+  border-radius: 50%;
+  background: var(--superficie);
+}
+
+.nudo-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: var(--alto-boton);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta2);
+  font-weight: 400;
+  text-align: left;
+}
+
+button.nudo-titulo {
+  cursor: pointer;
+}
+
+.nudo-titulo strong {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.nudo.discreto .nudo-titulo,
+.nudo.discreto .nudo-titulo strong {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.recibido {
+  padding: 14px;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+  font-size: 13px;
+}
+
+.recibido dl {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+}
+
+.recibido dl div {
+  display: grid;
+  grid-template-columns: 118px minmax(0, 1fr);
+}
+
+.recibido dt {
+  color: var(--tinta3);
+  font-weight: 400;
+}
+
+.recibido dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.recibido-abrir {
+  min-height: var(--alto-boton);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.recibido pre {
+  max-height: 320px;
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: var(--radio-boton);
+  background: var(--superficie);
+  font-size: 12px;
+  line-height: 18px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

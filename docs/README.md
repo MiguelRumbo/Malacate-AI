@@ -10,7 +10,7 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md), [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md), [0011, dependencias de la ventana](adr/0011-dependencias-de-la-ventana.md) y [0012, encierro de Antigravity](adr/0012-encierro-de-antigravity.md)
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md), [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md), [0011, dependencias de la ventana](adr/0011-dependencias-de-la-ventana.md), [0012, encierro de Antigravity](adr/0012-encierro-de-antigravity.md) y [0013, relevo entre IAs](adr/0013-relevo-entre-ias.md)
 - [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md), [telemetría y precios](investigacion/telemetria.md)
 - [Planes](planes/) — [etapa 0](planes/2026-12-23-etapa-0-prueba-real.md), terminada; [etapa 1](planes/2026-12-23-etapa-1-continuidad.md), en curso
 
@@ -18,19 +18,19 @@
 
 | Módulo | Estado | Contrato | Doc |
 |---|---|---|---|
-| app | en construcción, corte 1A | no ofrece | [modulos/app.md](modulos/app.md) |
+| app | en construcción, corte 1B | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
-| proyectos | en construcción, corte 1A | 0.1.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | en construcción, corte 1A | 0.1.0 | [modulos/hilos.md](modulos/hilos.md) |
+| proyectos | en construcción, corte 1B | 0.2.0 | [modulos/proyectos.md](modulos/proyectos.md) |
+| hilos | en construcción, corte 1B | 0.2.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.3.0 | [modulos/motores.md](modulos/motores.md) |
-| cuotas | planeado, etapa 1 | 0.1.0 borrador | [modulos/cuotas.md](modulos/cuotas.md) |
-| reparto | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/reparto.md](modulos/reparto.md) |
+| cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
+| reparto | en construcción, corte 1B; ayudantes en la etapa 2 | 0.1.0 | [modulos/reparto.md](modulos/reparto.md) |
 | delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |
-| consumo | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/consumo.md](modulos/consumo.md) |
+| consumo | en construcción, corte 1B, sin pantalla | 0.1.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
-| contexto | planeado, etapa 1 | 0.1.0 borrador | [modulos/contexto.md](modulos/contexto.md) |
+| contexto | en construcción, corte 1B | 0.1.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, etapa 0–1 | 0.3.0 | [modulos/permisos.md](modulos/permisos.md) |
-| git | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/git.md](modulos/git.md) |
+| git | en construcción, corte 1B, solo leer el estado | 0.1.0 | [modulos/git.md](modulos/git.md) |
 
 Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.
 

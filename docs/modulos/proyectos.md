@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
-- Estado: construido en el corte 1A, con pantalla
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.1.0
+- Estado: construido hasta el corte 1B, con pantalla
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.2.0
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
@@ -24,7 +24,7 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 
 Todos pueden devolver `Base`. Un dato guardado que no se puede leer es `Base`, nunca un valor por defecto.
 
-Llegan en un corte o etapa posterior: `agregar_repositorio` (`Proyecto` con varias carpetas), `archivar` (`HilosActivos`) y en `Reglas` las de reparto, el relevo automático y el tope de hilos.
+Llegan en un corte o etapa posterior: `agregar_repositorio` (`Proyecto` con varias carpetas), `archivar` (`HilosActivos`) y en `Reglas` las de reparto y el tope de hilos.
 
 ### Avisos que publica
 
@@ -46,6 +46,8 @@ No se apaga: es parte del corazón de la app.
 3. Se rechaza si no existe, es un archivo, es la raíz del disco, es la carpeta personal o la contiene, o su ruta no es texto válido. El motivo va escrito en el error.
 4. Se rechaza si es la carpeta de otro proyecto, está dentro de una o contiene una. Se compara por partes de la ruta: `a/bc` no está dentro de `a/b`.
 5. Se guarda con solo una IA permitida y modo Auto. La comprobación del paso 4 y el guardado van en una misma transacción `IMMEDIATE`.
+
+`Reglas.relevo` tiene tres interruptores: relevar solo (encendido), volver a la primera de la lista cuando recupere cuota (apagado) y esperar si no queda ninguna (encendido). Un proyecto del corte 1A los recibe así al abrirse.
 
 `cambiar_reglas` rechaza una lista de IAs vacía, una IA repetida y Sin freno.
 

@@ -6,7 +6,7 @@
 
 ## Propósito
 
-Lo que todos los módulos comparten: la base de datos local, los avisos, el candado que impide abrir la app dos veces y el reloj.
+Lo que todos los módulos comparten: la base de datos local, los avisos, el candado que impide abrir la app dos veces, el reloj y quitar secretos de un texto.
 
 ## Contrato
 
@@ -16,10 +16,12 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | `Base` | `abrir` | ruta del archivo | `Base`; crea la carpeta que falte | `Sql`, `Archivo` |
 | `Base` | `migrar` | módulo y sus pasos SQL | aplica los que falten | `MasNueva`, `Sql` |
 | `Base` | `con` | función sobre la conexión | lo que devuelva la función | `Sql` |
+| `Base` | `limpiar` | | vacía el `-wal` | `Sql` |
 | `Avisos` | `publicar` | `Aviso` | nada; no espera a nadie | |
 | `Avisos` | `escuchar` | | receptor de los avisos siguientes | |
 | función | `candado` | carpeta de datos | `Candado`; se suelta al descartarlo o al cerrar el proceso | `YaAbierta`, `Archivo` |
 | función | `ahora` | | milisegundos Unix | |
+| función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 
 También reexporta `rusqlite`, para que los módulos usen la misma versión.
 
@@ -52,6 +54,7 @@ No se apaga.
 - Una sola conexión compartida, con turnos: basta para una persona en un equipo. (2026-12-23, [Claude])
 - La versión de cada módulo se guarda en la tabla `migraciones`. Cada paso y su versión se guardan juntos: si falla, no queda nada a medias. Los pasos ya publicados no se editan; solo se agregan al final. (2026-12-23, [Claude])
 - Una base de una versión más nueva no se toca: `MasNueva`. (2026-12-23, [Claude])
+- `secure_delete`: lo que se borra o se tapa se sobrescribe en el archivo. El `-wal` guarda rastro hasta vaciarlo: lo hace `Base::limpiar`, que `hilos` llama al tapar un mensaje. (2026-12-23, [Claude])
 - WAL, claves foráneas, `synchronous=FULL` y 5 s de espera si está ocupada. (2026-12-23, [Claude])
 - En Linux y macOS, lo que se crea es solo de la persona: carpeta `0700`, archivos `0600` desde que nacen (también `-wal` y `-shm`). No se cambian los permisos de lo que ya existía. (2026-12-23, [Claude])
 - Si un hilo falla mientras usa la base, los demás siguen. (2026-12-23, [Claude])

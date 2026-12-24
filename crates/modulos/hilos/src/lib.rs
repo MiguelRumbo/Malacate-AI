@@ -1,20 +1,39 @@
 //! Guarda la conversación y dirige cada turno.
 
+mod medir;
+mod paquete;
 mod repositorio;
 mod turno;
 
 use contratos::avisos::Aviso;
+use contratos::consumo::Consumos;
+use contratos::contexto::Contexto;
+use contratos::cuotas::Cuotas;
+use contratos::git::Git;
 use contratos::hilos::*;
 use contratos::motores::{Ia, Motor};
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
+use contratos::reparto::{Caso, Eleccion, Reparto};
 use nucleo::{Avisos, Base};
-use repositorio::{Repositorio, ocupado};
+use repositorio::{Repositorio, en_marcha, estado_tapado};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use turno::Salida;
 
-const CONTINUA: &str = "Continúa donde quedaste. Revisa primero qué quedó hecho.";
+/// Lo que `hilos` pide a los demás módulos.
+#[derive(Clone)]
+pub struct Servicios {
+    pub proyectos: Arc<dyn Proyectos>,
+    pub permisos: Arc<dyn Permisos>,
+    pub cuotas: Arc<dyn Cuotas>,
+    pub reparto: Arc<dyn Reparto>,
+    pub contexto: Arc<dyn Contexto>,
+    pub git: Arc<dyn Git>,
+    pub consumo: Arc<dyn Consumos>,
+    pub motores: Vec<Arc<dyn Motor>>,
+}
 
 pub struct ModuloHilos(Arc<Interno>);
 
@@ -24,38 +43,38 @@ type Activos = HashMap<i64, Arc<AtomicBool>>;
 struct Interno {
     repo: Repositorio,
     avisos: Avisos,
-    proyectos: Arc<dyn Proyectos>,
-    permisos: Arc<dyn Permisos>,
-    motores: Vec<Arc<dyn Motor>>,
+    servicios: Servicios,
     activos: Mutex<Activos>,
     termino: Condvar,
     cerrado: AtomicBool,
 }
 
 impl ModuloHilos {
-    pub fn abrir(
-        base: Base,
-        avisos: Avisos,
-        proyectos: Arc<dyn Proyectos>,
-        permisos: Arc<dyn Permisos>,
-        motores: Vec<Arc<dyn Motor>>,
-    ) -> Result<Self, ErrorHilos> {
-        let interno = Interno {
+    pub fn abrir(base: Base, avisos: Avisos, servicios: Servicios) -> Result<Self, ErrorHilos> {
+        let interno = Arc::new(Interno {
             repo: Repositorio::nuevo(base)?,
             avisos,
-            proyectos,
-            permisos,
-            motores,
+            servicios,
             activos: Mutex::default(),
             termino: Condvar::new(),
             cerrado: AtomicBool::new(false),
-        };
-        // Lo que quedó a medias no se reenvía: podría repetir acciones.
-        for hilo in interno.repo.a_medias()? {
-            interno.interrumpir(hilo, Motivo::AppCerrada)?;
-            let _ = interno.permisos.vencer(Some(hilo));
+        });
+        let a_medias = interno.repo.a_medias()?;
+        for (hilo, estado) in &a_medias {
+            // Lo que quedó a medias no se reenvía: podría repetir acciones.
+            if !matches!(estado, Estado::EsperaCuota { .. }) {
+                interno.interrumpir(*hilo, Motivo::AppCerrada)?;
+                let _ = interno.servicios.permisos.vencer(Some(*hilo));
+            }
         }
-        Ok(Self(Arc::new(interno)))
+        interno.medir_pendientes();
+        for (hilo, estado) in a_medias {
+            if let Estado::EsperaCuota { .. } = estado {
+                let esperaba = interno.repo.espera(hilo)?;
+                interno.lanzar(&mut interno.activos(), hilo, esperaba);
+            }
+        }
+        Ok(Self(interno))
     }
 }
 
@@ -69,7 +88,7 @@ impl Interno {
             self.avisos.publicar(Aviso::HiloEvento { hilo, evento });
         }
         if let Some(estado) = estado {
-            self.avisos.publicar(Aviso::HiloEstado { hilo, estado: estado.clone() });
+            self.avisos.publicar(Aviso::HiloEstado { hilo, estado: estado_tapado(estado) });
         }
     }
 
@@ -88,7 +107,8 @@ impl Interno {
     /// Interrumpe fuera de un turno en marcha; el evento va en el último que hubo.
     fn interrumpir(&self, hilo: i64, motivo: Motivo) -> Result<(), ErrorHilos> {
         let estado = Some(Estado::Interrumpido(motivo.clone()));
-        let sin_respuesta = self.permisos.pendientes().unwrap_or_default().into_iter().filter(|s| s.hilo == hilo);
+        let sin_respuesta =
+            self.servicios.permisos.pendientes().unwrap_or_default().into_iter().filter(|s| s.hilo == hilo);
         let mut contenidos: Vec<Contenido> = sin_respuesta
             .map(|s| Contenido::PermisoResuelto { solicitud: s.id, respuesta: Respuesta::Vencida })
             .collect();
@@ -102,7 +122,7 @@ impl Interno {
     /// Sin turno en marcha, «trabajando» significa que no se pudo guardar el cierre.
     fn reparar(&self, activos: &Activos, hilo: i64) -> Result<Estado, ErrorHilos> {
         let estado = self.repo.hilo(hilo)?.estado;
-        if activos.contains_key(&hilo) || !ocupado(&estado) {
+        if activos.contains_key(&hilo) || !en_marcha(&estado) {
             return Ok(estado);
         }
         let motivo = Motivo::Error("No se pudo guardar cómo terminó el turno".into());
@@ -111,24 +131,73 @@ impl Interno {
     }
 
     fn proyecto(&self, id: i64) -> Result<Proyecto, ErrorHilos> {
-        self.proyectos.obtener(id).map_err(|e| match e {
+        self.servicios.proyectos.obtener(id).map_err(|e| match e {
             ErrorProyectos::NoExiste => ErrorHilos::NoExiste,
             otro => ErrorHilos::Base(format!("{otro:?}")),
         })
     }
 
-    /// El mensaje del último turno, si la IA no llegó a recibirlo.
-    fn no_recibido(&self, hilo: i64, proyecto: &Proyecto) -> Result<Option<EnCola>, ErrorHilos> {
+    /// El mensaje del último turno, si ninguna IA llegó a recibirlo.
+    fn no_recibido(&self, hilo: i64) -> Result<Option<Salida>, ErrorHilos> {
         let Some((_, mensaje, false)) = self.repo.ultimo_turno(hilo)? else { return Ok(None) };
-        let (ia, _) = self.elegir(proyecto, mensaje.envio.modo)?;
-        Ok((!self.repo.recibio(mensaje.id, ia)?).then_some(mensaje))
+        Ok((!self.repo.recibido(mensaje.id, None)?).then(|| Salida::nueva(mensaje.id)))
     }
 
-    /// La IA que toca según las reglas de ahora, si ofrece ese modo.
-    fn elegir(&self, proyecto: &Proyecto, modo: Modo) -> Result<(Ia, Arc<dyn Motor>), ErrorHilos> {
-        let ia = *proyecto.reglas.ias.first().ok_or(ErrorHilos::IaNoPermitida)?;
-        let motor = self.motores.iter().find(|m| m.ia() == ia && m.modos().contains(&modo));
-        Ok((ia, motor.ok_or(ErrorHilos::ModoNoDisponible)?.clone()))
+    /// Las que ofrecen ese modo aquí.
+    fn disponibles(&self, modo: Modo) -> Vec<Ia> {
+        self.servicios.motores.iter().filter(|m| m.modos().contains(&modo)).map(|m| m.ia()).collect()
+    }
+
+    /// Antes de aceptar un mensaje: que alguna IA permitida lo pueda atender.
+    fn comprobar(&self, proyecto: &Proyecto, modo: Modo, pedida: Option<Ia>) -> Result<(), ErrorHilos> {
+        let permitidas = &proyecto.reglas.ias;
+        if permitidas.is_empty() || pedida.is_some_and(|ia| !permitidas.contains(&ia)) {
+            return Err(ErrorHilos::IaNoPermitida);
+        }
+        let disponibles = self.disponibles(modo);
+        let sirve = |ia: &Ia| disponibles.contains(ia) && pedida.is_none_or(|p| p == *ia);
+        if permitidas.iter().any(sirve) { Ok(()) } else { Err(ErrorHilos::ModoNoDisponible) }
+    }
+
+    /// El mensaje, con las reglas de ahora. `None`: lo retiraron de la cola.
+    fn cargar(&self, hilo: i64, salida: &Salida) -> Result<Option<(Hilo, Proyecto, Envio)>, ErrorHilos> {
+        let hilo = self.repo.hilo(hilo)?;
+        let proyecto = self.proyecto(hilo.proyecto)?;
+        let Some(mut envio) = self.repo.envio(salida.mensaje, salida.en_cola)? else { return Ok(None) };
+        // Sale sin la persona delante: vale lo más estricto entre lo que pidió y lo que dice hoy el proyecto.
+        if salida.sola || salida.tarde || matches!(hilo.estado, Estado::EsperaCuota { .. }) {
+            let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];
+            let (pedido, de_hoy) = (envio.modo, proyecto.reglas.modo);
+            envio.modo = orden.into_iter().find(|m| *m == pedido || *m == de_hoy).unwrap_or(pedido);
+        }
+        Ok(Some((hilo, proyecto, envio)))
+    }
+
+    /// Las cuotas se leen aquí, cada vez.
+    fn elegir(&self, hilo: i64, proyecto: &Proyecto, envio: &Envio, salida: &Salida) -> Result<Eleccion, ErrorHilos> {
+        let actual = self.repo.ultima_ia(hilo)?;
+        let pedida = if salida.sola {
+            None
+        } else if self.repo.recibido(salida.mensaje, None)? {
+            actual
+        } else {
+            envio.ia
+        };
+        let permitidas = proyecto.reglas.ias.clone();
+        let agotadas = permitidas
+            .iter()
+            .filter(|ia| salida.forzada != Some(**ia))
+            .filter_map(|ia| Some((*ia, self.servicios.cuotas.agotada(*ia).ok()??)))
+            .collect();
+        Ok(self.servicios.reparto.elegir(&Caso {
+            permitidas,
+            disponibles: self.disponibles(envio.modo),
+            agotadas,
+            intentadas: salida.intentadas.clone(),
+            actual,
+            pedida: salida.forzada.or(pedida),
+            relevo: proyecto.reglas.relevo,
+        }))
     }
 }
 
@@ -145,21 +214,23 @@ impl Hilos for ModuloHilos {
             return Err(ErrorHilos::TextoVacio);
         }
         let proyecto = interno.proyecto(proyecto)?;
-        interno.elegir(&proyecto, envio.modo)?;
-        let (id, al_guardar) = interno.repo.encolar(hilo, &envio)?;
+        interno.comprobar(&proyecto, envio.modo, envio.ia)?;
+        // La eligió viéndola agotada: se intenta de todos modos.
+        let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
+        let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste)?;
         interno.avisos.publicar(Aviso::HiloCola { hilo });
 
         let mut activos = interno.activos();
         if !activos.contains_key(&hilo) && !interno.cerrado.load(Ordering::SeqCst) {
             // El mensaje ya está guardado: un fallo de aquí en adelante no se le devuelve a quien envió.
-            let huerfano = interno.repo.hilo(hilo).is_ok_and(|h| ocupado(&h.estado));
+            let huerfano = interno.repo.hilo(hilo).is_ok_and(|h| en_marcha(&h.estado));
             // Enviado mientras trabajaba y ese turno se interrumpió: la cola no avanza sola.
             if let Ok(estado) = interno.reparar(&activos, hilo)
-                && (huerfano || !ocupado(&al_guardar))
+                && (huerfano || !en_marcha(&al_guardar))
             {
-                // El que la IA no recibió sale antes, salvo que la persona lo haya detenido.
+                // El que ninguna IA recibió sale antes, salvo que la persona lo haya detenido.
                 let detenido = estado == Estado::Interrumpido(Motivo::Detenido);
-                let anterior = if detenido { None } else { interno.no_recibido(hilo, &proyecto).ok().flatten() };
+                let anterior = if detenido { None } else { interno.no_recibido(hilo).ok().flatten() };
                 interno.lanzar(&mut activos, hilo, anterior);
             }
         }
@@ -193,28 +264,31 @@ impl Hilos for ModuloHilos {
         Ok(())
     }
 
-    fn continuar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+    fn continuar(&self, hilo: i64, ia: Option<Ia>) -> Result<(), ErrorHilos> {
         let interno = &self.0;
         let proyecto = interno.repo.hilo(hilo)?.proyecto;
         // Un turno que la IA acabó no se repite: solo queda sacar la cola.
-        let pendiente = match interno.repo.ultimo_turno(hilo)?.filter(|(.., acabado)| !acabado) {
-            Some((_, mut ultimo, _)) => {
-                let (ia, _) = interno.elegir(&interno.proyecto(proyecto)?, ultimo.envio.modo)?;
-                // Si la IA no lo recibió, va el mensaje original: pedirle que continúe lo perdería.
-                if interno.repo.recibio(ultimo.id, ia)? {
-                    ultimo.envio.texto = CONTINUA.into();
-                }
-                Some(ultimo)
-            }
-            None => None,
+        let pendiente = match interno.repo.espera(hilo)? {
+            Some(salida) if interno.repo.envio(salida.mensaje, salida.en_cola)?.is_some() => Some(salida),
+            _ => match interno.repo.ultimo_turno(hilo)? {
+                Some((_, mensaje, false)) => Some(Salida::nueva(mensaje.id)),
+                _ => interno.repo.siguiente(hilo)?,
+            },
         };
+        let pendiente =
+            pendiente.map(|s| Salida { forzada: ia.or(s.forzada), en_cola: s.en_cola, ..Salida::nueva(s.mensaje) });
+        if let Some(salida) = &pendiente
+            && let Some(envio) = interno.repo.envio(salida.mensaje, salida.en_cola)?
+        {
+            interno.comprobar(&interno.proyecto(proyecto)?, envio.modo, ia)?;
+        }
 
         let mut activos = interno.activos();
         let estado = interno.reparar(&activos, hilo)?;
         if activos.contains_key(&hilo)
             || interno.cerrado.load(Ordering::SeqCst)
             || !matches!(estado, Estado::Interrumpido(_))
-            || (pendiente.is_none() && interno.repo.cola(hilo)?.is_empty())
+            || pendiente.is_none()
         {
             return Err(ErrorHilos::NadaQueContinuar);
         }

@@ -1,73 +1,40 @@
 # Módulo `git`
 
-- Estado: planeado
-- Contrato: `crates/contratos/src/git.rs` · versión 0.1.0 (borrador)
-- Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
-- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
+- Estado: en curso (corte 1B: solo lee el estado)
+- Contrato: `crates/contratos/src/git.rs` · versión 0.1.0
+- Código: `crates/modulos/git/`
 
 ## Propósito
 
-Da a cada hilo su copia del código, muestra qué cambió y rescata el trabajo a medias.
+Dice en qué rama está el proyecto, qué archivos cambiaron y cuáles son los últimos commits, para que la IA que entra lo sepa. Las copias por hilo (worktrees) llegan en el corte 1C y el rescate de trabajo a medias en la etapa 2.
 
 ## Contrato
 
-### Servicios que expone
+`Git::estado(carpeta)` devuelve `EstadoGit`: rama (`None` si está separada), hasta 50 cambios (`M`, `A`, `D`, `R`, `?` y la ruta), el total y los últimos 5 títulos (hasta 200 caracteres). Todo es texto del repositorio: dato, nunca instrucciones.
 
-| Método | Recibe | Devuelve | Errores |
-|---|---|---|---|
-| `crear_worktree` | proyecto, hilo, rama base | `Worktree`: carpeta, rama, commit base | `NoEsRepositorio`, `RamaEnUso` |
-| `worktrees` | proyecto | lista de `Worktree` con su estado | `NoEsRepositorio` |
-| `adoptar` | carpeta de worktree | `Worktree` | `NoPertenece` |
-| `cambios` | worktree | `Cambios`: archivos y diferencias contra el commit base | `NoExiste` |
-| `guardar_punto` | worktree | `Punto` | `SinCambios` |
-| `archivar_worktree` | worktree | nada | `EnUso` |
-| `quitar_worktree` | worktree | `Copia` de seguridad | `TieneCambios`, `EnUso` |
-| `restaurar` | `Copia` | `Worktree` | `NoExiste` |
-| `mapa` | proyecto | ramas y worktrees de cada repositorio | `NoEsRepositorio` |
+Devuelve `None` si la carpeta no es la raíz de un repositorio; no busca en las de arriba. `ErrorGit` si no hay `git`, es demasiado antiguo (anterior a 2.31), falla, tarda más de 10 s o su salida pasa de 8 MiB.
 
-### Eventos que emite
-
-| Evento | Contiene | Cuándo |
-|---|---|---|
-| `git.cambios` | worktree, cantidad de archivos | cambian los archivos |
-| `git.atascado` | worktree, motivo | hay trabajo a medias sin hilo |
-
-### Puertos que necesita
-
-| Puerto | Lo implementa |
-|---|---|
-| `Git` | adaptador del programa `git`; doble en memoria para pruebas |
-
-## Dependencias
-
-- Del núcleo: configuración, eventos, errores.
-- De otros contratos: ninguno.
+No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.
 
 ## Cómo apagarlo
 
-No se apaga. En una carpeta sin Git, la app ofrece solo el chat principal y lo explica.
-
-## Flujo principal
-
-1. Crea la rama y fija el commit base.
-2. Crea el worktree fuera de la carpeta del proyecto.
-3. Tras cada turno, calcula los cambios contra ese commit.
-4. Al abrir la app, compara los worktrees reales con los hilos y avisa de los atascados.
+No se apaga. En una carpeta sin Git no aporta nada.
 
 ## Decisiones de diseño
 
-- Se usa el programa `git` y no una biblioteca, para respetar la configuración de la persona y todas sus funciones.
-- Al leer un repo ajeno se desactivan los ganchos y programas que su configuración podría ejecutar.
-- Nunca borra un worktree con cambios. Solo ofrece guardarlos o abrirlos.
-- Tres acciones distintas: **pausar** detiene el trabajo y deja todo en su sitio; **archivar** lo quita de la vista y se puede recuperar; **borrar** quita la copia.
-- Antes de borrar se hace una copia de seguridad que se puede restaurar.
-- Un proyecto puede tener varios repositorios; cada uno tiene sus worktrees.
+- Se usa el programa `git` y no una biblioteca, para respetar la configuración de la persona.
+- Leer no ejecuta nada del repositorio (L-0003): sin monitor de archivos, ganchos, filtros (ni los incluidos con `include`), firmas, submódulos, transportes ni paginador, y sin escribir el índice. Se ignoran las variables `GIT_*` heredadas.
+- Los ajustes van en `GIT_CONFIG_*` y no con `-c`, porque un filtro con `=` en el nombre se cortaría. Si `git` no las entiende, no se lee.
+- También se anulan los filtros globales de la persona: un archivo de Git LFS tocado puede salir como `M`.
+- No se trae historial ajeno: se rechaza `.git` enlace, una carpeta `.git` con `commondir`, y cualquier enlace en `HEAD`, `index`, `objects`, `packed-refs` o dentro de `objects`, `refs` o `reftable`. Tampoco se lee uno con `objects/info/alternates`, que toma objetos de otro repositorio. Un `.git` archivo solo vale si es un worktree dentro de `worktrees/` de su repositorio y este lo reconoce de vuelta.
 
 ## Cómo probarlo
 
-RF-23, RF-31, RF-36, RF-42 y RF-43 con repositorios temporales reales. Incluye un repo con `core.fsmonitor` malicioso y un worktree borrado a mano.
+`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa.
 
 ## Pendientes y riesgos
 
-- Conflictos entre hilos que tocan los mismos archivos: se muestran, no se resuelven solos.
-- Repositorios con submódulos o muy grandes: revisar en la etapa 2.
+- Sin probar en Windows ni macOS.
+- Los ganchos declarados en la configuración (`hook.<nombre>.command`, git 2.54) no se han probado; `post-index-change` no debería dispararse porque no se escribe el índice.
+- Un repositorio hecho con `git clone --shared` o `--reference` queda sin estado de Git en el paquete.
+- Se anulan los filtros que había al empezar: si algo cambia `.git/config` mientras se lee, no queda cubierto.

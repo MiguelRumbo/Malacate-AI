@@ -1,0 +1,69 @@
+//! Reúne lo que la IA que entra no sabe.
+
+use crate::Interno;
+use crate::turno::fallo;
+use contratos::contexto::{Intervencion, Material, Paquete};
+use contratos::hilos::{Contenido, Evento, Motivo};
+use contratos::motores::Ia;
+use contratos::proyectos::Proyecto;
+
+/// Con esto ya se llena cualquier paquete: lo más viejo solo se cuenta.
+const SUFICIENTE: usize = 256 * 1024;
+
+impl Interno {
+    /// El paquete, si hace falta, y las decisiones que la IA conocerá al recibirlo.
+    pub(crate) fn paquete(
+        &self,
+        hilo: i64,
+        proyecto: &Proyecto,
+        ia: Ia,
+        sesion: Option<&(String, String)>,
+    ) -> Result<(Option<Paquete>, String), Motivo> {
+        let no_se_pudo = |e| Motivo::Error(format!("No pude preparar lo que recibe la IA: {e:?}"));
+        let decisiones = self.servicios.contexto.decisiones(proyecto.id).map_err(no_se_pudo)?;
+        let decisiones: Vec<String> = decisiones.into_iter().map(|d| d.texto).collect();
+        let decisiones = serde_json::to_string(&decisiones).map_err(|e| Motivo::Error(e.to_string()))?;
+        let no_vistos = self.repo.no_vistos(hilo, ia, sesion.is_some()).map_err(fallo)?;
+        let conoce = sesion.map_or("[]", |(_, conoce)| conoce);
+        if no_vistos.is_empty() && conoce == decisiones {
+            return Ok((None, decisiones));
+        }
+
+        let mut material = Material { proyecto: proyecto.id, ..Material::default() };
+        if !no_vistos.is_empty() {
+            material.objetivo = self.repo.objetivo(hilo).map_err(fallo)?;
+            // Sin el estado de Git se puede seguir: la IA lo consulta por su cuenta.
+            material.git = self.servicios.git.estado(&proyecto.carpeta).unwrap_or_default();
+            let mut reunido = 0;
+            for turno in no_vistos {
+                let turno = if reunido < SUFICIENTE {
+                    intervenciones(self.repo.eventos_de(turno).map_err(fallo)?)
+                } else {
+                    Vec::new()
+                };
+                reunido += turno.iter().map(|i| i.dijo.len().min(4096)).sum::<usize>();
+                material.historia.push(turno);
+            }
+            material.historia.reverse();
+        }
+        self.servicios.contexto.armar(&material).map_err(no_se_pudo).map(|paquete| (Some(paquete), decisiones))
+    }
+}
+
+fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
+    let mut salida: Vec<Intervencion> = Vec::new();
+    for evento in eventos {
+        match evento.contenido {
+            Contenido::Mensaje(dijo) => salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() }),
+            Contenido::Inicio { ia, .. } => {
+                salida.push(Intervencion { quien: Some(ia), dijo: String::new(), hizo: Vec::new() });
+            }
+            Contenido::Texto(texto) => salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&texto)),
+            Contenido::AccionInicia { que, .. } => {
+                salida.iter_mut().last().into_iter().for_each(|i| i.hizo.push(que.clone()))
+            }
+            _ => {}
+        }
+    }
+    salida
+}

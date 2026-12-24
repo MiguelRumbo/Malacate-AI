@@ -59,6 +59,12 @@
   cursor: pointer;
 }
 
+.menu-grupo {
+  padding: 8px 8px 2px;
+  color: var(--tinta3);
+  font-size: 12px;
+}
+
 .menu-lista button:hover:enabled,
 .menu-lista button:focus-visible,
 .menu-lista button[aria-checked="true"] {
