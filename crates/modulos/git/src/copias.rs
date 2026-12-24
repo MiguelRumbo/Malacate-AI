@@ -18,7 +18,7 @@ pub fn crear(carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, Error
     let desde = desde.map_err(|_| error("El proyecto todavía no tiene nada guardado en Git."))?;
     let desde = String::from_utf8(desde).map_err(|_| error("Git respondió algo que no entendí."))?.trim().to_string();
     let filtros = repo.filtros()?;
-    let sin_guardar = leer(&repo.carpeta, super::LIMITE)?.map_or(0, |e| e.total);
+    let sin_guardar = leer_con(&repo.carpeta, super::LIMITE, false)?.map_or(0, |e| e.total);
     carpeta_propia(lugar)?;
 
     let hay_rama = |rama: &str| repo.correr(&["show-ref", "--verify", &format!("refs/heads/{rama}")], &[], &[]).is_ok();

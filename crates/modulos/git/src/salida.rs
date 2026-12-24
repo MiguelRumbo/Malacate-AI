@@ -78,7 +78,7 @@ pub fn por_salir(copia: &Path) -> Result<PorSalir, ErrorGit> {
     let titulos = String::from_utf8_lossy(&titulos);
     let titulos = titulos.split('\0').filter(|t| !t.is_empty());
     let titulos = titulos.map(|t| t.chars().take(LARGO_TITULO).collect()).collect();
-    let sin_guardar = leer(copia, LIMITE)?.map_or(0, |e| e.total);
+    let sin_guardar = leer_con(copia, LIMITE, false)?.map_or(0, |e| e.total);
     Ok(PorSalir { rama, commit, desde, titulos, total: total.parse().unwrap_or(0), sin_guardar })
 }
 

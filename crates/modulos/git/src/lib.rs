@@ -6,6 +6,7 @@ mod salida;
 mod trabajos;
 
 use contratos::git::*;
+use nucleo::a_la_vez;
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -68,13 +69,14 @@ impl Git for ModuloGit {
         let base = Repo { programa: programa()?, carpeta: carpeta.clone(), hasta };
         let base = base.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[]).ok();
         let base = base.and_then(|s| Some(String::from_utf8(s).ok()?.trim().to_string()));
-        let mut copias: Vec<Copia> = registradas(&comun)
+        let registradas: Vec<_> = registradas(&comun)
             .into_iter()
             .take(COPIAS_MAXIMAS)
             .filter(|(gitdir, _)| fs::canonicalize(carpeta.join(".git")).ok().as_ref() != Some(gitdir))
             .filter(|(_, copia)| *copia != carpeta && copia.to_str().is_some())
-            .map(|(gitdir, copia)| describir(&gitdir, copia, base.as_deref(), hasta))
             .collect();
+        let mut copias =
+            a_la_vez(&registradas, |(gitdir, copia)| describir(gitdir, copia.clone(), base.as_deref(), hasta));
         copias.sort_by_key(|c| std::cmp::Reverse(c.movida));
         Ok(copias)
     }
@@ -198,7 +200,7 @@ fn describir(gitdir: &Path, carpeta: PathBuf, base: Option<&str>, hasta: Instant
     } else if !es_copia(gitdir, &carpeta) {
         EstadoCopia::Ajena
     } else {
-        match leer(&carpeta, hasta.saturating_duration_since(Instant::now()).min(LIMITE)) {
+        match leer_con(&carpeta, hasta.saturating_duration_since(Instant::now()).min(LIMITE), false) {
             Ok(Some(e)) => EstadoCopia::Sana { cambios: e.total, adelante: adelante(&carpeta, base, hasta) },
             Ok(None) => EstadoCopia::Ajena,
             Err(e) => EstadoCopia::Ilegible(e.0),
@@ -215,6 +217,11 @@ fn adelante(copia: &Path, base: Option<&str>, hasta: Instant) -> Option<u32> {
 }
 
 fn leer(carpeta: &Path, limite: Duration) -> Result<Option<EstadoGit>, ErrorGit> {
+    leer_con(carpeta, limite, true)
+}
+
+/// Sin `titulos` no pide los últimos commits: abrir git cuesta, y con treinta copias se nota.
+fn leer_con(carpeta: &Path, limite: Duration, titulos: bool) -> Result<Option<EstadoGit>, ErrorGit> {
     let Ok(carpeta) = std::path::absolute(carpeta) else { return Ok(None) };
     if !es_raiz(&carpeta) {
         return Ok(None);
@@ -228,7 +235,7 @@ fn leer(carpeta: &Path, limite: Duration) -> Result<Option<EstadoGit>, ErrorGit>
         &filtros,
     )?;
     let (mut estado, sin_commits) = estado_de(&salida);
-    if !sin_commits {
+    if titulos && !sin_commits {
         let salida = repo.correr(
             &["log", "-5", "--format=%s", "-z", "--encoding=UTF-8"],
             &["--no-show-signature", "--no-patch", "--no-ext-diff", "--no-textconv"],

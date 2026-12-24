@@ -5,7 +5,7 @@ use crate::{Interno, papelera};
 use contratos::git::{Cambios, ClaseLinea, Detalle, ErrorGit, EstadoCopia};
 use contratos::hilos::*;
 use contratos::permisos::Modo;
-use nucleo::ahora;
+use nucleo::{a_la_vez, ahora};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -103,7 +103,7 @@ impl Interno {
         let publicado = git.publicado(repositorio).map_err(de_git)?;
         let hilos = self.repo.todos(proyecto)?;
         let papelera = papelera(&self.servicios.copias);
-        let mut trabajos = Vec::new();
+        let (mut trabajos, mut nacieron) = (Vec::new(), Vec::new());
         for copia in git.copias(repositorio).map_err(de_git)? {
             if copia.carpeta.starts_with(&papelera) {
                 continue;
@@ -117,12 +117,11 @@ impl Interno {
             let (mut tramos, ultimo) = hilo.map(|h| self.repo.recorrido(h)).transpose()?.unwrap_or_default();
             let nacio = hilo.map(|h| self.repo.desde(h)).transpose()?.flatten();
             let movida = copia.movida.unwrap_or_else(ahora);
-            let sana = matches!(copia.estado, EstadoCopia::Sana { .. }) && Instant::now() < hasta;
-            let con = publicado.as_ref().filter(|_| sana);
             tramos.dedup_by_key(|t| t.ia);
+            nacieron.push(nacio);
             trabajos.push(EnMapa {
                 hilo,
-                union: con.and_then(|p| git.union(&copia.carpeta, &p.commit, nacio.as_deref()).ok()),
+                union: None,
                 desde: tramos.first().map_or(movida, |t| t.desde),
                 hasta: ultimo.unwrap_or(movida).max(movida),
                 tramos,
@@ -130,6 +129,15 @@ impl Interno {
                 rama: copia.rama,
                 copia: copia.estado,
             });
+        }
+        if let Some(publicado) = &publicado {
+            // Cada una abre git varias veces: de una en una, treinta copias tardaban segundos.
+            let pares: Vec<_> = trabajos.iter().zip(&nacieron).collect();
+            let uniones = a_la_vez(&pares, |(t, nacio)| {
+                let sana = matches!(t.copia, EstadoCopia::Sana { .. }) && Instant::now() < hasta;
+                sana.then(|| git.union(&t.carpeta, &publicado.commit, nacio.as_deref()).ok()).flatten()
+            });
+            trabajos.iter_mut().zip(uniones).for_each(|(t, union)| t.union = union);
         }
         trabajos.sort_by_key(|t| t.desde);
         Ok(Mapa { repositorio: repositorio.into(), publicado, trabajos })

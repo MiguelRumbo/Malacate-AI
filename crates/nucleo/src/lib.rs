@@ -1,5 +1,6 @@
 //! Base de datos, avisos, candado y reloj que comparten los módulos.
 
+mod a_la_vez;
 mod afuera;
 mod ajustes;
 mod avisos;
@@ -11,6 +12,7 @@ mod nombres;
 mod procesos;
 mod secretos;
 
+pub use a_la_vez::a_la_vez;
 pub use afuera::{abrir_afuera, se_puede_abrir};
 pub use ajustes::{guardar_ajustes, leer_ajustes};
 pub use avisos::Avisos;
