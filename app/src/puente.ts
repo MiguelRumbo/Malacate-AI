@@ -15,12 +15,14 @@ import type {
   Comparacion,
   Contenido,
   Copia,
+  Corrida,
   CuotaDeIa,
   Decision,
   Desglose,
   Detalle,
   Eleccion,
   EnCola,
+  EncargoDePipeline,
   Entorno,
   Envio,
   Equipo,
@@ -34,6 +36,7 @@ import type {
   Informe,
   Letra,
   Quedo,
+  Receta,
   Recuerdo,
   Issue,
   IssueDetalle,
@@ -44,6 +47,7 @@ import type {
   Nuevo,
   NuevoPull,
   Paquete,
+  Pipeline,
   Periodo,
   Por,
   Proyecto,
@@ -64,6 +68,7 @@ import type {
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
 import { githubSimulado } from "./simulado/github";
+import { pipelinesSimulados } from "./simulado/pipelines";
 import { revisionSimulada } from "./simulado/revision";
 import { vistaSimulada } from "./simulado/vista";
 import { textos } from "./textos/es";
@@ -178,6 +183,22 @@ export interface Puente {
   recuerdos(proyecto: number): Promise<Recuerdo[]>;
   /** Con texto se guarda así; con `null` se descarta. */
   responderRecuerdo(id: number, guardar: string | null): Promise<Decision | null>;
+  /** Un proyecto que nunca los tuvo empieza con los de fábrica. */
+  pipelines(proyecto: number): Promise<Pipeline[]>;
+  crearPipeline(proyecto: number, receta: Receta): Promise<Pipeline>;
+  cambiarPipeline(id: number, receta: Receta): Promise<Pipeline>;
+  quitarPipeline(id: number): Promise<void>;
+  /** De la más nueva a la más vieja. */
+  corridas(proyecto: number): Promise<Corrida[]>;
+  iniciarCorrida(pipeline: number, encargo: EncargoDePipeline): Promise<Corrida>;
+  /** `huella`: la de la parada que se está viendo. */
+  aprobarCorrida(id: number, huella: string): Promise<Corrida>;
+  corregirCorrida(id: number, nota: string): Promise<Corrida>;
+  repetirCorrida(id: number): Promise<Corrida>;
+  saltarPaso(id: number): Promise<Corrida>;
+  detenerCorrida(id: number): Promise<void>;
+  /** No se puede retomar. No borra nada. */
+  dejarCorrida(id: number): Promise<Corrida>;
   /** Un proyecto que nunca los tuvo empieza con los de fábrica. */
   agentes(proyecto: number): Promise<Agente[]>;
   crearAgente(proyecto: number, ficha: Ficha): Promise<Agente>;
@@ -301,6 +322,18 @@ export const puenteTauri: Puente = {
   quitarDecision: (id) => pedir("quitar_decision", { id }),
   recuerdos: (proyecto) => pedir("recuerdos", { proyecto }),
   responderRecuerdo: (id, guardar) => pedir("responder_recuerdo", { id, guardar }),
+  pipelines: (proyecto) => pedir("pipelines", { proyecto }),
+  crearPipeline: (proyecto, receta) => pedir("crear_pipeline", { proyecto, receta }),
+  cambiarPipeline: (id, receta) => pedir("cambiar_pipeline", { id, receta }),
+  quitarPipeline: (id) => pedir("quitar_pipeline", { id }),
+  corridas: (proyecto) => pedir("corridas", { proyecto }),
+  iniciarCorrida: (pipeline, encargo) => pedir("iniciar_corrida", { pipeline, encargo }),
+  aprobarCorrida: (id, huella) => pedir("aprobar_corrida", { id, huella }),
+  corregirCorrida: (id, nota) => pedir("corregir_corrida", { id, nota }),
+  repetirCorrida: (id) => pedir("repetir_corrida", { id }),
+  saltarPaso: (id) => pedir("saltar_paso", { id }),
+  detenerCorrida: (id) => pedir("detener_corrida", { id }),
+  dejarCorrida: (id) => pedir("dejar_corrida", { id }),
   agentes: (proyecto) => pedir("agentes", { proyecto }),
   crearAgente: (proyecto, ficha) => pedir("crear_agente", { proyecto, ficha }),
   cambiarAgente: (id, ficha) => pedir("cambiar_agente", { id, ficha }),
@@ -441,7 +474,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -759,6 +792,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return { ...nueva };
     },
     ...agentesSimulados(),
+    ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),
     async permitirSiempre(id) {

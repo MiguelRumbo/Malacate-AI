@@ -34,15 +34,17 @@
 | git | en construcción, corte 3B | 0.6.0 | [modulos/git.md](modulos/git.md) |
 | github | en construcción, corte 3B | 0.1.0 | [modulos/github.md](modulos/github.md) |
 | comparaciones | construido con IAs simuladas, corte 5B | 0.1.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |
+| pipelines | construido con IAs simuladas, corte 5A | 0.1.0 | [modulos/pipelines.md](modulos/pipelines.md) |
 | navegador | en construcción, corte 3D | 0.1.0 | [modulos/navegador.md](modulos/navegador.md) |
 
-Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.
+`capacidades` (4B) y los módulos de la etapa 6 tendrán su documento cuando se diseñen.
 
 Estados: `planeado` · `activo` · `apagado` · `deprecado`
 
 ## Guías
 
 - [Seguir en la nube](guias/seguir-en-la-nube.md): qué toca, en qué orden y con qué reglas, para continuar sin esta computadora
+- [Probar la rama](guias/probar-la-rama.md): abrir lo más nuevo con IAs simuladas, sin gastar
 - [Entorno de trabajo con IA](guias/entorno-ia.md): plugins, skills y qué usar en cada fase
 - [Propuesta visual del 24 de diciembre](../diseno/notas-visuales.md): láminas 29 a 35, sin el visto bueno de MiguelRumbo
 - [Sistema visual](../.interface-design/system.md): colores, tipografía y componentes

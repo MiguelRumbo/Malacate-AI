@@ -4,7 +4,7 @@ App de escritorio para trabajar con varias IAs en un mismo proyecto. Tú hablas 
 
 *Malacate* viene del náhuatl *malacatl*, el huso con el que se hila. **Varias IAs, un solo hilo.**
 
-**Estado:** diseño. Todavía no hay código de la app.
+**Estado:** en construcción. Ya abre proyectos, hilos, relevos, comparaciones, agentes y pipelines; falta probar lo más nuevo con IAs reales. [Qué hay y qué falta](docs/README.md).
 
 | Quiero ver… | Está en… |
 |---|---|
@@ -13,4 +13,5 @@ App de escritorio para trabajar con varias IAs en un mismo proyecto. Tú hablas 
 | En qué módulo está cada cosa | [docs/arquitectura.md](docs/arquitectura.md) |
 | Las pantallas | [diseno/](diseno/) |
 | Cómo se trabaja con IA en este repo | [AGENTS.md](AGENTS.md) y [docs/guias/entorno-ia.md](docs/guias/entorno-ia.md) |
+| Cómo probar lo más nuevo sin gastar | [docs/guias/probar-la-rama.md](docs/guias/probar-la-rama.md) |
 | Qué se hizo y qué falta | [docs/BITACORA.md](docs/BITACORA.md) |

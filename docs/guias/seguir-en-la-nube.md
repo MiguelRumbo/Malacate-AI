@@ -20,14 +20,19 @@ Al acabar, dime en español sencillo qué quedó hecho, qué comprobaste y qué 
 | hecho | Corte 2A, hilos propios | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
 | hecho | Corte 2B, reparto y ayudantes | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
 | hecho | Corte 2C, consumo y aprendizaje | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
-| 4 | Etapas [3](../planes/2026-12-24-etapa-3-git-y-github.md), [4](../planes/2026-12-24-etapa-4-capacidades.md) y [5](../planes/2026-12-24-etapa-5-pipelines.md) | cada una el suyo | **solo con un sí de MiguelRumbo**: el diseño pide usar antes la etapa anterior |
-| 5 | Etapa [6](../planes/2026-12-24-etapa-6-alcance.md) | solo alcance | no todavía |
+| hecho | Etapa 3 completa: revisar cambios, GitHub, varios repositorios, vista previa y consumo anterior | [etapa 3](../planes/2026-12-24-etapa-3-git-y-github.md) | sí, simulada |
+| hecho | Cortes 4A, memoria, y 4C, agentes | [etapa 4](../planes/2026-12-24-etapa-4-capacidades.md) | sí, con IAs simuladas |
+| hecho | Etapa 5 completa: pipelines y comparar dos IAs | [etapa 5](../planes/2026-12-24-etapa-5-pipelines.md) | sí, con IAs simuladas |
+| 4 | Corte 4B, conectores y skills | [etapa 4](../planes/2026-12-24-etapa-4-capacidades.md) | cuando MiguelRumbo decida sobre las claves |
+| 5 | Etapa [6](../planes/2026-12-24-etapa-6-alcance.md) y el teléfono, que va al final | solo alcance | no todavía |
+
+Las etapas 3 a 5 están en la rama `feat/etapas-3-en-adelante`, sin unir y sin pull request. Para verla: [probar la rama](probar-la-rama.md).
 
 Se queda en la computadora de MiguelRumbo: probar el 1C y la etapa 2 con IAs reales, los diálogos para elegir archivos, y Windows 11 ([C8](../planes/2026-12-23-etapa-1-continuidad.md)).
 
 ## Ramas y pull requests
 
-- La etapa 2 ya está en `main`. Toda rama nueva sale de ahí; si depende de otra sin unir, se apila sobre ella.
+- La etapa 2 ya está en `main`; de la 3 a la 5, en `feat/etapas-3-en-adelante`, sin unir. Una rama nueva sale de `main`; si depende de otra sin unir, se apila sobre ella.
 - Antes de crear una rama, `git fetch` y mirar si ya existe: otra sesión pudo empezarla. **Una sola sesión por rama.**
 - Un pull request en borrador por corte, hacia la rama anterior; hacia `main` si esta ya se unió.
 - **Los controles de GitHub corren en todo pull request**, apunte a donde apunte.
@@ -84,5 +89,16 @@ Consultado el 2026-12-24.
 - [ ] Probar «Agregar archivos» en la ventana.
 - [ ] Un sí para probar el 1C con IAs reales (hasta 13 mensajes). El PR 7 ya está unido, sin esa prueba.
 - [ ] Decir si tiene una computadora con Windows 11, o si se usa una máquina virtual.
-- [ ] Decir si las etapas 3 a 5 se pueden adelantar sin haber usado la 2.
+- [ ] Probar la rama y dar su visto bueno al diseño nuevo ([guía](probar-la-rama.md)). También abrir `diseno/malacate-propuesta.fig` en OpenPencil: no se pudo abrir en la nube.
+- [ ] Decir si se abre el pull request de `feat/etapas-3-en-adelante`.
+- [ ] Un repositorio de GitHub de prueba, para publicar y unir de verdad.
+- [ ] Un sí para leer sus registros viejos de Claude y Codex: contienen conversaciones; la app solo toma números.
+- [ ] Un sí para probar con IAs reales las etapas 3 a 5: unos 30 mensajes en total.
+- [ ] **Conectores (4B):** ¿guardar solo el nombre de la variable donde está la clave, nunca la clave? Es más seguro y menos cómodo.
+- [ ] **Terminal donde escribir:** hoy solo se ve lo que corrieron las IAs. Escribir pide una librería nueva.
+- [ ] **CPU y memoria en Windows y macOS:** piden una librería nueva.
+- [ ] **Teléfono:** ¿abrir Malacate a la red de la casa? Es lo que hace falta para verla desde el teléfono.
+- [ ] **Agenda** (lámina 34): ¿se construye? Hoy es solo una idea.
+- [ ] **Aprendizaje:** ¿que una regla nueva se pueda ensayar antes de quedarse, y que una lección se compruebe comparando dos IAs? Son las dos ideas que sirven de Harness².
+- [ ] **«El mismo resultado»** en un pipeline: ¿son los mismos pasos, paradas y comprobaciones?
 - [ ] Aceptar o cambiar los [riesgos abiertos](../seguridad.md#riesgos-abiertos).

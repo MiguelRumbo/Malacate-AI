@@ -571,3 +571,22 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Corregido:** un hilo recién abierto podía quedarse sin el color de su IA si el aviso llegaba antes que la respuesta.
 **Comprobado:** el mismo agente con Claude y con Codex de mentira recibe el mismo papel; no puede más que quien lo pide; 186 pruebas de pantalla y la ventana de Linux simulada.
 **Sin comprobar:** IAs reales, y si piden al agente adecuado.
+
+## 2026-12-24: Corte 5A, pipelines
+
+**Hecho:** pestaña Pipelines. Se elige una forma de trabajar, se escribe el objetivo y la app lleva los pasos: una IA planea, espera el visto bueno, construye, otra revisa y se detiene antes de publicar. Se pueden editar y crear. Módulo `pipelines` y [ADR 0026](adr/0026-pipelines-lineales.md).
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Si la revisión pide cambios, vuelve a construir dos veces como mucho; después pregunta.
+- [Claude→MiguelRumbo] Publicar nunca es automático, en ningún modo.
+- [Claude→MiguelRumbo] El comando de comprobación corre sin preguntar otra vez, porque lo escribió la persona.
+
+**Corregido al probarlo:** la cuenta de vueltas se reiniciaba en cada construcción, así que una revisión inconforme no habría parado nunca.
+**Comprobado:** el mismo pipeline da los mismos pasos dos veces; cerrar la app a mitad de una IA, de una espera, de un comando y justo después de enviar, sin repetir ni perder nada; 192 pruebas de pantalla; y la ventana de Linux de principio a fin, con la publicación simulada.
+**Sin comprobar:** IAs reales, y que terminen siempre con un veredicto claro.
+
+## 2026-12-24: Cierre de la noche
+
+**Queda en la rama `feat/etapas-3-en-adelante`:** la etapa 3 completa, los cortes 4A y 4C y la etapa 5 completa. Para verla: [probar la rama](guias/probar-la-rama.md). No hay pull request: falta el sí de MiguelRumbo.
+
+**Pendiente de su decisión:** está en [la guía de la nube](guias/seguir-en-la-nube.md#necesito-de-miguelrumbo). El 4B espera la decisión sobre las claves; el teléfono y la etapa 6 van al final.

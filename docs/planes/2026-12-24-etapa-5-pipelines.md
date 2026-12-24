@@ -8,7 +8,7 @@
 
 **Diseño:** [producto](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md). Pantalla 18.
 
-**Estado:** alcance aprobado; el detalle es **propuesta de Claude**. Necesita las etapas 2 y 3 (3B para publicar). No empieza sin su sí.
+**Estado:** construida con IAs simuladas; el detalle fue **propuesta de Claude**. MiguelRumbo pidió avanzar con ella el 2026-12-24.
 
 ## Cortes
 
@@ -35,6 +35,8 @@
 5. **Se nota quién es quién.** Por color, nombre, orden, firma del commit o tiempo (5B-2).
 
 ## Corte 5A: correr pasos
+
+**Construido el 2026-12-24** ([ADR 0026](../adr/0026-pipelines-lineales.md), [módulo pipelines](../modulos/pipelines.md)), con IAs simuladas. «Comparar dos IAs» no es un pipeline: está al abrir un hilo.
 
 Módulo nuevo `pipelines` 0.1.0, apagable; solo usa `hilos`. Estados de una corrida: en marcha, espera a la persona, espera cuota, detenida, terminada.
 
@@ -64,5 +66,5 @@ Dos hilos desde el mismo commit, con el mismo objetivo y sin verse. Se muestran 
 
 ## Estado para retomar
 
-- Hecho: 5B, en la rama `feat/etapas-3-en-adelante`, con IAs simuladas.
-- Siguiente paso exacto: 5A, contrato `pipelines` 0.1.0.
+- Hecho: 5A y 5B, en la rama `feat/etapas-3-en-adelante`, con IAs simuladas.
+- Siguiente paso exacto: que MiguelRumbo confirme qué es «el mismo resultado» y dé su sí para probar con IAs reales.

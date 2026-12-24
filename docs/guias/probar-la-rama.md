@@ -1,0 +1,53 @@
+# Probar la rama `feat/etapas-3-en-adelante`
+
+Para verla en tu computadora con **IAs, GitHub y consumo inventados**. No gasta mensajes, no toca GitHub y guarda sus datos aparte de los tuyos.
+
+## Abrirla
+
+Cierra primero la ventana de Malacate si la tienes abierta. En la carpeta del proyecto:
+
+```bash
+git fetch && git switch feat/etapas-3-en-adelante
+npm --prefix app ci --ignore-scripts && npm --prefix app run build
+MALACATE_SIMULADO=1 cargo run -p malacate
+```
+
+Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele a tu sesión que lo haga.
+
+Úsala con un proyecto de prueba que tenga Git. Las IAs simuladas solo escriben un archivo, `malacate-demo.md`, y solo en la copia de un hilo.
+
+## Qué escribir para ver cada cosa
+
+| Escribe algo que lleve… | Pasa… |
+|---|---|
+| `cambia` | cambia un archivo, si es en un hilo |
+| `publica` o `comando` | pide permiso |
+| `largo` | responde despacio, para probar Detener |
+| `cuota` | se queda sin cuota y sigue otra IA |
+| `espera` | se queda sin cuota por 12 segundos |
+| `falla` | se detiene con un error |
+| `ayuda` | pide dos ayudantes |
+| `divide` | propone abrir dos hilos |
+| `recuerda` | propone algo para la memoria |
+| `corrige` | en un pipeline, la revisión pide cambios |
+
+## Recorrido de diez minutos
+
+1. **Hilos:** «Abrir hilo» con el objetivo «cambia el botón». Mira en la lista cómo va y abre **Cambios** a la derecha.
+2. **Comparar:** «Abrir hilo», marca «Lo hacen dos IAs…» y escribe «cambia el color». Elige entre A y B.
+3. **Agentes:** Equipo, Agentes. Toca «Revisa» y «Pedirle algo».
+4. **Pipelines:** «Cambio con revisión», Iniciar, objetivo «cambia el botón y corrige». Aprueba el plan y después el cambio.
+5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto.
+6. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
+
+## Qué mirar
+
+- ¿Se entiende cada texto sin que nadie te lo explique?
+- ¿Algo te estorba o te falta en la lista de hilos o en el panel derecho?
+- Prueba también **agregar otro repositorio** en Trabajo: el diálogo para elegir carpeta no se pudo probar en la nube.
+
+## Volver a como estabas
+
+```bash
+git switch main
+```

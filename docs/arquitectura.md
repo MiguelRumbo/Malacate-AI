@@ -24,7 +24,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Pull requests, issues y publicar | [`github`](modulos/github.md) |
 | Agentes con instrucciones propias | [`agentes`](modulos/agentes.md) (etapa 4) |
 | MCP, skills y plugins | `capacidades` (etapa 4) |
-| Flujos repetibles y comparaciones | `pipelines` (etapa 5) |
+| Trabajar por pasos, con paradas | [`pipelines`](modulos/pipelines.md) (etapa 5) |
 | Comparar dos IAs sin saber cuál es cuál | [`comparaciones`](modulos/comparaciones.md) (etapa 5) |
 | Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
 | Nube o escritorio | `nube`, `escritorio` (etapa 6) |
@@ -80,6 +80,7 @@ malacate-ai/
 │       ├── github/
 │       ├── navegador/
 │       ├── agentes/
+│       ├── pipelines/
 │       └── comparaciones/
 ├── app/
 │   ├── src-tauri/        arma los módulos y expone comandos
@@ -148,7 +149,7 @@ Las líneas punteadas son etapas posteriores.
 | `github` | pull requests e issues | `git` | sí | 3 |
 | `agentes` | oficios con instrucciones, para cualquier IA | nada | uno por uno | 4 |
 | `capacidades` | MCP, skills y plugins | `motores` | sí | 4 |
-| `pipelines` | flujos y comparaciones | `hilos` | sí | 5 |
+| `pipelines` | pasos en orden, con paradas | `hilos` | sí | 5 |
 | `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
 | `nube`, `escritorio` | por definir | por definir | sí | 6 |

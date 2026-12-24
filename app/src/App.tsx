@@ -29,6 +29,9 @@ import { sinCuota } from "./modulos/motores/cuotas";
 import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/motores";
 import { Relevo } from "./modulos/motores/Relevo";
+import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
+import { Pipelines } from "./modulos/pipelines/Pipelines";
+import { useCorridas } from "./modulos/pipelines/useCorridas";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
@@ -52,10 +55,10 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "aprendizaje", "nuevo", "comparar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "aprendizaje", "pipelines", "nuevo", "comparar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
-const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 const PARTES_EQUIPO = (["reparto", "agentes", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
@@ -102,6 +105,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conGitHub, setConGitHub] = useState(true);
   const [conVista, setConVista] = useState(true);
   const [conComparar, setConComparar] = useState(true);
+  const [conPipelines, setConPipelines] = useState(true);
+  const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
   // La que se ve. Recién elegida ya no está en la lista y trae quién era quién.
@@ -143,6 +148,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConGitHub(a.github);
     setConVista(a.vista);
     setConComparar(a.comparar);
+    setConPipelines(a.pipelines);
   }, []);
 
   const releerComparaciones = useCallback(
@@ -268,6 +274,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const piden = pendientes.filter((s) => c.piden.some((p) => p.id === s.id));
     return {
       id: c.id,
+      clave: `comparar-${c.id}`,
+      donde: textos.comparar.donde(datos?.proyectos.find((p) => p.id === c.proyecto)?.nombre ?? ""),
       nombre: visible(c.titulo),
       deProyecto: c.proyecto,
       proyecto: datos?.proyectos.find((p) => p.id === c.proyecto)?.nombre ?? "",
@@ -278,7 +286,25 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       alAbrir: () => verComparacion(c.proyecto, c.id),
     };
   });
-  const cuantos = enLista.reduce((n, c) => n + c.piden, 0) + esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
+  const corridas = useCorridas(puente, (datos?.proyectos ?? []).map((p) => p.id));
+  const corridasQuePiden = corridas.lista.filter(pide).map((c) => {
+    const suyo = datos?.proyectos.find((p) => p.id === c.proyecto)?.nombre ?? "";
+    return {
+      clave: `corrida-${c.id}`,
+      nombre: visible(c.titulo),
+      proyecto: suyo,
+      donde: textos.pipelines.donde(suyo),
+      texto: comoVa(c).texto,
+      permisos: null,
+      alAbrir: () => {
+        setElegido(c.proyecto);
+        setFormulario(false);
+        setCorridaAbierta(c.id);
+        setVista("pipelines");
+      },
+    };
+  });
+  const cuantos = corridasQuePiden.length + enLista.reduce((n, c) => n + c.piden, 0) + esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
   const marchando = ordenar(
     (datos?.proyectos ?? []).flatMap((p) =>
       hilosDe(p)
@@ -433,6 +459,13 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     puente.terminarHilo(id).catch((e) => setFalloHilo({ hilo: id, texto: explicar(e) }));
   };
 
+  /** Si publicar era el paso que le faltaba a una corrida, con esto acaba. */
+  async function acabarCorrida(deProyecto: number, hilo: number) {
+    for (const { id, hilo: suyo, estado } of await puente.corridas(deProyecto))
+      if (suyo === hilo && estado.tipo === "Espera" && estado.dato.que === "Publicar") await puente.aprobarCorrida(id, estado.dato.huella);
+    await corridas.releer(deProyecto);
+  }
+
   const alGuardado = (p: Proyecto) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) });
 
   function principal() {
@@ -465,8 +498,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }
         />
       );
-    if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} comparaciones={enLista.filter((c) => c.piden > 0)} />;
-    if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} comparaciones={marchanDos} />;
+    if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} aparte={[...enLista.filter((c) => c.piden > 0).map((c) => ({ ...c, texto: undefined })), ...corridasQuePiden]} />;
+    if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} aparte={marchanDos} />;
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
     if (formulario)
       return (
@@ -572,6 +605,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           nombre={nombreHilo(hilo)}
           alVolver={alHilo}
           alPublicado={(numero, repositorio) => {
+            void acabarCorrida(proyecto.id, hilo.id).catch(() => {});
             setRepoGitHub((r) => ({ ...r, [proyecto.id]: repositorio }));
             if (numero) setEnGitHub((g) => ({ ...g, [proyecto.id]: { tipo: "pull", numero } }));
             setVista("github");
@@ -583,7 +617,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <h1>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
-          opciones={marcada(PESTANAS.filter((p) => conGitHub || p.id !== "github"), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
+          opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c)))), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
         />
@@ -644,6 +678,35 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         </>
       );
     }
+    if (vista === "pipelines")
+      return (
+        <>
+          {cabecera}
+          <Pipelines
+            key={`${proyecto.id} ${corridaAbierta}`}
+            puente={puente}
+            proyecto={proyecto}
+            corridas={corridas.lista.filter((c) => c.proyecto === proyecto.id)}
+            releer={corridas.releer}
+            hilos={hilos}
+            modos={paraPropuesta(proyecto.reglas).modos(null)}
+            ahora={ahora}
+            encendido={conPipelines}
+            abierta={corridaAbierta}
+            permisos={(id) => <Permisos puente={puente} solicitudes={deHilo(id)} releer={releerPendientes} />}
+            alVerHilo={verHiloDe}
+            alVerCambios={(id) => {
+              verHiloDe(id);
+              verPestana(proyecto.id, "cambios");
+              setAmpliado(true);
+            }}
+            alPublicar={(id) => {
+              verHiloDe(id);
+              setVista("publicar");
+            }}
+          />
+        </>
+      );
     if (enEquipo)
       return (
         <>
@@ -796,7 +859,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     return () => window.removeEventListener("keydown", tecla);
   }, [alPanel, conVista]);
 
-  const hiloListo = datos?.hilos.find((h) => h.id === listo);
+  // El de una corrida acaba en cada paso: de eso avisa la corrida.
+  const hiloListo = datos?.hilos.find((h) => h.id === listo && !corridas.lista.some((c) => c.hilo === h.id && sigue(c)));
   return (
     <div className="app" data-fondo={fondo}>
       <aside className="app-barra">
