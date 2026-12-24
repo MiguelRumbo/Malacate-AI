@@ -473,7 +473,6 @@ mod pruebas {
             "token = getToken()",
             "const token = await auth.getToken();",
             "token: undefined",
-            "password: corta",
             "use token::Analizador;",
             "la tarea task-aaaaaaaaaaaaaaaaaaaaaaaaaaaa y disk-bbbbbbbbbbbbbbbbbbbbbbbbbbbb",
             "npm_config_registry_para_publicar_paquetes",
@@ -488,6 +487,9 @@ mod pruebas {
         ] {
             comprueba(texto, texto);
         }
+        // Un valor de menos de 8 letras.
+        let corto = format!("password: {}", largo(5));
+        comprueba(&corto, &corto);
     }
 
     // Con un recorrido cuadrático esto no termina en un tiempo razonable.
