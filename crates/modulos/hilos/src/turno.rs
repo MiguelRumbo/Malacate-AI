@@ -395,11 +395,7 @@ impl Interno {
         let Some((antes, proyecto, envio)) = self.cargar(hilo, &salida).map_err(fallo)? else {
             return Ok(Preparado::Otra(Vuelta::Retirado));
         };
-        // Cambiada por un enlace, la IA trabajaría en una carpeta que nadie aprobó.
-        if proyecto.carpeta.canonicalize().ok().as_ref() != Some(&proyecto.carpeta) {
-            let carpeta = proyecto.carpeta.display();
-            return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));
-        }
+        let carpeta = self.carpeta(&antes, &proyecto)?;
         let actual = self.repo.ultima_ia(hilo).map_err(fallo)?;
         let sin_cuota = |reinicio, salida| Ok(Preparado::Otra(Vuelta::SinCuota { reinicio, salida }));
         let vuelve = |ia: Option<Ia>| self.servicios.cuotas.agotada(ia?).ok()?;
@@ -433,13 +429,13 @@ impl Interno {
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
-        let (paquete, decisiones) = self.paquete(hilo, &proyecto, ia, sesion.as_ref())?;
+        let (paquete, decisiones) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
         let mensaje = match &paquete {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
             None => texto,
         };
         let pedido = Pedido {
-            carpeta: proyecto.carpeta,
+            carpeta,
             mensaje,
             modo,
             modelo: modelo.clone(),

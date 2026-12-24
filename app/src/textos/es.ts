@@ -123,8 +123,28 @@ export const textos = {
     porciento: (n: number) => `${n} % ocupado`,
     tokens: (n: string) => `${n} tokens`,
   },
+  pestanas: { etiqueta: "Partes del proyecto", hilo: "Conversación", trabajo: "Trabajo", memoria: "Memoria" },
+  trabajo: {
+    titulo: "Trabajos aparte",
+    detalle: "Cada uno es una copia del código con su propia rama. Si quedó a medias, lo puede retomar cualquier IA del proyecto.",
+    buscando: "Buscando copias del código…",
+    vacio: "No hay ninguno. Si una IA deja una copia del código a medias, aparece aquí.",
+    cambios: (n: number) => (n === 1 ? "1 archivo sin guardar" : `${n} archivos sin guardar`),
+    adelante: (n: number) => (n === 1 ? "1 commit que el proyecto no tiene" : `${n} commits que el proyecto no tiene`),
+    sinComparar: "No se pudo comparar con el proyecto",
+    limpia: "Nada pendiente",
+    Borrada: "Alguien borró su carpeta. Lo que se guardó en su rama sigue ahí; lo demás ya no está.",
+    Ajena: "Su carpeta ya no es de este proyecto o es un enlace. Malacate no la toca.",
+    Ilegible: "No se pudo leer.",
+    movida: (hora: string) => `Último movimiento: ${hora}`,
+    retomar: "Retomar",
+    abrir: "Abrir el hilo",
+    aviso: "Si otra app está trabajando en una copia, ciérrala antes de retomarla aquí.",
+    volver: "Volver al chat del proyecto",
+    hilo: (proyecto: string) => `Copia aparte de ${proyecto}`,
+    borrador: "Revisa qué quedó a medias en esta copia y dime qué falta. Todavía no cambies nada.",
+  },
   memoria: {
-    boton: "Memoria",
     titulo: "Lo que todas las IAs saben",
     detalle: (proyecto: string) => `Decisiones de ${proyecto}. Todas las IAs de este proyecto las reciben, para que no tengas que repetirlas.`,
     nueva: "Nueva decisión",
@@ -225,6 +245,7 @@ export const textos = {
     ModoNoDisponible: "Esta IA no ofrece ese modo. Elige otro.",
     IaNoPermitida: "Este proyecto no permite usar esa IA.",
     CarpetaEnUso: (proyecto: string) => `Esa carpeta ya es parte del proyecto «${proyecto}», o contiene la suya.`,
+    CopiaInvalida: (motivo: string) => `Esa copia no se puede retomar. ${motivo}.`,
     CarpetaInvalida: (motivo: string) => `Esa carpeta no se puede usar. ${motivo}`,
     ReglaInvalida: (motivo: string) => `Esa regla no es válida. ${motivo}`,
     Base: "No se pudo leer o guardar en este equipo.",
@@ -246,6 +267,7 @@ export const textos = {
     continuar: "Continúa donde quedaste.",
     otroPedido: "Ahora confirma el cobro cuando el banco responde.",
     relevado: "La prueba que fallaba ya pasa. Falta publicar la rama para que tu equipo la revise.",
+    copias: { base: "/ejemplo/copias", aMedias: "hilo/buscador-nuevo", limpia: "hilo/fotos-ligeras", borrada: "hilo/correo" },
     decisiones: ["Los precios siempre incluyen IVA.", "No se toca la base de datos de producción."],
     paquete: "Antes de tu mensaje, esto es lo que se sabe del proyecto.\n\nObjetivo: cobrar con tarjeta.\nDecisiones: los precios siempre incluyen IVA.",
   },
@@ -319,7 +341,7 @@ export function explicar(error: unknown): string {
   const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
   const t = textos.errores;
   if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
-  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida") return t[tipo](String(dato));
+  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida") return t[tipo](String(dato));
   const fijo = t[tipo as keyof typeof t];
   return typeof fijo === "string" ? fijo : t.otro;
 }

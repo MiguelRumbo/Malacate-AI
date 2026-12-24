@@ -1,4 +1,4 @@
-use contratos::git::{EstadoGit, Git};
+use contratos::git::{Copia, EstadoCopia, EstadoGit, Git};
 use git::ModuloGit;
 use std::fs;
 use std::path::Path;
@@ -295,4 +295,80 @@ fn leer_no_ejecuta_nada_del_repositorio() {
     assert_eq!(e.commits, ["firmado", "uno"]);
     let creados: Vec<_> = fs::read_dir(&testigos).unwrap().map(|a| a.unwrap().file_name()).collect();
     assert!(creados.is_empty(), "se ejecutó: {creados:?}");
+}
+
+/// Un repositorio con un commit y una copia por cada nombre.
+fn con_copias(t: &Path, nombres: &[&str]) -> std::path::PathBuf {
+    let r = t.canonicalize().unwrap().join("repo");
+    repo(&r);
+    escribir(&r, "a.txt", "a\n");
+    guardar(&r, "uno");
+    for nombre in nombres {
+        git(&r, &["worktree", "add", "-q", "-b", nombre, &format!("../{nombre}")]);
+    }
+    r
+}
+
+fn copia(r: &Path, rama: &str) -> Copia {
+    ModuloGit.copias(r).unwrap().into_iter().find(|c| c.rama.as_deref() == Some(rama)).unwrap()
+}
+
+#[test]
+fn rf_23_lista_cada_copia_con_su_estado() {
+    let t = tempdir().unwrap();
+    let r = con_copias(t.path(), &["limpia", "sucia", "borrada"]);
+    let sucia = r.parent().unwrap().join("sucia");
+    guardar(&sucia, "dos");
+    guardar(&sucia, "tres");
+    escribir(&sucia, "a.txt", "otro\n");
+    escribir(&sucia, "nuevo.txt", "n\n");
+    fs::remove_dir_all(r.parent().unwrap().join("borrada")).unwrap();
+
+    assert_eq!(ModuloGit.copias(&r).unwrap().len(), 3);
+    assert_eq!(copia(&r, "limpia").estado, EstadoCopia::Sana { cambios: 0, adelante: Some(0) });
+    let hallada = copia(&r, "sucia");
+    assert_eq!(hallada.estado, EstadoCopia::Sana { cambios: 2, adelante: Some(2) });
+    assert_eq!(hallada.carpeta, sucia);
+    assert!(hallada.movida.is_some());
+    assert_eq!(copia(&r, "borrada").estado, EstadoCopia::Borrada);
+    assert!(ModuloGit.reconoce(&r, &sucia));
+    assert!(!ModuloGit.reconoce(&r, &r) && !ModuloGit.reconoce(&r, &r.parent().unwrap().join("borrada")));
+
+    // Desde una copia se ven las demás, nunca ella misma.
+    let desde: Vec<_> = ModuloGit.copias(&sucia).unwrap().into_iter().filter_map(|c| c.rama).collect();
+    assert!(desde.len() == 2 && !desde.contains(&"sucia".to_string()), "{desde:?}");
+    // Sin repositorio no hay copias.
+    assert_eq!(ModuloGit.copias(t.path()), Ok(Vec::new()));
+}
+
+#[cfg(unix)]
+#[test]
+fn rf_23_una_copia_cambiada_por_otra_carpeta_no_se_ofrece() {
+    use std::os::unix::fs::symlink;
+    let t = tempdir().unwrap();
+    let r = con_copias(t.path(), &["enlace", "suplantada"]);
+    let raiz = r.parent().unwrap().to_path_buf();
+
+    // La carpeta se movió y en su lugar quedó un enlace.
+    fs::rename(raiz.join("enlace"), raiz.join("fuera")).unwrap();
+    symlink(raiz.join("fuera"), raiz.join("enlace")).unwrap();
+    // Otro repositorio ocupa el lugar de la copia.
+    fs::remove_dir_all(raiz.join("suplantada")).unwrap();
+    repo(&raiz.join("suplantada"));
+
+    for nombre in ["enlace", "suplantada"] {
+        assert_eq!(copia(&r, nombre).estado, EstadoCopia::Ajena, "{nombre}");
+        assert!(!ModuloGit.reconoce(&r, &raiz.join(nombre)), "{nombre}");
+    }
+
+    // Un registro fabricado no convierte una carpeta cualquiera en copia.
+    let privada = raiz.join("privada");
+    fs::create_dir(&privada).unwrap();
+    let falso = r.join(".git/worktrees/falso");
+    fs::create_dir(&falso).unwrap();
+    escribir(&falso, "gitdir", &format!("{}/.git\n", privada.display()));
+    escribir(&falso, "HEAD", "ref: refs/heads/falso\n");
+    escribir(&falso, "commondir", "../..\n");
+    assert_eq!(copia(&r, "falso").estado, EstadoCopia::Ajena);
+    assert!(!ModuloGit.reconoce(&r, &privada));
 }

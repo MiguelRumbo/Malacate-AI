@@ -4,6 +4,7 @@ use consumo::ModuloConsumo;
 use contexto::ModuloContexto;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
+use contratos::git::Git;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::Motor;
 use contratos::permisos::Permisos;
@@ -27,6 +28,7 @@ pub struct Taller {
     pub permisos: Arc<dyn Permisos>,
     pub cuotas: Arc<dyn Cuotas>,
     pub contexto: Arc<dyn Contexto>,
+    pub git: Arc<dyn Git>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -57,20 +59,22 @@ impl Taller {
         let cuotas: Arc<dyn Cuotas> = Arc::new(cuotas.map_err(|e| falla(format!("{e:?}")))?);
         let contexto: Arc<dyn Contexto> =
             Arc::new(ModuloContexto::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
+        let git: Arc<dyn Git> = Arc::new(ModuloGit);
         let servicios = Servicios {
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
             cuotas: cuotas.clone(),
             reparto: Arc::new(ModuloReparto),
             contexto: contexto.clone(),
-            git: Arc::new(ModuloGit),
+            git: git.clone(),
             consumo: Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?),
             motores: motores.clone(),
         };
         let hilos = ModuloHilos::abrir(base, avisos.clone(), servicios);
         let hilos: Arc<dyn Hilos> = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
         let elegida = Mutex::default();
-        let taller = Self { proyectos, permisos, cuotas, contexto, hilos, motores, avisos, elegida, _candado: candado };
+        let taller =
+            Self { proyectos, permisos, cuotas, contexto, git, hilos, motores, avisos, elegida, _candado: candado };
         // Sin esperar: cada IA tarda segundos en contestar.
         taller.leer_cuotas();
         Ok(taller)
@@ -88,7 +92,7 @@ impl Taller {
 
     pub fn estados(&self) -> Vec<Estado> {
         let proyectos = self.proyectos.listar().unwrap_or_default();
-        proyectos.iter().filter_map(|p| self.hilos.principal(p.id).ok()).map(|h| h.estado).collect()
+        proyectos.iter().filter_map(|p| self.hilos.todos(p.id).ok()).flatten().map(|h| h.estado).collect()
     }
 }
 

@@ -1,13 +1,13 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1B, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.2.0
+- Estado: construido hasta el corte 1B; del 1C, los hilos de copias, con pantalla
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.3.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
 
-Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Por ahora solo hay chat principal, uno por proyecto; los hilos paralelos y los **ayudantes** llegan después.
+Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Cada proyecto tiene su chat principal y un hilo por cada copia de trabajo que se retoma. Crear hilos nuevos y los **ayudantes** llegan después.
 
 ## Contrato
 
@@ -16,6 +16,8 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | Método | Qué hace | Errores propios |
 |---|---|---|
 | `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
+| `de_copia(proyecto, copia)` | El hilo que trabaja en esa copia del repositorio; lo crea si falta | `CopiaInvalida`, `NoExiste` |
+| `todos(proyecto)` | El principal, si ya existe, y los de copias | |
 | `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible` |
 | `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
 | `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
@@ -68,6 +70,8 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 5. No se reintenta sin fin. Una IA que llegó a su límite sin decir la hora no se prueba otra vez con ese mensaje, y un mensaje tiene como mucho 5 turnos por hora y 20 por día sin que la persona intervenga. «Continuar» empieza la cuenta de nuevo.
 6. Lo que sigue solo, y la cola que sale después de una espera, usan el modo con menos libertad entre el que se pidió y el que tiene hoy el proyecto.
 7. Justo antes de abrir la IA se leen otra vez las reglas: si ya no está en la lista o cambió el modo, el hilo se detiene y lo dice. Quitarla no detiene un turno que ya está en marcha.
+
+**Dónde trabaja:** el chat principal, en la carpeta del proyecto; los demás, en su copia. Antes de cada turno se comprueba que esa carpeta siga siendo la misma y, si es una copia, que `git` la reconozca y no esté dentro de otro proyecto. Si no, el turno no empieza y el mensaje queda en cola. La primera IA de una copia recibe el paquete con el estado de Git, aunque nadie haya hablado antes.
 
 **La espera** está en disco (`hilos.espera`): qué mensaje es, si seguía en la cola y qué se intentó ya. Cada segundo vuelve a preguntar a `reparto`, porque la cuota o las reglas pueden cambiar, y sigue 5 segundos después de la hora anunciada. Al cerrar la app se queda como está y al abrirla continúa. `detener` la cancela. Lo que se escriba mientras tanto espera en la cola.
 

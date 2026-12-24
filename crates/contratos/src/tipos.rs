@@ -2,6 +2,7 @@
 
 use crate::contexto::{Decision, ErrorContexto, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
+use crate::git::{Copia, ErrorGit, EstadoCopia};
 use crate::reparto::PorQue;
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
@@ -44,6 +45,9 @@ fn tipos_de_pantalla_al_dia() {
         Decision,
         Paquete,
         ErrorContexto,
+        EstadoCopia,
+        Copia,
+        ErrorGit,
         Aviso,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");

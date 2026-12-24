@@ -74,7 +74,11 @@ hasta: number,
  */
 desde: number, } } | { "tipo": "Interrumpido", "dato": Motivo };
 
-export type Hilo = { id: number, proyecto: number, estado: Estado, };
+export type Hilo = { id: number, proyecto: number, 
+/**
+ * La copia de trabajo (worktree) que retomó. `None`: el chat principal, en la carpeta del proyecto.
+ */
+copia: string | null, estado: Estado, };
 
 export type Envio = { texto: string, 
 /**
@@ -108,7 +112,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -161,5 +165,27 @@ archivos: number | null, turnos: number,
 omitidos: number, };
 
 export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+
+export type EstadoCopia = { "tipo": "Sana", "dato": { 
+/**
+ * Archivos sin guardar en Git.
+ */
+cambios: number, 
+/**
+ * Commits que la carpeta del proyecto no tiene. `None`: no se pudo comparar.
+ */
+adelante: number | null, } } | { "tipo": "Borrada" } | { "tipo": "Ajena" } | { "tipo": "Ilegible", "dato": string };
+
+export type Copia = { carpeta: string, 
+/**
+ * `None`: no está en ninguna rama.
+ */
+rama: string | null, estado: EstadoCopia, 
+/**
+ * Milisegundos Unix de lo último que Git anotó en ella.
+ */
+movida: number | null, };
+
+export type ErrorGit = string;
 
 export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };

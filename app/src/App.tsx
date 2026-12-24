@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Memoria } from "./modulos/contexto/Memoria";
+import { nombreCopia, Trabajo } from "./modulos/git/Trabajo";
 import { Conversacion } from "./modulos/hilos/Conversacion";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Controles } from "./modulos/motores/Controles";
@@ -13,15 +14,24 @@ import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
+import { ArrowLeft } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
+import { Pestanas } from "./ui/Pestanas";
 import { Simbolo } from "./ui/Simbolo";
 import { useAhora } from "./ui/useAhora";
 import "./App.css";
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export type Vista = "hilo" | "motores" | "memoria";
+export const VISTAS = ["hilo", "trabajo", "memoria", "motores"] as const;
+export type Vista = (typeof VISTAS)[number];
+/** Las partes del proyecto elegido. */
+const PESTANAS = (["hilo", "trabajo", "memoria"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+
+/** Lo que más urge de varios hilos, para la barra. */
+const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "Interrumpido", "Listo"];
+const urgente = (hilos: Hilo[]) => [...hilos].sort((a, b) => URGENCIA.indexOf(a.estado.tipo) - URGENCIA.indexOf(b.estado.tipo))[0]?.estado;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
 
@@ -41,6 +51,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const conocidos = useRef<Solicitud[]>([]);
   conocidos.current = pendientes;
   const [elegido, setElegido] = useState<number | null>(null);
+  // Por proyecto, el hilo abierto. Sin nada, el principal.
+  const [abiertos, setAbiertos] = useState<Record<number, number>>({});
   const [formulario, setFormulario] = useState(agregando);
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
@@ -69,8 +81,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
-      const hilos = await Promise.all(proyectos.map((p) => puente.hiloPrincipal(p.id)));
-      setDatos({ proyectos, hilos });
+      const hilos = await Promise.all(proyectos.map((p) => puente.hiloPrincipal(p.id).then(() => puente.hilos(p.id))));
+      setDatos({ proyectos, hilos: hilos.flat() });
     } catch (e) {
       setFallo(explicar(e));
     }
@@ -116,11 +128,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
 
   const proyecto = datos?.proyectos.find((p) => p.id === elegido) ?? datos?.proyectos[0];
-  const hiloDe = (p: Proyecto) => {
-    const hilo = datos?.hilos.find((h) => h.proyecto === p.id);
-    return hilo && { ...hilo, estado: estados[hilo.id] ?? hilo.estado };
-  };
-  const hilo = proyecto && hiloDe(proyecto);
+  const hilosDe = (p: Proyecto) =>
+    (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
+  const hilos = proyecto ? hilosDe(proyecto) : [];
+  const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id]) ?? hilos.find((h) => h.copia === null);
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
 
   const elegir = (id: number, cambio: Partial<Eleccion>) => setElecciones((es) => ({ ...es, [id]: { ...es[id], ...cambio } }));
@@ -151,6 +162,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   }
 
   const alHilo = () => setVista("hilo");
+
+  function abrirHilo(nuevo: Hilo, estrena: boolean) {
+    setDatos((d) => d && { ...d, hilos: agregarA(d.hilos, nuevo) });
+    setAbiertos((a) => ({ ...a, [nuevo.proyecto]: nuevo.id }));
+    if (estrena) borradores.current.set(nuevo.id, textos.trabajo.borrador);
+    alHilo();
+  }
+
 
   function principal() {
     if (vista === "motores")
@@ -195,17 +214,44 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }
         />
       );
-    if (vista === "memoria" && proyecto) return <Memoria key={proyecto.id} puente={puente} proyecto={proyecto} alVolver={alHilo} />;
     if (!proyecto || !hilo) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
+    const cabecera = (
+      <header className="app-cabecera">
+        <h1>{proyecto.nombre}</h1>
+        <Pestanas etiqueta={textos.pestanas.etiqueta} opciones={PESTANAS} valor={vista as (typeof PESTANAS)[number]["id"]} alElegir={setVista} />
+        <code>{proyecto.carpeta}</code>
+      </header>
+    );
+    if (vista === "memoria")
+      return (
+        <>
+          {cabecera}
+          <Memoria key={proyecto.id} puente={puente} proyecto={proyecto} />
+        </>
+      );
+    if (vista === "trabajo")
+      return (
+        <>
+          {cabecera}
+          <Trabajo key={proyecto.id} puente={puente} proyecto={proyecto} hilos={hilos} alAbrir={(h, nuevo) => abrirHilo(h, nuevo)} />
+        </>
+      );
     return (
       <>
-        <header className="app-cabecera">
-          <h1>{proyecto.nombre}</h1>
-          <code>{proyecto.carpeta}</code>
-          <Boton className="app-memoria" onClick={() => setVista("memoria")}>
-            {textos.memoria.boton}
-          </Boton>
-        </header>
+        {cabecera}
+        {hilo.copia !== null && (
+          <div className="app-copia">
+            <Boton aria-label={textos.trabajo.volver} title={textos.trabajo.volver} onClick={() => setAbiertos(({ [proyecto.id]: _, ...resto }) => resto)}>
+              <ArrowLeft size={16} aria-hidden="true" />
+            </Boton>
+            <div>
+              <strong>{nombreCopia({ carpeta: hilo.copia })}</strong>
+              <small>
+                {textos.trabajo.hilo(proyecto.nombre)} <code>{hilo.copia}</code>
+              </small>
+            </div>
+          </div>
+        )}
         {avisoFallo}
         <Resguardo key={hilo.id}>
           <Conversacion
@@ -235,8 +281,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         </div>
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {
-            const h = hiloDe(p);
-            return { proyecto: p, estado: h?.estado, teNecesita: pendientes.some((s) => s.hilo === h?.id) };
+            const suyos = hilosDe(p);
+            return { proyecto: p, estado: urgente(suyos), teNecesita: pendientes.some((s) => suyos.some((h) => h.id === s.hilo)) };
           })}
           elegido={formulario ? null : (proyecto?.id ?? null)}
           alElegir={(id) => {

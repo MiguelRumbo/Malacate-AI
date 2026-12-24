@@ -322,6 +322,19 @@ Decisiones en el [ADR 0013](../adr/0013-relevo-entre-ias.md). Rama `feat/etapa-1
 | C7 | Conversación de 10,000 eventos | app, hilos | RNF-09: se mide y se fija el umbral |
 | C8 | Windows 11 | todos | RNF-08: compilar y probar; Antigravity apagado |
 
+## Cómo se construye
+
+Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa-1c-contexto-y-rescate`. Rigen las reglas del 1A. Se construye desde la nube, sin las CLIs ni cuentas reales: cada pieza se sube completa, con sus pruebas, para poder retomarla en cualquier momento.
+
+- [x] C1. Copias a medias: lista, estado, hilo propio y pantalla «Trabajo»
+- [ ] C2
+- [ ] C3
+- [ ] C4
+- [ ] C5
+- [ ] C6
+- [ ] C7
+- [ ] C8
+
 ## Lo que hace falta de MiguelRumbo
 
 1. Aprobar este plan y los ADR [0011](../adr/0011-dependencias-de-la-ventana.md) y [0012](../adr/0012-encierro-de-antigravity.md).

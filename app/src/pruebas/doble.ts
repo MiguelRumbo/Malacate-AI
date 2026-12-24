@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Aviso, Contenido, CuotaDeIa, Decision, Estado, Evento, Paquete, Proyecto, Solicitud } from "../contratos";
+import type { Aviso, Contenido, Copia, CuotaDeIa, Decision, Estado, Evento, Paquete, Proyecto, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -51,7 +51,7 @@ export const solicitud = (comando: string, hilo = 1, id = 7): Solicitud => ({
 });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[] } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[] } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -59,7 +59,10 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     elegirCarpeta: vi.fn<Puente["elegirCarpeta"]>(async () => "/casa/tienda"),
     registrarProyecto: vi.fn<Puente["registrarProyecto"]>(async (nombre) => proyecto(9, nombre)),
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
-    hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, estado: datos.estado ?? { tipo: "Listo" } })),
+    hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, estado: datos.estado ?? { tipo: "Listo" } })),
+    hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, estado: datos.estado ?? { tipo: "Listo" } }]),
+    copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
+    retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, estado: { tipo: "Listo" } })),
     historia: vi.fn<Puente["historia"]>(async () => datos.eventos ?? []),
     cola: vi.fn<Puente["cola"]>(async () => []),
     enviar: vi.fn<Puente["enviar"]>(async (_hilo, envio) => ({ id: 100, envio })),

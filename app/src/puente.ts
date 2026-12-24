@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import type {
   Aviso,
   Contenido,
+  Copia,
   CuotaDeIa,
   Decision,
   EnCola,
@@ -30,6 +31,11 @@ export interface Puente {
   registrarProyecto(nombre: string, ia: Ia): Promise<Proyecto>;
   motores(): Promise<Motor[]>;
   hiloPrincipal(proyecto: number): Promise<Hilo>;
+  /** El principal y los de copias. */
+  hilos(proyecto: number): Promise<Hilo[]>;
+  copias(proyecto: number): Promise<Copia[]>;
+  /** El hilo de esa copia; lo crea si falta. */
+  retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
   /** Los últimos `cuantos` eventos anteriores a `antesDe`, del más viejo al más nuevo. */
   historia(hilo: number, antesDe: number | null, cuantos: number): Promise<Evento[]>;
   cola(hilo: number): Promise<EnCola[]>;
@@ -62,6 +68,9 @@ export const puenteTauri: Puente = {
   registrarProyecto: (nombre, ia) => pedir("registrar_proyecto", { nombre, ia }),
   motores: () => pedir("motores"),
   hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
+  hilos: (proyecto) => pedir("hilos", { proyecto }),
+  copias: (proyecto) => pedir("copias", { proyecto }),
+  retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   historia: (hilo, antesDe, cuantos) => pedir("historia", { hilo, antesDe, cuantos }),
   cola: (hilo) => pedir("cola", { hilo }),
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
@@ -122,6 +131,17 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { ia: "Codex", ventanas: [ventana(300, escena === "espera" ? 100 : 34, 9000), ventana(10080, 22, 4 * 86400)], leida: Date.now() - 60_000, limite: null, problema: null },
     { ia: "Antigravity", ventanas: [], leida: null, limite: null, problema: null },
   ];
+  const copia = (rama: string, dias: number, estado: Copia["estado"]): Copia => ({
+    carpeta: `${t.copias.base}/${rama.split("/")[1]}`,
+    rama,
+    estado,
+    movida: Date.now() - dias * 86_400_000,
+  });
+  const copias = [
+    copia(t.copias.limpia, 0.1, { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }),
+    copia(t.copias.aMedias, 4, { tipo: "Sana", dato: { cambios: 6, adelante: 2 } }),
+    copia(t.copias.borrada, 9, { tipo: "Borrada" }),
+  ];
   let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto }));
   let ultima = decisiones.length;
   const decision = (id: number) => {
@@ -176,7 +196,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 
   // El primer proyecto ya trae conversación.
-  hilos.set(1, { id: 1, proyecto: 1, estado: { tipo: "Listo" } });
+  hilos.set(1, { id: 1, proyecto: 1, copia: null, estado: { tipo: "Listo" } });
   anotar(1, { tipo: "Mensaje", dato: t.pedido });
   anotar(1, inicio("Claude"));
   anotar(1, { tipo: "Texto", dato: t.respuesta });
@@ -222,8 +242,17 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.
-      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, estado: { tipo: "Listo" } });
+      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, estado: { tipo: "Listo" } });
       return { ...hiloDe(proyecto) };
+    },
+    hilos: async (proyecto) => [...hilos.values()].filter((h) => h.proyecto === proyecto).map((h) => ({ ...h })),
+    copias: async (proyecto) => (proyecto === 1 ? structuredClone(copias) : []),
+    async retomarCopia(proyecto, copia) {
+      const ya = [...hilos.values()].find((h) => h.copia === copia);
+      if (ya) return { ...ya };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, estado: { tipo: "Listo" } };
+      hilos.set(hilo.id, hilo);
+      return { ...hilo };
     },
     historia: async (hilo, antesDe, cuantos) =>
       (eventos.get(hilo) ?? []).filter((e) => antesDe === null || e.numero < antesDe).slice(-cuantos),

@@ -51,9 +51,9 @@
 
 .app-cabecera {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding: 16px 24px;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 24px;
   border-bottom: 1px solid var(--linea-suave);
 }
 
@@ -74,11 +74,29 @@
   white-space: nowrap;
 }
 
-.app-memoria {
-  flex: none;
-  align-self: center;
-  min-height: var(--alto-boton-cabecera);
+.app-cabecera code {
   margin-left: auto;
+}
+
+.app-copia {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.app-copia > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-copia small {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .app-cargando {

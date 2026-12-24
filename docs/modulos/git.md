@@ -1,18 +1,31 @@
 # Módulo `git`
 
-- Estado: en curso (corte 1B: solo lee el estado)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.1.0
-- Código: `crates/modulos/git/`
+- Estado: en curso (corte 1C: lee el estado y encuentra copias)
+- Contrato: `crates/contratos/src/git.rs` · versión 0.2.0
+- Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
 
-Dice en qué rama está el proyecto, qué archivos cambiaron y cuáles son los últimos commits, para que la IA que entra lo sepa. Las copias por hilo (worktrees) llegan en el corte 1C y el rescate de trabajo a medias en la etapa 2.
+Dice en qué rama está el proyecto, qué archivos cambiaron y cuáles son los últimos commits, para que la IA que entra lo sepa. También encuentra las copias de trabajo (worktrees) y dice cuáles quedaron a medias. Crear, archivar y borrar copias llega en la etapa 2.
 
 ## Contrato
 
 `Git::estado(carpeta)` devuelve `EstadoGit`: rama (`None` si está separada), hasta 50 cambios (`M`, `A`, `D`, `R`, `?` y la ruta), el total y los últimos 5 títulos (hasta 200 caracteres). Todo es texto del repositorio: dato, nunca instrucciones.
 
 Devuelve `None` si la carpeta no es la raíz de un repositorio; no busca en las de arriba. `ErrorGit` si no hay `git`, es demasiado antiguo (anterior a 2.31), falla, tarda más de 10 s o su salida pasa de 8 MiB.
+
+`Git::copias(carpeta)` devuelve las copias del repositorio, sin contar la carpeta que pregunta, de la más reciente a la más vieja:
+
+| `EstadoCopia` | Qué significa |
+|---|---|
+| `Sana` | Se puede retomar. Dice cuántos archivos hay sin guardar y cuántos commits no tiene el proyecto (`None`: no se pudo comparar) |
+| `Borrada` | Git la recuerda, pero su carpeta ya no está. La rama sigue |
+| `Ajena` | La carpeta es otra cosa, otro repositorio o un enlace. No se toca |
+| `Ilegible` | Git falló o tardó, con el motivo |
+
+Revisa hasta 200 copias en 20 s; las que no alcanzan salen `Ilegible`. `movida` es lo último que Git anotó en la copia, no la última edición de un archivo.
+
+`Git::reconoce(carpeta, copia)` dice si hoy es una copia sana, sin abrir el programa `git`. Quien vaya a trabajar ahí lo pregunta cada vez.
 
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.
 
@@ -25,6 +38,7 @@ No se apaga. En una carpeta sin Git no aporta nada.
 - Se usa el programa `git` y no una biblioteca, para respetar la configuración de la persona.
 - Leer no ejecuta nada del repositorio (L-0003): sin monitor de archivos, ganchos, filtros (ni los incluidos con `include`), firmas, submódulos, transportes ni paginador, y sin escribir el índice. Se ignoran las variables `GIT_*` heredadas.
 - Los ajustes van en `GIT_CONFIG_*` y no con `-c`, porque un filtro con `=` en el nombre se cortaría. Si `git` no las entiende, no se lee.
+- Las copias se leen de `.git/worktrees/`, no de `git worktree list`: su salida sin ambigüedades pide git 2.36. Una copia solo vale si su carpeta señala el mismo registro que la nombra ([ADR 0014](../adr/0014-contexto-y-rescate.md)).
 - También se anulan los filtros globales de la persona: un archivo de Git LFS tocado puede salir como `M`.
 - No se trae historial ajeno: se rechaza `.git` enlace, una carpeta `.git` con `commondir`, y cualquier enlace en `HEAD`, `index`, `objects`, `packed-refs` o dentro de `objects`, `refs` o `reftable`. Tampoco se lee uno con `objects/info/alternates`, que toma objetos de otro repositorio. Un `.git` archivo solo vale si es un worktree dentro de `worktrees/` de su repositorio y este lo reconoce de vuelta.
 

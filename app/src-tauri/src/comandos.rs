@@ -3,11 +3,13 @@
 use crate::taller::Taller;
 use contratos::contexto::{Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
+use contratos::git::{Copia, ErrorGit};
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::permisos::{ErrorPermisos, Modo, Solicitud};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use serde::Serialize;
+use std::path::PathBuf;
 use std::sync::PoisonError;
 use tauri::{AppHandle, State};
 use tauri_plugin_dialog::DialogExt;
@@ -83,6 +85,23 @@ pub fn motores(taller: State<'_, Taller>) -> Vec<EstadoMotor> {
 #[tauri::command(async)]
 pub fn hilo_principal(taller: State<'_, Taller>, proyecto: i64) -> Result<Hilo, ErrorHilos> {
     taller.hilos.principal(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn hilos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+    taller.hilos.todos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn copias(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Copia>, ErrorGit> {
+    let proyecto = taller.proyectos.obtener(proyecto).map_err(|e| ErrorGit(format!("{e:?}")))?;
+    taller.git.copias(&proyecto.carpeta)
+}
+
+/// `copia` viene de la pantalla, pero `hilos` solo acepta una que el repositorio reconozca.
+#[tauri::command(async)]
+pub fn retomar_copia(taller: State<'_, Taller>, proyecto: i64, copia: PathBuf) -> Result<Hilo, ErrorHilos> {
+    taller.hilos.de_copia(proyecto, &copia)
 }
 
 #[tauri::command(async)]

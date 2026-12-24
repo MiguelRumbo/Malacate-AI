@@ -631,3 +631,49 @@ fn historia_por_paginas() {
     assert_eq!(mundo.hilos.historia(mundo.hilo, Some(todo[2].numero), 1).unwrap(), todo[1..2]);
     assert_eq!(mundo.hilos.historia(99, None, 1), Err(ErrorHilos::NoExiste));
 }
+
+#[test]
+fn rf_23_abre_un_hilo_sobre_la_copia_elegida() {
+    let mundo = Mundo::nuevo();
+    let copia = mundo.carpeta.path().canonicalize().unwrap().join("copia");
+    std::fs::create_dir(&copia).unwrap();
+    assert!(matches!(mundo.hilos.de_copia(1, &copia), Err(ErrorHilos::CopiaInvalida(_))));
+    mundo.git.1.lock().unwrap().push(copia.clone());
+
+    let hilo = mundo.hilos.de_copia(1, &copia).unwrap();
+    assert_eq!((hilo.copia.as_ref(), hilo.id == mundo.hilo), (Some(&copia), false));
+    assert_eq!(mundo.hilos.de_copia(1, &copia).unwrap().id, hilo.id);
+    let todos: Vec<_> = mundo.hilos.todos(1).unwrap().into_iter().map(|h| h.id).collect();
+    assert_eq!(todos, [mundo.hilo, hilo.id]);
+
+    let en_copia = |texto: &str| {
+        mundo.hilos.enviar(hilo.id, envio(texto)).unwrap();
+        esperar("la copia", || mundo.hilos.cola(hilo.id).unwrap().is_empty() && !trabaja(&mundo, hilo.id));
+    };
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("c".into())), texto("sigo"), fin()]);
+    en_copia("sigue");
+    mundo.enviar("en el principal");
+    esperar("los dos", || mundo.claude.registro.recibidos.lock().unwrap().len() == 2);
+    {
+        let recibidos = mundo.claude.registro.recibidos.lock().unwrap();
+        assert_eq!((&recibidos[0].carpeta, &recibidos[1].carpeta), (&copia, &mundo.carpeta.path().to_path_buf()));
+        // La primera IA de una copia a medias recibe cómo quedó; la del chat principal no lo necesita.
+        assert_eq!(recibidos[0].mensaje, "PAQUETE 1\n\nMensaje actual:\nsigue");
+        assert_eq!((recibidos[1].mensaje.as_str(), &recibidos[1].sesion_previa), ("en el principal", &None));
+    }
+    assert!(!mundo.contenidos().contains(&Contenido::Mensaje("sigue".into())));
+
+    // Borrada o cambiada después de abrir el hilo: no trabaja en otro lado.
+    mundo.git.1.lock().unwrap().clear();
+    mundo.hilos.enviar(hilo.id, envio("otra")).unwrap();
+    esperar("que lo diga", || {
+        let estado = &mundo.hilos.todos(1).unwrap()[1].estado;
+        matches!(estado, Estado::Interrumpido(Motivo::Error(d)) if d.contains("ya no es una copia"))
+    });
+    assert_eq!(mundo.hilos.cola(hilo.id).unwrap().len(), 1);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap().len(), 2);
+}
+
+fn trabaja(mundo: &Mundo, hilo: i64) -> bool {
+    mundo.hilos.todos(1).unwrap().iter().any(|h| h.id == hilo && h.estado == Estado::Trabajando)
+}

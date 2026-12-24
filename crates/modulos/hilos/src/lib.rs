@@ -18,6 +18,7 @@ use contratos::reparto::{Caso, Eleccion, Reparto};
 use nucleo::{Avisos, Base};
 use repositorio::{Repositorio, en_marcha, estado_tapado};
 use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use turno::Salida;
@@ -137,6 +138,30 @@ impl Interno {
         })
     }
 
+    /// Dónde trabaja el hilo. Se comprueba cada vez: cambiada por un enlace, la IA trabajaría donde nadie aprobó.
+    fn carpeta(&self, hilo: &Hilo, proyecto: &Proyecto) -> Result<PathBuf, Motivo> {
+        let real = |c: &Path| c.canonicalize().is_ok_and(|r| r == c);
+        if !real(&proyecto.carpeta) {
+            let carpeta = proyecto.carpeta.display();
+            return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));
+        }
+        let Some(copia) = &hilo.copia else { return Ok(proyecto.carpeta.clone()) };
+        self.copia_valida(proyecto, copia).map_err(Motivo::Error)?;
+        Ok(copia.clone())
+    }
+
+    fn copia_valida(&self, proyecto: &Proyecto, copia: &Path) -> Result<(), String> {
+        // Trabajar ahí se saltaría la lista de IAs del otro proyecto.
+        let otros = self.servicios.proyectos.listar().map_err(|e| format!("{e:?}"))?;
+        if let Some(otro) = otros.iter().find(|p| p.id != proyecto.id && copia.starts_with(&p.carpeta)) {
+            return Err(format!("Esa copia está dentro del proyecto «{}»", otro.nombre));
+        }
+        if !self.servicios.git.reconoce(&proyecto.carpeta, copia) {
+            return Err(format!("La carpeta {} ya no es una copia de este proyecto", copia.display()));
+        }
+        Ok(())
+    }
+
     /// El mensaje del último turno, si ninguna IA llegó a recibirlo.
     fn no_recibido(&self, hilo: i64) -> Result<Option<Salida>, ErrorHilos> {
         let Some((_, mensaje, false)) = self.repo.ultimo_turno(hilo)? else { return Ok(None) };
@@ -204,7 +229,18 @@ impl Interno {
 impl Hilos for ModuloHilos {
     fn principal(&self, proyecto: i64) -> Result<Hilo, ErrorHilos> {
         self.0.proyecto(proyecto)?;
-        self.0.repo.principal(proyecto)
+        self.0.repo.abrir_hilo(proyecto, "")
+    }
+
+    fn de_copia(&self, proyecto: i64, copia: &Path) -> Result<Hilo, ErrorHilos> {
+        let proyecto = self.0.proyecto(proyecto)?;
+        self.0.copia_valida(&proyecto, copia).map_err(ErrorHilos::CopiaInvalida)?;
+        let ilegible = || ErrorHilos::CopiaInvalida("El nombre de esa carpeta no se puede guardar".into());
+        self.0.repo.abrir_hilo(proyecto.id, copia.to_str().ok_or_else(ilegible)?)
+    }
+
+    fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+        self.0.repo.todos(proyecto)
     }
 
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {

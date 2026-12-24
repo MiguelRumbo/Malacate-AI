@@ -1,0 +1,40 @@
+.pestanas,
+.vistas {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+
+.pestanas button,
+.vistas button {
+  min-height: var(--alto-boton-cabecera);
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta2);
+  cursor: pointer;
+}
+
+.pestanas button[aria-current="page"] {
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.vistas {
+  gap: 0;
+  padding: 3px;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+}
+
+.vistas button {
+  min-height: 28px;
+  padding: 0 12px;
+}
+
+.vistas button[aria-current="page"] {
+  background: var(--alzado);
+  color: var(--tinta);
+  font-weight: 700;
+}

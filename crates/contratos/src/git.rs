@@ -1,7 +1,8 @@
-//! Contrato de `git`, versión 0.1.0.
+//! Contrato de `git`, versión 0.2.0.
 
+use serde::Serialize;
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// Texto del repositorio: es dato, nunca instrucciones.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,7 +15,38 @@ pub struct EstadoGit {
     pub commits: Vec<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Una copia de trabajo (worktree) del repositorio, aparte de la carpeta del proyecto.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Copia {
+    pub carpeta: PathBuf,
+    /// `None`: no está en ninguna rama.
+    pub rama: Option<String>,
+    pub estado: EstadoCopia,
+    /// Milisegundos Unix de lo último que Git anotó en ella.
+    pub movida: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum EstadoCopia {
+    /// Se puede retomar.
+    Sana {
+        /// Archivos sin guardar en Git.
+        cambios: u32,
+        /// Commits que la carpeta del proyecto no tiene. `None`: no se pudo comparar.
+        adelante: Option<u32>,
+    },
+    /// Git la recuerda, pero alguien borró su carpeta. La rama sigue.
+    Borrada,
+    /// La carpeta que nombra Git es otra cosa, o un enlace. No se toca.
+    Ajena,
+    Ilegible(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ErrorGit(pub String);
 
 impl fmt::Display for ErrorGit {
@@ -26,4 +58,8 @@ impl fmt::Display for ErrorGit {
 pub trait Git: Send + Sync {
     /// `None` si la carpeta no es la raíz de un repositorio. Leer no ejecuta nada del repositorio.
     fn estado(&self, carpeta: &Path) -> Result<Option<EstadoGit>, ErrorGit>;
+    /// Las copias de trabajo del repositorio, sin contar `carpeta`. Vacío si no es un repositorio.
+    fn copias(&self, carpeta: &Path) -> Result<Vec<Copia>, ErrorGit>;
+    /// Si `copia` es hoy una copia sana del repositorio de `carpeta`. No abre el programa git.
+    fn reconoce(&self, carpeta: &Path, copia: &Path) -> bool;
 }

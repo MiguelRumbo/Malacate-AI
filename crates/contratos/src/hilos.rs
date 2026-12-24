@@ -1,9 +1,10 @@
-//! Contrato de `hilos`, versión 0.2.0.
+//! Contrato de `hilos`, versión 0.3.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
 use crate::reparto::PorQue;
 use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 /// Por qué se detuvo un turno.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -44,6 +45,8 @@ pub enum Estado {
 pub struct Hilo {
     pub id: i64,
     pub proyecto: i64,
+    /// La copia de trabajo (worktree) que retomó. `None`: el chat principal, en la carpeta del proyecto.
+    pub copia: Option<PathBuf>,
     pub estado: Estado,
 }
 
@@ -139,12 +142,18 @@ pub enum ErrorHilos {
     YaEnviado,
     ModoNoDisponible,
     IaNoPermitida,
+    /// Esa carpeta no se puede retomar, y por qué.
+    CopiaInvalida(String),
     Base(String),
 }
 
 pub trait Hilos: Send + Sync {
     /// El chat principal del proyecto. Lo crea si falta.
     fn principal(&self, proyecto: i64) -> Result<Hilo, ErrorHilos>;
+    /// El hilo que trabaja en esa copia del repositorio. Lo crea si falta.
+    fn de_copia(&self, proyecto: i64, copia: &Path) -> Result<Hilo, ErrorHilos>;
+    /// El principal, si ya existe, y los de copias, en orden de creación.
+    fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos>;
     /// Guarda el mensaje antes de volver; el turno corre aparte.
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos>;
     fn cola(&self, hilo: i64) -> Result<Vec<EnCola>, ErrorHilos>;

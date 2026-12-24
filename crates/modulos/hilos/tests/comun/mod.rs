@@ -354,14 +354,20 @@ impl Contexto for ContextoDoble {
     }
 }
 
-/// Git no contesta. Mientras tanto puede pasar algo.
+/// Git no contesta. Mientras tanto puede pasar algo. Lo segundo son las copias que reconoce.
 #[derive(Default)]
-pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>);
+pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>, pub Mutex<Vec<PathBuf>>);
 
 impl Git for GitRoto {
     fn estado(&self, _: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
         self.0.lock().unwrap().take().into_iter().for_each(|pasa| pasa());
         Err(ErrorGit("no contesta".into()))
+    }
+    fn copias(&self, _: &Path) -> Result<Vec<Copia>, ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
+    fn reconoce(&self, _: &Path, copia: &Path) -> bool {
+        self.1.lock().unwrap().iter().any(|c| c == copia)
     }
 }
 
