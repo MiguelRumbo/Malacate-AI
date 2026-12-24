@@ -10,9 +10,9 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md) y [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md)
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md), [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md), [0011, dependencias de la ventana](adr/0011-dependencias-de-la-ventana.md) (propuesto) y [0012, encierro de Antigravity](adr/0012-encierro-de-antigravity.md) (propuesto)
 - [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md), [telemetría y precios](investigacion/telemetria.md)
-- [Planes](planes/) — planes de implementación por tema
+- [Planes](planes/) — [etapa 0](planes/2026-12-23-etapa-0-prueba-real.md), terminada; [etapa 1](planes/2026-12-23-etapa-1-continuidad.md), por aprobar
 
 ## Módulos
 

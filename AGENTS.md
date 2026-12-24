@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa 0, en construcción: `crates/` tiene los contratos, los motores, el freno y el ensayo. Todavía no hay ventana. Sigue el [plan](docs/planes/2026-12-23-etapa-0-prueba-real.md).
+Etapa 0 terminada: `crates/` tiene los contratos, los motores, el freno y el ensayo. Todavía no hay ventana. Sigue el [plan de la etapa 1](docs/planes/2026-12-23-etapa-1-continuidad.md), que espera aprobación.
 
 ## Con quién trabajas
 

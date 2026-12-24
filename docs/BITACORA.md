@@ -162,3 +162,24 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [Claude] El ruleset exige un solo trabajo, «Todo en verde», que espera a los demás. Así se agregan revisiones sin tocarlo.
 - [Claude] Sin excepciones: tampoco `docs(bitacora)` ni `chore` entran directo a `main`.
 - [Claude] Las acciones de terceros van fijadas por commit, y el flujo solo puede leer el repositorio.
+
+## 2026-12-23: Plan de la etapa 1
+
+**Contexto:** MiguelRumbo pidió abrir el pull request de la etapa 0 y planear la etapa 1.
+
+**Hecho:** pull request 1 abierto; [plan de la etapa 1](planes/2026-12-23-etapa-1-continuidad.md) y ADR 0011 y 0012, los tres por aprobar.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Partir la etapa en tres cortes que se pueden usar: primera ventana, relevo, y contexto con rescate.
+- [Claude→MiguelRumbo] En el primer corte cada proyecto usa una sola IA: cambiarla sin el paquete de contexto la dejaría sin saber nada.
+- [Claude→MiguelRumbo] Encerrar a Antigravity con `bwrap` en Linux y apagarla donde no haya encierro.
+
+**Comprobado sin enviar mensajes:** dentro del encierro Antigravity conserva su sesión y solo escribe en su copia.
+
+**Imprevistos:**
+- Proteger `.git/config` no basta: se podía mover `.git` entera. Hay que montarla aparte.
+- Ocultar todo el bus del sistema le quita la sesión; se deja pasar solo el llavero.
+
+**Pendientes:**
+- [ ] Aprobación del plan y de los dos ADR.
+- [ ] Instalar `libwebkit2gtk-4.1-dev`.
