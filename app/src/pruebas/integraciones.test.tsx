@@ -122,6 +122,6 @@ test("RF-50: rf_50_el_permiso_ensena_lo_que_se_manda", async () => {
   const dicho = container.querySelector(".grana pre")!.textContent!;
   expect(dicho).toContain("GitHub: crear_issue");
   expect(dicho).toContain("u202e");
-  await userEvent.click(boton(textos.permiso.siempreConector));
+  await userEvent.click(boton(textos.permiso.siempre.Conector.nombre));
   expect(puente.permitirSiempre).toHaveBeenCalledWith(5);
 });

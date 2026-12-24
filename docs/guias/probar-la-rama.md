@@ -46,6 +46,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 | `divide` | propone abrir dos hilos |
 | `recuerda` | propone algo para la memoria |
 | `conector` | usa un conector, si ya diste uno a esa IA |
+| `navega localhost:3000 escribe 2 hola pulsa 3` | abre esa página en su ventana y hace eso con los elementos 2 y 3 |
 | `corrige` | en un pipeline, la revisión pide cambios |
 
 ## Recorrido de diez minutos
@@ -57,8 +58,9 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto. Ahí puedes aceptar la propuesta o pulsar «Ensayar antes».
 6. **Integraciones:** Equipo, Integraciones. Enciende «Pedidos de prueba», toca los nudos de Claude y Codex, y en la conversación escribe «usa el conector». «Buscar» enseña conectores inventados.
 7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
-8. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
-9. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
+8. **Navegador de la IA:** en un hilo escribe «navega localhost:3000» con el puerto de una página tuya, y pulsa «Tomar el control». Con «navega https://example.com» te pregunta antes de abrir. La página es de verdad; solo la IA es simulada.
+9. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
+10. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
 
 ## Qué mirar
 

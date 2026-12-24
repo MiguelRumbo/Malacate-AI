@@ -33,6 +33,7 @@ import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/motores";
 import { Relevo } from "./modulos/motores/Relevo";
 import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
+import { PaginaIa } from "./modulos/navegador/PaginaIa";
 import { Pipelines } from "./modulos/pipelines/Pipelines";
 import { useCorridas } from "./modulos/pipelines/useCorridas";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
@@ -873,7 +874,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               hilo={hilo}
               caja={(ultima) => caja(proyecto, hilo, ultima)}
               relevos={relevos(proyecto)}
-              permisos={<Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />}
+              permisos={
+                <>
+                  <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
+                  <Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />
+                </>
+              }
               hayPermiso={delHilo.length > 0}
               nombreModelo={modeloDe}
               LineaPermiso={LineaPermiso}

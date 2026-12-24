@@ -1,8 +1,16 @@
-//! La parte sin ventana de la vista previa. La ventana la abre el puente (ADR 0021).
+//! La parte sin ventana de la vista previa (ADR 0021) y de las páginas que maneja una IA (ADR 0031). Las ventanas las
+//! tiene el puente.
 
+mod ia;
+
+pub use ia::AVISOS;
+
+use contratos::capacidades::Ofrecida;
 use contratos::navegador::*;
+use contratos::permisos::Accion;
 use serde_json::Value;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -16,7 +24,8 @@ const GUION: &str = include_str!("guion.js");
 const PREGUNTA: &str = "(() => { const v = window.__malacateVista; if (!v) return ''; \
     const e = v.elegido; v.elegido = null; return JSON.stringify({ senalando: !!v.senalando, elegido: e }); })()";
 
-pub struct ModuloNavegador;
+#[derive(Default)]
+pub struct ModuloNavegador(ia::DeIa);
 
 impl Navegador for ModuloNavegador {
     fn servidores(&self) -> Vec<u16> {
@@ -30,36 +39,12 @@ impl Navegador for ModuloNavegador {
     }
 
     fn direccion(&self, texto: &str) -> Result<String, ErrorNavegador> {
-        let texto = texto.trim();
-        if !texto.chars().all(|c| c.is_ascii_graphic()) || texto.is_empty() || texto.len() > LARGO {
-            return Err(ErrorNavegador::Afuera);
-        }
-        let (esquema, resto) = match texto.split_once("://") {
-            Some((e, r)) if e.eq_ignore_ascii_case("http") => ("http", r),
-            Some((e, r)) if e.eq_ignore_ascii_case("https") => ("https", r),
-            Some(_) => return Err(ErrorNavegador::Afuera),
-            None => ("http", texto),
-        };
-        let corte = resto.find(['/', '?', '#']).unwrap_or(resto.len());
-        let (lugar, ruta) = resto.split_at(corte);
-        let lugar =
-            if lugar.parse::<u16>().is_ok() { format!("localhost:{lugar}") } else { lugar.to_ascii_lowercase() };
-        let (nombre, puerto) = lugar.rsplit_once(':').filter(|(n, _)| !n.ends_with(':')).unwrap_or((&lugar, ""));
-        let suyo = matches!(nombre, "localhost" | "127.0.0.1" | "[::1]") || nombre_local(nombre);
-        if !suyo || !(puerto.is_empty() && !lugar.ends_with(':') || puerto.parse::<u16>().is_ok_and(|p| p > 0)) {
-            return Err(ErrorNavegador::Afuera);
-        }
-        // Una barra invertida la leen distinto cada navegador.
-        if ruta.contains('\\') {
-            return Err(ErrorNavegador::Afuera);
-        }
-        Ok(format!("{esquema}://{lugar}{}{ruta}", if ruta.starts_with('/') { "" } else { "/" }))
+        local(texto)
     }
 
     fn guion(&self, senalar: bool) -> String {
         GUION.replace("SENALAR", if senalar { "true" } else { "false" })
     }
-
     fn pregunta(&self) -> &'static str {
         PREGUNTA
     }
@@ -85,6 +70,61 @@ impl Navegador for ModuloNavegador {
         };
         (dato["senalando"] == true, senalado())
     }
+
+    fn conectar(&self, ventanas: Arc<dyn Ventanas>) {
+        self.0.conectar(ventanas);
+    }
+    fn empezar(&self, hilo: i64) -> Vec<Ofrecida> {
+        self.0.empezar(hilo)
+    }
+    fn preparar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Accion, String> {
+        self.0.preparar(hilo, clave, datos)
+    }
+    fn usar(&self, hilo: i64, clave: &str, datos: &str, permitida: &Accion) -> Result<String, String> {
+        self.0.usar(hilo, clave, datos, permitida)
+    }
+    fn terminar(&self, hilo: i64) {
+        self.0.terminar(hilo);
+    }
+    fn deja_ir(&self, hilo: i64, direccion: &str) -> bool {
+        self.0.deja_ir(hilo, direccion)
+    }
+    fn de_ia(&self, hilo: i64) -> Option<PaginaDeIa> {
+        self.0.pagina(hilo)
+    }
+    fn tomar(&self, hilo: i64, tomada: bool) {
+        self.0.tomar(hilo, tomada);
+    }
+    fn cerrar(&self, hilo: i64) {
+        self.0.cerrar(hilo);
+    }
+}
+
+/// Entiende «3000», «localhost:3000/pagar» o la dirección completa. Solo de este equipo.
+fn local(texto: &str) -> Result<String, ErrorNavegador> {
+    let texto = texto.trim();
+    if !texto.chars().all(|c| c.is_ascii_graphic()) || texto.is_empty() || texto.len() > LARGO {
+        return Err(ErrorNavegador::Afuera);
+    }
+    let (esquema, resto) = match texto.split_once("://") {
+        Some((e, r)) if e.eq_ignore_ascii_case("http") => ("http", r),
+        Some((e, r)) if e.eq_ignore_ascii_case("https") => ("https", r),
+        Some(_) => return Err(ErrorNavegador::Afuera),
+        None => ("http", texto),
+    };
+    let corte = resto.find(['/', '?', '#']).unwrap_or(resto.len());
+    let (lugar, ruta) = resto.split_at(corte);
+    let lugar = if lugar.parse::<u16>().is_ok() { format!("localhost:{lugar}") } else { lugar.to_ascii_lowercase() };
+    let (nombre, puerto) = lugar.rsplit_once(':').filter(|(n, _)| !n.ends_with(':')).unwrap_or((&lugar, ""));
+    let suyo = matches!(nombre, "localhost" | "127.0.0.1" | "[::1]") || nombre_local(nombre);
+    if !suyo || !(puerto.is_empty() && !lugar.ends_with(':') || puerto.parse::<u16>().is_ok_and(|p| p > 0)) {
+        return Err(ErrorNavegador::Afuera);
+    }
+    // Una barra invertida la leen distinto cada navegador.
+    if ruta.contains('\\') {
+        return Err(ErrorNavegador::Afuera);
+    }
+    Ok(format!("{esquema}://{lugar}{}{ruta}", if ruta.starts_with('/') { "" } else { "/" }))
 }
 
 /// `tienda.localhost` siempre es este equipo.
@@ -108,7 +148,7 @@ mod pruebas {
             ("[::1]:3000/x", "http://[::1]:3000/x"),
             ("tienda.localhost:80?x", "http://tienda.localhost:80/?x"),
         ] {
-            assert_eq!(ModuloNavegador.direccion(escrito).as_deref(), Ok(abre), "{escrito}");
+            assert_eq!(local(escrito).as_deref(), Ok(abre), "{escrito}");
         }
         for escrito in [
             "",
@@ -130,7 +170,7 @@ mod pruebas {
             "http://192.168.1.1/",
             "localhost\n.malo.test",
         ] {
-            assert_eq!(ModuloNavegador.direccion(escrito), Err(ErrorNavegador::Afuera), "{escrito:?}");
+            assert_eq!(local(escrito), Err(ErrorNavegador::Afuera), "{escrito:?}");
         }
     }
 
@@ -140,13 +180,13 @@ mod pruebas {
             "html": "é".repeat(9000)});
         let dentro = serde_json::json!({"senalando": false, "elegido": elegido}).to_string();
         for contesta in [dentro.clone(), serde_json::to_string(&dentro).unwrap()] {
-            let (senalando, s) = ModuloNavegador.entender(&contesta);
+            let (senalando, s) = ModuloNavegador::default().entender(&contesta);
             let s = s.unwrap();
             assert!(!senalando);
             assert_eq!((s.nombre.len(), s.html.chars().count(), s.selector.as_str()), (200, 2000, "#pagar"));
         }
         for basura in ["", "null", "\"\"", "{", r#"{"elegido":{"pagina":3}}"#, r#"{"senalando":"si"}"#] {
-            assert_eq!(ModuloNavegador.entender(basura), (false, None), "{basura}");
+            assert_eq!(ModuloNavegador::default().entender(basura), (false, None), "{basura}");
         }
     }
 
@@ -154,6 +194,6 @@ mod pruebas {
     fn rf_46_encuentra_una_pagina_que_ya_corre() {
         // Puede que otro programa ya lo tenga: para esta prueba da igual quién contesta.
         let _propio = std::net::TcpListener::bind("127.0.0.1:4173");
-        assert!(ModuloNavegador.servidores().contains(&4173));
+        assert!(ModuloNavegador::default().servidores().contains(&4173));
     }
 }

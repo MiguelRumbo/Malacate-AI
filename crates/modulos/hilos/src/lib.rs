@@ -24,6 +24,7 @@ use contratos::delegacion::Delegacion;
 use contratos::git::{Cambios, Detalle, Git};
 use contratos::hilos::*;
 use contratos::motores::{Ia, Modelo, Motor};
+use contratos::navegador::Navegador;
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
@@ -50,6 +51,7 @@ pub struct Servicios {
     pub aprendizaje: Arc<dyn Aprendizaje>,
     pub agentes: Arc<dyn Agentes>,
     pub capacidades: Arc<dyn Capacidades>,
+    pub navegador: Arc<dyn Navegador>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.

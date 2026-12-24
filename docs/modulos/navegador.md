@@ -1,12 +1,15 @@
 # Módulo `navegador`
 
-- Estado: en curso (corte 3D). Comprobado en Linux
-- Contrato: `crates/contratos/src/navegador.rs` · versión 0.1.0
+- Estado: en curso (cortes 3D y 6A). Comprobado en Linux, con IAs simuladas
+- Contrato: `crates/contratos/src/navegador.rs` · versión 0.2.0
 - Código: `crates/modulos/navegador/` · ventana: `app/src-tauri/src/vista.rs` · pantalla: `app/src/modulos/navegador/`
 
 ## Propósito
 
-Ver una página que corre en este equipo, señalar algo y dejar una nota para el hilo.
+Dos cosas aparte:
+
+- **La vista previa,** de la persona: ver una página de este equipo, señalar algo y dejar una nota para el hilo.
+- **La página de una IA:** el hilo abre, lee, pulsa y escribe en su propia ventana, y la persona puede tomar el control.
 
 ## Contrato
 
@@ -18,14 +21,34 @@ Ver una página que corre en este equipo, señalar algo y dejar una nota para el
 | `pregunta()` | Lo que se ejecuta para saber qué se señaló. Se entrega una sola vez |
 | `entender(contesta)` | Lee la respuesta con topes: 2,000 caracteres por campo y 200 en el nombre |
 
+Para la IA de un hilo:
+
+| Función | Qué hace |
+|---|---|
+| `empezar(hilo)` | Las herramientas que recibe en su turno: `navegador_abrir`, `_leer`, `_pulsar` y `_escribir` |
+| `preparar(hilo, clave, datos)` | Mira la página y dice qué se haría: `Accion::Navegar`. Con eso decide `permisos` |
+| `usar(…, permitida)` | Lo hace, si la página sigue diciendo lo mismo, y devuelve cómo quedó |
+| `terminar(hilo)` | Acabó el turno: la ventana se queda y la IA ya no la toca |
+| `tomar(hilo, si)` · `de_ia(hilo)` · `cerrar(hilo)` | Lo que usa la pantalla |
+| `deja_ir(hilo, direccion)` | Si esa ventana puede ir ahí. La llama la ventana en cada salto |
+
+Una lectura trae hasta 20,000 letras y 400 elementos; tras cada paso, 5,000. `src/pagina.js` es lo que se ejecuta en la página.
+
 El módulo no conoce la ventana. La abre y la cierra el puente, que usa estas funciones. `Vista` dice qué página está abierta, si se está señalando, qué se señaló y a dónde quiso irse.
 
 La nota se guarda con `hilos::anotar` (`Sobre::Elemento`), así que sobrevive a recargar la página y a cerrar la app.
 
 ## Cómo apagarlo
 
-En Ajustes, «GitHub y vista previa». Apagado no hay pestaña ni se busca ningún puerto.
+En Ajustes, «GitHub y vista previa». Apagada la vista previa no hay pestaña ni se busca ningún puerto. Apagado el navegador de las IAs, ninguna recibe las herramientas.
 
 ## Decisiones de diseño
 
-En el [ADR 0021](../adr/0021-vista-previa-en-ventana-aparte.md).
+En los ADR [0021](../adr/0021-vista-previa-en-ventana-aparte.md) y [0031](../adr/0031-una-ia-usa-el-navegador.md).
+
+## Pendientes y riesgos
+
+- Con «window.open» no se abre nada, y a la IA no se le dice.
+- Un marco de otro sitio se anota como si la página quisiera irse.
+- Fuera de este equipo, a una pregunta de la página («¿Seguro?») se contesta siempre que no.
+- Falta comprobar Windows y macOS, y que una IA real la use bien.

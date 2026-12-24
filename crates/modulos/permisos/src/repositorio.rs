@@ -124,6 +124,7 @@ fn numero(clase: ClaseRegla) -> i64 {
         ClaseRegla::Permiso => 0,
         ClaseRegla::Freno => 1,
         ClaseRegla::Herramienta => 2,
+        ClaseRegla::Sitio => 3,
     }
 }
 
@@ -131,6 +132,7 @@ fn leer_regla(f: &Row) -> rusqlite::Result<Regla> {
     let clase = match f.get(2)? {
         0 => ClaseRegla::Permiso,
         2 => ClaseRegla::Herramienta,
+        3 => ClaseRegla::Sitio,
         // Ante la duda, frena.
         _ => ClaseRegla::Freno,
     };

@@ -1,12 +1,15 @@
-//! La ventana de la vista previa (ADR 0021). La página de adentro no puede llamar a la app: la app le pregunta a ella.
+//! La ventana de la vista previa (ADR 0021) y las de las páginas que maneja una IA (ADR 0031). La página de adentro no
+//! puede llamar a la app: la app le pregunta a ella.
 
 use crate::taller::Taller;
-use contratos::navegador::{ErrorNavegador, Vista};
-use std::sync::{Mutex, PoisonError, mpsc};
+use contratos::navegador::{ErrorNavegador, PaginaDeIa, Ventanas, Vista};
+use std::collections::HashMap;
+use std::sync::mpsc::{self, Sender};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tauri::ipc::Invoke;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 
 const NOMBRE: &str = "vista";
 const ESPERA: Duration = Duration::from_secs(3);
@@ -113,4 +116,113 @@ pub fn vista_leer(app: AppHandle, taller: State<'_, Taller>) -> Result<Vista, Er
 #[tauri::command(async)]
 pub fn vista_cerrar(app: AppHandle) -> Result<(), ErrorNavegador> {
     ventana(&app).map_or(Ok(()), |v| v.destroy().map_err(fallo))
+}
+
+/// Una página lenta no detiene a la IA para siempre: después lee lo que haya.
+const CARGA: Duration = Duration::from_secs(20);
+
+pub struct DeIas {
+    app: AppHandle,
+    /// Quién espera a que termine de cargar la página de cada hilo.
+    cargas: Arc<Mutex<HashMap<i64, Sender<()>>>>,
+}
+
+impl DeIas {
+    pub fn nuevas(app: &AppHandle) -> Self {
+        Self { app: app.clone(), cargas: Arc::default() }
+    }
+
+    fn ventana(&self, hilo: i64) -> Option<WebviewWindow> {
+        self.app.get_webview_window(&format!("ia-{hilo}"))
+    }
+
+    fn cargas(cargas: &Mutex<HashMap<i64, Sender<()>>>) -> MutexGuard<'_, HashMap<i64, Sender<()>>> {
+        cargas.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn abrir(&self, hilo: i64, url: tauri::Url) -> tauri::Result<()> {
+        let (revisa, cierra) = (self.app.clone(), self.app.clone());
+        let cargas = self.cargas.clone();
+        let ventana = WebviewWindowBuilder::new(&self.app, format!("ia-{hilo}"), WebviewUrl::External(url))
+            .title("La IA maneja esta página")
+            .inner_size(1100.0, 760.0)
+            .focused(false)
+            // Nace vacía: ni las sesiones de la persona ni lo que dejó otra IA.
+            .incognito(true)
+            .initialization_script(navegador::AVISOS)
+            .on_navigation(move |url| revisa.state::<Taller>().navegador.deja_ir(hilo, url.as_str()))
+            .on_new_window(|_, _| NewWindowResponse::Deny)
+            .on_download(|_, _| false)
+            .on_page_load(move |_, carga| {
+                if carga.event() == PageLoadEvent::Finished
+                    && let Some(espera) = Self::cargas(&cargas).remove(&hilo)
+                {
+                    let _ = espera.send(());
+                }
+            })
+            .build()?;
+        ventana.on_window_event(move |evento| {
+            if matches!(evento, WindowEvent::Destroyed) {
+                let app = cierra.clone();
+                std::thread::spawn(move || app.state::<Taller>().navegador.cerrar(hilo));
+            }
+        });
+        Ok(())
+    }
+}
+
+impl Ventanas for DeIas {
+    fn ir(&self, hilo: i64, direccion: &str) -> Result<(), String> {
+        let url = direccion.parse::<tauri::Url>().map_err(|_| "Esa dirección no se entiende".to_string())?;
+        let (enviar, recibir) = mpsc::channel();
+        Self::cargas(&self.cargas).insert(hilo, enviar);
+        let hecho = match self.ventana(hilo) {
+            Some(ya) => ya.navigate(url),
+            None => self.abrir(hilo, url),
+        };
+        hecho.map_err(|e| format!("No se pudo abrir la ventana: {e}"))?;
+        let _ = recibir.recv_timeout(CARGA);
+        Ok(())
+    }
+
+    fn donde(&self, hilo: i64) -> Option<String> {
+        self.ventana(hilo)?.url().ok().map(|u| u.to_string())
+    }
+
+    fn correr(&self, hilo: i64, guion: &str) -> Result<String, String> {
+        let ventana = self.ventana(hilo).ok_or("La página se cerró. Ábrela otra vez si hace falta.")?;
+        let (enviar, recibir) = mpsc::channel();
+        ventana.eval_with_callback(guion, move |dice| drop(enviar.send(dice))).map_err(|e| e.to_string())?;
+        recibir.recv_timeout(CARGA).map_err(|_| "La página no contesta.".into())
+    }
+
+    fn rotular(&self, hilo: i64, titulo: &str) {
+        if let Some(ventana) = self.ventana(hilo) {
+            let _ = ventana.set_title(titulo);
+        }
+    }
+
+    fn cerrar(&self, hilo: i64) {
+        if let Some(ventana) = self.ventana(hilo) {
+            let _ = ventana.destroy();
+        }
+    }
+}
+
+#[tauri::command(async)]
+pub fn pagina_de_ia(taller: State<'_, Taller>, hilo: i64) -> Option<PaginaDeIa> {
+    taller.navegador.de_ia(hilo)
+}
+
+#[tauri::command(async)]
+pub fn tomar_pagina(app: AppHandle, taller: State<'_, Taller>, hilo: i64, tomada: bool) {
+    taller.navegador.tomar(hilo, tomada);
+    if tomada && let Some(ventana) = app.get_webview_window(&format!("ia-{hilo}")) {
+        let _ = ventana.set_focus();
+    }
+}
+
+#[tauri::command(async)]
+pub fn cerrar_pagina(taller: State<'_, Taller>, hilo: i64) {
+    taller.navegador.cerrar(hilo);
 }

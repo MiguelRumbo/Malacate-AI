@@ -157,8 +157,10 @@ impl Taller {
             Arc::new(ModuloAgentes::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
         let capacidades = ModuloCapacidades::abrir(base.clone(), permisos.clone(), datos, lugares);
         let capacidades: Arc<dyn Capacidades> = Arc::new(capacidades.map_err(|e| falla(format!("{e:?}")))?);
+        let navegador: Arc<dyn Navegador> = Arc::new(ModuloNavegador::default());
         let servicios = Servicios {
             capacidades: capacidades.clone(),
+            navegador: navegador.clone(),
             agentes: agentes.clone(),
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
@@ -211,7 +213,7 @@ impl Taller {
             contexto,
             git,
             github,
-            navegador: Arc::new(ModuloNavegador),
+            navegador,
             comparaciones,
             terminal,
             pipelines,

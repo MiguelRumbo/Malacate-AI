@@ -20,7 +20,19 @@ export type Accion = { "tipo": "Leer", "dato": { rutas: Array<string>, } } | { "
 /**
  * Lo que se le manda, en JSON.
  */
-datos: string, } } | { "tipo": "Desconocida", "dato": { que: string, } };
+datos: string, } } | { "tipo": "Navegar", "dato": { paso: PasoWeb, 
+/**
+ * `localhost:3000` o `ejemplo.com`.
+ */
+sitio: string, 
+/**
+ * Es una página de este equipo.
+ */
+propio: boolean, 
+/**
+ * La dirección, el elemento o lo que se escribe, tal cual.
+ */
+que: string, } } | { "tipo": "Desconocida", "dato": { que: string, } };
 
 export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: string, 
 /**
@@ -76,9 +88,15 @@ terminal: boolean,
 /**
  * Que empiece sola lo programado.
  */
-agenda: boolean, };
+agenda: boolean, 
+/**
+ * Que una IA abra y maneje páginas en su propia ventana.
+ */
+navegador: boolean, };
 
-export type ClaseRegla = "Freno" | "Permiso" | "Herramienta";
+export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
+
+export type PasoWeb = "Ver" | "Abrir" | "Pulsar" | "Escribir";
 
 export type Regla = { id: number, proyecto: number, clase: ClaseRegla, texto: string, 
 /**
@@ -1046,6 +1064,16 @@ export type Senalado = { pagina: string, selector: string,
  * Cómo lo reconoce una persona: «botón Pagar».
  */
 nombre: string, html: string, };
+
+export type PaginaDeIa = { direccion: string, 
+/**
+ * La persona tomó el control: la IA espera a que se lo devuelva.
+ */
+tomada: boolean, 
+/**
+ * Lo último que hizo la IA, para que la persona lo siga.
+ */
+ultimo: string | null, };
 
 export type Vista = { 
 /**

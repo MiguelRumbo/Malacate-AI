@@ -683,3 +683,14 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Hecho:** [calificación](calificacion.md) de cada función, solo leyendo; no se cambió código.
 **Espera su sí:** `argon2` y `chacha20poly1305`, para cifrar el banco.
+
+## 2026-12-24: Una IA usa el navegador (6A)
+
+- [MiguelRumbo] «Sí, agrégalas»: `argon2` y `chacha20poly1305`, para el banco de credenciales. Aún no se agregan.
+- [MiguelRumbo] «Sí, agrégalas»: seis mejoras de las CLI, después del navegador y el banco: preguntas con botones, texto en vivo, imágenes, formato fijo, bifurcar y sus propios revisores.
+- [Claude→MiguelRumbo] En internet se pregunta también en Sin freno → [ADR 0031](adr/0031-una-ia-usa-el-navegador.md).
+
+**Hecho:** cada hilo puede abrir, leer, pulsar y escribir en su propia ventana, y la persona toma el control desde la conversación.
+
+**Comprobado:** en la ventana de Linux, con IAs simuladas y páginas reales de este equipo: formularios, listas, marcos y avisos; y una página hostil que intentó llamar a la app, irse a otro sitio, abrir ventanas y cambiar un botón.
+**Sin comprobar:** un sitio de internet cargado de verdad (la nube no tiene salida desde la ventana), Windows, macOS e IAs reales.

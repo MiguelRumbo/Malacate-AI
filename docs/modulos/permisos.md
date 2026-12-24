@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.6.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.7.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 

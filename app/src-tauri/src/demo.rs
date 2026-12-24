@@ -197,41 +197,82 @@ fn pedir(servidor: &ServidorAyudantes, pedidos: Vec<(&str, Value)>) -> Vec<Event
     eventos.collect()
 }
 
-/// «conector»: usa la primera herramienta de un conector que le hayan dado.
-fn con_conector(servidor: Option<&ServidorAyudantes>) -> Vec<EventoMotor> {
-    const NINGUNO: &str = "No tengo ningún conector. Enciende uno en **Equipo**, **Integraciones**, y dámelo.\n";
-    let hablar = |mensaje: Value| -> Option<Value> {
-        // La llave se lee una vez: con el primer mensaje, su archivo desaparece.
-        static LEIDA: std::sync::Mutex<Option<(std::path::PathBuf, String)>> = std::sync::Mutex::new(None);
-        let archivo = servidor?.llave.as_ref()?;
-        let mut leida = LEIDA.lock().ok()?;
-        if leida.as_ref().is_none_or(|(de, _)| de != archivo) {
-            *leida = Some((archivo.clone(), std::fs::read_to_string(archivo).ok()?));
-        }
-        let secreto = leida.as_ref()?.1.clone();
-        drop(leida);
-        let (puerto, llave) = secreto.split_once('\n')?;
-        let mut conexion = std::net::TcpStream::connect(("127.0.0.1", puerto.parse().ok()?)).ok()?;
-        conexion.write_all(format!("{llave}{mensaje}\n").as_bytes()).ok()?;
-        let mut respuesta = String::new();
-        conexion.read_to_string(&mut respuesta).ok()?;
-        serde_json::from_str(&respuesta).ok()
-    };
-    let lista = hablar(json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).unwrap_or_default();
-    let nombre = |h: &Value| h["name"].as_str().filter(|n| n.contains("__")).map(String::from);
-    let Some(nombre) = lista["result"]["tools"].as_array().into_iter().flatten().find_map(nombre) else {
-        return vec![texto(NINGUNO)];
-    };
-    let parametros = json!({"name": nombre, "arguments": {"texto": "ayer"}});
+/// Un mensaje a las herramientas de Malacate.
+fn hablar(servidor: Option<&ServidorAyudantes>, mensaje: &Value) -> Option<Value> {
+    // La llave se lee una vez: con el primer mensaje, su archivo desaparece.
+    static LEIDA: std::sync::Mutex<Option<(std::path::PathBuf, String)>> = std::sync::Mutex::new(None);
+    let archivo = servidor?.llave.as_ref()?;
+    let mut leida = LEIDA.lock().ok()?;
+    if leida.as_ref().is_none_or(|(de, _)| de != archivo) {
+        *leida = Some((archivo.clone(), std::fs::read_to_string(archivo).ok()?));
+    }
+    let secreto = leida.as_ref()?.1.clone();
+    drop(leida);
+    let (puerto, llave) = secreto.split_once('\n')?;
+    let mut conexion = std::net::TcpStream::connect(("127.0.0.1", puerto.parse().ok()?)).ok()?;
+    conexion.write_all(format!("{llave}{mensaje}\n").as_bytes()).ok()?;
+    let mut respuesta = String::new();
+    conexion.read_to_string(&mut respuesta).ok()?;
+    serde_json::from_str(&respuesta).ok()
+}
+
+/// Usa una herramienta y lo cuenta como lo haría una IA.
+fn usar(servidor: Option<&ServidorAyudantes>, nombre: &str, datos: &Value) -> (bool, Vec<EventoMotor>) {
+    let parametros = json!({"name": nombre, "arguments": datos});
     let llamada = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": parametros});
-    let resultado = hablar(llamada).unwrap_or_default()["result"].take();
+    let resultado = hablar(servidor, &llamada).unwrap_or_default()["result"].take();
     let salida = resultado["content"][0]["text"].as_str().unwrap_or("Sin respuesta").to_string();
     let bien = resultado["isError"] == false;
-    vec![
-        EventoMotor::AccionInicia { id: "c1".into(), que: format!("malacate/{nombre}") },
-        EventoMotor::AccionTermina { id: "c1".into(), bien, salida },
-        texto(if bien { "Listo, eso dice el conector.\n" } else { "No lo pude usar. Sigo sin él.\n" }),
-    ]
+    let id = format!("{nombre} {datos}");
+    let pasos = vec![
+        EventoMotor::AccionInicia { id: id.clone(), que: format!("malacate/{nombre}") },
+        EventoMotor::AccionTermina { id, bien, salida },
+    ];
+    (bien, pasos)
+}
+
+/// «conector»: usa la primera herramienta de un conector que le hayan dado.
+fn con_conector(servidor: Option<&ServidorAyudantes>, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    const NINGUNO: &str = "No tengo ningún conector. Enciende uno en **Equipo**, **Integraciones**, y dámelo.\n";
+    let lista = hablar(servidor, &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).unwrap_or_default();
+    let nombre = |h: &Value| h["name"].as_str().filter(|n| n.contains("__")).map(String::from);
+    let Some(nombre) = lista["result"]["tools"].as_array().into_iter().flatten().find_map(nombre) else {
+        return avisar(vec![texto(NINGUNO)]);
+    };
+    let (bien, mut pasos) = usar(servidor, &nombre, &json!({"texto": "ayer"}));
+    pasos.push(texto(if bien { "Listo, eso dice el conector.\n" } else { "No lo pude usar. Sigo sin él.\n" }));
+    avisar(pasos);
+}
+
+/// «navega localhost:3000 escribe 2 hola pulsa 3»: abre esa página y hace eso, en ese orden.
+fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    let mut palabras =
+        mensaje.split_whitespace().skip_while(|p| !p.to_lowercase().contains("navega")).skip(1).peekable();
+    let Some(lugar) = palabras.next() else {
+        return avisar(vec![texto("Dime a dónde: por ejemplo, «navega localhost:3000 pulsa 1».\n")]);
+    };
+    let direccion = if lugar.contains("://") { lugar.to_string() } else { format!("http://{lugar}") };
+    let mut pedidos = vec![("navegador_abrir", json!({"direccion": direccion}))];
+    while let Some(que) = palabras.next() {
+        let elemento = palabras.peek().and_then(|n| n.parse::<u64>().ok());
+        match (que, elemento) {
+            ("pulsa", Some(n)) => pedidos.push(("navegador_pulsar", json!({"elemento": n}))),
+            ("escribe", Some(n)) => {
+                palabras.next();
+                let campo = json!({"elemento": n, "texto": palabras.next().unwrap_or_default()});
+                pedidos.push(("navegador_escribir", json!({"campos": [campo]})));
+            }
+            _ => {}
+        }
+    }
+    for (nombre, datos) in pedidos {
+        let (bien, pasos) = usar(servidor, nombre, &datos);
+        avisar(pasos);
+        if !bien {
+            return avisar(vec![texto("No pude seguir en la página.\n")]);
+        }
+    }
+    avisar(vec![texto("Listo, ya hice eso en la página.\n")]);
 }
 
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
@@ -308,11 +349,20 @@ impl Motor for Simulada {
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         cambiar(self.0, &pedido);
-        if pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase().contains("conector") {
+        let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
+        let navega = mensaje.to_lowercase().contains("navega");
+        if navega || mensaje.to_lowercase().contains("conector") {
             // Aparte: la respuesta espera a la persona, y a ella se le pregunta desde el turno.
             let (enviar, vienen) = mpsc::channel();
-            std::thread::spawn(move || enviar.send(con_conector(pedido.ayudantes.as_ref())));
-            let pasos = [EventoMotor::Sesion("simulada".into()), texto("Busco en tus conectores.\n\n")];
+            std::thread::spawn(move || {
+                let avisar = |pasos| drop(enviar.send(pasos));
+                match navega {
+                    true => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    false => con_conector(pedido.ayudantes.as_ref(), &avisar),
+                }
+            });
+            let dice = if navega { "Abro la página.\n\n" } else { "Busco en tus conectores.\n\n" };
+            let pasos = [EventoMotor::Sesion("simulada".into()), texto(dice)];
             return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
         }
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);

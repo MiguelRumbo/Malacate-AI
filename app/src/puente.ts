@@ -51,6 +51,7 @@ import type {
   Nota,
   Nuevo,
   NuevoPull,
+  PaginaDeIa,
   Paquete,
   Pipeline,
   Periodo,
@@ -197,6 +198,10 @@ export interface Puente {
   /** Lo señalado se entrega una sola vez. */
   vistaLeer(): Promise<Vista>;
   vistaCerrar(): Promise<void>;
+  /** La página que usa la IA de ese hilo. `null`: ninguna. */
+  paginaDeIa(hilo: number): Promise<PaginaDeIa | null>;
+  tomarPagina(hilo: number, tomada: boolean): Promise<void>;
+  cerrarPagina(hilo: number): Promise<void>;
   /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
   resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
@@ -371,6 +376,9 @@ export const puenteTauri: Puente = {
   vistaSenalar: (senalar) => pedir("vista_senalar", { senalar }),
   vistaLeer: () => pedir("vista_leer"),
   vistaCerrar: () => pedir("vista_cerrar"),
+  paginaDeIa: (hilo) => pedir("pagina_de_ia", { hilo }),
+  tomarPagina: (hilo, tomada) => pedir("tomar_pagina", { hilo, tomada }),
+  cerrarPagina: (hilo) => pedir("cerrar_pagina", { hilo }),
   resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
@@ -548,7 +556,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);

@@ -3,7 +3,7 @@ import type { Puente } from "../puente";
 import { textos } from "../textos/es";
 
 /** Sin ventana: al pedir señalar, contesta con un botón inventado. */
-export function vistaSimulada(): { [K in keyof Puente as K extends `vista${string}` ? K : never]: Puente[K] } {
+export function vistaSimulada(): { [K in keyof Puente as K extends `vista${string}` | `${string}Pagina` | "paginaDeIa" ? K : never]: Puente[K] } {
   const cerrada: Vista = { pagina: null, senalando: false, senalado: null, detenida: null };
   let vista = cerrada;
   return {
@@ -20,5 +20,8 @@ export function vistaSimulada(): { [K in keyof Puente as K extends `vista${strin
       return { ...vista, senalado: senalando && pagina ? { pagina, ...textos.simulado.vista } : null };
     },
     vistaCerrar: async () => void (vista = cerrada),
+    paginaDeIa: async () => null,
+    tomarPagina: async () => {},
+    cerrarPagina: async () => {},
   };
 }

@@ -61,6 +61,10 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Unir | Alguien sube otra cosa entre que se ve y se une | GitHub solo une el commit que se vio | RF-45 |
 | Textos de GitHub | Un comentario da órdenes a la IA | Va en una cerca que no puede cerrar y la persona lo lee antes de enviarlo | RF-45 |
 | Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app: ventana aparte, sin permisos, y solo páginas de este equipo. Probado en Linux con una página hostil | RF-46 |
+| Página de una IA | La página compra, publica o se lleva datos | En internet se pregunta abrir, pulsar y escribir, también en Sin freno; la ventana no sale de lo que se permitió | RF-70 |
+| Página de una IA | El botón cambia entre que se aprueba y se pulsa | Se lee otra vez justo antes; si cambió, no se pulsa | RF-70 |
+| Página de una IA | Usa las sesiones de la persona, o llega a la red de casa | Nace vacía; en internet solo `https` y con nombre | RF-70 |
+| Página de una IA | Da órdenes a la IA o toca Malacate | Llega marcada como información; sin acceso a la app, probado en Linux con una página hostil | RF-70 |
 | Comparar a ciegas | La pantalla recibe quién hizo cada una y la elección deja de ser ciega | El motor no lo envía: ni en listas, avisos, ramas ni textos | RF-61 |
 | Memoria | Una IA guarda algo falso que después reciben todas | Solo propone; nada se guarda sin que la persona lo acepte | RF-52 |
 | Conectores | Un repositorio trae el suyo, o planta su versión del programa | No se leen conectores del repositorio; corre en una carpeta de Malacate y con el entorno mínimo | RF-50 |

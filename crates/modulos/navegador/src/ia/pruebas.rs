@@ -1,0 +1,232 @@
+use super::*;
+
+/// Una página de mentira: contesta lo que se le deja y apunta lo que se le pidió.
+#[derive(Default)]
+struct Falsa {
+    donde: Mutex<Option<String>>,
+    elementos: Mutex<Vec<Value>>,
+    texto: Mutex<String>,
+    hecho: Mutex<Vec<String>>,
+}
+
+impl Ventanas for Falsa {
+    fn ir(&self, _: i64, direccion: &str) -> R<()> {
+        self.hecho.lock().unwrap().push(format!("ir {direccion}"));
+        *self.donde.lock().unwrap() = Some(direccion.into());
+        Ok(())
+    }
+    fn donde(&self, _: i64) -> Option<String> {
+        self.donde.lock().unwrap().clone()
+    }
+    fn correr(&self, _: i64, guion: &str) -> R<String> {
+        let (_, fin) = guion.rsplit_once("HACER[\"").unwrap();
+        let (que, resto) = fin.split_once("\"](").unwrap();
+        let datos: Value = serde_json::from_str(resto.split_once("));").unwrap().0).unwrap();
+        let dice = match que {
+            "estado" => json!({"lista": true}),
+            "leer" => {
+                json!({"direccion": self.donde(1), "titulo": "La tienda", "texto": *self.texto.lock().unwrap(), "avisos": ["Aviso: hola"]})
+            }
+            "describir" => {
+                let suyos = self.elementos.lock().unwrap();
+                let cual = |n: &Value| suyos.get(n.as_u64().unwrap() as usize - 1).cloned().unwrap_or_default();
+                json!({"elementos": datos["numeros"].as_array().unwrap().iter().map(cual).collect::<Vec<_>>()})
+            }
+            _ => {
+                self.hecho.lock().unwrap().push(format!("{que} {datos}"));
+                json!({})
+            }
+        };
+        Ok(Value::String(dice.to_string()).to_string())
+    }
+    fn rotular(&self, _: i64, titulo: &str) {
+        self.hecho.lock().unwrap().push(titulo.into());
+    }
+    fn cerrar(&self, _: i64) {
+        *self.donde.lock().unwrap() = None;
+    }
+}
+
+fn elemento(clase: &str, nombre: &str, destino: Option<&str>) -> Value {
+    json!({"clase": clase, "nombre": nombre, "destino": destino, "secreto": clase == "contraseña"})
+}
+
+fn con_pagina() -> (Arc<DeIa>, Arc<Falsa>) {
+    let (de_ia, falsa) = (Arc::new(DeIa::default()), Arc::new(Falsa::default()));
+    assert!(de_ia.empezar(1).is_empty(), "sin ventanas no se ofrece");
+    de_ia.conectar(falsa.clone());
+    assert_eq!(de_ia.empezar(1).len(), 4);
+    (de_ia, falsa)
+}
+
+fn abrir(de_ia: &DeIa, direccion: &str) -> R<String> {
+    let datos = json!({"direccion": direccion}).to_string();
+    let accion = de_ia.preparar(1, "navegador_abrir", &datos)?;
+    de_ia.usar(1, "navegador_abrir", &datos, &accion)
+}
+
+fn paso(de_ia: &DeIa, clave: &str, datos: &Value) -> R<PasoWeb> {
+    match de_ia.preparar(1, clave, &datos.to_string())? {
+        Accion::Navegar { paso, .. } => Ok(paso),
+        otra => panic!("{otra:?}"),
+    }
+}
+
+#[test]
+fn rf_70_a_donde_se_puede_ir() {
+    for (escrito, sitio, propio, direccion) in [
+        ("http://localhost:3000/a", "localhost:3000", true, "http://localhost:3000/a"),
+        ("https://Ejemplo.com", "ejemplo.com", false, "https://ejemplo.com/"),
+        ("HTTPS://www.ejemplo.com:443/a?b=1#c", "www.ejemplo.com", false, "https://www.ejemplo.com/a?b=1#c"),
+    ] {
+        let d = destino(escrito).unwrap();
+        assert_eq!((&*d.sitio, d.propio, &*d.direccion), (sitio, propio, direccion));
+    }
+    for malo in [
+        "",
+        "http://ejemplo.com",
+        "ejemplo.com",
+        "https://",
+        "https://router",
+        "https://192.168.1.1/",
+        "https://0x7f.1/",
+        "https://impresora.local/",
+        "https://algo.internal/",
+        "https://ejemplo.com:8443/",
+        "https://yo:clave@ejemplo.com/",
+        "https://ejemplo.com\\@malo.com/",
+        "https://ejemplo.com%2emalo.com/",
+        "https://ejémplo.com/",
+        "https://ejemplo.com./",
+        "file:///etc/passwd",
+        "javascript:alert(1)",
+        "data:text/html,x",
+        "tauri://localhost/",
+        "https://ejemplo.com/\nhttps://otro.com",
+    ] {
+        assert!(destino(malo).is_err(), "{malo:?}");
+    }
+}
+
+#[test]
+fn rf_70_la_ventana_solo_va_a_donde_se_permitio() {
+    let (de_ia, falsa) = con_pagina();
+    assert!(de_ia.deja_ir(1, "http://localhost:3000/") && de_ia.deja_ir(1, "about:blank"));
+    assert!(!de_ia.deja_ir(1, "https://ejemplo.com/") && !de_ia.deja_ir(1, "tauri://localhost/"));
+    // Preparar no abre nada: falta que la persona diga que sí.
+    let datos = json!({"direccion": "https://ejemplo.com/a"}).to_string();
+    let accion = de_ia.preparar(1, "navegador_abrir", &datos).unwrap();
+    let esperada = Accion::Navegar {
+        paso: PasoWeb::Abrir,
+        sitio: "ejemplo.com".into(),
+        propio: false,
+        que: "https://ejemplo.com/a".into(),
+    };
+    assert_eq!(accion, esperada);
+    assert!(!de_ia.deja_ir(1, "https://ejemplo.com/a") && falsa.hecho.lock().unwrap().is_empty());
+    // El sí es para esa dirección, no para otra.
+    let otra = json!({"direccion": "https://otro.com/"}).to_string();
+    assert!(de_ia.usar(1, "navegador_abrir", &otra, &accion).is_err() && !de_ia.deja_ir(1, "https://otro.com/"));
+
+    let dice = de_ia.usar(1, "navegador_abrir", &datos, &accion).unwrap();
+    assert!(dice.contains("Quiso ir a https://otro.com/") && dice.contains("Aviso: hola"), "{dice}");
+    assert!(de_ia.deja_ir(1, "https://www.ejemplo.com/b") && !de_ia.deja_ir(1, "https://a.ejemplo.com/"));
+    assert!(!de_ia.deja_ir(2, "https://ejemplo.com/"), "cada hilo, lo suyo");
+    de_ia.cerrar(1);
+    assert!(!de_ia.deja_ir(1, "https://ejemplo.com/"));
+}
+
+#[test]
+fn rf_70_un_enlace_del_mismo_sitio_es_ver_y_lo_demas_es_pulsar() {
+    let (de_ia, falsa) = con_pagina();
+    abrir(&de_ia, "https://ejemplo.com/").unwrap();
+    for (e, esperado) in [
+        (elemento("enlace", "Precios", Some("https://www.ejemplo.com/precios")), PasoWeb::Ver),
+        (elemento("enlace", "Precios", Some("https://otro.com/precios")), PasoWeb::Pulsar),
+        (elemento("enlace", "Precios", Some("http://localhost:3000/")), PasoWeb::Pulsar),
+        (elemento("enlace", "Eliminar cuenta", Some("https://ejemplo.com/a")), PasoWeb::Pulsar),
+        (elemento("enlace", "Ver", Some("https://ejemplo.com/logout")), PasoWeb::Pulsar),
+        (elemento("enlace", "Comprar ahora", None), PasoWeb::Pulsar),
+        (elemento("botón", "Ver más", None), PasoWeb::Pulsar),
+    ] {
+        *falsa.elementos.lock().unwrap() = vec![e.clone()];
+        assert_eq!(paso(&de_ia, "navegador_pulsar", &json!({"elemento": 1})), Ok(esperado), "{e}");
+    }
+}
+
+#[test]
+fn rf_70_si_la_pagina_cambia_mientras_se_decide_no_se_pulsa() {
+    let (de_ia, falsa) = con_pagina();
+    abrir(&de_ia, "http://localhost:3000").unwrap();
+    *falsa.elementos.lock().unwrap() = vec![elemento("botón", "Ver más", None)];
+    let datos = r#"{"elemento":1}"#;
+    let accion = de_ia.preparar(1, "navegador_pulsar", datos).unwrap();
+    *falsa.elementos.lock().unwrap() = vec![elemento("botón", "Borrar todo", None)];
+    assert!(de_ia.usar(1, "navegador_pulsar", datos, &accion).unwrap_err().contains("cambió"));
+    assert!(!falsa.hecho.lock().unwrap().iter().any(|h| h.starts_with("pulsar")));
+    let accion = de_ia.preparar(1, "navegador_pulsar", datos).unwrap();
+    de_ia.usar(1, "navegador_pulsar", datos, &accion).unwrap();
+    assert_eq!(de_ia.pagina(1).unwrap().ultimo.as_deref(), Some("Pulsó botón «Borrar todo»"));
+}
+
+#[test]
+fn rf_70_la_ia_nunca_escribe_una_contrasena() {
+    let (de_ia, falsa) = con_pagina();
+    abrir(&de_ia, "http://localhost:3000").unwrap();
+    *falsa.elementos.lock().unwrap() = vec![elemento("campo", "Correo", None), elemento("contraseña", "Clave", None)];
+    let campo = |n: u64| json!({"elemento": n, "texto": "yo\"); HACER"});
+    let dos = json!({"campos": [campo(1), campo(2)]});
+    assert!(paso(&de_ia, "navegador_escribir", &dos).unwrap_err().contains("tome el control"));
+    let uno = json!({"campos": [campo(1)], "enviar": true}).to_string();
+    let accion = de_ia.preparar(1, "navegador_escribir", &uno).unwrap();
+    let Accion::Navegar { que, .. } = &accion else { panic!() };
+    assert_eq!(que, "campo «Correo»: yo\"); HACER\nY lo envía");
+    de_ia.usar(1, "navegador_escribir", &uno, &accion).unwrap();
+    assert!(falsa.hecho.lock().unwrap().iter().any(|h| h.starts_with("escribir") && h.contains("\"enviar\":true")));
+    for malo in [
+        json!({}),
+        json!({"campos": []}),
+        json!({"campos": [{"elemento": 0, "texto": ""}]}),
+        json!({"campos": [campo(9)]}),
+    ] {
+        assert!(paso(&de_ia, "navegador_escribir", &malo).is_err(), "{malo}");
+    }
+}
+
+#[test]
+fn rf_70_con_el_control_de_la_persona_la_ia_espera() {
+    let (de_ia, falsa) = con_pagina();
+    abrir(&de_ia, "http://localhost:3000").unwrap();
+    de_ia.tomar(1, true);
+    assert!(de_ia.pagina(1).unwrap().tomada);
+    // Ella sí puede ir a otro sitio, y la IA no la sigue sin permiso.
+    assert!(de_ia.deja_ir(1, "https://banco.com/") && !de_ia.deja_ir(1, "https://192.168.0.1/"));
+    *falsa.donde.lock().unwrap() = Some("https://banco.com/".into());
+    let suya = de_ia.clone();
+    let espera = thread::spawn(move || suya.preparar(1, "navegador_leer", "{}"));
+    thread::sleep(Duration::from_millis(80));
+    assert!(!espera.is_finished());
+    de_ia.tomar(1, false);
+    assert!(espera.join().unwrap().unwrap_err().contains("no se abrió con permiso"));
+
+    // Al terminar el turno nadie se queda esperando, y la página sigue a la vista.
+    de_ia.tomar(1, true);
+    let suya = de_ia.clone();
+    let espera = thread::spawn(move || suya.preparar(1, "navegador_leer", "{}"));
+    thread::sleep(Duration::from_millis(30));
+    de_ia.terminar(1);
+    assert!(espera.join().unwrap().is_err() && de_ia.pagina(1).is_some());
+    assert!(de_ia.preparar(1, "navegador_leer", "{}").is_err());
+}
+
+#[test]
+fn rf_70_una_pagina_larga_llega_por_partes() {
+    let (de_ia, falsa) = con_pagina();
+    *falsa.texto.lock().unwrap() = "ñ".repeat(ENTERO + 10);
+    let corta = abrir(&de_ia, "http://localhost:3000").unwrap();
+    assert!(corta.contains(&format!("«desde»: {}", CORTO + 1)) && corta.chars().count() < CORTO + 400);
+    let datos = json!({"desde": ENTERO + 1}).to_string();
+    let accion = de_ia.preparar(1, "navegador_leer", &datos).unwrap();
+    let resto = de_ia.usar(1, "navegador_leer", &datos, &accion).unwrap();
+    assert!(resto.ends_with(&"ñ".repeat(10)) && !resto.contains("Sigue:"));
+}

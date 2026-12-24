@@ -97,7 +97,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-74 | Ensayar una regla antes de dejarla fija | comparaciones | La misma IA trabaja con y sin ella, se elige sin saber cuál la llevaba y ninguna otra la recibe |
 | RF-75 | Escribir en una terminal dentro del hilo | terminal | Abre en la carpeta del hilo solo cuando la persona lo pide, las IAs no la ven y al cerrar no queda nada corriendo |
 | RF-76 | Programar trabajo que empieza solo | agenda | Empieza una vez a su hora con la app abierta, nunca publica ni acepta permisos, y dice por qué se saltó una vez |
-| RF-70 | Dejar que una IA use un navegador dentro de la app | navegador | 6 |
+| RF-70 | Dejar que una IA use un navegador dentro de la app. Se cumple cuando abre, lee, pulsa y escribe en una ventana vacía a la vista, fuera de este equipo pregunta cada paso y la persona puede tomar el control | navegador | 6 |
 | RF-71 | Abrir y traer sesiones de nube de cada IA | nube | 6 |
 | RF-72 | Controlar ventanas del escritorio | escritorio | 6 |
 

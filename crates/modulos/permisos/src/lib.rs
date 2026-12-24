@@ -9,7 +9,7 @@ mod solicitudes;
 
 pub use solicitudes::ModuloPermisos;
 
-use contratos::permisos::{Accion, Lugar, Modo, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, PasoWeb, Veredicto};
 use nucleo::es_credencial;
 use ordenes::Revision;
 use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
@@ -27,6 +27,9 @@ pub fn evaluar(modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto {
 }
 
 pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
+    if let Accion::Navegar { paso, propio, .. } = accion {
+        return navegar(modo, *paso, *propio);
+    }
     if modo == Modo::SinFreno {
         return Veredicto::Permitir;
     }
@@ -48,6 +51,24 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
         }
         Err(motivo) if motivo == DE_CONECTOR => Veredicto::Preguntar { motivo, recordable: true },
         Err(motivo) => pregunta(motivo),
+    }
+}
+
+/// Fuera de este equipo se pregunta también en Sin freno: ahí una página ajena puede comprar, publicar o llevarse datos.
+fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
+    match (paso, propio) {
+        (PasoWeb::Ver, _) => Veredicto::Permitir,
+        (PasoWeb::Pulsar | PasoWeb::Escribir, _) if modo == Modo::Plan => {
+            Veredicto::Negar { motivo: "En modo Plan solo se miran páginas".into() }
+        }
+        (PasoWeb::Abrir, true) if modo != Modo::Preguntar => Veredicto::Permitir,
+        (_, true) if modo != Modo::Preguntar => Veredicto::Permitir,
+        (_, true) => pregunta(POR_MODO),
+        (PasoWeb::Abrir, false) => {
+            Veredicto::Preguntar { motivo: "Abre un sitio de internet".into(), recordable: true }
+        }
+        (PasoWeb::Pulsar, false) => pregunta("Pulsa algo en un sitio de internet: puede enviar, comprar o publicar"),
+        (PasoWeb::Escribir, false) => pregunta("Escribe en un sitio de internet: ese texto sale de tu equipo"),
     }
 }
 
@@ -115,7 +136,7 @@ fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
         {
             Ok(Alcance::Cambia)
         }
-        Accion::Conector { .. } => Err(DE_CONECTOR.into()),
+        Accion::Conector { .. } | Accion::Navegar { .. } => Err(DE_CONECTOR.into()),
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
         Accion::Red { .. } => Err("Se conecta a internet".into()),
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),

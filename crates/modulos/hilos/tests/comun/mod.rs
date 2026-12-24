@@ -10,6 +10,7 @@ use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::*;
 use contratos::hilos::*;
 use contratos::motores::*;
+use contratos::navegador::{ErrorNavegador, Navegador, PaginaDeIa, Senalado, Ventanas};
 use contratos::permisos::*;
 use contratos::proyectos::*;
 use contratos::reparto::{Caso, Eleccion, PorQue, Reparto, de_fabrica};
@@ -466,6 +467,69 @@ impl Capacidades for CapacidadesDoble {
     }
 }
 
+/// `ofrece` vacío: como si estuviera apagado.
+#[derive(Default)]
+pub struct NavegadorDoble {
+    pub ofrece: AtomicBool,
+    pub usadas: Mutex<Vec<(i64, String, Accion)>>,
+    pub terminados: Mutex<Vec<i64>>,
+}
+
+impl Navegador for NavegadorDoble {
+    fn servidores(&self) -> Vec<u16> {
+        Vec::new()
+    }
+    fn direccion(&self, _: &str) -> Result<String, ErrorNavegador> {
+        Err(ErrorNavegador::Afuera)
+    }
+    fn guion(&self, _: bool) -> String {
+        String::new()
+    }
+    fn pregunta(&self) -> &'static str {
+        ""
+    }
+    fn entender(&self, _: &str) -> (bool, Option<Senalado>) {
+        (false, None)
+    }
+    fn conectar(&self, _: Arc<dyn Ventanas>) {}
+    fn empezar(&self, _: i64) -> Vec<Ofrecida> {
+        let suya = Ofrecida {
+            clave: "navegador_abrir".into(),
+            conector: "Navegador".into(),
+            herramienta: "abrir".into(),
+            detalle: String::new(),
+            entrada: "{}".into(),
+        };
+        if self.ofrece.load(Ordering::SeqCst) { vec![suya] } else { Vec::new() }
+    }
+    fn preparar(&self, _: i64, _: &str, datos: &str) -> Result<Accion, String> {
+        if datos == "{}" {
+            return Err("Falta la dirección".into());
+        }
+        Ok(Accion::Navegar {
+            paso: contratos::permisos::PasoWeb::Abrir,
+            sitio: "ejemplo.com".into(),
+            propio: false,
+            que: datos.into(),
+        })
+    }
+    fn usar(&self, hilo: i64, clave: &str, _: &str, permitida: &Accion) -> Result<String, String> {
+        self.usadas.lock().unwrap().push((hilo, clave.into(), permitida.clone()));
+        Ok("la página".into())
+    }
+    fn terminar(&self, hilo: i64) {
+        self.terminados.lock().unwrap().push(hilo);
+    }
+    fn deja_ir(&self, _: i64, _: &str) -> bool {
+        false
+    }
+    fn de_ia(&self, _: i64) -> Option<PaginaDeIa> {
+        None
+    }
+    fn tomar(&self, _: i64, _: bool) {}
+    fn cerrar(&self, _: i64) {}
+}
+
 #[derive(Default)]
 pub struct ContextoDoble {
     pub armados: Mutex<Vec<Material>>,
@@ -777,6 +841,7 @@ pub struct Mundo {
     pub aprendizaje: Arc<AprendizajeDoble>,
     pub agentes: Arc<AgentesDoble>,
     pub capacidades: Arc<CapacidadesDoble>,
+    pub navegador: Arc<NavegadorDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -825,6 +890,7 @@ impl Mundo {
         let agentes = Arc::new(AgentesDoble::default());
         let git = Arc::new(GitRoto::default());
         let capacidades = Arc::new(CapacidadesDoble::default());
+        let navegador = Arc::new(NavegadorDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -838,6 +904,7 @@ impl Mundo {
             aprendizaje: aprendizaje.clone(),
             agentes: agentes.clone(),
             capacidades: capacidades.clone(),
+            navegador: navegador.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
         };
@@ -857,6 +924,7 @@ impl Mundo {
             aprendizaje,
             agentes,
             capacidades,
+            navegador,
             git,
             reparto,
             delegacion,

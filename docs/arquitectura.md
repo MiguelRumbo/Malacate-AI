@@ -133,6 +133,7 @@ flowchart LR
   agenda --> hilos
   agenda --> pipelines
   hilos --> capacidades
+  hilos --> navegador
   capacidades --> permisos
 ```
 

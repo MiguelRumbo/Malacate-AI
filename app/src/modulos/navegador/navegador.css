@@ -47,3 +47,30 @@
   font-weight: 400;
   resize: vertical;
 }
+
+.pagina-ia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+.pagina-ia > div {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pagina-ia span {
+  overflow: hidden;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

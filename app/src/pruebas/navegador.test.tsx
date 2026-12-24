@@ -59,9 +59,37 @@ test("rf_46_una_direccion_de_fuera_no_se_abre_y_una_salida_se_dice", async () =>
 
 test("rnf_06_apagada_no_hay_pestana_ni_con_el_teclado", async () => {
   localStorage.setItem("malacate.pestana.1", '"navegador"');
-  const { puente } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: false, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true } });
+  const { puente } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: false, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true } });
   await waitFor(() => expect(screen.queryByRole("tab", { name: "Navegador" })).toBeNull());
   fireEvent.keyDown(window, { code: "Digit5", key: "5", altKey: true });
   expect(screen.getByRole("tab", { name: "Detalles" }).getAttribute("aria-selected")).toBe("true");
   expect(puente.vistaServidores).not.toHaveBeenCalled();
+});
+
+test("rf_70_la_persona_toma_el_control_y_lo_devuelve", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({ hilos: [hiloAparte()] });
+  const de = (tomada: boolean) => ({ direccion: "https://ejemplo.com/a", tomada, ultimo: "Pulsó botón «Ver\u202E»" });
+  puente.paginaDeIa.mockImplementation(async (hilo) => (hilo === 30 ? de(false) : null));
+  render(<App puente={puente} />);
+  await usuario.click(await screen.findByRole("button", { name: /^Pago con tarjeta/ }));
+  expect(await screen.findByText(textos.paginaIa.usa("ejemplo.com"))).toBeTruthy();
+  expect(screen.getByText("Pulsó botón «Ver\\u{202E}»")).toBeTruthy();
+  puente.paginaDeIa.mockResolvedValue(de(true));
+  await usuario.click(boton(textos.paginaIa.tomar));
+  expect(puente.tomarPagina).toHaveBeenCalledWith(30, true);
+  expect(await screen.findByText(textos.paginaIa.espera)).toBeTruthy();
+  await usuario.click(boton(textos.paginaIa.devolver));
+  expect(puente.tomarPagina).toHaveBeenLastCalledWith(30, false);
+  puente.paginaDeIa.mockResolvedValue(null);
+  await usuario.click(boton(textos.paginaIa.cerrar));
+  await waitFor(() => expect(screen.queryByText(textos.paginaIa.espera)).toBeNull());
+});
+
+test("rf_70_un_sitio_se_pregunta_y_se_puede_recordar", async () => {
+  const pide = { id: 5, hilo: 30, accion: { tipo: "Navegar" as const, dato: { paso: "Abrir" as const, sitio: "ejemplo.com", propio: false, que: "https://ejemplo.com/a" } }, motivo: "Abre un sitio de internet", creada: 0, recordable: true };
+  const { usuario, puente } = await abrir({ pendientes: [pide] });
+  expect((await screen.findAllByText(textos.permiso.navegar.Abrir)).length).toBeGreaterThan(0);
+  await usuario.click(screen.getAllByRole("button", { name: textos.permiso.siempre.Navegar.nombre })[0]!);
+  expect(puente.permitirSiempre).toHaveBeenCalledWith(5);
 });

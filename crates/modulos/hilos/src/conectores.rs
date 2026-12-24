@@ -68,6 +68,7 @@ impl Drop for Abierta<'_> {
     fn drop(&mut self) {
         self.interno.ventanillas().remove(&self.hilo);
         self.interno.servicios.capacidades.terminar(self.hilo);
+        self.interno.servicios.navegador.terminar(self.hilo);
     }
 }
 
@@ -81,11 +82,15 @@ impl Interno {
     }
 
     pub(crate) fn abrir_ventanilla(&self, hilo: i64, proyecto: i64, ia: Ia, ciego: bool) -> Abierta<'_> {
-        let ofrecidas = if ciego || !self.con_capacidades() {
+        let mut ofrecidas = if ciego || !self.con_capacidades() {
             Vec::new()
         } else {
             self.servicios.capacidades.empezar(hilo, proyecto, ia)
         };
+        // En una comparación a ciegas, lo que hiciera ahí diría cuál es.
+        if !ciego && self.repo.ajustes().is_ok_and(|a| a.navegador) {
+            ofrecidas.extend(self.servicios.navegador.empezar(hilo));
+        }
         let (consultas, recibe) = mpsc::channel();
         let nombrada = |o: &Ofrecida| Nombrada {
             clave: format!("malacate/{}", o.clave),
@@ -111,8 +116,14 @@ impl Interno {
             let suya = ventanilla.ofrecidas.iter().find(|o| o.clave == clave).ok_or(YA_NO)?;
             (suya.clone(), ventanilla.consultas.clone())
         };
-        let accion =
-            Accion::Conector { conector: suya.conector, herramienta: suya.herramienta, datos: datos.to_string() };
+        // Los de los conectores siempre llevan «__».
+        let del_navegador = suya.clave.starts_with("navegador_") && !suya.clave.contains("__");
+        let accion = if del_navegador {
+            self.servicios.navegador.preparar(hilo, clave, datos)?
+        } else {
+            Accion::Conector { conector: suya.conector, herramienta: suya.herramienta, datos: datos.to_string() }
+        };
+        let permitida = accion.clone();
         let (contesta, respuesta) = mpsc::channel();
         consultas.send(Consulta { accion, contesta }).map_err(|_| YA_NO)?;
         drop(consultas);
@@ -121,6 +132,9 @@ impl Interno {
             Ok(Decision::Permitir) => {}
             Ok(Decision::Negar { motivo }) => return Err(motivo),
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Err(YA_NO.into()),
+        }
+        if del_navegador {
+            return self.servicios.navegador.usar(hilo, clave, datos, &permitida);
         }
         self.servicios.capacidades.usar(hilo, clave, datos).map_err(|e| match e {
             FalloAlUsar::NoToca => YA_NO.into(),

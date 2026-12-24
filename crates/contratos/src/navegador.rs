@@ -1,6 +1,10 @@
-//! Contrato de `navegador`, versión 0.1.0. La vista previa de una página que corre en este equipo.
+//! Contrato de `navegador`, versión 0.2.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
+//! (ADR 0031).
 
+use crate::capacidades::Ofrecida;
+use crate::permisos::Accion;
 use serde::Serialize;
+use std::sync::Arc;
 
 /// Lo que la persona señaló. Lo dice la página, así que puede ser falso: es dato.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -40,6 +44,29 @@ pub enum ErrorNavegador {
     Fallo(String),
 }
 
+/// La página que usa la IA de un hilo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct PaginaDeIa {
+    pub direccion: String,
+    /// La persona tomó el control: la IA espera a que se lo devuelva.
+    pub tomada: bool,
+    /// Lo último que hizo la IA, para que la persona lo siga.
+    pub ultimo: Option<String>,
+}
+
+/// Lo que necesita, y cumple quien tiene las ventanas. Una por hilo. Todo puede tardar: no se llama desde la ventana.
+pub trait Ventanas: Send + Sync {
+    /// La abre si hace falta y vuelve cuando la página cargó.
+    fn ir(&self, hilo: i64, direccion: &str) -> Result<(), String>;
+    /// `None`: cerrada.
+    fn donde(&self, hilo: i64) -> Option<String>;
+    /// Ejecuta el guion en la página y devuelve lo que dijo.
+    fn correr(&self, hilo: i64, guion: &str) -> Result<String, String>;
+    fn rotular(&self, hilo: i64, titulo: &str);
+    fn cerrar(&self, hilo: i64);
+}
+
 /// La parte sin ventana: qué se puede abrir, qué se le pide a la página y qué se le cree.
 pub trait Navegador: Send + Sync {
     /// Puertos de este equipo donde suele haber una página y algo contesta.
@@ -52,4 +79,21 @@ pub trait Navegador: Send + Sync {
     fn pregunta(&self) -> &'static str;
     /// Lo que contestó la página, con topes.
     fn entender(&self, contesta: &str) -> (bool, Option<Senalado>);
+
+    /// Quién tiene las ventanas. Se llama una vez, al arrancar.
+    fn conectar(&self, ventanas: Arc<dyn Ventanas>);
+    /// Lo que se le ofrece a una IA al empezar su turno.
+    fn empezar(&self, hilo: i64) -> Vec<Ofrecida>;
+    /// Qué quiere hacer de verdad, para decidir si se puede. Espera si la persona tiene el control.
+    fn preparar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Accion, String>;
+    /// Hace lo que se permitió. Si la página ya no dice lo mismo, no hace nada.
+    fn usar(&self, hilo: i64, clave: &str, datos: &str, permitida: &Accion) -> Result<String, String>;
+    /// El turno acabó: la página se queda, y la IA ya no la toca. Se puede llamar de más.
+    fn terminar(&self, hilo: i64);
+    /// Si esa ventana puede ir ahí. No espera a nadie: se llama desde la ventana.
+    fn deja_ir(&self, hilo: i64, direccion: &str) -> bool;
+    fn de_ia(&self, hilo: i64) -> Option<PaginaDeIa>;
+    /// La persona toma el control, o lo devuelve.
+    fn tomar(&self, hilo: i64, tomada: bool);
+    fn cerrar(&self, hilo: i64);
 }

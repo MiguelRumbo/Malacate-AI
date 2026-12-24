@@ -42,7 +42,7 @@ test("RF-21: solo se ofrece recordar lo que se puede recordar", async () => {
   render(<App puente={puente} />);
   await caja();
   await screen.findByText("git push");
-  const siempre = screen.getAllByRole("button", { name: textos.permiso.siempre });
+  const siempre = screen.getAllByRole("button", { name: textos.permiso.siempre.Ejecutar.nombre });
   expect(siempre).toHaveLength(1);
   await usuario.click(siempre[0]!);
   expect(puente.permitirSiempre).toHaveBeenCalledWith(8);
@@ -81,19 +81,19 @@ test("RF-29: el menú de modo no trae Sin freno si no se encendió", async () =>
 });
 
 test("RF-32: se elige cuántos hilos trabajan a la vez sin tocar los colores", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true } });
   await usuario.click(boton(textos.ajustes.partes.hilos));
   expect((await screen.findByRole("button", { name: "3" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("5"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true });
 });
 
 test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true } });
   await usuario.click(boton(textos.ajustes.partes.apariencia));
   expect((await screen.findByRole("button", { name: "Claros" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("Oscuros"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true });
   puente.cambiarAjustes.mockRejectedValueOnce("sin disco");
   await usuario.click(boton("Los del equipo"));
   expect(await screen.findByRole("alert")).toBeTruthy();

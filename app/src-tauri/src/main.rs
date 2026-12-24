@@ -178,6 +178,9 @@ fn main() -> ExitCode {
             vista::vista_senalar,
             vista::vista_leer,
             vista::vista_cerrar,
+            vista::pagina_de_ia,
+            vista::tomar_pagina,
+            vista::cerrar_pagina,
         ]))
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
@@ -237,6 +240,7 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let avisos = taller.avisos.escuchar();
     app.manage(taller);
     app.manage(vista::Detenida::default());
+    app.state::<Taller>().navegador.conectar(std::sync::Arc::new(vista::DeIas::nuevas(app)));
     let pantalla = app.clone();
     std::thread::spawn(move || {
         for aviso in avisos {

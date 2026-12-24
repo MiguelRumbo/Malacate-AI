@@ -251,3 +251,27 @@ fn rf_50_una_herramienta_permitida_vale_solo_para_ella() {
     mesa.permisos.olvidar("Tienda", None).unwrap();
     assert!(!procede(Modo::Auto, &crear) && procede(Modo::Auto, &accion("Tienda_", "buscar", "{}")));
 }
+
+#[test]
+fn rf_70_fuera_de_este_equipo_siempre_se_pregunta() {
+    let carpeta = tempfile::tempdir().unwrap();
+    let ver = |modo, paso, propio| {
+        let accion = Accion::Navegar { paso, propio, sitio: "ejemplo.com".into(), que: "x".into() };
+        match permisos::evaluar(modo, &accion, carpeta.path()) {
+            Veredicto::Permitir => "si",
+            Veredicto::Preguntar { recordable: true, .. } => "pregunta y recuerda",
+            Veredicto::Preguntar { .. } => "pregunta",
+            Veredicto::Negar { .. } => "no",
+        }
+    };
+    use contratos::permisos::PasoWeb::*;
+    let todos = [Ver, Abrir, Pulsar, Escribir];
+    let fila = |modo, propio| todos.map(|p| ver(modo, p, propio));
+    assert_eq!(fila(Modo::Auto, true), ["si", "si", "si", "si"]);
+    assert_eq!(fila(Modo::Preguntar, true), ["si", "pregunta", "pregunta", "pregunta"]);
+    assert_eq!(fila(Modo::Plan, true), ["si", "si", "no", "no"]);
+    assert_eq!(fila(Modo::Plan, false), ["si", "pregunta y recuerda", "no", "no"]);
+    for modo in [Modo::Auto, Modo::Preguntar, Modo::SinFreno] {
+        assert_eq!(fila(modo, false), ["si", "pregunta y recuerda", "pregunta", "pregunta"], "{modo:?}");
+    }
+}

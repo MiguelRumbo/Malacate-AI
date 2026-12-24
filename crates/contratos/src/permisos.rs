@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.6.0.
+//! Contrato de `permisos`, versión 0.7.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -51,10 +51,30 @@ pub enum Accion {
         /// Lo que se le manda, en JSON.
         datos: String,
     },
+    /// En la página que maneja la IA. La pregunta la hace la app.
+    Navegar {
+        paso: PasoWeb,
+        /// `localhost:3000` o `ejemplo.com`.
+        sitio: String,
+        /// Es una página de este equipo.
+        propio: bool,
+        /// La dirección, el elemento o lo que se escribe, tal cual.
+        que: String,
+    },
     /// El adaptador no supo traducirla. Nunca procede sola.
     Desconocida {
         que: String,
     },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum PasoWeb {
+    /// Leer la página o seguir un enlace del mismo sitio.
+    Ver,
+    Abrir,
+    Pulsar,
+    Escribir,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -106,6 +126,8 @@ pub enum ClaseRegla {
     Permiso,
     /// Permite esa herramienta de un conector en Auto, escrita `conector/herramienta`.
     Herramienta,
+    /// En Auto, una IA abre ese sitio sin preguntar. Pulsar y escribir ahí se sigue preguntando.
+    Sitio,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

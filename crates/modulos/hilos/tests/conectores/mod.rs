@@ -149,3 +149,41 @@ fn rf_50_las_skills_llegan_como_carpetas_que_puede_leer() {
     let tercero = turno(3);
     assert!(tercero.mensaje.contains("Ya no tienes las skills") && tercero.lecturas.is_empty());
 }
+
+#[test]
+fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
+    let mundo = Mundo::nuevo();
+    mundo.navegador.ofrece.store(true, Ordering::SeqCst);
+    let llave = en_turno(&mundo);
+    let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
+    assert_eq!(hilos.usar(hilo, "navegador_abrir", "{}"), Err("Falta la dirección".into()));
+    let pide = thread::spawn(move || hilos.usar(hilo, "navegador_abrir", "x"));
+    esperar("la pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    let solicitud = mundo.permisos.pendientes().unwrap().remove(0);
+    let accion = Accion::Navegar {
+        paso: contratos::permisos::PasoWeb::Abrir,
+        sitio: "ejemplo.com".into(),
+        propio: false,
+        que: "x".into(),
+    };
+    assert_eq!(solicitud.accion, accion);
+    assert!(mundo.navegador.usadas.lock().unwrap().is_empty());
+    mundo.permisos.resolver(solicitud.id, true).unwrap();
+    assert_eq!(pide.join().unwrap(), Ok("la página".into()));
+    assert_eq!(*mundo.navegador.usadas.lock().unwrap(), [(hilo, "navegador_abrir".into(), accion)]);
+    assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
+    llave.abrir();
+    esperar("el fin", || mundo.navegador.terminados.lock().unwrap().contains(&hilo));
+
+    // Apagado en Ajustes no se ofrece.
+    let mut ajustes = nucleo::leer_ajustes(&mundo.base).unwrap();
+    ajustes.navegador = false;
+    nucleo::guardar_ajustes(&mundo.base, &ajustes).unwrap();
+    esperar("el fin", || mundo.estado() == Estado::Listo);
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Espera(llave.clone()), Paso::Emite(EventoMotor::Fin)]);
+    mundo.enviar("sigue");
+    esperar("el turno", || mundo.estado() == Estado::Trabajando);
+    assert!(mundo.hilos.ofrecidas(hilo).is_empty());
+    llave.abrir();
+}

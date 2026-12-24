@@ -55,9 +55,11 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
     setOcupado(true);
     if (!(await resolver(solicitud.id, como))) setOcupado(false);
   }
+  const { accion } = solicitud;
+  const siempre = t.siempre[accion.tipo === "Conector" || accion.tipo === "Navegar" ? accion.tipo : "Ejecutar"];
   return (
     <BloqueGrana
-      titulo={t.titulos[solicitud.accion.tipo]}
+      titulo={accion.tipo === "Navegar" ? t.navegar[accion.dato.paso] : t.titulos[accion.tipo]}
       comando={valorDe(solicitud.accion)}
       nota={visible(solicitud.motivo)}
       acciones={
@@ -69,8 +71,8 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
             {t.negar}
           </Boton>
           {solicitud.recordable && (
-            <Boton disabled={ocupado} title={solicitud.accion.tipo === "Conector" ? t.ayudaSiempreConector : t.ayudaSiempre} onClick={() => void responder("siempre")}>
-              {solicitud.accion.tipo === "Conector" ? t.siempreConector : t.siempre}
+            <Boton disabled={ocupado} title={siempre.ayuda} onClick={() => void responder("siempre")}>
+              {siempre.nombre}
             </Boton>
           )}
         </>

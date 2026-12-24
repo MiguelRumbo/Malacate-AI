@@ -29,6 +29,8 @@ export function valorDe({ tipo, dato }: Accion): string {
       return dato.nombre;
     case "Conector":
       return `${dato.conector}: ${dato.herramienta}\n\n${legible(dato.datos)}`;
+    case "Navegar":
+      return `${enUnaLinea(dato.sitio)}\n\n${dato.que}`;
     case "Desconocida":
       return dato.que;
   }
