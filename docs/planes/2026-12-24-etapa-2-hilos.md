@@ -1,0 +1,235 @@
+# Plan de la etapa 2: hilos
+
+> **Para agentes:** una pieza a la vez, con prueba primero. Antes lee `AGENTS.md`, la [guía de la nube](../guias/seguir-en-la-nube.md), este plan y el documento de cada módulo que toques. Si eres subagente, no hagas commit.
+
+**Meta:** el chat principal reparte trabajo, varios hilos avanzan a la vez sin pisarse y cada uno entrega su resumen.
+
+**Se da por buena cuando:** tres hilos trabajan a la vez en un proyecto personal y entregan su resumen sin pisarse.
+
+**Diseño:** [producto](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md), [ADR 0007](../adr/0007-reparto-y-delegacion.md), [0008](../adr/0008-aprendizaje-continuo.md), [0009](../adr/0009-consumo-local.md) y [0014](../adr/0014-contexto-y-rescate.md). Pantallas 06, 14, 15, 17 y 20 a 23 de `diseno/pantallas/`.
+
+**Aprobación:** MiguelRumbo aprobó el alcance de la etapa (2026-12-23) y pidió dejarla lista para construirse en la nube (2026-12-24). Las decisiones de abajo son **propuestas de Claude**: se construyen así y él las puede cambiar.
+
+## Tres cortes
+
+| Corte | Al terminarlo puedes… | Requisitos |
+|---|---|---|
+| **2A. Hilos propios** | Abrir varios trabajos, cada uno en su copia, verlos en una lista, recibir su resumen, archivarlos y recuperarlos | RF-31, 32, 33, 34, 35, 36, 43 |
+| **2B. Reparto y ayudantes** | Que el chat proponga los hilos, que una IA pida ayuda a otra y cambiar las reglas de quién hace qué | RF-30, 37, 38, 39 |
+| **2C. Consumo y aprendizaje** | Ver cuánto usaste, en qué y cuánto costaría por API, y que la app ajuste el reparto diciendo por qué | RF-48, 49, 53, 58, 62, 63 |
+
+Cada corte va en su rama y su pull request en borrador. Orden: 2A → 2B → 2C. El 2C puede empezar por el consumo (piezas 1 a 3) si el 2B espera una respuesta.
+
+## Reglas para todas las piezas
+
+- Las del [corte 1A](2026-12-23-etapa-1-continuidad.md#reglas-para-todas-las-tareas): contrato primero, guardar antes de actuar, ausente no es cero, sin red ni cuota en las pruebas, textos en `es.ts`.
+- Cambiar un contrato exige su ADR, versión nueva y `MALACATE_TIPOS=1 cargo test -p contratos`, en el mismo commit.
+- Toda tabla nueva o cambiada lleva migración y la prueba que abre la base anterior (RNF-12).
+- Sin dependencias nuevas. Si una pieza parece necesitarla, se detiene y se anota.
+
+## Lo que más puede fallar
+
+1. **Se borra trabajo sin guardar.** Borrar mueve la carpeta entera a una papelera; nada se elimina hasta que la persona la vacía (2A-2).
+2. **Un ayudante no ve lo que el padre no ha guardado en Git.** `delegar` lo dice en su respuesta, con el número de archivos (2B-3).
+3. **El padre espera a un ayudante que espera lugar.** Los ayudantes tienen su propio tope; no compiten con los hilos (2A-4 y 2B-3).
+4. **La app se cierra con cinco hilos en marcha.** Todos quedan interrumpidos y ninguno se reenvía; la espera de lugar se conserva (2A-4).
+5. **Una regla nombra un modelo que ya no existe.** Se usa el de fábrica de esa IA y se ve que la regla no se pudo cumplir completa (2B-1).
+
+---
+
+# Corte 2A: hilos propios
+
+Rama `feat/etapa-2a-hilos`. Primero el **ADR 0015: hilos en paralelo y papelera**, con estas decisiones:
+
+1. **Dónde viven las copias:** `~/Malacate/<proyecto>/<hilo>`, rama `hilo/<título-corto>`. Si el nombre existe, se agrega `-2`. Los nombres solo llevan `a-z`, `0-9` y `-`, hasta 40 caracteres.
+2. **De qué punto nacen:** del último commit de la rama en que está el proyecto. Lo que no esté guardado en Git no viaja, y la pantalla lo avisa antes de abrir.
+3. **Crear una copia no ejecuta nada del repositorio:** sin ganchos ni filtros (L-0003). Si el repo usa Git LFS, sus archivos grandes quedan como referencias y se avisa.
+4. **Archivar** esconde el hilo y no toca la carpeta. **Borrar** la mueve con `git worktree move` a `~/Malacate/.papelera/<id>` y la bloquea con `git worktree lock`: viajan también los archivos que Git ignora, como `.env`. La rama nunca se borra. **Restaurar** la regresa. **Vaciar** es lo único definitivo: pide confirmación con el nombre y el número de archivos.
+5. **Si no se puede mover** (otro disco, submódulos), no se borra y se dice por qué.
+6. **El resumen es la última respuesta del hilo**, con sus archivos y su rama. No se le pide otro a la IA: gastaría cuota.
+7. **Un proyecto sin Git** solo tiene su chat principal. La pantalla lo explica y no ofrece abrir hilos.
+
+| Orden | Pieza | Módulos | Puntaje | Se comprueba con |
+|---|---|---|---|---|
+| 1 | Contratos `git` 0.4.0 e `hilos` 0.6.0 | contratos | A3 R1 I1 C1 V0 = 7 | tipos al día |
+| 2 | Crear, mover a la papelera, restaurar y vaciar | git | A1 R3 I1 C1 V0 = 9 | RF-31, 36, 43 |
+| 3 | Abrir, nombrar, archivar y entregar hilos | hilos, contexto | A2 R2 I0 C1 V0 = 7 | RF-33, 34 |
+| 4 | Varios a la vez, con tope | hilos, nucleo | A2 R2 I1 C1 V0 = 8 | RF-32 |
+| 5 | Pantalla: lista de hilos, abrir uno y su resumen | app | A2 R1 I0 C1 V2 = 7 | RF-31 a 34 |
+| 6 | Pantalla: «Te necesita» | app | A1 R1 I0 C1 V2 = 6 | RF-35 |
+| 7 | Prueba en la ventana, documentos y bitácora | todos | A1 R0 I0 C1 V2 = 4 | recorrido completo |
+
+### 2A-1. Contratos
+
+`git` 0.4.0 agrega:
+
+```rust
+fn crear(&self, carpeta: &Path, copia: &Path, rama: &str) -> Result<Creada, ErrorGit>;
+fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit>; // papelera y restaurar
+fn eliminar(&self, carpeta: &Path, copia: &Path) -> Result<(), ErrorGit>;             // solo dentro de la papelera
+fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit>;
+pub struct Creada { pub desde: String, pub sin_guardar: u32, pub con_lfs: bool }
+```
+
+`hilos` 0.6.0: `Hilo` gana `titulo: Option<String>`, `objetivo: Option<String>`, `padre: Option<i64>`, `situacion: Situacion` (`Abierto`, `Terminado`, `Archivado`, `EnPapelera`) y `desde: Option<String>`. `Estado` gana `EsperaLugar`. `Contenido` gana `Entrega { hilo, titulo, resumen, archivos, rama }`. Métodos: `abrir(proyecto, Nuevo { titulo, objetivo, envio })`, `terminar(hilo)`, `archivar(hilo)`, `borrar(hilo)`, `restaurar(hilo)`, `vaciar(hilo)`. `Aviso::Hilo(Hilo)` avisa que cambió la lista.
+
+- [ ] ADR 0015, contratos, tipos de la pantalla y documentos de `git` e `hilos`.
+
+### 2A-2. Copias y papelera en `git`
+
+- [ ] `rf_31_cada_hilo_tiene_su_carpeta_y_su_rama`
+- [ ] `rf_31_crear_no_ejecuta_nada_del_repositorio`: ganchos `post-checkout`, `reference-transaction` y filtros trampa; la prueba comprueba primero que sin protección sí corren.
+- [ ] `rf_31_no_escribe_por_un_enlace`: `~/Malacate` o la carpeta del proyecto como enlace se rechaza (L-0004).
+- [ ] `rf_43_lo_borrado_vuelve_con_los_mismos_archivos`: modificados, nuevos, ignorados y ejecutables, comparados byte por byte.
+- [ ] `rf_36_eliminar_fuera_de_la_papelera_se_rechaza`, también con `..` y con un enlace.
+- [ ] `rf_36_si_no_se_puede_mover_no_se_pierde_nada`: con un submódulo dentro.
+
+### 2A-3. Abrir y entregar en `hilos`
+
+El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la charla del principal. Al terminar, `Entrega` se guarda en el principal, y la siguiente IA del principal la recibe como dato delimitado (L-0005), aunque ya tuviera su sesión abierta.
+
+- [ ] `rf_33_recibe_objetivo_decisiones_y_memoria_no_la_charla`
+- [ ] `rf_34_la_entrega_llega_al_principal_con_sus_archivos`, y otra vez tras cerrar y abrir la app sin duplicarse.
+- [ ] `rf_34_la_ia_del_principal_se_entera_una_sola_vez`
+- [ ] `rf_36_borrar_con_un_turno_en_marcha_devuelve_ocupado`
+- [ ] `rf_11_un_hilo_nuevo_respeta_la_lista_de_ias`
+- [ ] `rnf_12` con una base del 1C: los hilos de copias retomadas siguen y salen como abiertos.
+
+### 2A-4. Varios a la vez
+
+`Ajustes` gana `hilos_a_la_vez` (de 1 a 8, inicial 3), para toda la app. Lo que excede queda en `EsperaLugar`, en disco, y sale en orden de llegada. Un hilo que espera permiso conserva su lugar; uno que espera cuota lo suelta.
+
+- [ ] `rf_32_lo_que_excede_espera_y_sale_en_orden`
+- [ ] `rf_32_esperar_cuota_suelta_el_lugar`
+- [ ] `rf_32_bajar_el_tope_no_detiene_a_nadie`
+- [ ] `rf_24_al_reabrir_la_espera_de_lugar_sigue`
+- [ ] `rf_32_dos_hilos_que_terminan_juntos_no_pasan_el_tope`
+
+### 2A-5 y 2A-6. Pantallas
+
+- [ ] La barra muestra los hilos bajo su proyecto: título, IA y estado en palabras. «Abrir hilo» pide título, objetivo, IA y modo, y avisa cuántos archivos sin guardar no viajan.
+- [ ] En «Trabajo»: Pausar, Archivar, Borrar y Restaurar, con el efecto escrito al lado, como en la pantalla 06. Vaciar la papelera confirma con nombre y número de archivos.
+- [ ] «Te necesita» junta permisos, hilos detenidos por error o cuota y entregas sin ver, de todos los proyectos, con su total en la barra. Lo arma la pantalla con lo que ya ofrecen `permisos` e `hilos`: no hace falta otro contrato.
+- [ ] Pruebas de pantalla `rf_31` a `rf_36` y `rf_35`, con teclado y con «reducir movimiento».
+
+---
+
+# Corte 2B: reparto y ayudantes
+
+Rama `feat/etapa-2b-ayudantes`, desde la 2A. Primero el **ADR 0016: servidor de ayudantes**:
+
+1. **El servidor es el mismo programa de Malacate** con el argumento `ayudantes`. La CLI lo abre por entrada y salida estándar, que las tres aceptan, y él habla con la app por `127.0.0.1` en un puerto al azar.
+2. **La llave** nace con cada turno (32 bytes del sistema) y caduca con él. Va en una variable de entorno del servidor, nunca en sus argumentos, que otros programas pueden ver. `ServidorAyudantes` gana `entorno`.
+3. **Proponer hilos usa el mismo servidor:** la herramienta `proponer_hilos` solo se ofrece al chat principal, y solo guarda una propuesta. Abrir los hilos siempre lo hace la persona.
+4. **Un ayudante en Plan** trabaja en la carpeta de quien lo pidió, porque no escribe. Los demás reciben su propia copia, desde el último commit del padre.
+5. **Unir el trabajo de un ayudante** es de la IA que lo pidió, con Git y con el mismo freno. Malacate no une solo.
+
+| Orden | Pieza | Módulos | Puntaje | Se comprueba con |
+|---|---|---|---|---|
+| 1 | Reglas de reparto, con tipo de tarea, modelo y motivo | reparto, proyectos, hilos | A3 R1 I1 C1 V0 = 7 | RF-38 |
+| 2 | Servidor local, llave por turno y límites | delegacion, app, motores | A3 R3 I1 C1 V1 = 12 | RF-37 |
+| 3 | Ayudantes como hilos hijos | hilos, delegacion | A2 R2 I1 C1 V0 = 8 | RF-37, 39 |
+| 4 | Proponer hilos desde el chat | delegacion, hilos | A2 R1 I1 C1 V0 = 6 | RF-30 |
+| 5 | Pantallas: propuesta, Agentes y Reparto | app | A2 R1 I0 C1 V2 = 7 | RF-30, 37 a 39 |
+| 6 | Auditoría de seguridad del servidor, documentos | todos | A2 R3 I0 C1 V1 = 10 | amenazas de `seguridad.md` |
+
+### 2B-1. Reglas de reparto
+
+`reparto` 0.2.0, sin efectos como hoy. `Tarea`: planear, implementar, reorganizar, depurar, revisar, diseño, terminal, investigar, documentar, pruebas, sencilla u otra.
+
+```rust
+pub struct Regla { pub id: i64, pub texto: String, pub encendida: bool, pub tareas: Vec<Tarea>,
+                   pub usa: Vec<Preferencia>, pub otra_empresa: bool, pub origen: Origen } // Fabrica, Persona, Aprendida
+pub struct Preferencia { pub ia: Ia, pub modelo: Option<String>, pub esfuerzo: Option<String> }
+```
+
+`Caso` gana `tarea`, `construyo` (empresa del modelo) y `reglas`. `Trabaja` gana `modelo`, `esfuerzo` y `regla` con su texto. `modelo` es una familia (`opus`, `astra`): se busca en la lista que informa la CLI. Las doce [reglas de fábrica](../modulos/reparto.md#reglas-de-fábrica) se siembran por proyecto. Las que no eligen IA (1, 3, 7, 9 y 12) son texto que recibe la IA principal o límites de `delegacion`; se dice cuál es cuál.
+
+- [ ] `rf_38_cambiar_una_regla_cambia_la_siguiente_eleccion`, con el motivo a la vista.
+- [ ] `rf_38_gana_la_mas_especifica_y_si_empatan_la_de_arriba`
+- [ ] `rf_38_revisa_otra_empresa`: el Claude de Antigravity cuenta como Anthropic; si no hay otra empresa con cuota, pregunta.
+- [ ] `rf_11_ninguna_regla_usa_una_ia_apagada`
+- [ ] `en_un_empate_va_la_que_tenga_mas_cuota`, y sin dato de cuota, el orden del proyecto.
+- [ ] `un_modelo_que_ya_no_existe_no_detiene_el_turno`
+- [ ] Lo que la persona elige a mano gana siempre.
+
+### 2B-2. Servidor
+
+- [ ] `rf_37_sin_llave_o_vencida_no_hace_nada`, con la llave de otro hilo y después de terminar el turno.
+- [ ] `rf_37_solo_escucha_en_este_equipo`
+- [ ] `rf_37_la_llave_no_sale_en_eventos_errores_ni_argumentos`
+- [ ] `rf_37_un_mensaje_enorme_o_a_medias_no_tumba_la_app`: tope de 1 MB y 10 s.
+- [ ] `rnf_06_apagado_no_arranca_nada`: sin herramientas, los hilos siguen igual.
+- [ ] En el encierro de Antigravity se ve el programa y se llega al puerto; se prueba con `bwrap` de verdad.
+
+### 2B-3. Ayudantes
+
+`delegar(tarea, objetivo)` guarda el hilo hijo y contesta al instante con número, IA, motivo y cuántos archivos del padre no viajan. `estado` y `resultado` como en [`delegacion`](../modulos/delegacion.md).
+
+- [ ] `rf_37_un_ayudante_no_puede_delegar`: no recibe la herramienta, y si la llama se niega.
+- [ ] `rf_37_no_tiene_mas_libertad_que_el_padre`, también si el padre baja de modo a la mitad.
+- [ ] `rf_37_el_cuarto_se_rechaza_con_su_motivo`; no gasta lugar de los hilos.
+- [ ] `rf_37_dos_nunca_escriben_en_la_misma_copia`
+- [ ] `rf_39_detenerlo_no_deja_procesos` y `rf_39_cambiar_su_ia_deja_un_nudo`
+- [ ] `detener_al_padre_detiene_a_sus_ayudantes`
+- [ ] El permiso que pide un ayudante aparece en «Te necesita» con el nombre del padre.
+
+### 2B-4 y 2B-5. Propuesta y pantallas
+
+- [ ] `rf_30_proponer_no_abre_nada`; la persona cambia título, objetivo, IA y modo, quita partes y abre las que quiera.
+- [ ] `rf_30_una_propuesta_se_abre_una_sola_vez`, aunque se haga doble clic o se cierre la app.
+- [ ] Equipo › Reparto (pantalla 14): editar, ordenar con ratón y teclado, apagar y «Probar con un ejemplo», que solo llama a `reparto`.
+- [ ] Equipo › Agentes (pantalla 15): cada ayudante con IA, modelo, motivo, Detener y Cambiar de IA.
+
+---
+
+# Corte 2C: consumo y aprendizaje
+
+Rama `feat/etapa-2c-consumo-y-aprendizaje`, desde la 2B. El consumo va primero: `aprendizaje` lo usa.
+
+| Orden | Pieza | Módulos | Puntaje | Se comprueba con |
+|---|---|---|---|---|
+| 1 | Tipo de tarea por turno, precios con fecha y resúmenes | consumo, hilos | A2 R2 I0 C1 V0 = 7 | RF-58, 62 |
+| 2 | Pausar, borrar y exportar | consumo | A1 R2 I0 C0 V0 = 5 | RF-62, 63 |
+| 3 | Pantalla de consumo: resumen, tiempo, detalle y sin datos | app | A1 R1 I0 C1 V2 = 6 | RF-58, 62, 63 |
+| 4 | Observar y ajustar | aprendizaje, proyectos | A3 R2 I2 C1 V1 = 11 | RF-48, 49, 53 |
+| 5 | Pantalla «Lo que aprendí» | app | A1 R1 I0 C1 V2 = 6 | RF-49, 53 |
+| 6 | Prueba con datos inventados de 60 días, documentos | todos | A1 R0 I0 C1 V2 = 4 | recorrido completo |
+
+### 2C-1 a 2C-3. Consumo
+
+- Tipo de tarea: el que dijo `delegar`; si no, por los archivos tocados (`docs/` es documentar); si no, «otra». Nunca lo adivina un modelo.
+- Los precios viven en `crates/modulos/consumo/precios.json`, sembrado con la [tabla consultada](../investigacion/telemetria.md#51-precios-oficiales-consultados-el-2026-12-23-usd-por-millón-tarifa-estándar), con fecha y fuente. Las filas no se editan: se agregan. La app no los descarga sola.
+- Con solo el total del turno se usa el tramo bajo y se marca «estimado». Las cuentas van en millonésimas de dólar enteras, sin decimales flotantes.
+
+- [ ] `rf_58_usa_el_precio_de_la_fecha_del_turno` y `rf_58_dice_que_quedo_sin_precio`
+- [ ] `rf_58_el_efecto_de_la_cache_puede_ser_negativo`
+- [ ] `rf_62_las_partes_suman_el_total` en cada agrupación, con un turno que cruza la medianoche y un cambio de horario.
+- [ ] `rf_59_dos_ias_a_la_vez_cuentan_una_vez_en_el_reloj`
+- [ ] `rf_62_exportar_no_lleva_nombres_ni_rutas`; en el CSV, un texto que empieza con `=`, `+`, `-` o `@` no se vuelve fórmula.
+- [ ] `rf_63_en_pausa_no_se_guarda_nada`, ni al reabrir la app, y `rf_63_al_borrar_no_queda_ninguna_fila`
+- [ ] Pantallas 20 a 23. «No es lo que pagaste» siempre visible junto al dinero.
+
+### 2C-4 y 2C-5. Aprendizaje
+
+Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-continuo.md#versión-mínima-sin-llamar-a-ningún-modelo). Un ajuste es una `Regla` con origen `Aprendida`: `reparto` sigue siendo la única puerta.
+
+- [ ] `rf_48_antigravity_pasa_a_documentar_y_dice_por_que`, y `rf_48_apagada_en_el_proyecto_no_recibe_nada`
+- [ ] `rf_48_la_regla_de_la_persona_gana`
+- [ ] `rf_49_sin_respuesta_no_cambia_nada`
+- [ ] `rf_53_deshacer_devuelve_la_conducta_anterior` y `rf_53_al_borrar_no_queda_ningun_conteo`
+- [ ] `un_texto_del_repo_no_crea_ajustes`, `una_version_nueva_empieza_en_cero` y `tres_fallos_apagan_el_ajuste`
+- [ ] `nunca_toca_permisos_ias_apagadas_ni_dinero`
+
+---
+
+## Lo que hace falta de MiguelRumbo
+
+1. Usar cada corte en un proyecto personal antes de dar por buena la etapa.
+2. Un sí aparte para las pruebas con IAs reales. Previsto: 2A, 6 mensajes; 2B, 12; 2C, ninguno.
+3. Decir si `~/Malacate` le parece bien como lugar de las copias.
+4. Que otra IA revise las reglas de fábrica donde gana Claude: la investigación la hizo un modelo de Anthropic.
+
+## Estado para retomar
+
+- Hechas: ninguna. Siguiente paso exacto: rama `feat/etapa-2a-hilos` y pieza 2A-1, empezando por el ADR 0015.

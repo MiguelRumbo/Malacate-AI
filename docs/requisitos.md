@@ -67,7 +67,7 @@
 
 ## Etapas 3 a 6: en grandes rasgos
 
-Se detallan antes de empezar cada etapa.
+El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-github.md), la [4](planes/2026-12-24-etapa-4-capacidades.md), la [5](planes/2026-12-24-etapa-5-pipelines.md) y la [6](planes/2026-12-24-etapa-6-alcance.md).
 
 | Código | Requisito | Módulo | Etapa |
 |---|---|---|---|

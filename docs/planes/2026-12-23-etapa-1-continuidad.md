@@ -337,6 +337,7 @@ Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa
   - compilar y correr las pruebas; varias crean enlaces, que ahí piden el modo de desarrollador;
   - revisar el freno con PowerShell y `cmd`: hoy solo conoce los comandos de Linux y macOS;
   - abrir la ventana, y confirmar que Antigravity sale apagada
+- [ ] C9. Anotar los archivos creados aunque la app muera a mitad del turno (RF-64). Salió de la prueba real del 2026-12-24
 
 ## Lo que hace falta de MiguelRumbo
 
