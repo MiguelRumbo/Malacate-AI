@@ -1,7 +1,10 @@
 use contratos::permisos::{Accion, Lugar, Modo, Veredicto};
 use permisos::{evaluar, evaluar_en};
 use std::fs;
+#[cfg(unix)]
 use std::os::unix::fs::symlink;
+#[cfg(windows)]
+use std::os::windows::fs::symlink_file as symlink;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 use tempfile::TempDir;

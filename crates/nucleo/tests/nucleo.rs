@@ -1,7 +1,6 @@
 use contratos::avisos::Aviso;
 use nucleo::{Avisos, Base, ErrorBase, ErrorCandado, candado, rusqlite};
 use std::fs;
-use std::path::Path;
 
 const UNO: &str = "CREATE TABLE cosas (nombre TEXT)";
 const DOS: &str = "ALTER TABLE cosas ADD COLUMN nota TEXT";
@@ -61,7 +60,7 @@ fn un_paso_que_falla_no_deja_nada_a_medias() {
 #[test]
 fn la_base_es_solo_de_la_persona() {
     use std::os::unix::fs::PermissionsExt;
-    let modo = |p: &Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    let modo = |p: &std::path::Path| fs::metadata(p).unwrap().permissions().mode() & 0o777;
     let dir = tempfile::tempdir().unwrap();
     let carpeta = dir.path().join("datos");
     let base = Base::abrir(&carpeta.join("malacate.db")).unwrap();

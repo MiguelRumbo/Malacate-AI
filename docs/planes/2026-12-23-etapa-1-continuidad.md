@@ -333,7 +333,10 @@ Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa
 - [x] C5. Ajustes: colores de la app, modo inicial por proyecto y Sin freno con confirmación. Falta probar Sin freno con las CLIs reales
 - [x] C6. Panel «Entorno» y archivos creados con la IA que los hizo
 - [x] C7. Medida con 10,024 eventos en la ventana; umbral en RNF-09 y dos pruebas
-- [ ] C8
+- [ ] C8. Hecho desde Linux: todo el código y las pruebas pasan la revisión de tipos para Windows (`cargo check --target x86_64-pc-windows-gnu`), y se agregó el icono `.ico` que faltaba para compilar. Falta, en un Windows 11 de verdad:
+  - compilar y correr las pruebas; varias crean enlaces, que ahí piden el modo de desarrollador;
+  - revisar el freno con PowerShell y `cmd`: hoy solo conoce los comandos de Linux y macOS;
+  - abrir la ventana, y confirmar que Antigravity sale apagada
 
 ## Lo que hace falta de MiguelRumbo
 

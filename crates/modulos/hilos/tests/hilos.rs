@@ -145,6 +145,7 @@ fn una_salida_enorme_se_recorta() {
     assert!(salida.len() < 70_000 && salida.ends_with("KB]"));
 }
 
+#[cfg(unix)]
 #[test]
 fn una_carpeta_cambiada_por_un_enlace_no_se_abre() {
     let mundo = Mundo::nuevo();
