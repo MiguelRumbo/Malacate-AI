@@ -159,7 +159,7 @@ mod pruebas {
         let tiene = |c: &dyn Fn(&Contenido) -> bool| historia.iter().any(|e| c(&e.contenido));
         assert!(tiene(&|c| *c == Contenido::Mensaje("publica la rama".into())));
         assert!(tiene(&|c| matches!(c, Contenido::PermisoResuelto { respuesta: Respuesta::Negada, .. })));
-        assert!(tiene(&|c| matches!(c, Contenido::Texto(t) if t.contains("no publiqué"))));
+        assert!(tiene(&|c| matches!(c, Contenido::Texto(t) if t.contains("no hice nada"))));
 
         // Cerrar a la mitad y volver a abrir.
         taller.hilos.enviar(hilo, envio("cuéntame algo largo")).unwrap();
