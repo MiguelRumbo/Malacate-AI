@@ -153,6 +153,7 @@ name = "motores"
 version = "0.1.0"
 dependencies = [
  "contratos",
+ "nucleo",
  "serde_json",
  "tempfile",
 ]
@@ -177,6 +178,7 @@ name = "permisos"
 version = "0.1.0"
 dependencies = [
  "contratos",
+ "nucleo",
  "tempfile",
 ]
 

@@ -5,8 +5,9 @@ mod rutas;
 mod separador;
 
 use contratos::permisos::{Accion, Modo, Veredicto};
+use nucleo::es_credencial;
 use ordenes::Revision;
-use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, es_credencial, sin_credenciales};
+use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
 use std::path::{Path, PathBuf};
 
 const DUDOSO: &str = "No se pudo comprobar qué hace este comando";

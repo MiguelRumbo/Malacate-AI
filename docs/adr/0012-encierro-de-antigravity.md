@@ -21,9 +21,10 @@ La 1, en Linux. Comprobado el 2026-12-23 sin enviar mensajes:
 
 | Qué | Resultado |
 |---|---|
-| Escribir en su copia y guardar cambios en Git | funciona |
-| Escribir en `.git/config`, `.git/hooks` o el sistema | rechazado |
-| Mover `.git` para cambiar su configuración | rechazado si `.git` se monta aparte; **sin eso, se puede** |
+| Escribir en su copia y ver la historia de Git | funciona |
+| Cambiar algo en `.git`, o moverla | rechazado |
+| Leer `.env`, llaves del proyecto y variables de entorno ajenas | rechazado |
+| Escribir en el sistema, otros proyectos o su propia configuración | rechazado |
 | Ver `~/.ssh`, `~/.claude` y `~/.codex` | no existen para él |
 | Conservar su sesión | sí, con el bus del sistema filtrado a `org.freedesktop.secrets` |
 
@@ -40,6 +41,9 @@ Modos que se ofrecen:
 ## Consecuencias
 
 - Antigravity sirve para trabajar en Auto sin salir de su copia.
+- **No puede guardar cambios en Git.** Toda `.git` es de solo lectura: crear un archivo `.git/commondir` basta para que Git obedezca una configuración ajena y ejecute un programa. Otra IA o la persona guarda los cambios.
+- Los archivos que lanzan programas (`.vscode`, `.claude`, `.github/workflows`…) quedan en solo lectura. Crear uno nuevo no se impide: al terminar el turno se revisa y se avisa en la conversación.
+- Un proyecto de más de 300,000 archivos, sin contar `node_modules` y `target`, no se abre con ella: no se podría revisar completo.
 - Los comandos siguen pasando por el freno; el encierro es una segunda barrera.
 - Sigue teniendo internet, porque lo necesita para funcionar.
 - En Windows y macOS queda apagado hasta tener un encierro equivalente.

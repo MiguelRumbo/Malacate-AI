@@ -2,6 +2,7 @@
 //! Formato: <https://agentclientprotocol.com/protocol/v1/>
 
 use super::{es_limite, segundos_unix, texto_de};
+use crate::encierro::{self, SesionEncerrada, encerrar};
 use crate::proceso::{Arranque, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as Formato};
 use contratos::motores::*;
@@ -16,6 +17,18 @@ const LIMITE: Duration = Duration::from_secs(30);
 /// De menor a mayor, como los escribe `agy models` al final del id.
 const ESFUERZOS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
 
+/// Donde guarda sus sesiones.
+const PROPIAS: &[&str] = &[".gemini/antigravity-cli"];
+/// Su configuración: le da permisos y lanza programas también fuera de Malacate.
+const PROPIAS_FIJAS: &[&str] = &[
+    ".gemini/settings.json",
+    ".gemini/config",
+    ".gemini/antigravity-cli/settings.json",
+    ".gemini/antigravity-cli/bin",
+    ".gemini/antigravity-cli/builtin",
+    ".gemini/antigravity-cli/updater",
+];
+
 pub struct MotorAntigravity;
 
 fn consultar_cli(argumentos: &[&str]) -> Result<String, ErrorMotor> {
@@ -29,8 +42,8 @@ impl Motor for MotorAntigravity {
         Ia::Antigravity
     }
     fn modos(&self) -> Vec<Modo> {
-        // Edita sin consultar; se ofrecerá cuando esté encerrada (ADR 0012).
-        Vec::new()
+        // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira (ADR 0012).
+        if encierro::disponible() { vec![Modo::Plan, Modo::Auto] } else { Vec::new() }
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -43,8 +56,24 @@ impl Motor for MotorAntigravity {
         leer_cuota(&consultar_cli(&["usage", "--output-format", "json"])?)
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
-        let carpeta = pedido.carpeta.clone();
-        Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, &[], Traductor::nuevo(pedido))?))
+        if !self.modos().contains(&pedido.modo) {
+            return Err(ErrorMotor::NoDisponible(format!("Antigravity en modo {:?}", pedido.modo)));
+        }
+        let casa = std::env::home_dir().ok_or_else(|| ErrorMotor::Falla("No encuentro la carpeta personal".into()))?;
+        let (carpeta, escribe) = (pedido.carpeta.clone(), pedido.modo != Modo::Plan);
+        let traductor = Traductor::nuevo(pedido);
+        let mut encierro = encerrar(&encierro::Pedido {
+            programa: PROGRAMA,
+            argumentos: traductor.argumentos(),
+            carpeta: &carpeta,
+            casa: &casa,
+            escribe,
+            propias: PROPIAS,
+            propias_fijas: PROPIAS_FIJAS,
+        })?;
+        let argumentos = std::mem::take(&mut encierro.argumentos);
+        let sesion = SesionCli::abrir_con(encierro::BWRAP, argumentos, &carpeta, &[], traductor)?;
+        Ok(Box::new(SesionEncerrada::nueva(Box::new(sesion), encierro)))
     }
 }
 
@@ -1058,5 +1087,36 @@ mod pruebas {
         assert!(!motor.version().unwrap().is_empty());
         assert!(!motor.modelos().unwrap().is_empty());
         assert!(!motor.cuota().unwrap().is_empty());
+    }
+
+    #[test]
+    #[ignore = "abre la CLI instalada dentro del encierro, sin enviar mensajes"]
+    fn abre_sesion_encerrada() {
+        let (casa, proyecto) = (std::env::home_dir().unwrap(), tempfile::tempdir().unwrap());
+        let carpeta = proyecto.path();
+        let pedido = encierro::Pedido {
+            programa: PROGRAMA,
+            argumentos: vec!["acp".into()],
+            carpeta,
+            casa: &casa,
+            escribe: true,
+            propias: PROPIAS,
+            propias_fijas: PROPIAS_FIJAS,
+        };
+        let encierro = encerrar(&pedido).unwrap();
+        let arranque = Arranque {
+            programa: encierro::BWRAP,
+            argumentos: encierro.argumentos.clone(),
+            carpeta,
+            quitar_entorno: &[],
+        };
+        let preguntas = [
+            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}),
+            json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":carpeta,"mcpServers":[]}}),
+        ];
+        let sesion = crate::proceso::consultar(&arranque, &preguntas, LIMITE, |m| {
+            (m["id"] == 2).then(|| Ok(m["result"]["sessionId"].as_str().map(str::to_string)))
+        });
+        assert!(sesion.unwrap().is_some());
     }
 }

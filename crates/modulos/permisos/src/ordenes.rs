@@ -1,10 +1,9 @@
 //! Las órdenes que se reconocen como seguras, con sus opciones. Todo lo demás es un error.
 
 use crate::DUDOSO;
-use crate::rutas::{
-    Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, es_credencial, recorrer, sin_credenciales,
-};
+use crate::rutas::{Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, recorrer, sin_credenciales};
 use crate::separador::{Orden, Palabra, Union, separar};
+use nucleo::es_credencial;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 

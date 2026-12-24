@@ -146,14 +146,14 @@ fn candado(carpeta: &Path) -> Result<Candado, YaAbierta>;   // se suelta al cerr
 fn ahora() -> i64;                                           // ms Unix
 ```
 
-- [ ] `rnf_12_abre_una_base_anterior`: con el paso 1 aplicado y una fila, aplica el 2 y la fila sigue.
-- [ ] `no_abre_una_base_mas_nueva`: con más pasos de los conocidos devuelve error y no cambia el archivo.
-- [ ] `un_paso_que_falla_no_deja_nada_a_medias`.
-- [ ] `la_base_es_solo_de_la_persona`: carpeta `0700` y archivo `0600` en Linux.
-- [ ] `la_segunda_app_no_entra`: el segundo `candado` devuelve `YaAbierta`.
-- [ ] `un_oyente_cerrado_no_estorba`: los demás siguen recibiendo avisos.
-- [ ] Usar WAL, `foreign_keys` y `synchronous=FULL`. El candado usa `File::try_lock`.
-- [ ] Crear `docs/modulos/nucleo.md`.
+- [x] `rnf_12_abre_una_base_anterior`: con el paso 1 aplicado y una fila, aplica el 2 y la fila sigue.
+- [x] `no_abre_una_base_mas_nueva`: con más pasos de los conocidos devuelve error y no cambia el archivo.
+- [x] `un_paso_que_falla_no_deja_nada_a_medias`.
+- [x] `la_base_es_solo_de_la_persona`: carpeta `0700` y archivo `0600` en Linux.
+- [x] `la_segunda_app_no_entra`: el segundo `candado` devuelve `YaAbierta`.
+- [x] `un_oyente_cerrado_no_estorba`: los demás siguen recibiendo avisos.
+- [x] Usar WAL, `foreign_keys` y `synchronous=FULL`. El candado usa `File::try_lock`.
+- [x] Crear `docs/modulos/nucleo.md`.
 
 ### A3. Proyectos
 
@@ -183,13 +183,13 @@ Archivos: `crates/modulos/motores/src/encierro.rs`, `adaptadores/antigravity.rs`
 fn envolver(programa: &Path, argumentos: &[String], carpeta: &Path, escribe: bool) -> Result<(PathBuf, Vec<String>), String>;
 ```
 
-Todo el disco en solo lectura; carpeta personal, `/tmp`, `/run/user`, `/media` y `/mnt` vacíos. Se montan encima: la copia (escritura solo en Auto), `.git` aparte, `.git/config` y `.git/hooks` en solo lectura, `~/.gemini` y las carpetas de herramientas del `PATH` en solo lectura y sin credenciales. En un worktree también se monta la carpeta de Git del repositorio principal, con la misma protección. El bus pasa por `xdg-dbus-proxy --filter --talk=org.freedesktop.secrets`.
+Todo el disco en solo lectura; carpeta personal, `/tmp`, `/run/user`, `/media` y `/mnt` vacíos. Se montan encima: la copia (escritura solo en Auto), `.git` completa en solo lectura (con `.git/commondir` se podía redirigir su configuración), credenciales del proyecto tapadas, su carpeta de sesiones y las carpetas de herramientas del `PATH` en solo lectura y sin credenciales. En un worktree también se monta la carpeta de Git del repositorio principal, con la misma protección. El bus pasa por `xdg-dbus-proxy --filter --talk=org.freedesktop.secrets`.
 
-- [ ] Pruebas con un programa común en vez de `agy`: `escribe_en_su_copia_y_guarda_en_git`, `no_escribe_fuera`, `no_cambia_ni_mueve_git`, `no_ve_llaves_ni_otras_ias`, `en_plan_no_escribe`, `al_cerrar_no_queda_ningun_proceso`, incluido el proxy.
-- [ ] Protegidos también los archivos que dan permisos o lanzan programas (`.claude`, `.codex`, `.vscode`, `.github/workflows`…): los que existan, en solo lectura. Crear uno nuevo no se impide; tras cada turno se avisa si apareció.
-- [ ] `sin_bwrap_no_se_ofrece`: `modos` vacío. Con él: Plan y Auto.
-- [ ] Comprobación manual sin cuota: `agy models` responde dentro del encierro.
-- [ ] Actualizar `docs/modulos/motores.md` y `docs/seguridad.md`.
+- [x] Pruebas con un programa común en vez de `agy`: `escribe_en_su_copia_y_ve_la_historia_de_git`, `no_escribe_fuera`, `no_cambia_ni_mueve_git`, `no_ve_llaves_ni_otras_ias`, `en_plan_no_escribe`, `al_cerrar_no_queda_ningun_proceso`, incluido el proxy.
+- [x] Protegidos también los archivos que dan permisos o lanzan programas (`.claude`, `.codex`, `.vscode`, `.github/workflows`…): los que existan, en solo lectura. Crear uno nuevo no se impide; tras cada turno se avisa si apareció.
+- [x] `sin_bwrap_no_se_ofrece`: `modos` vacío. Con él: Plan y Auto.
+- [x] Comprobación manual sin cuota: `agy models` responde dentro del encierro.
+- [x] Actualizar `docs/modulos/motores.md` y `docs/seguridad.md`.
 
 ### A6. Hilos
 
