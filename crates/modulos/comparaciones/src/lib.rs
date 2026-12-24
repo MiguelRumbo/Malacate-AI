@@ -187,6 +187,7 @@ impl Comparaciones for ModuloComparaciones {
                 modo: que.modo,
                 tarea: Some(que.tarea),
                 imagenes: Vec::new(),
+                formato: None,
             };
             let nuevo = Nuevo {
                 titulo: que.titulo.clone(),

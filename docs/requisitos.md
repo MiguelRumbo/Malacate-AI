@@ -100,6 +100,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-77 | Contestar con botones lo que una IA pregunta | permisos, motores | La respuesta llega a la IA en el mismo turno; en ningún modo se contesta sola, y una pregunta secreta se niega |
 | RF-78 | Leer la respuesta mientras se escribe | motores, hilos | El texto aparece a pedazos, una sola vez, y nunca se guarda un secreto partido |
 | RF-79 | Mandar imágenes con un mensaje | hilos, motores | Llegan a la IA que contesta y a la que releva, sin los datos ocultos de la foto; si una no puede verlas, se dice |
+| RF-80 | Pedir la respuesta con una forma fija | motores, hilos, pipelines | La revisión de un pipeline trae su veredicto y su lista sin leerlos del texto; la IA que no sabe hacerlo sigue sirviendo |
 | RF-70 | Dejar que una IA use un navegador dentro de la app. Se cumple cuando abre, lee, pulsa y escribe en una ventana vacía a la vista, fuera de este equipo pregunta cada paso y la persona puede tomar el control | navegador | 6 |
 | RF-71 | Abrir y traer sesiones de nube de cada IA | nube | 6 |
 | RF-72 | Controlar ventanas del escritorio | escritorio | 6 |

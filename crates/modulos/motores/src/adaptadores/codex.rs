@@ -524,6 +524,9 @@ impl Traductor {
             params["effort"] = json!(esfuerzo);
             ajustes["reasoning_effort"] = json!(esfuerzo);
         }
+        if let Some(formato) = &self.pedido.formato {
+            params["outputSchema"] = serde_json::from_str(formato).unwrap_or_default();
+        }
         // El modo de colaboración se queda en el hilo, así que se dice en cada turno.
         params["collaborationMode"] = json!({"mode": plan, "settings": ajustes});
         Paso { eventos: Vec::new(), enviar: vec![json!({"id": 3, "method": "turn/start", "params": params})] }
@@ -624,15 +627,23 @@ impl Traductor {
                     return solo(vec![EventoMotor::AccionInicia { id, que }]);
                 }
             }
+            // Con formato llega un JSON: a pedazos no se entiende.
+            "item/agentMessage/delta" if self.pedido.formato.is_some() => {}
             "item/agentMessage/delta" => {
                 let vivo = self.en_vivo.entry(texto_de(&p["itemId"])).or_default();
                 return solo(vivo.pedazo(&texto_de(&p["delta"])).into_iter().collect());
             }
             "item/completed" => {
                 if matches!(item["type"].as_str(), Some("agentMessage" | "plan")) {
+                    let dicho = texto_de(&item["text"]);
+                    if self.pedido.formato.is_some()
+                        && serde_json::from_str::<Value>(&dicho).is_ok_and(|v| v.is_object())
+                    {
+                        return solo(vec![EventoMotor::ConFormato(dicho)]);
+                    }
                     // El plan no llega a pedazos.
                     let mut vivo = self.en_vivo.remove(&id).unwrap_or_default();
-                    return solo(vivo.entero(&texto_de(&item["text"])).into_iter().collect());
+                    return solo(vivo.entero(&dicho).into_iter().collect());
                 }
                 let Some(que) = que_hace(item) else { return Paso::default() };
                 let mut eventos = Vec::new();
@@ -813,6 +824,7 @@ mod pruebas {
             ayudantes: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
+            formato: None,
         }
     }
 
@@ -844,6 +856,17 @@ mod pruebas {
         let entrada = &t.leer(&hilo_abierto()).enviar[0]["params"]["input"];
         assert_eq!(entrada[0], json!({"type": "localImage", "path": "/datos/1.png"}));
         assert_eq!(entrada[1]["type"], "text");
+    }
+
+    #[test]
+    fn rf_80_la_respuesta_con_formato_llega_entera() {
+        let mut t = en_turno(Pedido { formato: Some(r#"{"type":"object"}"#.into()), ..pedido(Modo::Auto) });
+        assert!(aviso(&mut t, "item/agentMessage/delta", json!({"itemId": "m", "delta": "{\"a\""})).is_empty());
+        let mut dice = |texto: &str| {
+            aviso(&mut t, "item/completed", json!({"item": {"type": "agentMessage", "id": "m", "text": texto}}))
+        };
+        assert_eq!(dice("Reviso."), [EventoMotor::Texto("Reviso.".into())]);
+        assert_eq!(dice(r#"{"a":1}"#), [EventoMotor::ConFormato(r#"{"a":1}"#.into())]);
     }
 
     /// Con `thread/start` y `turn/start` ya respondidos.

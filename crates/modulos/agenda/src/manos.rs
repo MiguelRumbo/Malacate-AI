@@ -41,8 +41,16 @@ impl Manos for Mias {
             Quien::Agente(id) => Some(id),
             Quien::Reparto => None,
         };
-        let envio =
-            Envio { texto: objetivo, ia: None, modelo: None, esfuerzo: None, modo, tarea: None, imagenes: Vec::new() };
+        let envio = Envio {
+            texto: objetivo,
+            ia: None,
+            modelo: None,
+            esfuerzo: None,
+            modo,
+            tarea: None,
+            imagenes: Vec::new(),
+            formato: None,
+        };
         let nuevo = Nuevo { titulo, repositorio, envio, agente, ciego: false, ensaya: None };
         let abierto = self.hilos.abrir(proyecto, nuevo).map_err(ComoFue::Hilo)?;
         Ok(Abierta { hilo: Some(abierto.hilo.id), corrida: None })

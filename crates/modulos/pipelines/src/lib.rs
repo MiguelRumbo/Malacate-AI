@@ -201,6 +201,7 @@ impl Interno {
             modo: if solo_lectura { Modo::Plan } else { fila.datos.modo },
             tarea: Some(tarea),
             imagenes: Vec::new(),
+            formato: es_revision(&fila.datos.pasos[va]).then_some(Formato::Revision),
         };
         let desde = match fila.hilo.map(|h| self.hilos.historia(h, None, 1)).transpose() {
             Ok(ultimo) => ultimo.unwrap_or_default().last().map_or(0, |e| e.numero),

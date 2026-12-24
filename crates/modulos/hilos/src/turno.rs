@@ -204,6 +204,37 @@ fn a_medio_secreto(texto: &str) -> bool {
         .any(|sonda| !tapar(&format!("{texto}{sonda}")).ends_with(sonda))
 }
 
+fn esquema(formato: Formato) -> &'static str {
+    match formato {
+        Formato::Revision => {
+            r#"{"type":"object","additionalProperties":false,"required":["veredicto","hallazgos"],"properties":{"veredicto":{"type":"string","enum":["BIEN","CORREGIR"]},"hallazgos":{"type":"array","items":{"type":"string"},"description":"Uno por problema: dónde está y qué rompe."}}}"#
+        }
+    }
+}
+
+/// Si no trae la forma pedida, se muestra tal cual.
+fn con_formato(dicho: &str) -> Contenido {
+    #[derive(serde::Deserialize)]
+    enum Veredicto {
+        #[serde(rename = "BIEN")]
+        Bien,
+        #[serde(rename = "CORREGIR")]
+        Corregir,
+    }
+    #[derive(serde::Deserialize)]
+    struct Dicho {
+        veredicto: Veredicto,
+        hallazgos: Vec<String>,
+    }
+    match serde_json::from_str::<Dicho>(dicho) {
+        Ok(Dicho { veredicto, hallazgos }) => Contenido::Dictamen(Dictamen {
+            bien: matches!(veredicto, Veredicto::Bien),
+            hallazgos: hallazgos.iter().map(|h| guardable(h)).collect(),
+        }),
+        Err(_) => Contenido::Texto(guardable(dicho)),
+    }
+}
+
 const SIN_CONTESTAR: &str = "La persona no contestó. Decide tú con lo que sabes, dilo en tu respuesta y sigue.";
 
 fn negar(motivo: &str) -> Decision {
@@ -498,7 +529,7 @@ impl Interno {
 
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
         let quien = if antes.padre.is_some() && envio.tarea.is_some() { "la IA que te llamó" } else { "la persona" };
-        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, .. } = envio;
+        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, formato, .. } = envio;
         let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
         let (dicho, texto, imagenes) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
@@ -545,6 +576,7 @@ impl Interno {
             ayudantes: None,
             lecturas,
             imagenes: imagenes.iter().map(|id| self.ruta_de_imagen(*id)).collect::<Result<_, _>>().map_err(fallo)?,
+            formato: formato.map(|f| esquema(f).to_string()),
         };
         let espero = match antes.estado {
             Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
@@ -714,6 +746,7 @@ impl Interno {
             EventoMotor::AccionTermina { id, bien, salida } => {
                 Contenido::AccionTermina { id, bien, salida: guardable(&salida) }
             }
+            EventoMotor::ConFormato(dicho) => con_formato(&dicho),
             EventoMotor::ImagenesSinVer => Contenido::ImagenesSinVer,
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },

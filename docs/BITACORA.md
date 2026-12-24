@@ -701,6 +701,6 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 - [Claude→MiguelRumbo] Una pregunta de la IA es una solicitud más y se hace en todos los modos → [ADR 0033](adr/0033-lo-que-ya-ofrecen-las-cli.md).
 
-**Hecho:** preguntas con botones, texto en vivo e imágenes en el mensaje, con las tres IAs.
+**Hecho:** preguntas con botones, texto en vivo e imágenes en el mensaje, con las tres IAs; y la revisión de un pipeline con respuesta de formato fijo.
 **Comprobado:** en la ventana de Linux, con una IA simulada, contestar preguntas y mandar una imagen elegida; los mensajes de cada CLI, con muestras de su documentación.
 **Sin comprobar:** pegar una imagen desde el portapapeles, y con las IAs reales.

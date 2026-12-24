@@ -93,6 +93,8 @@ fn tipos_de_pantalla_al_dia() {
         Paquete,
         Origen,
         Adjunto,
+        Dictamen,
+        Formato,
         Candidato,
         ErrorContexto,
         EstadoCopia,

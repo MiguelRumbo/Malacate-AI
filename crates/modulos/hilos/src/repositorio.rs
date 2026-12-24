@@ -1013,6 +1013,9 @@ fn tapado(contenido: &Contenido) -> Contenido {
     match contenido.clone() {
         Contenido::Mensaje(texto) => Contenido::Mensaje(tapar(&texto)),
         Contenido::Texto(texto) => Contenido::Texto(tapar(&texto)),
+        Contenido::Dictamen(d) => {
+            Contenido::Dictamen(Dictamen { hallazgos: d.hallazgos.iter().map(|h| tapar(h)).collect(), ..d })
+        }
         Contenido::AccionInicia { id, que } => Contenido::AccionInicia { id, que: tapar(&que) },
         Contenido::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida: tapar(&salida) },
         Contenido::Interrumpido(Motivo::Error(detalle)) => Contenido::Interrumpido(Motivo::Error(tapar(&detalle))),

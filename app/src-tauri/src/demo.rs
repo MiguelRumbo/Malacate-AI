@@ -75,7 +75,7 @@ fn texto(que: &str) -> EventoMotor {
 }
 
 /// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba. «inconforme»: siempre.
-fn veredicto(pedido: &Pedido) -> Option<Vec<EventoMotor>> {
+fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     if !mensaje.contains("VEREDICTO:") {
         return None;
@@ -87,7 +87,19 @@ fn veredicto(pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     } else {
         "No encontré nada que rompa algo.\n\nVEREDICTO: BIEN\n"
     };
-    Some(vec![texto("Leo los cambios de esta copia.\n\n"), texto(dicho)])
+    let mut pasos = vec![texto("Leo los cambios de esta copia.\n\n")];
+    // Antigravity contesta con texto, como la de verdad.
+    if pedido.formato.is_some() && ia != Ia::Antigravity {
+        let corrige = dicho.contains("CORREGIR");
+        let dictamen = serde_json::json!({
+            "veredicto": if corrige { "CORREGIR" } else { "BIEN" },
+            "hallazgos": if corrige { vec!["El botón de pago no dice el total."] } else { vec![] },
+        });
+        pasos.push(EventoMotor::ConFormato(dictamen.to_string()));
+    } else {
+        pasos.push(texto(dicho));
+    }
+    Some(pasos)
 }
 
 fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
@@ -398,7 +410,7 @@ impl Motor for Simulada {
             )));
         }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
-        let pasos_de = || veredicto(&pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
+        let pasos_de = || veredicto(self.0, &pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
         pasos.extend(repartido.unwrap_or_else(pasos_de));
         Ok(Box::new(Turno { pasos, espera: None, vienen: None }))
     }

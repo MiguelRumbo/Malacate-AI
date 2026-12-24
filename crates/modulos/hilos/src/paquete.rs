@@ -120,6 +120,9 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
             Contenido::Inicio { ia, .. } => {
                 salida.push(Intervencion { quien: Some(ia), dijo: String::new(), hizo: Vec::new() });
             }
+            Contenido::Dictamen(d) => {
+                salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&crate::vida::redactado(&d)))
+            }
             Contenido::Texto(texto) => salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&texto)),
             Contenido::AccionInicia { id, que } => {
                 let que = match acabaron.get(&id) {

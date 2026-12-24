@@ -216,8 +216,16 @@ impl Interno {
         if let Some(agente) = &agente {
             self.repo.poner_agente(id, agente.id).map_err(delegando)?;
         }
-        let envio =
-            Envio { texto, ia: fija, modelo: None, esfuerzo: None, modo, tarea: Some(tarea), imagenes: Vec::new() };
+        let envio = Envio {
+            texto,
+            ia: fija,
+            modelo: None,
+            esfuerzo: None,
+            modo,
+            tarea: Some(tarea),
+            imagenes: Vec::new(),
+            formato: None,
+        };
         let (mensaje, hilo) = self.repo.encolar(id, &envio, false).map_err(delegando)?;
         self.anunciar(Aviso::Hilo(hilo));
         self.anunciar(Aviso::HiloCola { hilo: id });

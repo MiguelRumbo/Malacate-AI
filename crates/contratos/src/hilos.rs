@@ -135,6 +135,25 @@ pub struct Envio {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional, as = "Option<Vec<i64>>"))]
     pub imagenes: Vec<i64>,
+    /// La forma que debe tener la respuesta. La IA que no sepa contesta con texto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub formato: Option<Formato>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Formato {
+    /// Contesta con un `Dictamen`.
+    Revision,
+}
+
+/// Lo que dijo una revisión.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Dictamen {
+    pub bien: bool,
+    pub hallazgos: Vec<String>,
 }
 
 /// Mensaje guardado que todavía no recibe la IA.
@@ -152,6 +171,8 @@ pub enum Contenido {
     Mensaje(String),
     /// Las que la persona mandó con ese mensaje.
     Imagenes(Vec<i64>),
+    /// Contestó con la forma que se le pidió.
+    Dictamen(Dictamen),
     /// Esa IA no puede ver imágenes: solo supo que había.
     ImagenesSinVer,
     Inicio {

@@ -18,6 +18,8 @@ Todo entra por el contrato común. Lo que una CLI no tiene se dice o no se ofrec
 
 3. **Imágenes en el mensaje (RF-79).** Se pegan o se eligen, hasta seis. La pantalla las vuelve a dibujar antes de guardarlas: quedan en 2,000 píxeles y sin los datos ocultos de la foto, como el lugar. El motor solo acepta PNG, JPEG o WebP por su contenido. Se guardan como archivo junto a la base, y la que no se manda se borra al día siguiente. Si otra IA releva, las recibe también. Si la CLI no las admite, la IA y la persona lo saben.
 
+4. **Respuesta con formato fijo (RF-80).** Hoy la usa la revisión de un pipeline: la IA contesta con un veredicto y una lista, no con una línea que haya que buscar en el texto. Claude y Codex la garantizan. A Antigravity se le sigue pidiendo la línea y se lee igual que antes. Si llega algo con otra forma, se muestra tal cual y el pipeline pregunta a la persona.
+
 ## Opciones consideradas
 
 - **Un evento aparte para el texto a medias, sin guardarlo:** al cerrar la app se perdería lo ya leído, y habría dos caminos para lo mismo.

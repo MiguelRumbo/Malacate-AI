@@ -681,6 +681,7 @@ mod pruebas {
             ayudantes: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
+            formato: None,
         }
     }
 

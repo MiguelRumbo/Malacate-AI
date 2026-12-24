@@ -37,8 +37,22 @@ pub(crate) fn corto(texto: &str, si_no: &str) -> String {
     if nombre.is_empty() { si_no.into() } else { nombre.into() }
 }
 
-/// La última respuesta: lo que dijo la IA después de su última acción.
+/// Como lo diría una IA que contesta con texto.
+pub(crate) fn redactado(d: &Dictamen) -> String {
+    let hallazgos: String = d.hallazgos.iter().map(|h| format!("- {h}\n")).collect();
+    format!("{hallazgos}\nVEREDICTO: {}\n", if d.bien { "BIEN" } else { "CORREGIR" })
+}
+
+/// La última respuesta: su dictamen, o lo que dijo la IA después de su última acción.
 pub(crate) fn resumen(eventos: &[Evento]) -> String {
+    let ultimo = eventos.iter().map(|e| e.turno).max();
+    let dictamen = eventos.iter().rev().filter(|e| Some(e.turno) == ultimo).find_map(|e| match &e.contenido {
+        Contenido::Dictamen(d) => Some(redactado(d)),
+        _ => None,
+    });
+    if let Some(dictamen) = dictamen {
+        return dictamen;
+    }
     let texto = |e: &Evento| matches!(e.contenido, Contenido::Texto(_));
     let Some(fin) = eventos.iter().rposition(texto) else { return String::new() };
     let suelto = |e: &Evento| !texto(e) && !matches!(e.contenido, Contenido::Consumo(_) | Contenido::Contexto { .. });

@@ -1003,6 +1003,7 @@ pub fn envio(texto: &str) -> Envio {
         modo: Modo::Auto,
         tarea: None,
         imagenes: Vec::new(),
+        formato: None,
     }
 }
 

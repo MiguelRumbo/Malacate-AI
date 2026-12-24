@@ -86,7 +86,12 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
                 Some(EventoMotor::Fin) => return Ok(Cierre::Termino),
                 // El texto llega a pedazos: solo una acción separa dos respuestas.
                 Some(EventoMotor::AccionInicia { .. }) => turno.texto.push('\n'),
-                Some(EventoMotor::AccionTermina { .. } | EventoMotor::Cuota(_) | EventoMotor::ImagenesSinVer)
+                Some(
+                    EventoMotor::AccionTermina { .. }
+                    | EventoMotor::Cuota(_)
+                    | EventoMotor::ConFormato(_)
+                    | EventoMotor::ImagenesSinVer,
+                )
                 | None => {}
             }
         }

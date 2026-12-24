@@ -311,7 +311,11 @@ tarea?: Tarea,
 /**
  * Las de `guardar_imagen`, en orden.
  */
-imagenes?: Array<number>, };
+imagenes?: Array<number>, 
+/**
+ * La forma que debe tener la respuesta. La IA que no sepa contesta con texto.
+ */
+formato?: Formato, };
 
 export type EnCola = { id: number, envio: Envio, };
 
@@ -359,7 +363,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */
@@ -490,6 +494,10 @@ creado: number,
  * Ya no está donde se dejó.
  */
 falta: boolean, };
+
+export type Dictamen = { bien: boolean, hallazgos: Array<string>, };
+
+export type Formato = "Revision";
 
 export type Candidato = { nombre: string, carpeta: boolean, tokens: number | null, 
 /**

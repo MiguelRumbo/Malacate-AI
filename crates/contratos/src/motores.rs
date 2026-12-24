@@ -66,6 +66,8 @@ pub struct Pedido {
     pub lecturas: Vec<PathBuf>,
     /// PNG, JPEG o WebP, que la persona mandó con el mensaje.
     pub imagenes: Vec<PathBuf>,
+    /// Esquema JSON de la respuesta. La CLI que no lo admite contesta con texto.
+    pub formato: Option<String>,
 }
 
 /// Tokens de un turno. Las partes no se repiten entre sí. `None` es «no informado».
@@ -92,6 +94,8 @@ pub enum EventoMotor {
     /// La IA ya recibió el mensaje. El id sirve para retomar la conversación.
     Sesion(String),
     Texto(String),
+    /// La respuesta, en JSON y con la forma de `Pedido.formato`.
+    ConFormato(String),
     /// La CLI no admite imágenes: el mensaje salió sin ellas y se lo dice a la IA.
     ImagenesSinVer,
     AccionInicia {

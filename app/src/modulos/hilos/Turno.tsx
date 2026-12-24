@@ -143,6 +143,19 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           {textos.entorno.nuevos(c.dato.slice(0, 5).map(visible), c.dato.length)}
         </p>,
       );
+    else if (c.tipo === "Dictamen")
+      salida.push(
+        <section key={numero} className="dictamen" aria-label={textos.dictamen.titulo}>
+          <strong>{c.dato.bien ? textos.dictamen.bien : textos.dictamen.corregir}</strong>
+          {c.dato.hallazgos.length > 0 && (
+            <ul>
+              {c.dato.hallazgos.map((h, i) => (
+                <li key={i}>{visible(h)}</li>
+              ))}
+            </ul>
+          )}
+        </section>,
+      );
     else if (c.tipo === "ImagenesSinVer")
       salida.push(
         <p key={numero} className="hilo-nota">

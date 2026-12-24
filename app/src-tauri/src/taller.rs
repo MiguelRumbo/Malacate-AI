@@ -294,6 +294,7 @@ mod pruebas {
             modo: Modo::Auto,
             tarea: None,
             imagenes: vec![],
+            formato: None,
         }
     }
 

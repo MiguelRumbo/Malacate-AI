@@ -780,3 +780,28 @@ fn rf_23_abre_un_hilo_sobre_la_copia_elegida() {
 fn trabaja(mundo: &Mundo, hilo: i64) -> bool {
     mundo.hilos.todos(1).unwrap().iter().any(|h| h.id == hilo && h.estado == Estado::Trabajando)
 }
+
+#[test]
+fn rf_80_una_revision_se_guarda_como_dictamen() {
+    for (dicho, espera) in [
+        (
+            r#"{"veredicto":"CORREGIR","hallazgos":["Falta el total"]}"#,
+            Contenido::Dictamen(Dictamen { bien: false, hallazgos: vec!["Falta el total".into()] }),
+        ),
+        // Sin la forma pedida se ve tal cual.
+        (r#"{"otra":1}"#, Contenido::Texto(r#"{"otra":1}"#.into())),
+    ] {
+        let mundo = Mundo::nuevo();
+        mundo.claude.guion(vec![texto("Reviso. "), Paso::Emite(EventoMotor::ConFormato(dicho.into())), fin()]);
+        mundo.hilos.enviar(mundo.hilo, Envio { formato: Some(Formato::Revision), ..envio("revisa") }).unwrap();
+        esperar("el turno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
+        let pedido = mundo.claude.registro.recibidos.lock().unwrap()[0].formato.clone().unwrap();
+        assert!(serde_json::from_str::<serde_json::Value>(&pedido).unwrap()["properties"]["veredicto"].is_object());
+        assert!(mundo.contenidos().contains(&espera));
+        let resumen = mundo.hilos.resumen(mundo.hilo).unwrap();
+        assert_eq!(
+            resumen.contains("- Falta el total\n\nVEREDICTO: CORREGIR"),
+            matches!(espera, Contenido::Dictamen(_))
+        );
+    }
+}

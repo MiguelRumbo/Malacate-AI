@@ -19,6 +19,8 @@ export const textos = {
     noSeEnvio: "No se pudo enviar. Tu mensaje sigue aquí; inténtalo de nuevo.",
   },
 
+  dictamen: { titulo: "Lo que dijo la revisión", bien: "No encontró nada que rompa algo", corregir: "Hay que corregir" },
+
   imagenes: {
     poner: "Agregar imágenes",
     nombre: (n: number) => `Imagen ${n}`,

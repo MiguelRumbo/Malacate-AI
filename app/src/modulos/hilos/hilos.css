@@ -740,3 +740,14 @@ button.nudo-titulo {
 .mensaje .imagenes {
   margin-bottom: 8px;
 }
+
+.dictamen {
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: 10px;
+}
+
+.dictamen ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
