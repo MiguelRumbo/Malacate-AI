@@ -106,3 +106,21 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Al pasar trabajo a otra IA, di de cada acción si falló, se negó o quedó a medias.
 - **Cómo detectarlo:** Negar un permiso, cambiar de IA y preguntarle si se hizo.
 - **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0012 · Lo que se le dice a una IA se comprueba en lo que recibe el modelo
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores
+- **Qué pasó:** El aviso corregido para Codex no servía al retomar una conversación: el modelo seguía viendo el viejo.
+- **Causa:** Codex acepta instrucciones nuevas en `thread/resume` sin error y no se las pasa al modelo. Las pruebas miraban lo que Malacate envía.
+- **Regla:** Comprueba con la CLI de verdad y un modelo falso local qué le llega al modelo, en una conversación nueva y en una retomada.
+- **Cómo detectarlo:** Un `CODEX_HOME` temporal cuyo `model_provider` apunte a un servidor local que guarde las peticiones. No gasta cuota.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0013 · Que una IA termine no quiere decir que acabó
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, hilos
+- **Qué pasó:** Codex no pudo escribir un archivo, no pidió permiso y la app mostró el turno como terminado.
+- **Causa:** `Fin` se tomaba del aviso de la CLI, sin mirar si quedó una acción bloqueada.
+- **Regla:** Si el encierro bloqueó algo y la IA no pidió permiso, el turno no termina con `Fin`.
+- **Cómo detectarlo:** Un motor simulado que choca con el encierro y cierra el turno sin preguntar.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
