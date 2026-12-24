@@ -24,7 +24,14 @@ fn texto(que: &str) -> EventoMotor {
 }
 
 fn guion(mensaje: &str) -> Vec<EventoMotor> {
-    let mensaje = mensaje.to_lowercase();
+    // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
+    let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
+    // Al relevar no repite el límite: la que entra lo termina.
+    let mensaje = mensaje.split("Lo que pidió la persona:").next().unwrap_or_default().to_lowercase();
+    let limite = |segundos| EventoMotor::Limite {
+        reinicio: Some(nucleo::ahora() / 1000 + segundos),
+        detalle: "límite simulado".into(),
+    };
     let accion = |id: &str, que: &str, bien, salida: &str| {
         [
             EventoMotor::AccionInicia { id: id.into(), que: que.into() },
@@ -42,10 +49,9 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
             .map(|n| texto(&format!("{n}. Una línea más de una respuesta larga, para probar **Detener**.\n")))
             .collect()
     } else if mensaje.contains("cuota") {
-        vec![
-            texto("Empiezo a revisar.\n"),
-            EventoMotor::Limite { reinicio: Some(nucleo::ahora() / 1000 + 3600), detalle: "límite simulado".into() },
-        ]
+        vec![texto("Empiezo a revisar.\n"), limite(3600)]
+    } else if mensaje.contains("espera") {
+        vec![texto("Empiezo a revisar.\n"), limite(12)]
     } else if mensaje.contains("falla") {
         vec![texto("Empiezo a revisar.\n"), EventoMotor::Error("La IA simulada se cerró".into())]
     } else {
@@ -55,6 +61,13 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
             texto("## Resultado\n\nTodo pasa. Hay **dos** cosas por mejorar:\n\n"),
             texto("- El botón de pago no dice el total.\n- Falta probar `carrito/pagar.ts`.\n"),
             EventoMotor::Contexto { usados: 42_000, ventana: Some(200_000) },
+            EventoMotor::Consumo(Consumo {
+                modelo: Some("grande".into()),
+                entrada_nueva: Some(1_200),
+                cache_leida: Some(40_000),
+                salida: Some(800),
+                ..Consumo::default()
+            }),
         ]);
         pasos
     }
@@ -83,7 +96,25 @@ impl Motor for Simulada {
         Ok(vec![modelo("grande", "Grande", &["low", "medium", "high"]), modelo("ligero", "Ligero", &[])])
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
-        Err(ErrorMotor::NoDisponible("IA simulada".into()))
+        let vuelve = nucleo::ahora() / 1000 + 7200;
+        let ventana = |grupo: Option<&str>, minutos, usado| Ventana {
+            grupo: grupo.map(String::from),
+            minutos: Some(minutos),
+            usado,
+            reinicio: Some(vuelve + i64::from(minutos) * 30),
+        };
+        Ok(match self.0 {
+            Ia::Claude => {
+                vec![ventana(None, 300, 62.0), ventana(None, 10_080, 41.0), ventana(Some("Opus"), 10_080, 88.0)]
+            }
+            // Sin ventana de 5 horas: no todas las cuentas la tienen.
+            Ia::Codex => vec![ventana(None, 10_080, 22.0)],
+            Ia::Antigravity => vec![
+                ventana(Some("Gemini"), 300, 12.0),
+                ventana(Some("Gemini"), 10_080, 8.0),
+                ventana(Some("Claude y GPT"), 300, 0.0),
+            ],
+        })
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);

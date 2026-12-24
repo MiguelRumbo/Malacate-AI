@@ -317,6 +317,26 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
+name = "consumo"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "contexto"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "contratos"
 version = "0.1.0"
 dependencies = [
@@ -446,6 +466,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "634fddd2efdd9320b175eef51a91fa8c787e76f8f848024daf372cf4fd286392"
 dependencies = [
  "link-section",
+]
+
+[[package]]
+name = "cuotas"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "tempfile",
 ]
 
 [[package]]
@@ -1052,6 +1081,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "git"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "tempfile",
+]
+
+[[package]]
 name = "glib"
 version = "0.22.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1198,6 +1235,7 @@ version = "0.1.0"
 dependencies = [
  "contratos",
  "nucleo",
+ "serde",
  "serde_json",
  "tempfile",
 ]
@@ -1680,12 +1718,17 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 name = "malacate"
 version = "0.1.0"
 dependencies = [
+ "consumo",
+ "contexto",
  "contratos",
+ "cuotas",
+ "git",
  "hilos",
  "motores",
  "nucleo",
  "permisos",
  "proyectos",
+ "reparto",
  "serde",
  "tauri",
  "tauri-build",
@@ -2373,6 +2416,13 @@ name = "regex-syntax"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
+
+[[package]]
+name = "reparto"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+]
 
 [[package]]
 name = "reqwest"

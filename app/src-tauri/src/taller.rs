@@ -1,22 +1,32 @@
 //! El único lugar que conoce los módulos concretos.
 
+use consumo::ModuloConsumo;
+use contexto::ModuloContexto;
+use contratos::contexto::Contexto;
+use contratos::cuotas::Cuotas;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::Motor;
 use contratos::permisos::Permisos;
 use contratos::proyectos::Proyectos;
-use hilos::ModuloHilos;
+use cuotas::ModuloCuotas;
+use git::ModuloGit;
+use hilos::{ModuloHilos, Servicios};
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use nucleo::{Avisos, Base, Candado, ErrorCandado, candado};
 use permisos::ModuloPermisos;
 use proyectos::ModuloProyectos;
+use reparto::ModuloReparto;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 pub type Motores = Vec<Arc<dyn Motor>>;
 
 pub struct Taller {
     pub proyectos: Arc<dyn Proyectos>,
     pub permisos: Arc<dyn Permisos>,
+    pub cuotas: Arc<dyn Cuotas>,
+    pub contexto: Arc<dyn Contexto>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -43,9 +53,37 @@ impl Taller {
             Arc::new(ModuloProyectos::abrir(base.clone(), avisos.clone(), casa).map_err(|e| falla(format!("{e:?}")))?);
         let permisos: Arc<dyn Permisos> =
             Arc::new(ModuloPermisos::abrir(base.clone(), avisos.clone()).map_err(|e| falla(format!("{e:?}")))?);
-        let hilos = ModuloHilos::abrir(base, avisos.clone(), proyectos.clone(), permisos.clone(), motores.clone());
+        let cuotas = ModuloCuotas::abrir(base.clone(), avisos.clone(), motores.clone());
+        let cuotas: Arc<dyn Cuotas> = Arc::new(cuotas.map_err(|e| falla(format!("{e:?}")))?);
+        let contexto: Arc<dyn Contexto> =
+            Arc::new(ModuloContexto::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
+        let servicios = Servicios {
+            proyectos: proyectos.clone(),
+            permisos: permisos.clone(),
+            cuotas: cuotas.clone(),
+            reparto: Arc::new(ModuloReparto),
+            contexto: contexto.clone(),
+            git: Arc::new(ModuloGit),
+            consumo: Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?),
+            motores: motores.clone(),
+        };
+        let hilos = ModuloHilos::abrir(base, avisos.clone(), servicios);
         let hilos: Arc<dyn Hilos> = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
-        Ok(Self { proyectos, permisos, hilos, motores, avisos, elegida: Mutex::default(), _candado: candado })
+        let elegida = Mutex::default();
+        let taller = Self { proyectos, permisos, cuotas, contexto, hilos, motores, avisos, elegida, _candado: candado };
+        // Sin esperar: cada IA tarda segundos en contestar.
+        taller.leer_cuotas();
+        Ok(taller)
+    }
+
+    pub fn leer_cuotas(&self) -> Vec<JoinHandle<()>> {
+        let leer = |motor: &Arc<dyn Motor>| {
+            let (cuotas, ia) = (self.cuotas.clone(), motor.ia());
+            std::thread::spawn(move || {
+                let _ = cuotas.actualizar(ia);
+            })
+        };
+        self.motores.iter().map(leer).collect()
     }
 
     pub fn estados(&self) -> Vec<Estado> {
@@ -75,7 +113,7 @@ mod pruebas {
     }
 
     fn envio(texto: &str) -> Envio {
-        Envio { texto: texto.into(), modelo: None, esfuerzo: None, modo: Modo::Auto }
+        Envio { texto: texto.into(), ia: None, modelo: None, esfuerzo: None, modo: Modo::Auto }
     }
 
     #[test]
@@ -112,7 +150,7 @@ mod pruebas {
         let taller = Taller::abrir(&datos, &casa, demo::motores()).unwrap();
         assert_eq!(taller.proyectos.listar().unwrap().len(), 1);
         assert_eq!(taller.hilos.principal(proyecto.id).unwrap().estado, Estado::Interrumpido(Motivo::AppCerrada));
-        taller.hilos.continuar(hilo).unwrap();
+        taller.hilos.continuar(hilo, None).unwrap();
         esperar("continuar", || (taller.hilos.principal(proyecto.id).unwrap().estado == Estado::Listo).then_some(()));
     }
 }

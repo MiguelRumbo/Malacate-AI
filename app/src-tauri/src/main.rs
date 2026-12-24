@@ -29,6 +29,14 @@ fn main() {
             comandos::continuar,
             comandos::permisos_pendientes,
             comandos::resolver_permiso,
+            comandos::cambiar_reglas,
+            comandos::cuotas,
+            comandos::actualizar_cuotas,
+            comandos::paquete,
+            comandos::decisiones,
+            comandos::guardar_decision,
+            comandos::cambiar_decision,
+            comandos::quitar_decision,
         ])
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
@@ -90,8 +98,9 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
 fn cerrar(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
+        // Un hilo que espera cuota no pregunta: al volver a abrir sigue esperando.
         let ocupada =
-            app.state::<Taller>().estados().iter().any(|e| !matches!(e, Estado::Listo | Estado::Interrumpido(_)));
+            app.state::<Taller>().estados().iter().any(|e| matches!(e, Estado::Trabajando | Estado::EsperaPermiso));
         let seguro = !ocupada
             || app
                 .dialog()

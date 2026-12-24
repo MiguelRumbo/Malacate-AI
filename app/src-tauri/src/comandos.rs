@@ -1,10 +1,12 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
+use contratos::contexto::{Decision, ErrorContexto, Paquete};
+use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::permisos::{ErrorPermisos, Modo, Solicitud};
-use contratos::proyectos::{ErrorProyectos, Proyecto};
+use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use serde::Serialize;
 use std::sync::PoisonError;
 use tauri::{AppHandle, State};
@@ -114,8 +116,8 @@ pub fn detener(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
 }
 
 #[tauri::command(async)]
-pub fn continuar(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
-    taller.hilos.continuar(hilo)
+pub fn continuar(taller: State<'_, Taller>, hilo: i64, ia: Option<Ia>) -> Result<(), ErrorHilos> {
+    taller.hilos.continuar(hilo, ia)
 }
 
 #[tauri::command(async)]
@@ -126,4 +128,47 @@ pub fn permisos_pendientes(taller: State<'_, Taller>) -> Result<Vec<Solicitud>, 
 #[tauri::command(async)]
 pub fn resolver_permiso(taller: State<'_, Taller>, id: i64, permitir: bool) -> Result<(), ErrorPermisos> {
     taller.permisos.resolver(id, permitir)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_reglas(taller: State<'_, Taller>, proyecto: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos> {
+    taller.proyectos.cambiar_reglas(proyecto, reglas)
+}
+
+#[tauri::command(async)]
+pub fn cuotas(taller: State<'_, Taller>) -> Result<Vec<CuotaDeIa>, ErrorCuotas> {
+    taller.cuotas.todas()
+}
+
+/// Lo nuevo llega por aviso; vuelve cuando todas contestaron.
+#[tauri::command(async)]
+pub fn actualizar_cuotas(taller: State<'_, Taller>) {
+    for lectura in taller.leer_cuotas() {
+        let _ = lectura.join();
+    }
+}
+
+#[tauri::command(async)]
+pub fn paquete(taller: State<'_, Taller>, id: i64) -> Result<Paquete, ErrorContexto> {
+    taller.contexto.paquete(id)
+}
+
+#[tauri::command(async)]
+pub fn decisiones(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Decision>, ErrorContexto> {
+    taller.contexto.decisiones(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn guardar_decision(taller: State<'_, Taller>, proyecto: i64, texto: String) -> Result<Decision, ErrorContexto> {
+    taller.contexto.guardar_decision(proyecto, &texto)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_decision(taller: State<'_, Taller>, id: i64, texto: String) -> Result<Decision, ErrorContexto> {
+    taller.contexto.cambiar_decision(id, &texto)
+}
+
+#[tauri::command(async)]
+pub fn quitar_decision(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorContexto> {
+    taller.contexto.quitar_decision(id)
 }
