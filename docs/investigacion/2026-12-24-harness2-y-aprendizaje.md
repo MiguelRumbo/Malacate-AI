@@ -37,7 +37,7 @@ Nadie le dice cuál salió bien: decide comparando. Google reporta mejoras de ha
 - **Quita los frenos**, lo contrario de RF-20 y del ADR 0006.
 - **Contradice el ADR 0008:** ahí se descartó que un modelo lea conversaciones y escriba sus propias reglas. El aprendizaje de Malacate cuenta hechos y no gasta.
 - **Resuelven cosas distintas:** Malacate aprende *quién* trabaja; Harness² cambia *qué instrucciones* recibe.
-- Nuestra [investigación](../docs/investigacion/aprendizaje-continuo.md) ya halló que las skills que un modelo se escribe solo no ayudaron en promedio. Harness² responde a eso probando cada cambio; falta que alguien ajeno lo confirme.
+- Nuestra [investigación](aprendizaje-continuo.md) ya halló que las skills que un modelo se escribe solo no ayudaron en promedio. Harness² responde a eso probando cada cambio; falta que alguien ajeno lo confirme.
 
 ## Lo que sí vale la pena construir
 

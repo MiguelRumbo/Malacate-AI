@@ -9,8 +9,10 @@ Cierra primero la ventana de Malacate si la tienes abierta. En la carpeta del pr
 ```bash
 git fetch && git switch feat/etapas-3-en-adelante
 npm --prefix app ci --ignore-scripts && npm --prefix app run build
-MALACATE_SIMULADO=1 cargo run -p malacate
+XDG_DATA_HOME="$HOME/malacate-prueba" MALACATE_SIMULADO=1 cargo run -p malacate
 ```
+
+**Usa ese último comando completo.** La rama guarda los datos de una forma más nueva: si la abres con tus datos de siempre, la versión de `main` ya no podrá leerlos. Así quedan en `malacate-prueba`, una carpeta aparte que puedes borrar después.
 
 Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele a tu sesión que lo haga.
 
