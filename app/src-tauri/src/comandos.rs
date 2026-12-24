@@ -60,6 +60,7 @@ pub fn motores(taller: State<'_, Taller>) -> Vec<EstadoMotor> {
                         version: None,
                         problema: Some(match error {
                             ErrorMotor::NoInstalado(_) => "Sin instalar".into(),
+                            ErrorMotor::SinSesion => "Inicia sesión".into(),
                             otro => otro.to_string(),
                         }),
                         modelos: Vec::new(),
