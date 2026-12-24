@@ -1,6 +1,6 @@
 # Módulo `permisos`
 
-- Estado: en construcción. Existe el freno (`evaluar`); faltan solicitudes, reglas recordadas y pantalla
+- Estado: en construcción. Existen el freno (`evaluar`) y las solicitudes; faltan reglas recordadas (corte 1C) y pantalla
 - Contrato: `crates/contratos/src/permisos.rs` · versión 0.3.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
@@ -72,28 +72,35 @@ En Plan proceden las lecturas y los comandos que solo leen; un comando que cambi
 
 ### Servicios que expone
 
+`ModuloPermisos::abrir(base, avisos)` crea la tabla si falta, vence lo que quedó pendiente y ofrece el contrato `Permisos`. La función `evaluar` también se puede usar sola.
+
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
 | `evaluar` | modo, `Accion`, carpeta del hilo | `Veredicto`: permitir, negar o preguntar | ninguno: ante un fallo, pregunta |
-| `pendientes` | proyecto opcional | lista de `Solicitud` | ninguno propio |
-| `resolver` | solicitud, respuesta, recordar o no | nada | `YaResuelta`, `Vencida` |
-| `reglas` | proyecto | lista de `ReglaPermiso` | ninguno propio |
-| `quitar_regla` | id | nada | `NoExiste` |
+| `pedir` | hilo, `Accion`, motivo | `Solicitud` ya guardada | `Base` |
+| `respuesta` | id | `None` mientras espera; después `Permitida`, `Negada` o `Vencida` | `NoExiste`, `Base` |
+| `resolver` | id, permitir o no | nada | `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
+| `pendientes` | nada | lista de `Solicitud`, de la más antigua a la más nueva | `Base` |
+| `vencer` | un hilo, o `None` para todos | nada | `Base` |
 
-### Eventos que emite
+Solo `Permitida` autoriza. Quien consulta trata cualquier error como un no.
 
-| Evento | Contiene | Cuándo |
+### Avisos que publica
+
+| Aviso | Contiene | Cuándo |
 |---|---|---|
-| `permisos.solicitud` | `Solicitud` | una acción espera respuesta |
-| `permisos.resuelta` | solicitud, respuesta | se aprueba, niega o vence |
+| `Permiso` | `Solicitud` | una acción espera respuesta |
+| `PermisoResuelto` | id, respuesta | se aprueba, niega o vence; uno por solicitud |
 
-### Puertos que necesita
+Salen después de guardar. Si no se pudo guardar, no hay aviso.
 
-`RepositorioPermisos` (SQLite, en este módulo).
+### Datos que guarda
+
+Tabla `solicitudes`: `id`, `hilo`, `accion` (JSON), `motivo`, `creada`, `respuesta` (vacía mientras espera) y `resuelta`. Las horas van en milisegundos Unix. Un id nunca se reutiliza.
 
 ## Dependencias
 
-- Del núcleo: base de datos, eventos, reloj.
+- Del núcleo: base de datos, avisos, reloj.
 - De otros contratos: ninguno.
 
 ## Cómo apagarlo
@@ -103,15 +110,20 @@ No se apaga: es parte del corazón de la app.
 ## Flujo principal
 
 1. Clasifica la acción: leer, escribir, ejecutar, red, publicar o borrar.
-2. Busca una regla de negar.
-3. En Auto, si no se reconoce por completo como segura, pregunta.
-4. Si no, en Auto procede; en los demás modos manda el modo.
-5. Guarda qué se decidió, quién y cuándo.
+2. En Auto, si no se reconoce por completo como segura, pregunta.
+3. Si no, en Auto procede; en los demás modos manda el modo.
+4. Si hay que preguntar, `pedir` guarda la solicitud y avisa.
+5. La persona responde una sola vez, o la solicitud vence con el turno o al volver a abrir la app.
+
+Falta: buscar antes una regla de negar (corte 1C).
 
 ## Decisiones de diseño
 
 - Automático por defecto con un freno propio, igual para todas las IAs (2026-12-23, [ADR 0006](../adr/0006-permisos-automaticos.md)).
 - Fallo cerrado para las acciones de la lista y ante un error o tiempo agotado: equivalen a no.
+- La primera respuesta es definitiva: la base solo cambia una solicitud que sigue esperando, aunque lleguen dos a la vez (2026-12-23, plan de la etapa 1).
+- Una respuesta guardada que no se reconoce es un error, nunca un permiso.
+- La acción y el motivo se guardan completos, sin recortar ni limpiar: la persona debe ver exactamente lo que aprueba.
 - Negar siempre gana sobre permitir.
 - La persona puede agregar frenos o permitir comandos concretos que no estén en la lista.
 - Una regla recordada vale para ese proyecto y cualquier IA.
@@ -119,11 +131,13 @@ No se apaga: es parte del corazón de la app.
 
 ## Cómo probarlo
 
-`cargo test --offline -p permisos`. Las tablas de `tests/freno.rs` cubren cada freno, sus formas indirectas y lo que debe proceder. Aún sin construir: reglas y solicitudes.
+`cargo test --offline -p permisos`. `tests/freno.rs` cubre cada freno, sus formas indirectas y lo que debe proceder. `tests/solicitudes.rs` cubre respuestas repetidas, simultáneas y vencidas, errores de la base y el orden de los avisos. Aún sin construir: reglas.
 
 RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida, comando compuesto, ruta fuera del proyecto y cada acción de la lista en modo Auto.
 
 ## Pendientes y riesgos
 
+- **La pantalla debe hacer visibles los caracteres engañosos** de la acción y el motivo: los de control (como `U+001B` o un salto de línea), los de dirección de texto (`U+200E`, `U+200F`, `U+061C`, `U+202A`–`U+202E`, `U+2066`–`U+2069`) y los invisibles (como `U+200B`). Sin eso, un comando puede verse distinto de lo que es.
+- Una acción cuya ruta no es texto válido no se puede guardar: `pedir` devuelve error y la acción no procede.
 - El freno depende de lo que cada CLI deje interceptar. La etapa 0 debe comprobarlo con acciones reales.
 - Instalar librerías sin preguntar acepta cierto riesgo; se puede cambiar por proyecto.

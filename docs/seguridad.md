@@ -28,6 +28,8 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Acciones de la IA | Borra, publica o sale de la carpeta | En Auto, la lista de frenos siempre pregunta; ante un error no se ejecuta | RF-20 |
 | Comandos en Auto | Un archivo recién creado se vuelve opción, o una instalación enlaza hacia afuera | Se pregunta ante comodines tras un cambio y rutas que aún no existen | RF-20 |
 | Permisos | Se aprueba una acción distinta de la que se ejecuta | Un permiso repetido o ajeno no hereda datos de otro; sin datos propios es desconocido | RF-20 |
+| Permisos | Se aprueba una solicitud ya respondida o de un turno que terminó | Una respuesta no se cambia; al terminar el turno o abrir la app, lo pendiente vence | RF-20 |
+| Permisos | Caracteres invisibles muestran un comando distinto del real | Se guarda exacto y la pantalla los hace visibles | RF-20 |
 | Salida de una CLI | Inunda la app o no termina | Tope por línea y espera limitada en cada lectura | RF-14 |
 | Ayudantes | Un ayudante hace más de lo que podía quien lo pidió, o pide más ayudantes | Sin más permisos que el padre, sin delegar, tres a la vez, nunca dos en la misma copia | RF-37 |
 | Servidor MCP local | Otro programa u otro equipo pide ayudantes | Solo atiende a este equipo; una llave por hilo que caduca con el turno | RF-37 |

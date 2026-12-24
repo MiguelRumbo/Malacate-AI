@@ -1,8 +1,12 @@
-//! Decide si una acción procede, se niega o se pregunta.
+//! Decide si una acción procede, se niega o se pregunta, y guarda lo que espera a la persona.
 
 mod ordenes;
+mod repositorio;
 mod rutas;
 mod separador;
+mod solicitudes;
+
+pub use solicitudes::ModuloPermisos;
 
 use contratos::permisos::{Accion, Modo, Veredicto};
 use nucleo::es_credencial;

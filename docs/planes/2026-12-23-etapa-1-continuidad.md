@@ -169,11 +169,11 @@ Archivos: `crates/modulos/proyectos/src/{lib,repositorio}.rs`.
 
 Archivos: `crates/modulos/permisos/src/{lib,solicitudes,repositorio}.rs`. `evaluar` no cambia.
 
-- [ ] `rf_20_resolver_dos_veces_no_cambia_la_primera`: devuelve `YaResuelta`.
-- [ ] `rf_20_aprobar_una_vencida_no_permite_nada`: devuelve `Vencida` y `respuesta` sigue en `Vencida`.
-- [ ] `al_abrir_todo_lo_pendiente_vence`, con `vencer(None)`.
-- [ ] `rnf_03_un_error_de_la_base_no_es_un_si`: `respuesta` devuelve error y nunca `Permitida`.
-- [ ] Publicar `Aviso::Permiso` y `Aviso::PermisoResuelto` después de guardar.
+- [x] `rf_20_resolver_dos_veces_no_cambia_la_primera`: devuelve `YaResuelta`.
+- [x] `rf_20_aprobar_una_vencida_no_permite_nada`: devuelve `Vencida` y `respuesta` sigue en `Vencida`.
+- [x] `al_abrir_todo_lo_pendiente_vence`, con `vencer(None)`.
+- [x] `rnf_03_un_error_de_la_base_no_es_un_si`: `respuesta` devuelve error y nunca `Permitida`.
+- [x] Publicar `Aviso::Permiso` y `Aviso::PermisoResuelto` después de guardar.
 
 ### A5. Encierro de Antigravity
 
