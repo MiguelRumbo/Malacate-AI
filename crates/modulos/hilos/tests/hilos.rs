@@ -433,6 +433,28 @@ fn rf_24_al_abrir_marca_lo_interrumpido() {
 }
 
 #[test]
+fn rf_64_lo_creado_se_anota_aunque_la_app_muera() {
+    let mundo = Mundo::nuevo();
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    std::fs::write(mundo.carpeta.path().join("viejo.txt"), "x").unwrap();
+    let pasos = vec![Paso::Pide("viejo.txt"), Paso::Pide("plan.md"), Paso::Respuestas, Paso::Espera(Llave::default())];
+    mundo.claude.guion(pasos);
+    mundo.enviar("haz el plan");
+    esperar("el archivo", || mundo.escrito("plan.md"));
+
+    let (base, _nuevo, hilos) = reabrir(&mundo);
+
+    let hechos: Vec<_> = hilos.resultados(1).unwrap().into_iter().map(|r| (r.ia, r.ruta)).collect();
+    assert!(hechos.contains(&(Ia::Claude, "plan.md".into())), "{hechos:?}");
+    assert!(!hechos.iter().any(|(_, ruta)| ruta == "viejo.txt"), "{hechos:?}");
+    let historia = hilos.historia(mundo.hilo, None, 500).unwrap();
+    assert_eq!(historia.last().unwrap().contenido, Contenido::Interrumpido(Motivo::AppCerrada));
+    // Cerrado el turno, la lista de archivos ya no se guarda y no se anotan dos veces.
+    let guardadas = "SELECT COUNT(*) FROM turnos WHERE antes IS NOT NULL";
+    assert_eq!(base.con(|c| c.query_row(guardadas, [], |f| f.get::<_, i64>(0))).unwrap(), 0);
+}
+
+#[test]
 fn rf_24_un_mensaje_guardado_sin_turno_no_queda_varado() {
     let mundo = Mundo::nuevo();
     let envio = serde_json::to_string(&envio("no salí")).unwrap();

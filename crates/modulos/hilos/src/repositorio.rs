@@ -1,6 +1,7 @@
 //! Todo el SQL del módulo.
 
 use crate::turno::Salida;
+use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::Ia;
 use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
@@ -60,6 +61,9 @@ INSERT INTO hilos (id, proyecto, estado, espera) SELECT id, proyecto, estado, es
 DROP TABLE hilos_antes;
 ";
 
+/// Los archivos que había al empezar el turno, mientras no se cierre: si la app muere, dicen cuáles aparecieron.
+const INVENTARIO: &str = "ALTER TABLE turnos ADD COLUMN antes TEXT;";
+
 pub(crate) fn en_marcha(estado: &Estado) -> bool {
     matches!(estado, Estado::Trabajando | Estado::EsperaPermiso | Estado::EsperaCuota { .. })
 }
@@ -73,7 +77,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS]).map_err(|e| ErrorHilos::Base(e.to_string()))?;
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO]).map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
 
@@ -222,6 +226,22 @@ impl Repositorio {
             })
             .optional()
         })
+    }
+
+    pub fn guardar_antes(&self, turno: i64, antes: &Inventario) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let antes = json(serde_json::to_string(&(&antes.rama, &antes.archivos)))?;
+            c.execute("UPDATE turnos SET antes = ?2 WHERE id = ?1", params![turno, antes]).map(drop)
+        })
+    }
+
+    /// `None`: el turno se cerró, o no se pudo saber qué había.
+    pub fn antes(&self, turno: i64) -> Result<Option<Inventario>, ErrorHilos> {
+        self.con(|c| {
+            let antes: Option<String> = c.query_row("SELECT antes FROM turnos WHERE id = ?1", [turno], |f| f.get(0))?;
+            antes.map(|a| json(serde_json::from_str(&a))).transpose()
+        })
+        .map(|antes| antes.map(|(rama, archivos)| Inventario { rama, archivos }))
     }
 
     pub fn eventos_de(&self, turno: i64) -> Result<Vec<Evento>, ErrorHilos> {
@@ -538,6 +558,9 @@ fn agregar(
             "INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (?1, ?2, ?3, ?4)",
             params![hilo, turno, cuando, json(serde_json::to_string(&contenido))?],
         )?;
+        if matches!(contenido, Contenido::Fin | Contenido::Interrumpido(_)) {
+            c.execute("UPDATE turnos SET antes = NULL WHERE id = ?1", [turno])?;
+        }
         eventos.push(Evento { numero: c.last_insert_rowid(), turno, cuando, contenido });
     }
     if let Some(estado) = estado {

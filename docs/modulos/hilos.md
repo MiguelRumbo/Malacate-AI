@@ -126,6 +126,7 @@ Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `pa
 
 - La IA que entra puede repetir una acción que la anterior dejó a medias. El mensaje le pide revisar primero.
 - Si dos hilos trabajan a la vez en la misma carpeta, o la persona crea un archivo durante un turno, se le anota a la IA de ese turno.
+- Si la app muere a mitad de un turno, lo creado se anota al abrirla, comparando con la lista de archivos que se guardó al empezar (`turnos.antes`, que se borra al cerrar el turno). Lo que la persona cree en ese rato también se le anota a esa IA.
 - Un archivo que la IA renombra aparece como nuevo. Un turno anota hasta 100.
 - Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
 - Detener puede tardar unos 13 segundos si la IA no responde; la pantalla no lo explica.

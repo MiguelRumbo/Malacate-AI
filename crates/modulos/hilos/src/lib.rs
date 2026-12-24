@@ -115,9 +115,12 @@ impl Interno {
         let mut contenidos: Vec<Contenido> = sin_respuesta
             .map(|s| Contenido::PermisoResuelto { solicitud: s.id, respuesta: Respuesta::Vencida })
             .collect();
-        contenidos.push(Contenido::Interrumpido(motivo));
         match self.repo.ultimo_turno(hilo)? {
-            Some((turno, ..)) => self.guardar(hilo, turno, &contenidos, estado),
+            Some((turno, ..)) => {
+                contenidos.extend(self.creados_sin_anotar(hilo, turno).map(Contenido::Creados));
+                contenidos.push(Contenido::Interrumpido(motivo));
+                self.guardar(hilo, turno, &contenidos, estado)
+            }
             None => self.guardar(hilo, 0, &[], estado),
         }
     }

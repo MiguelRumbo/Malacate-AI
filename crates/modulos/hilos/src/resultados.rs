@@ -25,6 +25,14 @@ impl Interno {
         self.servicios.git.inventario(carpeta).ok()?
     }
 
+    /// Lo que apareció en un turno que nadie cerró. Puede incluir lo que la persona creó antes de volver a abrir la app.
+    pub(crate) fn creados_sin_anotar(&self, hilo: i64, turno: i64) -> Option<Vec<String>> {
+        let antes = self.repo.antes(turno).ok()??;
+        let hilo = self.repo.hilo(hilo).ok()?;
+        let carpeta = self.carpeta(&hilo, &self.proyecto(hilo.proyecto).ok()?).ok()?;
+        creados(Some(&antes), self.inventario(&carpeta).as_ref())
+    }
+
     pub(crate) fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
         let de_proyecto = self.proyecto(proyecto)?.carpeta;
         let hilos = self.repo.todos(proyecto)?;
