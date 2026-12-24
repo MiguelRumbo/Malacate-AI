@@ -68,7 +68,15 @@ pipelines: boolean,
 /**
  * Los conectores y las skills. Apagado, ninguna IA los recibe.
  */
-capacidades: boolean, };
+capacidades: boolean, 
+/**
+ * Que se pueda abrir una consola en la carpeta de un hilo.
+ */
+terminal: boolean, 
+/**
+ * Que empiece sola lo programado.
+ */
+agenda: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta";
 
@@ -1066,3 +1074,17 @@ cpu: number | null, memoria: Uso | null,
  * El disco donde Malacate guarda sus datos.
  */
 disco: Uso | null, };
+
+export type Tamano = { columnas: number, filas: number, };
+
+export type Tramo = { texto: string, 
+/**
+ * Desde dónde seguir leyendo.
+ */
+hasta: number, 
+/**
+ * El programa acabó y ya se leyó todo.
+ */
+fin: boolean, };
+
+export type ErrorTerminal = { "tipo": "Apagada" } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "MuyLargo" };

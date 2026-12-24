@@ -20,6 +20,7 @@ pub mod permisos;
 pub mod pipelines;
 pub mod proyectos;
 pub mod reparto;
+pub mod terminal;
 
 #[cfg(test)]
 mod tipos;

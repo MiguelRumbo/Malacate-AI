@@ -95,6 +95,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-61 | Comparar dos IAs en la misma tarea sin ver cuál es cuál | comparaciones | 5 |
 | RF-73 | Guardar por qué se eligió un trabajo, con lo que se vio | contexto | Nada se guarda sin que la persona lo pida, ni sin decir qué se vio |
 | RF-74 | Ensayar una regla antes de dejarla fija | comparaciones | La misma IA trabaja con y sin ella, se elige sin saber cuál la llevaba y ninguna otra la recibe |
+| RF-75 | Escribir en una terminal dentro del hilo | terminal | Abre en la carpeta del hilo solo cuando la persona lo pide, las IAs no la ven y al cerrar no queda nada corriendo |
 | RF-70 | Dejar que una IA use un navegador dentro de la app | navegador | 6 |
 | RF-71 | Abrir y traer sesiones de nube de cada IA | nube | 6 |
 | RF-72 | Controlar ventanas del escritorio | escritorio | 6 |

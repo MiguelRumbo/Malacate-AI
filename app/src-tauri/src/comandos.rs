@@ -18,10 +18,11 @@ use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use contratos::reparto::{Eleccion, Tarea};
+use contratos::terminal::{ErrorTerminal, Tamano, Tramo};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::PoisonError;
-use tauri::{AppHandle, State, Theme};
+use tauri::{AppHandle, Manager, State, Theme};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
@@ -656,6 +657,41 @@ pub fn pausar_aprendizaje(taller: State<'_, Taller>, proyecto: i64, pausa: bool)
 #[tauri::command(async)]
 pub fn borrar_aprendizaje(taller: State<'_, Taller>, proyecto: i64) -> Result<(), ErrorAprendizaje> {
     taller.aprendizaje.borrar(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn abrir_terminal(taller: State<'_, Taller>, hilo: i64, tamano: Tamano) -> Result<(), ErrorTerminal> {
+    taller.terminal.abrir(hilo, tamano)
+}
+
+/// Espera a que salga algo: no puede ocupar a los que atienden a los demás comandos.
+#[tauri::command]
+pub async fn leer_terminal(app: AppHandle, hilo: i64, desde: i64) -> Result<Tramo, ErrorTerminal> {
+    en_espera(app, move |taller| taller.terminal.leer(hilo, desde)).await
+}
+
+/// Si el programa no lee lo que se le escribe, espera.
+#[tauri::command]
+pub async fn escribir_terminal(app: AppHandle, hilo: i64, texto: String) -> Result<(), ErrorTerminal> {
+    en_espera(app, move |taller| taller.terminal.escribir(hilo, &texto)).await
+}
+
+async fn en_espera<T: Send + 'static>(
+    app: AppHandle,
+    que: impl FnOnce(&Taller) -> Result<T, ErrorTerminal> + Send + 'static,
+) -> Result<T, ErrorTerminal> {
+    let hecho = tauri::async_runtime::spawn_blocking(move || que(&app.state::<Taller>())).await;
+    hecho.unwrap_or_else(|e| Err(ErrorTerminal::NoAbrio(e.to_string())))
+}
+
+#[tauri::command(async)]
+pub fn ajustar_terminal(taller: State<'_, Taller>, hilo: i64, tamano: Tamano) -> Result<(), ErrorTerminal> {
+    taller.terminal.ajustar(hilo, tamano)
+}
+
+#[tauri::command(async)]
+pub fn cerrar_terminal(taller: State<'_, Taller>, hilo: i64) {
+    taller.terminal.cerrar(hilo)
 }
 
 /// La ventana entera cambia de tema, y con ella los colores de la pantalla. `None`: el del equipo.

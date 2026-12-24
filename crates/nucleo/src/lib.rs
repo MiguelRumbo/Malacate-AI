@@ -19,7 +19,7 @@ pub use candado::{Candado, ErrorCandado, candado};
 pub use carpetas::carpeta_de_trabajo;
 pub use equipo::leer_equipo;
 pub use nombres::{es_credencial, es_protegida};
-pub use procesos::{cortar, en_su_grupo};
+pub use procesos::{colgar, cortar, cortar_grupo, en_su_grupo};
 pub use rusqlite;
 pub use secretos::tapar;
 

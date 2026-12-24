@@ -91,8 +91,8 @@ Consultado el 2026-12-24.
 - [x] Guardar por qué ganó una IA al comparar, solo si lo aprueba.
 - [x] Ensayar una regla antes de dejarla fija; cada ensayo gasta dos trabajos.
 - [ ] Leer sus registros viejos de Claude y Codex: solo números. Ya está construido (3E); están en su PC, así que lo pulsa ahí ([cómo](probar-la-rama.md#tu-consumo-de-antes)).
-- [ ] Una librería para escribir en la terminal.
-- [ ] Una librería para medir CPU y memoria en Windows y macOS.
+- [x] Una librería para escribir en la terminal. Fueron dos piezas ([por qué](../adr/0029-terminal-propia-y-medidores.md)).
+- [x] Una librería para medir CPU y memoria en Windows y macOS. Falta verla en esos sistemas.
 - [ ] La Agenda de la lámina 34.
 
 ## Necesito de MiguelRumbo

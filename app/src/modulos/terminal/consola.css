@@ -1,0 +1,58 @@
+.consola {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 0;
+}
+
+.consola p {
+  margin: 0;
+}
+
+.consola p[role="alert"] {
+  color: var(--grana-texto);
+}
+
+.consola-hoja {
+  flex: 1;
+  width: 100%;
+  min-height: 240px;
+  padding: 8px 0 8px 10px;
+  overflow: hidden;
+  border-radius: var(--radio-boton);
+  background: var(--hundido);
+  font-family: var(--letra-mono);
+}
+
+.consola > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.consola > footer .boton {
+  flex: none;
+  white-space: nowrap;
+}
+
+.consola small {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.panel-hoja > .terminales {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  height: 100%;
+}
+
+.terminales > .terminal {
+  width: 100%;
+}

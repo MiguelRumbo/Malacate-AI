@@ -109,6 +109,11 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
             <span>{t.capacidades}</span>
           </div>
           <p>{t.capacidadesDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.terminal} encendido={valor.terminal} alCambiar={() => void guardar({ terminal: !valor.terminal })} />
+            <span>{t.terminal}</span>
+          </div>
+          <p>{t.terminalDetalle}</p>
         </>
       )}
       {valor && parte === "apariencia" && (

@@ -23,7 +23,7 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | función | `ahora` | | milisegundos Unix | |
 | función | `abrir_afuera` | `&str` | abre en el navegador una dirección de github.com o de este equipo; ninguna otra | `io::Error` |
 | función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
-| función | `leer_equipo` | carpeta de datos | CPU, memoria y disco (`contratos::equipo` 0.1.0). En Linux, de `/proc` y `df`; lo que falte es `None` | |
+| función | `leer_equipo` | carpeta de datos | CPU, memoria y disco (`contratos::equipo` 0.1.0). En Linux, de `/proc` y `df`; en Windows y macOS, con `sysinfo` ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)). Lo que falte es `None` | |
 | función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 
@@ -39,7 +39,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.7.0 (`crates/contratos/src/ajustes.rs`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.10.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo

@@ -22,6 +22,7 @@ use crate::pipelines::{
     Falta as FaltaEnCorrida, Hecho as PasoHecho, Parada, Paso as PasoDePipeline, Pipeline, Receta,
 };
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
+use crate::terminal::{ErrorTerminal, Tamano, Tramo};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
 use ts_rs::{Config, TS};
@@ -177,6 +178,9 @@ fn tipos_de_pantalla_al_dia() {
         ErrorNavegador,
         Uso,
         Equipo,
+        Tamano,
+        Tramo,
+        ErrorTerminal,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
     let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");

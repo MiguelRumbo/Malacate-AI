@@ -139,6 +139,7 @@ test("rf_68_terminal_enseña_lo_que_corrieron_las_ias_y_nada_mas", async () => {
   });
   await usuario.click(pestana(/^Terminal/));
   const panel = within(screen.getByRole("tabpanel"));
+  await usuario.click(panel.getByRole("button", { name: textos.consola.partes.ias }));
   expect((await panel.findByText("npm test")).closest("details")!.textContent).toBe("npm testFalló1 falla");
   expect(panel.getByText("git status").closest("details")!.textContent).toContain(textos.accion.enMarcha);
   expect(panel.queryByText(/a\.ts/)).toBeNull();

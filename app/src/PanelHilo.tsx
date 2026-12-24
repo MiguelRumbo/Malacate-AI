@@ -10,6 +10,8 @@ import { esPrincipal } from "./modulos/git/Trabajo";
 import { Entorno } from "./modulos/hilos/Entorno";
 import { Terminal } from "./modulos/hilos/Terminal";
 import { Navegador } from "./modulos/navegador/Navegador";
+import { Consola } from "./modulos/terminal/Consola";
+import { Pestanas } from "./ui/Pestanas";
 
 export const PESTANAS_PANEL = ["detalles", "cambios", "archivos", "terminal", "navegador"] as const;
 export type PestanaPanel = (typeof PESTANAS_PANEL)[number];
@@ -21,6 +23,8 @@ type Props = {
   pestana: PestanaPanel;
   /** La vista previa está encendida en Ajustes. */
   conVista: boolean;
+  /** La persona puede abrir una terminal. */
+  conTerminal: boolean;
   alElegir: (pestana: PestanaPanel) => void;
   ampliado: boolean;
   alAmpliar: () => void;
@@ -32,7 +36,7 @@ type Props = {
 };
 
 /** Lo que acompaña a un hilo, junto a su conversación. Se usa con `key` del hilo. */
-export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, alElegir, envio, relevos, alVerConsumo, ...panel }: Props) {
+export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, alVerConsumo, ...panel }: Props) {
   const pestana = pedida === "navegador" && !conVista ? "detalles" : pedida;
   const [notas, setNotas] = useState<Nota[]>([]);
   const leerNotas = useCallback(() => puente.notas(hilo.id).then(setNotas), [puente, hilo.id]);
@@ -71,7 +75,7 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, a
       ) : pestana === "archivos" ? (
         <ArchivosHilo puente={puente} hilo={hilo.id} cambios={alDia.cambios?.archivos ?? []} version={alDia.version} />
       ) : pestana === "terminal" ? (
-        <Terminal puente={puente} hilo={hilo.id} />
+        <Terminales puente={puente} hilo={hilo.id} conTerminal={conTerminal} />
       ) : pestana === "navegador" ? (
         <Navegador puente={puente} proyecto={proyecto.id} hilo={hilo.id} alAnotar={() => void leerNotas().catch(() => {})}>
           <Notas puente={puente} hilo={hilo.id} notas={notas} releer={leerNotas} envio={envio} />
@@ -80,5 +84,19 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, a
         <Entorno puente={puente} proyecto={proyecto} hilo={hilo} relevos={relevos} alVerConsumo={alVerConsumo} />
       )}
     </Panel>
+  );
+}
+
+const PARTES = (["tuya", "ias"] as const).map((id) => ({ id, nombre: textos.consola.partes[id] }));
+
+/** La de la persona y lo que corrieron las IAs. */
+function Terminales({ puente, hilo, conTerminal }: { puente: Puente; hilo: number; conTerminal: boolean }) {
+  const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>("tuya");
+  if (!conTerminal) return <Terminal puente={puente} hilo={hilo} />;
+  return (
+    <div className="terminales">
+      <Pestanas juntas etiqueta={textos.consola.partes.etiqueta} opciones={PARTES} valor={parte} alElegir={setParte} />
+      {parte === "tuya" ? <Consola puente={puente} hilo={hilo} /> : <Terminal puente={puente} hilo={hilo} />}
+    </div>
   );
 }

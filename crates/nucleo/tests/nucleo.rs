@@ -144,6 +144,8 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             comparar: true,
             pipelines: true,
             capacidades: true,
+            terminal: true,
+            agenda: true,
         }
     );
     nucleo::guardar_ajustes(
@@ -158,6 +160,8 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             comparar: true,
             pipelines: true,
             capacidades: true,
+            terminal: true,
+            agenda: true,
         },
     )
     .unwrap();
@@ -173,6 +177,8 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             comparar: false,
             pipelines: false,
             capacidades: false,
+            terminal: false,
+            agenda: false,
         },
     )
     .unwrap();
@@ -190,6 +196,8 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             comparar: false,
             pipelines: false,
             capacidades: false,
+            terminal: false,
+            agenda: false,
         }
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();

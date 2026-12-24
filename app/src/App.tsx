@@ -109,6 +109,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conComparar, setConComparar] = useState(true);
   const [conPipelines, setConPipelines] = useState(true);
   const [conCapacidades, setConCapacidades] = useState(true);
+  const [conTerminal, setConTerminal] = useState(true);
   const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
@@ -155,6 +156,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConComparar(a.comparar);
     setConPipelines(a.pipelines);
       setConCapacidades(a.capacidades);
+    setConTerminal(a.terminal);
   }, []);
 
   const releerComparaciones = useCallback(
@@ -864,6 +866,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               hilo={hilo}
               pestana={pestanaDe(proyecto.id)}
               conVista={conVista}
+              conTerminal={conTerminal}
               alElegir={(cual) => verPestana(proyecto.id, cual)}
               ampliado={ampliado}
               alAmpliar={() => setAmpliado(!ampliado)}

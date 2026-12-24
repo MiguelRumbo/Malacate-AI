@@ -73,6 +73,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Pipelines | Se aprueba una cosa y sigue otra | El visto bueno lleva una huella de lo que se vio; si cambió, se rechaza | RF-60 |
 | Pipelines | Publica solo, o una revisión da vueltas y gasta la cuota | Publicar siempre lo hace la persona; dos vueltas y pregunta | RF-60 |
 | Pipelines | Un comando no termina, llena el disco o deja algo corriendo | 15 minutos, 64 MB y se corta todo su grupo | RF-60 |
+| Terminal | Una IA o una página escribe en ella, o lee lo que sale | Solo la abre y la usa la ventana principal; lo que pasa ahí no va a ninguna IA ni se guarda. Se puede apagar | RF-75 |
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Ganchos, monitores, filtros y firmas anulados; se probó con repos hostiles | RF-23 |
 | Leer un repo ajeno | Una carpeta `.git` fabricada muestra el historial de otro repo | Se rechazan las que apuntan fuera, las que tienen enlaces por dentro y las que toman objetos de otro repo | RF-23 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |
@@ -107,6 +108,7 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.
 - **El comando de un pipeline** corre con los permisos de la persona y sin preguntar. Lo escribe ella, pero puede ejecutar un script que la IA acaba de cambiar.
 - **El programa de un conector** corre con los permisos de la persona y con internet: no se encierra. Puede cambiar lo que hace por dentro sin cambiar su descripción, y con `npx` sin versión fija puede bajar otra.
+- **La terminal** ejecuta lo que se escriba con los permisos de la persona y sin freno, como cualquier terminal. Una IA podría dejar en la carpeta un archivo que se ejecute al correr un comando ahí.
 - Quien use Antigravity y ya tenga un servidor propio llamado `malacate` en su configuración podría confundir a la IA.
 - `git add .` puede guardar un `.env` que el proyecto no ignore. Publicarlo siempre pregunta.
 - Una IA podría saltarse los límites de los ayudantes ejecutando otra CLI desde la terminal.

@@ -31,6 +31,7 @@ capacidades.workspace = true
 pipelines.workspace = true
 comparaciones.workspace = true
 navegador.workspace = true
+terminal.workspace = true
 nucleo.workspace = true
 permisos.workspace = true
 proyectos.workspace = true

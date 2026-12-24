@@ -43,6 +43,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto. Ahí puedes aceptar la propuesta o pulsar «Ensayar antes».
 6. **Integraciones:** Equipo, Integraciones. Enciende «Pedidos de prueba», toca los nudos de Claude y Codex, y en la conversación escribe «usa el conector». «Buscar» enseña conectores inventados.
 7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
+8. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
 
 ## Qué mirar
 

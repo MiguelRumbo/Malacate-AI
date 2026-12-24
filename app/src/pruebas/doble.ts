@@ -174,6 +174,13 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
       const quien = (ia: "Claude" | "Codex") => ({ ia, modelo: null, esfuerzo: null });
       return { ...c, eleccion, partes: c.partes.map((p) => ({ ...p, quien: quien(p.letra === "A" ? "Codex" : "Claude"), hilo: p.letra === "A" ? 30 : 31, con_regla: c.ensaya && p.letra === "A" })) };
     }),
+    abrirTerminal: vi.fn<Puente["abrirTerminal"]>(async () => {}),
+    leerTerminal: vi.fn<Puente["leerTerminal"]>(async () => {
+      throw { tipo: "NoExiste" };
+    }),
+    escribirTerminal: vi.fn<Puente["escribirTerminal"]>(async () => {}),
+    ajustarTerminal: vi.fn<Puente["ajustarTerminal"]>(async () => {}),
+    cerrarTerminal: vi.fn<Puente["cerrarTerminal"]>(async () => {}),
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
     hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null })),
     hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
@@ -277,7 +284,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
     quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true }),
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     consumo: vi.fn<Puente["consumo"]>(async (filtro, por) => datos.informes?.(filtro, por) ?? informe()),
     exportarConsumo: vi.fn<Puente["exportarConsumo"]>(async () => true),

@@ -27,6 +27,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Trabajar por pasos, con paradas | [`pipelines`](modulos/pipelines.md) (etapa 5) |
 | Comparar dos IAs sin saber cuál es cuál | [`comparaciones`](modulos/comparaciones.md) (etapa 5) |
 | Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
+| Una terminal para la persona | [`terminal`](modulos/terminal.md) |
 | Nube o escritorio | `nube`, `escritorio` (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
@@ -79,6 +80,7 @@ malacate-ai/
 │       ├── git/
 │       ├── github/
 │       ├── navegador/
+│       ├── terminal/
 │       ├── agentes/
 │       ├── capacidades/
 │       ├── pipelines/
@@ -154,6 +156,7 @@ Las líneas punteadas son etapas posteriores.
 | `pipelines` | pasos en orden, con paradas | `hilos` | sí | 5 |
 | `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
+| `terminal` | una terminal para la persona en cada hilo | nada | sí | 3 |
 | `nube`, `escritorio` | por definir | por definir | sí | 6 |
 
 ## Contratos

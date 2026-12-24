@@ -628,3 +628,16 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Decisiones:**
 - [MiguelRumbo] «Figuras geometricas con ojos y boca estilo caricatura», y dejó el dibujo en manos de Claude. Falta que las vea.
 - [MiguelRumbo] La Agenda de la lámina 34 se construye.
+
+## 2026-12-24: Terminal propia y medidores en los tres sistemas
+
+**Hecho:** en el panel de cada hilo, Terminal tiene «La tuya»: una terminal de verdad en su carpeta. La CPU, la memoria y el disco ya se leen también en Windows y macOS. Módulo `terminal` y [ADR 0029](adr/0029-terminal-propia-y-medidores.md).
+
+**Decisiones:**
+- [MiguelRumbo] Una librería para la terminal y otra para los medidores.
+- [Claude→MiguelRumbo] La terminal necesitó dos piezas, una que la abre y otra que la dibuja.
+- [Claude→MiguelRumbo] Es solo de la persona: las IAs no la ven y nada se guarda.
+
+**Corregido al probarlo:** al cerrarla, lo que se había dejado corriendo de fondo seguía vivo.
+**Comprobado:** en la ventana de Linux: escribir, colores, letras con acento y dibujos, cambiar de pestaña y volver, cerrar y salir. El código encaja en Windows y macOS.
+**Sin comprobar:** verla correr en Windows y macOS.

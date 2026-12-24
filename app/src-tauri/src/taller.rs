@@ -22,6 +22,7 @@ use contratos::navegador::Navegador;
 use contratos::permisos::Permisos;
 use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
+use contratos::terminal::Terminales;
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
 use git::ModuloGit;
@@ -37,6 +38,7 @@ use reparto::ModuloReparto;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
+use terminal::ModuloTerminal;
 
 pub type Motores = Vec<Arc<dyn Motor>>;
 
@@ -53,6 +55,7 @@ pub struct Taller {
     pub github: Arc<dyn GitHub>,
     pub navegador: Arc<dyn Navegador>,
     pub comparaciones: Arc<dyn Comparaciones>,
+    pub terminal: Arc<dyn Terminales>,
     pub pipelines: Arc<dyn Pipelines>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
@@ -183,6 +186,12 @@ impl Taller {
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
         let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone());
         let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
+        let suyos = hilos.clone();
+        let carpeta_de = move |hilo| {
+            let carpeta = suyos.entorno(hilo).map_err(|_| "Ese hilo ya no está")?.carpeta;
+            if carpeta.is_dir() { Ok(carpeta) } else { Err("Su carpeta ya no está donde estaba".into()) }
+        };
+        let terminal = Arc::new(ModuloTerminal::abrir(base.clone(), &avisos, Box::new(carpeta_de)));
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
             proyectos,
@@ -197,6 +206,7 @@ impl Taller {
             github,
             navegador: Arc::new(ModuloNavegador),
             comparaciones,
+            terminal,
             pipelines,
             hilos,
             motores,
@@ -225,6 +235,7 @@ impl Taller {
 
     /// Primero los comandos: así ninguno le pide algo a un hilo que se está cerrando.
     pub fn cerrar(&self) {
+        self.terminal.cerrar_todas();
         self.pipelines.cerrar();
         self.hilos.cerrar();
     }

@@ -69,11 +69,14 @@ import type {
   Solicitud,
   Suma,
   Tarea,
+  Tamano,
+  Tramo,
   Vista,
 } from "./contratos";
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
 import { capacidadesSimuladas } from "./simulado/capacidades";
+import { terminalSimulada } from "./simulado/terminal";
 import { githubSimulado } from "./simulado/github";
 import { pipelinesSimulados } from "./simulado/pipelines";
 import { revisionSimulada } from "./simulado/revision";
@@ -122,6 +125,13 @@ export interface Puente {
   entorno(hilo: number): Promise<Entorno>;
   /** La primera vez tarda un poco. */
   equipo(): Promise<Equipo>;
+  // La consola de la persona en un hilo. Falla con `ErrorTerminal`.
+  abrirTerminal(hilo: number, tamano: Tamano): Promise<void>;
+  /** Lo que siga a `desde`; si no hay nada nuevo, espera unos segundos. */
+  leerTerminal(hilo: number, desde: number): Promise<Tramo>;
+  escribirTerminal(hilo: number, texto: string): Promise<void>;
+  ajustarTerminal(hilo: number, tamano: Tamano): Promise<void>;
+  cerrarTerminal(hilo: number): Promise<void>;
   /** La persona tiene el hilo a la vista. */
   visto(hilo: number): Promise<void>;
   cambios(hilo: number, periodo: Periodo): Promise<Cambios>;
@@ -310,6 +320,11 @@ export const puenteTauri: Puente = {
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
   entorno: (hilo) => pedir("entorno", { hilo }),
   equipo: () => pedir("equipo"),
+  abrirTerminal: (hilo, tamano) => pedir("abrir_terminal", { hilo, tamano }),
+  leerTerminal: (hilo, desde) => pedir("leer_terminal", { hilo, desde }),
+  escribirTerminal: (hilo, texto) => pedir("escribir_terminal", { hilo, texto }),
+  ajustarTerminal: (hilo, tamano) => pedir("ajustar_terminal", { hilo, tamano }),
+  cerrarTerminal: (hilo) => pedir("cerrar_terminal", { hilo }),
   visto: (hilo) => pedir("visto", { hilo }),
   cambios: (hilo, periodo) => pedir("cambios", { hilo, periodo }),
   detalle: (hilo, periodo, ruta, antes) => pedir("detalle", { hilo, periodo, ruta, antes }),
@@ -515,7 +530,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -842,6 +857,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     },
     ...agentesSimulados(),
     ...capacidadesSimuladas(),
+    ...terminalSimulada(),
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),

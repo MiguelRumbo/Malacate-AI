@@ -37,7 +37,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Panel: Detalles | Carpeta, rama, contexto, conectores, quién sigue si la IA se agota, archivos que hizo cada una y «Este equipo» | `modulos/hilos/Entorno.tsx`, `EsteEquipo.tsx` |
 | Panel: Cambios | Último turno, todo el hilo o sin guardar; un archivo a la vez, con comentario por línea y las notas sin enviar. Ampliado es la pantalla 07 del diseño | `modulos/git/Cambios.tsx`, `Codigo.tsx`, `Notas.tsx` |
 | Panel: Archivos | Los de la copia, por carpeta o buscando, solo para leer | `modulos/git/ArchivosHilo.tsx` |
-| Panel: Terminal | Lo que ejecutaron las IAs. **No es una consola**: escribir ahí pediría una dependencia nueva | `modulos/hilos/Terminal.tsx`, `acciones.ts` |
+| Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `acciones.ts` |
 | Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
 | Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/motores.ts`, `Controles.tsx` |
 | Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |
@@ -75,7 +75,7 @@ La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por con
 
 ## Límites de la pantalla
 
-- Solo puede escuchar avisos y llamar a los comandos de la lista. No tiene permisos de archivos, terminal ni diálogos.
+- Solo puede escuchar avisos y llamar a los comandos de la lista. No tiene permisos de archivos ni diálogos. La terminal de la persona es la única forma de ejecutar algo y se apaga en Ajustes ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)).
 - `registrar_proyecto` no recibe una ruta: usa la carpeta que la persona eligió en el diálogo del sistema.
 - La política de contenido no admite nada de internet ni código en línea. La ventana no navega a otra página ni abre otras.
 
@@ -104,7 +104,7 @@ Para comprobar un corte sin gastar cuota, en Linux:
 ## Pendientes y riesgos
 
 - Comprobada solo en Linux.
-- «Terminal» reconoce los comandos de Claude y Codex por cómo los nombran. Con Antigravity no se ha visto ninguno real.
+- «Lo de las IAs» reconoce los comandos de Claude y Codex por cómo los nombran. Con Antigravity no se ha visto ninguno real.
 - Arrastrar reglas en la ventana real no se ha probado; en Windows, Tauri puede interceptarlo (`dragDropEnabled`). Los botones de subir y bajar no dependen de eso.
 - Lo que se cambia en una propuesta sin abrirla se pierde al salir de la conversación.
 - Agentes busca el motivo en los últimos 500 eventos de quien pidió el ayudante.
