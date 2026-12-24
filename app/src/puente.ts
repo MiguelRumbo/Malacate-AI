@@ -19,18 +19,22 @@ import type {
   Envio,
   Estado,
   Evento,
+  Filtro,
   Hilo,
   Ia,
+  Informe,
   Modelo,
   Modo,
   Nuevo,
   Paquete,
+  Por,
   Proyecto,
   Regla,
   ReglaDeReparto,
   Reglas,
   Resultado,
   Solicitud,
+  Suma,
   Tarea,
 } from "./contratos";
 import { textos } from "./textos/es";
@@ -101,6 +105,13 @@ export interface Puente {
   quitarRegla(id: number): Promise<void>;
   ajustes(): Promise<Ajustes>;
   cambiarAjustes(ajustes: Ajustes): Promise<void>;
+  consumo(filtro: Filtro, por: Por): Promise<Informe>;
+  /** `false`: la persona cerró el diálogo. */
+  exportarConsumo(filtro: Filtro): Promise<boolean>;
+  consumoEnPausa(proyecto: number): Promise<boolean>;
+  pausarConsumo(proyecto: number, pausa: boolean): Promise<void>;
+  /** Para siempre. `null`: el de todos los proyectos. */
+  borrarConsumo(proyecto: number | null): Promise<void>;
   /** Devuelve la función que deja de escuchar. */
   escuchar(cb: (aviso: Aviso) => void): () => void;
 }
@@ -158,6 +169,11 @@ export const puenteTauri: Puente = {
   quitarRegla: (id) => pedir("quitar_regla", { id }),
   ajustes: () => pedir("ajustes"),
   cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
+  consumo: (filtro, por) => pedir("consumo", { filtro, por }),
+  exportarConsumo: (filtro) => pedir("exportar_consumo", { filtro }),
+  consumoEnPausa: (proyecto) => pedir("consumo_en_pausa", { proyecto }),
+  pausarConsumo: (proyecto, pausa) => pedir("pausar_consumo", { proyecto, pausa }),
+  borrarConsumo: (proyecto) => pedir("borrar_consumo", { proyecto }),
   escuchar(cb) {
     const dejar = listen<Aviso>("aviso", (e) => cb(e.payload));
     escuchando = Promise.all([escuchando, dejar]);
@@ -354,7 +370,10 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     anotar(1, { tipo: "Permiso", dato: pendientes[0]! });
   }
 
+  const consumo = consumoSimulado(escena === "consumo-sin-datos");
+
   return {
+    ...consumo,
     proyectos: async () => structuredClone(proyectos),
     elegirCarpeta: async () => (carpeta = `${t.carpeta}-${proyectos.length + 1}`),
     async registrarProyecto(nombre, ia) {
@@ -566,6 +585,84 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     escuchar(cb) {
       oyentes.add(cb);
       return () => void oyentes.delete(cb);
+    },
+  };
+}
+
+/** Turnos inventados de los últimos 30 días, sumados como lo haría el módulo. */
+function consumoSimulado(vacio: boolean) {
+  const modelos = [
+    { ia: "Claude", modelo: "opus", precio: 9 },
+    { ia: "Claude", modelo: "sonnet", precio: 3 },
+    { ia: "Codex", modelo: "gpt", precio: 4 },
+    { ia: "Antigravity", modelo: "gemini", precio: 0 },
+  ] as const;
+  const tareas: Tarea[] = ["Implementar", "Diseno", "Revisar", "Documentar", "Depurar"];
+  let turnos = (vacio ? [] : Array.from({ length: 90 }, (_, i) => i)).map((i) => {
+    const cuando = new Date();
+    cuando.setDate(cuando.getDate() - (i % 29));
+    cuando.setHours(9 + ((i * 7) % 11), 0, 0, 0);
+    const { ia, modelo, precio } = modelos[i % modelos.length]!;
+    return { proyecto: i % 5 ? 1 : 2, hilo: i % 5 ? 1 : 2, ia, modelo, precio, tarea: tareas[i % tareas.length]!, cuando, peso: 1 + (i % 6) };
+  });
+  const pausados = new Set<number>();
+  type Turno = (typeof turnos)[number];
+  const sumar = (lista: Turno[]): Suma => {
+    const s: Suma = { turnos: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: 0, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
+    for (const { ia, precio, peso } of lista) {
+      s.turnos++;
+      s.entrada_nueva += 9_000 * peso;
+      s.cache_leida += 180_000 * peso;
+      if (ia !== "Antigravity") s.cache_escrita += 12_000 * peso;
+      s.salida += 6_000 * peso;
+      s.trabajo += 90_000 * peso;
+      s.espera_permiso += peso === 6 ? 240_000 : 0;
+      s.reloj += 80_000 * peso;
+      s.equivalente += precio * 30_000 * peso;
+      s.ahorro_cache += precio * 90_000 * peso;
+      if (precio) s.estimado = true;
+      else s.sin_precio++;
+    }
+    return s;
+  };
+  const dentro = ({ proyecto, hilo, desde, hasta }: Filtro) =>
+    turnos.filter(
+      (t) =>
+        (proyecto === null || t.proyecto === proyecto) &&
+        (hilo === null || t.hilo === hilo) &&
+        (desde === null || t.cuando.getTime() >= desde) &&
+        (hasta === null || t.cuando.getTime() < hasta),
+    );
+  const dos = (n: number) => String(n).padStart(2, "0");
+  const claves: Record<Por, (t: Turno) => string> = {
+    Ia: (t) => t.ia,
+    Modelo: (t) => t.modelo,
+    Esfuerzo: (t) => (t.peso > 3 ? "high" : "medium"),
+    Tarea: (t) => t.tarea,
+    Proyecto: (t) => String(t.proyecto),
+    Hilo: (t) => String(t.hilo),
+    Dia: (t) => `${t.cuando.getFullYear()}-${dos(t.cuando.getMonth() + 1)}-${dos(t.cuando.getDate())}`,
+    Hora: (t) => dos(t.cuando.getHours()),
+  };
+  return {
+    async consumo(filtro: Filtro, por: Por): Promise<Informe> {
+      const lista = dentro(filtro);
+      const grupos = new Map<string, Turno[]>();
+      for (const t of lista) grupos.set(claves[por](t), [...(grupos.get(claves[por](t)) ?? []), t]);
+      return {
+        total: sumar(lista),
+        filas: [...grupos].sort(([a], [b]) => a.localeCompare(b)).map(([clave, suyos]) => ({ clave, suma: sumar(suyos) })),
+        precios: lista.some((t) => t.precio) ? "2026-12-23" : null,
+      };
+    },
+    exportarConsumo: async (_filtro: Filtro) => true,
+    consumoEnPausa: async (proyecto: number) => pausados.has(proyecto),
+    async pausarConsumo(proyecto: number, pausa: boolean) {
+      if (pausa) pausados.add(proyecto);
+      else pausados.delete(proyecto);
+    },
+    async borrarConsumo(proyecto: number | null) {
+      turnos = turnos.filter((t) => proyecto !== null && t.proyecto !== proyecto);
     },
   };
 }

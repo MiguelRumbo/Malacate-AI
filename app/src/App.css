@@ -38,6 +38,11 @@
   margin-top: auto;
 }
 
+/* Consumo y Ajustes van juntos al pie. */
+.app-consumo {
+  margin-bottom: -12px;
+}
+
 .app-ajustes {
   display: flex;
   flex: none;

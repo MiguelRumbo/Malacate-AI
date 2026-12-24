@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Abierto, CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
+import { Consumo } from "./modulos/consumo/Consumo";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { Agentes } from "./modulos/delegacion/Agentes";
 import { esPrincipal, nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Trabajo";
@@ -23,7 +24,7 @@ import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyec
 import { Reparto } from "./modulos/reparto/Reparto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { ArrowLeft, PanelRight, Settings } from "lucide-react";
+import { ArrowLeft, ChartColumn, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
 import { Pestanas } from "./ui/Pestanas";
@@ -35,7 +36,7 @@ const ANCHO_CON_ENTORNO = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "nuevo", "necesita", "motores", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "nuevo", "necesita", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
@@ -77,6 +78,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   // Hilos cuya copia nació sin sus archivos grandes.
   const [conLfs, setConLfs] = useState<number[]>([]);
   const [falloHilo, setFalloHilo] = useState<{ hilo: number; texto: string } | null>(null);
+  // El hilo con el que se abre Consumo; sin él, el proyecto elegido entero.
+  const [consumoHilo, setConsumoHilo] = useState<number | null>(null);
   const borradores = useRef(new Map<number, string>());
 
   const releerPendientes = useCallback(async () => {
@@ -309,6 +312,23 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }
         />
       );
+    if (vista === "consumo")
+      return (
+        <Consumo
+          key={`${proyecto?.id} ${consumoHilo}`}
+          puente={puente}
+          proyectos={datos.proyectos}
+          hilos={datos.hilos}
+          proyecto={proyecto?.id ?? null}
+          hilo={consumoHilo}
+          nombreDe={nombreDe}
+          nombreModelo={(id) => (motores ?? []).flatMap((m) => m.modelos).find((m) => m.id === id)?.nombre ?? id}
+          alIr={(id) => {
+            setElegido(id);
+            setVista("hilo");
+          }}
+        />
+      );
     if (!proyecto || !hilo) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
     if (vista === "nuevo") {
       const principal = hilos.find(esPrincipal) ?? hilo;
@@ -436,7 +456,18 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             />
             </Trato.Provider>
           </Resguardo>
-          {entorno && <Entorno key={`entorno-${hilo.id}`} puente={puente} proyecto={proyecto} hilo={hilo} />}
+          {entorno && (
+            <Entorno
+              key={`entorno-${hilo.id}`}
+              puente={puente}
+              proyecto={proyecto}
+              hilo={hilo}
+              alVerConsumo={() => {
+                setConsumoHilo(hilo.id);
+                setVista("consumo");
+              }}
+            />
+          )}
         </div>
       </>
     );
@@ -473,8 +504,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alElegir={(id) => {
             setElegido(id);
             setFormulario(false);
-            // En Ajustes, elegir otro proyecto enseña sus permisos.
-            setVista((v) => (v === "ajustes" ? v : "hilo"));
+            setConsumoHilo(null);
+            // En Ajustes, elegir otro proyecto enseña sus permisos; en Consumo, su consumo.
+            setVista((v) => (v === "ajustes" || v === "consumo" ? v : "hilo"));
           }}
           alAgregar={() => {
             setFormulario(true);
@@ -482,6 +514,19 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }}
         />
         <ListaMotores motores={motores} cuotas={cuotas} alAbrir={() => setVista("motores")} />
+        <button
+          type="button"
+          className="app-ajustes app-consumo"
+          aria-current={vista === "consumo" ? "page" : undefined}
+          onClick={() => {
+            setConsumoHilo(null);
+            setFormulario(false);
+            setVista("consumo");
+          }}
+        >
+          <ChartColumn size={16} aria-hidden="true" />
+          {textos.consumo.titulo}
+        </button>
         <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => setVista("ajustes")}>
           <Settings size={16} aria-hidden="true" />
           {textos.ajustes.titulo}
