@@ -130,3 +130,25 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Reducir las preguntas innecesarias anotadas en el plan.
 
 **Siguiente paso sugerido:** el ensayo real, cuando se reinicie la cuota de Claude.
+
+## 2026-12-23: Etapa 0, ensayo con las IAs reales
+
+**Contexto:** MiguelRumbo autorizó el ensayo al reiniciarse la cuota de Claude.
+
+**Hecho:** relevo, freno y ayudante comprobados con Claude, Codex y Antigravity ([resultado](planes/2026-12-23-etapa-0-prueba-real.md#resultado-del-ensayo-real-2026-12-23)). Se corrigieron dos fallos que las pruebas simuladas no mostraban.
+
+**Decisiones:**
+- [Claude] Usar modelos ligeros en el ensayo para gastar menos cuota.
+- [Claude] Avisar a Codex de su entorno limitado al abrir cada conversación, sin quitar las instrucciones personales.
+
+**Imprevistos:**
+- Se anunciaron unos 12 mensajes y fueron 39, por repetir tras cada corrección.
+- Antigravity crea archivos sin consultar y deja una carpeta `mcp/malacate` en su configuración.
+
+**Aprendizaje:** un acierto no basta con una IA. El freno de Codex pasó la primera vez y falló la segunda; se dio por bueno tras cuatro seguidas.
+
+**Pendientes:**
+- [ ] Encontrar cómo hacer que Antigravity consulte antes de escribir, o contenerlo por fuera.
+- [ ] Guardar el error de cuota agotada la primera vez que ocurra.
+
+**Siguiente paso sugerido:** cerrar la rama y planear la etapa 1, la primera ventana.

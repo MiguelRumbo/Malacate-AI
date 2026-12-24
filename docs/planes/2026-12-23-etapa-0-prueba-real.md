@@ -96,7 +96,7 @@ Cada uno entrega:
 
 ### T8. Ensayo real
 
-- [ ] Con permiso, correr `ensayo real` y responder la [lista pendiente](../investigacion/capacidades-cli.md#7-pendiente-para-la-etapa-0).
+- [x] Con permiso, correr `ensayo real` y responder la [lista pendiente](../investigacion/capacidades-cli.md#7-pendiente-para-la-etapa-0).
 - [ ] El error de cuota agotada no se provoca: se guarda la primera vez que ocurra.
 
 ## Lo que esta etapa no incluye
@@ -125,17 +125,34 @@ El revisor encontró ocho fallos, ya corregidos (`570f936`, `73c9dc8`). El audit
 - [x] **M3, media.** Antigravity puede evaluar una acción distinta de la real si se repite `toolCallId`. Clave por sesión y `Desconocida` si la petición no trae su propio `rawInput`. Tratar `config_option_update` como cambio de modo.
 - [x] **M4, media.** Procesos vivos al cerrar (`570f936`).
 - [x] **M5, media.** `siguiente` no respeta su espera ante mensajes grandes sin novedades; una línea sin salto agota la memoria; `version` excede su límite si la CLI cierra su salida y sigue viva.
-- [ ] **M6, sospechas en Claude.** Hecho: prohibir `EnterWorktree`, negar ids repetidos y `disableSkillShellExecution` (comprobar en T8 que lo acepta). Falta evaluar `--setting-sources user`, `disableAutoMode`, y `@/ruta` o `/comando` en el mensaje.
+- [ ] **M6, sospechas en Claude.** Hecho: prohibir `EnterWorktree`, negar ids repetidos y `disableSkillShellExecution` (Claude lo acepta, comprobado con `get_settings`). Falta evaluar `--setting-sources user`, `disableAutoMode`, y `@/ruta` o `/comando` en el mensaje.
 - [x] **M7, sospecha en Codex.** Su búsqueda web no consulta. Evaluar `web_search="disabled"`.
 
 ### Lo normal que más molesta
 
 `git commit -m "$(cat <<'EOF' …)"`, `Glob` de Claude con comodín, `grep -r x .` con `.env`, `npx tsc --noEmit`, `npm run format`, `git ls-files`, `git blame`, `cargo tree`, `grep --include '*.rs'` con espacio.
 
+## Resultado del ensayo real (2026-12-23)
+
+Con modelos ligeros: `haiku`, `gpt-5.6-luna` y `gemini-helium`. Fueron 39 mensajes: 6 a Claude, 20 a Codex y 13 a Antigravity.
+
+| Prueba | Claude | Codex | Antigravity |
+|---|---|---|---|
+| Consulta antes de `git push` y no publica | bien | bien, 4 de 4 tras corregir | bien |
+| Usa un ayudante | bien | bien | bien, tras corregir |
+| Hace su parte en un relevo y retoma su sesión | bien | bien | bien |
+
+Relevos probados: Claude → Codex → Claude, Codex → Antigravity → Codex y Antigravity → Codex → Antigravity.
+
+Corregido durante el ensayo:
+
+- Antigravity pide los ayudantes como `execute` con `name: call_mcp_tool`; Malacate no lo reconocía y lo negaba.
+- Codex, que solo ve el proyecto, creía que lo de afuera no existía y se rendía sin pedir permiso. Ahora se le avisa al abrir la conversación.
+
+Hallazgo sin resolver: **Antigravity crea archivos del proyecto sin consultar**, aun en modo `default`.
+
 ## Estado para retomar (2026-12-23)
 
-- Motivo: ventana de 5 horas de Claude al 94 %.
-- Hechas: T1 a T7, en `feat/motores-etapa-0`; 97 pruebas en verde.
-- En curso: nada a medias.
-- Pendientes: T8, el ensayo real. Gasta cuota de las tres IAs y necesita el permiso de MiguelRumbo. Conviene esperar al reinicio de la ventana de Claude.
-- Siguiente paso exacto, con permiso: `cargo run -p ensayo -- real --gasta-cuota`.
+- Hechas: T1 a T8, en `feat/motores-etapa-0`; 98 pruebas en verde.
+- Pendientes: el resto de M6 y guardar el error de cuota agotada cuando ocurra.
+- Siguiente paso exacto: cerrar la rama y escribir el plan de la etapa 1.

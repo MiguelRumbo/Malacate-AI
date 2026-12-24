@@ -51,7 +51,7 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - La base local no va cifrada. Quien entre a la sesión del equipo puede leerla.
 - La detección de secretos nunca es completa.
 - Alguna CLI podría no dejar interceptar una acción delicada, o actuar sin consultar a la app según su propia configuración. Se comprueba en la etapa 0; mientras no se resuelva, no se ofrece Auto con ese motor ([ADR 0006](adr/0006-permisos-automaticos.md)).
-- **Antigravity** cumple permisos guardados antes por la persona sin consultar a Malacate. No se le ofrece Auto.
+- **Antigravity** crea archivos del proyecto sin consultar, y cumple permisos guardados antes por la persona sin consultar a Malacate. No se le ofrece Auto.
 - **Codex** cumple las reglas personales de `~/.codex/rules` sin consultar. Falta avisar si existen.
 - **Lo que corre por dentro** una prueba, compilación o instalación no se ve. Contenerlo pide aislar el proceso.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.
