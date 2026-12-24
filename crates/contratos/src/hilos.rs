@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.5.0.
+//! Contrato de `hilos`, versión 0.6.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
@@ -45,9 +45,47 @@ pub enum Estado {
 pub struct Hilo {
     pub id: i64,
     pub proyecto: i64,
-    /// La copia de trabajo (worktree) que retomó. `None`: el chat principal, en la carpeta del proyecto.
+    /// La copia de trabajo (worktree) en que trabaja. `None`: el chat principal, en la carpeta del proyecto. En la
+    /// papelera, dice a dónde volvería.
     pub copia: Option<PathBuf>,
+    /// El que puso la persona al abrirlo. `None`: el principal o una copia retomada.
+    pub titulo: Option<String>,
+    pub situacion: Situacion,
     pub estado: Estado,
+}
+
+/// En qué etapa de su vida está el hilo. El principal siempre está abierto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Situacion {
+    Abierto,
+    /// Entregó su resumen. Escribirle lo abre otra vez.
+    Terminado,
+    /// Fuera de la vista, con su carpeta donde estaba. Escribirle lo abre otra vez.
+    Archivado,
+    /// Su carpeta está en la papelera.
+    EnPapelera,
+    /// Su carpeta se borró para siempre. Quedan la rama y la conversación.
+    Vaciado,
+}
+
+/// Un trabajo aparte, con su propia copia.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Nuevo {
+    pub titulo: String,
+    /// El objetivo: es su primer mensaje.
+    pub envio: Envio,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Abierto {
+    pub hilo: Hilo,
+    /// Archivos del proyecto que no viajaron por no estar guardados en Git.
+    pub sin_guardar: u32,
+    /// Hay archivos grandes que quedaron como referencias.
+    pub con_lfs: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -122,7 +160,25 @@ pub enum Contenido {
     EspacioLiberado {
         ia: Ia,
     },
+    /// En el principal: lo que dejó un hilo al terminar.
+    Entrega(Entrega),
     Fin,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Entrega {
+    pub hilo: i64,
+    pub titulo: String,
+    /// La última que trabajó en él.
+    pub ia: Ia,
+    /// Su última respuesta. Vacío: no dejó ninguna.
+    pub resumen: String,
+    /// Los primeros que cambiaron desde que se abrió.
+    pub archivos: Vec<String>,
+    /// Cuántos cambiaron. `None`: no se pudo saber.
+    pub total: Option<u32>,
+    pub rama: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -214,6 +270,16 @@ pub enum ErrorHilos {
     NadaQueLiberar,
     /// Esa carpeta no se puede retomar, y por qué.
     CopiaInvalida(String),
+    /// Git no pudo, y por qué. Nada cambió.
+    Git(String),
+    /// Eso no se hace con el chat principal.
+    EsPrincipal,
+    /// Ninguna IA ha trabajado en él.
+    NadaQueEntregar,
+    /// Hay que restaurarlo antes.
+    EnPapelera,
+    /// Solo se borra para siempre lo que está en la papelera.
+    FueraDePapelera,
     Base(String),
 }
 
@@ -222,7 +288,19 @@ pub trait Hilos: Send + Sync {
     fn principal(&self, proyecto: i64) -> Result<Hilo, ErrorHilos>;
     /// El hilo que trabaja en esa copia del repositorio. Lo crea si falta.
     fn de_copia(&self, proyecto: i64, copia: &Path) -> Result<Hilo, ErrorHilos>;
-    /// El principal, si ya existe, y los de copias, en orden de creación.
+    /// Crea la copia y el hilo, y le envía su objetivo.
+    fn abrir(&self, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos>;
+    /// Entrega su resumen al chat principal. Si ya no estaba abierto, no hace nada.
+    fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Lo saca de la vista. No toca su carpeta.
+    fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Mueve su carpeta a la papelera, con todo. Si no se puede, el hilo queda como estaba.
+    fn borrar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Lo deja abierto, con su carpeta donde estaba.
+    fn restaurar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Borra para siempre una carpeta de la papelera.
+    fn vaciar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// El principal, si ya existe, y los demás, menos los vaciados, en orden de creación.
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos>;
     /// Guarda el mensaje antes de volver; el turno corre aparte.
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos>;

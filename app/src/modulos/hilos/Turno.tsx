@@ -115,6 +115,12 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
           {textos.contexto.liberado(textos.ias[c.dato.ia])}
         </p>,
       );
+    else if (c.tipo === "Entrega")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.hilo.entrega(visible(c.dato.titulo))}
+        </p>,
+      );
     else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
     else if (!(seguido && c.dato.tipo === "SinCuota"))
       salida.push(

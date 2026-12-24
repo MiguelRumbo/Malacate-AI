@@ -280,6 +280,7 @@ export const textos = {
     cargando: "Abriendo la conversación…",
     anteriores: "Ver mensajes anteriores",
     irAlFinal: "Ir al final",
+    entrega: (titulo: string) => `Terminó el hilo «${titulo}».`,
     accion: "Acción",
     pausa: "En pausa hasta que decidas",
     estado: { Listo: "Listo", Trabajando: "Trabajando", EsperaPermiso: "Te necesita", EsperaCuota: "Espera cuota", Interrumpido: "Interrumpido" },
@@ -391,6 +392,11 @@ export const textos = {
     NadaQueLiberar: "Esa IA no tiene nada guardado que liberar.",
     IaNoPermitida: "Este proyecto no permite usar esa IA.",
     CarpetaEnUso: (proyecto: string) => `Esa carpeta ya es parte del proyecto «${proyecto}», o contiene la suya.`,
+    Git: (motivo: string) => `Git no pudo hacerlo y nada cambió. ${motivo}`,
+    EsPrincipal: "Eso no se puede hacer con el chat principal.",
+    NadaQueEntregar: "Ninguna IA ha trabajado todavía en ese hilo.",
+    EnPapelera: "Ese hilo está en la papelera. Restáuralo primero.",
+    FueraDePapelera: "Solo se borra para siempre lo que está en la papelera.",
     CopiaInvalida: (motivo: string) => `Esa copia no se puede retomar. ${motivo}.`,
     CarpetaInvalida: (motivo: string) => `Esa carpeta no se puede usar. ${motivo}`,
     ReglaInvalida: (motivo: string) => `Esa regla no es válida. ${motivo}`,
@@ -504,7 +510,7 @@ export function explicar(error: unknown): string {
   const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
   const t = textos.errores;
   if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
-  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida") return t[tipo](String(dato));
+  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "Git") return t[tipo](String(dato));
   const fijo = t[tipo as keyof typeof t];
   return typeof fijo === "string" ? fijo : t.otro;
 }

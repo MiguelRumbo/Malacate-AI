@@ -1,5 +1,6 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
+use crate::repositorio::Sabe;
 use crate::resultados::creados;
 use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
@@ -121,8 +122,8 @@ struct Listo {
     ia: Ia,
     motor: Arc<dyn Motor>,
     pedido: Pedido,
-    /// Lo que la IA sabrá del proyecto al recibir el mensaje.
-    conoce: String,
+    /// Lo que la IA sabrá al recibir el mensaje.
+    sabe: Sabe,
     salida: Salida,
 }
 
@@ -130,7 +131,7 @@ struct Curso<'a> {
     hilo: i64,
     turno: i64,
     ia: Ia,
-    conoce: String,
+    sabe: Sabe,
     texto: String,
     desde: Instant,
     /// Cuándo llegó lo último.
@@ -445,7 +446,7 @@ impl Interno {
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
-        let (paquete, conoce) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
+        let (paquete, sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
         let mensaje = match &paquete {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
             None => texto,
@@ -486,7 +487,7 @@ impl Interno {
             ia,
             motor,
             pedido,
-            conoce,
+            sabe,
             salida,
         })))
     }
@@ -519,7 +520,7 @@ impl Interno {
             hilo,
             turno: listo.turno,
             ia: listo.ia,
-            conoce: listo.conoce,
+            sabe: listo.sabe,
             texto: String::new(),
             desde: Instant::now(),
             llego: Instant::now(),
@@ -590,8 +591,8 @@ impl Interno {
                 return Ok(());
             }
             EventoMotor::Sesion(id) => {
-                let Curso { hilo, turno, ia, ref conoce, .. } = *curso;
-                return self.repo.guardar_sesion(hilo, turno, ia, &id, conoce).map_err(fallo);
+                let Curso { hilo, turno, ia, ref sabe, .. } = *curso;
+                return self.repo.guardar_sesion(hilo, turno, ia, &id, sabe).map_err(fallo);
             }
             EventoMotor::Cuota(ventanas) => {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);

@@ -403,7 +403,8 @@ impl Contexto for ContextoDoble {
     }
 }
 
-/// Git no contesta. Mientras tanto puede pasar algo. Lo segundo son las copias que reconoce.
+/// Git no contesta su estado. Mientras tanto puede pasar algo. Lo segundo son las copias que reconoce: carpetas
+/// corrientes, que sí se crean y se mueven.
 #[derive(Default)]
 pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>, pub Mutex<Vec<PathBuf>>);
 
@@ -424,17 +425,26 @@ impl Git for GitRoto {
     fn reconoce(&self, _: &Path, copia: &Path) -> bool {
         self.1.lock().unwrap().iter().any(|c| c == copia)
     }
-    fn crear(&self, _: &Path, _: &Path, _: &str) -> Result<Creada, ErrorGit> {
-        Err(ErrorGit("no contesta".into()))
+    fn crear(&self, _: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
+        let carpeta = lugar.join(nombre);
+        std::fs::create_dir_all(&carpeta).map_err(|e| ErrorGit(e.to_string()))?;
+        self.1.lock().unwrap().push(carpeta.clone());
+        Ok(Creada { carpeta, rama: format!("hilo/{nombre}"), desde: "c0".into(), sin_guardar: 2, con_lfs: false })
     }
-    fn mover(&self, _: &Path, _: &Path, _: &Path) -> Result<(), ErrorGit> {
-        Err(ErrorGit("no contesta".into()))
+    fn mover(&self, _: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit> {
+        std::fs::create_dir_all(destino.parent().unwrap()).unwrap();
+        std::fs::rename(copia, destino).map_err(|e| ErrorGit(e.to_string()))?;
+        self.1.lock().unwrap().iter_mut().filter(|c| *c == copia).for_each(|c| *c = destino.into());
+        Ok(())
     }
-    fn eliminar(&self, _: &Path, _: &Path, _: &Path) -> Result<(), ErrorGit> {
-        Err(ErrorGit("no contesta".into()))
+    fn eliminar(&self, _: &Path, copia: &Path, papelera: &Path) -> Result<(), ErrorGit> {
+        assert_eq!(copia.parent(), Some(papelera));
+        self.1.lock().unwrap().retain(|c| c != copia);
+        std::fs::remove_dir_all(copia).map_err(|e| ErrorGit(e.to_string()))
     }
-    fn cambiados(&self, _: &Path, _: &str) -> Result<Vec<String>, ErrorGit> {
-        Err(ErrorGit("no contesta".into()))
+    fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit> {
+        assert_eq!(desde, "c0");
+        Ok(self.inventario(copia)?.unwrap().archivos.into_iter().collect())
     }
 }
 
@@ -510,6 +520,7 @@ impl Mundo {
             git: git.clone(),
             consumo: consumo.clone(),
             motores: vec![claude.clone(), codex.clone()],
+            copias: carpeta.path().join("Malacate"),
         };
         let hilos = Arc::new(ModuloHilos::abrir(base.clone(), avisos.clone(), servicios.clone()).unwrap());
         let hilo = hilos.principal(1).unwrap().id;

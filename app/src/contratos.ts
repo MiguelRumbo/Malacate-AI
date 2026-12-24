@@ -90,11 +90,52 @@ hasta: number,
  */
 desde: number, } } | { "tipo": "Interrumpido", "dato": Motivo };
 
+export type Situacion = "Abierto" | "Terminado" | "Archivado" | "EnPapelera" | "Vaciado";
+
 export type Hilo = { id: number, proyecto: number, 
 /**
- * La copia de trabajo (worktree) que retomó. `None`: el chat principal, en la carpeta del proyecto.
+ * La copia de trabajo (worktree) en que trabaja. `None`: el chat principal, en la carpeta del proyecto. En la
+ * papelera, dice a dónde volvería.
  */
-copia: string | null, estado: Estado, };
+copia: string | null, 
+/**
+ * El que puso la persona al abrirlo. `None`: el principal o una copia retomada.
+ */
+titulo: string | null, situacion: Situacion, estado: Estado, };
+
+export type Nuevo = { titulo: string, 
+/**
+ * El objetivo: es su primer mensaje.
+ */
+envio: Envio, };
+
+export type Abierto = { hilo: Hilo, 
+/**
+ * Archivos del proyecto que no viajaron por no estar guardados en Git.
+ */
+sin_guardar: number, 
+/**
+ * Hay archivos grandes que quedaron como referencias.
+ */
+con_lfs: boolean, };
+
+export type Entrega = { hilo: number, titulo: string, 
+/**
+ * La última que trabajó en él.
+ */
+ia: Ia, 
+/**
+ * Su última respuesta. Vacío: no dejó ninguna.
+ */
+resumen: string, 
+/**
+ * Los primeros que cambiaron desde que se abrió.
+ */
+archivos: Array<string>, 
+/**
+ * Cuántos cambiaron. `None`: no se pudo saber.
+ */
+total: number | null, rama: string | null, };
 
 export type Envio = { texto: string, 
 /**
@@ -156,7 +197,7 @@ paquete: number | null, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_q
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -168,7 +209,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -282,4 +323,4 @@ movida: number | null, };
 
 export type ErrorGit = string;
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };

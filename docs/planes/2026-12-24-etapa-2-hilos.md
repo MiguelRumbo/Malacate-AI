@@ -71,10 +71,10 @@ fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit>;
 pub struct Creada { pub carpeta: PathBuf, pub rama: String, pub desde: String, pub sin_guardar: u32, pub con_lfs: bool }
 ```
 
-`hilos` 0.6.0: `Hilo` gana `titulo: Option<String>`, `objetivo: Option<String>`, `padre: Option<i64>`, `situacion: Situacion` (`Abierto`, `Terminado`, `Archivado`, `EnPapelera`) y `desde: Option<String>`. `Estado` gana `EsperaLugar`. `Contenido` gana `Entrega { hilo, titulo, resumen, archivos, rama }`. Métodos: `abrir(proyecto, Nuevo { titulo, objetivo, envio })`, `terminar(hilo)`, `archivar(hilo)`, `borrar(hilo)`, `restaurar(hilo)`, `vaciar(hilo)`. `Aviso::Hilo(Hilo)` avisa que cambió la lista.
+`hilos` 0.6.0: `Hilo` gana `titulo: Option<String>` y `situacion: Situacion` (`Abierto`, `Terminado`, `Archivado`, `EnPapelera`, `Vaciado`). El objetivo es el primer mensaje, y `padre` llega con los ayudantes (2B-3). `Estado` gana `EsperaLugar` (2A-4). `Contenido` gana `Entrega { hilo, titulo, ia, resumen, archivos, total, rama }`. Métodos: `abrir(proyecto, Nuevo { titulo, envio })`, `terminar(hilo)`, `archivar(hilo)`, `borrar(hilo)`, `restaurar(hilo)`, `vaciar(hilo)`. `Aviso::Hilo(Hilo)` avisa que cambió la lista.
 
 - [x] ADR 0015 y contrato de `git`.
-- [ ] Contrato de `hilos`, tipos de la pantalla y su documento. Va en el commit de 2A-3.
+- [x] Contrato de `hilos`, tipos de la pantalla y su documento.
 
 ### 2A-2. Copias y papelera en `git`
 
@@ -89,12 +89,12 @@ pub struct Creada { pub carpeta: PathBuf, pub rama: String, pub desde: String, p
 
 El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la charla del principal. Al terminar, `Entrega` se guarda en el principal, y la siguiente IA del principal la recibe como dato delimitado (L-0005), aunque ya tuviera su sesión abierta.
 
-- [ ] `rf_33_recibe_objetivo_decisiones_y_memoria_no_la_charla`
-- [ ] `rf_34_la_entrega_llega_al_principal_con_sus_archivos`, y otra vez tras cerrar y abrir la app sin duplicarse.
-- [ ] `rf_34_la_ia_del_principal_se_entera_una_sola_vez`
-- [ ] `rf_36_borrar_con_un_turno_en_marcha_devuelve_ocupado`
-- [ ] `rf_11_un_hilo_nuevo_respeta_la_lista_de_ias`
-- [ ] `rnf_12` con una base del 1C: los hilos de copias retomadas siguen y salen como abiertos.
+- [x] `rf_33_recibe_objetivo_decisiones_y_memoria_no_la_charla`
+- [x] `rf_34_la_entrega_llega_al_principal_con_sus_archivos`, y otra vez tras cerrar y abrir la app sin duplicarse.
+- [x] `rf_34_la_ia_del_principal_se_entera_una_sola_vez`
+- [x] `rf_36_borrar_con_un_turno_en_marcha_devuelve_ocupado`
+- [x] RF-11 en un hilo nuevo, dentro de `rf_31_lo_que_no_se_puede_abrir_no_deja_copia`
+- [x] `rnf_12` con una base anterior: los hilos de copias retomadas siguen y salen como abiertos.
 
 ### 2A-4. Varios a la vez
 

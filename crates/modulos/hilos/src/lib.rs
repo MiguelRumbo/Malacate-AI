@@ -6,6 +6,7 @@ mod paquete;
 mod repositorio;
 mod resultados;
 mod turno;
+mod vida;
 
 use contratos::avisos::Aviso;
 use contratos::consumo::Consumos;
@@ -18,7 +19,7 @@ use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Reparto};
 use nucleo::{Avisos, Base};
-use repositorio::{Repositorio, en_marcha, estado_tapado};
+use repositorio::{Repositorio, en_marcha, estado_tapado, sin_carpeta};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -36,6 +37,13 @@ pub struct Servicios {
     pub git: Arc<dyn Git>,
     pub consumo: Arc<dyn Consumos>,
     pub motores: Vec<Arc<dyn Motor>>,
+    /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
+    pub copias: PathBuf,
+}
+
+/// Donde quedan las carpetas de los hilos borrados.
+pub fn papelera(copias: &Path) -> PathBuf {
+    copias.join(".papelera")
 }
 
 pub struct ModuloHilos(Arc<Interno>);
@@ -50,6 +58,8 @@ struct Interno {
     activos: Mutex<Activos>,
     termino: Condvar,
     cerrado: AtomicBool,
+    /// Una sola carpeta de hilo cambia de lugar a la vez.
+    mudanza: Mutex<()>,
 }
 
 impl ModuloHilos {
@@ -61,6 +71,7 @@ impl ModuloHilos {
             activos: Mutex::default(),
             termino: Condvar::new(),
             cerrado: AtomicBool::new(false),
+            mudanza: Mutex::default(),
         });
         let a_medias = interno.repo.a_medias()?;
         for (hilo, estado) in &a_medias {
@@ -247,9 +258,45 @@ impl Hilos for ModuloHilos {
 
     fn de_copia(&self, proyecto: i64, copia: &Path) -> Result<Hilo, ErrorHilos> {
         let proyecto = self.0.proyecto(proyecto)?;
+        if copia.starts_with(papelera(&self.0.servicios.copias)) {
+            return Err(ErrorHilos::EnPapelera);
+        }
         self.0.copia_valida(&proyecto, copia).map_err(ErrorHilos::CopiaInvalida)?;
         let ilegible = || ErrorHilos::CopiaInvalida("El nombre de esa carpeta no se puede guardar".into());
-        self.0.repo.abrir_hilo(proyecto.id, copia.to_str().ok_or_else(ilegible)?)
+        let hilo = self.0.repo.abrir_hilo(proyecto.id, copia.to_str().ok_or_else(ilegible)?)?;
+        match hilo.situacion {
+            // Hay otra carpeta donde estaba la suya.
+            Situacion::EnPapelera => Err(ErrorHilos::EnPapelera),
+            Situacion::Vaciado => self.0.situar(hilo.id, Situacion::Abierto),
+            _ => Ok(hilo),
+        }
+    }
+
+    fn abrir(&self, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
+        let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
+        self.enviar(hilo, nuevo.envio)?;
+        let hilo = self.0.repo.hilo(hilo)?;
+        Ok(Abierto { hilo, sin_guardar: creada.sin_guardar, con_lfs: creada.con_lfs })
+    }
+
+    fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.terminar(hilo)
+    }
+
+    fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.archivar(hilo)
+    }
+
+    fn borrar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.borrar(hilo)
+    }
+
+    fn restaurar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.restaurar(hilo)
+    }
+
+    fn vaciar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.vaciar(hilo)
     }
 
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
@@ -267,15 +314,22 @@ impl Hilos for ModuloHilos {
         // La eligió viéndola agotada: se intenta de todos modos.
         let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste)?;
+        if al_guardar.situacion != Situacion::Abierto {
+            interno.avisos.publicar(Aviso::Hilo(interno.repo.hilo(hilo)?));
+        }
         interno.avisos.publicar(Aviso::HiloCola { hilo });
 
         let mut activos = interno.activos();
         if !activos.contains_key(&hilo) && !interno.cerrado.load(Ordering::SeqCst) {
             // El mensaje ya está guardado: un fallo de aquí en adelante no se le devuelve a quien envió.
-            let huerfano = interno.repo.hilo(hilo).is_ok_and(|h| en_marcha(&h.estado));
+            let ahora = interno.repo.hilo(hilo);
+            let huerfano = ahora.as_ref().is_ok_and(|h| en_marcha(&h.estado));
+            // Lo borraron entretanto: el mensaje espera en la cola.
+            let se_fue = ahora.is_ok_and(|h| sin_carpeta(h.situacion));
             // Enviado mientras trabajaba y ese turno se interrumpió: la cola no avanza sola.
             if let Ok(estado) = interno.reparar(&activos, hilo)
-                && (huerfano || !en_marcha(&al_guardar))
+                && !se_fue
+                && (huerfano || !en_marcha(&al_guardar.estado))
             {
                 // El que ninguna IA recibió sale antes, salvo que la persona lo haya detenido.
                 let detenido = estado == Estado::Interrumpido(Motivo::Detenido);
@@ -333,6 +387,10 @@ impl Hilos for ModuloHilos {
         }
 
         let mut activos = interno.activos();
+        let situacion = interno.repo.hilo(hilo)?.situacion;
+        if sin_carpeta(situacion) {
+            return Err(ErrorHilos::EnPapelera);
+        }
         let estado = interno.reparar(&activos, hilo)?;
         if activos.contains_key(&hilo)
             || interno.cerrado.load(Ordering::SeqCst)
@@ -340,6 +398,9 @@ impl Hilos for ModuloHilos {
             || pendiente.is_none()
         {
             return Err(ErrorHilos::NadaQueContinuar);
+        }
+        if situacion != Situacion::Abierto {
+            interno.situar(hilo, Situacion::Abierto)?;
         }
         interno.lanzar(&mut activos, hilo, pendiente);
         Ok(())

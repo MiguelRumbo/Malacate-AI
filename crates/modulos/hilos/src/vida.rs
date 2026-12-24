@@ -1,0 +1,249 @@
+//! De que se abre un hilo hasta que se vacía su carpeta. Ver el ADR 0015.
+
+use crate::repositorio::{en_marcha, sin_carpeta};
+use crate::{Activos, Interno, papelera};
+use contratos::avisos::Aviso;
+use contratos::git::Creada;
+use contratos::hilos::*;
+use std::path::PathBuf;
+use std::sync::{MutexGuard, PoisonError};
+
+const LARGO_NOMBRE: usize = 40;
+const LARGO_TITULO: usize = 120;
+/// Los archivos que se guardan con una entrega.
+const ARCHIVOS: usize = 100;
+
+/// Un nombre que sirve de carpeta y de rama en cualquier sistema.
+fn corto(texto: &str, si_no: &str) -> String {
+    let mut nombre = String::new();
+    for letra in texto.to_lowercase().chars() {
+        let letra = match letra {
+            'á' | 'à' | 'ä' | 'â' | 'ã' => 'a',
+            'é' | 'è' | 'ë' | 'ê' => 'e',
+            'í' | 'ì' | 'ï' | 'î' => 'i',
+            'ó' | 'ò' | 'ö' | 'ô' | 'õ' => 'o',
+            'ú' | 'ù' | 'ü' | 'û' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            otra if otra.is_ascii_alphanumeric() => otra,
+            _ => '-',
+        };
+        if letra != '-' || !nombre.is_empty() && !nombre.ends_with('-') {
+            nombre.push(letra);
+        }
+    }
+    nombre.truncate(LARGO_NOMBRE);
+    let nombre = nombre.trim_end_matches('-');
+    if nombre.is_empty() { si_no.into() } else { nombre.into() }
+}
+
+/// La última respuesta: lo que dijo la IA después de su última acción.
+fn resumen(eventos: &[Evento]) -> String {
+    let texto = |e: &Evento| matches!(e.contenido, Contenido::Texto(_));
+    let Some(fin) = eventos.iter().rposition(texto) else { return String::new() };
+    let suelto = |e: &Evento| !texto(e) && !matches!(e.contenido, Contenido::Consumo(_) | Contenido::Contexto { .. });
+    let inicio = eventos[..fin].iter().rposition(suelto).map_or(0, |n| n + 1);
+    let trozo = |e: &Evento| match &e.contenido {
+        Contenido::Texto(t) => Some(t.clone()),
+        _ => None,
+    };
+    eventos[inicio..=fin].iter().filter_map(trozo).collect()
+}
+
+impl Interno {
+    pub(crate) fn en_papelera(&self, hilo: i64) -> PathBuf {
+        papelera(&self.servicios.copias).join(hilo.to_string())
+    }
+
+    pub(crate) fn situar(&self, hilo: i64, situacion: Situacion) -> Result<Hilo, ErrorHilos> {
+        let hilo = self.repo.situar(hilo, situacion)?;
+        self.avisos.publicar(Aviso::Hilo(hilo.clone()));
+        Ok(hilo)
+    }
+
+    /// La copia y el hilo, sin mensajes. Si algo falla después de crear la copia, queda en «Trabajo» para retomarla.
+    pub(crate) fn crear(&self, proyecto: i64, nuevo: &Nuevo) -> Result<(i64, Creada), ErrorHilos> {
+        let titulo: String = nuevo.titulo.trim().chars().take(LARGO_TITULO).collect();
+        if titulo.is_empty() || nuevo.envio.texto.trim().is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        let proyecto = self.proyecto(proyecto)?;
+        self.comprobar(&proyecto, nuevo.envio.modo, nuevo.envio.ia)?;
+        let principal = self.repo.abrir_hilo(proyecto.id, "")?;
+        let carpeta = self.carpeta(&principal, &proyecto).map_err(de_motivo)?;
+        let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
+        let creada =
+            self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "hilo")).map_err(|e| ErrorHilos::Git(e.0))?;
+        // `crear` ya comprobó que la ruta se puede escribir como texto.
+        let hilo = self.repo.abrir_hilo(proyecto.id, &creada.carpeta.to_string_lossy())?;
+        let hilo = self.repo.nombrar(hilo.id, &titulo, &creada.desde)?;
+        let id = hilo.id;
+        self.avisos.publicar(Aviso::Hilo(hilo));
+        Ok((id, creada))
+    }
+
+    /// Con el candado puesto ningún turno empieza. Falla si es el principal, si trabaja o si tiene un mensaje por salir.
+    fn quieto(&self, hilo: i64) -> Result<(MutexGuard<'_, Activos>, Hilo), ErrorHilos> {
+        let activos = self.activos();
+        let mut datos = self.repo.hilo(hilo)?;
+        if datos.copia.is_none() {
+            return Err(ErrorHilos::EsPrincipal);
+        }
+        datos.estado = self.reparar(&activos, hilo)?;
+        // Listo y sin cola ya acabó, aunque su hilo del sistema todavía no se haya despedido.
+        let ocupado = match datos.estado {
+            Estado::Listo => !self.repo.cola(hilo)?.is_empty(),
+            ref otro => en_marcha(otro) || activos.contains_key(&hilo),
+        };
+        if ocupado {
+            return Err(ErrorHilos::Ocupado);
+        }
+        Ok((activos, datos))
+    }
+
+    pub(crate) fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        // Comparar los archivos puede tardar: el candado se suelta mientras tanto.
+        let datos = self.quieto(hilo)?.1;
+        if sin_carpeta(datos.situacion) {
+            return Err(ErrorHilos::EnPapelera);
+        }
+        let ia = self.repo.ultima_ia(hilo)?.ok_or(ErrorHilos::NadaQueEntregar)?;
+        let copia = datos.copia.unwrap_or_default();
+        let desde = self.repo.desde(hilo)?;
+        let cambiados = desde.and_then(|desde| self.servicios.git.cambiados(&copia, &desde).ok());
+        let rama = self.servicios.git.estado(&copia).ok().flatten().and_then(|e| e.rama);
+        let nombre = || copia.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let entrega = Entrega {
+            hilo,
+            titulo: datos.titulo.or_else(|| rama.clone()).unwrap_or_else(nombre),
+            ia,
+            resumen: resumen(&self.repo.historia(hilo, None, 500)?),
+            total: cambiados.as_ref().map(|c| c.len() as u32),
+            archivos: cambiados.unwrap_or_default().into_iter().take(ARCHIVOS).collect(),
+            rama,
+        };
+        let _activos = self.quieto(hilo)?.0;
+        let principal = self.repo.abrir_hilo(datos.proyecto, "")?.id;
+        if let Some(evento) = self.repo.entregar(principal, entrega)? {
+            self.publicar(principal, vec![evento], None);
+            self.avisos.publicar(Aviso::Hilo(self.repo.hilo(hilo)?));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        let (_activos, datos) = self.quieto(hilo)?;
+        if sin_carpeta(datos.situacion) {
+            return Err(ErrorHilos::EnPapelera);
+        }
+        self.situar(hilo, Situacion::Archivado).map(drop)
+    }
+
+    fn mudanza(&self) -> MutexGuard<'_, ()> {
+        self.mudanza.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Primero se anota y luego se mueve: si la app muere en medio, `restaurar` y `vaciar` ven dónde quedó.
+    pub(crate) fn borrar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        let _mudanza = self.mudanza();
+        let datos = {
+            let (_activos, datos) = self.quieto(hilo)?;
+            if sin_carpeta(datos.situacion) {
+                return Err(ErrorHilos::EnPapelera);
+            }
+            self.situar(hilo, Situacion::EnPapelera)?;
+            datos
+        };
+        self.tirar(&datos).inspect_err(|_| {
+            let _ = self.situar(hilo, datos.situacion);
+        })
+    }
+
+    /// Lleva la carpeta a la papelera, si no estaba ya.
+    fn tirar(&self, hilo: &Hilo) -> Result<(), ErrorHilos> {
+        let proyecto = self.proyecto(hilo.proyecto)?;
+        let destino = self.en_papelera(hilo.id);
+        if self.servicios.git.reconoce(&proyecto.carpeta, &destino) {
+            return Ok(());
+        }
+        let copia = self.carpeta(hilo, &proyecto).map_err(de_motivo)?;
+        self.servicios.git.mover(&proyecto.carpeta, &copia, &destino).map_err(|e| ErrorHilos::Git(e.0))
+    }
+
+    pub(crate) fn restaurar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        let _mudanza = self.mudanza();
+        let datos = self.repo.hilo(hilo)?;
+        match datos.situacion {
+            Situacion::Abierto => return Ok(()),
+            Situacion::Vaciado => return Err(ErrorHilos::NoExiste),
+            Situacion::Terminado | Situacion::Archivado => {}
+            Situacion::EnPapelera => {
+                let proyecto = self.proyecto(datos.proyecto)?;
+                let (git, guardada) = (&self.servicios.git, self.en_papelera(hilo));
+                if git.reconoce(&proyecto.carpeta, &guardada) {
+                    let copia = datos.copia.unwrap_or_default();
+                    git.mover(&proyecto.carpeta, &guardada, &copia).map_err(|e| ErrorHilos::Git(e.0))?;
+                } else {
+                    self.carpeta(&datos, &proyecto).map_err(de_motivo)?;
+                }
+            }
+        }
+        self.situar(hilo, Situacion::Abierto).map(drop)
+    }
+
+    pub(crate) fn vaciar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        let _mudanza = self.mudanza();
+        let datos = self.repo.hilo(hilo)?;
+        if datos.situacion != Situacion::EnPapelera {
+            return Err(ErrorHilos::FueraDePapelera);
+        }
+        let guardada = self.en_papelera(hilo);
+        let proyecto = self.proyecto(datos.proyecto)?.carpeta;
+        let sin_mover = datos.copia.as_ref().is_some_and(|c| self.servicios.git.reconoce(&proyecto, c));
+        // Si ya no está en ningún lado, solo falta anotarlo.
+        if guardada.symlink_metadata().is_ok() || sin_mover {
+            self.tirar(&datos)?;
+            let papelera = papelera(&self.servicios.copias);
+            self.servicios.git.eliminar(&proyecto, &guardada, &papelera).map_err(|e| ErrorHilos::Git(e.0))?;
+        }
+        self.situar(hilo, Situacion::Vaciado).map(drop)
+    }
+}
+
+fn de_motivo(motivo: Motivo) -> ErrorHilos {
+    match motivo {
+        Motivo::Error(detalle) => ErrorHilos::CopiaInvalida(detalle),
+        otro => ErrorHilos::Base(format!("{otro:?}")),
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rf_31_el_titulo_sirve_de_carpeta_y_de_rama() {
+        for (titulo, nombre) in [
+            ("Pago con tarjeta", "pago-con-tarjeta"),
+            ("  ¿Añadir  «búsqueda» rápida?  ", "anadir-busqueda-rapida"),
+            ("../../etc", "etc"),
+            ("--force", "force"),
+            ("日本語", "hilo"),
+            ("Un título muy largo que no cabe en cuarenta letras", "un-titulo-muy-largo-que-no-cabe-en-cuare"),
+        ] {
+            assert_eq!(corto(titulo, "hilo"), nombre);
+        }
+    }
+
+    #[test]
+    fn rf_34_el_resumen_es_la_ultima_respuesta() {
+        let evento = |contenido| Evento { numero: 1, turno: 1, cuando: 1, contenido };
+        let texto = |t: &str| evento(Contenido::Texto(t.into()));
+        let accion = evento(Contenido::AccionTermina { id: "1".into(), bien: true, salida: "s".into() });
+        let medida = evento(Contenido::Contexto { usados: 1, ventana: None });
+        let fin = evento(Contenido::Fin);
+        assert_eq!(resumen(&[texto("voy"), accion.clone(), texto("Lis"), medida, texto("to"), fin.clone()]), "Listo");
+        assert_eq!(resumen(&[texto("Listo"), accion, fin.clone()]), "Listo");
+        assert_eq!(resumen(&[fin]), "");
+    }
+}

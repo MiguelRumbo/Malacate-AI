@@ -96,13 +96,45 @@ pub fn hilos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Hilo>, Erro
 #[tauri::command(async)]
 pub fn copias(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Copia>, ErrorGit> {
     let proyecto = taller.proyectos.obtener(proyecto).map_err(|e| ErrorGit(format!("{e:?}")))?;
-    taller.git.copias(&proyecto.carpeta)
+    let mut copias = taller.git.copias(&proyecto.carpeta)?;
+    copias.retain(|c| !c.carpeta.starts_with(&taller.papelera));
+    Ok(copias)
 }
 
 /// `copia` viene de la pantalla, pero `hilos` solo acepta una que el repositorio reconozca.
 #[tauri::command(async)]
 pub fn retomar_copia(taller: State<'_, Taller>, proyecto: i64, copia: PathBuf) -> Result<Hilo, ErrorHilos> {
     taller.hilos.de_copia(proyecto, &copia)
+}
+
+#[tauri::command(async)]
+pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
+    taller.hilos.abrir(proyecto, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn terminar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.terminar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn archivar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.archivar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn borrar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.borrar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn restaurar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.restaurar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn vaciar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.vaciar(hilo)
 }
 
 #[tauri::command(async)]

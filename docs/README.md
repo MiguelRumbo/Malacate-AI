@@ -21,7 +21,7 @@
 | app | en construcción, corte 1C | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | en construcción, corte 1B | 0.2.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | en construcción, corte 1C | 0.5.0 | [modulos/hilos.md](modulos/hilos.md) |
+| hilos | en construcción, corte 2A | 0.6.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | en construcción, corte 1B; ayudantes en la etapa 2 | 0.1.0 | [modulos/reparto.md](modulos/reparto.md) |
