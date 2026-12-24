@@ -1,6 +1,6 @@
 # 0011: Dependencias de la primera ventana
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
 - Decisores: [Claude→MiguelRumbo]
 - Afecta a: nucleo, app

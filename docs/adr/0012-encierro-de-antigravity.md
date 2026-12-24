@@ -1,6 +1,6 @@
 # 0012: Encerrar a Antigravity en su copia
 
-- Estado: propuesto
+- Estado: aceptado por MiguelRumbo el 2026-12-23
 - Fecha: 2026-12-23
 - Decisores: [Claude→MiguelRumbo]
 - Afecta a: motores, contrato 0.3.0

@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: en construcción. Existe el freno (`evaluar`); faltan solicitudes, reglas recordadas y pantalla
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.3.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 

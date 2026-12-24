@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
-- Estado: planeado
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.1.0 (borrador)
+- Estado: en construcción, corte 1A
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.1.0
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -12,6 +12,8 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 ## Contrato
 
 ### Servicios que expone
+
+> El contrato en código es el del corte 1A. Lo que aquí aparece y todavía no está en `proyectos.rs` llega en un corte o etapa posterior.
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|

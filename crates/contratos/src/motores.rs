@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.2.0.
+//! Contrato de `motores`, versión 0.3.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Ia {
     Claude,
     Codex,
@@ -20,6 +21,7 @@ impl fmt::Display for Ia {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Modelo {
     pub id: String,
     pub nombre: String,
@@ -60,6 +62,7 @@ pub struct Pedido {
 
 /// Tokens de un turno. Las partes no se repiten entre sí. `None` es «no informado».
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Consumo {
     pub modelo: Option<String>,
     pub entrada_nueva: Option<u64>,
@@ -147,6 +150,8 @@ impl std::error::Error for ErrorMotor {}
 
 pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
+    /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
+    fn modos(&self) -> Vec<Modo>;
     fn version(&self) -> Result<String, ErrorMotor>;
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor>;

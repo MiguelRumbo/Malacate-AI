@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.3.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 

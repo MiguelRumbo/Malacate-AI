@@ -1,0 +1,46 @@
+//! Contrato de `proyectos`, versión 0.1.0.
+
+use crate::motores::Ia;
+use crate::permisos::Modo;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Reglas {
+    /// En orden de preferencia. Una IA que no está aquí nunca recibe nada.
+    pub ias: Vec<Ia>,
+    pub modo: Modo,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Proyecto {
+    pub id: i64,
+    pub nombre: String,
+    /// Ruta real, sin enlaces simbólicos.
+    pub carpeta: PathBuf,
+    pub reglas: Reglas,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ErrorProyectos {
+    /// La misma carpeta, o una dentro de la otra.
+    CarpetaEnUso {
+        proyecto: String,
+    },
+    CarpetaInvalida(String),
+    NombreVacio,
+    NoExiste,
+    ReglaInvalida(String),
+    Base(String),
+}
+
+pub trait Proyectos: Send + Sync {
+    fn registrar(&self, carpeta: &Path, nombre: &str, ia: Ia) -> Result<Proyecto, ErrorProyectos>;
+    fn listar(&self) -> Result<Vec<Proyecto>, ErrorProyectos>;
+    fn obtener(&self, id: i64) -> Result<Proyecto, ErrorProyectos>;
+    fn cambiar_reglas(&self, id: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos>;
+}

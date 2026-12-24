@@ -6,7 +6,7 @@
 
 **Diseño:** [diseño de Malacate](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md), [arquitectura](../arquitectura.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md), [ADR 0012](../adr/0012-encierro-de-antigravity.md)
 
-**Aprobación:** pendiente de MiguelRumbo.
+**Aprobación:** [MiguelRumbo], 2026-12-23, con los ADR 0011 y 0012 y sus descargas. Los mensajes a IAs reales necesitan otro sí.
 
 ## Tres cortes
 
@@ -131,9 +131,9 @@ trait Hilos: Send + Sync {
 enum Aviso { Proyecto(Proyecto), HiloEstado { hilo: i64, estado: Estado }, HiloEvento { hilo: i64, evento: Evento }, HiloCola { hilo: i64 }, Permiso(Solicitud), PermisoResuelto { id: i64, respuesta: Respuesta } }
 ```
 
-- [ ] Prueba `rnf_05_ningun_modulo_depende_de_otro`: lee cada `Cargo.toml` de `crates/modulos` y falla si depende de otro módulo.
-- [ ] Prueba `tipos_de_pantalla_al_dia`: genera `app/src/contratos.ts` con `ts-rs` y falla si el archivo guardado es distinto. Va dentro de `src/`, con `cfg_attr(test, derive(TS))`, y los `i64` salen como `number`.
-- [ ] Escribir los contratos, `modos` en los cuatro adaptadores (Claude y Codex: Plan, Preguntar, Auto; Antigravity: vacío hasta A5; simulado: los tres) y actualizar los documentos de módulo.
+- [x] Prueba `rnf_05_ningun_modulo_depende_de_otro`: lee cada `Cargo.toml` de `crates/modulos` y falla si depende de otro módulo.
+- [x] Prueba `tipos_de_pantalla_al_dia`: genera `app/src/contratos.ts` con `ts-rs` y falla si el archivo guardado es distinto. Va dentro de `src/`, con `cfg_attr(test, derive(TS))`, y los `i64` salen como `number`.
+- [x] Escribir los contratos, `modos` en los cuatro adaptadores (Claude y Codex: Plan, Preguntar, Auto; Antigravity: vacío hasta A5; simulado: los tres) y actualizar los documentos de módulo.
 
 ### A2. Núcleo
 

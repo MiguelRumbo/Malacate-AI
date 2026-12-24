@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
-- Estado: planeado
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.1.0 (borrador)
+- Estado: en construcción, corte 1A
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.1.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -12,6 +12,8 @@ Es el corazón: guarda la conversación y dirige cada turno. El chat principal e
 ## Contrato
 
 ### Servicios que expone
+
+> El contrato en código es el del corte 1A. Lo que aquí aparece y todavía no está en `hilos.rs` llega en un corte o etapa posterior.
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|

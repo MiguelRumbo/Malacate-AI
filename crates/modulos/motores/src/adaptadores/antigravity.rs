@@ -28,6 +28,11 @@ impl Motor for MotorAntigravity {
     fn ia(&self) -> Ia {
         Ia::Antigravity
     }
+    fn modos(&self) -> Vec<Modo> {
+        // Edita sin consultar; se ofrecerá cuando esté encerrada (ADR 0012).
+        Vec::new()
+    }
+
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok(consultar_cli(&["--version"])?.trim().to_string())
     }

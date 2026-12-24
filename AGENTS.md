@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa 0 terminada: `crates/` tiene los contratos, los motores, el freno y el ensayo. Todavía no hay ventana. Sigue el [plan de la etapa 1](docs/planes/2026-12-23-etapa-1-continuidad.md), que espera aprobación.
+Etapa 0 terminada: `crates/` tiene los contratos, los motores, el freno y el ensayo. Todavía no hay ventana. Sigue el [plan de la etapa 1](docs/planes/2026-12-23-etapa-1-continuidad.md); va en el corte 1A.
 
 ## Con quién trabajas
 
@@ -64,6 +64,7 @@ MiguelRumbo dirige el producto y no programa. Por eso:
 
 | Para… | Comando |
 |---|---|
+| Actualizar los tipos de la pantalla tras cambiar un contrato | `MALACATE_TIPOS=1 cargo test -p contratos` |
 | Probar todo, sin red ni cuota | `cargo test --workspace` |
 | Lo mismo que revisa el pull request | `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | Ver versión, modelos y cuota de cada IA, sin gastar | `cargo run -p ensayo -- consultar` |

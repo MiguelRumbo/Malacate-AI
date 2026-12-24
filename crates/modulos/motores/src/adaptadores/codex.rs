@@ -22,6 +22,10 @@ impl Motor for MotorCodex {
         Ia::Codex
     }
 
+    fn modos(&self) -> Vec<Modo> {
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+    }
+
     fn version(&self) -> Result<String, ErrorMotor> {
         let carpeta = std::env::temp_dir();
         let arranque = Arranque {

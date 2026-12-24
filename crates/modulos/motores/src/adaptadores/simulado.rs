@@ -1,6 +1,7 @@
 //! Motor con guion, para probar la app sin red ni cuota.
 
 use contratos::motores::*;
+use contratos::permisos::Modo;
 use std::collections::VecDeque;
 use std::fs;
 use std::path::PathBuf;
@@ -43,6 +44,10 @@ impl Motor for MotorSimulado {
     fn ia(&self) -> Ia {
         self.ia
     }
+    fn modos(&self) -> Vec<Modo> {
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+    }
+
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("simulado".into())
     }

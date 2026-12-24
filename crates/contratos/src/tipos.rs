@@ -1,0 +1,45 @@
+//! Los tipos de la pantalla se generan desde los contratos.
+
+use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
+use std::path::Path;
+use ts_rs::{Config, TS};
+
+macro_rules! declarar {
+    ($($tipo:ty),+ $(,)?) => {{
+        let config = Config::new().with_large_int("number");
+        [$(format!("export {}\n", <$tipo>::decl(&config))),+].join("\n")
+    }};
+}
+
+#[test]
+fn tipos_de_pantalla_al_dia() {
+    let tipos = declarar![
+        Ia,
+        Modelo,
+        Consumo,
+        Modo,
+        Accion,
+        Solicitud,
+        Respuesta,
+        ErrorPermisos,
+        Reglas,
+        Proyecto,
+        ErrorProyectos,
+        Motivo,
+        Estado,
+        Hilo,
+        Envio,
+        EnCola,
+        Contenido,
+        Evento,
+        ErrorHilos,
+        Aviso,
+    ];
+    let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
+    let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");
+    if std::env::var_os("MALACATE_TIPOS").is_some() {
+        std::fs::write(&archivo, &nuevo).unwrap();
+    }
+    let guardado = std::fs::read_to_string(&archivo).unwrap_or_default();
+    assert!(guardado == nuevo, "Cambió un contrato: corre MALACATE_TIPOS=1 cargo test -p contratos");
+}
