@@ -167,3 +167,76 @@ mod pruebas {
         assert!(!es_limite("Not logged in"));
     }
 }
+
+/// Mensajes rotos, repetidos y en desorden: ninguno debe tumbar el turno. Siempre los mismos, para poder repetir un
+/// fallo.
+#[cfg(test)]
+pub(crate) fn tortura<T: crate::sesion::Traductor>(nuevo: impl Fn() -> T, muestras: &[Value]) {
+    use contratos::motores::Decision;
+    let mut semilla = 7u64;
+    let mut azar = |n: usize| {
+        semilla = semilla.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (semilla >> 33) as usize % n.max(1)
+    };
+    fn romper(v: &mut Value, azar: &mut impl FnMut(usize) -> usize) {
+        let hijos = match v {
+            Value::Object(o) if !o.is_empty() && azar(5) > 0 => {
+                let clave = o.keys().nth(azar(o.len())).cloned().unwrap_or_default();
+                if azar(8) == 0 {
+                    o.remove(&clave);
+                    return;
+                }
+                o.get_mut(&clave)
+            }
+            Value::Array(a) if !a.is_empty() && azar(5) > 0 => {
+                let n = azar(a.len());
+                if azar(8) == 0 {
+                    a.push(a[n].clone());
+                    return;
+                }
+                a.get_mut(n)
+            }
+            _ => None,
+        };
+        match hijos {
+            Some(hijo) => romper(hijo, azar),
+            None => {
+                *v = match azar(9) {
+                    0 => Value::Null,
+                    1 => (-1).into(),
+                    2 => u64::MAX.into(),
+                    3 => f64::MAX.into(),
+                    4 => "ñ🦊\u{0}\u{202e}".repeat(50).into(),
+                    5 => "".into(),
+                    6 => serde_json::json!([[], {}, [null]]),
+                    7 => serde_json::json!({"type": "result", "id": {"a": 1}, "text": 3}),
+                    _ => true.into(),
+                }
+            }
+        }
+    }
+    for _ in 0..400 {
+        let mut t = nuevo();
+        t.abrir();
+        for _ in 0..30 {
+            let mut m = muestras[azar(muestras.len())].clone();
+            for _ in 0..azar(4) {
+                romper(&mut m, &mut azar);
+            }
+            for evento in t.leer(&m).eventos {
+                if let EventoMotor::Permiso(p) = evento {
+                    let decide = [
+                        Decision::Permitir,
+                        Decision::Negar { motivo: "no".into() },
+                        Decision::Contestar(vec![vec![], vec!["x".into()]]),
+                    ];
+                    t.responder(&p.id, &decide[azar(3)]);
+                }
+            }
+            if azar(20) == 0 {
+                t.interrumpir();
+            }
+        }
+        t.al_cerrar();
+    }
+}

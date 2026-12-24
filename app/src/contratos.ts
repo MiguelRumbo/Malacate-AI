@@ -391,7 +391,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**

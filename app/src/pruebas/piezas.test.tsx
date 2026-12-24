@@ -5,6 +5,7 @@ import { textos } from "../textos/es";
 import { AccionLinea } from "../ui/AccionLinea";
 import { BloqueGrana } from "../ui/BloqueGrana";
 import { CajaEscribir } from "../ui/CajaEscribir";
+import { MensajePersona } from "../ui/MensajePersona";
 import { Menu } from "../ui/Menu";
 import { Respuesta } from "../ui/Respuesta";
 
@@ -140,4 +141,12 @@ test("Enviar sigue en tinta con la caja vacía, y no envía nada", async () => {
   await usuario.type(campo, "   {Enter}");
   await usuario.click(boton);
   expect(alEnviar).not.toHaveBeenCalled();
+});
+
+test("un_mensaje_muy_largo_se_recorta_y_se_puede_ver_completo", async () => {
+  const largo = "línea\n".repeat(200);
+  const { container } = render(<MensajePersona texto={largo} />);
+  expect(container.querySelector("p")!.textContent!.split("\n").length).toBeLessThan(25);
+  await userEvent.click(screen.getByRole("button", { name: textos.mensaje.completo }));
+  expect(container.querySelector("p")!.textContent).toBe(largo);
 });

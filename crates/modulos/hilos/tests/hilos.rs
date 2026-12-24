@@ -616,6 +616,17 @@ fn rf_25_usa_lo_elegido() {
     assert_eq!(mundo.hilos.enviar(99, envio("x")), Err(ErrorHilos::NoExiste));
     assert_eq!(mundo.hilos.principal(99), Err(ErrorHilos::NoExiste));
     assert!(mundo.cola().is_empty());
+    // Tampoco al abrir un hilo: no queda una copia sin dueño.
+    let nuevo = Nuevo {
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: envio(&"a".repeat(MENSAJE_MAXIMO + 1)),
+        agente: None,
+        ciego: false,
+        ensaya: None,
+    };
+    assert_eq!(mundo.hilos.abrir(1, nuevo).unwrap_err(), ErrorHilos::MuyLargo);
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
 }
 
 #[test]
@@ -804,4 +815,27 @@ fn rf_80_una_revision_se_guarda_como_dictamen() {
             matches!(espera, Contenido::Dictamen(_))
         );
     }
+}
+
+#[test]
+fn rnf_un_mensaje_enorme_o_un_modelo_que_parece_opcion_no_entran() {
+    let mundo = Mundo::nuevo();
+    let manda = |envio| mundo.hilos.enviar(mundo.hilo, envio).unwrap_err();
+    assert_eq!(manda(envio(&"a".repeat(MENSAJE_MAXIMO + 1))), ErrorHilos::MuyLargo);
+    for malo in ["--dangerously-skip-permissions", "a\nb"] {
+        assert_eq!(manda(Envio { modelo: Some(malo.into()), ..envio("x") }), ErrorHilos::ModeloInvalido);
+        assert_eq!(manda(Envio { esfuerzo: Some(malo.into()), ..envio("x") }), ErrorHilos::ModeloInvalido);
+    }
+    assert!(mundo.cola().is_empty());
+    // Tampoco al abrir un hilo: no queda una copia sin dueño.
+    let nuevo = Nuevo {
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: envio(&"a".repeat(MENSAJE_MAXIMO + 1)),
+        agente: None,
+        ciego: false,
+        ensaya: None,
+    };
+    assert_eq!(mundo.hilos.abrir(1, nuevo).unwrap_err(), ErrorHilos::MuyLargo);
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
 }

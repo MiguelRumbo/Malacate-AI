@@ -22,10 +22,12 @@ export const textos = {
   bifurcar: {
     accion: "Seguir por otro camino",
     detalle: "Abre otro hilo con la conversación y los archivos como quedaron aquí. Este sigue igual.",
-    nombre: (titulo: string | null) => `Otro camino: ${titulo ?? "chat principal"}`,
+    principal: "Chat del proyecto",
     desde: "Lo de arriba viene de otro hilo. Desde aquí empieza otro camino.",
   },
   dictamen: { titulo: "Lo que dijo la revisión", bien: "No encontró nada que rompa algo", corregir: "Hay que corregir" },
+
+  mensaje: { completo: "Ver completo", menos: "Ver menos" },
 
   imagenes: {
     poner: "Agregar imágenes",
@@ -1067,6 +1069,8 @@ export const textos = {
     NoExiste: "Eso ya no existe.",
     NombreVacio: "Escribe un nombre para el proyecto.",
     TextoVacio: "El mensaje está vacío.",
+    MuyLargo: "Es demasiado largo para un mensaje. Guárdalo en un archivo y agrégalo en Contexto.",
+    ModeloInvalido: "Ese modelo ya no se ofrece. Elige otro.",
     ImagenInvalida: (motivo: string) => motivo,
     SinTurno: "No había nada en marcha.",
     NadaQueContinuar: "No hay nada que continuar.",
@@ -1087,7 +1091,7 @@ export const textos = {
     CopiaInvalida: (motivo: string) => `Esa copia no se puede retomar. ${motivo}.`,
     CarpetaInvalida: (motivo: string) => `Esa carpeta no se puede usar. ${motivo}`,
     ReglaInvalida: (motivo: string) => `Esa regla no es válida. ${motivo}`,
-    Base: "No se pudo leer o guardar en este equipo.",
+    Base: "No se pudo leer o guardar en este equipo. Revisa que haya espacio en el disco.",
     Iguales: "Elige dos IAs distintas.",
     EnMarcha: "Todavía están trabajando.",
     YaElegida: "Ya habías elegido en esa comparación.",

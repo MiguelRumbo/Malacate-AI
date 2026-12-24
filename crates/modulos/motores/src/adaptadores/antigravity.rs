@@ -899,6 +899,25 @@ mod pruebas {
     }
 
     #[test]
+    fn rnf_mensajes_rotos_no_tumban_el_turno() {
+        let muestras = [
+            inicio(),
+            sesion(2),
+            sesion(3),
+            pedazo("hola"),
+            fin("end_turn"),
+            nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","title":"x","kind":"edit","status":"pending",
+                "locations":[{"path":"/a"}],"rawInput":{"CommandLine":"ls","Cwd":"/"}})),
+            nuevo(json!({"sessionUpdate":"tool_call_update","toolCallId":"a","status":"completed",
+                "content":[{"type":"content","content":{"type":"text","text":"ok"}}]})),
+            nuevo(json!({"sessionUpdate":"usage_update","used":1,"size":2,"_meta":{"antigravity":{"turnUsage":{}}}})),
+            nuevo(json!({"sessionUpdate":"current_mode_update","currentModeId":"default"})),
+            solicitud(json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push"}})),
+        ];
+        crate::adaptadores::tortura(|| Traductor::nuevo(pedido(Modo::Auto)), &muestras);
+    }
+
+    #[test]
     fn rf_79_manda_la_imagen_o_dice_que_no_la_ve() {
         let carpeta = tempfile::tempdir().unwrap();
         let ruta = carpeta.path().join("1.webp");

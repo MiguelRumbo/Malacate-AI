@@ -139,7 +139,10 @@ CREATE TABLE imagenes (
 ";
 
 /// Lo hizo en una sesión de paso: no cuenta como visto por esa IA.
-const APARTE: &str = "ALTER TABLE turnos ADD COLUMN aparte INTEGER NOT NULL DEFAULT 0;";
+const APARTE: &str = "
+ALTER TABLE turnos ADD COLUMN aparte INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX turnos_por_quien ON turnos (hilo, aparte, id DESC);
+";
 
 pub(crate) struct SinMedir {
     pub turno: i64,

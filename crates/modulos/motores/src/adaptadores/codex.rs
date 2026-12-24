@@ -911,6 +911,34 @@ mod pruebas {
     }
 
     #[test]
+    fn rnf_mensajes_rotos_no_tumban_el_turno() {
+        let item = |v: Value| json!({"method": "item/completed", "params": {"threadId": "h1", "item": v}});
+        let muestras = [
+            json!({"id": 1, "result": {"config": {"mcp_servers": {"otro": {}}}}}),
+            hilo_abierto(),
+            json!({"id": 3, "result": {"turn": {"id": "t1"}}}),
+            json!({"id": 3, "error": {"code": -1, "message": "usage limit", "data": {"codexErrorInfo": "x"}}}),
+            item(json!({"type": "agentMessage", "id": "m", "text": "hola"})),
+            item(json!({"type": "commandExecution", "id": "c", "command": "ls", "status": "failed", "exitCode": 1,
+                "aggregatedOutput": "Operation not permitted"})),
+            item(
+                json!({"type": "fileChange", "id": "f", "changes": [{"path": "/a", "kind": {"type": "add"}, "diff": "+"}]}),
+            ),
+            item(json!({"type": "exitedReviewMode", "id": "r", "review": "x"})),
+            json!({"method": "item/agentMessage/delta", "params": {"itemId": "m", "delta": "ho"}}),
+            json!({"id": 9, "method": "item/commandExecution/requestApproval", "params": {"threadId": "h1", "itemId": "c",
+                "command": "ls", "cwd": "/", "commandActions": [{"type": "read", "path": "/a"}]}}),
+            json!({"id": 10, "method": "item/fileChange/requestApproval", "params": {"itemId": "f"}}),
+            json!({"id": 11, "method": "item/tool/requestUserInput", "params": {"questions": [{"id": "q", "question": "?",
+                "header": "h", "options": [{"label": "a", "description": "b"}]}]}}),
+            json!({"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {"total": uso(9, 8, 7, 6),
+                "last": uso(1, 1, 1, 1), "modelContextWindow": 9}}}),
+            json!({"method": "turn/completed", "params": {"turn": {"id": "t1", "status": "completed"}}}),
+        ];
+        crate::adaptadores::tortura(|| Traductor::nuevo(pedido(Modo::Preguntar)), &muestras);
+    }
+
+    #[test]
     fn rf_80_la_respuesta_con_formato_llega_entera() {
         let mut t = en_turno(Pedido { formato: Some(r#"{"type":"object"}"#.into()), ..pedido(Modo::Auto) });
         assert!(aviso(&mut t, "item/agentMessage/delta", json!({"itemId": "m", "delta": "{\"a\""})).is_empty());

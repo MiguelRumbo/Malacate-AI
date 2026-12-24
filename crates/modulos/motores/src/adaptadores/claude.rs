@@ -195,7 +195,10 @@ fn preguntas(entrada: &Value) -> Option<Vec<Pregunta>> {
 fn contestada(mut entrada: Value, respuestas: &[Vec<String>]) -> Value {
     let textos = entrada["questions"].as_array().into_iter().flatten().filter_map(|p| p["question"].as_str());
     let pares = textos.zip(respuestas).map(|(texto, r)| (texto.to_string(), Value::String(r.join(", "))));
-    entrada["answers"] = Value::Object(pares.collect());
+    let answers = Value::Object(pares.collect());
+    if let Some(entrada) = entrada.as_object_mut() {
+        entrada.insert("answers".into(), answers);
+    }
     entrada
 }
 
@@ -805,6 +808,24 @@ mod pruebas {
             let mut t = Traductor::nuevo(Pedido { revisor, mensaje: "revisa".into(), ..pedido(Modo::Plan) });
             assert_eq!(t.abrir()[1]["message"]["content"], orden);
         }
+    }
+
+    #[test]
+    fn rnf_mensajes_rotos_no_tumban_el_turno() {
+        let mut muestras = turno();
+        muestras.extend([
+            pide("p1", "Bash", json!({"command":"ls","file_path":"a","url":"b"})),
+            pide("p2", "Edit", json!({"file_path":"/a/b.rs"})),
+            pide("p3", "AskUserQuestion", json!({"questions":[{"question":"¿A?","header":"A","multiSelect":true,
+                "options":[{"label":"x","description":"y"}]}]})),
+            json!({"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"a"}}}),
+            json!({"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1,"utilization":0.5}}),
+            json!({"type":"control_cancel_request","request_id":"p1"}),
+            final_con(false, "listo"),
+            final_con(true, "limite"),
+        ]);
+        let nuevo = || Traductor::nuevo(Pedido { formato: Some("{}".into()), ..pedido(Modo::Preguntar) });
+        crate::adaptadores::tortura(nuevo, &muestras);
     }
 
     #[test]

@@ -704,3 +704,8 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Hecho:** preguntas con botones, texto en vivo e imágenes en el mensaje, con las tres IAs; la revisión de un pipeline con respuesta de formato fijo; seguir una conversación por otro camino desde cualquier turno; y pedir la revisión de Claude o de Codex desde «Cambios».
 **Comprobado:** en la ventana de Linux, con una IA simulada, contestar preguntas y mandar una imagen elegida; los mensajes de cada CLI, con muestras de su documentación.
 **Sin comprobar:** pegar una imagen desde el portapapeles, y con las IAs reales.
+
+## 2026-12-24: Pruebas para tronarla
+
+**Hecho:** clics y datos al azar, ataques desde la pantalla, mensajes rotos de las CLI, base dañada, disco lleno y revisión de 19 vistas. [Qué se intentó y qué se corrigió](investigacion/2026-12-24-pruebas-para-tronarla.md).
+**Sin comprobar:** Windows, macOS y un lector de pantalla.

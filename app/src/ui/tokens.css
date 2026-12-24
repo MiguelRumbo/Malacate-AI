@@ -123,3 +123,9 @@ textarea {
   border-radius: 50%;
   background: var(--ia, var(--linea));
 }
+
+/* El del sistema casi no se lee sobre fondo claro. */
+::placeholder {
+  color: var(--tinta3);
+  opacity: 1;
+}

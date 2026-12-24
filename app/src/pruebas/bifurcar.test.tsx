@@ -3,9 +3,16 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import { textos } from "../textos/es";
+import { otroCamino } from "../modulos/hilos/otroCamino";
 import { doble, ev } from "./doble";
 
 const t = textos.bifurcar;
+
+test("rf_81_el_nombre_se_numera_sin_repetirse", () => {
+  expect(otroCamino("Pago", [])).toBe("Pago (2)");
+  expect(otroCamino("Pago (2)", ["Pago", "Pago (2)"])).toBe("Pago (3)");
+});
+
 const eventos = [
   ev(1, { tipo: "Mensaje", dato: "uno" }, 1),
   ev(2, { tipo: "Fin" }, 1),
@@ -22,7 +29,7 @@ test("rf_81_se_sigue_por_otro_camino_desde_un_turno", async () => {
   // El que otra IA terminó no es un punto de partida.
   expect(screen.getAllByRole("button", { name: t.accion })).toHaveLength(2);
   await userEvent.click(within(uno).getByRole("button", { name: t.accion }));
-  expect(puente.bifurcar).toHaveBeenCalledWith(1, 1, t.nombre(null));
+  expect(puente.bifurcar).toHaveBeenCalledWith(1, 1, `${t.principal} (2)`);
   await waitFor(() => expect(puente.historia).toHaveBeenLastCalledWith(42, null, expect.anything()));
 });
 

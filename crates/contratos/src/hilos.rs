@@ -441,6 +441,10 @@ pub enum QueOcupa {
 pub enum ErrorHilos {
     NoExiste,
     TextoVacio,
+    /// Pasa de `MENSAJE_MAXIMO`.
+    MuyLargo,
+    /// Ese nombre no puede ser de un modelo o un esfuerzo.
+    ModeloInvalido,
     SinTurno,
     NadaQueContinuar,
     /// La IA ya recibió ese mensaje.
@@ -475,6 +479,9 @@ pub enum ErrorHilos {
     ImagenInvalida(String),
     Base(String),
 }
+
+/// Bytes de un mensaje. Más no cabe en la memoria de ninguna IA y detendría la app mientras se guarda.
+pub const MENSAJE_MAXIMO: usize = 512 * 1024;
 
 pub trait Hilos: Send + Sync {
     /// El chat principal del proyecto. Lo crea si falta.

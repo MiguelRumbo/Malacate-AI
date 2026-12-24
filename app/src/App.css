@@ -36,14 +36,19 @@
 
 /* Con muchos hilos se recorre la lista; Motores y Ajustes no se van de la vista. */
 .app-barra > .proyectos {
-  flex: 0 1 auto;
+  flex: 0 1000 auto;
   min-height: 160px;
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
+/* En una ventana baja también se recorre. */
 .app-barra .motores {
+  flex: 0 1 auto;
+  min-height: 88px;
   margin-top: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 /* Consumo y Ajustes van juntos al pie. */

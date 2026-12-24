@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Hilo, Proyecto, Solicitud } from "../../contratos";
 import { textos } from "../../textos/es";
+import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { hace } from "../../ui/hora";
 import { MarcaEstado } from "../../ui/MarcaEstado";
@@ -59,7 +60,7 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
           {hilo.antes && <span className={`ia-${hilo.antes}`} />}
           <span />
         </span>
-        <span className="proyectos-nombre">{nombre}</span>
+        <span className="proyectos-nombre" title={visible(nombre)}>{nombre}</span>
         {hilo.movido !== null && <span className="barra-hace">{hace(hilo.movido, ahora)}</span>}
         <span className={`proyectos-estado ${marca}`}>
           <MarcaEstado marca={marca} />
@@ -93,7 +94,7 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
                   <Flecha size={14} aria-hidden="true" />
                 </button>
                 <button type="button" className="barra-nombre" aria-current={p.id === elegido ? (hiloElegido === null ? "page" : "true") : undefined} onClick={() => alElegir(p.id)}>
-                  <span className="proyectos-nombre">{p.nombre}</span>
+                  <span className="proyectos-nombre" title={visible(p.nombre)}>{p.nombre}</span>
                   {vivos.length + comparaciones.length > 0 && <span className="barra-hace">{t.cuantos(vivos.length + comparaciones.length)}</span>}
                   {marca !== "quieto" && (
                     <span className={`proyectos-estado ${marca}`}>
@@ -111,7 +112,7 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
                         <span className="barra-tramo" aria-hidden="true">
                           <span />
                         </span>
-                        <span className="proyectos-nombre">{c.nombre}</span>
+                        <span className="proyectos-nombre" title={visible(c.nombre)}>{c.nombre}</span>
                         <span className={`proyectos-estado ${c.marca}`}>
                           <MarcaEstado marca={c.marca} />
                           <span>{c.texto}</span>

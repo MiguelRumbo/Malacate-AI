@@ -82,9 +82,10 @@ impl Interno {
     /// La copia y el hilo, sin mensajes. Si algo falla después de crear la copia, queda en «Trabajo» para retomarla.
     pub(crate) fn crear(&self, proyecto: i64, nuevo: &Nuevo) -> Result<(i64, Creada), ErrorHilos> {
         let titulo = titulo(&nuevo.titulo);
-        if titulo.is_empty() || nuevo.envio.texto.trim().is_empty() {
+        if titulo.is_empty() {
             return Err(ErrorHilos::TextoVacio);
         }
+        self.revisar(proyecto, &nuevo.envio)?;
         let proyecto = self.proyecto(proyecto)?;
         self.comprobar(&proyecto, nuevo.envio.modo, nuevo.envio.ia)?;
         let principal = self.repo.abrir_hilo(proyecto.id, "")?;

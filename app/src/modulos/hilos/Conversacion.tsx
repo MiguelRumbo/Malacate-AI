@@ -1,6 +1,6 @@
 import { ArrowDown, GitFork } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Abierto, Envio, Evento, Hilo, Ia } from "../../contratos";
+import type { Envio, Evento, Hilo, Ia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Anillo } from "../../ui/Anillo";
@@ -30,7 +30,8 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   permisos: ReactNode;
   hayPermiso: boolean;
   alRevisarIas: () => void;
-  alAbierto: (abierto: Abierto) => void;
+  /** Abre otro hilo desde ese turno. */
+  alBifurcar: (turno: number) => Promise<void>;
   borrador: string;
   alEscribir: (texto: string) => void;
 };
@@ -144,7 +145,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
   const [bifurcando, setBifurcando] = useState(false);
   async function bifurcar(turno: number) {
     setBifurcando(true);
-    await pedir(async () => props.alAbierto(await puente.bifurcar(hilo.id, turno, textos.bifurcar.nombre(hilo.titulo))));
+    await pedir(() => props.alBifurcar(turno));
     setBifurcando(false);
   }
 

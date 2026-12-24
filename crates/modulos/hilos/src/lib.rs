@@ -275,6 +275,28 @@ impl Interno {
     }
 
     /// Antes de aceptar un mensaje: que alguna IA permitida lo pueda atender.
+    /// Lo que no depende de qué IA lo haga.
+    pub(crate) fn revisar(&self, proyecto: i64, envio: &Envio) -> Result<(), ErrorHilos> {
+        if envio.texto.trim().is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        if envio.texto.len() > MENSAJE_MAXIMO {
+            return Err(ErrorHilos::MuyLargo);
+        }
+        // Van como argumento de una CLI: ninguno debe poder parecer otra opción.
+        let raro = |n: &String| n.starts_with('-') || n.chars().any(char::is_control);
+        if [&envio.modelo, &envio.esfuerzo].into_iter().flatten().any(raro) {
+            return Err(ErrorHilos::ModeloInvalido);
+        }
+        if envio.imagenes.len() > imagenes::VARIAS {
+            return Err(imagenes::no(format!("Caben {} imágenes por mensaje.", imagenes::VARIAS)));
+        }
+        if !self.repo.son_del_proyecto(proyecto, &envio.imagenes)? {
+            return Err(imagenes::no("Esa imagen ya no está."));
+        }
+        Ok(())
+    }
+
     fn comprobar(&self, proyecto: &Proyecto, modo: Modo, pedida: Option<Ia>) -> Result<(), ErrorHilos> {
         let permitidas = &proyecto.reglas.ias;
         if permitidas.is_empty() || pedida.is_some_and(|ia| !permitidas.contains(&ia)) {
@@ -546,15 +568,7 @@ impl Hilos for ModuloHilos {
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
         let interno = &self.0;
         let proyecto = interno.repo.hilo(hilo)?.proyecto;
-        if envio.texto.trim().is_empty() {
-            return Err(ErrorHilos::TextoVacio);
-        }
-        if envio.imagenes.len() > imagenes::VARIAS {
-            return Err(imagenes::no(format!("Caben {} imágenes por mensaje.", imagenes::VARIAS)));
-        }
-        if !interno.repo.son_del_proyecto(proyecto, &envio.imagenes)? {
-            return Err(imagenes::no("Esa imagen ya no está."));
-        }
+        interno.revisar(proyecto, &envio)?;
         let proyecto = interno.proyecto(proyecto)?;
         interno.comprobar(&proyecto, envio.modo, envio.ia)?;
         // La eligió viéndola agotada: se intenta de todos modos.

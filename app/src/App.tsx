@@ -19,6 +19,7 @@ import { esPrincipal, nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Tra
 import { AbrirHilo } from "./modulos/hilos/AbrirHilo";
 import { Acciones } from "./modulos/hilos/Acciones";
 import { Conversacion } from "./modulos/hilos/Conversacion";
+import { otroCamino } from "./modulos/hilos/otroCamino";
 import { EnMarcha } from "./modulos/hilos/EnMarcha";
 import { enMarcha, marcaDe, ordenar } from "./ui/estados";
 import { detenido, Necesita } from "./modulos/hilos/Necesita";
@@ -676,7 +677,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       );
     const cabecera = (
       <header className="app-cabecera">
-        <h1>{proyecto.nombre}</h1>
+        <h1 title={visible(proyecto.nombre)}>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
           opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c)))), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
@@ -893,7 +894,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               nombreModelo={modeloDe}
               LineaPermiso={LineaPermiso}
               alRevisarIas={revisarIas}
-              alAbierto={(abierto) => alAbierto(abierto)}
+              alBifurcar={async (turno) => {
+                const nombres = hilos.filter((h) => h.proyecto === hilo.proyecto).map((h) => h.titulo ?? "");
+                alAbierto(await puente.bifurcar(hilo.id, turno, otroCamino(hilo.titulo ?? textos.bifurcar.principal, nombres)));
+              }}
               borrador={borradores.current.get(hilo.id) ?? ""}
               alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
             />
