@@ -668,3 +668,10 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [MiguelRumbo] Aprobó las figuras de los agentes y pidió juntar el diseño en esta rama.
 - `diseno/malacate.fig` ahora trae las láminas 29 a 36. Se comparó con el anterior: sus 10,558 piezas siguen iguales y solo hay nuevas. La copia aparte se quitó.
 - **Sin comprobar:** abrirlo en OpenPencil.
+
+## 2026-12-24: Datos aparte en los tres sistemas
+
+**Corregido:** la guía de la rama separaba los datos con una variable que solo sirve en Linux. Ahora `MALACATE_DATOS` elige la carpeta en los tres sistemas, y si la ruta no está completa Malacate no abre ([L-0017](LECCIONES.md)). La guía trae los comandos de PowerShell.
+
+**Comprobado:** en la ventana de Linux, que solo se escribe la base en la carpeta pedida; y la revisión de tipos de todo el código para Windows.
+**Sin comprobar:** abrirla en Windows.

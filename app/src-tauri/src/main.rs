@@ -10,6 +10,8 @@ mod vista;
 
 use contratos::hilos::Estado;
 use std::error::Error;
+use std::ffi::OsString;
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::Arc;
 use taller::Taller;
@@ -200,9 +202,22 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Con `MALACATE_DATOS`, esa carpeta en vez de la de siempre. Si no se puede usar, falla: nunca abre los datos de siempre
+/// cuando se pidió otra cosa.
+fn carpeta_de_datos<E: Error + 'static>(
+    pedida: Option<OsString>,
+    comun: impl FnOnce() -> Result<PathBuf, E>,
+) -> Result<PathBuf, Box<dyn Error>> {
+    let Some(pedida) = pedida.map(PathBuf::from) else { return Ok(comun()?) };
+    if !pedida.is_absolute() {
+        return Err("MALACATE_DATOS debe ser una ruta completa. No se abrió nada.".into());
+    }
+    Ok(pedida)
+}
+
 fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let simulado = std::env::var_os("MALACATE_SIMULADO").is_some_and(|v| v == "1");
-    let datos = app.path().app_data_dir()?;
+    let datos = carpeta_de_datos(std::env::var_os("MALACATE_DATOS"), || app.path().app_data_dir())?;
     let datos = if simulado { datos.join("simulado") } else { datos };
     let casa = app.path().home_dir()?;
     let (motores, registros, lugares) = if simulado {
@@ -268,4 +283,20 @@ fn cerrar(app: &AppHandle) {
             app.exit(0);
         }
     });
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rnf_04_unos_datos_aparte_nunca_abren_los_de_siempre() {
+        let comun = || Ok::<_, std::io::Error>(PathBuf::from("siempre"));
+        assert_eq!(carpeta_de_datos(None, comun).unwrap(), PathBuf::from("siempre"));
+        let aparte = std::env::temp_dir().join("aparte");
+        assert_eq!(carpeta_de_datos(Some(aparte.clone().into()), comun).unwrap(), aparte);
+        for mala in ["", "aparte", "~/aparte"] {
+            assert!(carpeta_de_datos(Some(mala.into()), comun).is_err(), "{mala}");
+        }
+    }
 }

@@ -91,13 +91,15 @@ npm --prefix app ci --ignore-scripts && npm --prefix app run build
 MALACATE_SIMULADO=1 cargo run -p malacate
 ```
 
+Con `MALACATE_DATOS=<ruta completa>` guarda y lee sus datos ahí, en cualquier sistema; si la ruta no está completa, no abre. Las copias de los hilos siguen en `~/Malacate`.
+
 Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «cambia», dentro de un hilo aparte, escribe `malacate-demo.md` en su copia para probar Cambios (en tu carpeta nunca escribe); con «publica», pide permiso; con «comando», uno que se puede permitir siempre; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error. GitHub también es inventado: se puede publicar, comentar y unir sin que nada salga del equipo; lo que se guarda en Git sí queda en la copia del hilo.
 
 ### Manejar la ventana real sin manos
 
 Para comprobar un corte sin gastar cuota, en Linux:
 
-1. Datos aparte: `XDG_DATA_HOME=<carpeta temporal>`, y `HOME=<otra>` si vas a abrir hilos: sus copias van a `~/Malacate`. El diálogo de carpetas es del sistema; para saltarlo, agrega una fila a `proyectos` en la base simulada con la app cerrada.
+1. Datos aparte: `MALACATE_DATOS=<carpeta temporal>`, y `HOME=<otra>` si vas a abrir hilos: sus copias van a `~/Malacate`. El diálogo de carpetas es del sistema; para saltarlo, agrega una fila a `proyectos` en la base simulada con la app cerrada.
 2. Abre con `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9321` (solo en compilaciones de desarrollo) y conéctate a `/socket/1/1/WebPage`. Los mensajes van dentro de `Target.sendMessageToTarget`; `Runtime.evaluate` escribe y pulsa, `Page.snapshotRect` toma la foto.
 3. Para el cierre a la mitad, mata el proceso durante una respuesta «larga» y vuelve a abrir.
 4. Una lista numerada no trae sus números en `innerText`: cuenta los `li`.

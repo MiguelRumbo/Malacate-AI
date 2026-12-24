@@ -151,3 +151,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Saca del acomodo lo que se dibuja según el tamaño de su hueco, y mide la letra una sola vez.
 - **Cómo detectarlo:** Contar cuántas veces cambia de tamaño al abrir en la ventana de verdad: debe ser una.
 - **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0017 · Un comando que protege datos se comprueba en cada sistema
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** La guía separaba los datos de prueba con `XDG_DATA_HOME`, que en Windows y macOS no se toma en cuenta. Sin el modo simulado, la rama habría abierto y actualizado los datos de siempre.
+- **Causa:** Solo se probó en Linux y se escribió como si valiera en todos.
+- **Regla:** Lo que decide dónde se guardan los datos lo lee Malacate, y si no lo entiende no abre.
+- **Cómo detectarlo:** `rnf_04_unos_datos_aparte_nunca_abren_los_de_siempre`, y leer de dónde saca cada sistema la carpeta.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]

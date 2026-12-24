@@ -6,15 +6,27 @@ Para verla en tu computadora con **IAs, GitHub y consumo inventados**. No gasta 
 
 Cierra primero la ventana de Malacate si la tienes abierta. En la carpeta del proyecto:
 
-```bash
-git fetch && git switch feat/etapas-3-en-adelante
-npm --prefix app ci --ignore-scripts && npm --prefix app run build
-XDG_DATA_HOME="$HOME/malacate-prueba" MALACATE_SIMULADO=1 cargo run -p malacate
+**Windows, en PowerShell.** Nadie la ha abierto ahí todavía: aquí solo se comprobó que el código encaja.
+
+```powershell
+git fetch; git switch feat/etapas-3-en-adelante; git pull
+npm --prefix app ci --ignore-scripts
+npm --prefix app run build
+$env:MALACATE_DATOS = "$HOME\malacate-prueba"; $env:MALACATE_SIMULADO = "1"
+cargo run -p malacate
 ```
 
-**Usa ese último comando completo.** La rama guarda los datos de una forma más nueva: si la abres con tus datos de siempre, la versión de `main` ya no podrá leerlos. Así quedan en `malacate-prueba`, una carpeta aparte que puedes borrar después.
+**Linux y macOS:**
 
-Si ya la habías abierto antes, corre primero `git pull` y después los mismos comandos: trae pantallas y piezas nuevas. Lo que probaste en `malacate-prueba` se conserva.
+```bash
+git fetch && git switch feat/etapas-3-en-adelante && git pull
+npm --prefix app ci --ignore-scripts && npm --prefix app run build
+MALACATE_DATOS="$HOME/malacate-prueba" MALACATE_SIMULADO=1 cargo run -p malacate
+```
+
+La ventana debe llamarse «Malacate (simulado)». Las copias de los hilos quedan en la carpeta `Malacate` de tu usuario, como siempre.
+
+**No quites `MALACATE_DATOS`.** `XDG_DATA_HOME`, que esta guía usaba antes, solo sirve en Linux: en Windows y macOS no se toma en cuenta. La rama guarda los datos de una forma más nueva: si la abres con tus datos de siempre, la versión de `main` ya no podrá leerlos. Así quedan en `malacate-prueba`, una carpeta aparte que puedes borrar después.
 
 Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele a tu sesión que lo haga.
 
@@ -66,8 +78,16 @@ git show origin/main:diseno/malacate.fig > malacate-anterior.fig
 
 Con las IAs simuladas, estos datos son inventados. Para ver los tuyos, abre la rama **sin** `MALACATE_SIMULADO`:
 
+```powershell
+# Windows
+Remove-Item Env:MALACATE_SIMULADO -ErrorAction Ignore
+$env:MALACATE_DATOS = "$HOME\malacate-real"
+cargo run -p malacate
+```
+
 ```bash
-XDG_DATA_HOME="$HOME/malacate-real" cargo run -p malacate
+# Linux y macOS
+MALACATE_DATOS="$HOME/malacate-real" cargo run -p malacate
 ```
 
 1. Agrega un proyecto en el que ya hayas usado Claude o Codex.
