@@ -13,9 +13,11 @@ type Props = {
   alElegir: (id: string) => void;
   icono?: ReactNode;
   haciaArriba?: boolean;
+  /** Texto fijo del botón, para un menú que hace algo en vez de enseñar lo elegido. */
+  rotulo?: string;
 };
 
-export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba = false }: Props) {
+export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba = false, rotulo }: Props) {
   const [abierto, setAbierto] = useState(false);
   const boton = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -70,11 +72,11 @@ export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba =
         className={`menu-boton ${elegida?.ia ? `ia-${elegida.ia}` : ""}`}
         aria-haspopup="menu"
         aria-expanded={abierto}
-        aria-label={`${etiqueta}: ${elegida?.nombre ?? valor}`}
+        aria-label={rotulo ? etiqueta : `${etiqueta}: ${elegida?.nombre ?? valor}`}
         onClick={() => setAbierto(!abierto)}
       >
         {elegida?.ia ? <span className="punto" aria-hidden="true" /> : icono}
-        {elegida?.nombre ?? etiqueta}
+        {rotulo ?? elegida?.nombre ?? etiqueta}
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {abierto && (

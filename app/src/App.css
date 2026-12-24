@@ -187,3 +187,95 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.equipo {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: calc(var(--columna) + 128px);
+  margin: 0 auto;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.app-cabecera + .vistas {
+  align-self: flex-end;
+  margin: 12px 24px 0;
+}
+
+.equipo h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.equipo h2 {
+  margin: 8px 0;
+  font-size: 16px;
+}
+
+.equipo h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.equipo p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.equipo small {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.equipo [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.equipo-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.equipo-aviso {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+}
+
+.formulario .campo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  margin: 0;
+}
+
+.formulario input[type="text"],
+.formulario textarea {
+  width: 100%;
+  min-height: var(--alto-boton);
+  padding: 6px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+}
+
+.formulario textarea {
+  resize: vertical;
+}

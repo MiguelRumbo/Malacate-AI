@@ -46,3 +46,10 @@
 .ajustes [role="alert"] {
   color: var(--grana-texto);
 }
+
+.ajustes-interruptor {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 8px;
+}

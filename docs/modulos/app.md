@@ -1,6 +1,6 @@
 # `app`: la ventana
 
-- Estado: en construcción, corte 2A
+- Estado: en construcción, corte 2B (pantallas hechas y probadas con dobles; falta unirlas al motor)
 - Contrato: no ofrece ninguno; consume los de los demás módulos
 - Decisiones: [ADR 0002](../adr/0002-rust-tauri-react.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md)
 
@@ -42,8 +42,18 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
 | Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
 | Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Sin freno, que pide confirmación | `modulos/permisos/Reglas.tsx` |
-| Ajustes: Hilos | Cuántos trabajan a la vez en toda la app | `modulos/ajustes/Ajustes.tsx` |
+| Ajustes: Hilos | Cuántos trabajan a la vez en toda la app, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
+| Propuesta en el chat | Cada parte se cambia (nombre, objetivo, IA, modo) o se quita; «Abrir N hilos» la abre una sola vez y dice por título lo que falló. Sin freno solo si el proyecto lo encendió | `modulos/hilos/Propuesta.tsx` |
+| Ayudante en el chat | Una línea con nombre, tipo de trabajo y motivo, que lleva a verlo. La regla que eligió la IA se ve bajo su nombre | `modulos/hilos/LineaAyudante.tsx`, `Turno.tsx` |
+| Equipo: Agentes | Por quien los pidió, cada ayudante con IA, modelo, motivo, estado, Detener, Cambiar de IA (detiene y continúa con otra del proyecto) y Abrir. Si están apagados, ofrece encenderlos | `modulos/delegacion/Agentes.tsx` |
+| Equipo: Reparto | Reglas en orden (botones o arrastrar), encender, editar, agregar y quitar con confirmación; los consejos aparte; «Probar con un ejemplo» | `modulos/reparto/Reparto.tsx` |
 | Ajustes: Apariencia | Colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
+
+## Ayudantes
+
+Un hilo con `padre` no sale en la barra ni como copia retomable en Trabajo (se ve como «Ayudante de …» con su botón para abrirlo). Sí cuenta en «Te necesita» y en el estado del proyecto. El chat principal es el que no tiene copia **ni** padre (`esPrincipal`): un ayudante en Plan puede no tener copia propia.
+
+La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por contexto (`modulos/hilos/trato.ts`), para no volver a dibujar los turnos. El puente usa `abrir_propuesta` y `ensayar_reparto`. La pantalla espera un aviso `Hilo` por cada ayudante nuevo y un evento `PropuestaAbierta` al abrir una propuesta.
 
 ## Límites de la pantalla
 
@@ -53,7 +63,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 
 ## Cómo probarlo
 
-`npm --prefix app test` y `npm --prefix app run tipos`. Sin Tauri, `npm --prefix app run dev` abre la pantalla con datos inventados; `?escena=vacio|permiso|agregar|relevo|espera|motores|contexto|trabajo|nuevo|necesita|ajustes` elige qué enseña.
+`npm --prefix app test` y `npm --prefix app run tipos`. Sin Tauri, `npm --prefix app run dev` abre la pantalla con datos inventados; `?escena=vacio|permiso|agregar|relevo|espera|motores|contexto|trabajo|reparto|agentes|nuevo|necesita|ajustes` elige qué enseña.
 
 La ventana real:
 
@@ -76,4 +86,7 @@ Para comprobar un corte sin gastar cuota, en Linux:
 ## Pendientes y riesgos
 
 - Comprobada solo en Linux.
+- Arrastrar reglas en la ventana real no se ha probado; en Windows, Tauri puede interceptarlo (`dragDropEnabled`). Los botones de subir y bajar no dependen de eso.
+- Lo que se cambia en una propuesta sin abrirla se pierde al salir de la conversación.
+- Agentes busca el motivo en los últimos 500 eventos de quien pidió el ayudante.
 - El instalador `.deb` está configurado, pero no se ha probado.

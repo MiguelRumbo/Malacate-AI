@@ -1,0 +1,85 @@
+.equipo ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.equipo li {
+  padding: 10px 0;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.regla {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: grab;
+}
+
+.regla-texto {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.regla-texto small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+
+.regla-texto.apagada > span {
+  color: var(--tinta3);
+}
+
+.editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+}
+
+.editor fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.editor legend {
+  margin-bottom: 4px;
+}
+
+.editor label:not(.campo) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.editor input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--tinta);
+}
+
+.editor-ia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.editor-ia > span {
+  min-width: 140px;
+}
+
+.formulario .editor-ia input[type="text"] {
+  width: auto;
+}

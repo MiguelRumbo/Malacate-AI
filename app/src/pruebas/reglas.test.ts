@@ -22,7 +22,7 @@ test("un módulo de pantalla no importa de otro", () => {
       .filter((destino) => destino.startsWith("modulos/") && destino.split("/")[1] !== ruta.split("/")[1])
       .map((destino) => `${ruta} -> ${destino}`),
   );
-  expect(new Set(deModulos.map((ruta) => ruta.split("/")[1]))).toEqual(new Set(["ajustes", "contexto", "git", "hilos", "motores", "permisos", "proyectos"]));
+  expect(new Set(deModulos.map((ruta) => ruta.split("/")[1]))).toEqual(new Set(["ajustes", "contexto", "delegacion", "git", "hilos", "motores", "permisos", "proyectos", "reparto"]));
   expect(culpables).toEqual([]);
 });
 
