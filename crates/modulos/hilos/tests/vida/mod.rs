@@ -308,6 +308,7 @@ fn rf_32_lo_que_excede_espera_y_sale_en_orden() {
     mundo.claude.guion(vec![Paso::Espera(llave.clone()), fin()]);
     trabajan[1].1.abrir();
     esperar("el cuarto", || hilo(&mundo, cuatro).estado == Estado::Trabajando);
+    esperar("que abra su IA", || mundo.abiertas() == 3);
     mundo.dejar_leer();
     assert_eq!((hilo(&mundo, cinco).estado, mundo.abiertas()), (Estado::EsperaLugar, 3));
     llave.abrir();

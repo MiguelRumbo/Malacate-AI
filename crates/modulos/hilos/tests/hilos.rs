@@ -433,13 +433,15 @@ fn si_ni_el_cierre_se_puede_guardar_el_hilo_no_queda_atorado() {
     esperar("en marcha", || {
         mundo.base.con(|c| c.query_row("SELECT EXISTS (SELECT 1 FROM sesiones)", [], |f| f.get(0))).unwrap()
     });
-    mundo.base.con(|c| c.execute_batch("ALTER TABLE eventos RENAME TO aparte")).unwrap();
+    // Leer se puede; escribir no. Así `detener` solo da error cuando de verdad ya no hay turno.
+    let roto = "CREATE TRIGGER roto BEFORE INSERT ON eventos BEGIN SELECT RAISE(ABORT, 'disco lleno'); END";
+    mundo.base.con(|c| c.execute_batch(roto)).unwrap();
     llave.abrir();
     // La CLI se cierra aunque no se pueda escribir ni el motivo.
     esperar("cerrada", || mundo.abiertas() == 0);
     // Error solo cuando ya no queda turno: intenta reparar el estado y no puede.
     esperar("sin turno", || mundo.hilos.detener(mundo.hilo).is_err());
-    mundo.base.con(|c| c.execute_batch("ALTER TABLE aparte RENAME TO eventos")).unwrap();
+    mundo.base.con(|c| c.execute_batch("DROP TRIGGER roto")).unwrap();
 
     mundo.enviar("dos");
     esperar("el segundo", || mundo.claude.registro.mensajes() == ["uno", "dos"] && mundo.estado() == Estado::Listo);

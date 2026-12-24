@@ -410,7 +410,7 @@ fn rf_39_detenerlo_no_deja_procesos() {
     let _padre = padre(&mundo, fin());
     let _a = ocupado(&mundo);
     let id = delegado(&mundo, encargo("uno", false)).hilo.id;
-    assert_eq!(mundo.abiertas(), 2);
+    esperar("los dos", || mundo.abiertas() == 2);
     mundo.hilos.detener(id).unwrap();
     assert_eq!(mundo.abiertas(), 1);
     assert_eq!(hilo(&mundo.hilos, id).estado, Estado::Interrumpido(Motivo::Detenido));
