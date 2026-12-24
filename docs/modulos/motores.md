@@ -80,7 +80,7 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 Con cualquier modo que no sea Sin freno, y solo durante el turno:
 
 - **Claude:** hooks y servidores MCP personales. Conserva la sesión y el `CLAUDE.md`.
-- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta. Al abrir la conversación se le explica ese límite, o confunde «no lo veo» con «no existe» y se rinde.
+- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta. En cada turno se le explica ese límite y que los archivos se escriben con `apply_patch`, o confunde «no lo veo» con «no existe» y se rinde.
 - **Antigravity:** nada. No se encontró cómo ignorar sus permisos guardados en una ejecución.
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
@@ -99,6 +99,22 @@ RF-01, RF-02, RF-14, RF-25 y RF-26. Cada adaptador se prueba con muestras guarda
 ## Qué significa que abrió sesión
 
 `EventoMotor::Sesion` quiere decir que la IA **ya recibió el mensaje**, no solo que abrió una conversación: `hilos` decide con eso si lo reenvía. Codex la anuncia cuando acepta el turno y Antigravity al salir el mensaje. Si falta iniciar sesión, `siguiente` devuelve `ErrorMotor::SinSesion`.
+
+## Cuando el encierro de Codex bloquea algo
+
+Codex tiene dos caminos para escribir un archivo. Con `apply_patch` pide permiso siempre. Con un comando (`cat > archivo`) solo lo pide si el modelo se acuerda; si no, el comando falla y nadie pregunta.
+
+1. El adaptador reconoce el bloqueo y lo muestra como una acción que falló.
+2. Le avisa a Codex dentro del mismo turno (`turn/steer`), una sola vez, para que pida el permiso.
+3. Si acaba sin pedirlo, el turno termina con `Error`, no con `Fin`: el hilo queda interrumpido y «Continuar» lo retoma. En Plan no, porque ahí no tenía que escribir.
+
+El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
+
+- **Versión mínima: 0.179.** Las anteriores a menudo no informan de un comando bloqueado. En Preguntar y Auto el turno no empieza y se pide actualizar.
+- El aviso va en `additionalContext` de `turn/start`. Las instrucciones de `thread/resume` no le llegan al modelo.
+- Puede quedar interrumpido un turno que sí acabó, si Codex decidió que lo bloqueado no hacía falta. Se prefiere eso a dar por hecho algo que falta.
+- El reconocimiento se comprobó en Linux. En macOS y Windows falta ver qué texto deja un comando lento que se bloquea.
+- Un bloqueo dentro de un subagente de Codex no se detecta.
 
 ## Pendientes y riesgos
 
