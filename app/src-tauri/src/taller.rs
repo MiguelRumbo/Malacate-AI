@@ -25,8 +25,9 @@ pub struct Taller {
     _candado: Candado,
 }
 
-pub fn motores() -> Motores {
-    vec![Arc::new(MotorClaude), Arc::new(MotorCodex), Arc::new(MotorAntigravity)]
+pub fn motores(datos: &Path) -> Motores {
+    let antigravity = MotorAntigravity { datos: datos.join("antigravity") };
+    vec![Arc::new(MotorClaude), Arc::new(MotorCodex), Arc::new(antigravity)]
 }
 
 impl Taller {

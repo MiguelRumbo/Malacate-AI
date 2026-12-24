@@ -270,6 +270,7 @@ struct Traductor {
     turno: Option<String>,
     modelo: Option<String>,
     interrumpido: bool,
+    falta_sesion: bool,
     terminado: bool,
     permisos: HashMap<String, (Value, Respuesta)>,
     /// Rutas de cada cambio de archivos, por hilo e item.
@@ -293,6 +294,7 @@ impl Traductor {
             hilo: None,
             turno: None,
             interrumpido: false,
+            falta_sesion: false,
             terminado: false,
             permisos: HashMap::new(),
             cambios: HashMap::new(),
@@ -352,6 +354,7 @@ impl Traductor {
     }
 
     fn fallo_de_turno(&mut self, error: &Value) -> Paso {
+        self.falta_sesion = error["codexErrorInfo"] == "unauthorized";
         let limite = matches!(
             error["codexErrorInfo"].as_str(),
             Some(
@@ -437,11 +440,8 @@ impl Traductor {
         }
         self.hilo = Some(id.clone());
         self.modelo = Some(modelo.clone());
-        let sesion = EventoMotor::Sesion(id.clone());
         if self.interrumpido {
-            let mut paso = self.error("Interrumpido");
-            paso.eventos.insert(0, sesion);
-            return paso;
+            return self.error("Interrumpido");
         }
         let plan = if self.pedido.modo == Modo::Plan { "plan" } else { "default" };
         let mut ajustes = json!({"model": modelo});
@@ -460,7 +460,7 @@ impl Traductor {
         }
         // El modo de colaboración se queda en el hilo, así que se dice en cada turno.
         params["collaborationMode"] = json!({"mode": plan, "settings": ajustes});
-        Paso { eventos: vec![sesion], enviar: vec![json!({"id": 3, "method": "turn/start", "params": params})] }
+        Paso { eventos: Vec::new(), enviar: vec![json!({"id": 3, "method": "turn/start", "params": params})] }
     }
 
     fn turno_abierto(&mut self, id: &Value) -> Paso {
@@ -469,7 +469,8 @@ impl Traductor {
         }
         self.turno = texto(id);
         let enviar = if self.interrumpido { self.interrumpir() } else { Vec::new() };
-        Paso { eventos: Vec::new(), enviar }
+        // Hasta aquí Codex no tenía el mensaje, solo una conversación abierta.
+        Paso { eventos: self.hilo.clone().map(EventoMotor::Sesion).into_iter().collect(), enviar }
     }
 
     fn peticion(&mut self, id: &Value, metodo: &str, p: &Value) -> Paso {
@@ -606,6 +607,9 @@ fn nombre_mcp(nombre: &str) -> String {
 }
 
 impl crate::sesion::Traductor for Traductor {
+    fn falta_sesion(&self) -> bool {
+        self.falta_sesion
+    }
     fn argumentos(&self) -> Vec<String> {
         let mut argumentos = vec!["app-server".to_string()];
         // Sin confianza no se cargan la configuración ni las reglas del repo, y Codex no la guarda.
@@ -799,7 +803,7 @@ mod pruebas {
             let mut abierto = hilo_abierto();
             abierto["result"]["approvalPolicy"] = json!(aprobacion);
             let paso = t.leer(&abierto);
-            assert_eq!(paso.eventos, vec![EventoMotor::Sesion("h1".into())]);
+            assert!(paso.eventos.is_empty());
             let turno = &paso.enviar[0];
             assert_eq!(turno["method"], "turn/start");
             let p = &turno["params"];
@@ -812,6 +816,8 @@ mod pruebas {
             assert_eq!(p["sandboxPolicy"]["type"] == "dangerFullAccess", !frenado);
             assert_eq!(p["collaborationMode"]["mode"], colaboracion);
             assert_eq!(p["collaborationMode"]["settings"], json!({"model": "modelo-x", "reasoning_effort": "high"}));
+            let abierto = t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
+            assert_eq!(abierto.eventos, vec![EventoMotor::Sesion("h1".into())]);
         }
     }
 
@@ -1127,6 +1133,11 @@ mod pruebas {
             fin(&mut t, json!({"id": "t1", "status": "failed", "error": otro})),
             vec![EventoMotor::Error("usage limit en el texto".into())]
         );
+        assert!(!t.falta_sesion());
+        let error = json!({"message": "401", "codexErrorInfo": "unauthorized"});
+        let mut t = en_turno(pedido(Modo::Auto));
+        fin(&mut t, json!({"id": "t1", "status": "failed", "error": error}));
+        assert!(t.falta_sesion());
     }
 
     #[test]
@@ -1145,7 +1156,8 @@ mod pruebas {
         assert!(t.interrumpir().is_empty());
         let paso = t.leer(&hilo_abierto());
         assert!(paso.enviar.is_empty());
-        assert_eq!(paso.eventos.last(), Some(&EventoMotor::Error("Interrumpido".into())));
+        // Sin `Sesion`: Codex abrió la conversación pero no recibió el mensaje.
+        assert_eq!(paso.eventos, vec![EventoMotor::Error("Interrumpido".into())]);
 
         let mut t = Traductor::nuevo(pedido(Modo::Auto));
         t.leer(&hilo_abierto());

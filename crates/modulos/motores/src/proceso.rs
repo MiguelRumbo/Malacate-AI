@@ -38,6 +38,17 @@ pub struct Proceso {
 impl Proceso {
     pub fn abrir(arranque: &Arranque<'_>) -> Result<Self, ErrorMotor> {
         let programa = buscar(arranque.programa)?;
+        // Si la app muere de golpe, la CLI muere con ella. Vale para el hilo que la abre: debe vivir tanto como ella.
+        #[cfg(target_os = "linux")]
+        let mut orden = match buscar("setpriv") {
+            Ok(setpriv) => {
+                let mut orden = Command::new(setpriv);
+                orden.args(["--pdeathsig", "KILL", "--"]).arg(programa);
+                orden
+            }
+            Err(_) => Command::new(programa),
+        };
+        #[cfg(not(target_os = "linux"))]
         let mut orden = Command::new(programa);
         orden
             .args(&arranque.argumentos)

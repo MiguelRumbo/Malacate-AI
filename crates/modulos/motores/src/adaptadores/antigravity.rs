@@ -9,7 +9,7 @@ use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const PROGRAMA: &str = "agy";
@@ -17,8 +17,10 @@ const LIMITE: Duration = Duration::from_secs(30);
 /// De menor a mayor, como los escribe `agy models` al final del id.
 const ESFUERZOS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
 
-/// Donde guarda sus sesiones.
-const PROPIAS: &[&str] = &[".gemini/antigravity-cli"];
+/// Donde guarda sus conversaciones.
+const PROPIA: &str = ".gemini/antigravity-cli";
+/// Con qué datos busca su sesión en el llavero.
+const CLAVE: &[(&str, &str)] = &[("service", "gemini"), ("username", "antigravity")];
 /// Su configuración: le da permisos y lanza programas también fuera de Malacate.
 const PROPIAS_FIJAS: &[&str] = &[
     ".gemini/settings.json",
@@ -29,7 +31,17 @@ const PROPIAS_FIJAS: &[&str] = &[
     ".gemini/antigravity-cli/updater",
 ];
 
-pub struct MotorAntigravity;
+pub struct MotorAntigravity {
+    /// Aquí queda una carpeta por proyecto con las conversaciones de la CLI.
+    pub datos: PathBuf,
+}
+
+impl MotorAntigravity {
+    /// Repite la ruta del proyecto: dos proyectos nunca comparten carpeta.
+    fn guarda(&self, carpeta: &Path) -> PathBuf {
+        self.datos.join(carpeta.strip_prefix("/").unwrap_or(carpeta)).join(".agy")
+    }
+}
 
 fn consultar_cli(argumentos: &[&str]) -> Result<String, ErrorMotor> {
     let carpeta = std::env::temp_dir();
@@ -68,8 +80,10 @@ impl Motor for MotorAntigravity {
             carpeta: &carpeta,
             casa: &casa,
             escribe,
-            propias: PROPIAS,
+            propia: PROPIA,
+            guarda: &self.guarda(&carpeta),
             propias_fijas: PROPIAS_FIJAS,
+            clave: CLAVE,
         })?;
         let argumentos = std::mem::take(&mut encierro.argumentos);
         let sesion = SesionCli::abrir_con(encierro::BWRAP, argumentos, &carpeta, &[], traductor)?;
@@ -154,6 +168,7 @@ struct Traductor {
     permisos: Vec<(String, Value, Value)>,
     consumo: Option<Consumo>,
     interrumpido: bool,
+    falta_sesion: bool,
 }
 
 fn pedir(id: u64, metodo: &str, parametros: Value) -> Value {
@@ -184,6 +199,7 @@ impl Traductor {
             permisos: Vec::new(),
             consumo: None,
             interrumpido: false,
+            falta_sesion: false,
         }
     }
 
@@ -305,7 +321,6 @@ impl Traductor {
             return self.fallo(&mensaje["error"]);
         }
         let resultado = &mensaje["result"];
-        let mut eventos = Vec::new();
         let siguiente = match self.estado {
             Estado::Iniciando => self.abrir_sesion(resultado),
             Estado::Turno => {
@@ -323,8 +338,7 @@ impl Traductor {
                 let id = resultado["sessionId"].as_str().or(self.pedido.sesion_previa.as_deref());
                 match id.map(str::to_string) {
                     Some(id) => {
-                        self.sesion = id.clone();
-                        eventos.push(EventoMotor::Sesion(id));
+                        self.sesion = id;
                         self.modos = resultado["modes"].clone();
                         self.modo_actual = self.modos["currentModeId"].as_str().map(str::to_string);
                         self.leer_opciones(resultado);
@@ -350,11 +364,12 @@ impl Traductor {
             }
         };
         match siguiente {
-            Ok(envio) => Paso { eventos, enviar: vec![envio] },
-            Err(detalle) => {
-                eventos.extend(self.terminar(EventoMotor::Error(detalle)));
-                Paso { eventos, enviar: Vec::new() }
+            Ok(envio) => {
+                // Solo ahora sale el mensaje; antes se abre la conversación y se fijan el modo y el modelo.
+                let sesion = (self.estado == Estado::Turno).then(|| EventoMotor::Sesion(self.sesion.clone()));
+                Paso { eventos: sesion.into_iter().collect(), enviar: vec![envio] }
             }
+            Err(detalle) => Paso { eventos: self.terminar(EventoMotor::Error(detalle)), enviar: Vec::new() },
         }
     }
 
@@ -367,7 +382,8 @@ impl Traductor {
             EventoMotor::Limite { reinicio: None, detalle }
         } else if error["code"] == -32000 {
             // Código de ACP para «falta autenticarse».
-            EventoMotor::Error(format!("{}. {detalle}", ErrorMotor::SinSesion))
+            self.falta_sesion = true;
+            EventoMotor::Error(detalle)
         } else {
             EventoMotor::Error(detalle)
         };
@@ -572,6 +588,9 @@ fn herramienta(entrada: &Value) -> Option<Accion> {
 }
 
 impl Formato for Traductor {
+    fn falta_sesion(&self) -> bool {
+        self.falta_sesion
+    }
     fn argumentos(&self) -> Vec<String> {
         let mut argumentos = vec!["acp".to_string()];
         if self.pedido.modo == Modo::SinFreno {
@@ -720,13 +739,15 @@ mod pruebas {
                 "params":{"cwd":"/proyecto","mcpServers":[]}})]
             );
             let paso = t.leer(&sesion(2));
-            assert_eq!(paso.eventos, vec![E::Sesion("s1".into())]);
+            let recibido = vec![E::Sesion("s1".into())];
+            assert_eq!(paso.eventos, if pide.is_none() { recibido.clone() } else { vec![] });
             match pide {
                 Some(modo) => {
                     assert_eq!(paso.enviar[0]["method"], "session/set_config_option");
                     assert_eq!(paso.enviar[0]["params"], json!({"sessionId":"s1","configId":"mode","value":modo}));
                     let paso = t.leer(&json!({"id":3,"result":{"configOptions":opciones(modo,"modelo-a","high")}}));
                     assert_eq!(paso.enviar[0]["method"], "session/prompt");
+                    assert_eq!(paso.eventos, recibido);
                 }
                 None => assert_eq!(
                     paso.enviar[0]["params"],
@@ -757,12 +778,13 @@ mod pruebas {
             {"name":"malacate","command":"/bin/ensayo","args":["ayudante"],"env":[]}]})
         );
         let paso = t.leer(&json!({"id":2,"result":{"configOptions":opciones("default","modelo-a","high")}}));
-        assert_eq!(paso.eventos, vec![E::Sesion("vieja".into())]);
+        assert!(paso.eventos.is_empty());
         assert_eq!(paso.enviar[0]["params"], json!({"sessionId":"vieja","configId":"model","value":"modelo-b"}));
         let paso = t.leer(&json!({"id":3,"result":{"configOptions":opciones("default","modelo-b","high")}}));
         assert_eq!(paso.enviar[0]["params"], json!({"sessionId":"vieja","configId":"thought_level","value":"low"}));
         let paso = t.leer(&json!({"id":4,"result":{"configOptions":opciones("default","modelo-b","low")}}));
         assert_eq!(paso.enviar[0]["method"], "session/prompt");
+        assert_eq!(paso.eventos, vec![E::Sesion("vieja".into())]);
     }
 
     #[test]
@@ -1083,7 +1105,7 @@ mod pruebas {
     #[test]
     #[ignore = "consulta la CLI instalada, sin enviar mensajes"]
     fn consulta_la_cli_instalada() {
-        let motor = MotorAntigravity;
+        let motor = MotorAntigravity { datos: PathBuf::new() };
         assert!(!motor.version().unwrap().is_empty());
         assert!(!motor.modelos().unwrap().is_empty());
         assert!(!motor.cuota().unwrap().is_empty());
@@ -1093,15 +1115,17 @@ mod pruebas {
     #[ignore = "abre la CLI instalada dentro del encierro, sin enviar mensajes"]
     fn abre_sesion_encerrada() {
         let (casa, proyecto) = (std::env::home_dir().unwrap(), tempfile::tempdir().unwrap());
-        let carpeta = proyecto.path();
+        let (carpeta, datos) = (proyecto.path(), tempfile::tempdir().unwrap());
         let pedido = encierro::Pedido {
             programa: PROGRAMA,
             argumentos: vec!["acp".into()],
             carpeta,
             casa: &casa,
             escribe: true,
-            propias: PROPIAS,
+            propia: PROPIA,
+            guarda: datos.path(),
             propias_fijas: PROPIAS_FIJAS,
+            clave: CLAVE,
         };
         let encierro = encerrar(&pedido).unwrap();
         let arranque = Arranque {

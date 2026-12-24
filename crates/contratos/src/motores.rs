@@ -81,6 +81,7 @@ pub struct SolicitudPermiso {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum EventoMotor {
+    /// La IA ya recibió el mensaje. El id sirve para retomar la conversación.
     Sesion(String),
     Texto(String),
     AccionInicia {

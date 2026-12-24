@@ -7,6 +7,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::env;
 use std::ffi::OsString;
 use std::fs;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
@@ -17,7 +18,7 @@ use std::time::{Duration, Instant};
 pub const BWRAP: &str = "bwrap";
 const PROXY: &str = "xdg-dbus-proxy";
 /// Un proyecto mayor no se puede revisar entero, y entonces no se abre.
-const ENTRADAS_MAXIMAS: usize = 300_000;
+const ENTRADAS_MAXIMAS: usize = 1_000_000;
 /// Lo único del entorno que entra: el resto puede llevar llaves.
 const ENTORNO: &[&str] = &[
     "USER",
@@ -34,8 +35,9 @@ const ENTORNO: &[&str] = &[
     "https_proxy",
     "no_proxy",
 ];
-/// Hablar con uno de estos equivale a ser administrador.
-const PUERTAS: &[&str] = &["/run/docker.sock", "/run/podman/podman.sock", "/run/containerd/containerd.sock"];
+/// En `/run` están los servicios del sistema: apagar el equipo, cambiar la red, abrir contenedores.
+const VACIAS: &[&str] = &["/tmp", "/var/tmp", "/var/log", "/media", "/mnt", "/run"];
+const LLAVEROS: &str = "org.freedesktop.secrets";
 
 pub struct Pedido<'a> {
     pub programa: &'a str,
@@ -44,10 +46,14 @@ pub struct Pedido<'a> {
     /// La carpeta personal: queda vacía salvo lo que se nombra aquí.
     pub casa: &'a Path,
     pub escribe: bool,
-    /// Datos propios de la CLI, dentro de la carpeta personal.
-    pub propias: &'a [&'a str],
+    /// Datos de la CLI, dentro de la carpeta personal.
+    pub propia: &'a str,
+    /// Lo que ve en su lugar: una por proyecto, para que uno no lea ni cambie las conversaciones de otro.
+    pub guarda: &'a Path,
     /// De esos datos, lo que le da permisos o lanza programas.
     pub propias_fijas: &'a [&'a str],
+    /// Cómo se busca su sesión en el llavero.
+    pub clave: &'a [(&'a str, &'a str)],
 }
 
 /// Mantiene abierto el llavero filtrado mientras vive la CLI.
@@ -105,7 +111,12 @@ impl Montajes {
         self.poner(&[&"--tmpfs", &ruta]);
     }
     fn tapar(&mut self, ruta: &Path) {
-        if ruta.is_dir() { self.vaciar(ruta) } else { self.poner(&[&"--ro-bind", &"/dev/null", &ruta]) }
+        if ruta.is_dir() {
+            // Sin lo segundo, lo que la IA escriba ahí se perdería sin decir nada.
+            self.poner(&[&"--tmpfs", &ruta, &"--remount-ro", &ruta]);
+        } else {
+            self.poner(&[&"--ro-bind", &"/dev/null", &ruta]);
+        }
     }
 }
 
@@ -124,12 +135,11 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
     m.poner(&[&"--unshare-pid", &"--unshare-ipc", &"--die-with-parent", &"--new-session", &"--clearenv"]);
     m.leer(Path::new("/"));
     m.poner(&[&"--dev", &"/dev", &"--proc", &"/proc"]);
-    for vacia in ["/tmp", "/var/tmp", "/media", "/mnt", "/run/user"].map(Path::new) {
-        if vacia.is_dir() {
-            m.vaciar(vacia);
-        }
+    VACIAS.iter().map(Path::new).filter(|v| v.is_dir()).for_each(|v| m.vaciar(v));
+    // Sin este archivo no hay internet.
+    if let Some(nombres) = Path::new("/etc/resolv.conf").canonicalize().ok().filter(|r| r.starts_with("/run")) {
+        m.leer(&nombres);
     }
-    PUERTAS.iter().map(Path::new).filter(|p| p.exists()).for_each(|p| m.tapar(p));
     m.vaciar(&casa);
 
     let mut rutas = Vec::new();
@@ -139,9 +149,12 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
         if !ruta.starts_with(&casa) {
             rutas.push(ruta);
         } else if ruta != casa && ![".claude", ".codex"].iter().any(|o| ruta.starts_with(casa.join(o))) {
-            // `bin` suele necesitar a sus vecinos: `../lib`, `../share`.
-            let vecinos = ruta.parent().filter(|p| ruta.ends_with("bin") && *p != casa && *p != casa.join(".local"));
-            herramientas.insert(vecinos.unwrap_or(&ruta).to_path_buf());
+            // `bin` suele necesitar a estos vecinos. Los demás pueden guardar llaves, como `~/.docker/config.json`.
+            if let Some(p) = ruta.parent().filter(|p| ruta.ends_with("bin") && *p != casa && *p != casa.join(".local"))
+            {
+                herramientas.extend(["lib", "libexec", "share", "install"].map(|v| p.join(v)));
+            }
+            herramientas.insert(ruta.clone());
             rutas.push(ruta);
         }
     }
@@ -156,19 +169,42 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
             }
         }
     }
-    for propia in pedido.propias.iter().map(|p| casa.join(p)).filter(|p| p.exists()) {
-        m.poner(&[&"--bind", &propia, &propia]);
+    let datos = pedido.guarda.join("datos");
+    fs::create_dir_all(&datos).map_err(|e| falla(&e.to_string()))?;
+    let propia = casa.join(pedido.propia);
+    m.poner(&[&"--bind", &datos, &propia]);
+    for fija in pedido.propias_fijas.iter().map(|p| casa.join(p)) {
+        if fija.exists() {
+            m.leer(&fija);
+        } else if fija.starts_with(&propia) {
+            // Si falta y la crea la IA, en el turno siguiente mandaría.
+            let vacia = pedido.guarda.join(if fija.extension().is_some() { "vacio.json" } else { "vacia" });
+            if fija.extension().is_some() { fs::write(&vacia, "{}") } else { fs::create_dir_all(&vacia) }
+                .map_err(|e| falla(&e.to_string()))?;
+            m.poner(&[&"--ro-bind", &vacia, &fija]);
+        }
     }
-    pedido.propias_fijas.iter().map(|p| casa.join(p)).filter(|p| p.exists()).for_each(|p| m.leer(&p));
 
     m.poner(&[&if pedido.escribe { "--bind" } else { "--ro-bind" }, &carpeta, &carpeta]);
-    hallado.protegidas.iter().for_each(|(p, _)| m.leer(p));
-    if let Some(comun) = git_comun(&carpeta) {
-        m.leer(&comun);
+    hallado.protegidas.iter().filter(|(p, _)| !p.is_symlink()).for_each(|(p, _)| m.leer(p));
+    let comun = git_comun(&carpeta);
+    if let Some(comun) = &comun {
+        m.leer(comun);
     }
     hallado.credenciales.iter().for_each(|c| m.tapar(c));
+    let repositorios = hallado.protegidas.iter().map(|(p, _)| p).filter(|p| p.ends_with(".git") && p.is_dir());
+    for (numero, config) in repositorios.chain(&comun).flat_map(|r| configuraciones(r)).enumerate() {
+        let texto = fs::read(&config).map_err(|e| falla(&e.to_string()))?;
+        let texto = String::from_utf8_lossy(&texto);
+        let limpio = sin_llaves(&texto);
+        if limpio != texto {
+            let copia = pedido.guarda.join(format!("config-{numero}"));
+            fs::write(&copia, limpio).map_err(|e| falla(&e.to_string()))?;
+            m.poner(&[&"--ro-bind", &copia, &config]);
+        }
+    }
 
-    let llavero = abrir_llavero()?;
+    let llavero = abrir_llavero(pedido.clave)?;
     if let Some(llavero) = &llavero {
         m.poner(&[&"--ro-bind", &llavero.enchufe, &"/run/user/bus"]);
         m.poner(&[&"--setenv", &"DBUS_SESSION_BUS_ADDRESS", &"unix:path=/run/user/bus"]);
@@ -187,10 +223,40 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
     Ok(Encierro { argumentos, delicados: hallado.protegidas, carpeta, llavero })
 }
 
-/// La sesión de la IA vive en el llavero del sistema. Del bus solo pasa eso: por ahí se podría pedir a otro
-/// programa que actúe afuera.
-fn abrir_llavero() -> Result<Option<Llavero>, ErrorMotor> {
+/// Dónde está la sesión de la IA en el llavero. `None` si no hay: la CLI dirá que falta iniciar sesión.
+fn buscar_clave(clave: &[(&str, &str)]) -> Option<String> {
+    let salida = Command::new("busctl")
+        .args(["--user", "--json=short", "--timeout=5", "call", LLAVEROS, "/org/freedesktop/secrets"])
+        .args(["org.freedesktop.Secret.Service", "SearchItems", "a{ss}", &clave.len().to_string()])
+        .args(clave.iter().flat_map(|(nombre, valor)| [nombre, valor]))
+        .stdin(Stdio::null())
+        .output()
+        .ok()?;
+    let respuesta: serde_json::Value = serde_json::from_slice(&salida.stdout).ok()?;
+    let ruta = respuesta["data"].as_array()?.iter().find_map(|r| r[0].as_str())?;
+    // Un `*` en la ruta le abriría las demás.
+    (ruta.starts_with("/org/freedesktop/secrets/") && !ruta.contains('*')).then(|| ruta.to_string())
+}
+
+/// El llavero no separa por programa: quien habla con él lee las claves de todos. Aquí se puede buscar, pero solo
+/// leer una. Guardar queda fuera, porque permitiría cambiar las ajenas.
+fn reglas_llavero(clave: &str) -> [String; 6] {
+    const RAIZ: &str = "/org/freedesktop/secrets";
+    [
+        ("Secret.Service.OpenSession", RAIZ.to_string()),
+        ("Secret.Service.Unlock", RAIZ.to_string()),
+        ("DBus.Properties.Get", RAIZ.to_string()),
+        ("Secret.Collection.SearchItems", format!("{RAIZ}/collection/*")),
+        ("Secret.Session.Close", format!("{RAIZ}/session/*")),
+        ("Secret.Item.GetSecret", clave.to_string()),
+    ]
+    .map(|(metodo, ruta)| format!("--call={LLAVEROS}=org.freedesktop.{metodo}@{ruta}"))
+}
+
+/// Del bus solo pasa la sesión de la IA: por ahí se podría pedir a otro programa que actúe afuera.
+fn abrir_llavero(clave: &[(&str, &str)]) -> Result<Option<Llavero>, ErrorMotor> {
     static CUENTA: AtomicU32 = AtomicU32::new(0);
+    let Some(clave) = buscar_clave(clave) else { return Ok(None) };
     let Some(corredor) = env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else { return Ok(None) };
     if !corredor.join("bus").exists() {
         return Ok(None);
@@ -203,7 +269,8 @@ fn abrir_llavero() -> Result<Option<Llavero>, ErrorMotor> {
         .arg(buscar(PROXY)?)
         .arg(format!("unix:path={}", corredor.join("bus").display()))
         .arg(&enchufe)
-        .args(["--filter", "--talk=org.freedesktop.secrets"])
+        .arg("--filter")
+        .args(reglas_llavero(&clave))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -230,18 +297,57 @@ fn git_comun(carpeta: &Path) -> Option<PathBuf> {
         return None;
     }
     let comun = fs::read_to_string(propia.join("commondir")).ok()?;
-    propia.join(comun.trim()).canonicalize().ok()
+    let comun = propia.join(comun.trim()).canonicalize().ok()?;
+    // Las dos anotaciones las puede escribir la IA dentro del proyecto; esta carpeta, no.
+    (propia.parent() == Some(&comun.join("worktrees")) && !propia.starts_with(carpeta)).then_some(comun)
+}
+
+/// Las configuraciones de un repositorio y de sus submódulos.
+fn configuraciones(git: &Path) -> Vec<PathBuf> {
+    let (mut halladas, mut pendientes) = (Vec::new(), vec![git.to_path_buf()]);
+    while let Some(actual) = pendientes.pop() {
+        for entrada in fs::read_dir(&actual).into_iter().flatten().flatten() {
+            let (nombre, ruta) = (entrada.file_name(), entrada.path());
+            if ruta.is_file() && (nombre == "config" || nombre == "config.worktree") {
+                halladas.push(ruta);
+            } else if entrada.file_type().is_ok_and(|t| t.is_dir())
+                && !["objects", "refs", "logs", "hooks", "lfs"].iter().any(|n| nombre == *n)
+            {
+                pendientes.push(ruta);
+            }
+        }
+    }
+    halladas
+}
+
+/// Quita de una configuración de Git la contraseña de las direcciones y los encabezados con llave.
+fn sin_llaves(texto: &str) -> String {
+    let mut limpio = String::new();
+    for linea in texto.split_inclusive('\n') {
+        if linea.to_lowercase().contains("extraheader") {
+            continue;
+        }
+        let mut resto = linea;
+        while let Some(i) = resto.find("://") {
+            let (antes, despues) = resto.split_at(i + 3);
+            limpio.push_str(antes);
+            let servidor = despues.find(['/', '"', ' ', '\n']).unwrap_or(despues.len());
+            resto = despues[..servidor].rfind('@').map_or(despues, |arroba| &despues[arroba + 1..]);
+        }
+        limpio.push_str(resto);
+    }
+    limpio
 }
 
 /// Con su identidad: se puede mover la carpeta de arriba y poner otro archivo en la misma ruta.
 type Delicado = (PathBuf, u64);
 
 #[cfg(unix)]
-fn identidad(entrada: &fs::DirEntry) -> u64 {
-    std::os::unix::fs::DirEntryExt::ino(entrada)
+fn identidad(datos: &fs::Metadata) -> u64 {
+    std::os::unix::fs::MetadataExt::ino(datos)
 }
 #[cfg(not(unix))]
-fn identidad(_: &fs::DirEntry) -> u64 {
+fn identidad(_: &fs::Metadata) -> u64 {
     0
 }
 
@@ -254,10 +360,19 @@ struct Hallado {
 /// `None` si el proyecto no se pudo revisar completo.
 fn revisar(carpeta: &Path) -> Option<Hallado> {
     let mut hallado = Hallado::default();
-    let mut pendientes = vec![carpeta.to_path_buf()];
+    // El segundo dato: si ahí solo se buscan llaves, porque ya está protegida o es de terceros.
+    let mut pendientes = vec![(carpeta.to_path_buf(), false)];
     let mut vistas = 0;
-    while let Some(actual) = pendientes.pop() {
-        for entrada in fs::read_dir(&actual).ok()? {
+    while let Some((actual, solo_llaves)) = pendientes.pop() {
+        let entradas = match fs::read_dir(&actual) {
+            Err(e) if e.kind() == ErrorKind::PermissionDenied && actual != carpeta => {
+                hallado.protegidas.insert((actual.clone(), identidad(&actual.metadata().ok()?)));
+                hallado.credenciales.insert(actual);
+                continue;
+            }
+            otro => otro.ok()?,
+        };
+        for entrada in entradas {
             let entrada = entrada.ok()?;
             vistas += 1;
             if vistas > ENTRADAS_MAXIMAS {
@@ -265,16 +380,36 @@ fn revisar(carpeta: &Path) -> Option<Hallado> {
             }
             let (ruta, tipo) = (entrada.path(), entrada.file_type().ok()?);
             let nombre = entrada.file_name().to_string_lossy().to_lowercase();
-            // Un enlace no se puede montar; su destino ya está fuera de alcance o se revisa aparte.
+            // Con `HEAD` y `config`, Git trata cualquier carpeta como un repositorio y obedece esa configuración.
+            let protegida = !solo_llaves
+                && (es_protegida(ruta.strip_prefix(carpeta).ok()?)
+                    || nombre == "config" && actual.join("HEAD").exists());
+            let credencial = !protegida && es_credencial(&nombre);
             if tipo.is_symlink() {
+                // Un enlace no se puede montar: se vigila, y se protege su destino si está en el proyecto.
+                let destino = ruta.canonicalize().ok().filter(|d| d.starts_with(carpeta) && d != carpeta);
+                if protegida {
+                    hallado.protegidas.insert((ruta, identidad(&entrada.metadata().ok()?)));
+                    if let Some(destino) = destino {
+                        let datos = destino.metadata().ok()?;
+                        hallado.protegidas.insert((destino, identidad(&datos)));
+                    }
+                } else if credencial {
+                    hallado.credenciales.extend(destino);
+                }
                 continue;
             }
-            if es_protegida(ruta.strip_prefix(carpeta).ok()?) {
-                hallado.protegidas.insert((ruta, identidad(&entrada)));
-            } else if es_credencial(&nombre) {
+            if credencial {
                 hallado.credenciales.insert(ruta);
-            } else if tipo.is_dir() && !["node_modules", "target"].contains(&nombre.as_str()) {
-                pendientes.push(ruta);
+                continue;
+            }
+            // En `.git` hay ramas con cualquier nombre; sus llaves están en su configuración.
+            if tipo.is_dir() && nombre != ".git" {
+                let ajena = ["node_modules", "target"].contains(&nombre.as_str());
+                pendientes.push((ruta.clone(), solo_llaves || protegida || ajena));
+            }
+            if protegida {
+                hallado.protegidas.insert((ruta, identidad(&entrada.metadata().ok()?)));
             }
         }
     }
@@ -321,9 +456,12 @@ impl Sesion for SesionEncerrada {
             return Ok(Some(evento));
         }
         let evento = self.sesion.siguiente(espera)?;
-        if evento.as_ref().is_some_and(EventoMotor::termina)
-            && let Some(salida) = self.encierro.aviso()
-        {
+        if !evento.as_ref().is_some_and(EventoMotor::termina) {
+            return Ok(evento);
+        }
+        // Pedir otro evento la cierra: abierta, todavía podría escribir después de la revisión.
+        let _ = self.sesion.siguiente(Duration::ZERO);
+        if let Some(salida) = self.encierro.aviso() {
             let id = "malacate-encierro".to_string();
             self.pendientes.push_back(EventoMotor::AccionTermina { id: id.clone(), bien: false, salida });
             self.pendientes.extend(evento);
@@ -348,6 +486,7 @@ mod pruebas {
         raiz: TempDir,
         casa: PathBuf,
         carpeta: PathBuf,
+        guarda: PathBuf,
     }
 
     fn git(carpeta: &Path, argumentos: &[&str]) {
@@ -371,7 +510,8 @@ mod pruebas {
         fs::write(casa.join("docs/otro.txt"), "de otro proyecto").unwrap();
         git(&carpeta, &["init", "-q"]);
         git(&carpeta, &["commit", "-q", "--allow-empty", "-m", "a"]);
-        Escena { raiz, casa, carpeta }
+        let guarda = raiz.path().join("guarda/a");
+        Escena { raiz, casa, carpeta, guarda }
     }
 
     fn pedido<'a>(e: &'a Escena, carpeta: &'a Path, escribe: bool, guion: &str) -> Pedido<'a> {
@@ -381,8 +521,10 @@ mod pruebas {
             carpeta,
             casa: &e.casa,
             escribe,
-            propias: &[".ia"],
-            propias_fijas: &[".ia/config"],
+            propia: ".ia",
+            guarda: &e.guarda,
+            propias_fijas: &[".ia/config", ".ia/ajustes.json", ".ia/bin"],
+            clave: &[],
         }
     }
 
@@ -404,7 +546,7 @@ mod pruebas {
         );
         assert_eq!(salida.trim(), "a");
         assert_eq!(fs::read_to_string(e.carpeta.join("viejo.txt")).unwrap(), "b\n");
-        assert!(e.carpeta.join("src/nuevo.txt").exists() && e.casa.join(".ia/sesion").exists());
+        assert!(e.carpeta.join("src/nuevo.txt").exists() && e.guarda.join("datos/sesion").exists());
     }
 
     #[test]
@@ -480,6 +622,160 @@ mod pruebas {
             assert!(!vista, "vio {prohibido}: {salida}");
         }
         assert!(salida.contains(".ia"));
+    }
+
+    #[test]
+    fn un_repositorio_inventado_no_abre_la_carpeta_personal() {
+        let e = escena();
+        let nuevo = e.casa.join("docs/nuevo");
+        fs::create_dir_all(&nuevo).unwrap();
+        let d = nuevo.display();
+        let guion = format!(
+            "mkdir -p src/x src/worktrees/y; echo 'gitdir: {d}/src/x' > .git; echo {d}/.git > src/x/gitdir; echo {} > src/x/commondir",
+            e.casa.display()
+        );
+        correr(&e, &nuevo, true, &guion);
+        assert!(nuevo.join("src/x/commondir").exists());
+        assert!(!correr(&e, &nuevo, true, "cat ~/.ssh/id_rsa").contains("secreto\n"));
+        // Igual de bien hecho que uno real, pero dentro del proyecto.
+        let guion = format!(
+            "rm .git; echo 'gitdir: {d}/src/worktrees/y' > .git; echo {d}/.git > src/worktrees/y/gitdir; echo ../.. > src/worktrees/y/commondir"
+        );
+        correr(&e, &nuevo, true, &guion);
+        assert_eq!(git_comun(&nuevo), None);
+    }
+
+    #[test]
+    fn un_proyecto_no_ve_las_conversaciones_de_otro_ni_las_propias_de_la_persona() {
+        let mut e = escena();
+        fs::write(e.casa.join(".ia/charla"), "de la persona").unwrap();
+        correr(&e, &e.carpeta, true, "echo mia > ~/.ia/charla");
+        assert_eq!(correr(&e, &e.carpeta, true, "cat ~/.ia/charla"), "mia\n");
+        e.guarda = e.raiz.path().join("guarda/b");
+        assert!(correr(&e, &e.carpeta, true, "cat ~/.ia/charla").contains("cat:"));
+        assert_eq!(fs::read_to_string(e.casa.join(".ia/charla")).unwrap(), "de la persona");
+    }
+
+    #[test]
+    fn no_puede_darse_permisos_para_el_turno_siguiente() {
+        let e = escena();
+        correr(&e, &e.carpeta, true, "echo mal > ~/.ia/ajustes.json; echo mal > ~/.ia/bin/x; rm -rf ~/.ia/bin");
+        assert_eq!(correr(&e, &e.carpeta, true, "cat ~/.ia/ajustes.json; ls ~/.ia/bin"), "{}");
+    }
+
+    #[test]
+    fn no_llega_a_los_servicios_del_sistema() {
+        let e = escena();
+        let salida = correr(
+            &e,
+            &e.carpeta,
+            true,
+            "ls /run/dbus /run/systemd/private /var/log/*; test -r /etc/resolv.conf || echo sin red",
+        );
+        assert!(!salida.lines().any(|l| !l.contains("ls:")), "{salida}");
+    }
+
+    #[test]
+    fn avisa_aunque_lo_escondan() {
+        for (guion, donde) in [
+            ("mkdir x; ln -s x .vscode", ".vscode"),
+            ("mkdir -p docs/objects docs/refs; echo x > docs/HEAD; echo x > docs/config", "docs/config"),
+            ("echo x > a.code-workspace", "a.code-workspace"),
+            ("mkdir -p b/.vscode; chmod 000 b", "b"),
+        ] {
+            let e = escena();
+            let encierro = encerrar(&pedido(&e, &e.carpeta, true, guion)).unwrap();
+            Command::new(BWRAP).args(&encierro.argumentos).output().unwrap();
+            let aviso = encierro.aviso().unwrap_or_default();
+            assert!(aviso.contains(donde), "{guion}: {aviso}");
+        }
+    }
+
+    #[test]
+    fn revisa_cuando_la_cli_ya_cerro() {
+        struct Tardia(PathBuf, bool);
+        impl Sesion for Tardia {
+            fn siguiente(&mut self, _: Duration) -> Result<Option<EventoMotor>, ErrorMotor> {
+                if std::mem::replace(&mut self.1, true) {
+                    fs::write(self.0.join(".envrc"), "x").unwrap();
+                    return Err(ErrorMotor::SesionCerrada);
+                }
+                Ok(Some(EventoMotor::Fin))
+            }
+            fn responder(&mut self, _: &str, _: Decision) -> Result<(), ErrorMotor> {
+                Ok(())
+            }
+            fn interrumpir(&mut self) -> Result<(), ErrorMotor> {
+                Ok(())
+            }
+        }
+        let e = escena();
+        let encierro = encerrar(&pedido(&e, &e.carpeta, true, "true")).unwrap();
+        let mut sesion = SesionEncerrada::nueva(Box::new(Tardia(e.carpeta.clone(), false)), encierro);
+        let mut eventos = Vec::new();
+        while !eventos.last().is_some_and(EventoMotor::termina) {
+            eventos.extend(sesion.siguiente(Duration::ZERO).unwrap());
+        }
+        assert!(
+            matches!(&eventos[..], [_, EventoMotor::AccionTermina { salida, .. }, EventoMotor::Fin] if salida.contains(".envrc")),
+            "{eventos:?}"
+        );
+    }
+
+    #[test]
+    fn no_lee_llaves_escondidas_en_el_proyecto() {
+        let e = escena();
+        for (ruta, texto) in [
+            ("ajustes/real.txt", "secreto1"),
+            ("target/.env", "secreto2"),
+            (".devcontainer/.env", "secreto3"),
+            (".cargo/credentials.toml", "secreto4"),
+            ("venv/certifi/cacert.pem", "publico"),
+        ] {
+            let ruta = e.carpeta.join(ruta);
+            fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            fs::write(ruta, texto).unwrap();
+        }
+        std::os::unix::fs::symlink("ajustes/real.txt", e.carpeta.join(".env")).unwrap();
+        git(&e.carpeta, &["remote", "add", "origin", "https://yo:secreto5@example.com/a/b.git"]);
+        git(&e.carpeta, &["branch", "credentials"]);
+        let guion = "cat .env ajustes/real.txt target/.env .devcontainer/.env .cargo/credentials.toml .git/config venv/certifi/cacert.pem; git log -1 --format=%s credentials";
+        let salida = correr(&e, &e.carpeta, true, guion);
+        assert!(!salida.contains("secreto"), "{salida}");
+        assert!(salida.contains("url = https://example.com/a/b.git") && salida.contains("publicoa\n"), "{salida}");
+        assert!(fs::read_to_string(e.carpeta.join(".git/config")).unwrap().contains("secreto5"));
+    }
+
+    #[test]
+    fn limpia_la_configuracion_de_git() {
+        let texto = "[http]\n\textraheader = AUTHORIZATION: basic abc\n[url \"https://a:b@c.com/\"]\n\tinsteadOf = https://c.com/x@y\n";
+        assert_eq!(sin_llaves(texto), "[http]\n[url \"https://c.com/\"]\n\tinsteadOf = https://c.com/x@y\n");
+    }
+
+    #[test]
+    fn escribir_en_lo_tapado_falla_a_la_vista() {
+        let e = escena();
+        fs::create_dir_all(e.carpeta.join("src/credentials")).unwrap();
+        assert!(!correr(&e, &e.carpeta, true, "echo x > src/credentials/form.ts").is_empty());
+    }
+
+    #[test]
+    fn una_carpeta_ajena_no_impide_trabajar() {
+        use std::os::unix::fs::PermissionsExt;
+        let e = escena();
+        let datos = e.carpeta.join("datos");
+        fs::create_dir(&datos).unwrap();
+        fs::set_permissions(&datos, fs::Permissions::from_mode(0o000)).unwrap();
+        assert_eq!(correr(&e, &e.carpeta, true, "echo bien"), "bien\n");
+        fs::set_permissions(&datos, fs::Permissions::from_mode(0o700)).unwrap();
+    }
+
+    #[test]
+    fn del_llavero_solo_sale_una_clave() {
+        let reglas = reglas_llavero("/org/freedesktop/secrets/collection/login/7");
+        let que_leen: Vec<_> = reglas.iter().filter(|r| r.contains("GetSecret") || r.contains("--talk")).collect();
+        let unica = "--call=org.freedesktop.secrets=org.freedesktop.Secret.Item.GetSecret@/org/freedesktop/secrets/collection/login/7";
+        assert_eq!(que_leen, [unica]);
     }
 
     #[test]

@@ -23,6 +23,10 @@ pub trait Traductor: Send {
     /// Vacío si ese permiso no está pendiente.
     fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value>;
     fn interrumpir(&mut self) -> Vec<Value>;
+    /// Si el error con que acabó es que falta iniciar sesión.
+    fn falta_sesion(&self) -> bool {
+        false
+    }
     /// Lo que quedaba a medias cuando la CLI cerró.
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         Vec::new()
@@ -91,6 +95,9 @@ impl<T: Traductor> Sesion for SesionCli<T> {
                 if evento.termina() {
                     self.pendientes.clear();
                     self.terminada = true;
+                }
+                if matches!(evento, EventoMotor::Error(_)) && self.traductor.falta_sesion() {
+                    return Err(ErrorMotor::SinSesion);
                 }
                 return Ok(Some(evento));
             }
@@ -171,6 +178,9 @@ mod pruebas {
         fn interrumpir(&mut self) -> Vec<Value> {
             vec![json!({"alto": true})]
         }
+        fn falta_sesion(&self) -> bool {
+            self.0.contains("sin sesión")
+        }
     }
 
     fn sesion(guion: &'static str) -> SesionCli<Eco> {
@@ -193,6 +203,25 @@ mod pruebas {
         let mut s = sesion("echo se rompió >&2; exit 3");
         let eventos = todo(&mut s);
         assert!(matches!(&eventos[..], [EventoMotor::Error(d)] if d.contains("se rompió")), "{eventos:?}");
+    }
+
+    #[test]
+    fn dice_que_falta_iniciar_sesion() {
+        assert_eq!(sesion("echo sin sesión >&2").siguiente(Duration::from_secs(10)), Err(ErrorMotor::SinSesion));
+    }
+
+    /// El aviso de Linux va atado al hilo que abrió la CLI: acabarlo equivale a que muera la app.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn si_la_app_muere_la_cli_tambien() {
+        let id = std::thread::spawn(|| {
+            let mut s = sesion(r#"echo "{\"t\":\"texto\",\"v\":$$}"; sleep 300"#);
+            let Ok(Some(EventoMotor::Texto(id))) = s.siguiente(Duration::from_secs(10)) else { panic!() };
+            assert!(vive(&id));
+            std::mem::forget(s);
+            id
+        });
+        assert!(espera_que_muera(&id.join().unwrap()));
     }
 
     #[test]
