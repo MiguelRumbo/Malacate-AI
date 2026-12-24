@@ -1,0 +1,48 @@
+.ajustes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: calc(var(--columna) + 128px);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.ajustes h1,
+.ajustes h2 {
+  margin: 0;
+}
+
+.ajustes h1 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.ajustes h2 {
+  font-size: 15px;
+}
+
+.ajustes p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.ajustes .pestanas {
+  margin-left: -9px;
+}
+
+.ajustes .vistas {
+  align-self: flex-start;
+}
+
+.ajustes section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ajustes [role="alert"] {
+  color: var(--grana-texto);
+}

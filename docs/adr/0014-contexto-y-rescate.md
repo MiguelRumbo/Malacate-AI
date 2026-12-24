@@ -3,7 +3,7 @@
 - Estado: propuesto por [Claude], 2026-12-23. MiguelRumbo pidió construir el corte 1C; lo que sigue es cómo
 - Fecha: 2026-12-23
 - Decisores: [MiguelRumbo] qué entra en el corte, en el plan de la etapa 1; [Claude] el resto
-- Afecta a: contratos de git 0.2.0, hilos 0.4.0, contexto 0.2.0, permisos 0.4.0 y motores 0.4.0
+- Afecta a: contratos de git 0.2.0, hilos 0.4.0, contexto 0.2.0, permisos 0.5.0, motores 0.4.0 y ajustes 0.1.0
 
 ## Contexto y problema
 
@@ -20,15 +20,18 @@ El corte 1C deja retomar trabajo a medias, dar archivos a las IAs, ver qué ocup
 7. **Fijar es enviar el texto completo en cada sesión nueva de una IA**, con un tope de 64 KB entre todo lo fijado. Lo demás solo se anuncia.
 8. **Liberar espacio es empezar otra sesión con un paquete.** No se borra nada de la conversación guardada ni se le pide a la IA que resuma. Se hace solo cuando la persona lo pide y sin un turno en marcha.
 9. **El desglose es de `hilos`, no de `contexto`**, porque se calcula con los eventos guardados. Lo que no informa la IA se marca como estimado.
+10. **Un permiso recordado es un comando exacto**, no un patrón, y solo si nada en él apunta a la lista fija del [ADR 0006](0006-permisos-automaticos.md). Un freno propio es un texto que se busca, y gana sobre todo permiso.
+11. **Sin freno es el modo del proyecto**, no de un mensaje. Un mensaje no puede traerlo si el proyecto no lo tiene encendido; si se apaga, lo que estaba en cola sale con el modo nuevo. Antigravity no lo ofrece, porque sigue encerrada.
+12. **Los ajustes de toda la app viven en `nucleo`**; los de un proyecto, en su módulo. El tema se cambia en la ventana entera, así los colores siguen saliendo de un solo lugar.
 
 ## Opciones descartadas
 
 - Que el chat principal cambie de carpeta para trabajar en la copia: mezclaría dos trabajos en una conversación.
 - `git worktree list`: con nombres de carpeta raros necesita una versión de Git más nueva que la mínima (2.36). Los archivos que lee están documentados.
-
 - Dejar que una IA lea un adjunto copiándolo dentro del proyecto: aparecería como un cambio en Git.
 - Enviar los adjuntos por el mensaje de cada CLI: cada una acepta tipos distintos y gastarían espacio siempre.
 - Usar el resumen propio de cada CLI (`/compact`): gasta cuota, cada una lo hace a su modo y no se ve qué conservó.
+- Recordar por patrón («todo `npm run`»): con un comodín, algo de la lista fija podría colarse.
 
 ## Consecuencias
 

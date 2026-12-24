@@ -38,6 +38,26 @@
   margin-top: auto;
 }
 
+.app-ajustes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta2);
+  cursor: pointer;
+}
+
+.app-ajustes:hover,
+.app-ajustes[aria-current="page"] {
+  background: var(--superficie);
+  color: var(--tinta);
+}
+
 .app-hoja {
   display: flex;
   flex-direction: column;

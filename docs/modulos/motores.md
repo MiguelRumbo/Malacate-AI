@@ -73,7 +73,9 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 | Plan | `plan` | modo `plan`, perfil propio | `plan` |
 | Preguntar | `manual` y reglas `ask` | perfil propio, `on-request`, revisa `user` | `default` |
 | Auto | igual que Preguntar; contesta `permisos` | igual que Preguntar; contesta `permisos` | `default`; contesta `permisos` |
-| Sin freno | `bypassPermissions` | acceso total, `never` | `--dangerously-skip-permissions` |
+| Sin freno | `bypassPermissions` | acceso total, `never` | no se ofrece: sigue encerrada |
+
+Sin freno se enciende en Ajustes desde el corte 1C. Falta probarlo con las CLIs reales.
 
 ### Lo que se apaga para que el freno valga
 

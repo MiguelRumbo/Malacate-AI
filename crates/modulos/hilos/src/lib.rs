@@ -180,6 +180,10 @@ impl Interno {
         if permitidas.is_empty() || pedida.is_some_and(|ia| !permitidas.contains(&ia)) {
             return Err(ErrorHilos::IaNoPermitida);
         }
+        // Se enciende en Ajustes, con aviso: un mensaje no puede traerlo por su cuenta.
+        if modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
+            return Err(ErrorHilos::ModoNoDisponible);
+        }
         let disponibles = self.disponibles(modo);
         let sirve = |ia: &Ia| disponibles.contains(ia) && pedida.is_none_or(|p| p == *ia);
         if permitidas.iter().any(sirve) { Ok(()) } else { Err(ErrorHilos::ModoNoDisponible) }
@@ -190,6 +194,10 @@ impl Interno {
         let hilo = self.repo.hilo(hilo)?;
         let proyecto = self.proyecto(hilo.proyecto)?;
         let Some(mut envio) = self.repo.envio(salida.mensaje, salida.en_cola)? else { return Ok(None) };
+        // Lo apagaron con el mensaje en cola.
+        if envio.modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
+            envio.modo = proyecto.reglas.modo;
+        }
         // Sale sin la persona delante: vale lo más estricto entre lo que pidió y lo que dice hoy el proyecto.
         if salida.sola || salida.tarde || matches!(hilo.estado, Estado::EsperaCuota { .. }) {
             let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];

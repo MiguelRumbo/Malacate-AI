@@ -1,6 +1,7 @@
 //! Decide si una acción procede, se niega o se pregunta, y guarda lo que espera a la persona.
 
 mod ordenes;
+mod reglas;
 mod repositorio;
 mod rutas;
 mod separador;
@@ -39,9 +40,17 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
         {
             Veredicto::Permitir
         }
-        Ok(_) => Veredicto::Preguntar { motivo: POR_MODO.into() },
-        Err(motivo) => Veredicto::Preguntar { motivo },
+        Ok(_) => pregunta(POR_MODO),
+        // El único motivo es que no se entiende: nada apunta a la lista fija.
+        Err(motivo) if motivo == DUDOSO => {
+            Veredicto::Preguntar { motivo, recordable: reglas::recordable(accion, lugar) }
+        }
+        Err(motivo) => pregunta(motivo),
     }
+}
+
+fn pregunta(motivo: impl Into<String>) -> Veredicto {
+    Veredicto::Preguntar { motivo: motivo.into(), recordable: false }
 }
 
 /// Hasta dónde llega una acción que se reconoce como segura.

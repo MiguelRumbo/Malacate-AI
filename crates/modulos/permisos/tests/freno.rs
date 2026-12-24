@@ -49,7 +49,7 @@ fn ejecutar(e: &Escena, modo: Modo, comando: &str) -> Veredicto {
 
 fn motivo(v: Veredicto) -> String {
     match v {
-        Veredicto::Preguntar { motivo } => motivo,
+        Veredicto::Preguntar { motivo, .. } => motivo,
         otro => panic!("debía preguntar y fue {otro:?}"),
     }
 }

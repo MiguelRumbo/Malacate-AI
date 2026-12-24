@@ -32,6 +32,8 @@ pub struct Taller {
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
+    /// Para los ajustes de toda la app.
+    pub base: Base,
     /// La última carpeta que la persona eligió en el diálogo del sistema.
     pub elegida: Mutex<Option<PathBuf>>,
     /// Lo último que eligió para adjuntar.
@@ -73,7 +75,7 @@ impl Taller {
             consumo: Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?),
             motores: motores.clone(),
         };
-        let hilos = ModuloHilos::abrir(base, avisos.clone(), servicios);
+        let hilos = ModuloHilos::abrir(base.clone(), avisos.clone(), servicios);
         let hilos: Arc<dyn Hilos> = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
@@ -85,6 +87,7 @@ impl Taller {
             hilos,
             motores,
             avisos,
+            base,
             elegida,
             por_adjuntar,
             _candado: candado,

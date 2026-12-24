@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
-- Estado: corte 1A construido, con pantalla; faltan las reglas recordadas (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.4.0
+- Estado: construido, con pantalla y reglas por proyecto (corte 1C)
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.5.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -61,6 +61,22 @@ También pregunta por:
 
 En Plan proceden las lecturas y los comandos que solo leen; un comando que cambia algo pregunta y editar un archivo se niega.
 
+## Reglas del proyecto
+
+La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquier IA.
+
+| Clase | Cómo nace | Qué hace |
+|---|---|---|
+| **Freno** | La persona escribe palabras de un comando o una ruta | Pregunta si aparecen en el comando, la carpeta o la ruta, sin distinguir mayúsculas ni comillas |
+| **Permiso** | «Permitir siempre este comando», al responder una solicitud | Ese comando exacto procede en Auto, desde la carpeta del hilo |
+
+- El orden es: lista fija y freno propio, después permiso. Un freno siempre gana.
+- **Ningún permiso alcanza la lista fija.** Solo se puede recordar un comando cuya única pega es que no se entiende. Se vuelve a comprobar cada vez: una regla escrita a mano en la base tampoco sirve.
+- No se recuerda un comando que mañana pueda decir otra cosa (variables, comodines, otro comando dentro, segundo plano) ni uno con una contraseña.
+- Recordar y permitir se guardan juntos: una respuesta tardía no deja regla.
+- Si las reglas no se pueden leer, se pregunta. En Sin freno no se aplica ninguna.
+- **Límite:** si el comando abre un archivo del proyecto (`python revisar.py`), la IA puede cambiar ese archivo después. La pantalla lo dice. Un freno no ve una búsqueda en toda la carpeta (`grep -r x .`).
+
 ### Lo que el freno no puede ver
 
 - **Lo que hace por dentro** una prueba, una compilación, una instalación o un gancho de Git. La IA puede editar una prueba y después correrla. Aceptarlo es el costo de no preguntar; contenerlo pide aislar el proceso.
@@ -78,10 +94,14 @@ En Plan proceden las lecturas y los comandos que solo leen; un comando que cambi
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `evaluar` | modo, `Accion`, carpeta del hilo | `Veredicto`: permitir, negar o preguntar | ninguno: ante un fallo, pregunta |
-| `pedir` | hilo, `Accion`, motivo | `Solicitud` ya guardada | `Base` |
+| `evaluar` | modo, `Accion`, `Lugar` (proyecto, carpeta del hilo, lecturas) | `Veredicto`: permitir, negar o preguntar, y si se puede recordar | ninguno: ante un fallo, pregunta |
+| `pedir` | hilo, proyecto, `Accion`, motivo, si se puede recordar | `Solicitud` ya guardada | `Base` |
 | `respuesta` | id | `None` mientras espera; después `Permitida`, `Negada` o `Vencida` | `NoExiste`, `Base` |
 | `resolver` | id, permitir o no | nada | `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
+| `permitir_siempre` | id | la `Regla` guardada; la solicitud queda permitida | `NoRecordable`, `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
+| `reglas` | proyecto | lista de `Regla` | `Base` |
+| `agregar_freno` | proyecto, texto | `Regla` | `TextoVacio`, `MuyLargo`, `ConSecreto`, `YaEsta`, `Base` |
+| `quitar_regla` | id | nada | `NoExiste`, `Base` |
 | `pendientes` | nada | lista de `Solicitud`, de la más antigua a la más nueva | `Base` |
 | `vencer` | un hilo, o `None` para todos | nada | `Base` |
 
@@ -98,7 +118,9 @@ Salen después de guardar. Si no se pudo guardar, no hay aviso.
 
 ### Datos que guarda
 
-Tabla `solicitudes`: `id`, `hilo`, `accion` (JSON), `motivo`, `creada`, `respuesta` (vacía mientras espera) y `resuelta`. Las horas van en milisegundos Unix. Un id nunca se reutiliza.
+Tabla `solicitudes`: `id`, `hilo`, `accion` (JSON), `motivo`, `creada`, `respuesta` (vacía mientras espera) y `resuelta`. Las horas van en milisegundos Unix. Un id nunca se reutiliza. `proyecto` y `recordable` se agregaron en el 1C.
+
+Tabla `reglas_de_permiso`: `proyecto`, `freno` (1) o permiso (0), `texto` y `creada`.
 
 ## Dependencias
 
@@ -117,7 +139,6 @@ No se apaga: es parte del corazón de la app.
 4. Si hay que preguntar, `pedir` guarda la solicitud y avisa.
 5. La persona responde una sola vez, o la solicitud vence con el turno o al volver a abrir la app.
 
-Falta: buscar antes una regla de negar (corte 1C).
 
 ## Decisiones de diseño
 
@@ -133,7 +154,7 @@ Falta: buscar antes una regla de negar (corte 1C).
 
 ## Cómo probarlo
 
-`cargo test --offline -p permisos`. `tests/freno.rs` cubre cada freno, sus formas indirectas y lo que debe proceder. `tests/solicitudes.rs` cubre respuestas repetidas, simultáneas y vencidas, errores de la base y el orden de los avisos. Aún sin construir: reglas.
+`cargo test --offline -p permisos`. `tests/freno.rs` cubre cada freno, sus formas indirectas y lo que debe proceder. `tests/solicitudes.rs` cubre respuestas repetidas, simultáneas y vencidas, errores de la base y el orden de los avisos. `tests/reglas.rs` cubre las reglas: comando casi igual, acciones de la lista, contradicción, base ilegible y respuestas tardías.
 
 RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida, comando compuesto, ruta fuera del proyecto y cada acción de la lista en modo Auto.
 

@@ -81,7 +81,7 @@ impl Motor for Simulada {
         if self.0 == Ia::Antigravity {
             vec![Modo::Plan, Modo::Auto]
         } else {
-            vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+            vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
         }
     }
     fn version(&self) -> Result<String, ErrorMotor> {

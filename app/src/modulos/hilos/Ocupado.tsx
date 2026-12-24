@@ -43,7 +43,11 @@ export function Ocupado({ puente, hilo, ia, enMarcha, alCerrar }: Props) {
   }
 
   const total = datos && (datos.ventana ?? datos.usados);
-  const parte = (n: number) => (total ? `${((n / total) * 100).toLocaleString("es-MX", { maximumFractionDigits: 1 })} %` : "");
+  const parte = (n: number) => {
+    if (!total) return "";
+    const p = (n / total) * 100;
+    return n > 0 && p < 0.1 ? t.casiNada : `${p.toLocaleString("es-MX", { maximumFractionDigits: 1 })} %`;
+  };
   const libre = datos?.ventana ? Math.max(0, datos.ventana - datos.usados) : null;
   const filas: { que: QueOcupa | "Libre"; tokens: number }[] = datos?.partes.length ? [...datos.partes, ...(libre === null ? [] : [{ que: "Libre" as const, tokens: libre }])] : [];
 

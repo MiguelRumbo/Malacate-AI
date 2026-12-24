@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Respuesta, Solicitud } from "../../contratos";
+import type { Respuesta as Resuelta, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { BloqueGrana, visible } from "../../ui/BloqueGrana";
@@ -9,16 +9,19 @@ import "./permisos.css";
 
 const t = textos.permiso;
 
+type Respuesta = "si" | "no" | "siempre";
+
 type Props = { puente: Puente; solicitudes: Solicitud[]; releer: () => Promise<void> };
 
 export function Permisos({ puente, solicitudes, releer }: Props) {
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Devuelve si la solicitud ya quedó fuera de las manos de la persona. */
-  async function resolver(id: number, permitir: boolean) {
+  async function resolver(id: number, como: Respuesta) {
     setAviso(null);
     try {
-      await puente.resolverPermiso(id, permitir);
+      if (como === "siempre") await puente.permitirSiempre(id);
+      else await puente.resolverPermiso(id, como === "si");
     } catch (error) {
       const tipo = (error as { tipo?: string }).tipo;
       if (tipo !== "Vencida" && tipo !== "YaResuelta" && tipo !== "NoExiste") {
@@ -46,11 +49,11 @@ export function Permisos({ puente, solicitudes, releer }: Props) {
   );
 }
 
-function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (id: number, permitir: boolean) => Promise<boolean> }) {
+function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (id: number, como: Respuesta) => Promise<boolean> }) {
   const [ocupado, setOcupado] = useState(false);
-  async function responder(permitir: boolean) {
+  async function responder(como: Respuesta) {
     setOcupado(true);
-    if (!(await resolver(solicitud.id, permitir))) setOcupado(false);
+    if (!(await resolver(solicitud.id, como))) setOcupado(false);
   }
   return (
     <BloqueGrana
@@ -59,12 +62,17 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
       nota={visible(solicitud.motivo)}
       acciones={
         <>
-          <Boton variante="grana" disabled={ocupado} onClick={() => void responder(true)}>
+          <Boton variante="grana" disabled={ocupado} onClick={() => void responder("si")}>
             {t.permitir}
           </Boton>
-          <Boton disabled={ocupado} onClick={() => void responder(false)}>
+          <Boton disabled={ocupado} onClick={() => void responder("no")}>
             {t.negar}
           </Boton>
+          {solicitud.recordable && (
+            <Boton disabled={ocupado} title={t.ayudaSiempre} onClick={() => void responder("siempre")}>
+              {t.siempre}
+            </Boton>
+          )}
         </>
       }
     >
@@ -74,7 +82,7 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
 }
 
 /** Lo que queda en la conversación cuando ya se respondió. */
-export function LineaPermiso({ solicitud, respuesta }: { solicitud: Solicitud; respuesta: Respuesta }) {
+export function LineaPermiso({ solicitud, respuesta }: { solicitud: Solicitud; respuesta: Resuelta }) {
   return (
     <div className="permiso-linea">
       <span>{t.respuesta[respuesta]}</span>

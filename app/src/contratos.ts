@@ -22,11 +22,27 @@ export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: stri
 /**
  * Milisegundos Unix.
  */
-creada: number, };
+creada: number, 
+/**
+ * Se puede permitir para siempre.
+ */
+recordable: boolean, };
 
 export type Respuesta = "Permitida" | "Negada" | "Vencida";
 
-export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "NoRecordable" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
+
+export type Apariencia = "Sistema" | "Clara" | "Oscura";
+
+export type Ajustes = { apariencia: Apariencia, };
+
+export type ClaseRegla = "Freno" | "Permiso";
+
+export type Regla = { id: number, proyecto: number, clase: ClaseRegla, texto: string, 
+/**
+ * Milisegundos Unix.
+ */
+creada: number, };
 
 export type Relevo = { 
 /**

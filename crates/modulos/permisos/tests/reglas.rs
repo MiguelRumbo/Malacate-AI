@@ -1,0 +1,216 @@
+use contratos::permisos::*;
+use nucleo::{Avisos, Base};
+use permisos::ModuloPermisos;
+use std::fs;
+use tempfile::TempDir;
+
+struct Mesa {
+    raiz: TempDir,
+    base: Base,
+    permisos: ModuloPermisos,
+    lugar: Lugar,
+}
+
+impl Mesa {
+    fn nueva() -> Self {
+        let raiz = tempfile::tempdir().unwrap();
+        let carpeta = raiz.path().canonicalize().unwrap().join("tienda");
+        fs::create_dir_all(carpeta.join("precios")).unwrap();
+        fs::write(carpeta.join("precios/lista.csv"), "x").unwrap();
+        fs::write(carpeta.join("a.txt"), "x").unwrap();
+        let base = Base::abrir(&raiz.path().join("datos.db")).unwrap();
+        let permisos = ModuloPermisos::abrir(base.clone(), Avisos::default()).unwrap();
+        Self { raiz, base, permisos, lugar: Lugar { proyecto: 1, carpeta, ..Lugar::default() } }
+    }
+
+    fn corre(&self, comando: &str) -> Veredicto {
+        self.permisos.evaluar(Modo::Auto, &ejecutar(comando), &self.lugar)
+    }
+
+    /// Lo pide y lo permite para siempre.
+    fn recuerda(&self, comando: &str) -> Result<Regla, ErrorPermisos> {
+        let Veredicto::Preguntar { motivo, recordable } = self.corre(comando) else { panic!("{comando} ya procede") };
+        let s = self.permisos.pedir(7, 1, &ejecutar(comando), &motivo, recordable).unwrap();
+        assert_eq!(s.recordable, recordable);
+        self.permisos.permitir_siempre(s.id)
+    }
+}
+
+fn ejecutar(comando: &str) -> Accion {
+    Accion::Ejecutar { comando: comando.into(), carpeta: None }
+}
+
+fn motivo(v: Veredicto) -> String {
+    let Veredicto::Preguntar { motivo, .. } = v else { panic!("debía preguntar y fue {v:?}") };
+    motivo
+}
+
+#[test]
+fn rf_21_un_comando_permitido_procede_solo_si_es_identico() {
+    let mesa = Mesa::nueva();
+    let regla = mesa.recuerda("python herramientas/limpiar.py --todo").unwrap();
+    assert_eq!((regla.clase, regla.proyecto), (ClaseRegla::Permiso, 1));
+    assert_eq!(mesa.permisos.pendientes().unwrap(), []);
+    assert_eq!(mesa.corre("python herramientas/limpiar.py --todo"), Veredicto::Permitir);
+    for otro in [
+        "python herramientas/limpiar.py",
+        "python herramientas/limpiar.py --todo ",
+        "python herramientas/limpiar.py --todo && git push",
+        "cd precios && python herramientas/limpiar.py --todo",
+    ] {
+        motivo(mesa.corre(otro));
+    }
+    let accion = ejecutar(&regla.texto);
+    let en = |modo, lugar: &Lugar| mesa.permisos.evaluar(modo, &accion, lugar);
+    motivo(en(Modo::Preguntar, &mesa.lugar));
+    motivo(en(Modo::Plan, &mesa.lugar));
+    motivo(en(Modo::Auto, &Lugar { proyecto: 2, ..mesa.lugar.clone() }));
+    let aparte = Accion::Ejecutar { comando: regla.texto.clone(), carpeta: Some(mesa.lugar.carpeta.join("precios")) };
+    motivo(mesa.permisos.evaluar(Modo::Auto, &aparte, &mesa.lugar));
+
+    mesa.permisos.quitar_regla(regla.id).unwrap();
+    motivo(mesa.corre(&regla.texto));
+    assert_eq!(mesa.permisos.quitar_regla(regla.id), Err(ErrorPermisos::NoExiste));
+}
+
+#[test]
+fn rf_21_nada_de_la_lista_fija_se_puede_recordar() {
+    let mesa = Mesa::nueva();
+    for comando in [
+        "git push origin main",
+        "sh -c 'git push'",
+        "rm a.txt",
+        "git commit --amend",
+        "sudo ls",
+        "curl https://ejemplo.com",
+        "cat ../fuera.txt",
+        "cat .env",
+        "echo x > a.txt",
+        "aws s3 ls",
+        "echo x > .git/config",
+        "claude hola",
+        // Hoy dicen una cosa y mañana otra.
+        "python $GUION",
+        "python `cat a.txt`",
+        "./correr *.py",
+        "./servidor &",
+        "python a.py\ngit status",
+    ] {
+        assert_eq!(mesa.recuerda(comando), Err(ErrorPermisos::NoRecordable), "{comando}");
+    }
+    let clave = format!("./entrar --password {}", "a1B2".repeat(5));
+    assert_eq!(mesa.recuerda(&clave), Err(ErrorPermisos::NoRecordable));
+    assert!(mesa.permisos.reglas(1).unwrap().is_empty());
+    // Las que no se recordaron siguen esperando a la persona.
+    assert_eq!(mesa.permisos.pendientes().unwrap().len(), 18);
+
+    // Aunque alguien la escriba en la base, la lista fija manda.
+    mesa.base
+        .con(|c| {
+            c.execute(
+                "INSERT INTO reglas_de_permiso (proyecto, freno, texto, creada) VALUES (1, 0, 'git push origin main', 0)",
+                [],
+            )
+        })
+        .unwrap();
+    motivo(mesa.corre("git push origin main"));
+}
+
+#[test]
+fn rf_21_un_freno_detiene_comandos_y_rutas() {
+    let mesa = Mesa::nueva();
+    let freno = mesa.permisos.agregar_freno(1, " precios/ ").unwrap();
+    assert_eq!((freno.texto.as_str(), freno.clase), ("precios/", ClaseRegla::Freno));
+    mesa.permisos.agregar_freno(1, "npm install").unwrap();
+    for comando in [
+        "cat precios/lista.csv",
+        "cat 'pre'cios/lista.csv",
+        "cd precios && cat lista.csv",
+        "npm   install left-pad",
+        "CI=1 NPM INSTALL x",
+    ] {
+        assert!(motivo(mesa.corre(comando)).contains("Lo detiene tu freno"), "{comando}");
+    }
+    let carpeta = &mesa.lugar.carpeta;
+    for ruta in ["precios/lista.csv".into(), carpeta.join("precios/lista.csv"), "x/../precios/nuevo.csv".into()] {
+        for accion in
+            [Accion::Leer { rutas: vec!["a.txt".into(), ruta.clone()] }, Accion::Escribir { rutas: vec![ruta] }]
+        {
+            motivo(mesa.permisos.evaluar(Modo::Auto, &accion, &mesa.lugar));
+        }
+    }
+    let en_ella = Accion::Ejecutar { comando: "ls".into(), carpeta: Some(carpeta.join("precios")) };
+    motivo(mesa.permisos.evaluar(Modo::Auto, &en_ella, &mesa.lugar));
+
+    // El motivo de la lista fija no se esconde.
+    let borra = motivo(mesa.corre("rm precios/lista.csv"));
+    assert!(borra.starts_with("Puede borrar") && borra.ends_with("tu freno «precios/»"), "{borra}");
+
+    // Lo demás sigue igual, y en Plan lo negado sigue negado.
+    assert_eq!(mesa.corre("cat a.txt"), Veredicto::Permitir);
+    let escribir = Accion::Escribir { rutas: vec!["precios/x".into()] };
+    assert!(matches!(mesa.permisos.evaluar(Modo::Plan, &escribir, &mesa.lugar), Veredicto::Negar { .. }));
+    let otro = Lugar { proyecto: 2, ..mesa.lugar.clone() };
+    let leer = ejecutar("cat precios/lista.csv");
+    assert_eq!(mesa.permisos.evaluar(Modo::Auto, &leer, &otro), Veredicto::Permitir);
+    assert_eq!(mesa.permisos.evaluar(Modo::SinFreno, &leer, &mesa.lugar), Veredicto::Permitir);
+}
+
+#[test]
+fn rf_21_ante_una_contradiccion_gana_el_freno() {
+    let mesa = Mesa::nueva();
+    let comando = "python precios/subir.py";
+    mesa.recuerda(comando).unwrap();
+    assert_eq!(mesa.corre(comando), Veredicto::Permitir);
+    let freno = mesa.permisos.agregar_freno(1, "Precios").unwrap();
+    assert_eq!(mesa.corre(comando), Veredicto::Preguntar { motivo: motivo(mesa.corre(comando)), recordable: false });
+    assert_eq!(mesa.recuerda(comando), Err(ErrorPermisos::NoRecordable));
+    mesa.permisos.quitar_regla(freno.id).unwrap();
+    assert_eq!(mesa.corre(comando), Veredicto::Permitir);
+}
+
+#[test]
+fn un_freno_necesita_texto_y_no_se_repite() {
+    let mesa = Mesa::nueva();
+    for (texto, error) in [
+        (" ".to_string(), ErrorPermisos::TextoVacio),
+        ("/".into(), ErrorPermisos::TextoVacio),
+        ("''".into(), ErrorPermisos::TextoVacio),
+        ("x".repeat(201), ErrorPermisos::MuyLargo),
+        (format!("password={}", "a1B2".repeat(5)), ErrorPermisos::ConSecreto),
+    ] {
+        assert_eq!(mesa.permisos.agregar_freno(1, &texto), Err(error), "{texto}");
+    }
+    mesa.permisos.agregar_freno(1, "deploy").unwrap();
+    assert_eq!(mesa.permisos.agregar_freno(1, "deploy"), Err(ErrorPermisos::YaEsta));
+    mesa.permisos.agregar_freno(2, "deploy").unwrap();
+    assert_eq!(mesa.permisos.reglas(1).unwrap().len(), 1);
+}
+
+#[test]
+fn las_reglas_siguen_al_abrir_otra_vez_y_si_no_se_leen_se_pregunta() {
+    let mesa = Mesa::nueva();
+    mesa.permisos.agregar_freno(1, "a.txt").unwrap();
+    let otra = Base::abrir(&mesa.raiz.path().join("datos.db")).unwrap();
+    let otra = ModuloPermisos::abrir(otra, Avisos::default()).unwrap();
+    assert_eq!(otra.reglas(1).unwrap().len(), 1);
+    assert_eq!(mesa.corre("ls precios"), Veredicto::Permitir);
+    mesa.base.con(|c| c.execute("DROP TABLE reglas_de_permiso", [])).unwrap();
+    assert!(motivo(mesa.corre("ls precios")).contains("No pude leer tus reglas"));
+}
+
+#[test]
+fn recordar_dos_veces_o_tarde() {
+    let mesa = Mesa::nueva();
+    let comando = "./correr.sh";
+    let pedir = || mesa.permisos.pedir(7, 1, &ejecutar(comando), "x", true).unwrap().id;
+    let (uno, dos, tres) = (pedir(), pedir(), pedir());
+    let regla = mesa.permisos.permitir_siempre(uno).unwrap();
+    assert_eq!(mesa.permisos.permitir_siempre(dos).unwrap(), regla);
+    assert_eq!(mesa.permisos.permitir_siempre(uno), Err(ErrorPermisos::YaResuelta));
+    mesa.permisos.quitar_regla(regla.id).unwrap();
+    mesa.permisos.vencer(None).unwrap();
+    assert_eq!(mesa.permisos.permitir_siempre(tres), Err(ErrorPermisos::Vencida));
+    assert_eq!(mesa.permisos.permitir_siempre(99), Err(ErrorPermisos::NoExiste));
+    assert!(mesa.permisos.reglas(1).unwrap().is_empty(), "una respuesta tardía no deja regla");
+}

@@ -295,7 +295,7 @@ fn rf_20_lo_que_no_se_pregunta() {
         (Veredicto::Permitir, false, Decision::Permitir),
         (Veredicto::Negar { motivo: "cambia un archivo".into() }, false, negar()),
         // Si no se puede preguntar, se niega.
-        (Veredicto::Preguntar { motivo: "cambia un archivo".into() }, true, negar()),
+        (Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }, true, negar()),
     ];
     for (veredicto, falla_pedir, decision) in casos {
         let mundo = Mundo::nuevo();
@@ -532,6 +532,25 @@ fn rf_25_usa_lo_elegido() {
     assert_eq!(mundo.hilos.enviar(99, envio("x")), Err(ErrorHilos::NoExiste));
     assert_eq!(mundo.hilos.principal(99), Err(ErrorHilos::NoExiste));
     assert!(mundo.cola().is_empty());
+}
+
+#[test]
+fn rf_29_sin_freno_solo_si_el_proyecto_lo_encendio() {
+    let mundo = Mundo::nuevo();
+    let libre = |texto: &str| Envio { modo: Modo::SinFreno, ..envio(texto) };
+    assert_eq!(mundo.hilos.enviar(mundo.hilo, libre("uno")), Err(ErrorHilos::ModoNoDisponible));
+    mundo.proyectos.modo(Modo::SinFreno);
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), Paso::Espera(llave.clone()), fin()]);
+    mundo.hilos.enviar(mundo.hilo, libre("uno")).unwrap();
+    esperar("en marcha", || mundo.abiertas() == 1);
+    mundo.hilos.enviar(mundo.hilo, libre("dos")).unwrap();
+    // Se apaga con otro mensaje en cola: ese ya no sale sin freno.
+    mundo.proyectos.modo(Modo::Auto);
+    llave.abrir();
+    esperar("los dos", || mundo.claude.registro.mensajes().len() == 2);
+    let modos: Vec<_> = mundo.claude.registro.recibidos.lock().unwrap().iter().map(|p| p.modo).collect();
+    assert_eq!(modos, [Modo::SinFreno, Modo::Auto]);
 }
 
 #[test]

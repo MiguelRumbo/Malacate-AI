@@ -1,6 +1,6 @@
-use crate::repositorio;
+use crate::{reglas, repositorio};
 use contratos::avisos::Aviso;
-use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Respuesta, Solicitud, Veredicto};
+use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Regla, Respuesta, Solicitud, Veredicto};
 use nucleo::{Avisos, Base, ahora};
 
 pub struct ModuloPermisos {
@@ -20,13 +20,28 @@ impl ModuloPermisos {
 
 impl Permisos for ModuloPermisos {
     fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
-        crate::evaluar_en(modo, accion, lugar)
+        let veredicto = crate::evaluar_en(modo, accion, lugar);
+        match self.reglas(lugar.proyecto) {
+            Ok(reglas) => reglas::aplicar(modo, accion, lugar, &reglas, veredicto),
+            // Pudo haber un freno que no se alcanzó a leer.
+            Err(_) if modo != Modo::SinFreno && veredicto == Veredicto::Permitir => {
+                Veredicto::Preguntar { motivo: "No pude leer tus reglas de este proyecto".into(), recordable: false }
+            }
+            Err(_) => veredicto,
+        }
     }
 
-    fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos> {
-        let creada = ahora();
-        let id = repositorio::crear(&self.base, hilo, accion, motivo, creada)?;
-        let solicitud = Solicitud { id, hilo, accion: accion.clone(), motivo: motivo.into(), creada };
+    fn pedir(
+        &self,
+        hilo: i64,
+        proyecto: i64,
+        accion: &Accion,
+        motivo: &str,
+        recordable: bool,
+    ) -> Result<Solicitud, ErrorPermisos> {
+        let (accion, motivo) = (accion.clone(), motivo.into());
+        let mut solicitud = Solicitud { id: 0, hilo, accion, motivo, creada: ahora(), recordable };
+        solicitud.id = repositorio::crear(&self.base, proyecto, &solicitud)?;
         self.avisos.publicar(Aviso::Permiso(solicitud.clone()));
         Ok(solicitud)
     }
@@ -40,6 +55,25 @@ impl Permisos for ModuloPermisos {
         repositorio::resolver(&self.base, id, respuesta, ahora())?;
         self.avisos.publicar(Aviso::PermisoResuelto { id, respuesta });
         Ok(())
+    }
+
+    fn permitir_siempre(&self, id: i64) -> Result<Regla, ErrorPermisos> {
+        let regla = repositorio::permitir_siempre(&self.base, id, ahora())?;
+        self.avisos.publicar(Aviso::PermisoResuelto { id, respuesta: Respuesta::Permitida });
+        Ok(regla)
+    }
+
+    fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos> {
+        repositorio::reglas(&self.base, proyecto)
+    }
+
+    fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos> {
+        let texto = reglas::freno_valido(texto)?;
+        repositorio::agregar_freno(&self.base, proyecto, &texto, ahora())?.ok_or(ErrorPermisos::YaEsta)
+    }
+
+    fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos> {
+        if repositorio::quitar_regla(&self.base, id)? { Ok(()) } else { Err(ErrorPermisos::NoExiste) }
     }
 
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos> {

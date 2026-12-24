@@ -126,3 +126,19 @@ fn un_oyente_cerrado_no_estorba() {
 fn ahora_va_en_milisegundos() {
     assert!(nucleo::ahora() > 1_700_000_000_000);
 }
+
+#[test]
+fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
+    use contratos::ajustes::{Ajustes, Apariencia};
+    let carpeta = tempfile::tempdir().unwrap();
+    let archivo = carpeta.path().join("a.db");
+    let base = Base::abrir(&archivo).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes { apariencia: Apariencia::Sistema });
+    nucleo::guardar_ajustes(&base, &Ajustes { apariencia: Apariencia::Clara }).unwrap();
+    nucleo::guardar_ajustes(&base, &Ajustes { apariencia: Apariencia::Oscura }).unwrap();
+    drop(base);
+    let base = Base::abrir(&archivo).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes { apariencia: Apariencia::Oscura });
+    base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes::default());
+}

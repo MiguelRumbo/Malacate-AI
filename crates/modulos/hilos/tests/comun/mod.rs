@@ -85,7 +85,7 @@ impl Motor for MotorDoble {
         self.ia
     }
     fn modos(&self) -> Vec<Modo> {
-        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
     }
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("doble".into())
@@ -224,13 +224,19 @@ impl Permisos for PermisosDoble {
     fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         self.veredicto.lock().unwrap().clone()
     }
-    fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos> {
+    fn pedir(&self, hilo: i64, _: i64, accion: &Accion, motivo: &str, _: bool) -> Result<Solicitud, ErrorPermisos> {
         if self.falla_pedir.load(Ordering::SeqCst) {
             return Err(ErrorPermisos::Base("sin disco".into()));
         }
         let mut todas = self.solicitudes.lock().unwrap();
-        let solicitud =
-            Solicitud { id: todas.len() as i64 + 1, hilo, accion: accion.clone(), motivo: motivo.into(), creada: 0 };
+        let solicitud = Solicitud {
+            id: todas.len() as i64 + 1,
+            hilo,
+            accion: accion.clone(),
+            motivo: motivo.into(),
+            creada: 0,
+            recordable: false,
+        };
         todas.push((solicitud.clone(), None));
         Ok(solicitud)
     }
@@ -244,6 +250,18 @@ impl Permisos for PermisosDoble {
         let respuesta = if permitir { Respuesta::Permitida } else { Respuesta::Negada };
         self.solicitudes.lock().unwrap()[id as usize - 1].1 = Some(respuesta);
         Ok(())
+    }
+    fn permitir_siempre(&self, _: i64) -> Result<Regla, ErrorPermisos> {
+        Err(ErrorPermisos::NoRecordable)
+    }
+    fn reglas(&self, _: i64) -> Result<Vec<Regla>, ErrorPermisos> {
+        Ok(Vec::new())
+    }
+    fn agregar_freno(&self, _: i64, _: &str) -> Result<Regla, ErrorPermisos> {
+        Err(ErrorPermisos::TextoVacio)
+    }
+    fn quitar_regla(&self, _: i64) -> Result<(), ErrorPermisos> {
+        Err(ErrorPermisos::NoExiste)
     }
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos> {
         let todas = self.solicitudes.lock().unwrap();
@@ -458,7 +476,7 @@ impl Mundo {
             reglas: Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
         })));
         let permisos = Arc::new(PermisosDoble {
-            veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into() }),
+            veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }),
             solicitudes: Mutex::default(),
             falla_pedir: AtomicBool::new(false),
             falla_respuesta: AtomicBool::new(false),

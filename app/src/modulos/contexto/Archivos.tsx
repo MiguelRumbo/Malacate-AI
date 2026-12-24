@@ -198,8 +198,9 @@ export function Archivos({ puente, proyecto }: { puente: Puente; proyecto: Proye
               </div>
               <div className="archivos-ias">
                 {IAS.map((ia) => (
-                  <span key={ia} className={`ia-${ia}`} title={textos.ias[ia]}>
+                  <span key={ia} className={`ia-${ia}`}>
                     <span className="punto" aria-hidden="true" />
+                    <small aria-hidden="true">{textos.ias[ia]}</small>
                     <Interruptor etiqueta={t.recibe(textos.ias[ia], nombre)} encendido={!a.apagadas.includes(ia)} alCambiar={() => guardar(a, a.fijado, cambiar(a.apagadas, ia))} />
                   </span>
                 ))}

@@ -35,6 +35,12 @@ fn main() {
             comandos::permisos_pendientes,
             comandos::resolver_permiso,
             comandos::cambiar_reglas,
+            comandos::permitir_siempre,
+            comandos::reglas_de_permiso,
+            comandos::agregar_freno,
+            comandos::quitar_regla,
+            comandos::ajustes,
+            comandos::cambiar_ajustes,
             comandos::cuotas,
             comandos::actualizar_cuotas,
             comandos::paquete,
@@ -78,6 +84,8 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let motores = if simulado { demo::motores() } else { taller::motores(&datos) };
     let taller = Taller::abrir(&datos, &app.path().home_dir()?, motores)?;
 
+    // Antes de abrir la ventana: así no nace con otros colores.
+    app.set_theme(comandos::tema(&nucleo::leer_ajustes(&taller.base)?));
     let avisos = taller.avisos.escuchar();
     app.manage(taller);
     let pantalla = app.clone();

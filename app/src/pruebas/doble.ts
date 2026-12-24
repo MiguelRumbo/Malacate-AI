@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Estado, Evento, Paquete, Proyecto, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Estado, Evento, Paquete, Proyecto, Regla, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -49,6 +49,7 @@ export const solicitud = (comando: string, hilo = 1, id = 7): Solicitud => ({
   accion: { tipo: "Ejecutar", dato: { comando, carpeta: null } },
   motivo: "Publicar siempre pregunta",
   creada: 0,
+  recordable: false,
 });
 
 export const adjunto = (id: number, nombre: string, mas: Partial<Adjunto> = {}): Adjunto => ({
@@ -65,7 +66,7 @@ export const adjunto = (id: number, nombre: string, mas: Partial<Adjunto> = {}):
 });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[] } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; ajustes?: Ajustes } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -101,6 +102,12 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     quitarAdjunto: vi.fn<Puente["quitarAdjunto"]>(async () => {}),
     permisosPendientes: vi.fn<Puente["permisosPendientes"]>(async () => datos.pendientes ?? []),
     resolverPermiso: vi.fn<Puente["resolverPermiso"]>(async () => {}),
+    permitirSiempre: vi.fn<Puente["permitirSiempre"]>(async (id) => ({ id: 80, proyecto: 1, clase: "Permiso", texto: `de ${id}`, creada: 0 })),
+    reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
+    agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
+    quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema" }),
+    cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     escuchar: vi.fn<Puente["escuchar"]>((cb) => {
       oyentes.add(cb);
       return () => void oyentes.delete(cb);

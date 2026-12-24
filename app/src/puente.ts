@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   Adjunto,
+  Ajustes,
   Aviso,
   Candidato,
   Contenido,
@@ -20,6 +21,7 @@ import type {
   Modo,
   Paquete,
   Proyecto,
+  Regla,
   Reglas,
   Solicitud,
 } from "./contratos";
@@ -68,6 +70,13 @@ export interface Puente {
   quitarAdjunto(id: number): Promise<void>;
   permisosPendientes(): Promise<Solicitud[]>;
   resolverPermiso(id: number, permitir: boolean): Promise<void>;
+  /** Lo permite y guarda la regla para el proyecto. */
+  permitirSiempre(id: number): Promise<Regla>;
+  reglasDePermiso(proyecto: number): Promise<Regla[]>;
+  agregarFreno(proyecto: number, texto: string): Promise<Regla>;
+  quitarRegla(id: number): Promise<void>;
+  ajustes(): Promise<Ajustes>;
+  cambiarAjustes(ajustes: Ajustes): Promise<void>;
   /** Devuelve la función que deja de escuchar. */
   escuchar(cb: (aviso: Aviso) => void): () => void;
 }
@@ -109,6 +118,12 @@ export const puenteTauri: Puente = {
   quitarAdjunto: (id) => pedir("quitar_adjunto", { id }),
   permisosPendientes: () => pedir("permisos_pendientes"),
   resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
+  permitirSiempre: (id) => pedir("permitir_siempre", { id }),
+  reglasDePermiso: (proyecto) => pedir("reglas_de_permiso", { proyecto }),
+  agregarFreno: (proyecto, texto) => pedir("agregar_freno", { proyecto, texto }),
+  quitarRegla: (id) => pedir("quitar_regla", { id }),
+  ajustes: () => pedir("ajustes"),
+  cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
   escuchar(cb) {
     const dejar = listen<Aviso>("aviso", (e) => cb(e.payload));
     escuchando = Promise.all([escuchando, dejar]);
@@ -196,8 +211,15 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
-    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now() },
+    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
+  let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
+  let ajustes: Ajustes = { apariencia: "Sistema" };
+  const resolver = (id: number, permitir: boolean) => {
+    if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
+    pendientes = pendientes.filter((s) => s.id !== id);
+    avisar({ tipo: "PermisoResuelto", dato: { id, respuesta: permitir ? "Permitida" : "Negada" } });
+  };
 
   const hiloDe = (id: number) => {
     const hilo = hilos.get(id);
@@ -258,6 +280,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     }
   }
   if (escena === "permiso") {
+    pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true });
     hiloDe(1).estado = { tipo: "EsperaPermiso" };
     anotar(1, { tipo: "Permiso", dato: pendientes[0]! });
   }
@@ -276,8 +299,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return proyecto;
     },
     motores: async () => [
-      { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto"] },
-      { ia: "Codex", version: "1.0", problema: null, modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto"] },
+      { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
+      { ia: "Codex", version: "1.0", problema: null, modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
       { ia: "Antigravity", version: null, problema: t.sinCli, modelos: [], modos: [] },
     ],
     async hiloPrincipal(proyecto) {
@@ -410,10 +433,28 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decisiones = decisiones.filter((d) => d.id !== id);
     },
     permisosPendientes: async () => [...pendientes],
-    async resolverPermiso(id, permitir) {
-      if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
-      pendientes = pendientes.filter((s) => s.id !== id);
-      avisar({ tipo: "PermisoResuelto", dato: { id, respuesta: permitir ? "Permitida" : "Negada" } });
+    resolverPermiso: async (id, permitir) => resolver(id, permitir),
+    async permitirSiempre(id) {
+      const accion = pendientes.find((s) => s.id === id)?.accion;
+      resolver(id, true);
+      const regla: Regla = { id: ++ultima, proyecto: 1, clase: "Permiso", texto: accion?.tipo === "Ejecutar" ? accion.dato.comando : "", creada: Date.now() };
+      reglas.push(regla);
+      return { ...regla };
+    },
+    reglasDePermiso: async (proyecto) => structuredClone(reglas.filter((r) => r.proyecto === proyecto)),
+    async agregarFreno(proyecto, texto) {
+      if (!texto.trim()) throw { tipo: "TextoVacio" };
+      if (reglas.some((r) => r.proyecto === proyecto && r.texto === texto.trim())) throw { tipo: "YaEsta" };
+      const regla: Regla = { id: ++ultima, proyecto, clase: "Freno", texto: texto.trim(), creada: Date.now() };
+      reglas.push(regla);
+      return { ...regla };
+    },
+    async quitarRegla(id) {
+      reglas = reglas.filter((r) => r.id !== id);
+    },
+    ajustes: async () => ({ ...ajustes }),
+    async cambiarAjustes(nuevos) {
+      ajustes = { ...nuevos };
     },
     escuchar(cb) {
       oyentes.add(cb);

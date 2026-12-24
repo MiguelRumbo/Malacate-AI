@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { nombreCopia, Trabajo } from "./modulos/git/Trabajo";
 import { Conversacion } from "./modulos/hilos/Conversacion";
@@ -11,10 +12,11 @@ import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, usable, type Eleccion } from "./modulos/motores/motores";
 import { Relevo } from "./modulos/motores/Relevo";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
+import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
 import { Pestanas } from "./ui/Pestanas";
@@ -24,7 +26,7 @@ import "./App.css";
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "motores"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "motores", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
@@ -141,9 +143,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const elegida = elecciones[hilo.id];
     // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
     if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null };
-    const { ia, motor, eleccion } = eleccionValida(motores, ias, ultima, modo, elegida);
+    // Sin freno solo se ofrece donde la persona lo encendió, en Ajustes.
+    const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
+    const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const controles = motor && eleccion && (
-      <Controles motores={motores} ias={ias} motor={motor} eleccion={eleccion} alElegir={(cambio) => elegir(hilo.id, cambio)} />
+      <Controles motores={ofrecidos} ias={ias} motor={motor} eleccion={eleccion} alElegir={(cambio) => elegir(hilo.id, cambio)} />
     );
     return { ia, eleccion, controles };
   }
@@ -170,8 +174,17 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     alHilo();
   }
 
+  const alGuardado = (p: Proyecto) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) });
 
   function principal() {
+    if (vista === "ajustes")
+      return (
+        <Ajustes
+          puente={puente}
+          alVolver={alHilo}
+          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
+        />
+      );
     if (vista === "motores")
       return (
         <Motores
@@ -186,7 +199,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
                 puente={puente}
                 proyecto={proyecto}
                 motores={motores}
-                alGuardado={(p) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) })}
+                alGuardado={alGuardado}
               />
             )
           }
@@ -288,7 +301,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alElegir={(id) => {
             setElegido(id);
             setFormulario(false);
-            setVista("hilo");
+            // En Ajustes, elegir otro proyecto enseña sus permisos.
+            setVista((v) => (v === "ajustes" ? v : "hilo"));
           }}
           alAgregar={() => {
             setFormulario(true);
@@ -296,6 +310,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }}
         />
         <ListaMotores motores={motores} cuotas={cuotas} alAbrir={() => setVista("motores")} />
+        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => setVista("ajustes")}>
+          <Settings size={16} aria-hidden="true" />
+          {textos.ajustes.titulo}
+        </button>
       </aside>
       <main className="app-hoja">{principal()}</main>
     </div>

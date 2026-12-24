@@ -29,7 +29,7 @@
 | consumo | en construcción, corte 1B, sin pantalla | 0.1.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | en construcción, corte 1C | 0.2.0 | [modulos/contexto.md](modulos/contexto.md) |
-| permisos | en construcción, etapa 0–1 | 0.4.0 | [modulos/permisos.md](modulos/permisos.md) |
+| permisos | en construcción, corte 1C | 0.5.0 | [modulos/permisos.md](modulos/permisos.md) |
 | git | en construcción, corte 1C, leer el estado y las copias | 0.2.0 | [modulos/git.md](modulos/git.md) |
 
 Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.

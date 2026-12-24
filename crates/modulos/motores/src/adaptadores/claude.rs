@@ -61,7 +61,7 @@ impl Motor for MotorClaude {
     }
 
     fn modos(&self) -> Vec<Modo> {
-        vec![Modo::Plan, Modo::Preguntar, Modo::Auto]
+        vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {

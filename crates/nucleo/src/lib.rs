@@ -1,5 +1,6 @@
 //! Base de datos, avisos, candado y reloj que comparten los módulos.
 
+mod ajustes;
 mod avisos;
 mod base;
 mod candado;
@@ -7,6 +8,7 @@ mod carpetas;
 mod nombres;
 mod secretos;
 
+pub use ajustes::{guardar_ajustes, leer_ajustes};
 pub use avisos::Avisos;
 pub use base::{Base, ErrorBase};
 pub use candado::{Candado, ErrorCandado, candado};

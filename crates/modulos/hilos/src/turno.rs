@@ -634,8 +634,10 @@ impl Interno {
         match self.servicios.permisos.evaluar(modo, &peticion.accion, lugar) {
             Veredicto::Permitir => responder(sesion, &peticion.id, Decision::Permitir),
             Veredicto::Negar { motivo } => responder(sesion, &peticion.id, negar(&motivo)),
-            Veredicto::Preguntar { motivo } => {
-                let Ok(solicitud) = self.servicios.permisos.pedir(curso.hilo, &peticion.accion, &motivo) else {
+            Veredicto::Preguntar { motivo, recordable } => {
+                let permisos = &self.servicios.permisos;
+                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, &peticion.accion, &motivo, recordable);
+                let Ok(solicitud) = pedida else {
                     return responder(sesion, &peticion.id, negar(&motivo));
                 };
                 curso.pendientes.push(Pendiente { solicitud: solicitud.id, peticion: peticion.id, motivo });

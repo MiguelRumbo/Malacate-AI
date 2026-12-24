@@ -54,7 +54,8 @@ impl Motor for MotorAntigravity {
         Ia::Antigravity
     }
     fn modos(&self) -> Vec<Modo> {
-        // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira (ADR 0012).
+        // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira. Sin freno también lo sería:
+        // sigue encerrada (ADR 0012).
         if encierro::disponible() { vec![Modo::Plan, Modo::Auto] } else { Vec::new() }
     }
 

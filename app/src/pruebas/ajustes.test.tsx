@@ -1,0 +1,93 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { App } from "../App";
+import type { Regla } from "../contratos";
+import { textos } from "../textos/es";
+import { doble, proyecto, solicitud } from "./doble";
+
+const t = textos.reglas;
+const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
+const caja = () => screen.findByRole("textbox", { name: textos.caja.etiqueta });
+const regla = (id: number, clase: Regla["clase"], texto: string): Regla => ({ id, proyecto: 1, clase, texto, creada: 0 });
+
+async function abrir(datos: Parameters<typeof doble>[0]) {
+  const usuario = userEvent.setup();
+  const { puente } = doble(datos);
+  render(<App puente={puente} />);
+  await caja();
+  await usuario.click(boton(textos.ajustes.titulo));
+  return { usuario, puente };
+}
+
+test("RF-21: los frenos se agregan y se quitan, y lo permitido se ve aparte", async () => {
+  const { usuario, puente } = await abrir({ reglas: [regla(1, "Freno", "precios/"), regla(2, "Permiso", "./revisar.sh")] });
+  expect(await screen.findByText("precios/")).toBeTruthy();
+  expect(screen.getByText("./revisar.sh")).toBeTruthy();
+  expect(screen.getByText("Leer contraseñas o llaves")).toBeTruthy();
+  puente.agregarFreno.mockRejectedValueOnce({ tipo: "YaEsta" });
+  await usuario.type(screen.getByRole("textbox", { name: t.nuevo }), "npm install{Enter}");
+  expect((await screen.findByRole("alert")).textContent).toBe(t.errores.YaEsta);
+  await usuario.click(boton(t.agregar));
+  expect(await screen.findByText("npm install")).toBeTruthy();
+  await usuario.click(boton("Quitar: ./revisar.sh"));
+  expect(puente.quitarRegla).toHaveBeenCalledWith(2);
+  expect(screen.getByText(t.sinPermitidos)).toBeTruthy();
+});
+
+test("RF-21: solo se ofrece recordar lo que se puede recordar", async () => {
+  const usuario = userEvent.setup();
+  const pendientes = [solicitud("git push", 1, 7), { ...solicitud("./revisar.sh", 1, 8), recordable: true }];
+  const { puente } = doble({ pendientes });
+  render(<App puente={puente} />);
+  await caja();
+  await screen.findByText("git push");
+  const siempre = screen.getAllByRole("button", { name: textos.permiso.siempre });
+  expect(siempre).toHaveLength(1);
+  await usuario.click(siempre[0]!);
+  expect(puente.permitirSiempre).toHaveBeenCalledWith(8);
+  expect(puente.resolverPermiso).not.toHaveBeenCalled();
+});
+
+test("RF-29: Sin freno pide confirmación, se enciende por proyecto y se apaga de un toque", async () => {
+  const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
+  const interruptor = () => screen.getByRole("switch", { name: "Sin freno" });
+  await usuario.click(interruptor());
+  expect(puente.cambiarReglas).not.toHaveBeenCalled();
+  await usuario.click(boton(t.libreNo));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  await usuario.click(interruptor());
+  await usuario.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: t.libreSi }));
+  expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, { ...proyecto(1, "").reglas, modo: "SinFreno" });
+  expect(await screen.findByText(t.libreEncendido)).toBeTruthy();
+
+  await usuario.click(boton(/^Dos/));
+  expect(await screen.findByText(t.libreApagado)).toBeTruthy();
+  await usuario.click(boton(/^Uno/));
+  await usuario.click(interruptor());
+  expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, { ...proyecto(1, "").reglas, modo: "Auto" });
+});
+
+test("RF-29: el menú de modo no trae Sin freno si no se encendió", async () => {
+  const usuario = userEvent.setup();
+  const motores = [{ ia: "Claude" as const, version: "1", problema: null, modelos: [], modos: ["Plan" as const, "Auto" as const, "SinFreno" as const] }];
+  const con = (modo: "Auto" | "SinFreno") => ({ ...proyecto(1, "Uno"), reglas: { ...proyecto(1, "").reglas, modo } });
+  for (const [modo, esperado] of [["Auto", ["Plan", "Auto"]], ["SinFreno", ["Plan", "Auto", "Sin freno"]]] as const) {
+    const { unmount } = render(<App puente={doble({ motores, proyectos: [con(modo)] }).puente} />);
+    await usuario.click(await screen.findByRole("button", { name: /^Modo/ }));
+    expect(screen.getAllByRole("menuitemradio").map((o) => o.querySelector(".menu-texto")!.firstChild!.textContent)).toEqual(esperado);
+    unmount();
+  }
+});
+
+test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async () => {
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara" } });
+  await usuario.click(boton(textos.ajustes.partes.apariencia));
+  expect((await screen.findByRole("button", { name: "Claros" })).getAttribute("aria-current")).toBe("page");
+  await usuario.click(boton("Oscuros"));
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura" });
+  puente.cambiarAjustes.mockRejectedValueOnce("sin disco");
+  await usuario.click(boton("Los del equipo"));
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(boton("Oscuros").getAttribute("aria-current")).toBe("page");
+});

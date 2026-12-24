@@ -1,17 +1,18 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
+use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::git::{Copia, ErrorGit};
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
-use contratos::permisos::{ErrorPermisos, Modo, Solicitud};
+use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::PoisonError;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, Theme};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
@@ -256,4 +257,45 @@ pub fn cambiar_adjunto(
 #[tauri::command(async)]
 pub fn quitar_adjunto(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorContexto> {
     taller.contexto.quitar_adjunto(id)
+}
+
+#[tauri::command(async)]
+pub fn permitir_siempre(taller: State<'_, Taller>, id: i64) -> Result<Regla, ErrorPermisos> {
+    taller.permisos.permitir_siempre(id)
+}
+
+#[tauri::command(async)]
+pub fn reglas_de_permiso(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos> {
+    taller.permisos.reglas(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn agregar_freno(taller: State<'_, Taller>, proyecto: i64, texto: String) -> Result<Regla, ErrorPermisos> {
+    taller.permisos.agregar_freno(proyecto, &texto)
+}
+
+#[tauri::command(async)]
+pub fn quitar_regla(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermisos> {
+    taller.permisos.quitar_regla(id)
+}
+
+#[tauri::command(async)]
+pub fn ajustes(taller: State<'_, Taller>) -> Result<Ajustes, String> {
+    nucleo::leer_ajustes(&taller.base).map_err(|e| e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajustes) -> Result<(), String> {
+    nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
+    app.set_theme(tema(&ajustes));
+    Ok(())
+}
+
+/// La ventana entera cambia de tema, y con ella los colores de la pantalla. `None`: el del equipo.
+pub fn tema(ajustes: &Ajustes) -> Option<Theme> {
+    match ajustes.apariencia {
+        Apariencia::Sistema => None,
+        Apariencia::Clara => Some(Theme::Light),
+        Apariencia::Oscura => Some(Theme::Dark),
+    }
 }

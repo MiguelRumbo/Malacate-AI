@@ -300,7 +300,6 @@ button.nudo-titulo {
   color: var(--tinta2);
   font-size: 13px;
   font-weight: 400;
-  font-variant-numeric: tabular-nums;
 }
 
 .ocupado li span:nth-child(n + 3) {

@@ -65,9 +65,6 @@ impl Proyectos for ModuloProyectos {
         if reglas.ias.iter().enumerate().any(|(i, ia)| reglas.ias[..i].contains(ia)) {
             return regla("Hay una IA repetida en la lista.");
         }
-        if reglas.modo == Modo::SinFreno {
-            return regla("El modo Sin freno todavía no está disponible.");
-        }
         let proyecto =
             repositorio::guardar_reglas(&self.base, id, &reglas).map_err(de_base)?.ok_or(ErrorProyectos::NoExiste)?;
         self.anunciar(proyecto)

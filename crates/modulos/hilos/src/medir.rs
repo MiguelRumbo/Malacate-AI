@@ -95,7 +95,7 @@ mod pruebas {
     fn rf_57_mide_un_turno_completo() {
         let permiso = |id| {
             let accion = Accion::Escribir { rutas: vec!["a".into()] };
-            Contenido::Permiso(Solicitud { id, hilo: 1, accion, motivo: String::new(), creada: 0 })
+            Contenido::Permiso(Solicitud { id, hilo: 1, accion, motivo: String::new(), creada: 0, recordable: false })
         };
         let resuelto = |solicitud| Contenido::PermisoResuelto { solicitud, respuesta: Respuesta::Permitida };
         let consumo = Consumo { salida: Some(7), ..Consumo::default() };

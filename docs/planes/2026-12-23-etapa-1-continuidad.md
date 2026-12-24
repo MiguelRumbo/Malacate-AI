@@ -329,8 +329,8 @@ Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa
 - [x] C1. Copias a medias: lista, estado, hilo propio y pantalla «Trabajo»
 - [x] C2. Archivos, carpetas y enlaces: fijar, elegir qué IA recibe cada uno, contraseñas tapadas y pantalla «Contexto»
 - [x] C3. Desglose del anillo, partes marcadas como estimadas y «Liberar espacio»
-- [ ] C4
-- [ ] C5
+- [x] C4. Frenos propios y «Permitir siempre este comando», con su pantalla en Ajustes
+- [x] C5. Ajustes: colores de la app, modo inicial por proyecto y Sin freno con confirmación. Falta probar Sin freno con las CLIs reales
 - [ ] C6
 - [ ] C7
 - [ ] C8
