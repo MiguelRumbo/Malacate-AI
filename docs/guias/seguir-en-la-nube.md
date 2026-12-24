@@ -27,7 +27,7 @@ Se queda en la computadora de MiguelRumbo: probar el 1C y la etapa 2 con IAs rea
 
 ## Ramas y pull requests
 
-- Las ramas se apilan mientras lo anterior no esté unido: `feat/etapa-2a-hilos` → `feat/etapa-2b-ayudantes` → `feat/etapa-2c-consumo-y-aprendizaje`.
+- La etapa 2 ya está en `main`. Toda rama nueva sale de ahí; si depende de otra sin unir, se apila sobre ella.
 - Antes de crear una rama, `git fetch` y mirar si ya existe: otra sesión pudo empezarla. **Una sola sesión por rama.**
 - Un pull request en borrador por corte, hacia la rama anterior; hacia `main` si esta ya se unió.
 - **Los controles de GitHub corren en todo pull request**, apunte a donde apunte.

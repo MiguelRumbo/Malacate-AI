@@ -1,6 +1,6 @@
 # `app`: la ventana
 
-- Estado: en construcción, corte 2B (pantallas hechas y probadas con dobles; falta unirlas al motor)
+- Estado: en construcción; etapa 2 completa, probada con IAs simuladas
 - Contrato: no ofrece ninguno; consume los de los demás módulos
 - Decisiones: [ADR 0002](../adr/0002-rust-tauri-react.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md)
 
