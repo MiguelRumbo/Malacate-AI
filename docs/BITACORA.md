@@ -486,3 +486,19 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** pruebas de Rust y de pantalla; recorrido en la ventana de Linux con IAs simuladas, en claro y oscuro: abrir dos hilos, cambios, comentario, permiso, relevo, aviso y mapa.
 **Sin comprobar:** IAs reales, Windows, macOS y lector de pantalla. Nadie ha abierto `diseno/malacate-propuesta.fig` en OpenPencil.
+
+## 2026-12-24: Corte 3B, GitHub
+
+**Hecho:**
+- Pantalla GitHub: cada pull request empieza por si se puede unir o qué falta. Se comenta, se pide revisión y se une.
+- Publicar el trabajo de un hilo: antes se ve a dónde va, quién lo verá, qué commits y archivos salen, y cuáles parecen llevar una contraseña.
+- «Pasarlo a un hilo» deja lo que pidieron en la caja del hilo de esa rama, o en el formulario de uno nuevo. No se envía solo.
+- [ADR 0020](adr/0020-github-con-el-programa-oficial.md). GitHub se apaga en Ajustes.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] El pull request se abre como borrador si no se cambia: así no avisa a nadie todavía.
+- [Claude→MiguelRumbo] Desde Malacate no se publica directo en la rama principal.
+- [Claude→MiguelRumbo] En modo simulado GitHub también es inventado. Los archivos que se ven sí son los de la copia.
+
+**Comprobado:** 15 pruebas del módulo con un `gh` de mentira, las de `git` con repositorios reales en este equipo y 169 de pantalla. En la ventana de Linux, simulada: revisar, guardar, publicar y la confirmación de unir.
+**Sin comprobar:** GitHub de verdad. Hace falta un repositorio de prueba.

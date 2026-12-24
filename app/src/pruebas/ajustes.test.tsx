@@ -81,19 +81,19 @@ test("RF-29: el menú de modo no trae Sin freno si no se encendió", async () =>
 });
 
 test("RF-32: se elige cuántos hilos trabajan a la vez sin tocar los colores", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true } });
   await usuario.click(boton(textos.ajustes.partes.hilos));
   expect((await screen.findByRole("button", { name: "3" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("5"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true });
 });
 
 test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true } });
   await usuario.click(boton(textos.ajustes.partes.apariencia));
   expect((await screen.findByRole("button", { name: "Claros" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("Oscuros"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true });
   puente.cambiarAjustes.mockRejectedValueOnce("sin disco");
   await usuario.click(boton("Los del equipo"));
   expect(await screen.findByRole("alert")).toBeTruthy();

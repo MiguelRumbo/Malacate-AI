@@ -1,0 +1,40 @@
+# Módulo `github`
+
+- Estado: en curso (corte 3B). Sin comprobar con GitHub de verdad
+- Contrato: `crates/contratos/src/github.rs` · versión 0.1.0
+- Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
+
+## Propósito
+
+Ver pull requests e issues, saber si se puede unir o qué falta, publicar el trabajo de un hilo, comentar, pedir revisión y unir.
+
+## Contrato
+
+| Función | Qué hace |
+|---|---|
+| `repositorio(carpeta)` | Nombre, si es público, rama principal y si la cuenta puede publicar |
+| `pulls`, `pull(numero)` | Hasta 100 abiertos y los últimos 15 cerrados. El detalle trae comprobaciones, 200 comentarios, archivos y revisores |
+| `issues`, `issue(numero)` | Los abiertos y su detalle |
+| `salida(copia)` | Todo lo que saldría de una copia. No publica |
+| `guardar(copia, titulo)` | Lo guarda en Git, en este equipo |
+| `publicar(copia, commit, nuevo)` | Sube ese commit y, si se pide, abre su pull request. Si ya hay uno, lo actualiza |
+| `comentar`, `pedir_revision` | Escriben en GitHub al instante |
+| `unir(numero, commit)` | Une ese commit, como el repositorio lo permita, o nada |
+
+`VeredictoPull` dice si se puede unir y los motivos, del más importante al menos. `Omitidas` y `SinComprobaciones` no detienen, pero se dicen.
+
+`ErrorGitHub` separa lo que la persona puede arreglar: `SinPrograma`, `SinSesion`, `SinRemoto`, `SinPermiso`, `Cambio`, `RamaPrincipal`, `SinGuardar`, `Tarde`. Tras `Tarde` no se sabe si se hizo.
+
+No emite eventos y no guarda nada. Usa el contrato de `git`.
+
+## Cómo apagarlo
+
+En Ajustes, GitHub. Apagado no abre `gh` para nada y desaparece de la pantalla.
+
+## Decisiones de diseño
+
+En el [ADR 0020](../adr/0020-github-con-el-programa-oficial.md).
+
+- Los títulos van en `--title=…` y los textos por la entrada: nada de lo que se escribe puede volverse una opción.
+- «Abrir en GitHub» arma la dirección en Rust, y solo abre `https://github.com/`.
+- Al detectar contraseñas se revisan los primeros 300 archivos y solo las formas conocidas. No sustituye mirar.

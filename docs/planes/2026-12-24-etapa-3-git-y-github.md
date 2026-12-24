@@ -15,7 +15,7 @@
 | Corte | Al terminarlo puedes… | Requisitos |
 |---|---|---|
 | **3A. Cambios y mapa** (construido) | Ver qué cambió cada hilo, comentar una línea y ver todos los trabajos en un mapa. Se le sumaron los estados en la lista y el panel derecho | RF-40, 42, 66, 67, 68 |
-| **3B. GitHub** | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
+| **3B. GitHub** (construido) | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
 | **3C. Varios repositorios** | Tener la tienda y su servidor en el mismo proyecto | RF-44 |
 | **3D. Vista previa con notas** | Señalar algo en la página y pedir el cambio | RF-46 |
 | **3E. Consumo anterior** | Sumar lo que usaste antes de Malacate | RF-65 |
@@ -47,6 +47,8 @@
 El nombre en lenguaje claro de cada archivo («Envía el correo del pedido») sale del resumen del hilo si la IA lo escribió; si no, se muestra solo la ruta. No se pide un turno extra.
 
 ## Corte 3B: GitHub
+
+**Construido el 2026-12-24** ([ADR 0020](../adr/0020-github-con-el-programa-oficial.md), [módulo github](../modulos/github.md)), con un `gh` de mentira. Falta publicar y unir en un repositorio de prueba. El plan decía:
 
 Módulo nuevo `github`, apagable. **ADR: se usa el programa oficial `gh`** con la sesión de la persona: Malacate no lee ni guarda su clave (RNF-02). Sin `gh` o sin sesión, la pantalla dice cómo resolverlo.
 
@@ -97,5 +99,5 @@ Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardar
 
 ## Estado para retomar
 
-- Hecho: 3A, en la rama `feat/etapas-3-en-adelante`.
-- Siguiente paso exacto: 3B, módulo `github` con un `gh` falso en las pruebas.
+- Hecho: 3A y 3B, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: 3D, la prueba desechable de la vista previa.

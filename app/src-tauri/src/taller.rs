@@ -9,6 +9,7 @@ use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::Git;
+use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::permisos::Permisos;
@@ -16,6 +17,7 @@ use contratos::proyectos::Proyectos;
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
 use git::ModuloGit;
+use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use nucleo::{Avisos, Base, Candado, ErrorCandado, candado};
@@ -36,6 +38,7 @@ pub struct Taller {
     pub aprendizaje: Arc<dyn Aprendizaje>,
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
+    pub github: Arc<dyn GitHub>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -114,6 +117,7 @@ impl Taller {
             motores: motores.clone(),
             copias,
         };
+        let github = Arc::new(ModuloGitHub::abrir(base.clone(), git.clone()));
         let hilos = ModuloHilos::abrir(base.clone(), avisos.clone(), servicios);
         let hilos = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
         let ayudantes: Arc<dyn Ayudantes> = hilos.clone();
@@ -128,6 +132,7 @@ impl Taller {
             aprendizaje,
             contexto,
             git,
+            github,
             hilos,
             motores,
             avisos,

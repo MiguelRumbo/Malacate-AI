@@ -1,10 +1,11 @@
 import { FileText } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { Cambio, Cambios as Lista, Detalle, Envio, Linea, Nota, Periodo } from "../../contratos";
+import type { Cambios as Lista, Detalle, Envio, Linea, Nota, Periodo } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Cuenta } from "../../ui/Cuenta";
 import { Pestanas } from "../../ui/Pestanas";
 import { Codigo, numeroDe } from "./Codigo";
 import { Notas } from "./Notas";
@@ -12,13 +13,6 @@ import "./cambios.css";
 
 const t = textos.cambios;
 const POR_PAGINA = 200;
-
-export const Cuenta = ({ mas, menos }: Pick<Cambio, "mas" | "menos">) => (
-  <span className="cuenta">
-    {!!mas && <span className="mas">+{mas}</span>}
-    {!!menos && <span className="menos">−{menos}</span>}
-  </span>
-);
 
 type Props = {
   puente: Puente;

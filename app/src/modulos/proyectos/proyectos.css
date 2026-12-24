@@ -171,17 +171,6 @@
   font-weight: 400;
 }
 
-.proyectos-nuevo .campo {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
 .proyectos-nuevo legend {
   margin-bottom: 6px;
   padding: 0;
@@ -190,29 +179,6 @@
 .proyectos-nuevo code {
   overflow-wrap: anywhere;
   font-size: 13px;
-}
-
-.proyectos-nuevo input[type="text"] {
-  width: 100%;
-  min-height: var(--alto-boton);
-  padding: 0 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--alzado);
-  color: inherit;
-  font: inherit;
-}
-
-.proyectos-nuevo textarea {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--alzado);
-  color: inherit;
-  font: inherit;
-  font-weight: 400;
-  resize: vertical;
 }
 
 .proyectos-nuevo .abrir-controles {

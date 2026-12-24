@@ -1758,6 +1758,7 @@ dependencies = [
  "cuotas",
  "delegacion",
  "git",
+ "github",
  "hilos",
  "motores",
  "nucleo",

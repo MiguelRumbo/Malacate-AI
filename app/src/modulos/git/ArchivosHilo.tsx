@@ -6,7 +6,7 @@ import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Codigo } from "./Codigo";
-import { Cuenta } from "./Cambios";
+import { Cuenta } from "../../ui/Cuenta";
 import "./cambios.css";
 
 const t = textos.archivosHilo;

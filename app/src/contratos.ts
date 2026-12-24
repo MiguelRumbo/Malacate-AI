@@ -44,7 +44,11 @@ hilos_a_la_vez: number,
 /**
  * Las IAs pueden pedir ayudantes y proponer hilos.
  */
-ayudantes: boolean, };
+ayudantes: boolean, 
+/**
+ * Leer y publicar en GitHub. Apagado, Malacate no lo usa para nada.
+ */
+github: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso";
 
@@ -612,6 +616,82 @@ hacen_falta: number, };
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
 export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+
+export type Repositorio = { 
+/**
+ * `dueño/nombre`.
+ */
+nombre: string, 
+/**
+ * Lo puede ver cualquiera en internet.
+ */
+publico: boolean, 
+/**
+ * Donde está lo publicado, como `main`.
+ */
+principal: string, puede_publicar: boolean, };
+
+export type EstadoPull = "Abierto" | "Unido" | "Cerrado";
+
+export type MotivoPull = { "tipo": "Borrador" } | { "tipo": "Choca" } | { "tipo": "Fallo", "dato": Array<string> } | { "tipo": "Corren", "dato": Array<string> } | { "tipo": "PidenCambios" } | { "tipo": "FaltaRevision" } | { "tipo": "Atrasada" } | { "tipo": "Bloqueada" } | { "tipo": "SinSaber" } | { "tipo": "Omitidas", "dato": Array<string> } | { "tipo": "SinComprobaciones" };
+
+export type VeredictoPull = { listo: boolean, motivos: Array<MotivoPull>, };
+
+export type Pull = { numero: number, titulo: string, autor: string, rama: string, 
+/**
+ * El que se unirá. `unir` lo pide para no unir otra cosa.
+ */
+commit: string, base: string, estado: EstadoPull, 
+/**
+ * Viene de la copia de otra cuenta.
+ */
+ajeno: boolean, 
+/**
+ * Milisegundos Unix.
+ */
+movido: number, veredicto: VeredictoPull, };
+
+export type EstadoComprobacion = "Paso" | "Fallo" | "Corre" | "Omitida";
+
+export type Comprobacion = { nombre: string, grupo: string | null, estado: EstadoComprobacion, };
+
+export type ClaseComentario = { "tipo": "Comentario" } | { "tipo": "Aprobo" } | { "tipo": "PidioCambios" } | { "tipo": "EnLinea", "dato": { ruta: string, linea: number | null, } };
+
+export type Comentario = { autor: string, texto: string, 
+/**
+ * Milisegundos Unix.
+ */
+cuando: number, clase: ClaseComentario, };
+
+export type ArchivoPull = { ruta: string, mas: number, menos: number, };
+
+export type PullDetalle = { pull: Pull, cuerpo: string, comprobaciones: Array<Comprobacion>, comentarios: Array<Comentario>, archivos: Array<ArchivoPull>, 
+/**
+ * A quiénes se les pidió revisar.
+ */
+revisores: Array<string>, };
+
+export type Issue = { numero: number, titulo: string, autor: string, 
+/**
+ * Milisegundos Unix.
+ */
+movido: number, };
+
+export type IssueDetalle = { issue: Issue, cuerpo: string, comentarios: Array<Comentario>, };
+
+export type Salida = { repositorio: Repositorio, rama: string, commit: string, titulos: Array<string>, total: number, sin_guardar: number, cambios: Cambios, 
+/**
+ * Archivos en los que se agregó algo con forma de contraseña.
+ */
+con_secretos: Array<string>, 
+/**
+ * El pull request abierto de esa rama.
+ */
+pull: number | null, };
+
+export type NuevoPull = { titulo: string, cuerpo: string, borrador: boolean, };
+
+export type ErrorGitHub = { "tipo": "Apagado" } | { "tipo": "SinPrograma" } | { "tipo": "SinSesion" } | { "tipo": "SinRemoto" } | { "tipo": "NoExiste" } | { "tipo": "SinPermiso" } | { "tipo": "TextoVacio" } | { "tipo": "Cambio" } | { "tipo": "RamaPrincipal" } | { "tipo": "SinGuardar" } | { "tipo": "Tarde" } | { "tipo": "Git", "dato": string } | { "tipo": "Fallo", "dato": string };
 
 export type Uso = { usado: number, total: number, };
 

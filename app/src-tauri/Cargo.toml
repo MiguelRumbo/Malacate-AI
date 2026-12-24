@@ -23,6 +23,7 @@ contratos.workspace = true
 cuotas.workspace = true
 delegacion.workspace = true
 git.workspace = true
+github.workspace = true
 hilos.workspace = true
 motores.workspace = true
 nucleo.workspace = true

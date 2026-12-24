@@ -131,7 +131,9 @@
 }
 
 .app-copia .app-entregar {
+  display: flex;
   flex: none;
+  gap: 8px;
   margin-left: auto;
 }
 

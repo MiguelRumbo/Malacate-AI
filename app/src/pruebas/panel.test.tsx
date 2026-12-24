@@ -91,8 +91,10 @@ test("rf_40_las_notas_guardadas_siguen_ahi_y_salen_juntas", async () => {
 
 test("rf_68_el_panel_se_maneja_con_teclado_y_recuerda_como_quedo", async () => {
   const uno = await abrir();
-  fireEvent.keyDown(window, { code: "Digit3", key: "3", altKey: true });
-  expect(pestana(/^Archivos/).getAttribute("aria-selected")).toBe("true");
+  await waitFor(() => {
+    fireEvent.keyDown(window, { code: "Digit3", key: "3", altKey: true });
+    expect(pestana(/^Archivos/).getAttribute("aria-selected")).toBe("true");
+  });
   pestana(/^Archivos/).focus();
   await uno.usuario.keyboard("{ArrowRight}");
   expect(document.activeElement).toBe(pestana(/^Terminal/));

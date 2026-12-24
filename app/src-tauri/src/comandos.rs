@@ -8,6 +8,7 @@ use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
+use contratos::github::*;
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
@@ -400,6 +401,94 @@ pub fn agregar_freno(taller: State<'_, Taller>, proyecto: i64, texto: String) ->
 #[tauri::command(async)]
 pub fn quitar_regla(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermisos> {
     taller.permisos.quitar_regla(id)
+}
+
+fn carpeta_de(taller: &Taller, proyecto: i64) -> Result<PathBuf, ErrorGitHub> {
+    taller.proyectos.obtener(proyecto).map(|p| p.carpeta).map_err(|_| ErrorGitHub::NoExiste)
+}
+
+/// La carpeta sale del hilo, nunca de la pantalla.
+fn copia_de(taller: &Taller, hilo: i64) -> Result<PathBuf, ErrorGitHub> {
+    taller.hilos.entorno(hilo).map(|e| e.carpeta).map_err(|_| ErrorGitHub::NoExiste)
+}
+
+#[tauri::command(async)]
+pub fn github_repositorio(taller: State<'_, Taller>, proyecto: i64) -> Result<Repositorio, ErrorGitHub> {
+    taller.github.repositorio(&carpeta_de(&taller, proyecto)?)
+}
+
+#[tauri::command(async)]
+pub fn github_pulls(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Pull>, ErrorGitHub> {
+    taller.github.pulls(&carpeta_de(&taller, proyecto)?)
+}
+
+#[tauri::command(async)]
+pub fn github_pull(taller: State<'_, Taller>, proyecto: i64, numero: u64) -> Result<PullDetalle, ErrorGitHub> {
+    taller.github.pull(&carpeta_de(&taller, proyecto)?, numero)
+}
+
+#[tauri::command(async)]
+pub fn github_issues(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Issue>, ErrorGitHub> {
+    taller.github.issues(&carpeta_de(&taller, proyecto)?)
+}
+
+#[tauri::command(async)]
+pub fn github_issue(taller: State<'_, Taller>, proyecto: i64, numero: u64) -> Result<IssueDetalle, ErrorGitHub> {
+    taller.github.issue(&carpeta_de(&taller, proyecto)?, numero)
+}
+
+#[tauri::command(async)]
+pub fn github_salida(taller: State<'_, Taller>, hilo: i64) -> Result<Salida, ErrorGitHub> {
+    taller.github.salida(&copia_de(&taller, hilo)?)
+}
+
+#[tauri::command(async)]
+pub fn github_guardar(taller: State<'_, Taller>, hilo: i64, titulo: String) -> Result<(), ErrorGitHub> {
+    taller.github.guardar(&copia_de(&taller, hilo)?, &titulo)
+}
+
+#[tauri::command(async)]
+pub fn github_publicar(
+    taller: State<'_, Taller>,
+    hilo: i64,
+    commit: String,
+    nuevo: Option<NuevoPull>,
+) -> Result<Option<u64>, ErrorGitHub> {
+    taller.github.publicar(&copia_de(&taller, hilo)?, &commit, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn github_comentar(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    numero: u64,
+    texto: String,
+) -> Result<(), ErrorGitHub> {
+    taller.github.comentar(&carpeta_de(&taller, proyecto)?, numero, &texto)
+}
+
+#[tauri::command(async)]
+pub fn github_pedir_revision(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    numero: u64,
+    quien: String,
+) -> Result<(), ErrorGitHub> {
+    taller.github.pedir_revision(&carpeta_de(&taller, proyecto)?, numero, &quien)
+}
+
+#[tauri::command(async)]
+pub fn github_unir(taller: State<'_, Taller>, proyecto: i64, numero: u64, commit: String) -> Result<(), ErrorGitHub> {
+    taller.github.unir(&carpeta_de(&taller, proyecto)?, numero, &commit)
+}
+
+/// En el navegador de la persona. La dirección se arma aquí, no llega de la pantalla. Sin `numero`, el repositorio.
+#[tauri::command(async)]
+pub fn github_abrir(taller: State<'_, Taller>, proyecto: i64, numero: Option<u64>) -> Result<(), ErrorGitHub> {
+    let nombre = taller.github.repositorio(&carpeta_de(&taller, proyecto)?)?.nombre;
+    // GitHub lleva de un issue a su pull request cuando el número es de uno.
+    let parte = numero.map(|n| format!("/issues/{n}")).unwrap_or_default();
+    nucleo::abrir_afuera(&format!("https://github.com/{nombre}{parte}")).map_err(|e| ErrorGitHub::Fallo(e.to_string()))
 }
 
 #[tauri::command(async)]

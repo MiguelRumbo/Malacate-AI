@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, Regla, Resultado, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, PullDetalle, Regla, Resultado, Salida, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -88,7 +88,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -116,6 +116,18 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     cambiarNota: vi.fn<Puente["cambiarNota"]>(async (id, texto) => ({ ...datos.notas!.find((n) => n.id === id)!, texto })),
     quitarNota: vi.fn<Puente["quitarNota"]>(async () => {}),
     enviarNotas: vi.fn<Puente["enviarNotas"]>(async (_hilo, envio) => ({ id: 71, envio })),
+    githubRepositorio: vi.fn<Puente["githubRepositorio"]>(async () => ({ nombre: "ana/tienda", publico: false, principal: "main", puede_publicar: true })),
+    githubPulls: vi.fn<Puente["githubPulls"]>(async () => (datos.pulls ?? []).map((p) => p.pull)),
+    githubPull: vi.fn<Puente["githubPull"]>(async (_proyecto, numero) => datos.pulls!.find((p) => p.pull.numero === numero)!),
+    githubIssues: vi.fn<Puente["githubIssues"]>(async () => []),
+    githubIssue: vi.fn<Puente["githubIssue"]>(async (_proyecto, numero) => ({ issue: { numero, titulo: "Falla", autor: "eva", movido: 0 }, cuerpo: "", comentarios: [] })),
+    githubSalida: vi.fn<Puente["githubSalida"]>(async () => datos.salida!),
+    githubGuardar: vi.fn<Puente["githubGuardar"]>(async () => {}),
+    githubPublicar: vi.fn<Puente["githubPublicar"]>(async () => 16),
+    githubComentar: vi.fn<Puente["githubComentar"]>(async () => {}),
+    githubPedirRevision: vi.fn<Puente["githubPedirRevision"]>(async () => {}),
+    githubUnir: vi.fn<Puente["githubUnir"]>(async () => {}),
+    githubAbrir: vi.fn<Puente["githubAbrir"]>(async () => {}),
     archivarHilo: vi.fn<Puente["archivarHilo"]>(async () => {}),
     borrarHilo: vi.fn<Puente["borrarHilo"]>(async () => {}),
     restaurarHilo: vi.fn<Puente["restaurarHilo"]>(async () => {}),
@@ -150,7 +162,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
     quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true }),
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     consumo: vi.fn<Puente["consumo"]>(async (filtro, por) => datos.informes?.(filtro, por) ?? informe()),
     exportarConsumo: vi.fn<Puente["exportarConsumo"]>(async () => true),

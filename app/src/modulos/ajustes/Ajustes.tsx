@@ -8,7 +8,7 @@ import { Pestanas } from "../../ui/Pestanas";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "hilos", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "hilos", "github", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
@@ -38,7 +38,7 @@ export function Ajustes({ puente, alVolver, alCambiar, permisos }: Props) {
 }
 
 /** Lo que vale para toda la app. */
-function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos" | "apariencia"; alCambiar: (ajustes: Valores) => void }) {
+function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos" | "github" | "apariencia"; alCambiar: (ajustes: Valores) => void }) {
   const [valor, setValor] = useState<Valores | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -68,8 +68,14 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
 
   return (
     <section>
-      <h2>{parte === "hilos" ? t.aLaVez : t.colores}</h2>
-      <p>{parte === "hilos" ? t.aLaVezDetalle : t.coloresDetalle}</p>
+      <h2>{{ hilos: t.aLaVez, github: t.partes.github, apariencia: t.colores }[parte]}</h2>
+      <p>{{ hilos: t.aLaVezDetalle, github: t.githubDetalle, apariencia: t.coloresDetalle }[parte]}</p>
+      {valor && parte === "github" && (
+        <div className="ajustes-interruptor">
+          <Interruptor etiqueta={t.github} encendido={valor.github} alCambiar={() => void guardar({ github: !valor.github })} />
+          <span>{t.github}</span>
+        </div>
+      )}
       {valor && parte === "hilos" && (
         <Pestanas juntas etiqueta={t.aLaVez} opciones={A_LA_VEZ} valor={String(valor.hilos_a_la_vez)} alElegir={(n) => void guardar({ hilos_a_la_vez: Number(n) })} />
       )}

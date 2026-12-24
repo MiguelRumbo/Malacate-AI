@@ -1,7 +1,7 @@
 # Módulo `git`
 
-- Estado: en curso (corte 3A: cambios, marcas y mapa)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.5.0
+- Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
+- Contrato: `crates/contratos/src/git.rs` · versión 0.6.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -53,6 +53,15 @@ Para revisar ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). `desde`
 | `union(copia, con, desde)` | Cuántos commits lleva de más, si ya entró y qué archivos chocan. Sin git 2.38, los choques salen `None` |
 
 Comparar y marcar usan un índice temporal: el de la persona no se toca.
+
+Para publicar ([ADR 0020](../adr/0020-github-con-el-programa-oficial.md)):
+
+| Función | Qué hace | Cuándo se niega |
+|---|---|---|
+| `remoto(carpeta)` | La dirección de `origin`, tal como está escrita | |
+| `guardar(copia, titulo)` | Todo lo de la copia en un commit, a nombre de la persona y sin ganchos ni firma | Sin nombre o correo en Git, sin cambios, o con Git LFS o filtros |
+| `por_salir(copia)` | La rama, su commit, los títulos que el servidor no tiene y cuántos archivos faltan por guardar | |
+| `publicar(copia, envio)` | Sube ese commit a esa rama por https, desde un repositorio prestado | Hay algo sin guardar, el commit o la rama ya no son esos, o el servidor tiene algo que aquí no está |
 
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.
 

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, CuotaDeIa, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, CuotaDeIa, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { Agentes } from "./modulos/delegacion/Agentes";
+import { GitHub, type Elegido, type Encargo } from "./modulos/github/GitHub";
+import { Publicar } from "./modulos/github/Publicar";
 import { esPrincipal, nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Trabajo";
 import { AbrirHilo } from "./modulos/hilos/AbrirHilo";
 import { Acciones } from "./modulos/hilos/Acciones";
@@ -29,23 +31,24 @@ import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyec
 import { Reparto } from "./modulos/reparto/Reparto";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, ChartColumn, GitBranchPlus, Inbox, PanelRight, Settings } from "lucide-react";
+import { Activity, ArrowLeft, ChartColumn, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { Boton } from "./ui/Boton";
 import { Pestanas } from "./ui/Pestanas";
 import { recordado, recordar } from "./ui/recordar";
 import { Simbolo } from "./ui/Simbolo";
 import { useAhora } from "./ui/useAhora";
+import "./ui/Campo.css";
 import "./App.css";
 
 const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "aprendizaje", "nuevo", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "aprendizaje", "nuevo", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
-const PESTANAS = (["hilo", "trabajo", "contexto", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 const PARTES_EQUIPO = (["reparto", "agentes", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
@@ -89,6 +92,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   // La última pestaña del panel de cada proyecto.
   const [pestanas, setPestanas] = useState<Record<number, PestanaPanel>>({});
   const [fondo, setFondo] = useState<Fondo>("Liso");
+  const [conGitHub, setConGitHub] = useState(true);
+  // Por proyecto, el pull request o issue abierto.
+  const [enGitHub, setEnGitHub] = useState<Record<number, Elegido>>({});
+  const [encargo, setEncargo] = useState<Encargo | null>(null);
   // Uno que acabó mientras la persona veía otra cosa.
   const [listo, setListo] = useState<number | null>(null);
   const avisados = useRef(new Set<number>());
@@ -114,11 +121,16 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     [puente],
   );
 
+  const alAjustar = useCallback((a: DatosAjustes) => {
+    setFondo(a.fondo);
+    setConGitHub(a.github);
+  }, []);
+
   const cargar = useCallback(async () => {
     setFallo(null);
     revisarIas();
     // Lo que ya llegó por aviso es más nuevo. Sin cuotas, lo demás sigue funcionando.
-    void puente.ajustes().then((a) => setFondo(a.fondo), () => {});
+    void puente.ajustes().then(alAjustar, () => {});
     void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
@@ -128,7 +140,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     } catch (e) {
       setFallo(explicar(e));
     }
-  }, [puente, releerPendientes, revisarIas]);
+  }, [puente, releerPendientes, revisarIas, alAjustar]);
 
   const conHilo = useCallback(
     async (proyecto: Proyecto) => {
@@ -303,6 +315,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     alHilo();
   }
 
+  const nuevoHilo = () => {
+    setEncargo(null);
+    setVista("nuevo");
+  };
+
   function verHilo(h: Hilo) {
     setAmpliado(false);
     setElegido(h.proyecto);
@@ -331,6 +348,19 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     recordar(`pestana.${id}`, cual);
   }
 
+  /** Lo que se pidió en GitHub llega a la caja del hilo que ya trabaja en esa rama, o al formulario de uno nuevo. */
+  function pasar(pedido: Encargo) {
+    const suyo = hilos.find((h) => h.padre === null && h.situacion === "Abierto" && h.copia && pedido.rama === `hilo/${h.copia.split(/[\\/]/).at(-1)}`);
+    if (!suyo) {
+      setEncargo(pedido);
+      setVista("nuevo");
+      return;
+    }
+    const antes = borradores.current.get(suyo.id);
+    borradores.current.set(suyo.id, antes?.trim() ? `${antes}\n\n${pedido.texto}` : pedido.texto);
+    verHilo(suyo);
+  }
+
   const verHiloDe = (id: number) => {
     const suyo = hilos.find((h) => h.id === id);
     if (suyo) verHilo(suyo);
@@ -349,7 +379,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <Ajustes
           puente={puente}
           alVolver={alHilo}
-          alCambiar={(a) => setFondo(a.fondo)}
+          alCambiar={alAjustar}
           permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
         />
       );
@@ -421,29 +451,47 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       const { eleccion, controles, puesto } = caja(proyecto, { ...principal, id: -proyecto.id }, null, preferida);
       return (
         <AbrirHilo
-          key={proyecto.id}
+          key={`${proyecto.id} ${encargo?.titulo}`}
           puente={puente}
           proyecto={proyecto}
+          inicial={encargo && { titulo: encargo.titulo, objetivo: encargo.texto }}
           principal={principal.id}
           eleccion={eleccion}
           controles={controles}
           puesto={puesto}
           // Lo que se veía puesto sigue en el hilo.
           alAbierto={(abierto) => alAbierto(abierto, puesto && eleccion ? eleccion : undefined)}
-          alCancelar={alHilo}
+          alCancelar={() => {
+            setEncargo(null);
+            alHilo();
+          }}
         />
       );
     }
+    if (vista === "publicar" && hilo.copia)
+      return (
+        <Publicar
+          key={hilo.id}
+          puente={puente}
+          hilo={hilo.id}
+          nombre={nombreHilo(hilo)}
+          alVolver={alHilo}
+          alPublicado={(numero) => {
+            if (numero) setEnGitHub((g) => ({ ...g, [proyecto.id]: { tipo: "pull", numero } }));
+            setVista("github");
+          }}
+        />
+      );
     const cabecera = (
       <header className="app-cabecera">
         <h1>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
-          opciones={marcada(PESTANAS, "equipo")}
+          opciones={marcada(PESTANAS.filter((p) => conGitHub || p.id !== "github"), "equipo")}
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
         />
-        <Boton className="app-nuevo" onClick={() => setVista("nuevo")}>
+        <Boton className="app-nuevo" onClick={nuevoHilo}>
           <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
         </Boton>
         {vista === "hilo" && !panel && (
@@ -458,6 +506,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <>
           {cabecera}
           <Contexto key={proyecto.id} puente={puente} proyecto={proyecto} />
+        </>
+      );
+    if (vista === "github" && conGitHub)
+      return (
+        <>
+          {cabecera}
+          <GitHub
+            key={proyecto.id}
+            puente={puente}
+            proyecto={proyecto.id}
+            elegido={enGitHub[proyecto.id] ?? null}
+            alElegir={(cual) => setEnGitHub((g) => ({ ...g, [proyecto.id]: cual }))}
+            alPasar={pasar}
+          />
         </>
       );
     if (enEquipo)
@@ -492,7 +554,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             proyecto={proyecto}
             hilos={hilos}
             alAbrir={abrirHilo}
-            alCrear={() => setVista("nuevo")}
+            alCrear={nuevoHilo}
             nombreDe={nombreDe}
             alVer={verHilo}
             alVerCambios={(h) => {
@@ -529,11 +591,18 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               {conLfs.includes(hilo.id) && <small>{textos.abrirHilo.conLfs}</small>}
               {falloHilo?.hilo === hilo.id && <small role="alert">{falloHilo.texto}</small>}
             </div>
-            {hilo.padre === null && hilo.situacion === "Abierto" && hilo.ia && hilo.estado.tipo === "Listo" && (
-              <Boton className="app-entregar" title={textos.abrirHilo.entregarDetalle} onClick={() => terminar(hilo.id)}>
-                {textos.abrirHilo.entregar}
-              </Boton>
-            )}
+            <span className="app-entregar">
+              {conGitHub && hilo.padre === null && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
+                <Boton title={textos.publicar.botonDetalle} onClick={() => setVista("publicar")}>
+                  <GitPullRequestArrow size={16} aria-hidden="true" /> {textos.publicar.boton}
+                </Boton>
+              )}
+              {hilo.padre === null && hilo.situacion === "Abierto" && hilo.ia && hilo.estado.tipo === "Listo" && (
+                <Boton title={textos.abrirHilo.entregarDetalle} onClick={() => terminar(hilo.id)}>
+                  {textos.abrirHilo.entregar}
+                </Boton>
+              )}
+            </span>
           </div>
         )}
         {avisoFallo}

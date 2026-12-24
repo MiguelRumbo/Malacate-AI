@@ -27,24 +27,32 @@ import type {
   Hilo,
   Ia,
   Informe,
+  Issue,
+  IssueDetalle,
   Mapa,
   Modelo,
   Modo,
   Nota,
   Nuevo,
+  NuevoPull,
   Paquete,
   Periodo,
   Por,
   Proyecto,
+  Pull,
+  PullDetalle,
   Regla,
   ReglaDeReparto,
   Reglas,
+  Repositorio,
   Resultado,
+  Salida,
   Sobre,
   Solicitud,
   Suma,
   Tarea,
 } from "./contratos";
+import { githubSimulado } from "./simulado/github";
 import { revisionSimulada } from "./simulado/revision";
 import { textos } from "./textos/es";
 
@@ -102,6 +110,23 @@ export interface Puente {
   quitarNota(id: number): Promise<void>;
   /** Todas en un mensaje, después del texto de `envio`, que puede ir vacío. */
   enviarNotas(hilo: number, envio: Envio): Promise<EnCola>;
+  // GitHub: leer sale a internet; lo que escribe allá ya lo confirmó la persona. Falla con `ErrorGitHub`.
+  githubRepositorio(proyecto: number): Promise<Repositorio>;
+  githubPulls(proyecto: number): Promise<Pull[]>;
+  githubPull(proyecto: number, numero: number): Promise<PullDetalle>;
+  githubIssues(proyecto: number): Promise<Issue[]>;
+  githubIssue(proyecto: number, numero: number): Promise<IssueDetalle>;
+  /** Todo lo que saldría de la copia de ese hilo. No publica nada. */
+  githubSalida(hilo: number): Promise<Salida>;
+  /** En Git, en este equipo. */
+  githubGuardar(hilo: number, titulo: string): Promise<void>;
+  /** `commit`: el que se vio. Devuelve el número del pull request, si hay. */
+  githubPublicar(hilo: number, commit: string, nuevo: NuevoPull | null): Promise<number | null>;
+  githubComentar(proyecto: number, numero: number, texto: string): Promise<void>;
+  githubPedirRevision(proyecto: number, numero: number, quien: string): Promise<void>;
+  githubUnir(proyecto: number, numero: number, commit: string): Promise<void>;
+  /** En el navegador de la persona. */
+  githubAbrir(proyecto: number, numero: number | null): Promise<void>;
   /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
   resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
@@ -190,6 +215,18 @@ export const puenteTauri: Puente = {
   cambiarNota: (id, texto) => pedir("cambiar_nota", { id, texto }),
   quitarNota: (id) => pedir("quitar_nota", { id }),
   enviarNotas: (hilo, envio) => pedir("enviar_notas", { hilo, envio }),
+  githubRepositorio: (proyecto) => pedir("github_repositorio", { proyecto }),
+  githubPulls: (proyecto) => pedir("github_pulls", { proyecto }),
+  githubPull: (proyecto, numero) => pedir("github_pull", { proyecto, numero }),
+  githubIssues: (proyecto) => pedir("github_issues", { proyecto }),
+  githubIssue: (proyecto, numero) => pedir("github_issue", { proyecto, numero }),
+  githubSalida: (hilo) => pedir("github_salida", { hilo }),
+  githubGuardar: (hilo, titulo) => pedir("github_guardar", { hilo, titulo }),
+  githubPublicar: (hilo, commit, nuevo) => pedir("github_publicar", { hilo, commit, nuevo }),
+  githubComentar: (proyecto, numero, texto) => pedir("github_comentar", { proyecto, numero, texto }),
+  githubPedirRevision: (proyecto, numero, quien) => pedir("github_pedir_revision", { proyecto, numero, quien }),
+  githubUnir: (proyecto, numero, commit) => pedir("github_unir", { proyecto, numero, commit }),
+  githubAbrir: (proyecto, numero) => pedir("github_abrir", { proyecto, numero }),
   resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
@@ -331,7 +368,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -441,6 +478,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   return {
     ...consumo,
     ...revisionSimulada(copias, hilos, enviar),
+    ...githubSimulado(hilos),
     ...aprendizajeSimulado(),
     proyectos: async () => structuredClone(proyectos),
     elegirCarpeta: async () => (carpeta = `${t.carpeta}-${proyectos.length + 1}`),

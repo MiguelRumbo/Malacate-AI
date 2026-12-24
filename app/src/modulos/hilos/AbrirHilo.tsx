@@ -16,14 +16,16 @@ type Props = {
   controles: ReactNode;
   /** La elección se puso sola, por lo aprendido. */
   puesto: boolean;
+  /** Lo que ya viene escrito, por ejemplo desde un issue. */
+  inicial?: { titulo: string; objetivo: string } | null;
   alAbierto: (abierto: Abierto) => void;
   alCancelar: () => void;
 };
 
 /** Se usa con `key` del proyecto. */
-export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, alAbierto, alCancelar }: Props) {
-  const [titulo, setTitulo] = useState("");
-  const [objetivo, setObjetivo] = useState("");
+export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, alAbierto, alCancelar }: Props) {
+  const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
+  const [objetivo, setObjetivo] = useState(inicial?.objetivo ?? "");
   const [entorno, setEntorno] = useState<Entorno | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);

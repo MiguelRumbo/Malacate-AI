@@ -21,7 +21,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Qué sabe una IA al empezar; archivos adjuntos, instrucciones y memoria | [`contexto`](modulos/contexto.md) |
 | Qué puede hacer una IA sin preguntar | [`permisos`](modulos/permisos.md) |
 | Ramas, worktrees, cambios y rescates | [`git`](modulos/git.md) |
-| Pull requests e issues | `github` (etapa 3) |
+| Pull requests, issues y publicar | [`github`](modulos/github.md) |
 | MCP, skills, plugins y agentes | `capacidades` (etapa 4) |
 | Flujos repetibles y comparaciones | `pipelines` (etapa 5) |
 | Vista previa y señalar elementos; más adelante, que una IA la controle | `navegador` (etapas 3 y 6) |
@@ -74,7 +74,8 @@ malacate-ai/
 │       ├── consumo/
 │       ├── contexto/
 │       ├── permisos/
-│       └── git/
+│       ├── git/
+│       └── github/
 ├── app/
 │   ├── src-tauri/        arma los módulos y expone comandos
 │   └── src/
@@ -116,7 +117,7 @@ flowchart LR
   consumo --> hilos
   aprendizaje --> cuotas
   aprendizaje --> proyectos
-  github -.-> git
+  github --> git
   pipelines -.-> hilos
   capacidades -.-> motores
 ```

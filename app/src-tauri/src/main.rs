@@ -3,11 +3,13 @@
 
 mod comandos;
 mod demo;
+mod demo_github;
 mod taller;
 
 use contratos::hilos::Estado;
 use std::error::Error;
 use std::process::ExitCode;
+use std::sync::Arc;
 use taller::Taller;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
@@ -60,6 +62,18 @@ fn main() -> ExitCode {
             comandos::cambiar_nota,
             comandos::quitar_nota,
             comandos::enviar_notas,
+            comandos::github_repositorio,
+            comandos::github_pulls,
+            comandos::github_pull,
+            comandos::github_issues,
+            comandos::github_issue,
+            comandos::github_salida,
+            comandos::github_guardar,
+            comandos::github_publicar,
+            comandos::github_comentar,
+            comandos::github_pedir_revision,
+            comandos::github_unir,
+            comandos::github_abrir,
             comandos::resultados,
             comandos::desglose,
             comandos::liberar,
@@ -125,7 +139,10 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let datos = app.path().app_data_dir()?;
     let datos = if simulado { datos.join("simulado") } else { datos };
     let motores = if simulado { demo::motores() } else { taller::motores(&datos) };
-    let taller = Taller::abrir(&datos, &app.path().home_dir()?, motores)?;
+    let mut taller = Taller::abrir(&datos, &app.path().home_dir()?, motores)?;
+    if simulado {
+        taller.github = Arc::new(demo_github::GitHubDemo::nuevo(taller.git.clone()));
+    }
 
     // Antes de abrir la ventana: así no nace con otros colores.
     app.set_theme(comandos::tema(&nucleo::leer_ajustes(&taller.base)?));
