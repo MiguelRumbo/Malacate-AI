@@ -9,9 +9,12 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 aprendizaje = { path = "crates/modulos/aprendizaje" }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 consumo = { path = "crates/modulos/consumo" }
 contexto = { path = "crates/modulos/contexto" }
+credenciales = { path = "crates/modulos/credenciales" }
 contratos = { path = "crates/contratos" }
 cuotas = { path = "crates/modulos/cuotas" }
 delegacion = { path = "crates/modulos/delegacion" }
@@ -38,6 +41,13 @@ tempfile = "3"
 terminal = { path = "crates/modulos/terminal" }
 portable-pty = "0.9"
 ts-rs = "12"
+
+# Sin optimizar, abrir el banco tarda segundos en vez de una fracción.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -9,6 +9,7 @@ pub mod capacidades;
 pub mod comparaciones;
 pub mod consumo;
 pub mod contexto;
+pub mod credenciales;
 pub mod cuotas;
 pub mod delegacion;
 pub mod equipo;

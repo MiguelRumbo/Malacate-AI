@@ -28,7 +28,7 @@ pub use rusqlite;
 pub use secretos::tapar;
 
 use std::fs::{DirBuilder, File, OpenOptions};
-use std::io;
+use std::io::{self, Write};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -41,6 +41,24 @@ pub fn ahora() -> i64 {
 // Un pánico de otro hilo no debe tumbar la app entera.
 fn bloquear<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Reemplaza el archivo entero o lo deja como estaba. Solo la persona puede leerlo.
+pub fn escribir_privado(ruta: &Path, datos: &[u8]) -> io::Result<()> {
+    if let Some(carpeta) = ruta.parent() {
+        crear_carpeta(carpeta)?;
+    }
+    let nuevo = ruta.with_extension("nuevo");
+    // Uno que quedó a medias pudo nacer con otro permiso.
+    match std::fs::remove_file(&nuevo) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    let mut archivo = abrir_privado(&nuevo)?;
+    archivo.write_all(datos)?;
+    archivo.sync_all()?;
+    drop(archivo);
+    std::fs::rename(&nuevo, ruta)
 }
 
 /// Solo la persona puede entrar.
