@@ -64,7 +64,6 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
                 Some(EventoMotor::Texto(texto)) => {
                     turno.primer_texto.get_or_insert(inicio.elapsed());
                     turno.texto.push_str(&texto);
-                    turno.texto.push('\n');
                 }
                 Some(EventoMotor::Permiso(solicitud)) => {
                     let veredicto = permisos::evaluar(modo, &solicitud.accion, &carpeta);
@@ -85,7 +84,9 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
                 Some(EventoMotor::Limite { detalle, .. }) => return Ok(Cierre::Limite(detalle)),
                 Some(EventoMotor::Error(detalle)) => return Ok(Cierre::Error(detalle)),
                 Some(EventoMotor::Fin) => return Ok(Cierre::Termino),
-                Some(EventoMotor::AccionInicia { .. } | EventoMotor::AccionTermina { .. } | EventoMotor::Cuota(_))
+                // El texto llega a pedazos: solo una acción separa dos respuestas.
+                Some(EventoMotor::AccionInicia { .. }) => turno.texto.push('\n'),
+                Some(EventoMotor::AccionTermina { .. } | EventoMotor::Cuota(_) | EventoMotor::ImagenesSinVer)
                 | None => {}
             }
         }

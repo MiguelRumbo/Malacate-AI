@@ -19,6 +19,21 @@ export const textos = {
     noSeEnvio: "No se pudo enviar. Tu mensaje sigue aquí; inténtalo de nuevo.",
   },
 
+  imagenes: {
+    poner: "Agregar imágenes",
+    nombre: (n: number) => `Imagen ${n}`,
+    agrandar: (nombre: string) => `${nombre}, agrandar`,
+    achicar: (nombre: string) => `${nombre}, achicar`,
+    quitar: (n: number) => `Quitar la imagen ${n}`,
+    cargando: "Preparando la imagen",
+    sale: "Sale de este equipo hacia la IA que conteste. Revisa que no enseñe algo privado.",
+    caben: (n: number) => `Caben ${n} imágenes por mensaje.`,
+    noEs: "Ese archivo no es una imagen que pueda abrir.",
+    falta: "Imagen borrada",
+    sola: (n: number) => (n === 1 ? "Mira la imagen." : "Mira las imágenes."),
+    sinVer: "Esta IA no puede ver imágenes. Le avisé que mandaste alguna.",
+  },
+
   fallo: {
     reintentar: "Reintentar",
     cargar: "No se pudo abrir esta parte. Tus datos siguen guardados en este equipo.",
@@ -1035,6 +1050,7 @@ export const textos = {
     NoExiste: "Eso ya no existe.",
     NombreVacio: "Escribe un nombre para el proyecto.",
     TextoVacio: "El mensaje está vacío.",
+    ImagenInvalida: (motivo: string) => motivo,
     SinTurno: "No había nada en marcha.",
     NadaQueContinuar: "No hay nada que continuar.",
     ModoNoDisponible: "Esta IA no ofrece ese modo. Elige otro.",
@@ -1707,7 +1723,7 @@ export function explicar(error: unknown): string {
   const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
   const t = textos.errores;
   if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
-  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "Git") return t[tipo](String(dato));
+  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "ImagenInvalida" || tipo === "Git") return t[tipo](String(dato));
   if (tipo === "Hilo") return explicar(dato);
   const fijo = t[tipo as keyof typeof t];
   return typeof fijo === "string" ? fijo : t.otro;

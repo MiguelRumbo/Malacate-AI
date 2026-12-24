@@ -390,6 +390,13 @@ impl Motor for Simulada {
             return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
         }
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
+        if !pedido.imagenes.is_empty() {
+            let pesan = pedido.imagenes.iter().filter_map(|r| std::fs::metadata(r).ok()).map(|m| m.len()).sum::<u64>();
+            let varias = pedido.imagenes.len();
+            pasos.push_back(texto(&format!(
+                "Imágenes que recibí: {varias} ({pesan} bytes). De mentira, no las veo.\n\n"
+            )));
+        }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
         let pasos_de = || veredicto(&pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
         pasos.extend(repartido.unwrap_or_else(pasos_de));

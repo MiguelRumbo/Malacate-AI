@@ -916,6 +916,7 @@ impl Mundo {
             navegador: navegador.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
+            imagenes: carpeta.path().join("imagenes"),
         };
         let hilos = Arc::new(ModuloHilos::abrir(base.clone(), avisos.clone(), servicios.clone()).unwrap());
         let hilo = hilos.principal(1).unwrap().id;
@@ -1001,6 +1002,7 @@ pub fn envio(texto: &str) -> Envio {
         esfuerzo: Some("alto".into()),
         modo: Modo::Auto,
         tarea: None,
+        imagenes: Vec::new(),
     }
 }
 

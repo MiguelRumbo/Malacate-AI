@@ -1,6 +1,6 @@
 //! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
 
-use super::{EnVivo, segundos_unix, texto_de};
+use super::{EnVivo, imagenes, segundos_unix, texto_de};
 use crate::proceso::{self, Arranque};
 use crate::sesion::{Paso, SesionCli};
 use contratos::motores::*;
@@ -485,10 +485,17 @@ impl crate::sesion::Traductor for Traductor {
     }
 
     fn abrir(&mut self) -> Vec<Value> {
+        let mut contenido: Vec<Value> = imagenes(&self.pedido.imagenes)
+            .into_iter()
+            .map(|(tipo, datos)| json!({"type":"image","source":{"type":"base64","media_type":tipo,"data":datos}}))
+            .collect();
+        contenido.push(json!({"type":"text","text":self.pedido.mensaje}));
+        // Sin imágenes va como siempre: las órdenes de la CLI solo se reconocen en un texto suelto.
+        let contenido = if contenido.len() > 1 { contenido.into() } else { json!(self.pedido.mensaje) };
         vec![
             control("inicio", "initialize"),
             json!({"type":"user","session_id":"","parent_tool_use_id":null,
-                "message":{"role":"user","content":self.pedido.mensaje}}),
+                "message":{"role":"user","content":contenido}}),
         ]
     }
 
@@ -584,6 +591,7 @@ mod pruebas {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
         }
     }
 
@@ -747,6 +755,20 @@ mod pruebas {
         let dicho: Vec<_> = lee(&mut t, &vivo).into_iter().filter(|e| matches!(e, EventoMotor::Texto(_))).collect();
         assert_eq!(dicho, [EventoMotor::Texto("Vo".into()), EventoMotor::Texto("y.".into())]);
         assert!(!lee(&mut t, &turno()).iter().any(|e| matches!(e, EventoMotor::Texto(_))));
+    }
+
+    #[test]
+    fn rf_79_las_imagenes_van_antes_del_texto() {
+        let carpeta = tempfile::tempdir().unwrap();
+        let ruta = carpeta.path().join("1.png");
+        std::fs::write(&ruta, b"foo").unwrap();
+        let contenido = |imagenes| {
+            let pedido = Pedido { imagenes, mensaje: "mira".into(), ..pedido(Modo::Auto) };
+            Traductor::nuevo(pedido).abrir()[1]["message"]["content"].clone()
+        };
+        let imagen = json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"Zm9v"}});
+        assert_eq!(contenido(vec![ruta]), json!([imagen, {"type":"text","text":"mira"}]));
+        assert_eq!(contenido(Vec::new()), "mira");
     }
 
     fn consumo(modelo: &str, [nueva, leida, escrita, salida, razon]: [Option<u64>; 5]) -> EventoMotor {

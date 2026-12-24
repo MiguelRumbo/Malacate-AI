@@ -1,7 +1,7 @@
 //! Antigravity: `agy acp`, Agent Client Protocol (JSON-RPC por líneas).
 //! Formato: <https://agentclientprotocol.com/protocol/v1/>
 
-use super::{es_limite, segundos_unix, texto_de};
+use super::{es_limite, imagenes, segundos_unix, texto_de};
 use crate::encierro::{self, SesionEncerrada, encerrar};
 use crate::proceso::{Arranque, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as Formato};
@@ -157,6 +157,9 @@ enum Estado {
     Fin,
 }
 
+const SIN_VER: &str = "\n\n(La persona mandó imágenes con este mensaje y tú no puedes verlas. Si hacen falta, díselo y pide que te \
+    las describa.)";
+
 struct Traductor {
     pedido: Pedido,
     estado: Estado,
@@ -173,6 +176,7 @@ struct Traductor {
     consumo: Option<Consumo>,
     interrumpido: bool,
     falta_sesion: bool,
+    ve_imagenes: bool,
 }
 
 fn pedir(id: u64, metodo: &str, parametros: Value) -> Value {
@@ -203,6 +207,7 @@ impl Traductor {
             consumo: None,
             interrumpido: false,
             falta_sesion: false,
+            ve_imagenes: false,
         }
     }
 
@@ -269,11 +274,16 @@ impl Traductor {
             return self.cambiar("thought_level", &esfuerzo);
         }
         self.estado = Estado::Turno;
-        Ok(pedir(
-            self.esperando,
-            "session/prompt",
-            json!({"sessionId": self.sesion, "prompt": [{"type": "text", "text": self.pedido.mensaje}]}),
-        ))
+        let mut mensaje = self.pedido.mensaje.clone();
+        let mut entrada = Vec::new();
+        if self.ve_imagenes {
+            let bloque = |(tipo, datos)| json!({"type": "image", "mimeType": tipo, "data": datos});
+            entrada.extend(imagenes(&self.pedido.imagenes).into_iter().map(bloque));
+        } else if !self.pedido.imagenes.is_empty() {
+            mensaje.push_str(SIN_VER);
+        }
+        entrada.push(json!({"type": "text", "text": mensaje}));
+        Ok(pedir(self.esperando, "session/prompt", json!({"sessionId": self.sesion, "prompt": entrada})))
     }
 
     fn abrir_sesion(&mut self, inicio: &Value) -> Result<Value, String> {
@@ -288,6 +298,7 @@ impl Traductor {
             .collect();
         let mut parametros = json!({"cwd": self.pedido.carpeta, "mcpServers": servidores});
         let puede = &inicio["agentCapabilities"];
+        self.ve_imagenes = puede["promptCapabilities"]["image"] == true;
         let metodo = match &self.pedido.sesion_previa {
             None => "session/new",
             Some(previa) => {
@@ -369,8 +380,14 @@ impl Traductor {
         match siguiente {
             Ok(envio) => {
                 // Solo ahora sale el mensaje; antes se abre la conversación y se fijan el modo y el modelo.
-                let sesion = (self.estado == Estado::Turno).then(|| EventoMotor::Sesion(self.sesion.clone()));
-                Paso { eventos: sesion.into_iter().collect(), enviar: vec![envio] }
+                let mut eventos = Vec::new();
+                if self.estado == Estado::Turno {
+                    eventos.push(EventoMotor::Sesion(self.sesion.clone()));
+                    if !self.ve_imagenes && !self.pedido.imagenes.is_empty() {
+                        eventos.push(EventoMotor::ImagenesSinVer);
+                    }
+                }
+                Paso { eventos, enviar: vec![envio] }
             }
             Err(detalle) => Paso { eventos: self.terminar(EventoMotor::Error(detalle)), enviar: Vec::new() },
         }
@@ -663,6 +680,7 @@ mod pruebas {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
         }
     }
 
@@ -876,6 +894,31 @@ mod pruebas {
         );
         assert_eq!(t.leer(&pedazo("tarde")), Paso::default());
         assert!(t.al_cerrar().is_empty());
+    }
+
+    #[test]
+    fn rf_79_manda_la_imagen_o_dice_que_no_la_ve() {
+        let carpeta = tempfile::tempdir().unwrap();
+        let ruta = carpeta.path().join("1.webp");
+        std::fs::write(&ruta, b"foo").unwrap();
+        let sale = |ve: bool| {
+            let mut t = Traductor::nuevo(Pedido { imagenes: vec![ruta.clone()], ..pedido(Modo::Auto) });
+            t.abrir();
+            let mut inicio = inicio();
+            inicio["result"]["agentCapabilities"]["promptCapabilities"] = json!({"image": ve});
+            t.leer(&inicio);
+            t.leer(&sesion(2))
+        };
+        let paso = sale(true);
+        assert_eq!(
+            paso.enviar[0]["params"]["prompt"][0],
+            json!({"type":"image","mimeType":"image/webp","data":"Zm9v"})
+        );
+        assert!(!paso.eventos.contains(&E::ImagenesSinVer));
+        let paso = sale(false);
+        let entrada = paso.enviar[0]["params"]["prompt"].as_array().unwrap();
+        assert!(entrada.len() == 1 && entrada[0]["text"].as_str().unwrap().contains("no puedes verlas"));
+        assert!(paso.eventos.contains(&E::ImagenesSinVer));
     }
 
     #[test]

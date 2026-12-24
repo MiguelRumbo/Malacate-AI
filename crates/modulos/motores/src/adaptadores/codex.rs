@@ -504,9 +504,12 @@ impl Traductor {
         }
         let plan = if self.pedido.modo == Modo::Plan { "plan" } else { "default" };
         let mut ajustes = json!({"model": modelo});
+        let mut entrada: Vec<Value> =
+            self.pedido.imagenes.iter().map(|ruta| json!({"type": "localImage", "path": ruta})).collect();
+        entrada.push(json!({"type": "text", "text": self.pedido.mensaje}));
         let mut params = json!({
             "threadId": id,
-            "input": [{"type": "text", "text": self.pedido.mensaje}],
+            "input": entrada,
             "cwd": self.pedido.carpeta,
             "model": modelo,
             "approvalPolicy": self.aprobacion(),
@@ -809,6 +812,7 @@ mod pruebas {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
         }
     }
 
@@ -830,6 +834,16 @@ mod pruebas {
             assert!(paso.enviar.is_empty());
             assert!(matches!(&paso.eventos[..], [EventoMotor::Error(_)]));
         }
+    }
+
+    #[test]
+    fn rf_79_las_imagenes_van_antes_del_texto() {
+        let mut t = Traductor::nuevo(Pedido { imagenes: vec!["/datos/1.png".into()], ..pedido(Modo::Auto) });
+        t.abrir();
+        t.leer(&json!({"id": 1, "result": {"config": {}}}));
+        let entrada = &t.leer(&hilo_abierto()).enviar[0]["params"]["input"];
+        assert_eq!(entrada[0], json!({"type": "localImage", "path": "/datos/1.png"}));
+        assert_eq!(entrada[1]["type"], "text");
     }
 
     /// Con `thread/start` y `turn/start` ya respondidos.

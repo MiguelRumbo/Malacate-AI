@@ -122,6 +122,9 @@ export interface Puente {
   historia(hilo: number, antesDe: number | null, cuantos: number): Promise<Evento[]>;
   cola(hilo: number): Promise<EnCola[]>;
   enviar(hilo: number, envio: Envio): Promise<EnCola>;
+  /** PNG, JPEG o WebP, hasta 5 MB. */
+  guardarImagen(proyecto: number, datos: Uint8Array): Promise<number>;
+  imagen(id: number): Promise<ArrayBuffer>;
   retirar(mensaje: number): Promise<void>;
   detener(hilo: number): Promise<void>;
   /** Con `ia`, continúa esa; `null`, la que toque. */
@@ -335,6 +338,8 @@ export const puenteTauri: Puente = {
   historia: (hilo, antesDe, cuantos) => pedir("historia", { hilo, antesDe, cuantos }),
   cola: (hilo) => pedir("cola", { hilo }),
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
+  guardarImagen: (proyecto, datos) => invoke("guardar_imagen", datos, { headers: { proyecto: String(proyecto) } }),
+  imagen: (id) => pedir("imagen", { id }),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
@@ -655,6 +660,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
 
   const consumo = consumoSimulado(escena === "consumo-sin-datos");
 
+  const imagenes: Uint8Array[] = [];
   const enviar: Puente["enviar"] = async (hilo, envio) => {
     if (!envio.texto.trim()) throw { tipo: "TextoVacio" };
     const enCola = { id: ++numero, envio };
@@ -663,6 +669,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       avisar({ tipo: "HiloCola", dato: { hilo } });
     } else {
       anotar(hilo, { tipo: "Mensaje", dato: envio.texto });
+      if (envio.imagenes) anotar(hilo, { tipo: "Imagenes", dato: envio.imagenes });
       trabajar(hilo, envio.texto, envio.ia);
     }
     return enCola;
@@ -759,6 +766,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       (eventos.get(hilo) ?? []).filter((e) => antesDe === null || e.numero < antesDe).slice(-cuantos),
     cola: async (hilo) => [...(colas.get(hilo) ?? [])],
     enviar,
+    guardarImagen: async (_proyecto, datos) => imagenes.push(datos),
+    imagen: async (id) => imagenes[id - 1]!.slice().buffer,
     equipo: async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 12 + Math.random() * 20, memoria: { usado: 14 * 1024 ** 3, total: 32 * 1024 ** 3 }, disco: { usado: 1.44 * 1024 ** 4, total: 1.9 * 1024 ** 4 } }),
     async visto(id) {
       const hilo = hiloDe(id);

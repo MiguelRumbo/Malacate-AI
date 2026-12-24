@@ -2,6 +2,7 @@ mod ayudantes;
 mod cambios;
 mod comun;
 mod conectores;
+mod imagenes;
 mod relevo;
 mod vida;
 

@@ -58,6 +58,8 @@ fn main() -> ExitCode {
             comandos::historia,
             comandos::cola,
             comandos::enviar,
+            comandos::guardar_imagen,
+            comandos::imagen,
             comandos::retirar,
             comandos::detener,
             comandos::continuar,

@@ -4,6 +4,7 @@ mod ayudantes;
 mod cambios;
 mod conectores;
 mod espacio;
+mod imagenes;
 mod lugares;
 mod medir;
 mod paquete;
@@ -56,6 +57,8 @@ pub struct Servicios {
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
     pub copias: PathBuf,
+    /// Donde se guardan las imágenes de los mensajes.
+    pub imagenes: PathBuf,
 }
 
 /// Donde quedan las carpetas de los hilos borrados.
@@ -115,6 +118,7 @@ impl ModuloHilos {
             }
         }
         interno.repo.recuperar_propuestas()?;
+        interno.limpiar_imagenes();
         interno.medir_pendientes();
         let mut esperan = Vec::new();
         for (hilo, estado) in a_medias.into_iter().filter(|(_, e)| espera_sola(e)) {
@@ -525,11 +529,26 @@ impl Hilos for ModuloHilos {
         Ok(vida::resumen(&self.0.repo.historia(hilo, None, 500)?))
     }
 
+    fn guardar_imagen(&self, proyecto: i64, datos: &[u8]) -> Result<i64, ErrorHilos> {
+        self.0.guardar_imagen(proyecto, datos)
+    }
+
+    fn imagen(&self, id: i64) -> Result<Vec<u8>, ErrorHilos> {
+        let ruta = self.0.ruta_de_imagen(id)?;
+        std::fs::read(ruta).map_err(|e| imagenes::no(format!("No pude leerla: {e}.")))
+    }
+
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
         let interno = &self.0;
         let proyecto = interno.repo.hilo(hilo)?.proyecto;
         if envio.texto.trim().is_empty() {
             return Err(ErrorHilos::TextoVacio);
+        }
+        if envio.imagenes.len() > imagenes::VARIAS {
+            return Err(imagenes::no(format!("Caben {} imágenes por mensaje.", imagenes::VARIAS)));
+        }
+        if !interno.repo.son_del_proyecto(proyecto, &envio.imagenes)? {
+            return Err(imagenes::no("Esa imagen ya no está."));
         }
         let proyecto = interno.proyecto(proyecto)?;
         interno.comprobar(&proyecto, envio.modo, envio.ia)?;

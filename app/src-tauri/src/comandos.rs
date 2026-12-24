@@ -200,6 +200,20 @@ pub fn cola(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<EnCola>, ErrorHi
     taller.hilos.cola(hilo)
 }
 
+/// Los bytes llegan tal cual, sin pasar por JSON; el proyecto, en el encabezado.
+#[tauri::command(async)]
+pub fn guardar_imagen(taller: State<'_, Taller>, pedido: tauri::ipc::Request<'_>) -> Result<i64, ErrorHilos> {
+    let falta = || ErrorHilos::ImagenInvalida("No llegó completa.".into());
+    let proyecto = pedido.headers().get("proyecto").and_then(|p| p.to_str().ok()?.parse().ok()).ok_or_else(falta)?;
+    let tauri::ipc::InvokeBody::Raw(datos) = pedido.body() else { return Err(falta()) };
+    taller.hilos.guardar_imagen(proyecto, datos)
+}
+
+#[tauri::command(async)]
+pub fn imagen(taller: State<'_, Taller>, id: i64) -> Result<tauri::ipc::Response, ErrorHilos> {
+    taller.hilos.imagen(id).map(tauri::ipc::Response::new)
+}
+
 #[tauri::command(async)]
 pub fn enviar(taller: State<'_, Taller>, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
     taller.hilos.enviar(hilo, envio)

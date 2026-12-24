@@ -498,18 +498,18 @@ impl Interno {
 
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
         let quien = if antes.padre.is_some() && envio.tarea.is_some() { "la IA que te llamó" } else { "la persona" };
-        let Envio { texto, ia: para, modelo, esfuerzo, modo, .. } = envio;
+        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, .. } = envio;
         let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
-        let (dicho, texto) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
+        let (dicho, texto, imagenes) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
             let relevado = releva.is_some_and(|(_, por_que)| por_que != PorQue::APeticion);
             let texto = if relevado { tapar(&texto) } else { texto };
-            (texto.clone(), texto)
+            (texto.clone(), texto, imagenes)
         } else if sesion.is_some() && self.repo.recibido(salida.mensaje, Some(ia)).map_err(fallo)? {
-            (CONTINUA.into(), CONTINUA.into())
+            (CONTINUA.into(), CONTINUA.into(), Vec::new())
         } else {
             // El paquete puede recortar el pedido; aquí va entero.
-            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió {quien}:\n{}", tapar(&texto)))
+            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió {quien}:\n{}", tapar(&texto)), imagenes)
         };
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
@@ -544,6 +544,7 @@ impl Interno {
             sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
             lecturas,
+            imagenes: imagenes.iter().map(|id| self.ruta_de_imagen(*id)).collect::<Result<_, _>>().map_err(fallo)?,
         };
         let espero = match antes.estado {
             Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
@@ -552,6 +553,7 @@ impl Interno {
         let inicio: Vec<Contenido> = [
             espero,
             (!salida.sola).then_some(Contenido::Mensaje(dicho)),
+            (!salida.sola && !imagenes.is_empty()).then_some(Contenido::Imagenes(imagenes)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),
             Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id), regla }),
         ]
@@ -712,6 +714,7 @@ impl Interno {
             EventoMotor::AccionTermina { id, bien, salida } => {
                 Contenido::AccionTermina { id, bien, salida: guardable(&salida) }
             }
+            EventoMotor::ImagenesSinVer => Contenido::ImagenesSinVer,
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },
             _ => return Ok(()),

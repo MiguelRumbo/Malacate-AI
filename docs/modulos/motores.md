@@ -87,12 +87,13 @@ Con cualquier modo que no sea Sin freno, y solo durante el turno:
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
 
-## Preguntas y texto en vivo
+## Preguntas, texto en vivo e imágenes
 
 | | Claude | Codex | Antigravity |
 |---|---|---|---|
 | Pregunta | `AskUserQuestion`; la respuesta va en su entrada | `item/tool/requestUserInput`; una secreta se niega | llega como permiso |
 | Texto a pedazos | `--include-partial-messages` | `item/agentMessage/delta` | `agent_message_chunk` |
+| Imagen | bloque `image` en base64 | `localImage` con su ruta | bloque `image` si la CLI dice que las admite |
 
 Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba ([ADR 0033](../adr/0033-lo-que-ya-ofrecen-las-cli.md)).
 

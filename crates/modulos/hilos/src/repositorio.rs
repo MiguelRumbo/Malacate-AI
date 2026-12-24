@@ -127,6 +127,17 @@ const CIEGOS: &str = "ALTER TABLE hilos ADD COLUMN ciego INTEGER NOT NULL DEFAUL
 /// La regla que solo recibe ese hilo, mientras se ensaya.
 const ENSAYOS: &str = "ALTER TABLE hilos ADD COLUMN ensaya TEXT;";
 
+/// El archivo se llama como su `id`. `mensaje` es el último que la llevó.
+const IMAGENES: &str = "
+CREATE TABLE imagenes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto INTEGER NOT NULL,
+    formato TEXT NOT NULL,
+    creada INTEGER NOT NULL,
+    mensaje INTEGER REFERENCES mensajes (id)
+);
+";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -167,7 +178,10 @@ impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
         base.migrar(
             "hilos",
-            &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS, ENSAYOS],
+            &[
+                TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS, ENSAYOS,
+                IMAGENES,
+            ],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
@@ -442,7 +456,14 @@ impl Repositorio {
                 "INSERT INTO mensajes (hilo, envio, situacion, insiste) VALUES (?1, ?2, 'en_cola', ?3)",
                 params![hilo, texto, insiste],
             )?;
-            Ok(Ok((c.last_insert_rowid(), como)))
+            let mensaje = c.last_insert_rowid();
+            for imagen in &envio.imagenes {
+                c.execute(
+                    "UPDATE imagenes SET mensaje = ?1 WHERE id = ?2 AND proyecto = ?3",
+                    params![mensaje, imagen, como.proyecto],
+                )?;
+            }
+            Ok(Ok((mensaje, como)))
         })?
     }
 
@@ -861,6 +882,41 @@ impl Repositorio {
 
     pub fn quitar_notas(&self, ids: &[i64]) -> Result<usize, ErrorHilos> {
         self.con(|c| ids.iter().map(|id| c.execute("DELETE FROM notas WHERE id = ?1", [id])).sum())
+    }
+
+    pub fn nueva_imagen(&self, proyecto: i64, formato: &str, creada: i64) -> Result<i64, ErrorHilos> {
+        self.con(|c| {
+            let valores = params![proyecto, formato, creada];
+            c.execute("INSERT INTO imagenes (proyecto, formato, creada) VALUES (?1, ?2, ?3)", valores)?;
+            Ok(c.last_insert_rowid())
+        })
+    }
+
+    /// Su formato.
+    pub fn imagen(&self, id: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| c.query_row("SELECT formato FROM imagenes WHERE id = ?1", [id], |f| f.get(0)).optional())
+    }
+
+    pub fn son_del_proyecto(&self, proyecto: i64, imagenes: &[i64]) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            let mut suya = c.prepare("SELECT 1 FROM imagenes WHERE id = ?1 AND proyecto = ?2")?;
+            imagenes.iter().try_fold(true, |todas, id| Ok(todas && suya.exists([*id, proyecto])?))
+        })
+    }
+
+    pub fn imagenes_sin_uso(&self, antes_de: i64) -> Result<Vec<(i64, String)>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(
+                "SELECT i.id, i.formato FROM imagenes i LEFT JOIN mensajes m ON m.id = i.mensaje
+                 WHERE i.creada < ?1 AND (m.id IS NULL OR m.situacion = 'retirado')",
+            )?
+            .query_map([antes_de], |f| Ok((f.get(0)?, f.get(1)?)))?
+            .collect()
+        })
+    }
+
+    pub fn olvidar_imagen(&self, id: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("DELETE FROM imagenes WHERE id = ?1", [id]).map(drop))
     }
 
     pub fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos> {

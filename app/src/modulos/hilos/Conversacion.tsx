@@ -10,6 +10,7 @@ import { CajaEscribir } from "../../ui/CajaEscribir";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
 import { RielMiniatura } from "../../ui/RielMiniatura";
+import { Imagenes, useImagenes } from "./Imagenes";
 import { Ocupado } from "./Ocupado";
 import { EsperaCuota, EsperaLugar, Interrumpido } from "./Interrumpido";
 import { Abiertas } from "./trato";
@@ -61,6 +62,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
   const turnos = useMemo(() => porTurnos(eventos), [eventos]);
   const rayas = useMemo(() => turnos.map(([turno, suyos]) => ({ turno, ia: iaDe(suyos) })), [turnos]);
   const abiertas = eventos.flatMap(({ contenido: c }) => (c.tipo === "PropuestaAbierta" ? [c.dato.propuesta] : [])).join(",");
+  const imagenes = useImagenes(puente, hilo.proyecto);
   const [fallo, setFallo] = useState<string | null>(null);
   const [lejos, setLejos] = useState(false);
   const [aLaVista, setALaVista] = useState<number | null>(null);
@@ -203,6 +205,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               <MensajePersona
                 key={m.id}
                 texto={m.envio.texto}
+                imagenes={m.envio.imagenes && <Imagenes puente={puente} ids={m.envio.imagenes} />}
                 pie={
                   <Boton
                     onClick={() =>
@@ -240,13 +243,20 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
         {eleccion ? (
           <CajaEscribir
             alEnviar={async (texto) => {
-              await puente.enviar(hilo.id, { texto, ...eleccion });
+              if (imagenes.cargando) throw { tipo: "ImagenInvalida", dato: textos.imagenes.cargando };
+              const van = imagenes.puestas;
+              await puente.enviar(hilo.id, { texto: texto.trim() ? texto : textos.imagenes.sola(van.length), ...eleccion, ...(van.length && { imagenes: van }) });
+              imagenes.quitar(van);
               irAlFinal();
             }}
             trabajando={enMarcha}
             alDetener={detener}
+            adjuntos={imagenes.bandeja}
+            sinTexto={imagenes.puestas.length > 0}
+            alPegarArchivos={(archivos) => void imagenes.poner(archivos)}
             controles={
               <>
+                {imagenes.boton}
                 {controles}
                 <button type="button" className="ocupado-boton" aria-expanded={viendoEspacio} title={textos.contexto.abrir} onClick={() => setViendoEspacio(!viendoEspacio)}>
                   <Anillo usados={contexto?.usados ?? null} ventana={contexto?.ventana ?? null} />

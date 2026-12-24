@@ -11,6 +11,7 @@ import { Riel } from "../../ui/Riel";
 import { visible } from "../../ui/BloqueGrana";
 import { esHoy, hora } from "../../ui/hora";
 import { archivosDe, comandoDe } from "./acciones";
+import { Imagenes } from "./Imagenes";
 import { LineaAyudante } from "./LineaAyudante";
 import { Nudo } from "./Nudo";
 import { Propuesta } from "./Propuesta";
@@ -56,9 +57,11 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
   const iniciadas = new Set<string>();
   const respuestas = new Map<number, RespuestaPermiso>();
   const contestado = new Map<number, string[][]>();
+  let imagenes: number[] | null = null;
   for (const { contenido: c } of eventos) {
     if (c.tipo === "AccionTermina") fines.set(c.dato.id, c.dato);
     if (c.tipo === "AccionInicia") iniciadas.add(c.dato.id);
+    if (c.tipo === "Imagenes") imagenes = c.dato;
     if (c.tipo === "Contestado") contestado.set(c.dato.solicitud, c.dato.respuestas);
     if (c.tipo === "PermisoResuelto") respuestas.set(c.dato.solicitud, c.dato.respuesta);
   }
@@ -81,7 +84,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
 
   for (const { numero, contenido: c } of eventos) {
     // Lo que no se pinta tampoco parte la respuesta en dos.
-    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta") continue;
+    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta" || c.tipo === "Imagenes") continue;
     if (c.tipo === "Texto") {
       tramo = { numero: tramo?.numero ?? numero, texto: (tramo?.texto ?? "") + c.dato };
       continue;
@@ -103,7 +106,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
       continue;
     }
     cerrar();
-    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
+    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} imagenes={imagenes && <Imagenes puente={puente} ids={imagenes} />} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
     else if (c.tipo === "Inicio") {
       if (paquete !== null && !hayRelevo) salida.push(<Nudo key={`p${numero}`} puente={puente} titulo={textos.nudo.soloPaquete} paquete={paquete} />);
       salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);
@@ -138,6 +141,12 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
       salida.push(
         <p key={numero} className="hilo-nota">
           {textos.entorno.nuevos(c.dato.slice(0, 5).map(visible), c.dato.length)}
+        </p>,
+      );
+    else if (c.tipo === "ImagenesSinVer")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.imagenes.sinVer}
         </p>,
       );
     else if (c.tipo === "EspacioLiberado")

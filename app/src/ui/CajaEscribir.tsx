@@ -16,9 +16,14 @@ type Props = {
   explicar?: (error: unknown) => string;
   textoInicial?: string;
   alEscribir?: (texto: string) => void;
+  /** Lo que sale con el mensaje, encima del texto. */
+  adjuntos?: ReactNode;
+  /** Con algo adjunto se puede enviar sin escribir. */
+  sinTexto?: boolean;
+  alPegarArchivos?: (archivos: File[]) => void;
 };
 
-export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estado, marcador, explicar, textoInicial = "", alEscribir }: Props) {
+export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estado, marcador, explicar, textoInicial = "", alEscribir, adjuntos, sinTexto = false, alPegarArchivos }: Props) {
   const [texto, setTexto] = useState(textoInicial);
   const [fallo, setFallo] = useState<string | null>(null);
   const enviando = useRef(false);
@@ -31,7 +36,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
   }
 
   async function enviar() {
-    if (!texto.trim() || enviando.current) return;
+    if ((!texto.trim() && !sinTexto) || enviando.current) return;
     enviando.current = true;
     setFallo(null);
     try {
@@ -54,6 +59,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
 
   return (
     <div className="caja">
+      {adjuntos}
       <div className="caja-texto">
         <textarea
           aria-label={textos.caja.etiqueta}
@@ -62,6 +68,13 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
           value={texto}
           onChange={(e) => escribir(e.target.value)}
           onKeyDown={tecla}
+          onPaste={(e) => {
+            const archivos = [...e.clipboardData.files];
+            // Copiar de una hoja de cálculo trae texto y su imagen: manda el texto.
+            if (!alPegarArchivos || !archivos.length || e.clipboardData.getData("text/plain")) return;
+            e.preventDefault();
+            alPegarArchivos(archivos);
+          }}
         />
         {estado && <span className="caja-estado">{estado}</span>}
       </div>
@@ -73,7 +86,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
             <Square size={14} aria-hidden="true" />
           </Boton>
         )}
-        {(!trabajando || texto.trim()) && (
+        {(!trabajando || texto.trim() || sinTexto) && (
           <Boton variante="principal" className="caja-boton" aria-label={textos.caja.enviar} title={textos.caja.enviar} onClick={() => void enviar()}>
             <ArrowUp size={18} aria-hidden="true" />
           </Boton>

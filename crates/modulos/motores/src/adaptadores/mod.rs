@@ -8,6 +8,7 @@ pub mod simulado;
 use contratos::motores::EventoMotor;
 use contratos::permisos::{Opcion, Pregunta};
 use serde_json::Value;
+use std::path::{Path, PathBuf};
 
 /// Señales de cuota agotada. Solo se busca en mensajes de error de la CLI.
 pub(crate) fn es_limite(error: &str) -> bool {
@@ -29,6 +30,30 @@ pub(crate) fn texto_de(valor: &Value) -> String {
             .join("\n"),
         otro => otro.to_string(),
     }
+}
+
+/// Su tipo y su contenido en base64. La que no se pueda leer se queda fuera.
+pub(crate) fn imagenes(rutas: &[PathBuf]) -> Vec<(&'static str, String)> {
+    let tipo = |ruta: &Path| match ruta.extension()?.to_str()? {
+        "png" => Some("image/png"),
+        "jpg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        _ => None,
+    };
+    rutas.iter().filter_map(|r| Some((tipo(r)?, base64(&std::fs::read(r).ok()?)))).collect()
+}
+
+fn base64(datos: &[u8]) -> String {
+    const LETRAS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut salida = String::with_capacity(datos.len().div_ceil(3) * 4);
+    for trio in datos.chunks(3) {
+        let n = trio.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - trio.len()));
+        for i in 0..4 {
+            let letra = LETRAS[(n >> (18 - 6 * i) & 63) as usize] as char;
+            salida.push(if i <= trio.len() { letra } else { '=' });
+        }
+    }
+    salida
 }
 
 /// La CLI manda el texto a pedazos y después entero: se entrega una sola vez.
@@ -126,6 +151,13 @@ mod pruebas {
         assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
         vivo.pedazo("otra cosa");
         assert_eq!(vivo.entero("Esto"), texto("Esto"));
+    }
+
+    #[test]
+    fn base64_como_todos() {
+        let casos = [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")];
+        casos.iter().for_each(|(dato, sale)| assert_eq!(base64(dato.as_bytes()), *sale));
+        assert_eq!(base64(&[0xFB, 0xFF, 0xBF]), "+/+/");
     }
 
     #[test]

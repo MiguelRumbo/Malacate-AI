@@ -113,6 +113,10 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
                 salida.iter_mut().last().into_iter().for_each(|i| i.hizo.extend(dichas.clone()));
             }
             Contenido::Mensaje(dijo) => salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() }),
+            Contenido::Imagenes(varias) => {
+                let nota = format!("\n(Mandó imágenes: {}.)", varias.len());
+                salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&nota))
+            }
             Contenido::Inicio { ia, .. } => {
                 salida.push(Intervencion { quien: Some(ia), dijo: String::new(), hizo: Vec::new() });
             }

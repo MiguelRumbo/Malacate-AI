@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.14.0.
+//! Contrato de `hilos`, versión 0.15.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -131,6 +131,10 @@ pub struct Envio {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub tarea: Option<Tarea>,
+    /// Las de `guardar_imagen`, en orden.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<i64>>"))]
+    pub imagenes: Vec<i64>,
 }
 
 /// Mensaje guardado que todavía no recibe la IA.
@@ -146,6 +150,10 @@ pub struct EnCola {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Contenido {
     Mensaje(String),
+    /// Las que la persona mandó con ese mensaje.
+    Imagenes(Vec<i64>),
+    /// Esa IA no puede ver imágenes: solo supo que había.
+    ImagenesSinVer,
     Inicio {
         ia: Ia,
         modelo: Option<String>,
@@ -434,6 +442,8 @@ pub enum ErrorHilos {
     YaAbierta,
     /// No se guardó cómo estaban los archivos en ese momento.
     SinPunto,
+    /// Por qué no se puede mandar.
+    ImagenInvalida(String),
     Base(String),
 }
 
@@ -470,6 +480,10 @@ pub trait Hilos: Send + Sync {
     fn resumen(&self, hilo: i64) -> Result<String, ErrorHilos>;
     /// El principal, si ya existe, y los demás, menos los vaciados y los ciegos, en orden de creación.
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos>;
+    /// Guarda una imagen para mandarla con un mensaje de ese proyecto. PNG, JPEG o WebP, hasta 5 MB. La que nadie manda
+    /// se borra al día siguiente.
+    fn guardar_imagen(&self, proyecto: i64, datos: &[u8]) -> Result<i64, ErrorHilos>;
+    fn imagen(&self, id: i64) -> Result<Vec<u8>, ErrorHilos>;
     /// Guarda el mensaje antes de volver; el turno corre aparte.
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos>;
     fn cola(&self, hilo: i64) -> Result<Vec<EnCola>, ErrorHilos>;

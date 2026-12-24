@@ -173,6 +173,7 @@ impl Taller {
             aprendizaje: aprendizaje.clone(),
             motores: motores.clone(),
             copias,
+            imagenes: datos.join("imagenes"),
         };
         let github = Arc::new(ModuloGitHub::abrir(base.clone(), git.clone()));
         let hilos = ModuloHilos::abrir(base.clone(), avisos.clone(), servicios);
@@ -285,7 +286,15 @@ mod pruebas {
     }
 
     fn envio(texto: &str) -> Envio {
-        Envio { texto: texto.into(), ia: None, modelo: None, esfuerzo: None, modo: Modo::Auto, tarea: None }
+        Envio {
+            texto: texto.into(),
+            ia: None,
+            modelo: None,
+            esfuerzo: None,
+            modo: Modo::Auto,
+            tarea: None,
+            imagenes: vec![],
+        }
     }
 
     #[test]
