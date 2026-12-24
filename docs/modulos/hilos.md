@@ -46,7 +46,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 
 Todos pueden dar `Base`.
 
-Avisos que publica, siempre después de guardar: `Hilo` (uno nuevo, o cambió su situación), `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
+Avisos que publica, siempre después de guardar: `Hilo` (uno nuevo, cambió su situación, terminó un turno o la persona lo vio), `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
 
 Errores nuevos: `EsAyudante` (terminar un ayudante, borrar uno que comparte carpeta, o retomar la copia de uno) y `YaAbierta`. Quien arma la app llama a `delegacion.conectar` con un `Weak` de `ModuloHilos`.
 

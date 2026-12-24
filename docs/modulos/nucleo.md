@@ -1,7 +1,7 @@
 # Módulo `nucleo`
 
 - Estado: activo
-- Contrato: `crates/nucleo/src/lib.rs` · versión 0.2.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
+- Contrato: `crates/nucleo/src/lib.rs` · versión 0.3.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
 - Responsable de la decisión de crearlo: [Claude→MiguelRumbo], 2026-12-23
 
 ## Propósito
@@ -22,6 +22,7 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | función | `candado` | carpeta de datos | `Candado`; se suelta al descartarlo o al cerrar el proceso | `YaAbierta`, `Archivo` |
 | función | `ahora` | | milisegundos Unix | |
 | función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
+| función | `leer_equipo` | carpeta de datos | CPU, memoria y disco (`contratos::equipo` 0.1.0). En Linux, de `/proc` y `df`; lo que falte es `None` | |
 | función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 
@@ -37,7 +38,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.3.0 (`crates/contratos/src/ajustes.rs`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.4.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo
@@ -70,4 +71,5 @@ Cubre: actualizar una base anterior, rechazar una más nueva, un paso que falla,
 
 ## Pendientes y riesgos
 
+- En Windows y macOS no se lee la CPU ni la memoria: hace falta otra vía, quizá una dependencia, y eso pide el sí de MiguelRumbo.
 - En Windows no se fijan permisos propios: quedan los de la carpeta de la persona.

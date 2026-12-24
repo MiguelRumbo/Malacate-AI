@@ -462,3 +462,27 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [MiguelRumbo] Unir los PR 8, 9 y 10, antes de la prueba con IAs reales.
 
 **Comprobado:** `main` quedó idéntico, archivo por archivo, a la rama del 2C que ya había pasado todos los controles.
+
+## 2026-12-24: Etapas 3 en adelante, corte 3A (cambios, panel y mapa)
+
+**Contexto:** [MiguelRumbo] pidió seguir con las etapas 3, 4 y las que alcancen en una rama nueva, solo con simulación, dejando pendiente lo que necesite su sí. También quiere, de otra app que vio: estados en la lista de hilos, panel derecho con pestañas y comparar IAs. El teléfono, al final de todo el desarrollo.
+
+**Hecho:**
+- Cada hilo dice cómo va con marca y palabras; lo que urge va primero. «Te necesita» y «En marcha» juntan todos los proyectos.
+- Panel derecho: Detalles, Cambios, Archivos y Terminal. Se ve qué cambió en el último turno o en todo el hilo, y un comentario en una línea llega a la IA.
+- Mapa de los trabajos frente a lo publicado, encima de la lista.
+- Este equipo, fondo tejido, turno plegado, aviso de hilo listo y riel en miniatura.
+- [ADR 0019](adr/0019-revisar-lo-que-hizo-cada-hilo.md). El diseño de las láminas 29 a 35 está en `diseno/`.
+
+**Decisiones:**
+- [MiguelRumbo] Instalar en la nube solo las librerías que Malacate ya usa. Ninguna dependencia nueva.
+- [Claude→MiguelRumbo] La pestaña Terminal enseña lo que ejecutaron las IAs. Una consola donde escribir pide una dependencia: espera su sí.
+- [Claude→MiguelRumbo] El mapa y la lista van en la misma pantalla, para no repetir lo mismo en dos.
+- [Claude→MiguelRumbo] La pantalla 07 del diseño es el panel ampliado, no otra pantalla.
+
+**Imprevistos:**
+- Las pruebas pasaban, pero la ventana real no marcaba «sin ver»: el motor guardaba el dato y no lo avisaba. Ahora lo avisa y hay prueba.
+- En la nube, `leer_no_ejecuta_nada_del_repositorio` falla en su propio control, porque el `git` de esa máquina ya viene protegido. Con el `git` normal pasó, el 2026-12-24.
+
+**Comprobado:** pruebas de Rust y de pantalla; recorrido en la ventana de Linux con IAs simuladas, en claro y oscuro: abrir dos hilos, cambios, comentario, permiso, relevo, aviso y mapa.
+**Sin comprobar:** IAs reales, Windows, macOS y lector de pantalla. Nadie ha abierto `diseno/malacate-propuesta.fig` en OpenPencil.

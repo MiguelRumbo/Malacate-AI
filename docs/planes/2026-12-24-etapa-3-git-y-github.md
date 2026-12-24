@@ -8,13 +8,13 @@
 
 **Diseño:** [producto](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md), [qué hacen otras apps](../investigacion/orquestadores.md). Pantallas 06, 07, 12 y 13.
 
-**Estado:** alcance aprobado; el detalle es **propuesta de Claude**. No empieza hasta que MiguelRumbo use la etapa 2 en un proyecto real, o diga que se adelante.
+**Estado:** alcance aprobado; el detalle es **propuesta de Claude**. [MiguelRumbo] dijo el 2026-12-24 que se siga con la etapa 3, la 4 y las que alcancen, en la rama `feat/etapas-3-en-adelante` y solo con simulación. Lo que necesita su sí queda pendiente.
 
 ## Cortes
 
 | Corte | Al terminarlo puedes… | Requisitos |
 |---|---|---|
-| **3A. Cambios y mapa** | Ver qué cambió cada hilo, comentar una línea y ver todos los trabajos en un mapa | RF-40, 42 |
+| **3A. Cambios y mapa** (construido) | Ver qué cambió cada hilo, comentar una línea y ver todos los trabajos en un mapa. Se le sumaron los estados en la lista y el panel derecho | RF-40, 42, 66, 67, 68 |
 | **3B. GitHub** | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
 | **3C. Varios repositorios** | Tener la tienda y su servidor en el mismo proyecto | RF-44 |
 | **3D. Vista previa con notas** | Señalar algo en la página y pedir el cambio | RF-46 |
@@ -31,6 +31,8 @@
 5. **La página de la vista previa toca la app.** No tiene acceso a ninguna función de Malacate (3D-1).
 
 ## Corte 3A: cambios y mapa
+
+**Construido el 2026-12-24** ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). Los nombres finales están en [git](../modulos/git.md) y [hilos](../modulos/hilos.md); el plan decía:
 
 `git` 0.5.0: `cambios(copia, alcance)` con `Alcance::{SinGuardar, Turno(i64), TodoElHilo}`, `contenido(copia, alcance, ruta)`, `lineas(proyecto)` para el mapa (rama, de dónde nació, último commit, si ya se unió, si choca). El punto anterior a cada turno se guarda como un commit suelto bajo `refs/malacate/`, sin tocar el índice de la persona.
 
@@ -95,4 +97,5 @@ Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardar
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: con su sí, rama `feat/etapa-3a-cambios` y contrato `git` 0.5.0.
+- Hecho: 3A, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: 3B, módulo `github` con un `gh` falso en las pruebas.

@@ -13,8 +13,8 @@
   background: var(--alzado);
 }
 
-/* Sobre la caja de escribir, sin taparla. */
-.app:has(.hilo-pie) .aviso-listo {
+/* Sobre la caja de escribir, sin taparla. Con el panel abierto, ya queda a un lado. */
+.app:has(.hilo-pie):not(:has(.panel)) .aviso-listo {
   bottom: 148px;
 }
 

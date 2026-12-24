@@ -7,7 +7,7 @@ import "./mapa.css";
 
 const t = textos.mapa;
 const A_LA_VISTA = 12;
-const MARGEN = { izquierda: 120, derecha: 28 };
+const MARGEN = { izquierda: 140, derecha: 28 };
 const CARRIL = 72;
 const CURVA = 28;
 
@@ -22,14 +22,20 @@ export function queUne({ union, copia }: EnMapa): string {
   return union.choca.length ? t.union.choca(union.choca.slice(0, 3).map(visible), union.choca.length) : t.union.libre;
 }
 
-const dia = (ms: number) => new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "short" });
+const HORA = 3_600_000;
+const PASOS = [1, 2, 6, 12, 24, 48, 96, 168, 336, 720, 2160].map((h) => h * HORA);
 
-function fechas(desde: number, hasta: number): number[] {
-  const primero = new Date(desde).setHours(24, 0, 0, 0);
-  const dias = Math.max(1, Math.ceil((hasta - primero) / 86_400_000));
-  const cada = Math.ceil(dias / 6);
-  // La última no se encima con «Hoy».
-  return Array.from({ length: Math.ceil(dias / cada) }, (_, i) => primero + i * cada * 86_400_000).filter((f) => f < hasta - (hasta - desde) * 0.08);
+/** Hasta seis marcas, en horas o días cerrados de este equipo. */
+function marcas(desde: number, hasta: number): { ms: number; texto: string }[] {
+  const paso = PASOS.find((p) => (hasta - desde) / p <= 6) ?? hasta - desde;
+  const medianoche = new Date(desde).setHours(0, 0, 0, 0);
+  const lista = [];
+  for (let ms = medianoche + Math.ceil((desde - medianoche) / paso) * paso; ms < hasta; ms += paso) {
+    const cuando = new Date(ms);
+    const enDias = paso >= 24 * HORA || cuando.getHours() === 0;
+    lista.push({ ms, texto: enDias ? cuando.toLocaleDateString("es-MX", { day: "numeric", month: "short" }) : cuando.toLocaleTimeString("es-MX", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" }) });
+  }
+  return lista;
 }
 
 /** Los trabajos frente a lo publicado. La lista de abajo dice lo mismo con palabras. */
@@ -52,9 +58,11 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
   const { publicado } = datos;
   if (!publicado || !trabajos.length) return null;
   const vistos = [...trabajos].sort((a, b) => b.hasta - a.hasta).slice(0, A_LA_VISTA).sort((a, b) => a.desde - b.desde);
-  const inicio = Math.min(...vistos.map((v) => v.desde), publicado.fechas[0] ?? hoy, hoy - 86_400_000);
+  const inicio = Math.min(...vistos.map((v) => v.desde), hoy - HORA);
   const util = ancho - MARGEN.izquierda - MARGEN.derecha;
   const x = (ms: number) => MARGEN.izquierda + ((Math.min(ms, hoy) - inicio) / (hoy - inicio)) * util;
+  // Uno recién abierto también necesita lugar para su curva.
+  const nace = (v: EnMapa) => Math.min(x(v.desde), x(hoy) - CURVA * 2 - 8);
   // Uno arriba, uno abajo; el más nuevo, más cerca de la línea.
   const arriba = Math.ceil(vistos.length / 2);
   const abajo = vistos.length - arriba;
@@ -65,11 +73,14 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
     <div className="mapa">
       <div className="mapa-dibujo" ref={marco} style={{ height: alto }}>
         <svg width={ancho} height={alto} aria-hidden="true">
-          {fechas(inicio, hoy).map((f) => (
-            <text key={f} x={x(f)} y={14} textAnchor="middle">
-              {dia(f)}
-            </text>
-          ))}
+          {/* La última no se encima con «Hoy». */}
+          {marcas(inicio, hoy)
+            .filter((m) => x(hoy) - x(m.ms) > 52)
+            .map((m) => (
+              <text key={m.ms} x={x(m.ms)} y={14} textAnchor="middle">
+                {m.texto}
+              </text>
+            ))}
           <text x={x(hoy)} y={14} textAnchor="middle" className="hoy">
             {t.hoy}
           </text>
@@ -79,8 +90,8 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
             const lejos = Math.ceil((sube ? arriba : abajo) - Math.floor(i / 2));
             const y = medio + (sube ? -1 : 1) * (lejos * CARRIL - 22);
             const signo = sube ? 1 : -1;
-            const x0 = x(v.desde);
             const regresa = !!v.union?.unida;
+            const x0 = nace(v);
             const x1 = Math.max(x(v.hasta), x0 + CURVA + (regresa ? CURVA : 8));
             const fin = regresa ? x1 - CURVA : x1;
             const cambios = v.tramos.slice(1).map((c) => ({ ...c, x: Math.min(fin, Math.max(x0 + CURVA, x(c.desde))) }));
@@ -115,9 +126,11 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
           const sube = i % 2 === 0;
           const lejos = Math.ceil((sube ? arriba : abajo) - Math.floor(i / 2));
           const y = medio + (sube ? -1 : 1) * (lejos * CARRIL - 22);
-          const izquierda = Math.min(x(v.desde) + 14, ancho - 190);
+          // Sin lugar a la derecha, va del otro lado de su curva.
+          const cabe = nace(v) + 14 + 180 < ancho;
+          const donde = cabe ? { left: nace(v) + 14, maxWidth: ancho - nace(v) - 14 } : { right: ancho - nace(v) + 8, maxWidth: nace(v) - MARGEN.izquierda };
           return (
-            <button key={v.carpeta} type="button" className={`mapa-nombre ${v.marca}`} style={{ left: izquierda, top: y - 44, maxWidth: ancho - izquierda }} onClick={() => alElegir(v.carpeta)}>
+            <button key={v.carpeta} type="button" className={`mapa-nombre ${v.marca}`} style={{ ...donde, top: y - 44 }} onClick={() => alElegir(v.carpeta)}>
               <span>{v.nombre}</span>
               <small>{v.texto}</small>
             </button>

@@ -656,7 +656,7 @@ button.nudo-titulo {
   position: relative;
 }
 
-.app[data-fondo="Tejido"] .hilo-columna .riel > * {
+:where(.app[data-fondo="Tejido"] .hilo-columna .riel > *) {
   background: var(--superficie);
 }
 

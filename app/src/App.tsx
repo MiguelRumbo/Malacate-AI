@@ -188,6 +188,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const sinVer = vista === "hilo" && !formulario && hilo?.sin_ver ? hilo.id : null;
   useEffect(() => {
     if (sinVer === null) return;
+    setListo((l) => (l === sinVer ? null : l));
     const ver = () => {
       if (document.visibilityState === "visible") void puente.visto(sinVer).catch(() => {});
     };

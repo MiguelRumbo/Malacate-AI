@@ -65,6 +65,16 @@
 | RF-62 | Ver el consumo global, por proyecto o hilo, y por IA, modelo, esfuerzo, tarea y horario | consumo | Las partes de cada agrupación suman el total; se exporta sin nombres de hilos ni rutas |
 | RF-63 | Pausar y borrar lo medido | consumo | En pausa no se guarda nada; al borrar no queda ninguna fila |
 
+## Lo que se agregó con la etapa 3
+
+Salen de lo que [MiguelRumbo] pidió el 2026-12-24 al ver otra app: estados en la lista de hilos, panel derecho con pestañas y comparar IAs (ya era RF-61). El teléfono queda al final de todo el desarrollo.
+
+| Código | Requisito | Módulo | Se cumple cuando… |
+|---|---|---|---|
+| RF-66 | Ver qué tan ocupada está la computadora | nucleo | CPU, memoria y disco se leen solo con el panel a la vista; lo que el sistema no informa dice «No disponible» |
+| RF-67 | Ver en la lista cómo va cada hilo | hilos | Cada uno lleva marca y palabras; lo que urge va primero, nada se mueve bajo el cursor y «sin ver» sobrevive a reiniciar |
+| RF-68 | Panel junto a la conversación con detalles, cambios, archivos y lo que se ejecutó | app/src/ui | Se maneja con teclado, se ensancha, se amplía y recuerda cómo quedó en cada proyecto |
+
 ## Etapas 3 a 6: en grandes rasgos
 
 El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-github.md), la [4](planes/2026-12-24-etapa-4-capacidades.md), la [5](planes/2026-12-24-etapa-5-pipelines.md) y la [6](planes/2026-12-24-etapa-6-alcance.md).

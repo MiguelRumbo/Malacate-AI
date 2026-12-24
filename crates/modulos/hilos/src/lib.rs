@@ -128,11 +128,16 @@ impl Interno {
     }
 
     fn publicar(&self, hilo: i64, eventos: Vec<Evento>, estado: Option<&Estado>) {
+        let termino = eventos.iter().any(|e| e.contenido == Contenido::Fin);
         for evento in eventos {
             self.avisos.publicar(Aviso::HiloEvento { hilo, evento });
         }
         if let Some(estado) = estado {
             self.avisos.publicar(Aviso::HiloEstado { hilo, estado: estado_tapado(estado) });
+        }
+        // Quedó sin ver. Si no se puede leer, se sabrá al volver a abrir la app.
+        if termino && let Ok(hilo) = self.repo.hilo(hilo) {
+            self.avisos.publicar(Aviso::Hilo(hilo));
         }
     }
 

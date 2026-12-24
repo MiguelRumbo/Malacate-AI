@@ -71,8 +71,11 @@ fn rf_35_lo_que_termino_sin_que_lo_vieras() {
     let mundo = Mundo::nuevo();
     let sin_ver = || mundo.hilos.principal(1).unwrap().sin_ver;
     assert!(!sin_ver());
+    let avisos = mundo.avisos.escuchar();
     turno(&mundo, "uno");
     assert!(sin_ver());
+    let mut dichos = avisos.try_iter().filter_map(|a| if let Aviso::Hilo(h) = a { Some(h.sin_ver) } else { None });
+    assert_eq!((dichos.next(), dichos.next()), (Some(true), None), "la pantalla se entera al terminar");
     let avisos = mundo.avisos.escuchar();
     mundo.hilos.visto(mundo.hilo).unwrap();
     mundo.hilos.visto(mundo.hilo).unwrap();
