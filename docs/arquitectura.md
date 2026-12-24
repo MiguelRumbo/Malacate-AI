@@ -24,7 +24,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Pull requests, issues y publicar | [`github`](modulos/github.md) |
 | MCP, skills, plugins y agentes | `capacidades` (etapa 4) |
 | Flujos repetibles y comparaciones | `pipelines` (etapa 5) |
-| Vista previa y señalar elementos; más adelante, que una IA la controle | `navegador` (etapas 3 y 6) |
+| Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
 | Nube o escritorio | `nube`, `escritorio` (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
@@ -75,7 +75,8 @@ malacate-ai/
 │       ├── contexto/
 │       ├── permisos/
 │       ├── git/
-│       └── github/
+│       ├── github/
+│       └── navegador/
 ├── app/
 │   ├── src-tauri/        arma los módulos y expone comandos
 │   └── src/

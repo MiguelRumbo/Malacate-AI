@@ -93,6 +93,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [pestanas, setPestanas] = useState<Record<number, PestanaPanel>>({});
   const [fondo, setFondo] = useState<Fondo>("Liso");
   const [conGitHub, setConGitHub] = useState(true);
+  const [conVista, setConVista] = useState(true);
   // Por proyecto, el pull request o issue abierto.
   const [enGitHub, setEnGitHub] = useState<Record<number, Elegido>>({});
   const [encargo, setEncargo] = useState<Encargo | null>(null);
@@ -124,6 +125,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const alAjustar = useCallback((a: DatosAjustes) => {
     setFondo(a.fondo);
     setConGitHub(a.github);
+    setConVista(a.vista);
   }, []);
 
   const cargar = useCallback(async () => {
@@ -631,6 +633,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               proyecto={proyecto}
               hilo={hilo}
               pestana={pestanaDe(proyecto.id)}
+              conVista={conVista}
               alElegir={(cual) => verPestana(proyecto.id, cual)}
               ampliado={ampliado}
               alAmpliar={() => setAmpliado(!ampliado)}
@@ -651,7 +654,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     );
   }
 
-  // Alt+1 a Alt+4: las pestañas del panel. `code`, porque en Mac esas teclas escriben otra cosa.
+  // Alt+1 a Alt+5: las pestañas del panel. `code`, porque en Mac esas teclas escriben otra cosa.
   const alPanel = vista === "hilo" && !formulario && proyecto ? proyecto.id : null;
   const elegirPestana = useRef(verPestana);
   elegirPestana.current = verPestana;
@@ -659,13 +662,13 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     if (alPanel === null) return;
     const tecla = (e: KeyboardEvent) => {
       const cual = e.altKey && !e.ctrlKey && !e.metaKey && PESTANAS_PANEL[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1];
-      if (!cual) return;
+      if (!cual || (cual === "navegador" && !conVista)) return;
       e.preventDefault();
       elegirPestana.current(alPanel, cual);
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [alPanel]);
+  }, [alPanel, conVista]);
 
   const hiloListo = datos?.hilos.find((h) => h.id === listo);
   return (

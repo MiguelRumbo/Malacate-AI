@@ -1761,6 +1761,7 @@ dependencies = [
  "github",
  "hilos",
  "motores",
+ "navegador",
  "nucleo",
  "permisos",
  "proyectos",
@@ -1867,6 +1868,14 @@ dependencies = [
  "serde",
  "thiserror 2.0.24",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "navegador"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "serde_json",
 ]
 
 [[package]]

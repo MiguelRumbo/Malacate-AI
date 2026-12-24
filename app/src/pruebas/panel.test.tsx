@@ -98,7 +98,7 @@ test("rf_68_el_panel_se_maneja_con_teclado_y_recuerda_como_quedo", async () => {
   pestana(/^Archivos/).focus();
   await uno.usuario.keyboard("{ArrowRight}");
   expect(document.activeElement).toBe(pestana(/^Terminal/));
-  await uno.usuario.keyboard("{ArrowRight}");
+  await uno.usuario.keyboard("{ArrowRight}{ArrowRight}");
   expect(pestana(/^Detalles/).getAttribute("aria-selected")).toBe("true");
   await uno.usuario.keyboard("{ArrowLeft}");
   const borde = screen.getByRole("separator");
@@ -111,7 +111,7 @@ test("rf_68_el_panel_se_maneja_con_teclado_y_recuerda_como_quedo", async () => {
   uno.unmount();
 
   await abrir();
-  expect(pestana(/^Terminal/).getAttribute("aria-selected")).toBe("true");
+  expect(pestana(/^Navegador/).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("separator").getAttribute("aria-valuenow")).toBe("408");
 });
 

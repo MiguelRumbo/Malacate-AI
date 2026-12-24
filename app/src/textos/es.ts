@@ -352,7 +352,7 @@ export const textos = {
     reducir: "Volver junto al chat",
     ancho: "Ancho del panel",
     anchoDetalle: "Arrastra para cambiar el ancho. Doble clic: el de siempre",
-    partes: { detalles: "Detalles", cambios: "Cambios", archivos: "Archivos", terminal: "Terminal" },
+    partes: { detalles: "Detalles", cambios: "Cambios", archivos: "Archivos", terminal: "Terminal", navegador: "Navegador" },
   },
   cambios: {
     desde: "Desde cuándo",
@@ -608,7 +608,10 @@ export const textos = {
   },
   ajustes: {
     titulo: "Ajustes",
-    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub", apariencia: "Apariencia" },
+    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia" },
+    vistaTitulo: "Vista previa",
+    vista: "Usar la vista previa",
+    vistaDetalle: "Abre en una ventana aparte las páginas que corren en este equipo, para señalar algo y pedir el cambio. La página no puede tocar Malacate.",
     github: "Usar GitHub en Malacate",
     githubDetalle: "Malacate usa el programa oficial de GitHub (gh) con tu sesión y nunca ve tu clave. Publicar, comentar y unir siempre te lo pregunta. Apagado, no habla con GitHub para nada.",
     ayudantes: "Dejar que las IAs pidan ayudantes",
@@ -690,6 +693,30 @@ export const textos = {
     otro: "Algo falló. Inténtalo de nuevo.",
   },
 
+  navegador: {
+    detalle: "Abre la página de tu proyecto en una ventana aparte, señala algo y escribe qué quieres cambiar.",
+    direccion: "Dirección en este equipo",
+    ejemplo: "localhost:3000",
+    abrir: "Abrir la vista previa",
+    ir: "Ir a esa dirección",
+    cerrar: "Cerrar la vista previa",
+    sinServidores: "No encontré ninguna página corriendo. Pídele a la IA que la ponga en marcha, o escribe su dirección.",
+    buscar: "Buscar otra vez",
+    senalar: "Señalar algo",
+    dejar: "Dejar de señalar",
+    senalando: "Pulsa en la página lo que quieres cambiar. Con Escape lo dejas.",
+    nota: "¿Qué quieres cambiar aquí?",
+    agregar: "Agregar nota",
+    descartar: "Descartar",
+    detenida: (lugar: string) => `La página quiso ir a ${lugar} y no se le dejó: aquí solo se ven páginas de este equipo.`,
+    errores: {
+      Apagado: "La vista previa está apagada en Ajustes.",
+      Afuera: "Aquí solo se abren páginas de este equipo, como localhost:3000.",
+      Cerrada: "La vista previa se cerró. Ábrela otra vez.",
+      Tarde: "La página no contesta.",
+      Fallo: (motivo: string) => `No se pudo abrir la vista previa. ${motivo}`,
+    },
+  },
   github: {
     leyendo: "Leyendo de GitHub…",
     publico: "Público: lo ve cualquiera",
@@ -972,6 +999,7 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    vista: { selector: "#pagar", nombre: "button Pagar $120", html: "<button id=\"pagar\">Pagar $120</button>" },
     github: {
       checks: ["Pruebas", "La tienda compila"],
       archivo: "correo/pedido.ts",

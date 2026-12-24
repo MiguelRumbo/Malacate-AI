@@ -48,7 +48,11 @@ ayudantes: boolean,
 /**
  * Leer y publicar en GitHub. Apagado, Malacate no lo usa para nada.
  */
-github: boolean, };
+github: boolean, 
+/**
+ * La vista previa de las páginas de este equipo.
+ */
+vista: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso";
 
@@ -692,6 +696,32 @@ pull: number | null, };
 export type NuevoPull = { titulo: string, cuerpo: string, borrador: boolean, };
 
 export type ErrorGitHub = { "tipo": "Apagado" } | { "tipo": "SinPrograma" } | { "tipo": "SinSesion" } | { "tipo": "SinRemoto" } | { "tipo": "NoExiste" } | { "tipo": "SinPermiso" } | { "tipo": "TextoVacio" } | { "tipo": "Cambio" } | { "tipo": "RamaPrincipal" } | { "tipo": "SinGuardar" } | { "tipo": "Tarde" } | { "tipo": "Git", "dato": string } | { "tipo": "Fallo", "dato": string };
+
+export type Senalado = { pagina: string, selector: string, 
+/**
+ * Cómo lo reconoce una persona: «botón Pagar».
+ */
+nombre: string, html: string, };
+
+export type Vista = { 
+/**
+ * `None`: está cerrada.
+ */
+pagina: string | null, 
+/**
+ * Espera a que la persona pulse algo en la página.
+ */
+senalando: boolean, 
+/**
+ * Se entrega una sola vez.
+ */
+senalado: Senalado | null, 
+/**
+ * A dónde quiso ir la página y no se le dejó.
+ */
+detenida: string | null, };
+
+export type ErrorNavegador = { "tipo": "Apagado" } | { "tipo": "Afuera" } | { "tipo": "Cerrada" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string };
 
 export type Uso = { usado: number, total: number, };
 

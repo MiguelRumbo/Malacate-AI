@@ -17,7 +17,7 @@
 | **3A. Cambios y mapa** (construido) | Ver qué cambió cada hilo, comentar una línea y ver todos los trabajos en un mapa. Se le sumaron los estados en la lista y el panel derecho | RF-40, 42, 66, 67, 68 |
 | **3B. GitHub** (construido) | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
 | **3C. Varios repositorios** | Tener la tienda y su servidor en el mismo proyecto | RF-44 |
-| **3D. Vista previa con notas** | Señalar algo en la página y pedir el cambio | RF-46 |
+| **3D. Vista previa con notas** (construido) | Señalar algo en la página y pedir el cambio | RF-46 |
 | **3E. Consumo anterior** | Sumar lo que usaste antes de Malacate | RF-65 |
 
 3A → 3B en ese orden. 3C, 3D y 3E son independientes entre sí después de 3A.
@@ -73,6 +73,8 @@ Contrato 0.1.0: `repositorio(carpeta)`, `pulls`, `pull(numero)`, `issues`, `crea
 
 ## Corte 3D: vista previa con notas
 
+**Construido el 2026-12-24** en ventana aparte ([ADR 0021](../adr/0021-vista-previa-en-ventana-aparte.md), [módulo navegador](../modulos/navegador.md)). Sin recorte de imagen y solo páginas de `localhost`. El plan decía:
+
 **Primero una prueba desechable, de un día como mucho**, porque decide el camino: una segunda vista web dentro de la ventana, sin permisos de Tauri, con un guion que resalta lo señalado. Hay que comprobar en WebKitGTK y en WebView2 que la página no puede llamar a la app y que las notas sobreviven a recargar. Si no se puede incrustar, va en ventana aparte. El resultado queda en un ADR.
 
 | Orden | Pieza | Puntaje | Se comprueba con |
@@ -99,5 +101,5 @@ Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardar
 
 ## Estado para retomar
 
-- Hecho: 3A y 3B, en la rama `feat/etapas-3-en-adelante`.
-- Siguiente paso exacto: 3D, la prueba desechable de la vista previa.
+- Hecho: 3A, 3B y 3D, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: 3E, importar el consumo anterior.

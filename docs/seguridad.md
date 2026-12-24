@@ -60,7 +60,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Clave de GitHub | Malacate o una IA la leen | La guarda y la usa `gh`; nunca pasa por Malacate | RNF-02 |
 | Unir | Alguien sube otra cosa entre que se ve y se une | GitHub solo une el commit que se vio | RF-45 |
 | Textos de GitHub | Un comentario da órdenes a la IA | Va en una cerca que no puede cerrar y la persona lo lee antes de enviarlo | RF-45 |
-| Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app | RF-46 |
+| Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app: ventana aparte, sin permisos, y solo páginas de este equipo. Probado en Linux con una página hostil | RF-46 |
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Ganchos, monitores, filtros y firmas anulados; se probó con repos hostiles | RF-23 |
 | Leer un repo ajeno | Una carpeta `.git` fabricada muestra el historial de otro repo | Se rechazan las que apuntan fuera, las que tienen enlaces por dentro y las que toman objetos de otro repo | RF-23 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |

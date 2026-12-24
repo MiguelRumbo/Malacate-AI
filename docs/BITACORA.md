@@ -502,3 +502,16 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** 15 pruebas del módulo con un `gh` de mentira, las de `git` con repositorios reales en este equipo y 169 de pantalla. En la ventana de Linux, simulada: revisar, guardar, publicar y la confirmación de unir.
 **Sin comprobar:** GitHub de verdad. Hace falta un repositorio de prueba.
+
+## 2026-12-24: Corte 3D, vista previa
+
+**Hecho:**
+- Pestaña Navegador: encuentra la página que ya corre en el equipo, la abre en su propia ventana y deja señalar algo con el ratón. La nota llega al hilo con las demás.
+- [ADR 0021](adr/0021-vista-previa-en-ventana-aparte.md), escrito después de probarlo con una página hostil.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Ventana aparte y no dentro del panel, como estaba en el diseño: incrustarla no es estable en Linux.
+- [Claude→MiguelRumbo] Solo páginas de `localhost`. Abrir archivos sueltos del proyecto queda fuera.
+
+**Comprobado:** en la ventana de Linux, con ratón de verdad: señalar un botón no lo pulsa, la nota se guarda, y la página no pudo llamar a la app, irse a otro sitio ni abrir ventanas.
+**Sin comprobar:** Windows, macOS y un proyecto suyo.

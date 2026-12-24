@@ -51,9 +51,11 @@ import type {
   Solicitud,
   Suma,
   Tarea,
+  Vista,
 } from "./contratos";
 import { githubSimulado } from "./simulado/github";
 import { revisionSimulada } from "./simulado/revision";
+import { vistaSimulada } from "./simulado/vista";
 import { textos } from "./textos/es";
 
 export type Motor = { ia: Ia; version: string | null; problema: string | null; modelos: Modelo[]; modos: Modo[] };
@@ -127,6 +129,14 @@ export interface Puente {
   githubUnir(proyecto: number, numero: number, commit: string): Promise<void>;
   /** En el navegador de la persona. */
   githubAbrir(proyecto: number, numero: number | null): Promise<void>;
+  /** Puertos de este equipo donde ya contesta algo. */
+  vistaServidores(): Promise<number[]>;
+  /** En una ventana aparte. Solo páginas de este equipo. Falla con `ErrorNavegador`. */
+  vistaAbrir(direccion: string): Promise<Vista>;
+  vistaSenalar(senalar: boolean): Promise<void>;
+  /** Lo señalado se entrega una sola vez. */
+  vistaLeer(): Promise<Vista>;
+  vistaCerrar(): Promise<void>;
   /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
   resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
@@ -227,6 +237,11 @@ export const puenteTauri: Puente = {
   githubPedirRevision: (proyecto, numero, quien) => pedir("github_pedir_revision", { proyecto, numero, quien }),
   githubUnir: (proyecto, numero, commit) => pedir("github_unir", { proyecto, numero, commit }),
   githubAbrir: (proyecto, numero) => pedir("github_abrir", { proyecto, numero }),
+  vistaServidores: () => pedir("vista_servidores"),
+  vistaAbrir: (direccion) => pedir("vista_abrir", { direccion }),
+  vistaSenalar: (senalar) => pedir("vista_senalar", { senalar }),
+  vistaLeer: () => pedir("vista_leer"),
+  vistaCerrar: () => pedir("vista_cerrar"),
   resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
@@ -368,7 +383,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -479,6 +494,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ...consumo,
     ...revisionSimulada(copias, hilos, enviar),
     ...githubSimulado(hilos),
+    ...vistaSimulada(),
     ...aprendizajeSimulado(),
     proyectos: async () => structuredClone(proyectos),
     elegirCarpeta: async () => (carpeta = `${t.carpeta}-${proyectos.length + 1}`),

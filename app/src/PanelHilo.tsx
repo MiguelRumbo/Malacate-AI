@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Cambios as Lista, Envio, Hilo, Ia, Periodo, Proyecto } from "./contratos";
+import type { Cambios as Lista, Envio, Hilo, Ia, Nota, Periodo, Proyecto } from "./contratos";
 import type { Puente } from "./puente";
 import { explicar, textos } from "./textos/es";
 import { Panel } from "./ui/Panel";
 import { ArchivosHilo } from "./modulos/git/ArchivosHilo";
 import { Cambios } from "./modulos/git/Cambios";
+import { Notas } from "./modulos/git/Notas";
 import { esPrincipal } from "./modulos/git/Trabajo";
 import { Entorno } from "./modulos/hilos/Entorno";
 import { Terminal } from "./modulos/hilos/Terminal";
+import { Navegador } from "./modulos/navegador/Navegador";
 
-export const PESTANAS_PANEL = ["detalles", "cambios", "archivos", "terminal"] as const;
+export const PESTANAS_PANEL = ["detalles", "cambios", "archivos", "terminal", "navegador"] as const;
 export type PestanaPanel = (typeof PESTANAS_PANEL)[number];
 
 type Props = {
@@ -17,6 +19,8 @@ type Props = {
   proyecto: Proyecto;
   hilo: Hilo;
   pestana: PestanaPanel;
+  /** La vista previa está encendida en Ajustes. */
+  conVista: boolean;
   alElegir: (pestana: PestanaPanel) => void;
   ampliado: boolean;
   alAmpliar: () => void;
@@ -28,7 +32,10 @@ type Props = {
 };
 
 /** Lo que acompaña a un hilo, junto a su conversación. Se usa con `key` del hilo. */
-export function PanelHilo({ puente, proyecto, hilo, pestana, alElegir, envio, relevos, alVerConsumo, ...panel }: Props) {
+export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, alElegir, envio, relevos, alVerConsumo, ...panel }: Props) {
+  const pestana = pedida === "navegador" && !conVista ? "detalles" : pedida;
+  const [notas, setNotas] = useState<Nota[]>([]);
+  const leerNotas = useCallback(() => puente.notas(hilo.id).then(setNotas), [puente, hilo.id]);
   const principal = esPrincipal(hilo);
   const [periodo, setPeriodo] = useState<Periodo>(principal ? "SinGuardar" : "TodoElHilo");
   const [leido, setLeido] = useState<{ periodo: Periodo; cambios: Lista | null; error: string | null; version: number }>({ periodo, cambios: null, error: null, version: 0 });
@@ -43,6 +50,9 @@ export function PanelHilo({ puente, proyecto, hilo, pestana, alElegir, envio, re
   }, [puente, hilo.id, periodo]);
   useEffect(leer, [leer, estado]);
   useEffect(() => {
+    if (pestana === "navegador") void leerNotas().catch(() => {});
+  }, [leerNotas, pestana]);
+  useEffect(() => {
     window.addEventListener("focus", leer);
     return () => window.removeEventListener("focus", leer);
   }, [leer]);
@@ -51,7 +61,7 @@ export function PanelHilo({ puente, proyecto, hilo, pestana, alElegir, envio, re
   return (
     <Panel
       clave={String(proyecto.id)}
-      pestanas={PESTANAS_PANEL.map((id) => ({ id, nombre: textos.panel.partes[id], cuenta: id === "cambios" ? leido.cambios?.total : undefined }))}
+      pestanas={PESTANAS_PANEL.filter((id) => conVista || id !== "navegador").map((id) => ({ id, nombre: textos.panel.partes[id], cuenta: id === "cambios" ? leido.cambios?.total : undefined }))}
       valor={pestana}
       alElegir={alElegir}
       {...panel}
@@ -62,6 +72,10 @@ export function PanelHilo({ puente, proyecto, hilo, pestana, alElegir, envio, re
         <ArchivosHilo puente={puente} hilo={hilo.id} cambios={alDia.cambios?.archivos ?? []} version={alDia.version} />
       ) : pestana === "terminal" ? (
         <Terminal puente={puente} hilo={hilo.id} />
+      ) : pestana === "navegador" ? (
+        <Navegador puente={puente} proyecto={proyecto.id} hilo={hilo.id} alAnotar={() => void leerNotas().catch(() => {})}>
+          <Notas puente={puente} hilo={hilo.id} notas={notas} releer={leerNotas} envio={envio} />
+        </Navegador>
       ) : (
         <Entorno puente={puente} proyecto={proyecto} hilo={hilo} relevos={relevos} alVerConsumo={alVerConsumo} />
       )}

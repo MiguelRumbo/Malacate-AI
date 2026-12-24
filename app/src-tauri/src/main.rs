@@ -5,6 +5,7 @@ mod comandos;
 mod demo;
 mod demo_github;
 mod taller;
+mod vista;
 
 use contratos::hilos::Estado;
 use std::error::Error;
@@ -27,7 +28,7 @@ fn main() -> ExitCode {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(vista::solo_principal(tauri::generate_handler![
             comandos::proyectos,
             comandos::elegir_carpeta,
             comandos::registrar_proyecto,
@@ -110,7 +111,12 @@ fn main() -> ExitCode {
             comandos::adjuntar_enlace,
             comandos::cambiar_adjunto,
             comandos::quitar_adjunto,
-        ])
+            vista::vista_servidores,
+            vista::vista_abrir,
+            vista::vista_senalar,
+            vista::vista_leer,
+            vista::vista_cerrar,
+        ]))
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
                 let salida = app.handle().clone();
@@ -148,10 +154,11 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.set_theme(comandos::tema(&nucleo::leer_ajustes(&taller.base)?));
     let avisos = taller.avisos.escuchar();
     app.manage(taller);
+    app.manage(vista::Detenida::default());
     let pantalla = app.clone();
     std::thread::spawn(move || {
         for aviso in avisos {
-            let _ = pantalla.emit("aviso", aviso);
+            let _ = pantalla.emit_to("principal", "aviso", aviso);
         }
     });
 

@@ -155,7 +155,7 @@ test("rnf_06_apagado_no_aparece_y_sin_sesion_dice_que_hacer", async () => {
   await usuario.click(boton("GitHub"));
   expect(await screen.findByText("gh auth login")).toBeTruthy();
   await usuario.click(boton(textos.ajustes.titulo));
-  await usuario.click(within(screen.getByRole("navigation", { name: textos.ajustes.titulo })).getByRole("button", { name: "GitHub" }));
+  await usuario.click(within(screen.getByRole("navigation", { name: textos.ajustes.titulo })).getByRole("button", { name: textos.ajustes.partes.github }));
   await usuario.click(await screen.findByRole("switch", { name: textos.ajustes.github }));
   await usuario.click(boton(textos.motores.volver));
   await waitFor(() => expect(screen.queryByRole("button", { name: "GitHub" })).toBeNull());

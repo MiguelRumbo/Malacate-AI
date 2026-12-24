@@ -1,0 +1,49 @@
+.navegador,
+.navegador form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.navegador p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.navegador p[role="alert"] {
+  color: var(--grana-texto);
+}
+
+.navegador-botones,
+.navegador-servidores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.navegador-nota {
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+  overflow-wrap: anywhere;
+}
+
+.navegador-nota code {
+  color: var(--tinta3);
+  font-size: 12px;
+}
+
+.navegador-nota textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--superficie);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}

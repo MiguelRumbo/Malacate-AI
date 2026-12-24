@@ -12,6 +12,7 @@ pub mod git;
 pub mod github;
 pub mod hilos;
 pub mod motores;
+pub mod navegador;
 pub mod permisos;
 pub mod proyectos;
 pub mod reparto;

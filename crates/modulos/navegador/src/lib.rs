@@ -1,0 +1,159 @@
+//! La parte sin ventana de la vista previa. La ventana la abre el puente (ADR 0021).
+
+use contratos::navegador::*;
+use serde_json::Value;
+use std::net::{Ipv4Addr, SocketAddr, TcpStream};
+use std::thread;
+use std::time::Duration;
+
+/// Donde suelen escuchar Vite, Next, Astro, Angular, Django, Rails y parecidos.
+const PUERTOS: [u16; 14] = [3000, 3001, 4000, 4173, 4200, 4321, 5000, 5173, 5174, 8000, 8080, 8081, 8888, 9000];
+const ESPERA: Duration = Duration::from_millis(200);
+const LARGO: usize = 2000;
+const NOMBRE: usize = 200;
+const GUION: &str = include_str!("guion.js");
+/// Entrega lo señalado una sola vez.
+const PREGUNTA: &str = "(() => { const v = window.__malacateVista; if (!v) return ''; \
+    const e = v.elegido; v.elegido = null; return JSON.stringify({ senalando: !!v.senalando, elegido: e }); })()";
+
+pub struct ModuloNavegador;
+
+impl Navegador for ModuloNavegador {
+    fn servidores(&self) -> Vec<u16> {
+        let intentos = PUERTOS.map(|puerto| {
+            thread::spawn(move || {
+                let lugar = SocketAddr::from((Ipv4Addr::LOCALHOST, puerto));
+                TcpStream::connect_timeout(&lugar, ESPERA).is_ok().then_some(puerto)
+            })
+        });
+        intentos.into_iter().filter_map(|i| i.join().ok().flatten()).collect()
+    }
+
+    fn direccion(&self, texto: &str) -> Result<String, ErrorNavegador> {
+        let texto = texto.trim();
+        if !texto.chars().all(|c| c.is_ascii_graphic()) || texto.is_empty() || texto.len() > LARGO {
+            return Err(ErrorNavegador::Afuera);
+        }
+        let (esquema, resto) = match texto.split_once("://") {
+            Some((e, r)) if e.eq_ignore_ascii_case("http") => ("http", r),
+            Some((e, r)) if e.eq_ignore_ascii_case("https") => ("https", r),
+            Some(_) => return Err(ErrorNavegador::Afuera),
+            None => ("http", texto),
+        };
+        let corte = resto.find(['/', '?', '#']).unwrap_or(resto.len());
+        let (lugar, ruta) = resto.split_at(corte);
+        let lugar =
+            if lugar.parse::<u16>().is_ok() { format!("localhost:{lugar}") } else { lugar.to_ascii_lowercase() };
+        let (nombre, puerto) = lugar.rsplit_once(':').filter(|(n, _)| !n.ends_with(':')).unwrap_or((&lugar, ""));
+        let suyo = matches!(nombre, "localhost" | "127.0.0.1" | "[::1]") || nombre_local(nombre);
+        if !suyo || !(puerto.is_empty() && !lugar.ends_with(':') || puerto.parse::<u16>().is_ok_and(|p| p > 0)) {
+            return Err(ErrorNavegador::Afuera);
+        }
+        // Una barra invertida la leen distinto cada navegador.
+        if ruta.contains('\\') {
+            return Err(ErrorNavegador::Afuera);
+        }
+        Ok(format!("{esquema}://{lugar}{}{ruta}", if ruta.starts_with('/') { "" } else { "/" }))
+    }
+
+    fn guion(&self, senalar: bool) -> String {
+        GUION.replace("SENALAR", if senalar { "true" } else { "false" })
+    }
+
+    fn pregunta(&self) -> &'static str {
+        PREGUNTA
+    }
+
+    fn entender(&self, contesta: &str) -> (bool, Option<Senalado>) {
+        let leer = |t: &str| serde_json::from_str::<Value>(t).ok();
+        // Según el sistema, el texto llega tal cual o entre comillas.
+        let dato = match leer(contesta) {
+            Some(Value::String(dentro)) => leer(&dentro),
+            otro => otro,
+        };
+        let dato = dato.unwrap_or_default();
+        let texto = |clave: &str, tope: usize| -> Option<String> {
+            Some(dato["elegido"][clave].as_str()?.chars().take(tope).collect())
+        };
+        let senalado = || {
+            Some(Senalado {
+                pagina: texto("pagina", LARGO)?,
+                selector: texto("selector", LARGO)?,
+                nombre: texto("nombre", NOMBRE)?,
+                html: texto("html", LARGO)?,
+            })
+        };
+        (dato["senalando"] == true, senalado())
+    }
+}
+
+/// `tienda.localhost` siempre es este equipo.
+fn nombre_local(nombre: &str) -> bool {
+    nombre.strip_suffix(".localhost").is_some_and(|n| {
+        !n.is_empty() && !n.starts_with('.') && n.chars().all(|c| c.is_ascii_alphanumeric() || "-.".contains(c))
+    })
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rf_46_solo_se_abren_paginas_de_este_equipo() {
+        for (escrito, abre) in [
+            ("3000", "http://localhost:3000/"),
+            (" localhost:5173/pagar?a=1#b ", "http://localhost:5173/pagar?a=1#b"),
+            ("HTTP://127.0.0.1:8080", "http://127.0.0.1:8080/"),
+            ("https://LOCALHOST", "https://localhost/"),
+            ("[::1]:3000/x", "http://[::1]:3000/x"),
+            ("tienda.localhost:80?x", "http://tienda.localhost:80/?x"),
+        ] {
+            assert_eq!(ModuloNavegador.direccion(escrito).as_deref(), Ok(abre), "{escrito}");
+        }
+        for escrito in [
+            "",
+            "ejemplo.test",
+            "http://localhost.malo.test/",
+            "http://localhost@malo.test/",
+            "http://localhost:3000@malo.test/",
+            "http://malo.test\\@localhost/",
+            "localhost:3000\\@malo.test",
+            "localhost:0",
+            "localhost:",
+            "localhost:99999",
+            "file:///etc/passwd",
+            "tauri://localhost/",
+            "javascript:alert(1)",
+            "data:text/html,x",
+            "http://[::1/",
+            "http://.localhost/",
+            "http://192.168.1.1/",
+            "localhost\n.malo.test",
+        ] {
+            assert_eq!(ModuloNavegador.direccion(escrito), Err(ErrorNavegador::Afuera), "{escrito:?}");
+        }
+    }
+
+    #[test]
+    fn rf_46_lo_que_dice_la_pagina_llega_con_topes() {
+        let elegido = serde_json::json!({"pagina": "http://localhost/", "selector": "#pagar", "nombre": "x".repeat(900),
+            "html": "é".repeat(9000)});
+        let dentro = serde_json::json!({"senalando": false, "elegido": elegido}).to_string();
+        for contesta in [dentro.clone(), serde_json::to_string(&dentro).unwrap()] {
+            let (senalando, s) = ModuloNavegador.entender(&contesta);
+            let s = s.unwrap();
+            assert!(!senalando);
+            assert_eq!((s.nombre.len(), s.html.chars().count(), s.selector.as_str()), (200, 2000, "#pagar"));
+        }
+        for basura in ["", "null", "\"\"", "{", r#"{"elegido":{"pagina":3}}"#, r#"{"senalando":"si"}"#] {
+            assert_eq!(ModuloNavegador.entender(basura), (false, None), "{basura}");
+        }
+    }
+
+    #[test]
+    fn rf_46_encuentra_una_pagina_que_ya_corre() {
+        // Puede que otro programa ya lo tenga: para esta prueba da igual quién contesta.
+        let _propio = std::net::TcpListener::bind("127.0.0.1:4173");
+        assert!(ModuloNavegador.servidores().contains(&4173));
+    }
+}

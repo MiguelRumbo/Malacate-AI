@@ -12,6 +12,7 @@ use contratos::git::Git;
 use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
+use contratos::navegador::Navegador;
 use contratos::permisos::Permisos;
 use contratos::proyectos::Proyectos;
 use cuotas::ModuloCuotas;
@@ -20,6 +21,7 @@ use git::ModuloGit;
 use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
+use navegador::ModuloNavegador;
 use nucleo::{Avisos, Base, Candado, ErrorCandado, candado};
 use permisos::ModuloPermisos;
 use proyectos::ModuloProyectos;
@@ -39,6 +41,7 @@ pub struct Taller {
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
+    pub navegador: Arc<dyn Navegador>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -133,6 +136,7 @@ impl Taller {
             contexto,
             git,
             github,
+            navegador: Arc::new(ModuloNavegador),
             hilos,
             motores,
             avisos,

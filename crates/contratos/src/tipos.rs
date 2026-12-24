@@ -10,6 +10,7 @@ use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::equipo::{Equipo, Uso};
 use crate::git::*;
 use crate::github::*;
+use crate::navegador::*;
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
@@ -123,6 +124,9 @@ fn tipos_de_pantalla_al_dia() {
         Salida,
         NuevoPull,
         ErrorGitHub,
+        Senalado,
+        Vista,
+        ErrorNavegador,
         Uso,
         Equipo,
     ];

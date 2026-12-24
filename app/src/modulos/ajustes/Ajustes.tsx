@@ -68,13 +68,21 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
 
   return (
     <section>
-      <h2>{{ hilos: t.aLaVez, github: t.partes.github, apariencia: t.colores }[parte]}</h2>
+      <h2>{{ hilos: t.aLaVez, github: "GitHub", apariencia: t.colores }[parte]}</h2>
       <p>{{ hilos: t.aLaVezDetalle, github: t.githubDetalle, apariencia: t.coloresDetalle }[parte]}</p>
       {valor && parte === "github" && (
-        <div className="ajustes-interruptor">
-          <Interruptor etiqueta={t.github} encendido={valor.github} alCambiar={() => void guardar({ github: !valor.github })} />
-          <span>{t.github}</span>
-        </div>
+        <>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.github} encendido={valor.github} alCambiar={() => void guardar({ github: !valor.github })} />
+            <span>{t.github}</span>
+          </div>
+          <h2>{t.vistaTitulo}</h2>
+          <p>{t.vistaDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.vista} encendido={valor.vista} alCambiar={() => void guardar({ vista: !valor.vista })} />
+            <span>{t.vista}</span>
+          </div>
+        </>
       )}
       {valor && parte === "hilos" && (
         <Pestanas juntas etiqueta={t.aLaVez} opciones={A_LA_VEZ} valor={String(valor.hilos_a_la_vez)} alElegir={(n) => void guardar({ hilos_a_la_vez: Number(n) })} />

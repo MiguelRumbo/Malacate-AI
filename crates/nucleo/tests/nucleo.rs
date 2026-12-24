@@ -139,7 +139,8 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             fondo: Fondo::Tejido,
             hilos_a_la_vez: 3,
             ayudantes: true,
-            github: true
+            github: true,
+            vista: true
         }
     );
     nucleo::guardar_ajustes(
@@ -150,6 +151,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             hilos_a_la_vez: 5,
             ayudantes: true,
             github: true,
+            vista: true,
         },
     )
     .unwrap();
@@ -161,6 +163,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             hilos_a_la_vez: 200,
             ayudantes: false,
             github: false,
+            vista: false,
         },
     )
     .unwrap();
@@ -173,7 +176,8 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             fondo: Fondo::Liso,
             hilos_a_la_vez: 8,
             ayudantes: false,
-            github: false
+            github: false,
+            vista: false
         }
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();
