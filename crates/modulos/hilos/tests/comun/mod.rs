@@ -1,5 +1,6 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
+use contratos::agentes::*;
 use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
@@ -586,6 +587,30 @@ impl Git for GitRoto {
 }
 
 #[derive(Default)]
+pub struct AgentesDoble(pub Mutex<Vec<Agente>>);
+
+impl Agentes for AgentesDoble {
+    fn todos(&self, _: i64) -> Result<Vec<Agente>, ErrorAgentes> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    fn uno(&self, id: i64) -> Result<Agente, ErrorAgentes> {
+        self.0.lock().unwrap().iter().find(|a| a.id == id).cloned().ok_or(ErrorAgentes::NoExiste)
+    }
+    fn crear(&self, _: i64, _: &Ficha) -> Result<Agente, ErrorAgentes> {
+        unimplemented!()
+    }
+    fn cambiar(&self, _: i64, _: &Ficha) -> Result<Agente, ErrorAgentes> {
+        unimplemented!()
+    }
+    fn encender(&self, _: i64, _: bool) -> Result<Agente, ErrorAgentes> {
+        unimplemented!()
+    }
+    fn quitar(&self, _: i64) -> Result<(), ErrorAgentes> {
+        unimplemented!()
+    }
+}
+
+#[derive(Default)]
 pub struct AprendizajeDoble(pub Mutex<Vec<Hecho>>);
 
 impl Aprendizaje for AprendizajeDoble {
@@ -667,6 +692,7 @@ pub struct Mundo {
     pub contexto: Arc<ContextoDoble>,
     pub consumo: Arc<ConsumosDoble>,
     pub aprendizaje: Arc<AprendizajeDoble>,
+    pub agentes: Arc<AgentesDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -712,6 +738,7 @@ impl Mundo {
         });
         let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
         let aprendizaje = Arc::new(AprendizajeDoble::default());
+        let agentes = Arc::new(AgentesDoble::default());
         let git = Arc::new(GitRoto::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
@@ -724,6 +751,7 @@ impl Mundo {
             git: git.clone(),
             consumo: consumo.clone(),
             aprendizaje: aprendizaje.clone(),
+            agentes: agentes.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
         };
@@ -741,6 +769,7 @@ impl Mundo {
             contexto,
             consumo,
             aprendizaje,
+            agentes,
             git,
             reparto,
             delegacion,

@@ -89,7 +89,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-46 | Vista previa con notas sobre elementos. Se cumple cuando la IA recibe el elemento señalado y su nota | navegador | 3 |
 | RF-65 | Importar el consumo anterior a Malacate. Se cumple cuando se eligen los proyectos, solo se leen números y se dice qué falta | consumo | 3 |
 | RF-50 | Administrar MCP, skills y plugins de todas las IAs en una vista | capacidades | 4 |
-| RF-51 | Definir agentes reutilizables que funcionen con varias IAs | capacidades | 4 |
+| RF-51 | Definir agentes reutilizables que funcionen con varias IAs | agentes | 4 |
 | RF-52 | Buscar, corregir y borrar la memoria compartida | contexto | 4 |
 | RF-60 | Definir y correr pipelines con pasos y aprobaciones | pipelines | 5 |
 | RF-61 | Comparar dos IAs en la misma tarea sin ver cuál es cuál | comparaciones | 5 |

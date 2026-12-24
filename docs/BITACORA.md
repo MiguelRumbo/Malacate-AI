@@ -559,3 +559,15 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** pruebas del motor, de la herramienta y de pantalla, y la ventana de Linux simulada con el mensaje «recuerda».
 **Sin comprobar:** que una IA real la use cuando conviene y no de más.
+
+## 2026-12-24: Corte 4C, agentes
+
+**Hecho:** en Equipo, «Agentes» enseña ocho oficios con su figura tejida. Se cambian, se apagan, se agregan otros y se les pide algo; una IA también puede pedirlos por su nombre. Módulo `agentes` y [ADR 0025](adr/0025-agentes-con-oficio.md).
+
+**Decisiones:**
+- [Claude→MiguelRumbo] El oficio no trae IA: la elige el reparto, salvo que se fije una.
+- [Claude→MiguelRumbo] Sus instrucciones se guardan en Malacate y no en las carpetas de cada CLI.
+
+**Corregido:** un hilo recién abierto podía quedarse sin el color de su IA si el aviso llegaba antes que la respuesta.
+**Comprobado:** el mismo agente con Claude y con Codex de mentira recibe el mismo papel; no puede más que quien lo pide; 186 pruebas de pantalla y la ventana de Linux simulada.
+**Sin comprobar:** IAs reales, y si piden al agente adecuado.

@@ -19,6 +19,8 @@ const TAREAS: [(&str, Tarea); 12] = [
     ("sencilla", Tarea::Sencilla),
     ("otra", Tarea::Otra),
 ];
+/// Lo que se cuenta de cada agente: va en todas las conversaciones que pueden delegar.
+const OFICIO: usize = 160;
 const TITULO: usize = 120;
 const OBJETIVO: usize = 20_000;
 const PARTES: usize = 8;
@@ -54,10 +56,10 @@ pub fn contestar(ayudantes: Option<&dyn Ayudantes>, hilo: i64, alcance: Alcance,
             "instructions": guia(ayudantes, hilo),
         }),
         Some("ping") => json!({}),
-        Some("tools/list") => json!({"tools": lista(alcance)}),
+        Some("tools/list") => json!({"tools": lista(alcance, &agentes(ayudantes, hilo))}),
         Some("tools/call") => {
             let nombre = parametros["name"].as_str().unwrap_or_default();
-            if !lista(alcance).iter().any(|h| h["name"] == nombre) {
+            if !lista(alcance, &[]).iter().any(|h| h["name"] == nombre) {
                 return error(id, -32601, "No existe esa herramienta");
             }
             let hecho = ayudantes
@@ -79,7 +81,11 @@ fn guia(ayudantes: Option<&dyn Ayudantes>, hilo: i64) -> String {
     format!("{GUIA}\n\nConsejos del proyecto:\n- {}", consejos.join("\n- "))
 }
 
-fn lista(alcance: Alcance) -> Vec<Value> {
+fn agentes(ayudantes: Option<&dyn Ayudantes>, hilo: i64) -> Vec<(String, String)> {
+    ayudantes.map(|a| a.agentes(hilo)).unwrap_or_default()
+}
+
+fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
     let objeto = |propiedades: Value| {
         let todas: Vec<String> = propiedades.as_object().into_iter().flat_map(|o| o.keys().cloned()).collect();
         json!({"type": "object", "properties": propiedades, "required": todas})
@@ -119,6 +125,22 @@ fn lista(alcance: Alcance) -> Vec<Value> {
             "texto": {"type": "string", "maxLength": RECUERDO, "description": "La decisión, en una o dos frases"},
         })),
     }));
+    if !agentes.is_empty() {
+        let quienes: Vec<String> = agentes
+            .iter()
+            .map(|(nombre, que)| {
+                // Solo para elegir: completas las recibe quien haga el trabajo.
+                let que: String = una_linea(que).chars().take(OFICIO).collect();
+                format!("{nombre}: {que}")
+            })
+            .collect();
+        let nombres: Vec<&String> = agentes.iter().map(|(nombre, _)| nombre).collect();
+        // No es obligatorio: sin él, el ayudante solo lleva su objetivo.
+        herramientas[0]["inputSchema"]["properties"]["agente"] = json!({
+            "type": "string", "enum": nombres,
+            "description": format!("Opcional: un agente del proyecto, con su tarea e instrucciones. {}", quienes.join(" ")),
+        });
+    }
     if alcance == Alcance::DelegarYProponer {
         let parte = objeto(json!({"titulo": titulo, "objetivo": objetivo, "tarea": tarea}));
         herramientas.push(json!({
@@ -139,6 +161,10 @@ fn usar(a: &dyn Ayudantes, hilo: i64, herramienta: &str, datos: &Value) -> Resul
                 tarea: tarea(datos)?,
                 titulo: texto(datos, "titulo", TITULO)?,
                 objetivo: texto(datos, "objetivo", OBJETIVO)?,
+                agente: match &datos["agente"] {
+                    Value::Null => None,
+                    _ => Some(texto(datos, "agente", TITULO)?),
+                },
                 solo_lectura: datos["solo_lectura"].as_bool().ok_or("«solo_lectura» debe ser true o false")?,
             };
             a.delegar(hilo, encargo).map(delegado).map_err(explicar)

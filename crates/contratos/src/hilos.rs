@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.11.0.
+//! Contrato de `hilos`, versión 0.12.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -65,6 +65,8 @@ pub struct Hilo {
     pub movido: Option<i64>,
     /// La última que trabajó antes de `ia`, si cambió.
     pub antes: Option<Ia>,
+    /// El agente que lo hace, con sus instrucciones.
+    pub agente: Option<i64>,
 }
 
 /// En qué etapa de su vida está el hilo. El principal siempre está abierto.
@@ -92,6 +94,9 @@ pub struct Nuevo {
     pub repositorio: Option<PathBuf>,
     /// El objetivo: es su primer mensaje.
     pub envio: Envio,
+    /// Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
+    #[serde(default)]
+    pub agente: Option<i64>,
     /// Para comparar sin saber quién lo hizo. Lo pone la app, nunca la pantalla.
     #[serde(skip)]
     #[cfg_attr(test, ts(skip))]
@@ -414,6 +419,8 @@ pub enum ErrorHilos {
     FueraDePapelera,
     /// Eso no se hace con un ayudante.
     EsAyudante,
+    /// Ese agente no está o está apagado.
+    SinAgente,
     /// Esa propuesta ya se abrió.
     YaAbierta,
     /// No se guardó cómo estaban los archivos en ese momento.

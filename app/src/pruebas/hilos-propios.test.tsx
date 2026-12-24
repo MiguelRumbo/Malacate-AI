@@ -31,6 +31,7 @@ test("RF-31: se abre un hilo solo con teclado y avisa lo que no viaja", async ()
   await usuario.type(screen.getByLabelText(n.titulo), "{Enter}");
   expect(puente.abrirHilo).toHaveBeenCalledWith(1, {
     repositorio: null,
+    agente: null,
     titulo: "Pago con tarjeta",
     envio: expect.objectContaining({ texto: "Cobrar con tarjeta", modo: "Auto" }),
   });

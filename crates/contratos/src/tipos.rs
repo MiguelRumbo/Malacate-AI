@@ -1,5 +1,6 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
+use crate::agentes::*;
 use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
@@ -109,6 +110,10 @@ fn tipos_de_pantalla_al_dia() {
         SituacionDeAjuste,
         Ajuste,
         Conteo,
+        Figura,
+        Ficha,
+        Agente,
+        ErrorAgentes,
         Preferida,
         Aprendido,
         AComparar,

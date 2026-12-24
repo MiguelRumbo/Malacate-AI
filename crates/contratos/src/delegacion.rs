@@ -1,4 +1,4 @@
-//! Contrato de `delegacion`, versión 0.2.0. Ver el ADR 0016.
+//! Contrato de `delegacion`, versión 0.3.0. Ver el ADR 0016.
 
 use crate::hilos::{Hilo, Parte};
 use crate::motores::{Ia, ServidorAyudantes};
@@ -35,6 +35,8 @@ pub trait Ayudantes: Send + Sync {
     fn resultado(&self, padre: i64, ayudante: i64) -> Result<Resumen, ErrorDelegar>;
     /// Los textos de las reglas que no eligen a nadie, para que la IA los tenga en cuenta.
     fn consejos(&self, padre: i64) -> Vec<String>;
+    /// Los que puede pedir la IA de ese hilo: su nombre y qué hacen.
+    fn agentes(&self, padre: i64) -> Vec<(String, String)>;
     /// La guarda para que la persona decida. No abre nada.
     fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar>;
     /// Deja una decisión para que la persona diga si toda IA del proyecto debe saberla.
@@ -47,6 +49,8 @@ pub struct Encargo {
     /// Un nombre corto para que la persona lo reconozca.
     pub titulo: String,
     pub objetivo: String,
+    /// Por su nombre. Entonces valen su tarea, su IA y sus instrucciones.
+    pub agente: Option<String>,
     /// No va a cambiar archivos: trabaja en Plan y ve la carpeta del padre como está.
     pub solo_lectura: bool,
 }

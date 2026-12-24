@@ -88,6 +88,9 @@ impl Interno {
             self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "hilo")).map_err(|e| ErrorHilos::Git(e.0))?;
         // `crear` ya comprobó que la ruta se puede escribir como texto.
         let hilo = self.repo.abrir_hilo(proyecto.id, &creada.carpeta.to_string_lossy())?;
+        if let Some(agente) = nuevo.agente {
+            self.repo.poner_agente(hilo.id, agente)?;
+        }
         if nuevo.ciego {
             // Antes del primer aviso.
             self.repo.cegar(hilo.id)?;

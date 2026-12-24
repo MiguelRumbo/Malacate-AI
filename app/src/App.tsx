@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
@@ -7,6 +7,8 @@ import { Consumo } from "./modulos/consumo/Consumo";
 import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
+import { Oficios } from "./modulos/agentes/Oficios";
+import { useAgentes } from "./modulos/agentes/useAgentes";
 import { Agentes } from "./modulos/delegacion/Agentes";
 import { GitHub, type Elegido, type Encargo } from "./modulos/github/GitHub";
 import { Publicar } from "./modulos/github/Publicar";
@@ -110,6 +112,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [enGitHub, setEnGitHub] = useState<Record<number, Elegido>>({});
   const [repoGitHub, setRepoGitHub] = useState<Record<number, string | null>>({});
   const [encargo, setEncargo] = useState<Encargo | null>(null);
+  const [conAgente, setConAgente] = useState<number | null>(null);
   // Uno que acabó mientras la persona veía otra cosa.
   const [listo, setListo] = useState<number | null>(null);
   const avisados = useRef(new Set<number>());
@@ -289,6 +292,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
   const { datos: aprendido, error: sinAprendido } = aprendizaje;
   const memoria = useRecuerdos(puente, proyecto?.id);
+  const agentes = useAgentes(puente, proyecto?.id);
   const hayPregunta = !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta");
   const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[], cual: T) =>
     opciones.map((o) => (hayPregunta && o.id === cual ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={textos.aprendizaje.hayPregunta} /> } : o));
@@ -353,15 +357,19 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
 
   const alHilo = () => setVista("hilo");
 
+  /** Lo que ya avisó el motor es más nuevo que la respuesta: no se pisa. */
+  const siFalta = (todos: Hilo[], nuevo: Hilo) => (todos.some((h) => h.id === nuevo.id) ? todos : [...todos, nuevo]);
+
   function abrirHilo(nuevo: Hilo, estrena: boolean) {
-    setDatos((d) => d && { ...d, hilos: agregarA(d.hilos, nuevo) });
+    setDatos((d) => d && { ...d, hilos: siFalta(d.hilos, nuevo) });
     setAbiertos((a) => ({ ...a, [nuevo.proyecto]: nuevo.id }));
     if (estrena) borradores.current.set(nuevo.id, textos.trabajo.borrador);
     alHilo();
   }
 
-  const nuevoHilo = () => {
+  const nuevoHilo = (agente: number | null = null) => {
     setEncargo(null);
+    setConAgente(agente);
     setVista("nuevo");
   };
 
@@ -389,7 +397,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   }
 
   function alAbiertos(nuevos: Abierto[]) {
-    setDatos((d) => d && { ...d, hilos: nuevos.reduce((todos, a) => agregarA(todos, a.hilo), d.hilos) });
+    setDatos((d) => d && { ...d, hilos: nuevos.reduce((todos, a) => siFalta(todos, a.hilo), d.hilos) });
     setConLfs((l) => [...l, ...nuevos.filter((a) => a.con_lfs).map((a) => a.hilo.id)]);
   }
 
@@ -406,6 +414,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const suyo = hilos.find((h) => h.padre === null && h.situacion === "Abierto" && h.copia && pedido.rama === `hilo/${h.copia.split(/[\\/]/).at(-1)}`);
     if (!suyo) {
       setEncargo(pedido);
+      setConAgente(null);
       setVista("nuevo");
       return;
     }
@@ -504,7 +513,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       const { eleccion, controles, puesto } = caja(proyecto, { ...principal, id: -proyecto.id }, null, preferida);
       return (
         <AbrirHilo
-          key={`${proyecto.id} ${encargo?.titulo}`}
+          key={`${proyecto.id} ${encargo?.titulo} ${conAgente}`}
+          agentes={agentes.lista.filter((a) => a.encendido)}
+          conAgente={conAgente}
           puente={puente}
           proyecto={proyecto}
           inicial={encargo && { titulo: encargo.titulo, objetivo: encargo.texto }}
@@ -576,7 +587,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
         />
-        <Boton className="app-nuevo" onClick={nuevoHilo}>
+        <Boton className="app-nuevo" onClick={() => nuevoHilo()}>
           <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
         </Boton>
         {vista === "hilo" && !panel && (
@@ -643,15 +654,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           ) : vista === "aprendizaje" ? (
             <Aprendizaje key={proyecto.id} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />
           ) : (
-            <Agentes
-              key={proyecto.id}
-              puente={puente}
-              usables={paraPropuesta(proyecto.reglas).ias}
-              hilos={hilos}
-              nombreDe={nombreDe}
-              nombreModelo={modeloDe}
-              alVer={verHilo}
-            />
+            <Fragment key={proyecto.id}>
+              <Oficios
+                puente={puente}
+                proyecto={proyecto.id}
+                ias={proyecto.reglas.ias}
+                agentes={agentes}
+                hilos={hilos}
+                nombreDe={nombreDe}
+                pideDe={(id) => deHilo(id)[0]}
+                alPedir={(a) => nuevoHilo(a.id)}
+                alVer={verHilo}
+              />
+              <Agentes puente={puente} usables={paraPropuesta(proyecto.reglas).ias} hilos={hilos} nombreDe={nombreDe} nombreModelo={modeloDe} alVer={verHilo} />
+            </Fragment>
           )}
         </>
       );
@@ -665,7 +681,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             proyecto={proyecto}
             hilos={hilos}
             alAbrir={abrirHilo}
-            alCrear={nuevoHilo}
+            alCrear={() => nuevoHilo()}
             nombreDe={nombreDe}
             alVer={verHilo}
             alVerCambios={(h) => {

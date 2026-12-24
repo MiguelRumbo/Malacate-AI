@@ -1,6 +1,7 @@
 //! Ayudantes, propuestas y reparto: RF-30, RF-37, RF-38 y RF-39.
 
 use crate::comun::*;
+use contratos::agentes::{Agente, Ficha, Figura};
 use contratos::ajustes::Ajustes;
 use contratos::avisos::Aviso;
 use contratos::delegacion::*;
@@ -15,7 +16,13 @@ use std::sync::atomic::Ordering;
 use std::thread;
 
 fn encargo(titulo: &str, solo_lectura: bool) -> Encargo {
-    Encargo { tarea: Tarea::Implementar, titulo: titulo.into(), objetivo: "haz tu parte".into(), solo_lectura }
+    Encargo {
+        tarea: Tarea::Implementar,
+        titulo: titulo.into(),
+        objetivo: "haz tu parte".into(),
+        agente: None,
+        solo_lectura,
+    }
 }
 
 fn sesion(id: &str) -> Paso {
@@ -570,7 +577,7 @@ fn parte(titulo: &str) -> Parte {
 }
 
 fn nuevo(titulo: &str) -> Nuevo {
-    Nuevo { ciego: false, repositorio: None, titulo: titulo.into(), envio: envio("haz esto") }
+    Nuevo { agente: None, ciego: false, repositorio: None, titulo: titulo.into(), envio: envio("haz esto") }
 }
 
 /// Deja una propuesta en el principal y dice su número.
@@ -692,4 +699,66 @@ fn rf_52_un_recuerdo_queda_propuesto_con_su_ia_y_su_hilo() {
     assert!(avisos.try_iter().any(|a| a == Aviso::Recuerdo { proyecto: 1 }));
     let otra_vez = mundo.hilos.recordar(mundo.hilo, "Montos en centavos");
     assert!(matches!(otra_vez, Err(ErrorDelegar::Invalido(_))));
+}
+
+/// «Revisor», solo lectura. Con otra tarea que la que pide el encargo, para ver cuál vale.
+fn agente(ia: Option<Ia>) -> Agente {
+    let ficha = Ficha {
+        nombre: "Revisor".into(),
+        figura: Figura::Jaguar,
+        instrucciones: "Busca errores graves.".into(),
+        tarea: Tarea::Revisar,
+        modo: Modo::Plan,
+        ia,
+    };
+    Agente { id: 5, proyecto: 1, ficha, encendido: true }
+}
+
+#[test]
+fn rf_51_el_mismo_agente_trabaja_con_las_tres() {
+    let mundo = Mundo::nuevo();
+    mundo.proyectos.0.lock().unwrap().reglas.ias = vec![Ia::Claude, Ia::Codex];
+    *mundo.agentes.0.lock().unwrap() = vec![agente(None)];
+    let recibido = |ia: Ia| {
+        let nuevo = Nuevo { agente: Some(5), envio: Envio { ia: Some(ia), ..envio("mira el pago") }, ..nuevo("Pago") };
+        let hilo = mundo.hilos.abrir(1, nuevo).unwrap().hilo;
+        assert_eq!(hilo.agente, Some(5));
+        quieto(&mundo, hilo.id);
+        let motor = if ia == Ia::Claude { &mundo.claude } else { &mundo.codex };
+        motor.registro.recibidos.lock().unwrap()[0].clone()
+    };
+    for ia in [Ia::Claude, Ia::Codex] {
+        let pedido = recibido(ia);
+        let papel = "Tu papel en este trabajo es «Revisor». Lo escribió la persona:\nBusca errores graves.\n\n";
+        assert!(pedido.mensaje.starts_with(papel) && pedido.mensaje.ends_with("mira el pago"), "{}", pedido.mensaje);
+        assert_eq!(pedido.modo, Modo::Plan);
+    }
+    // Apagado no se puede pedir, y pedirlo no deja nada a medias.
+    let antes = mundo.hilos.todos(1).unwrap().len();
+    mundo.agentes.0.lock().unwrap()[0].encendido = false;
+    assert_eq!(mundo.hilos.abrir(1, Nuevo { agente: Some(5), ..nuevo("Otro") }).unwrap_err(), ErrorHilos::SinAgente);
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), antes);
+    assert!(mundo.hilos.agentes(mundo.hilo).is_empty());
+}
+
+#[test]
+fn rf_51_no_puede_mas_que_quien_lo_pide() {
+    let mundo = Mundo::nuevo();
+    let mut suelto = agente(Some(Ia::Codex));
+    suelto.ficha.modo = Modo::SinFreno;
+    let cuidadoso = Agente { id: 6, ..agente(None) };
+    *mundo.agentes.0.lock().unwrap() = vec![suelto, cuidadoso];
+    mundo.agentes.0.lock().unwrap()[1].ficha.nombre = "Cuidadoso".into();
+    let _padre = padre(&mundo, fin());
+    let _a = ocupado(&mundo);
+    // Codex ya no está en el proyecto: lo hace la que toque, en el modo de quien lo pidió.
+    let pide = |nombre: &str| Encargo { agente: Some(nombre.into()), ..encargo("revisa", false) };
+    let hecho = delegado(&mundo, pide(" revisor "));
+    assert_eq!((hecho.hilo.agente, pedido(&mundo, 1).modo), (Some(5), Modo::Auto));
+    assert!(pedido(&mundo, 1).mensaje.contains("Busca errores graves."));
+    assert_eq!(ultimo_caso(&mundo).tarea, Some(Tarea::Revisar));
+    let _b = ocupado(&mundo);
+    delegado(&mundo, pide("Cuidadoso"));
+    assert_eq!(pedido(&mundo, 2).modo, Modo::Plan);
+    assert!(matches!(mundo.hilos.delegar(mundo.hilo, pide("Nadie")), Err(ErrorDelegar::Invalido(_))));
 }

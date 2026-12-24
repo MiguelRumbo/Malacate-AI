@@ -4,6 +4,7 @@ use crate::repositorio::en_marcha;
 use crate::turno::Salida;
 use crate::vida::{ARCHIVOS, LARGO_TITULO, corto, resumen};
 use crate::{Activos, Interno, ModuloHilos, menor};
+use contratos::agentes::{Agente, Ficha};
 use contratos::avisos::Aviso;
 use contratos::contexto::ErrorContexto;
 use contratos::delegacion::*;
@@ -35,6 +36,13 @@ impl Ayudantes for ModuloHilos {
 
     fn resultado(&self, padre: i64, ayudante: i64) -> Result<Resumen, ErrorDelegar> {
         self.0.resultado(padre, ayudante)
+    }
+
+    fn agentes(&self, padre: i64) -> Vec<(String, String)> {
+        let interno = &self.0;
+        let todos = interno.repo.hilo(padre).ok().and_then(|h| interno.servicios.agentes.todos(h.proyecto).ok());
+        let encendidos = todos.unwrap_or_default().into_iter().filter(|a| a.encendido);
+        encendidos.map(|a| (a.ficha.nombre, a.ficha.instrucciones)).collect()
     }
 
     fn consejos(&self, padre: i64) -> Vec<String> {
@@ -111,6 +119,18 @@ fn explicada(eleccion: Eleccion, proyecto: &Proyecto, agotada: bool) -> (Option<
 }
 
 impl Interno {
+    /// Uno del proyecto, encendido.
+    pub(crate) fn agente(&self, proyecto: i64, cual: impl Fn(&Agente) -> bool) -> Result<Agente, ErrorHilos> {
+        let todos = self.servicios.agentes.todos(proyecto).map_err(|e| ErrorHilos::Base(format!("{e:?}")))?;
+        todos.into_iter().find(|a| a.encendido && cual(a)).ok_or(ErrorHilos::SinAgente)
+    }
+
+    /// Lo que un agente recibe al empezar cada conversación, con la IA que sea.
+    pub(crate) fn papel(&self, hilo: &Hilo) -> Option<String> {
+        let Ficha { nombre, instrucciones, .. } = self.servicios.agentes.uno(hilo.agente?).ok()?.ficha;
+        Some(format!("Tu papel en este trabajo es «{nombre}». Lo escribió la persona:\n{instrucciones}"))
+    }
+
     /// La señal de su turno en marcha y si de verdad sigue: detenido o fallado ya no pide nada.
     fn pidiendo(&self, activos: &Activos, padre: i64) -> Option<Arc<AtomicBool>> {
         let senal = activos.get(&padre).filter(|p| !p.load(Ordering::SeqCst))?;
@@ -133,6 +153,12 @@ impl Interno {
         if datos.padre.is_some() || !self.repo.ajustes().map_err(delegando)?.ayudantes {
             return Err(ErrorDelegar::SinPermiso);
         }
+        let agente = encargo.agente.as_deref().map(|pedido| {
+            let suyo = |a: &Agente| a.ficha.nombre.to_lowercase() == pedido.trim().to_lowercase();
+            self.agente(datos.proyecto, suyo)
+                .map_err(|_| ErrorDelegar::Invalido("No hay un agente con ese nombre".into()))
+        });
+        let agente = agente.transpose()?;
         let titulo: String = encargo.titulo.trim().chars().take(LARGO_TITULO).collect();
         if titulo.is_empty() || encargo.objetivo.trim().is_empty() {
             return Err(ErrorDelegar::Invalido("Falta el título o el objetivo".into()));
@@ -159,8 +185,12 @@ impl Interno {
         let (.., del_turno) = self.repo.ultimo_inicio(padre).map_err(delegando)?.ok_or(ErrorDelegar::SinPermiso)?;
         let proyecto = self.proyecto(datos.proyecto).map_err(delegando)?;
         let del_padre = menor(del_turno, proyecto.reglas.modo);
+        let del_padre = agente.as_ref().map_or(del_padre, |a| menor(a.ficha.modo, del_padre));
         let modo = if encargo.solo_lectura { Modo::Plan } else { del_padre };
-        self.comprobar(&proyecto, modo, None).map_err(delegando)?;
+        // Si el proyecto ya no la permite, lo hace la que toque.
+        let fija = agente.as_ref().and_then(|a| a.ficha.ia).filter(|ia| proyecto.reglas.ias.contains(ia));
+        let tarea = agente.as_ref().map_or(encargo.tarea, |a| a.ficha.tarea);
+        self.comprobar(&proyecto, modo, fija).map_err(delegando)?;
         let carpeta = self.carpeta(&datos, &proyecto).map_err(|m| ErrorDelegar::Fallo(en_palabras(m)))?;
 
         let (copia, desde, sin_guardar, texto) = if modo == Modo::Plan {
@@ -174,7 +204,10 @@ impl Interno {
             (creada.carpeta.to_string_lossy().into_owned(), Some(creada.desde), creada.sin_guardar, texto)
         };
         let id = self.repo.crear_ayudante(&datos, &copia, &titulo, desde.as_deref()).map_err(delegando)?;
-        let envio = Envio { texto, ia: None, modelo: None, esfuerzo: None, modo, tarea: Some(encargo.tarea) };
+        if let Some(agente) = &agente {
+            self.repo.poner_agente(id, agente.id).map_err(delegando)?;
+        }
+        let envio = Envio { texto, ia: fija, modelo: None, esfuerzo: None, modo, tarea: Some(tarea) };
         let (mensaje, hilo) = self.repo.encolar(id, &envio, false).map_err(delegando)?;
         self.anunciar(Aviso::Hilo(hilo));
         self.anunciar(Aviso::HiloCola { hilo: id });
@@ -184,7 +217,7 @@ impl Interno {
         let agotada = primera.is_some_and(|ia| matches!(self.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (ia, modelo, por_que) = explicada(eleccion, &proyecto, agotada);
         // Guardar antes de actuar.
-        let anotado = Contenido::Ayudante { hilo: id, titulo, tarea: encargo.tarea, por_que: por_que.clone() };
+        let anotado = Contenido::Ayudante { hilo: id, titulo, tarea, por_que: por_que.clone() };
         self.guardar(padre, turno, &[anotado], None).map_err(delegando)?;
 
         {

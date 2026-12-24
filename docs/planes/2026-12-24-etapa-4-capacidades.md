@@ -59,12 +59,14 @@ Módulo nuevo `capacidades` 0.1.0, apagable. Un `Conector` tiene nombre, program
 
 ## Corte 4C: agentes
 
+**Construido el 2026-12-24** en su propio módulo, [agentes](../modulos/agentes.md) ([ADR 0025](../adr/0025-agentes-con-oficio.md)). Las capacidades por agente esperan al 4B.
+
 Un `Agente` tiene nombre, instrucciones, tipo de tarea, modo máximo, capacidades y, si se quiere, IA fija. Se usa con `delegar(agente: …)`: es el mismo ayudante de la etapa 2, con instrucciones propias. No se escriben archivos de agentes en las carpetas de las CLIs.
 
-- [ ] `rf_51_el_mismo_agente_trabaja_con_las_tres`
-- [ ] `rf_51_no_puede_mas_que_quien_lo_pide`, ni por sus capacidades.
-- [ ] `un_agente_que_trae_el_repo_no_vale_hasta_aprobarlo`
-- [ ] Pantalla para crear, probar y apagar agentes.
+- [x] `rf_51_el_mismo_agente_trabaja_con_las_tres`
+- [x] `rf_51_no_puede_mas_que_quien_lo_pide`. Por sus capacidades: con el 4B.
+- [x] Un agente que trae el repositorio no vale: no se leen archivos de agentes.
+- [x] Pantalla para crear, cambiar, apagar y pedirle algo a un agente.
 
 ## Lo que hace falta de MiguelRumbo
 
@@ -74,5 +76,5 @@ Un `Agente` tiene nombre, instrucciones, tipo de tarea, modo máximo, capacidade
 
 ## Estado para retomar
 
-- Hecho: 4A, en la rama `feat/etapas-3-en-adelante`.
-- Siguiente paso exacto: 4C, agentes. El 4B espera la decisión 2.
+- Hecho: 4A y 4C, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: 4B, cuando MiguelRumbo confirme la decisión 2.

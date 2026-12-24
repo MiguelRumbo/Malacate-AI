@@ -253,7 +253,8 @@
   font-size: 16px;
 }
 
-.equipo h3 {
+.equipo h3,
+.equipo h4 {
   margin: 0;
   font-size: 15px;
 }

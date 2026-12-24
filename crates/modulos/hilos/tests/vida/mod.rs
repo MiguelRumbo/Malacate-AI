@@ -14,7 +14,7 @@ fn sesion(id: &str) -> Paso {
 }
 
 fn nuevo(titulo: &str, objetivo: &str) -> Nuevo {
-    Nuevo { ciego: false, repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
+    Nuevo { agente: None, ciego: false, repositorio: None, titulo: titulo.into(), envio: envio(objetivo) }
 }
 
 fn hilo(mundo: &Mundo, id: i64) -> Hilo {
@@ -66,6 +66,7 @@ fn rf_31_lo_que_no_se_puede_abrir_no_deja_copia() {
     assert_eq!(falla(nuevo("a", " ")), ErrorHilos::TextoVacio);
     // RF-11: la lista de IAs también vale para un hilo nuevo.
     let con_codex = Nuevo {
+        agente: None,
         ciego: false,
         repositorio: None,
         envio: Envio { ia: Some(Ia::Codex), ..envio("algo") },
@@ -325,6 +326,7 @@ fn rf_32_esperar_cuota_suelta_el_lugar() {
     esperar("la cuota", || matches!(hilo(&mundo, uno).estado, Estado::EsperaCuota { .. }));
     mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
     let con_codex = Nuevo {
+        agente: None,
         ciego: false,
         repositorio: None,
         titulo: "dos".into(),

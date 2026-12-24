@@ -2,6 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Agente,
   AComparar,
   Abierto,
   Adjunto,
@@ -25,6 +26,7 @@ import type {
   Equipo,
   Estado,
   Evento,
+  Ficha,
   Filtro,
   Hallazgo,
   Hilo,
@@ -60,6 +62,7 @@ import type {
   Vista,
 } from "./contratos";
 import { comparacionesSimuladas } from "./simulado/comparaciones";
+import { agentesSimulados } from "./simulado/agentes";
 import { githubSimulado } from "./simulado/github";
 import { revisionSimulada } from "./simulado/revision";
 import { vistaSimulada } from "./simulado/vista";
@@ -175,6 +178,12 @@ export interface Puente {
   recuerdos(proyecto: number): Promise<Recuerdo[]>;
   /** Con texto se guarda así; con `null` se descarta. */
   responderRecuerdo(id: number, guardar: string | null): Promise<Decision | null>;
+  /** Un proyecto que nunca los tuvo empieza con los de fábrica. */
+  agentes(proyecto: number): Promise<Agente[]>;
+  crearAgente(proyecto: number, ficha: Ficha): Promise<Agente>;
+  cambiarAgente(id: number, ficha: Ficha): Promise<Agente>;
+  encenderAgente(id: number, encendido: boolean): Promise<Agente>;
+  quitarAgente(id: number): Promise<void>;
   adjuntos(proyecto: number): Promise<Adjunto[]>;
   /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
   elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
@@ -292,6 +301,11 @@ export const puenteTauri: Puente = {
   quitarDecision: (id) => pedir("quitar_decision", { id }),
   recuerdos: (proyecto) => pedir("recuerdos", { proyecto }),
   responderRecuerdo: (id, guardar) => pedir("responder_recuerdo", { id, guardar }),
+  agentes: (proyecto) => pedir("agentes", { proyecto }),
+  crearAgente: (proyecto, ficha) => pedir("crear_agente", { proyecto, ficha }),
+  cambiarAgente: (id, ficha) => pedir("cambiar_agente", { id, ficha }),
+  encenderAgente: (id, encendido) => pedir("encender_agente", { id, encendido }),
+  quitarAgente: (id) => pedir("quitar_agente", { id }),
   adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
   elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
   adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),
@@ -480,7 +494,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 
   // El primer proyecto ya trae conversación.
-  hilos.set(1, { id: 1, proyecto: 1, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null });
+  hilos.set(1, { id: 1, proyecto: 1, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null });
   anotar(1, { tipo: "Mensaje", dato: t.pedido });
   anotar(1, inicio("Claude"));
   anotar(1, { tipo: "Texto", dato: t.respuesta });
@@ -507,7 +521,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     t.ayudantes.forEach(({ titulo, tarea, por_que }, i) => {
       const ia: Ia = i ? "Claude" : "Codex";
       const id = 900 + i;
-      hilos.set(id, { id, proyecto: 1, copia: `${t.copias.base}/${id}`, padre: 1, titulo, ia, situacion: "Abierto", estado: { tipo: "Trabajando" }, sin_ver: false, movido: null, antes: null });
+      hilos.set(id, { id, proyecto: 1, copia: `${t.copias.base}/${id}`, padre: 1, titulo, ia, situacion: "Abierto", estado: { tipo: "Trabajando" }, sin_ver: false, movido: null, antes: null, agente: i ? 3 : null });
       anotar(1, { tipo: "Ayudante", dato: { hilo: id, titulo, tarea, por_que } });
       anotar(id, { tipo: "Mensaje", dato: titulo });
       anotar(id, inicio(ia));
@@ -573,7 +587,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.
-      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null });
+      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null });
       return { ...hiloDe(proyecto) };
     },
     hilos: async (proyecto) => [...hilos.values()].filter((h) => h.proyecto === proyecto).map((h) => ({ ...h })),
@@ -584,12 +598,12 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async retomarCopia(proyecto, copia) {
       const ya = [...hilos.values()].find((h) => h.copia === copia);
       if (ya) return { ...ya };
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null };
       hilos.set(hilo.id, hilo);
       return { ...hilo };
     },
-    async abrirHilo(proyecto, { titulo, envio }) {
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null };
+    async abrirHilo(proyecto, { titulo, envio, agente }) {
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente };
       hilos.set(hilo.id, hilo);
       copias.push({ carpeta: hilo.copia!, rama: `hilo/${hilo.id}`, estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: Date.now() });
       anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
@@ -744,6 +758,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decisiones.push(nueva);
       return { ...nueva };
     },
+    ...agentesSimulados(),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),
     async permitirSiempre(id) {

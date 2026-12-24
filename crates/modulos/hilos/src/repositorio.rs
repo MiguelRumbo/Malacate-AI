@@ -116,6 +116,8 @@ CREATE TABLE notas (
 );
 ";
 
+const AGENTES: &str = "ALTER TABLE hilos ADD COLUMN agente INTEGER;";
+
 /// Forma parte de una comparación sin resolver.
 const CIEGOS: &str = "ALTER TABLE hilos ADD COLUMN ciego INTEGER NOT NULL DEFAULT 0;";
 
@@ -155,7 +157,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS])
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES])
             .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
@@ -312,6 +314,10 @@ impl Repositorio {
                 .query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?
                 .collect()
         })
+    }
+
+    pub fn poner_agente(&self, hilo: i64, agente: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET agente = ?2 WHERE id = ?1", [hilo, agente]).map(drop))
     }
 
     pub fn cegar(&self, hilo: i64) -> Result<(), ErrorHilos> {
@@ -851,7 +857,8 @@ const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
     EXISTS (SELECT 1 FROM eventos WHERE hilo = hilos.id AND numero > visto AND contenido = '{\"tipo\":\"Fin\"}'),
     (SELECT cuando FROM eventos WHERE hilo = hilos.id ORDER BY numero DESC LIMIT 1),
     (SELECT t.ia FROM turnos t WHERE t.hilo = hilos.id
-        AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1)";
+        AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1),
+    agente";
 
 const NOTA: &str = "id, hilo, sobre, texto, creada";
 
@@ -897,6 +904,7 @@ fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
         sin_ver: fila.get(8)?,
         movido: fila.get(9)?,
         antes: ia(10)?,
+        agente: fila.get(11)?,
     })
 }
 

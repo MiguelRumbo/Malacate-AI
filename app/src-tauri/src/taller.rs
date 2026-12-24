@@ -1,9 +1,11 @@
 //! El único lugar que conoce los módulos concretos.
 
+use agentes::ModuloAgentes;
 use aprendizaje::ModuloAprendizaje;
 use comparaciones::ModuloComparaciones;
 use consumo::{ModuloConsumo, Registros};
 use contexto::ModuloContexto;
+use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::comparaciones::Comparaciones;
 use contratos::consumo::Consumos;
@@ -40,6 +42,7 @@ pub struct Taller {
     pub cuotas: Arc<dyn Cuotas>,
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
+    pub agentes: Arc<dyn Agentes>,
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
@@ -119,7 +122,10 @@ impl Taller {
             ModuloAprendizaje::abrir(base.clone(), proyectos.clone(), cuotas.clone())
                 .map_err(|e| falla(format!("{e:?}")))?,
         );
+        let agentes: Arc<dyn Agentes> =
+            Arc::new(ModuloAgentes::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
         let servicios = Servicios {
+            agentes: agentes.clone(),
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
             cuotas: cuotas.clone(),
@@ -154,6 +160,7 @@ impl Taller {
             cuotas,
             consumo,
             aprendizaje,
+            agentes,
             contexto,
             git,
             github,
@@ -326,6 +333,7 @@ mod pruebas {
         let nuevos: Vec<Nuevo> = partes
             .into_iter()
             .map(|p| Nuevo {
+                agente: None,
                 ciego: false,
                 repositorio: None,
                 titulo: p.titulo,
@@ -402,8 +410,13 @@ mod pruebas {
 
         let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
-        let nuevo =
-            |titulo: &str| Nuevo { ciego: false, repositorio: None, titulo: titulo.into(), envio: envio("hola") };
+        let nuevo = |titulo: &str| Nuevo {
+            agente: None,
+            ciego: false,
+            repositorio: None,
+            titulo: titulo.into(),
+            envio: envio("hola"),
+        };
         let uno = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
         let dos = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
         assert_eq!((uno.sin_guardar, uno.con_lfs), (1, false));
@@ -453,7 +466,13 @@ mod pruebas {
         git(&carpeta, &["commit", "-qm", "uno"]);
         let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
-        let nuevo = Nuevo { ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("cambia el recibo") };
+        let nuevo = Nuevo {
+            agente: None,
+            ciego: false,
+            repositorio: None,
+            titulo: "Pago".into(),
+            envio: envio("cambia el recibo"),
+        };
         let hilo = taller.hilos.abrir(proyecto.id, nuevo).unwrap().hilo;
         let actual = || taller.hilos.todos(proyecto.id).unwrap().into_iter().find(|h| h.id == hilo.id).unwrap();
         let listo = |turnos: usize| {
@@ -523,6 +542,7 @@ mod pruebas {
         taller.proyectos.agregar_repositorio(proyecto, &servidor).unwrap();
         let abrir = |repositorio: Option<&PathBuf>| {
             let nuevo = Nuevo {
+                agente: None,
                 ciego: false,
                 repositorio: repositorio.cloned(),
                 titulo: "Pago".into(),

@@ -12,6 +12,7 @@ struct Doble {
     pedidos: Mutex<Vec<(i64, String)>>,
     falla: Mutex<Option<ErrorDelegar>>,
     respuesta: Mutex<String>,
+    agentes: Mutex<Vec<(String, String)>>,
 }
 
 impl Doble {
@@ -37,12 +38,14 @@ fn hilo(id: i64, estado: Estado) -> Hilo {
         sin_ver: false,
         movido: None,
         antes: None,
+        agente: None,
     }
 }
 
 impl Ayudantes for Doble {
     fn delegar(&self, padre: i64, encargo: Encargo) -> Result<Delegado, ErrorDelegar> {
-        let Encargo { tarea, titulo, objetivo, solo_lectura } = encargo;
+        let Encargo { tarea, titulo, objetivo, agente, solo_lectura } = encargo;
+        let objetivo = agente.map_or(objetivo.clone(), |a| format!("{objetivo} por {a}"));
         self.anotar(padre, format!("delegar {tarea:?} {titulo} {objetivo} {solo_lectura}"))?;
         Ok(Delegado {
             hilo: hilo(7, Estado::Trabajando),
@@ -63,6 +66,9 @@ impl Ayudantes for Doble {
             archivos: vec!["a.rs".into()],
             rama: Some("hilo/x".into()),
         })
+    }
+    fn agentes(&self, _: i64) -> Vec<(String, String)> {
+        self.agentes.lock().unwrap().clone()
     }
     fn consejos(&self, _: i64) -> Vec<String> {
         vec!["Corre las pruebas antes".into()]
@@ -471,4 +477,27 @@ fn rf_52_una_ia_propone_un_recuerdo_desde_cualquier_hilo() {
     for malo in [json!({}), json!({"texto":" "}), json!({"texto":"a".repeat(2001)})] {
         assert!(texto_y_error(&hablar(&s, &llamada("proponer_recuerdo", malo)).unwrap()).1);
     }
+}
+
+#[test]
+fn rf_51_la_ia_ve_los_agentes_y_los_pide_por_su_nombre() {
+    let e = escena();
+    let secreto = secreto(&e.modulo.abrir(1, Alcance::Delegar).unwrap());
+    let delegar = || {
+        let lista = hablar(&secreto, &json!({"jsonrpc":"2.0","id":1,"method":"tools/list"})).unwrap();
+        lista["result"]["tools"][0]["inputSchema"].clone()
+    };
+    assert!(delegar()["properties"].get("agente").is_none());
+    let largo = format!("Busca\nerrores {}", "x".repeat(4_000));
+    *e.doble.agentes.lock().unwrap() = vec![("Revisa".into(), largo)];
+    let esquema = delegar();
+    assert_eq!(esquema["properties"]["agente"]["enum"], json!(["Revisa"]));
+    let dice = esquema["properties"]["agente"]["description"].as_str().unwrap();
+    assert!(dice.contains("Revisa: Busca errores xxx") && dice.len() < 300, "{dice}");
+    assert!(!esquema["required"].as_array().unwrap().contains(&json!("agente")));
+
+    let mut pide = encargo();
+    pide["agente"] = json!("Revisa");
+    hablar(&secreto, &llamada("delegar", pide)).unwrap();
+    assert!(e.doble.vistos()[0].1.contains("por Revisa"));
 }

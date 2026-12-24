@@ -54,7 +54,7 @@ test("rf_62_lo_que_no_se_sabe_dice_sin_dato_y_no_cero", async () => {
 });
 
 test("rf_62_el_alcance_y_el_periodo_llegan_al_informe_con_medianoche_local", async () => {
-  const hilo = { id: 30, proyecto: 1, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null };
+  const hilo = { id: 30, proyecto: 1, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: null };
   const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], hilos: [hilo] });
   const ultimo = () => puente.consumo.mock.lastCall![0];
   await screen.findByText(t.noPagaste);

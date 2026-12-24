@@ -193,7 +193,11 @@ movido: number | null,
 /**
  * La última que trabajó antes de `ia`, si cambió.
  */
-antes: Ia | null, };
+antes: Ia | null, 
+/**
+ * El agente que lo hace, con sus instrucciones.
+ */
+agente: number | null, };
 
 export type Nuevo = { titulo: string, 
 /**
@@ -203,7 +207,11 @@ repositorio: string | null,
 /**
  * El objetivo: es su primer mensaje.
  */
-envio: Envio, };
+envio: Envio, 
+/**
+ * Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
+ */
+agente: number | null, };
 
 export type Abierto = { hilo: Hilo, 
 /**
@@ -325,7 +333,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "YaAbierta" } | { "tipo": "SinPunto" } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinPunto" } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -664,6 +672,38 @@ casos: number,
 desde: number, };
 
 export type Conteo = { ia: Ia, modelo: string | null, casos: number, };
+
+export type Figura = "venado" | "arana" | "tecolote" | "mariposa" | "conejo" | "murcielago" | "jaguar" | "rana";
+
+export type Ficha = { 
+/**
+ * Único en el proyecto, sin distinguir mayúsculas: por él lo piden las IAs.
+ */
+nombre: string, figura: Figura, 
+/**
+ * Lo escribe la persona. Va al empezar cada conversación suya, sea con la IA que sea.
+ */
+instrucciones: string, 
+/**
+ * Con ella decide el reparto quién lo hace.
+ */
+tarea: Tarea, 
+/**
+ * Con lo más que empieza, y nunca más que quien lo pide. En su hilo, la persona puede darle otro.
+ */
+modo: Modo, 
+/**
+ * Siempre esta, mientras el proyecto la permita. `None`: la que toque.
+ */
+ia: Ia | null, };
+
+export type Agente = { id: number, proyecto: number, ficha: Ficha, 
+/**
+ * Apagado, ninguna IA lo ve ni lo puede pedir.
+ */
+encendido: boolean, };
+
+export type ErrorAgentes = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
 
 export type Preferida = { ia: Ia, 
 /**

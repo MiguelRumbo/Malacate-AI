@@ -1,6 +1,7 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
+use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
@@ -715,4 +716,29 @@ pub fn responder_recuerdo(
     guardar: Option<String>,
 ) -> Result<Option<Decision>, ErrorContexto> {
     taller.contexto.responder_recuerdo(id, guardar.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn agentes(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Agente>, ErrorAgentes> {
+    taller.agentes.todos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn crear_agente(taller: State<'_, Taller>, proyecto: i64, ficha: Ficha) -> Result<Agente, ErrorAgentes> {
+    taller.agentes.crear(proyecto, &ficha)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_agente(taller: State<'_, Taller>, id: i64, ficha: Ficha) -> Result<Agente, ErrorAgentes> {
+    taller.agentes.cambiar(id, &ficha)
+}
+
+#[tauri::command(async)]
+pub fn encender_agente(taller: State<'_, Taller>, id: i64, encendido: bool) -> Result<Agente, ErrorAgentes> {
+    taller.agentes.encender(id, encendido)
+}
+
+#[tauri::command(async)]
+pub fn quitar_agente(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgentes> {
+    taller.agentes.quitar(id)
 }

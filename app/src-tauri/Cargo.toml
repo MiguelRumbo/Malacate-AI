@@ -26,6 +26,7 @@ git.workspace = true
 github.workspace = true
 hilos.workspace = true
 motores.workspace = true
+agentes.workspace = true
 comparaciones.workspace = true
 navegador.workspace = true
 nucleo.workspace = true

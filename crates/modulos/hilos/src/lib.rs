@@ -11,6 +11,7 @@ mod resultados;
 mod turno;
 mod vida;
 
+use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
 use contratos::consumo::Consumos;
@@ -44,6 +45,7 @@ pub struct Servicios {
     pub git: Arc<dyn Git>,
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
+    pub agentes: Arc<dyn Agentes>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
@@ -383,7 +385,14 @@ fn menor(a: Modo, b: Modo) -> Modo {
 
 impl ModuloHilos {
     /// `propuesta`: el evento del que salió.
-    fn abrir_parte(&self, proyecto: i64, nuevo: Nuevo, propuesta: Option<i64>) -> Result<Abierto, ErrorHilos> {
+    fn abrir_parte(&self, proyecto: i64, mut nuevo: Nuevo, propuesta: Option<i64>) -> Result<Abierto, ErrorHilos> {
+        if let Some(agente) = nuevo.agente {
+            let ficha = self.0.agente(proyecto, |a| a.id == agente)?.ficha;
+            let envio = &mut nuevo.envio;
+            envio.modo = menor(envio.modo, ficha.modo);
+            envio.tarea = envio.tarea.or(Some(ficha.tarea));
+            envio.ia = envio.ia.or(ficha.ia);
+        }
         let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
         if let Some(propuesta) = propuesta {
             self.0.repo.salio_de(hilo, propuesta)?;

@@ -36,7 +36,10 @@ fn rf_40_cada_periodo_compara_con_su_punto() {
     assert_ne!(desde(&mundo, Periodo::UltimoTurno).unwrap(), primera);
     let h = mundo
         .hilos
-        .abrir(1, Nuevo { ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") })
+        .abrir(
+            1,
+            Nuevo { agente: None, ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") },
+        )
         .unwrap()
         .hilo;
     assert_eq!(mundo.hilos.cambios(h.id, Periodo::TodoElHilo).unwrap().archivos[0].ruta, "c0");
@@ -63,7 +66,10 @@ fn rf_40_vaciar_un_hilo_suelta_sus_marcas() {
     mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), fin()]);
     let h = mundo
         .hilos
-        .abrir(1, Nuevo { ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") })
+        .abrir(
+            1,
+            Nuevo { agente: None, ciego: false, repositorio: None, titulo: "Pago".into(), envio: envio("haz el pago") },
+        )
         .unwrap()
         .hilo;
     let listo = || mundo.hilos.todos(1).unwrap().iter().any(|x| x.id == h.id && x.estado == Estado::Listo);

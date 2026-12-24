@@ -503,6 +503,11 @@ impl Interno {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
             None => texto,
         };
+        // Al empezar conversación, también si la sigue otra IA: así el papel no depende de quién lo haga.
+        let mensaje = match self.papel(&antes).filter(|_| sesion.is_none()) {
+            Some(papel) => format!("{papel}\n\n{mensaje}"),
+            None => mensaje,
+        };
         let lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
         let pedido = Pedido {

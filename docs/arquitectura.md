@@ -22,7 +22,8 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Qué puede hacer una IA sin preguntar | [`permisos`](modulos/permisos.md) |
 | Ramas, worktrees, cambios y rescates | [`git`](modulos/git.md) |
 | Pull requests, issues y publicar | [`github`](modulos/github.md) |
-| MCP, skills, plugins y agentes | `capacidades` (etapa 4) |
+| Agentes con instrucciones propias | [`agentes`](modulos/agentes.md) (etapa 4) |
+| MCP, skills y plugins | `capacidades` (etapa 4) |
 | Flujos repetibles y comparaciones | `pipelines` (etapa 5) |
 | Comparar dos IAs sin saber cuál es cuál | [`comparaciones`](modulos/comparaciones.md) (etapa 5) |
 | Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
@@ -78,6 +79,7 @@ malacate-ai/
 │       ├── git/
 │       ├── github/
 │       ├── navegador/
+│       ├── agentes/
 │       └── comparaciones/
 ├── app/
 │   ├── src-tauri/        arma los módulos y expone comandos
@@ -144,7 +146,8 @@ Las líneas punteadas son etapas posteriores.
 | `consumo` | tokens, tiempos y equivalente por API | `hilos` | sí | 1–2 |
 | `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `consumo`, `cuotas`, `proyectos` | sí | 2 |
 | `github` | pull requests e issues | `git` | sí | 3 |
-| `capacidades` | MCP, skills, plugins y agentes | `motores` | sí | 4 |
+| `agentes` | oficios con instrucciones, para cualquier IA | nada | uno por uno | 4 |
+| `capacidades` | MCP, skills y plugins | `motores` | sí | 4 |
 | `pipelines` | flujos y comparaciones | `hilos` | sí | 5 |
 | `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |

@@ -175,7 +175,13 @@ impl Comparaciones for ModuloComparaciones {
                 modo: que.modo,
                 tarea: Some(que.tarea),
             };
-            let nuevo = Nuevo { titulo: que.titulo.clone(), repositorio: que.repositorio.clone(), envio, ciego: true };
+            let nuevo = Nuevo {
+                titulo: que.titulo.clone(),
+                repositorio: que.repositorio.clone(),
+                envio,
+                agente: None,
+                ciego: true,
+            };
             match self.hilos.abrir(proyecto, nuevo) {
                 Ok(abierto) => {
                     repositorio::abierto(&self.base, id, parte.letra, abierto.hilo.id, abierto.sin_guardar)
