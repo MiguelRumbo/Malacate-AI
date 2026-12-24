@@ -19,6 +19,8 @@ pub struct EstadoMotor {
     modos: Vec<Modo>,
 }
 
+const SIN_SESION: &str = "Inicia sesión";
+
 #[tauri::command(async)]
 pub fn proyectos(taller: State<'_, Taller>) -> Result<Vec<Proyecto>, ErrorProyectos> {
     taller.proyectos.listar()
@@ -49,18 +51,21 @@ pub fn motores(taller: State<'_, Taller>) -> Vec<EstadoMotor> {
         .map(|motor| {
             std::thread::spawn(move || {
                 let (ia, modos) = (motor.ia(), motor.modos());
-                let datos = motor.version().and_then(|version| Ok((version, motor.modelos()?)));
                 let sin_modos = modos.is_empty().then(|| "En este equipo no se puede limitar lo que hace".to_string());
-                match datos {
-                    Ok((version, modelos)) => {
-                        EstadoMotor { ia, version: Some(version), problema: sin_modos, modelos, modos }
+                match motor.version() {
+                    // Sin la lista de modelos todavía se puede trabajar con el de siempre.
+                    Ok(version) => {
+                        let modelos = motor.modelos();
+                        let sin_sesion = matches!(modelos, Err(ErrorMotor::SinSesion)).then(|| SIN_SESION.to_string());
+                        let (version, problema) = (Some(version), sin_modos.or(sin_sesion));
+                        EstadoMotor { ia, version, problema, modelos: modelos.unwrap_or_default(), modos }
                     }
                     Err(error) => EstadoMotor {
                         ia,
                         version: None,
                         problema: Some(match error {
                             ErrorMotor::NoInstalado(_) => "Sin instalar".into(),
-                            ErrorMotor::SinSesion => "Inicia sesión".into(),
+                            ErrorMotor::SinSesion => SIN_SESION.into(),
                             otro => otro.to_string(),
                         }),
                         modelos: Vec::new(),

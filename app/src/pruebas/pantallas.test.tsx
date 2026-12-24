@@ -297,6 +297,28 @@ test("si la IA del proyecto no está disponible, se dice y no hay caja", async (
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
+test("Detener sigue a la mano aunque la IA deje de estar disponible", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({ estado: { tipo: "Trabajando" }, motores: [motor({ version: null, problema: "no respondió" })] });
+  render(<App puente={puente} />);
+  await screen.findByText(textos.hilo.sinIa("Claude"));
+  await usuario.click(boton(textos.caja.detener));
+  expect(puente.detener).toHaveBeenCalledWith(1);
+});
+
+test("lo que se escribe mientras sale un envío queda como borrador", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
+  let salio = () => {};
+  puente.enviar.mockImplementation((_h, envio) => new Promise((r) => (salio = () => r({ id: 1, envio }))));
+  render(<App puente={puente} />);
+  await usuario.type(await caja(), "uno{Enter} y algo más");
+  await act(async () => salio());
+  await usuario.click(screen.getByRole("button", { name: /Dos/ }));
+  await usuario.click(screen.getByRole("button", { name: /Uno/ }));
+  expect((await caja()).value).toBe("uno y algo más");
+});
+
 test("lo escrito no se pierde al cambiar de proyecto ni pasa al otro", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });

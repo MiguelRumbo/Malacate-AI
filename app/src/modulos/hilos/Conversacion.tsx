@@ -97,6 +97,8 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
     }
   }
 
+  const detener = () => void pedir(() => puente.detener(hilo.id), "SinTurno");
+
   return (
     <section className={`hilo ${vacio ? "vacio" : ""}`} aria-label={t.conversacion}>
       <p className="solo-lectores" role="status">
@@ -131,37 +133,37 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
           ))}
           {/* Siempre montado: el aviso de un permiso no se pierde aunque no quede nada que enseñar. */}
           <Riel ia={iaDe(turnos.at(-1)?.[1] ?? [])} trabajando={estado === "Trabajando"}>
-              {permisos}
-              {hilo.estado.tipo === "Interrumpido" && (
-                <Interrumpido
-                  motivo={hilo.estado.dato}
-                  ia={iaDe(turnos.at(-1)?.[1] ?? []) ?? ia}
-                  hayCola={cola.length > 0}
-                  alContinuar={() => void pedir(() => puente.continuar(hilo.id))}
-                />
-              )}
-              {cola.map((m) => (
-                <MensajePersona
-                  key={m.id}
-                  texto={m.envio.texto}
-                  pie={
-                    <Boton
-                      onClick={() =>
-                        void pedir(async () => {
-                          try {
-                            await puente.retirar(m.id);
-                          } finally {
-                            await releerCola();
-                          }
-                        }, "YaEnviado")
-                      }
-                    >
-                      {textos.cola.noEnviar}
-                    </Boton>
-                  }
-                />
-              ))}
-            </Riel>
+            {permisos}
+            {hilo.estado.tipo === "Interrumpido" && (
+              <Interrumpido
+                motivo={hilo.estado.dato}
+                ia={iaDe(turnos.at(-1)?.[1] ?? []) ?? ia}
+                hayCola={cola.length > 0}
+                alContinuar={() => void pedir(() => puente.continuar(hilo.id))}
+              />
+            )}
+            {cola.map((m) => (
+              <MensajePersona
+                key={m.id}
+                texto={m.envio.texto}
+                pie={
+                  <Boton
+                    onClick={() =>
+                      void pedir(async () => {
+                        try {
+                          await puente.retirar(m.id);
+                        } finally {
+                          await releerCola();
+                        }
+                      }, "YaEnviado")
+                    }
+                  >
+                    {textos.cola.noEnviar}
+                  </Boton>
+                }
+              />
+            ))}
+          </Riel>
         </div>
       </div>
 
@@ -184,7 +186,7 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
               irAlFinal();
             }}
             trabajando={enMarcha}
-            alDetener={() => void pedir(() => puente.detener(hilo.id), "SinTurno")}
+            alDetener={detener}
             controles={controles}
             estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" ? t.estado.Trabajando : undefined}
             marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : vacio ? t.nuevo.marcador : undefined}
@@ -198,7 +200,12 @@ export function Conversacion({ puente, hilo, ia, eleccion, controles, permisos, 
             conservado={t.sinIaConservado}
             sigue={t.sinIaSigue}
             ia={ia}
-            acciones={<Boton onClick={props.alRevisarIas}>{textos.proyectos.revisar}</Boton>}
+            acciones={
+              <>
+                {enMarcha && <Boton onClick={detener}>{textos.caja.detener}</Boton>}
+                <Boton onClick={props.alRevisarIas}>{textos.proyectos.revisar}</Boton>
+              </>
+            }
           />
         )}
       </div>

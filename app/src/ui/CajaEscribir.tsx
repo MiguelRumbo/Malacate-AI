@@ -22,6 +22,13 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
   const [texto, setTexto] = useState(textoInicial);
   const [fallo, setFallo] = useState<string | null>(null);
   const enviando = useRef(false);
+  const escrito = useRef(textoInicial);
+
+  function escribir(nuevo: string) {
+    escrito.current = nuevo;
+    setTexto(nuevo);
+    alEscribir?.(nuevo);
+  }
 
   async function enviar() {
     if (!texto.trim() || enviando.current) return;
@@ -30,8 +37,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
     try {
       await alEnviar(texto);
       // Si se siguió escribiendo mientras salía, no se borra.
-      setTexto((ahora) => (ahora === texto ? "" : ahora));
-      alEscribir?.("");
+      if (escrito.current === texto) escribir("");
     } catch (error) {
       setFallo(explicar?.(error) ?? textos.caja.noSeEnvio);
     } finally {
@@ -54,10 +60,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
           placeholder={marcador ?? (trabajando ? textos.caja.marcadorTrabajando : textos.caja.marcador)}
           rows={Math.min(8, texto.split("\n").length)}
           value={texto}
-          onChange={(e) => {
-            setTexto(e.target.value);
-            alEscribir?.(e.target.value);
-          }}
+          onChange={(e) => escribir(e.target.value)}
           onKeyDown={tecla}
         />
         {estado && <span className="caja-estado">{estado}</span>}
