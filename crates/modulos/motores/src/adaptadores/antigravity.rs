@@ -504,6 +504,7 @@ fn traducir(llamada: &Value) -> Accion {
                 comando: comando.into(),
                 carpeta: textos(&["cwd", "Cwd"]).first().map(PathBuf::from),
             },
+            [] if llamada["name"] == "call_mcp_tool" => herramienta(entrada).unwrap_or_else(dudosa),
             _ => dudosa(),
         },
         "edit" if !rutas.is_empty() => Accion::Escribir { rutas },
@@ -846,6 +847,25 @@ mod pruebas {
         t.leer(&nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","kind":"execute","rawInput":{"command":"ls"}})));
         let paso = t.leer(&solicitud(json!({"toolCallId":"a"})));
         assert!(matches!(&paso.eventos[..], [E::Permiso(s)] if s.accion == Accion::Ejecutar { comando: "ls".into(), carpeta: None }));
+    }
+
+    #[test]
+    fn reconoce_un_ayudante_como_lo_pide_la_cli() {
+        let accion = |llamada: Value| {
+            let paso = en_turno(pedido(Modo::Auto)).leer(&solicitud(llamada));
+            let [E::Permiso(s)] = &paso.eventos[..] else { panic!("{paso:?}") };
+            s.accion.clone()
+        };
+        let datos = json!({"Arguments":{"tarea":"prueba"},"ServerName":"malacate","ToolName":"delegar"});
+        let real = json!({"toolCallId":"c","name":"call_mcp_tool","kind":"execute","title":"MCP Tool delegar","rawInput":datos});
+        assert_eq!(accion(real.clone()), Accion::Herramienta { nombre: "malacate/delegar".into() });
+        // Un comando no se disfraza de ayudante.
+        let mut disfraz = real.clone();
+        disfraz["rawInput"]["CommandLine"] = "git push".into();
+        assert_eq!(accion(disfraz), Accion::Ejecutar { comando: "git push".into(), carpeta: None });
+        let mut otra = real;
+        otra["name"] = "run_command".into();
+        assert!(matches!(accion(otra), Accion::Desconocida { .. }));
     }
 
     #[test]

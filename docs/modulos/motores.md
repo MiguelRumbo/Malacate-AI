@@ -1,6 +1,6 @@
 # Módulo `motores`
 
-- Estado: en construcción, etapa 0. Falta el ensayo con IAs reales
+- Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
 - Contrato: `crates/contratos/src/motores.rs` · versión 0.2.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
@@ -79,7 +79,7 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 Con cualquier modo que no sea Sin freno, y solo durante el turno:
 
 - **Claude:** hooks y servidores MCP personales. Conserva la sesión y el `CLAUDE.md`.
-- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta.
+- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta. Al abrir la conversación se le explica ese límite, o confunde «no lo veo» con «no existe» y se rinde.
 - **Antigravity:** nada. No se encontró cómo ignorar sus permisos guardados en una ejecución.
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
@@ -98,7 +98,7 @@ RF-01, RF-02, RF-14, RF-25 y RF-26. Cada adaptador se prueba con muestras guarda
 ## Pendientes y riesgos
 
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
-- **Antigravity no ofrece Auto todavía:** un permiso guardado antes por la persona se cumple sin consultar a Malacate.
+- **Antigravity no ofrece Auto todavía:** crea archivos del proyecto sin consultar, también en Preguntar, y un permiso guardado antes por la persona se cumple sin consultar a Malacate.
 - **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
 - El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.
 - En Claude, al retomar una sesión, el consumo no incluye a sus subagentes.

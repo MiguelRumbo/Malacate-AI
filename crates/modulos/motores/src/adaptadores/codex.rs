@@ -187,6 +187,12 @@ const NEGADOS: &[&str] = &[
     "**/credentials.json", "**/terraform.tfstate*",
 ];
 
+/// Sin esto cree que lo que no ve no existe, y se rinde en vez de pedir permiso.
+const AVISO: &str = "Tu entorno solo deja leer este proyecto. Para cualquier comando que publique, instale, compile, pruebe, \
+    use la red, escriba archivos o toque algo fuera del proyecto, pide permiso de ejecutarlo fuera del entorno desde el primer \
+    intento. Lo que está fuera del proyecto se ve como si no existiera: si un comando dice que algo no existe o no se encuentra, \
+    no lo creas ni termines ahí; repite ese mismo comando pidiendo permiso. Si te lo niegan, no busques otra forma.";
+
 fn archivos_del_perfil() -> String {
     let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
     // Codex se lanza a sí mismo dentro de su encierro.
@@ -368,6 +374,11 @@ impl Traductor {
             params["model"] = json!(modelo);
         }
         self.encerrar(&mut params, "sandbox", json!("danger-full-access"));
+        if self.frenado() {
+            // Lo que la persona ya le pedía a Codex se conserva.
+            let propias = config["developer_instructions"].as_str().unwrap_or_default();
+            params["developerInstructions"] = json!(format!("{propias}\n\n{AVISO}").trim());
+        }
         if !apagar.is_empty() {
             params["config"] = apagar.into();
         }
@@ -742,12 +753,13 @@ mod pruebas {
             assert_eq!(abrir[1], json!({"method": "initialized"}));
             assert_eq!(abrir[2]["method"], "config/read");
 
-            let paso = t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            let paso = t.leer(&json!({"id": 1, "result": {"config": {"developer_instructions": "mías"}}}));
             let hilo = &paso.enviar[0];
             assert_eq!(hilo["method"], "thread/start");
             assert_eq!(hilo["params"]["cwd"], "/tmp/proyecto");
             assert_eq!(hilo["params"]["model"], "modelo-x");
             assert_eq!(hilo["params"]["permissions"], perfil);
+            assert_eq!(hilo["params"]["developerInstructions"] == format!("mías\n\n{AVISO}"), frenado);
             assert_eq!(hilo["params"]["sandbox"] == "danger-full-access", !frenado);
             assert_eq!(hilo["params"]["approvalPolicy"], aprobacion);
             assert_eq!(hilo["params"]["approvalsReviewer"], "user");
