@@ -84,9 +84,11 @@ impl Interno {
 
     /// Trabaja, espera o tiene un mensaje por salir.
     pub(crate) fn ocupado(&self, activos: &Activos, hilo: &Hilo) -> Result<bool, ErrorHilos> {
+        // La cola antes que el estado: al salir un mensaje deja una y cambia el otro (L-0015).
+        let en_cola = !self.repo.cola(hilo.id)?.is_empty();
         // Listo y sin cola ya acabó, aunque su hilo del sistema todavía no se haya despedido.
-        Ok(match hilo.estado {
-            Estado::Listo => !self.repo.cola(hilo.id)?.is_empty(),
+        Ok(match self.repo.hilo(hilo.id)?.estado {
+            Estado::Listo => en_cola,
             ref otro => en_marcha(otro) || activos.contains_key(&hilo.id),
         })
     }

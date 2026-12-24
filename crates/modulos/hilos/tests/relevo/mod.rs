@@ -548,7 +548,8 @@ fn rf_56_desglose_y_liberar_espacio() {
     assert_eq!(mundo.hilos.desglose(hilo, Ia::Codex), Ok(None));
 
     let antes = mundo.hilos.historia(hilo, None, 100).unwrap();
-    mundo.hilos.liberar(hilo, ia).unwrap();
+    // Queda listo un instante antes de soltar el hilo.
+    esperar("que suelte", || mundo.hilos.liberar(hilo, ia) != Err(ErrorHilos::Ocupado));
     assert_eq!(mundo.hilos.desglose(hilo, ia), Ok(None));
     let despues = mundo.hilos.historia(hilo, None, 100).unwrap();
     assert_eq!(despues[..antes.len()], antes[..], "la conversación no se borra");

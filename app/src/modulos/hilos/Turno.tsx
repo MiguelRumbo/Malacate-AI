@@ -18,6 +18,8 @@ export type Props = {
   puente: Puente;
   /** Otra IA siguió, o el hilo está esperando: quedarse sin cuota no es un fallo. */
   seguido: boolean;
+  /** Su mensaje lo escribió la IA que pidió este ayudante. */
+  deOtraIa: boolean;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
   LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso }>;
 };
@@ -30,7 +32,7 @@ export const iaDe = (eventos: Evento[]) => {
   return null;
 };
 
-function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props) {
+function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso }: Props) {
   const inicio = eventos.find((e) => e.contenido.tipo === "Inicio")?.contenido;
   const paquete = inicio?.tipo === "Inicio" ? inicio.dato.paquete : null;
   const hayRelevo = eventos.some((e) => e.contenido.tipo === "Relevo");
@@ -80,7 +82,7 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
       continue;
     }
     cerrar();
-    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} />);
+    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
     else if (c.tipo === "Inicio") {
       if (paquete !== null && !hayRelevo) salida.push(<Nudo key={`p${numero}`} puente={puente} titulo={textos.nudo.soloPaquete} paquete={paquete} />);
       salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);

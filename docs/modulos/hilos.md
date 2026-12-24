@@ -109,7 +109,7 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 
 Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes.md)). En cada turno de un hilo que no es ayudante, y con Ajustes › ayudantes encendido, se abre una llave (`delegacion.abrir`; solo el principal puede además proponer) que se cierra al salir del turno por cualquier vía.
 
-- **Delegar** exige que el padre tenga un turno en marcha. Se cuenta y se crea con el candado `mudanza`: nunca pasan de tres trabajando o esperando por padre. Guarda el hilo, su mensaje y el evento `Ayudante` del padre, y contesta sin esperar.
+- **Delegar** exige que el padre tenga un turno en marcha. Se cuenta y se crea con el candado `mudanza`: nunca pasan de tres trabajando o esperando por padre, ni de nueve por turno. El objetivo se tapa antes de guardarlo. Guarda el hilo, su mensaje y el evento `Ayudante` del padre, y contesta sin esperar.
 - **Modo:** en cada turno suyo, el más estricto entre el de su envío, el del proyecto hoy y el del último turno del padre.
 - **Carpeta:** en Plan, la del padre, y ahí nunca deja de estar en Plan. Si no, una copia propia creada desde la carpeta del padre, con el pedido de guardar su trabajo en un commit sin publicarlo.
 - **Lugares:** no toman ni esperan.

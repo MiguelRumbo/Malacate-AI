@@ -28,7 +28,7 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
     // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     // Al relevar no repite el límite: la que entra lo termina.
-    let mensaje = mensaje.split("Lo que pidió la persona:").next().unwrap_or_default().to_lowercase();
+    let mensaje = mensaje.split("Lo que pidió ").next().unwrap_or_default().to_lowercase();
     let limite = |segundos| EventoMotor::Limite {
         reinicio: Some(nucleo::ahora() / 1000 + segundos),
         detalle: "límite simulado".into(),
@@ -78,26 +78,33 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
     }
 }
 
-/// Pide como lo haría una CLI: por el puente y con la llave del turno.
-fn pedir(servidor: &ServidorAyudantes, herramienta: &str, argumentos: Value) -> [EventoMotor; 2] {
-    let pedido = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
-        "params": {"name": herramienta, "arguments": argumentos}});
+/// Pide como lo haría una CLI: todo por el mismo puente, con la llave del turno.
+fn pedir(servidor: &ServidorAyudantes, pedidos: Vec<(&str, Value)>) -> Vec<EventoMotor> {
+    let entrada: String = pedidos
+        .iter()
+        .map(|(herramienta, argumentos)| {
+            let parametros = json!({"name": herramienta, "arguments": argumentos});
+            format!("{}\n", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": parametros}))
+        })
+        .collect();
     let mut salida = Vec::new();
-    let llego = servidor
-        .llave
-        .as_ref()
-        .is_some_and(|llave| delegacion::puente(llave, format!("{pedido}\n").as_bytes(), &mut salida).is_ok());
-    let respuesta: Value = serde_json::from_slice(&salida).unwrap_or_default();
-    let resultado = &respuesta["result"];
-    let id = format!("{herramienta} {argumentos}");
-    [
-        EventoMotor::AccionInicia { id: id.clone(), que: format!("malacate/{herramienta}") },
-        EventoMotor::AccionTermina {
-            id,
-            bien: llego && resultado["isError"] != true && !resultado.is_null(),
-            salida: resultado["content"][0]["text"].as_str().unwrap_or("Sin respuesta").into(),
-        },
-    ]
+    if let Some(llave) = &servidor.llave {
+        let _ = delegacion::puente(llave, entrada.as_bytes(), &mut salida);
+    }
+    let mut respuestas = salida.split(|b| *b == b'\n').map(|l| serde_json::from_slice::<Value>(l).unwrap_or_default());
+    let eventos = pedidos.into_iter().flat_map(|(herramienta, argumentos)| {
+        let resultado = respuestas.next().unwrap_or_default()["result"].take();
+        let id = format!("{herramienta} {argumentos}");
+        [
+            EventoMotor::AccionInicia { id: id.clone(), que: format!("malacate/{herramienta}") },
+            EventoMotor::AccionTermina {
+                id,
+                bien: resultado["isError"] != true && !resultado.is_null(),
+                salida: resultado["content"][0]["text"].as_str().unwrap_or("Sin respuesta").into(),
+            },
+        ]
+    });
+    eventos.collect()
 }
 
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
@@ -108,8 +115,7 @@ fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<Even
         let hacer = json!({"tarea": "implementar", "titulo": "Total en el botón", "solo_lectura": false,
             "objetivo": "Muestra el total en el botón de pago."});
         let mut pasos = vec![texto("Esto se puede repartir. Pido dos ayudantes.\n\n")];
-        pasos.extend(pedir(servidor, "delegar", revisar));
-        pasos.extend(pedir(servidor, "delegar", hacer));
+        pasos.extend(pedir(servidor, vec![("delegar", revisar), ("delegar", hacer)]));
         pasos.push(texto("Quedaron trabajando. Te aviso cuando terminen.\n"));
         Some(pasos)
     } else if mensaje.contains("divide") {
@@ -118,7 +124,7 @@ fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<Even
             {"titulo": "Pantalla de recibo", "objetivo": "Diseña el recibo.", "tarea": "diseno"},
         ]});
         let mut pasos = vec![texto("Son dos partes que no se estorban.\n\n")];
-        pasos.extend(pedir(servidor, "proponer_hilos", partes));
+        pasos.extend(pedir(servidor, vec![("proponer_hilos", partes)]));
         Some(pasos)
     } else {
         None

@@ -238,6 +238,6 @@ Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-c
 ## Estado para retomar
 
 - Hechas: el corte 2A (rama `feat/etapa-2a-hilos`, [PR 8](https://github.com/MiguelRumbo/Malacate-AI/pull/8), en borrador) y el corte 2B (rama `feat/etapa-2b-ayudantes`, que nace de la 2A). Probados con IAs simuladas y Git real; con IAs reales, no.
-- En curso: la auditoría de seguridad del 2B (pieza 6). Si no hay una entrada en la bitácora con su resultado, hay que repetirla.
+- La auditoría de seguridad del 2B está hecha y sus cinco hallazgos, corregidos.
 - Siguiente paso exacto: rama `feat/etapa-2c-consumo-y-aprendizaje` desde `feat/etapa-2b-ayudantes`, y la pieza 2C-1. Antes de escribir código, los contratos de `consumo` y `aprendizaje` en un solo cambio.
 - No unir ningún pull request sin el sí de MiguelRumbo.

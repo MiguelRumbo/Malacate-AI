@@ -471,6 +471,8 @@ impl Interno {
         let motor = self.servicios.motores.iter().find(|m| m.ia() == ia).cloned();
         let motor = motor.ok_or_else(|| fallo(ErrorHilos::ModoNoDisponible))?;
 
+        // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
+        let quien = if antes.padre.is_some() && envio.tarea.is_some() { "la IA que te llamó" } else { "la persona" };
         let Envio { texto, ia: para, modelo, esfuerzo, modo, .. } = envio;
         let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
@@ -482,7 +484,7 @@ impl Interno {
             (CONTINUA.into(), CONTINUA.into())
         } else {
             // El paquete puede recortar el pedido; aquí va entero.
-            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió la persona:\n{}", tapar(&texto)))
+            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió {quien}:\n{}", tapar(&texto)))
         };
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
