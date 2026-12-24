@@ -290,3 +290,34 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Pendientes:**
 - [ ] Repetir el relevo real con Codex actualizado. Pide permiso porque gasta cuota.
 - [ ] Ver cómo se nota un bloqueo en macOS y Windows.
+
+## 2026-12-23: Corte 1C, contexto y rescate
+
+**Contexto:** MiguelRumbo se quedó sin límite en su PC y pidió seguir el 1C desde la nube, para retomarlo ahí después. Se construyó sin sus CLIs ni sus cuentas.
+
+**Hecho:**
+- C1 a C7 del [plan](planes/2026-12-23-etapa-1-continuidad.md): retomar copias a medias, adjuntar archivos y elegir qué IA los recibe, ver y liberar espacio, reglas por proyecto, ajustes y Sin freno, entorno con los archivos de cada IA, y conversaciones de 10,000 eventos.
+- C8 a medias: el código y las pruebas pasan la revisión de tipos para Windows. Nadie lo ha abierto ahí.
+- La rama incluye la corrección de Codex (PR 6), que se une primero.
+
+**Decisiones**, todas en el [ADR 0014](adr/0014-contexto-y-rescate.md):
+- [Claude] Retomar una copia abre su propio hilo; el chat principal no cambia de carpeta.
+- [Claude] «Permitir siempre» recuerda un comando exacto, nunca un patrón, y nada de la lista fija.
+- [Claude] Sin freno es de todo el proyecto y pide confirmación; Antigravity no lo ofrece.
+- [Claude] Un archivo es de la IA en cuyo turno apareció, según Git, no según lo que ella diga.
+- [Claude] RNF-09 queda con umbral: 250 ms para cargar 200 eventos o recibir uno, 100 ms por cuadro al escribir o desplazarse.
+
+**Comprobado:**
+- Pruebas de Rust y de pantalla, y los controles de GitHub.
+- Ventana de Linux con IAs simuladas: retomar una copia, frenos, «Permitir siempre», Sin freno, «Liberar espacio», colores, enlaces, entorno y archivos creados, y la medición con 10,024 eventos.
+- Codex 0.180 real, sin cuenta ni mensajes: con una carpeta adjunta lee lo adjunto y no lo demás.
+
+**Imprevistos:**
+- La revisión para Windows encontró que faltaba el icono `.ico`: ahí la app no habría compilado. Dejó la lección L-0014.
+- Cada evento de un turno largo volvía a leer todas sus respuestas como Markdown. Corregido.
+
+**Pendientes:**
+- [ ] Probar el 1C con las tres IAs reales, Sin freno incluido. Pide permiso porque gasta cuota.
+- [ ] En la ventana: elegir archivos y carpetas con el diálogo del sistema.
+- [ ] Windows 11: compilar, pruebas, freno con PowerShell y `cmd`, y abrir la ventana.
+- [ ] MiguelRumbo decide si acepta los límites nuevos de [permisos](modulos/permisos.md) y de los adjuntos.

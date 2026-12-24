@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): los cortes 1A (ventana, proyectos, conversación y permisos) y 1B (relevo entre IAs, espera de cuota y memoria del proyecto) están construidos. Ya se probaron con las tres IAs reales. Sigue el corte 1C, contexto con archivos y rescate.
+Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): los cortes 1A (ventana, proyectos, conversación y permisos) y 1B (relevo entre IAs, espera de cuota y memoria del proyecto) están construidos. Ya se probaron con las tres IAs reales. El corte 1C (archivos, rescate de copias, espacio, reglas, ajustes y entorno) está construido con IAs simuladas: falta probarlo con las reales y en Windows 11.
 
 ## Con quién trabajas
 

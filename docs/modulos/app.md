@@ -58,7 +58,7 @@ npm --prefix app ci --ignore-scripts && npm --prefix app run build
 MALACATE_SIMULADO=1 cargo run -p malacate
 ```
 
-Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «publica» pide permiso; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error.
+Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «publica» pide permiso; con «comando», uno que se puede permitir siempre; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error.
 
 ### Manejar la ventana real sin manos
 
