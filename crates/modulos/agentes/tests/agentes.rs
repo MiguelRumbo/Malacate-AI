@@ -8,7 +8,7 @@ use nucleo::Base;
 fn ficha(nombre: &str) -> Ficha {
     Ficha {
         nombre: nombre.into(),
-        figura: Figura::Jaguar,
+        figura: Figura::Hexagono,
         instrucciones: "Busca contraseñas a la vista.".into(),
         tarea: Tarea::Revisar,
         modo: Modo::Plan,
@@ -52,4 +52,20 @@ fn rf_51_se_crean_cambian_apagan_y_quitan() {
     let modulo = ModuloAgentes::abrir(base).unwrap();
     assert!(nombres(&modulo, 1).is_empty());
     assert_eq!(nombres(&modulo, 2).len(), 9);
+}
+
+#[test]
+fn rnf_12_las_figuras_de_antes_siguen_abriendo() {
+    let carpeta = tempfile::tempdir().unwrap();
+    let base = Base::abrir(&carpeta.path().join("datos.db")).unwrap();
+    let modulo = ModuloAgentes::abrir(base.clone()).unwrap();
+    let nuevos: Vec<_> = modulo.todos(1).unwrap().into_iter().map(|a| a.ficha.figura).collect();
+    let antes = ["venado", "arana", "tecolote", "mariposa", "conejo", "murcielago", "jaguar", "rana"];
+    let ids: Vec<i64> = modulo.todos(1).unwrap().iter().map(|a| a.id).collect();
+    for (id, vieja) in ids.iter().zip(antes) {
+        let cambio = "UPDATE agentes SET ficha = json_set(ficha, '$.figura', ?2) WHERE id = ?1";
+        assert_eq!(base.con(|c| c.execute(cambio, (id, vieja))).unwrap(), 1);
+    }
+    let leidas: Vec<_> = modulo.todos(1).unwrap().into_iter().map(|a| a.ficha.figura).collect();
+    assert_eq!(leidas, nuevos);
 }

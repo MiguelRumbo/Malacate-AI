@@ -5,7 +5,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { enMarcha, marcaDe, ordenar, type Marca } from "../../ui/estados";
-import { FiguraTejida } from "../../ui/FiguraTejida";
+import { FiguraAgente } from "../../ui/FiguraAgente";
 import { MarcaEstado } from "../../ui/MarcaEstado";
 import { FichaAgente } from "./FichaAgente";
 import type { Agentes } from "./useAgentes";
@@ -40,6 +40,15 @@ export function Oficios({ puente, proyecto, ias, agentes, hilos, nombreDe, pideD
 
   const trabajosDe = ({ id }: Agente): Suyo[] =>
     ordenar(hilos.filter((h) => h.agente === id && h.situacion === "Abierto").map((hilo) => ({ hilo, ...marcaDe(hilo, pideDe(hilo.id)) })));
+
+  /** Lo que más urge de sus trabajos. Los que ya se vieron no cuentan. */
+  function comoVa(a: Agente) {
+    const suyos = trabajosDe(a);
+    const trabajos = suyos.filter(({ hilo, marca }) => enMarcha(hilo) || marca === "teNecesita");
+    const primero = suyos.find(({ marca }) => marca !== "quieto" && marca !== "terminado");
+    if (!a.encendido || !primero) return { trabajos, marca: "quieto" as const, texto: a.encendido ? t.libre : t.apagado, ia: undefined };
+    return { trabajos, marca: primero.marca, texto: primero.texto, ia: primero.hilo.ia };
+  }
 
   /** Si la ficha se cierra, el foco vuelve a lo que la abrió. */
   const origen = useRef<string | null>(null);
@@ -93,10 +102,7 @@ export function Oficios({ puente, proyecto, ias, agentes, hilos, nombreDe, pideD
         )}
         <ul>
           {lista.map((a) => {
-            const trabajos = trabajosDe(a).filter(({ hilo, marca }) => enMarcha(hilo) || marca === "teNecesita");
-            const [primero] = trabajos;
-            const { marca, texto } = !a.encendido ? { marca: "quieto" as const, texto: t.apagado } : (primero ?? { marca: "quieto" as const, texto: t.libre });
-            const ia = primero?.hilo.ia;
+            const { trabajos, marca, texto, ia } = comoVa(a);
             const segunda = marca === "trabajando" && ia ? textos.ias[ia] : texto;
             return (
               <li key={a.id}>
@@ -114,7 +120,7 @@ export function Oficios({ puente, proyecto, ias, agentes, hilos, nombreDe, pideD
                 >
                   {trabajos.length > 1 && <small className="agente-cuenta">{trabajos.length}</small>}
                   <span className="agente-figura">
-                    <FiguraTejida figura={a.ficha.figura} />
+                    <FiguraAgente figura={a.ficha.figura} marca={marca} />
                     <MarcaEstado marca={marca} />
                   </span>
                   <strong>{a.ficha.nombre}</strong>
@@ -140,8 +146,8 @@ export function Oficios({ puente, proyecto, ias, agentes, hilos, nombreDe, pideD
       ) : (
         agente && (
           <aside className="agente-detalle" aria-label={agente.ficha.nombre}>
-            <header>
-              <FiguraTejida figura={agente.ficha.figura} />
+            <header className={comoVa(agente).ia ? `ia-${comoVa(agente).ia}` : undefined}>
+              <FiguraAgente figura={agente.ficha.figura} marca={comoVa(agente).marca} />
               <h2>{agente.ficha.nombre}</h2>
             </header>
             <h3>{t.que}</h3>

@@ -8,7 +8,7 @@ pub fn fichas() -> Vec<Ficha> {
     let lista = [
         (
             "Dirige",
-            Figura::Venado,
+            Figura::Estrella,
             Tarea::Planear,
             Modo::Plan,
             "Entiende el pedido, mira el código y divídelo en pasos pequeños que se puedan comprobar uno por uno. Di \
@@ -16,7 +16,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Construye",
-            Figura::Arana,
+            Figura::Cuadrado,
             Tarea::Implementar,
             Modo::Auto,
             "Escribe y corrige el código en su propia copia. Haz el cambio más pequeño que cumpla lo pedido, sigue el \
@@ -24,7 +24,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Revisa",
-            Figura::Tecolote,
+            Figura::Circulo,
             Tarea::Revisar,
             Modo::Plan,
             "Revisa el trabajo de otro buscando errores que rompan algo de verdad. Por cada uno di el archivo, la \
@@ -32,7 +32,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Diseña",
-            Figura::Mariposa,
+            Figura::Gota,
             Tarea::Diseno,
             Modo::Auto,
             "Cuida lo que se ve y se usa: que se entienda, que funcione con teclado y en una pantalla chica, y que use \
@@ -40,7 +40,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Documenta",
-            Figura::Conejo,
+            Figura::Hoja,
             Tarea::Documentar,
             Modo::Auto,
             "Escribe lo que otra persona necesita para usar o continuar esto, corto y con palabras sencillas. \
@@ -48,7 +48,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Investiga",
-            Figura::Murcielago,
+            Figura::Rombo,
             Tarea::Investigar,
             Modo::Plan,
             "Busca la respuesta en el código y en documentación oficial. Separa lo que comprobaste de lo que supones y \
@@ -56,7 +56,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Cuida",
-            Figura::Jaguar,
+            Figura::Hexagono,
             Tarea::Revisar,
             Modo::Plan,
             "Revisa solo la seguridad: permisos, contraseñas a la vista, datos de fuera que se usan sin revisar y cosas \
@@ -65,7 +65,7 @@ pub fn fichas() -> Vec<Ficha> {
         ),
         (
             "Prueba",
-            Figura::Rana,
+            Figura::Triangulo,
             Tarea::Pruebas,
             Modo::Auto,
             "Escribe pruebas que fallen si se rompe lo que importa, con los casos raros primero, y córrelas. Si una \

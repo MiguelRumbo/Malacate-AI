@@ -7,7 +7,7 @@ import { agente, doble, ev, hiloAparte, motor, proyecto } from "./doble";
 
 const t = textos.agentes;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
-const conCodex = agente({ id: 6, ficha: { ...agente().ficha, nombre: "Cuida", figura: "jaguar", ia: "Codex" } });
+const conCodex = agente({ id: 6, ficha: { ...agente().ficha, nombre: "Cuida", figura: "hexagono", ia: "Codex" } });
 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
@@ -38,13 +38,13 @@ test("RF-51: rf_51_se_crea_uno_y_un_error_no_borra_lo_escrito", async () => {
   expect(boton(t.guardar).disabled).toBe(true);
   await usuario.type(screen.getByLabelText(t.nombre), "Traduce");
   await usuario.type(screen.getByLabelText(t.instrucciones), "Al inglés");
-  await usuario.click(screen.getByRole("radio", { name: t.figuras.rana }));
+  await usuario.click(screen.getByRole("radio", { name: t.figuras.triangulo }));
   puente.crearAgente.mockRejectedValueOnce({ tipo: "YaEsta" });
   await usuario.click(boton(t.guardar));
   expect((await screen.findByRole("alert")).textContent).toBe(t.errores.YaEsta);
   expect(screen.getByLabelText<HTMLInputElement>(t.nombre).value).toBe("Traduce");
   await usuario.click(boton(t.guardar));
-  expect(puente.crearAgente).toHaveBeenLastCalledWith(1, { nombre: "Traduce", figura: "rana", instrucciones: "Al inglés", tarea: "Implementar", modo: "Auto", ia: null });
+  expect(puente.crearAgente).toHaveBeenLastCalledWith(1, { nombre: "Traduce", figura: "triangulo", instrucciones: "Al inglés", tarea: "Implementar", modo: "Auto", ia: null });
   await waitFor(() => expect(screen.queryByLabelText(t.nombre)).toBeNull());
 });
 

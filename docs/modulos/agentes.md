@@ -1,7 +1,7 @@
 # Módulo `agentes`
 
 - Estado: construido con IAs simuladas (corte 4C)
-- Contrato: `crates/contratos/src/agentes.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/agentes.rs` · versión 0.2.0
 - Código: `crates/modulos/agentes/` · pantalla: `app/src/modulos/agentes/`
 
 ## Propósito
@@ -30,4 +30,4 @@ Uno por uno en Equipo, «Agentes». Con todos apagados, las IAs no ven ninguno y
 
 ## Decisiones de diseño
 
-En el [ADR 0025](../adr/0025-agentes-con-oficio.md). Las figuras, en [las notas visuales](../../diseno/notas-visuales.md).
+En el [ADR 0025](../adr/0025-agentes-con-oficio.md). Las figuras, en [las notas visuales](../../diseno/notas-visuales.md): la forma dice el oficio; el color, la IA; y la cara, cómo va. Las de antes, tejidas, se siguen abriendo con su forma nueva.

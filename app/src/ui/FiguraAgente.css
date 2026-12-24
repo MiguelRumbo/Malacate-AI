@@ -1,0 +1,11 @@
+@media (prefers-reduced-motion: no-preference) {
+  .agente-cara {
+    animation: cambia-de-cara var(--t-control) var(--curva);
+  }
+}
+
+@keyframes cambia-de-cara {
+  from {
+    opacity: 0;
+  }
+}

@@ -1,23 +1,32 @@
-//! Contrato de `agentes`, versión 0.1.0. Un oficio con sus instrucciones, que hace la IA que toque.
+//! Contrato de `agentes`, versión 0.2.0. Un oficio con sus instrucciones, que hace la IA que toque.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
 use crate::reparto::Tarea;
 use serde::{Deserialize, Serialize};
 
-/// La figura tejida que lo identifica. Su color es el de la IA que trabaja, no uno propio.
+/// La forma con cara que lo identifica. Su color es el de la IA que trabaja, y su cara, cómo va. Los otros nombres son de
+/// las figuras de antes, para abrir lo ya guardado.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Figura {
-    Venado,
-    Arana,
-    Tecolote,
-    Mariposa,
-    Conejo,
-    Murcielago,
-    Jaguar,
-    Rana,
+    #[serde(alias = "venado")]
+    Estrella,
+    #[serde(alias = "arana")]
+    Cuadrado,
+    #[serde(alias = "tecolote")]
+    Circulo,
+    #[serde(alias = "mariposa")]
+    Gota,
+    #[serde(alias = "conejo")]
+    Hoja,
+    #[serde(alias = "murcielago")]
+    Rombo,
+    #[serde(alias = "jaguar")]
+    Hexagono,
+    #[serde(alias = "rana")]
+    Triangulo,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

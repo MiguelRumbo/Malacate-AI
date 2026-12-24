@@ -26,6 +26,9 @@
   --menos-velo: #FBE8EE;
   /* El texto sobre grana es blanco en los dos temas: Inverso no alcanza el contraste en oscuro. */
   --sobre-grana: #FFFFFF;
+  /* Los ojos de los agentes son iguales en los dos temas. */
+  --ojo: #FFFFFF;
+  --pupila: #1A1D2E;
 
   --letra: "Schibsted Grotesk Variable", system-ui, sans-serif;
   --letra-mono: "Commit Mono", ui-monospace, monospace;

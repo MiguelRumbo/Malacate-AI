@@ -25,7 +25,7 @@
 | motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | construido, corte 2B | 0.2.0 | [modulos/reparto.md](modulos/reparto.md) |
-| agentes | construido con IAs simuladas, corte 4C | 0.1.0 | [modulos/agentes.md](modulos/agentes.md) |
+| agentes | construido con IAs simuladas, corte 4C | 0.2.0 | [modulos/agentes.md](modulos/agentes.md) |
 | delegacion | construido con IAs simuladas, cortes 2B y 4A a 4C | 0.4.0 | [modulos/delegacion.md](modulos/delegacion.md) |
 | capacidades | construido con IAs simuladas, corte 4B | 0.1.0 | [modulos/capacidades.md](modulos/capacidades.md) |
 | consumo | construido, corte 3E | 0.4.0 | [modulos/consumo.md](modulos/consumo.md) |
@@ -48,5 +48,5 @@ Estados: `planeado` · `activo` · `apagado` · `deprecado`
 - [Probar la rama](guias/probar-la-rama.md): abrir lo más nuevo con IAs simuladas, sin gastar
 - [Agregar un conector](guias/conectores.md): qué escribir y dónde va la clave
 - [Entorno de trabajo con IA](guias/entorno-ia.md): plugins, skills y qué usar en cada fase
-- [Propuesta visual del 24 de diciembre](../diseno/notas-visuales.md): láminas 29 a 35, sin el visto bueno de MiguelRumbo
+- [Propuesta visual del 24 de diciembre](../diseno/notas-visuales.md): láminas 29 a 36, sin el visto bueno de MiguelRumbo
 - [Sistema visual](../.interface-design/system.md): colores, tipografía y componentes

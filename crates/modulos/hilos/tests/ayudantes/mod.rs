@@ -712,7 +712,7 @@ fn rf_52_un_recuerdo_queda_propuesto_con_su_ia_y_su_hilo() {
 fn agente(ia: Option<Ia>) -> Agente {
     let ficha = Ficha {
         nombre: "Revisor".into(),
-        figura: Figura::Jaguar,
+        figura: Figura::Hexagono,
         instrucciones: "Busca errores graves.".into(),
         tarea: Tarea::Revisar,
         modo: Modo::Plan,

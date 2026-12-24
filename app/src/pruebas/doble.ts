@@ -99,7 +99,7 @@ export const hiloAparte = (mas: Partial<Hilo> = {}): Hilo => ({ id: 30, proyecto
 export const agente = (mas: Partial<Agente> = {}): Agente => ({
   id: 5,
   proyecto: 1,
-  ficha: { nombre: "Revisa", figura: "tecolote", instrucciones: "Busca errores graves.", tarea: "Revisar", modo: "Plan", ia: null },
+  ficha: { nombre: "Revisa", figura: "circulo", instrucciones: "Busca errores graves.", tarea: "Revisar", modo: "Plan", ia: null },
   encendido: true,
   ...mas,
 });

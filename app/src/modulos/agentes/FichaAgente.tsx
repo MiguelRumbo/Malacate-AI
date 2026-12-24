@@ -3,14 +3,14 @@ import type { Ficha, Figura, Ia, Modo, Tarea } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { figuras } from "../../ui/figuras";
-import { FiguraTejida } from "../../ui/FiguraTejida";
+import { FiguraAgente } from "../../ui/FiguraAgente";
 import { Menu } from "../../ui/Menu";
 
 const t = textos.agentes;
 const FIGURAS = Object.keys(figuras) as Figura[];
 const TAREAS = Object.keys(textos.tareas) as Tarea[];
 const MODOS = Object.keys(textos.modos) as Modo[];
-const NUEVA: Ficha = { nombre: "", figura: "arana", instrucciones: "", tarea: "Implementar", modo: "Auto", ia: null };
+const NUEVA: Ficha = { nombre: "", figura: "cuadrado", instrucciones: "", tarea: "Implementar", modo: "Auto", ia: null };
 
 type Props = {
   inicial?: Ficha;
@@ -42,7 +42,7 @@ export function FichaAgente({ inicial = NUEVA, ias, ocupado, error, alGuardar, a
         {FIGURAS.map((figura) => (
           <label key={figura} title={t.figuras[figura]}>
             <input type="radio" name="figura" aria-label={t.figuras[figura]} checked={ficha.figura === figura} onChange={() => cambiar({ figura })} />
-            <FiguraTejida figura={figura} lado={26} />
+            <FiguraAgente figura={figura} lado={26} />
           </label>
         ))}
       </fieldset>

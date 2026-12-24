@@ -691,7 +691,7 @@ desde: number, };
 
 export type Conteo = { ia: Ia, modelo: string | null, casos: number, };
 
-export type Figura = "venado" | "arana" | "tecolote" | "mariposa" | "conejo" | "murcielago" | "jaguar" | "rana";
+export type Figura = "estrella" | "cuadrado" | "circulo" | "gota" | "hoja" | "rombo" | "hexagono" | "triangulo";
 
 export type Ficha = { 
 /**

@@ -620,3 +620,11 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** solo una de las dos recibe la regla y no se dice cuál antes de elegir; nada se guarda solo; pantalla y ventana de Linux simuladas.
 **Sin comprobar:** IAs reales, y si una regla corta cambia de verdad lo que hacen.
+
+## 2026-12-24: Agentes con cara
+
+**Hecho:** los animales tejidos se cambiaron por ocho formas geométricas con ojos y boca. La cara dice cómo va: libre, trabajando, te necesita, listo, en pausa o detenido. Lo guardado con las figuras de antes abre igual.
+
+**Decisiones:**
+- [MiguelRumbo] «Figuras geometricas con ojos y boca estilo caricatura», y dejó el dibujo en manos de Claude. Falta que las vea.
+- [MiguelRumbo] La Agenda de la lámina 34 se construye.

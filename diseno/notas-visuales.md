@@ -3,7 +3,7 @@
 - Fecha: 2026-12-24. Pedido por [MiguelRumbo]; el detalle es **propuesta de Claude**, todavía sin su visto bueno.
 - Fuente: el video de 27.5 s que mandó, visto en cuadros fijos (uno cada medio segundo y ampliaciones). No se escuchó el audio.
 - El video muestra otra app ya personalizada. De ahí salen **ideas**, no dibujos: ni su nombre, ni sus iconos, ni sus personajes. Todo lo de abajo usa el [sistema visual](../.interface-design/system.md) que ya está aprobado.
-- Las láminas 29 a 35 están en `pantallas/` (clara y oscura) y en `malacate-propuesta.fig`, una copia de `malacate.fig` con esas láminas: el original no se tocó y **nadie ha abierto la copia en OpenPencil todavía**. Si una lámina y esta nota se contradicen, vale la lámina.
+- Las láminas 29 a 36 están en `pantallas/` (clara y oscura) y en la copia `malacate.fig` de esta carpeta. Si una lámina y esta nota se contradicen, vale la lámina.
 
 | Lámina | Qué enseña | Se construye con |
 |---|---|---|
@@ -12,14 +12,15 @@
 | 31 Comparar IAs | dos resultados sin saber de quién son | corte 5B |
 | 32 Agentes con figura | Equipo › Agentes | corte 4C |
 | 33 Panel derecho | las otras cuatro pestañas y sus reglas | 3A y 3D |
-| 34 Agenda (idea) | trabajo programado, **sin aprobar** | espera su sí |
+| 34 Agenda | trabajo programado; aprobado por [MiguelRumbo] el 2026-12-24 | tarea de desarrollo |
 | 35 Piezas nuevas | cada pieza con sus estados | según la pieza |
+| 36 Caras de los agentes | las ocho formas en sus seis caras | corte 4C |
 
 ## Qué se vio y qué se hace con ello
 
 | En el video | En Malacate | Pieza |
 |---|---|---|
-| Cuadrícula de agentes con personajes de colores, contador y punto «trabajando» | **Agentes con figura tejida**. El color es el de la IA que trabaja ahora, no uno propio del agente | [1](#1-agentes-con-figura) |
+| Cuadrícula de agentes con personajes de colores, contador y punto «trabajando» | **Agentes con forma geométrica y cara**. El color es el de la IA que trabaja ahora, no uno propio del agente | [1](#1-agentes-con-cara) |
 | Inbox, Active work y Calendar arriba de la barra | **Te necesita, En marcha y Agenda** | [2](#2-barra-lateral-con-estados) |
 | Fichas de hilo con estado, tiempo y rama | Renglón de hilo con las seis marcas de la lámina 26 | [2](#2-barra-lateral-con-estados) |
 | Tarjeta flotante a la derecha: editor, automatizaciones, límite, contexto, CPU, memoria y disco | Pestaña **Detalles** del panel, con «Este equipo» | [3](#3-panel-derecho-con-pestañas) y [4](#4-este-equipo) |
@@ -37,43 +38,45 @@
 - **Brillos, sombras y desenfoque:** la regla 6 no los permite.
 - **Ámbar para «queda poco»:** en Malacate ese color es Claude. Una cuota agotada sigue siendo grana.
 
-## 1. Agentes con figura
+## 1. Agentes con cara
 
-Ocho figuras originales en cuadrícula de 13 × 13, como labor de telar. Archivos: `figuras/figuras.ts` (trazos listos para `<path>`), un `.svg` por figura y `figuras/lamina-figuras.png`.
+Cambio pedido por [MiguelRumbo] el 2026-12-24: «figuras geometricas con ojos y boca estilo caricatura». Reemplazan a los animales tejidos. Son planas, de geometría simple y sin accesorios, para que no se confundan con los personajes de otras apps. Láminas 32 y 36.
 
-| Figura | Agente | Tareas de `reparto::Tarea` |
+| `Figura` nueva | Antes | Agente | Forma |
+|---|---|---|---|
+| `estrella` | `venado` | Dirige | estrella |
+| `cuadrado` | `arana` | Construye | bloque |
+| `circulo` | `tecolote` | Revisa | círculo, los ojos más grandes |
+| `gota` | `mariposa` | Diseña | gota de tinta |
+| `hoja` | `conejo` | Documenta | hoja con la esquina cortada |
+| `rombo` | `murcielago` | Investiga | rombo |
+| `hexagono` | `jaguar` | Cuida | hexágono |
+| `triangulo` | `rana` | Prueba | triángulo |
+
+**Tres cosas a la vez:** la forma dice el oficio; el color, la IA que trabaja; la cara, cómo va.
+
+| Cara | Cuándo (`Marca`) | Cómo es |
 |---|---|---|
-| venado | Dirige | Planear |
-| arana | Construye | Implementar, Reorganizar, Depurar |
-| tecolote | Revisa | Revisar |
-| mariposa | Diseña | Diseno |
-| conejo | Documenta | Documentar |
-| murcielago | Investiga | Investigar |
-| jaguar | Cuida la seguridad | Revisar, con agente propio (RF-51) |
-| rana | Prueba | Pruebas, Terminal |
+| `quieto` | quieto, apagado | mira de frente, con la boca propia de cada forma; en Tinta3 |
+| `trabajando` | trabajando | mira hacia abajo, a su trabajo |
+| `teNecesita` | teNecesita | ojos grandes hacia arriba, cejas y boca abierta |
+| `sinVer` | sinVer, terminado | ojos cerrados de gusto y sonrisa |
+| `pausa` | pausa | dormido, al 50 % |
+| `detenido` | detenido | cejas caídas y boca triste |
 
-`Sencilla` y `Otra` usan la araña. Un agente nuevo elige una de las ocho.
+- Colores: forma con el color de la IA; ojos `#FFFFFF`; pupila `#1A1D2E`, igual en claro y en oscuro; boca y cejas en Superficie.
+- Lienzo de 52 × 52, cualquier tamaño desde 20. Con menos de 20, solo la forma y dos ojos (`chica`).
+- La cara nunca va sola: siguen la marca y el texto del estado. Es adorno para el lector de pantalla (`aria-hidden`).
+- Cambia de cara en 160 ms, solo con opacidad, y se queda quieta. Con «reducir movimiento», de golpe.
 
-**Ficha:** 138 de alto y ancho parejo (184 con la hoja completa, mínimo 130), radio 10, cuatro por fila con separación de 14. Figura de 52 (4 px por punto) centrada, a 18 del borde. Debajo, nombre 14 media y segunda línea 12 en Tinta3.
+**Ficha:** 138 de alto y ancho parejo (184 con la hoja completa, mínimo 130), radio 10, cuatro por fila con separación de 14. Figura de 52 centrada, a 18 del borde. Debajo, nombre 14 media y segunda línea 12. Fondos y bordes como ya están; contador arriba a la derecha si tiene más de un trabajo.
 
-| Estado | Figura | Fondo y borde | Segunda línea | Marca |
-|---|---|---|---|---|
-| Libre | Tinta3 | Superficie, borde LineaSuave | «Libre» | ninguna |
-| Trabajando | color de la IA | Superficie, borde LineaSuave | «Codex» | punta que late, 8 px, abajo a la derecha de la figura |
-| Te necesita | color de la IA | GranaVelo, borde Grana | «Te necesita» en GranaTexto | punto grana |
-| En pausa | color de la IA al 45 % | Superficie | «Vuelve 18:40» | dos barras |
-| Elegido | como esté | Hundido, borde Tinta de 1.5 | como esté | como esté |
-| Cursor encima | como esté | Alzado, borde Linea | como esté | como esté |
+**Para ponerlo en la app**
 
-- Contador de trabajos: arriba a la derecha, 12 en Tinta3, solo si es mayor que 1.
-- La figura es adorno para el lector de pantalla (`aria-hidden`); el botón se llama «Revisa, Codex, trabajando».
-- Tamaños permitidos: 13, 26, 39 y 52. Siempre múltiplos de 13 para que no se vea borrosa. `shape-rendering="crispEdges"`.
-
-```tsx
-<svg viewBox="0 0 13 13" width={52} height={52} fill="var(--ia, var(--tinta3))" shapeRendering="crispEdges" aria-hidden="true">
-  <path d={figuras[figura].cuerpo} /><path d={figuras[figura].labor} opacity={0.5} />
-</svg>
-```
+1. `app/src/ui/figuras.ts` cambia de forma: antes cada figura tenía `cuerpo` y `labor`; ahora tiene `forma`, `chica` y `caras`, con una lista de piezas por estado.
+2. `app/src/ui/FiguraAgente.tsx` reemplaza a `FiguraTejida.tsx` y recibe además `marca`. Pasa la revisión de tipos por separado; no se probó dentro de la app.
+3. Cambian los nombres de `contratos::agentes::Figura`, los de fábrica y los textos de `es.ts`. **Lo ya guardado con los nombres viejos debe seguir abriendo**: migrarlo con la tabla de arriba.
+4. Quitar la opacidad de `.agente-pausa` al 45 % o dejarla en 50 %.
 
 ## 2. Barra lateral con estados
 
@@ -153,9 +156,9 @@ Grupo al final de Detalles: tres **arcos** de 270°, 56 px, trazo 4, fondo Linea
 
 ## 7. Agenda
 
-El video tiene tareas que corren solas a cierta hora y un calendario de la semana. **Hoy Malacate no tiene nada programado y ningún requisito lo pide**: la [lámina 34](pantallas/34-agenda-idea.png) es una idea para que MiguelRumbo decida. No construir sin su sí; una automatización gasta cuota sin él delante.
+El video tiene tareas que corren solas a cierta hora y un calendario de la semana. **Hoy Malacate no tiene nada programado y ningún requisito lo pide**: la [lámina 34](pantallas/34-agenda.png) era una idea y MiguelRumbo la aprobó el 2026-12-24. Una automatización gasta cuota sin él delante, así que valen los límites de abajo.
 
-Si dice que sí: días en columnas, cada tarea con figura, hora, pipeline que corre y lo que puede gastar; interruptor por tarea, y nunca publica ni acepta permisos sola.
+Cómo es: días en columnas, cada tarea con figura, hora, pipeline que corre y lo que puede gastar; interruptor por tarea, y nunca publica ni acepta permisos sola.
 
 ## 8. Comparar IAs
 
@@ -185,7 +188,7 @@ Es el corte 5B (RF-61). Lámina 31.
 
 | Pieza | Qué es |
 |---|---|
-| Figura | animal tejido en 13 × 13 que identifica un agente; su color es el de la IA que trabaja |
+| Figura | forma geométrica con cara que identifica un agente; su color es el de la IA que trabaja y su cara, el estado |
 | Accesos | Te necesita y En marcha, para todos los proyectos |
 | Arco de equipo | CPU, memoria y disco: 270°, en tinta; ni cuota ni contexto |
 | Fondo tejido | puntos que cambian de tamaño, en LineaSuave; se apaga en Ajustes |

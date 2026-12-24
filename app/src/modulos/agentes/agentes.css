@@ -119,7 +119,7 @@
 
 .agente.apagado svg,
 .agente-pausa .agente-figura > svg {
-  opacity: 0.45;
+  opacity: 0.5;
 }
 
 .agente-figura {
