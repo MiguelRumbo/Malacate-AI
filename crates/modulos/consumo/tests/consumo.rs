@@ -18,6 +18,7 @@ fn medicion(turno: i64) -> Medicion {
         modelo: Some("pedido".into()),
         esfuerzo: None,
         modo: Modo::Auto,
+        tarea: None,
         inicio: 1_000,
         fin: 5_000,
         primer_texto: Some(200),

@@ -10,6 +10,7 @@ mod resultados;
 mod turno;
 mod vida;
 
+use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
@@ -41,6 +42,7 @@ pub struct Servicios {
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub consumo: Arc<dyn Consumos>,
+    pub aprendizaje: Arc<dyn Aprendizaje>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.

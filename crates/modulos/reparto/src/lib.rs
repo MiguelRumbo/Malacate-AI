@@ -66,8 +66,10 @@ fn sin_preferencia(ia: Ia) -> Candidata {
 fn candidatas(caso: &Caso, sirven: &[Ia], sin_cuota: &dyn Fn(Ia) -> bool) -> (Vec<Candidata>, bool) {
     // La más específica; `min_by_key` se queda con la de más arriba si empatan.
     let regla = caso.tarea.and_then(|tarea| {
-        let valen = caso.reglas.iter().filter(|r| r.encendida && r.tareas.contains(&tarea));
-        valen.min_by_key(|r| r.tareas.len())
+        let valen = || caso.reglas.iter().filter(|r| r.encendida && r.tareas.contains(&tarea));
+        // Lo que escribió la persona gana a lo aprendido, aunque sea menos específico.
+        let manda_la_persona = valen().any(|r| r.origen == Origen::Persona);
+        valen().filter(|r| !manda_la_persona || r.origen != Origen::Aprendida).min_by_key(|r| r.tareas.len())
     });
     let vetada = caso.construyo.filter(|_| regla.is_some_and(|r| r.otra_empresa));
     let permitida = |c: &Candidata| vetada != Some(Empresa::de(c.ia, c.modelo.as_deref()));
@@ -286,6 +288,19 @@ mod pruebas {
         assert_eq!(elegir(&tarea(Tarea::Diseno, vec![antes])), por_regla(Codex, Some("gpt-astra"), "a Codex"));
         let nueva = por_regla(Claude, Some("claude-opus-9"), "a Claude");
         assert_eq!(elegir(&tarea(Tarea::Diseno, vec![despues])), nueva);
+    }
+
+    #[test]
+    fn rf_48_la_regla_de_la_persona_gana_a_una_aprendida_mas_especifica() {
+        let persona = regla("persona", &[Tarea::Depurar, Tarea::Pruebas], vec![pref(Claude, None)]);
+        let aprendida =
+            Regla { origen: Origen::Aprendida, ..regla("aprendida", &[Tarea::Depurar], vec![pref(Codex, None)]) };
+        let caso = tarea(Tarea::Depurar, vec![aprendida.clone(), persona.clone()]);
+        assert_eq!(elegir(&caso), por_regla(Claude, None, "persona"));
+        // Apagada la de la persona, la aprendida vuelve a contar.
+        let apagada = Regla { encendida: false, ..persona };
+        let caso = tarea(Tarea::Depurar, vec![aprendida, apagada]);
+        assert_eq!(elegir(&caso), por_regla(Codex, None, "aprendida"));
     }
 
     #[test]

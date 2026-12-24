@@ -1,7 +1,10 @@
 //! El único lugar que conoce los módulos concretos.
 
+use aprendizaje::ModuloAprendizaje;
 use consumo::ModuloConsumo;
 use contexto::ModuloContexto;
+use contratos::aprendizaje::Aprendizaje;
+use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
@@ -29,6 +32,8 @@ pub struct Taller {
     pub proyectos: Arc<dyn Proyectos>,
     pub permisos: Arc<dyn Permisos>,
     pub cuotas: Arc<dyn Cuotas>,
+    pub consumo: Arc<dyn Consumos>,
+    pub aprendizaje: Arc<dyn Aprendizaje>,
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub hilos: Arc<dyn Hilos>,
@@ -88,6 +93,12 @@ impl Taller {
             Ok(modulo) => Arc::new(modulo),
             Err(_) => Arc::new(SinAyudantes),
         };
+        let consumo: Arc<dyn Consumos> =
+            Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?);
+        let aprendizaje: Arc<dyn Aprendizaje> = Arc::new(
+            ModuloAprendizaje::abrir(base.clone(), proyectos.clone(), cuotas.clone())
+                .map_err(|e| falla(format!("{e:?}")))?,
+        );
         let servicios = Servicios {
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
@@ -96,7 +107,8 @@ impl Taller {
             contexto: contexto.clone(),
             git: git.clone(),
             delegacion: delegacion.clone(),
-            consumo: Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?),
+            consumo: consumo.clone(),
+            aprendizaje: aprendizaje.clone(),
             motores: motores.clone(),
             copias,
         };
@@ -110,6 +122,8 @@ impl Taller {
             proyectos,
             permisos,
             cuotas,
+            consumo,
+            aprendizaje,
             contexto,
             git,
             hilos,
@@ -266,6 +280,54 @@ mod pruebas {
         assert_eq!(taller.hilos.abrir_propuesta(principal, numero, nuevos).unwrap_err(), ErrorHilos::YaAbierta);
         esperar("los hilos", quietos);
         taller.hilos.cerrar();
+    }
+
+    /// Con reglas, cuotas y reparto de verdad; los días son inventados.
+    #[test]
+    fn rf_48_lo_aprendido_cambia_quien_trabaja_y_se_deshace() {
+        use contratos::aprendizaje::{Final, Hecho, Situacion};
+        use contratos::motores::Ventana;
+        use contratos::reparto::{Eleccion, Tarea};
+        let raiz = tempfile::tempdir().unwrap();
+        let (carpeta, casa) = (raiz.path().join("tienda"), raiz.path().join("casa"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        let taller = Taller::abrir(&raiz.path().join("datos"), &casa, demo::motores()).unwrap();
+        let mut p = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        p.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
+        taller.proyectos.cambiar_reglas(p.id, p.reglas).unwrap();
+        for (ia, usado) in [(Ia::Claude, 85.0), (Ia::Codex, 50.0), (Ia::Antigravity, 5.0)] {
+            taller.cuotas.anotar(ia, &[Ventana { grupo: None, minutos: Some(300), usado, reinicio: None }]).unwrap();
+        }
+        let quien = |tarea| match taller.hilos.ensayar(p.id, tarea).unwrap() {
+            Eleccion::Trabaja { ia, regla, .. } => (ia, regla),
+            otra => panic!("{otra:?}"),
+        };
+        let antes = [Tarea::Documentar, Tarea::Implementar].map(quien);
+        for dia in 0..=20 {
+            let hecho = Hecho {
+                turno: dia + 1,
+                proyecto: p.id,
+                ia: Ia::Claude,
+                modelo: None,
+                esfuerzo: None,
+                tarea: None,
+                a_mano: None,
+                regla: None,
+                resultado: if dia > 17 { Final::SinCuota } else { Final::Termino },
+                cuando: nucleo::ahora() - (21 - dia) * 86_400_000,
+            };
+            taller.aprendizaje.observar(&hecho).unwrap();
+        }
+        let ajustes = taller.aprendizaje.aprendido(p.id).unwrap().ajustes;
+        let situaciones: Vec<_> = ajustes.iter().map(|a| a.situacion).collect();
+        assert_eq!(situaciones, [Situacion::Pregunta, Situacion::Activo], "{ajustes:?}");
+        assert_eq!(quien(Tarea::Documentar).0, Ia::Antigravity);
+        assert_eq!(quien(Tarea::Implementar), antes[1], "sin respuesta no cambia");
+        taller.aprendizaje.responder(ajustes[0].id, true).unwrap();
+        assert_eq!(quien(Tarea::Implementar).0, Ia::Antigravity);
+        ajustes.iter().for_each(|a| taller.aprendizaje.deshacer(a.id).unwrap());
+        assert_eq!([Tarea::Documentar, Tarea::Implementar].map(quien), antes);
     }
 
     #[test]

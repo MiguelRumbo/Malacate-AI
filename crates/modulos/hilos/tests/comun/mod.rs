@@ -1,5 +1,6 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
+use contratos::aprendizaje::{Aprendido, Aprendizaje, ErrorAprendizaje, Hecho};
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
@@ -510,6 +511,31 @@ impl Git for GitRoto {
 }
 
 #[derive(Default)]
+pub struct AprendizajeDoble(pub Mutex<Vec<Hecho>>);
+
+impl Aprendizaje for AprendizajeDoble {
+    fn observar(&self, hecho: &Hecho) -> Result<(), ErrorAprendizaje> {
+        self.0.lock().unwrap().push(hecho.clone());
+        Err(ErrorAprendizaje::Fallo("no estorba".into()))
+    }
+    fn aprendido(&self, _: i64) -> Result<Aprendido, ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn responder(&self, _: i64, _: bool) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn deshacer(&self, _: i64) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn pausar(&self, _: i64, _: bool) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn borrar(&self, _: i64) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+}
+
+#[derive(Default)]
 pub struct ConsumosDoble(pub Mutex<Vec<Medicion>>);
 
 impl Consumos for ConsumosDoble {
@@ -521,6 +547,21 @@ impl Consumos for ConsumosDoble {
     }
     fn mediciones(&self, _: i64) -> Result<Vec<Medicion>, ErrorConsumo> {
         Ok(self.0.lock().unwrap().clone())
+    }
+    fn informe(&self, _: Filtro, _: Por) -> Result<Informe, ErrorConsumo> {
+        unimplemented!("los hilos no piden informes")
+    }
+    fn exportar(&self, _: Filtro) -> Result<String, ErrorConsumo> {
+        unimplemented!("los hilos no exportan")
+    }
+    fn pausar(&self, _: i64, _: bool) -> Result<(), ErrorConsumo> {
+        unimplemented!("los hilos no pausan")
+    }
+    fn en_pausa(&self, _: i64) -> Result<bool, ErrorConsumo> {
+        Ok(false)
+    }
+    fn borrar(&self, _: Option<i64>) -> Result<(), ErrorConsumo> {
+        unimplemented!("los hilos no borran")
     }
 }
 
@@ -535,6 +576,7 @@ pub struct Mundo {
     pub cuotas: Arc<CuotasDoble>,
     pub contexto: Arc<ContextoDoble>,
     pub consumo: Arc<ConsumosDoble>,
+    pub aprendizaje: Arc<AprendizajeDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -578,6 +620,7 @@ impl Mundo {
             falla_respuesta: AtomicBool::new(false),
         });
         let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
+        let aprendizaje = Arc::new(AprendizajeDoble::default());
         let git = Arc::new(GitRoto::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
@@ -589,6 +632,7 @@ impl Mundo {
             contexto: contexto.clone(),
             git: git.clone(),
             consumo: consumo.clone(),
+            aprendizaje: aprendizaje.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
         };
@@ -605,6 +649,7 @@ impl Mundo {
             cuotas,
             contexto,
             consumo,
+            aprendizaje,
             git,
             reparto,
             delegacion,

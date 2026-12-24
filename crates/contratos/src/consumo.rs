@@ -1,7 +1,9 @@
-//! Contrato de `consumo`, versión 0.1.0.
+//! Contrato de `consumo`, versión 0.2.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::Modo;
+use crate::reparto::Tarea;
+use serde::{Deserialize, Serialize};
 use std::fmt;
 
 /// Un turno, con números y etiquetas; nunca texto de la conversación. Horas y tiempos en milisegundos.
@@ -15,6 +17,8 @@ pub struct Medicion {
     pub modelo: Option<String>,
     pub esfuerzo: Option<String>,
     pub modo: Modo,
+    /// La que se dijo al pedirlo o la que delatan sus archivos; nunca la adivina un modelo. `None`: no se sabe.
+    pub tarea: Option<Tarea>,
     pub inicio: i64,
     pub fin: i64,
     /// Desde `inicio` hasta la primera palabra de la respuesta.
@@ -33,7 +37,80 @@ impl Medicion {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// Qué turnos cuentan. Uno pertenece entero al momento en que empezó, aunque cruce la medianoche.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Filtro {
+    /// `None`: todos.
+    pub proyecto: Option<i64>,
+    pub hilo: Option<i64>,
+    /// Milisegundos Unix: desde este, incluido, hasta antes del otro. `None`: sin límite.
+    pub desde: Option<i64>,
+    pub hasta: Option<i64>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Por {
+    Ia,
+    Modelo,
+    Esfuerzo,
+    Tarea,
+    Proyecto,
+    Hilo,
+    /// En la hora de este equipo: `2026-12-24`.
+    Dia,
+    /// De `00` a `23`, en la hora de este equipo.
+    Hora,
+}
+
+/// Las filas suman el total en todo, menos en `reloj` y, por modelo, en `turnos` y tiempos: un turno puede usar varios.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Informe {
+    pub total: Suma,
+    pub filas: Vec<Fila>,
+    /// De cuándo es el precio más viejo que se usó, `2026-12-23`. `None`: ningún turno tuvo precio.
+    pub precios: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Fila {
+    /// La etiqueta o el número de lo que agrupa. `None`: no se sabe.
+    pub clave: Option<String>,
+    pub suma: Suma,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Suma {
+    pub turnos: u32,
+    /// De esos, en cuántos la IA no informó sus tokens: no son cero.
+    pub sin_tokens: u32,
+    pub entrada_nueva: u64,
+    pub cache_leida: u64,
+    pub cache_escrita: u64,
+    /// Incluye el razonamiento.
+    pub salida: u64,
+    /// Milisegundos con la IA trabajando, sumando cada una aparte.
+    pub trabajo: i64,
+    pub espera_permiso: i64,
+    pub espera_cuota: i64,
+    /// Lo mismo que `trabajo` más las esperas de permiso, contando una sola vez lo simultáneo.
+    pub reloj: i64,
+    /// Lo que habría costado por API, en millonésimas de dólar. No es lo que se pagó.
+    pub equivalente: i64,
+    /// Lo que ahorró la caché, en millonésimas. Negativo: costó más escribirla.
+    pub ahorro_cache: i64,
+    /// Turnos con tokens que quedaron fuera del equivalente, en todo o en parte, por no tener precio.
+    pub sin_precio: u32,
+    /// Alguna cifra usa un supuesto: el tramo bajo del precio o una lista de referencia.
+    pub estimado: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ErrorConsumo(pub String);
 
 impl fmt::Display for ErrorConsumo {
@@ -43,8 +120,16 @@ impl fmt::Display for ErrorConsumo {
 }
 
 pub trait Consumos: Send + Sync {
-    /// Anotar otra vez el mismo turno lo reemplaza: nunca cuenta doble.
+    /// Anotar otra vez el mismo turno lo reemplaza: nunca cuenta doble. Un turno borrado no vuelve.
     fn anotar(&self, medicion: &Medicion) -> Result<(), ErrorConsumo>;
     /// Las de un proyecto, de la más vieja a la más nueva.
     fn mediciones(&self, proyecto: i64) -> Result<Vec<Medicion>, ErrorConsumo>;
+    fn informe(&self, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo>;
+    /// Un turno por fila y modelo, en CSV, sin nombres ni rutas: proyectos e hilos van con su número.
+    fn exportar(&self, filtro: Filtro) -> Result<String, ErrorConsumo>;
+    /// En pausa, `anotar` no guarda nada y no falla: lo que pasó entonces no se recupera después.
+    fn pausar(&self, proyecto: i64, pausa: bool) -> Result<(), ErrorConsumo>;
+    fn en_pausa(&self, proyecto: i64) -> Result<bool, ErrorConsumo>;
+    /// Para siempre, sin tocar la conversación. `None`: lo de todos los proyectos.
+    fn borrar(&self, proyecto: Option<i64>) -> Result<(), ErrorConsumo>;
 }

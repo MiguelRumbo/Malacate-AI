@@ -100,6 +100,9 @@ CREATE INDEX ayudantes_de_un_hilo ON hilos (padre) WHERE padre IS NOT NULL;
 CREATE TABLE propuestas (evento INTEGER PRIMARY KEY);
 "#;
 
+/// Turno, hilo, proyecto y lo que se envió.
+pub(crate) type SinMedir = (i64, i64, i64, Option<Envio>);
+
 /// Lo que una sesión ya recibió, además de la conversación.
 #[derive(Clone)]
 pub(crate) struct Sabe {
@@ -482,13 +485,18 @@ impl Repositorio {
         .map(|m| m.map(|m| m.envio.texto))
     }
 
-    /// Los turnos cerrados que falta medir, con su proyecto.
-    pub fn sin_medir(&self) -> Result<Vec<(i64, i64, i64)>, ErrorHilos> {
+    /// Los turnos cerrados que falta medir, con su proyecto y lo que se envió.
+    pub fn sin_medir(&self) -> Result<Vec<SinMedir>, ErrorHilos> {
         self.con(|c| {
             c.prepare(
-                "SELECT t.id, t.hilo, h.proyecto FROM turnos t JOIN hilos h ON h.id = t.hilo WHERE NOT t.medido ORDER BY t.id",
+                "SELECT t.id, t.hilo, h.proyecto, m.envio
+                 FROM turnos t JOIN hilos h ON h.id = t.hilo LEFT JOIN mensajes m ON m.id = t.mensaje
+                 WHERE NOT t.medido ORDER BY t.id",
             )?
-            .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
+            .query_map([], |f| {
+                let envio = f.get::<_, Option<String>>(3)?.and_then(|e| serde_json::from_str(&e).ok());
+                Ok((f.get(0)?, f.get(1)?, f.get(2)?, envio))
+            })?
             .collect()
         })
     }

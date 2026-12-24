@@ -240,6 +240,46 @@ fn retirar_contra_enviar_a_la_vez() {
 }
 
 #[test]
+fn rf_62_la_medicion_lleva_la_tarea_del_mensaje_y_no_se_anota_otra_vez() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![fin()]);
+    let pedido = Envio { tarea: Some(contratos::reparto::Tarea::Depurar), ..envio("falla") };
+    mundo.hilos.enviar(mundo.hilo, pedido).unwrap();
+    let medidas = || mundo.consumo.0.lock().unwrap().iter().map(|m| m.tarea).collect::<Vec<_>>();
+    esperar("la medición", || !medidas().is_empty());
+    assert_eq!(medidas(), [Some(contratos::reparto::Tarea::Depurar)]);
+    // Lo que `consumo` borró o no quiso guardar no vuelve al abrir la app.
+    mundo.consumo.0.lock().unwrap().clear();
+    mundo.hilos.cerrar();
+    let _otra = reabrir(&mundo);
+    assert!(medidas().is_empty());
+}
+
+#[test]
+fn rf_48_cada_turno_deja_un_hecho_sin_texto() {
+    use contratos::aprendizaje::Final;
+    let mundo = Mundo::nuevo();
+    let limite = EventoMotor::Limite { reinicio: Some(nucleo::ahora() / 1000 + 3600), detalle: "límite".into() };
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s".into())), Paso::Emite(limite)]);
+    let pide = Envio { ia: None, modelo: None, esfuerzo: None, ..envio("solo") };
+    mundo.hilos.enviar(mundo.hilo, pide).unwrap();
+    let hechos = || mundo.aprendizaje.0.lock().unwrap().clone();
+    esperar("el primero", || hechos().len() == 1);
+    assert_eq!((hechos()[0].resultado, hechos()[0].a_mano.clone()), (Final::SinCuota, None));
+
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![fin()]);
+    let elige = Envio { ia: Some(Ia::Claude), esfuerzo: Some("high".into()), ..envio("a mano") };
+    mundo.hilos.enviar(mundo.hilo, elige).unwrap();
+    esperar("el segundo", || mundo.aprendizaje.0.lock().unwrap().len() == 1);
+    let hecho = mundo.aprendizaje.0.lock().unwrap()[0].clone();
+    assert_eq!(hecho.resultado, Final::Termino);
+    assert_eq!(hecho.a_mano.unwrap().esfuerzo.as_deref(), Some("high"));
+    // Que no se pueda aprender no estorba a la medición.
+    esperar("la medición", || mundo.consumo.0.lock().unwrap().len() == 1);
+}
+
+#[test]
 fn rf_14_detener_conserva_lo_hecho() {
     let mundo = Mundo::nuevo();
     assert_eq!(mundo.hilos.detener(mundo.hilo), Err(ErrorHilos::SinTurno));

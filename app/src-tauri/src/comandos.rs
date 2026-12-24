@@ -2,6 +2,8 @@
 
 use crate::taller::Taller;
 use contratos::ajustes::{Ajustes, Apariencia};
+use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
+use contratos::consumo::{ErrorConsumo, Filtro, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::git::{Copia, ErrorGit};
@@ -347,6 +349,63 @@ pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajust
     nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
     app.set_theme(tema(&ajustes));
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn consumo(taller: State<'_, Taller>, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo> {
+    taller.consumo.informe(filtro, por)
+}
+
+/// La persona elige dónde. `false`: cerró el diálogo.
+#[tauri::command(async)]
+pub fn exportar_consumo(app: AppHandle, taller: State<'_, Taller>, filtro: Filtro) -> Result<bool, ErrorConsumo> {
+    let Some(archivo) = app.dialog().file().set_file_name("consumo-malacate.csv").blocking_save_file() else {
+        return Ok(false);
+    };
+    let falla = |e: &dyn std::fmt::Display| ErrorConsumo(format!("No se pudo guardar el archivo: {e}"));
+    let archivo = archivo.into_path().map_err(|e| falla(&e))?;
+    std::fs::write(archivo, taller.consumo.exportar(filtro)?).map_err(|e| falla(&e))?;
+    Ok(true)
+}
+
+#[tauri::command(async)]
+pub fn consumo_en_pausa(taller: State<'_, Taller>, proyecto: i64) -> Result<bool, ErrorConsumo> {
+    taller.consumo.en_pausa(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn pausar_consumo(taller: State<'_, Taller>, proyecto: i64, pausa: bool) -> Result<(), ErrorConsumo> {
+    taller.consumo.pausar(proyecto, pausa)
+}
+
+#[tauri::command(async)]
+pub fn borrar_consumo(taller: State<'_, Taller>, proyecto: Option<i64>) -> Result<(), ErrorConsumo> {
+    taller.consumo.borrar(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn aprendido(taller: State<'_, Taller>, proyecto: i64) -> Result<Aprendido, ErrorAprendizaje> {
+    taller.aprendizaje.aprendido(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn responder_ajuste(taller: State<'_, Taller>, ajuste: i64, si: bool) -> Result<(), ErrorAprendizaje> {
+    taller.aprendizaje.responder(ajuste, si)
+}
+
+#[tauri::command(async)]
+pub fn deshacer_ajuste(taller: State<'_, Taller>, ajuste: i64) -> Result<(), ErrorAprendizaje> {
+    taller.aprendizaje.deshacer(ajuste)
+}
+
+#[tauri::command(async)]
+pub fn pausar_aprendizaje(taller: State<'_, Taller>, proyecto: i64, pausa: bool) -> Result<(), ErrorAprendizaje> {
+    taller.aprendizaje.pausar(proyecto, pausa)
+}
+
+#[tauri::command(async)]
+pub fn borrar_aprendizaje(taller: State<'_, Taller>, proyecto: i64) -> Result<(), ErrorAprendizaje> {
+    taller.aprendizaje.borrar(proyecto)
 }
 
 /// La ventana entera cambia de tema, y con ella los colores de la pantalla. `None`: el del equipo.

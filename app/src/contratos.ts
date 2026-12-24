@@ -401,4 +401,96 @@ movida: number | null, };
 
 export type ErrorGit = string;
 
+export type Filtro = { 
+/**
+ * `None`: todos.
+ */
+proyecto: number | null, hilo: number | null, 
+/**
+ * Milisegundos Unix: desde este, incluido, hasta antes del otro. `None`: sin límite.
+ */
+desde: number | null, hasta: number | null, };
+
+export type Por = "Ia" | "Modelo" | "Esfuerzo" | "Tarea" | "Proyecto" | "Hilo" | "Dia" | "Hora";
+
+export type Suma = { turnos: number, 
+/**
+ * De esos, en cuántos la IA no informó sus tokens: no son cero.
+ */
+sin_tokens: number, entrada_nueva: number, cache_leida: number, cache_escrita: number, 
+/**
+ * Incluye el razonamiento.
+ */
+salida: number, 
+/**
+ * Milisegundos con la IA trabajando, sumando cada una aparte.
+ */
+trabajo: number, espera_permiso: number, espera_cuota: number, 
+/**
+ * Lo mismo que `trabajo` más las esperas de permiso, contando una sola vez lo simultáneo.
+ */
+reloj: number, 
+/**
+ * Lo que habría costado por API, en millonésimas de dólar. No es lo que se pagó.
+ */
+equivalente: number, 
+/**
+ * Lo que ahorró la caché, en millonésimas. Negativo: costó más escribirla.
+ */
+ahorro_cache: number, 
+/**
+ * Turnos con tokens que quedaron fuera del equivalente, en todo o en parte, por no tener precio.
+ */
+sin_precio: number, 
+/**
+ * Alguna cifra usa un supuesto: el tramo bajo del precio o una lista de referencia.
+ */
+estimado: boolean, };
+
+export type Fila = { 
+/**
+ * La etiqueta o el número de lo que agrupa. `None`: no se sabe.
+ */
+clave: string | null, suma: Suma, };
+
+export type Informe = { total: Suma, filas: Array<Fila>, 
+/**
+ * De cuándo es el precio más viejo que se usó, `2026-12-23`. `None`: ningún turno tuvo precio.
+ */
+precios: string | null, };
+
+export type ErrorConsumo = string;
+
+export type QueAprendio = { "tipo": "Documenta", "dato": { ia: Ia, } } | { "tipo": "Prefiere", "dato": Preferencia } | { "tipo": "Programa", "dato": { ia: Ia, cansada: Ia, } };
+
+export type SituacionDeAjuste = "Pregunta" | "Activo" | "Apagado";
+
+export type Ajuste = { id: number, que: QueAprendio, situacion: SituacionDeAjuste, 
+/**
+ * Cuántas veces se vio lo que lo justifica.
+ */
+casos: number, 
+/**
+ * Milisegundos Unix del último cambio de situación.
+ */
+desde: number, };
+
+export type Conteo = { ia: Ia, modelo: string | null, casos: number, };
+
+export type Aprendido = { pausa: boolean, 
+/**
+ * Los que preguntan, luego los activos y los apagados; en cada grupo, el más nuevo primero.
+ */
+ajustes: Array<Ajuste>, 
+/**
+ * Cuánto falta para poder comparar quién programa mejor. Solo el modelo más nuevo de cada IA.
+ */
+por_saber: Array<Conteo>, 
+/**
+ * Los que hacen falta por IA.
+ */
+hacen_falta: number, };
+
+export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
+
 export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
