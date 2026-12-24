@@ -273,11 +273,7 @@ fn escribir(entrada: &Mutex<Option<ChildStdin>>, mensaje: &Value) -> Result<(), 
     entrada.write_all(format!("{mensaje}\n").as_bytes()).and_then(|()| entrada.flush()).map_err(|e| e.to_string())
 }
 
-fn leer(
-    mut salida: impl BufRead,
-    entrada: &Mutex<Option<ChildStdin>>,
-    esperan: &Mutex<Option<HashMap<u64, mpsc::Sender<Result<Value, String>>>>>,
-) {
+fn leer(mut salida: impl BufRead, entrada: &Mutex<Option<ChildStdin>>, esperan: &Esperan) {
     loop {
         let mut linea = Vec::new();
         match (&mut salida).take(LINEA).read_until(b'\n', &mut linea) {

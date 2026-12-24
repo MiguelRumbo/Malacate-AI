@@ -12,6 +12,8 @@ import type {
   Aviso,
   Cambios,
   Candidato,
+  Capacidad,
+  Conector,
   Comparacion,
   Contenido,
   Copia,
@@ -23,12 +25,14 @@ import type {
   Eleccion,
   EnCola,
   EncargoDePipeline,
+  EnTuEquipo,
   Entorno,
   Envio,
   Equipo,
   Estado,
   Evento,
   Ficha,
+  FichaConector,
   Filtro,
   Hallazgo,
   Hilo,
@@ -60,6 +64,7 @@ import type {
   Resultado,
   Salida,
   Sobre,
+  Skill,
   Solicitud,
   Suma,
   Tarea,
@@ -67,6 +72,7 @@ import type {
 } from "./contratos";
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
+import { capacidadesSimuladas } from "./simulado/capacidades";
 import { githubSimulado } from "./simulado/github";
 import { pipelinesSimulados } from "./simulado/pipelines";
 import { revisionSimulada } from "./simulado/revision";
@@ -205,6 +211,23 @@ export interface Puente {
   cambiarAgente(id: number, ficha: Ficha): Promise<Agente>;
   encenderAgente(id: number, encendido: boolean): Promise<Agente>;
   quitarAgente(id: number): Promise<void>;
+  /** Con quiénes los usan en ese proyecto. */
+  conectores(proyecto: number): Promise<Conector[]>;
+  /** Nace apagado. */
+  crearConector(proyecto: number, ficha: FichaConector, ias: Ia[]): Promise<number>;
+  cambiarConector(id: number, ficha: FichaConector): Promise<void>;
+  /** `visto`: la ficha que se tiene delante. Lo abre una vez y puede tardar. */
+  encenderConector(id: number, visto: FichaConector): Promise<void>;
+  apagarConector(id: number): Promise<void>;
+  skills(proyecto: number): Promise<Skill[]>;
+  /** Abre el diálogo del sistema. `null`: la persona lo cerró. */
+  elegirSkill(proyecto: number, ias: Ia[]): Promise<number | null>;
+  /** Una de las que devolvió `enTuEquipo`. */
+  sumarHallada(proyecto: number, ia: Ia, nombre: string, ias: Ia[]): Promise<number>;
+  quitarCapacidad(cual: Capacidad): Promise<void>;
+  repartirCapacidad(proyecto: number, cual: Capacidad, ias: Ia[]): Promise<void>;
+  /** Lee la configuración de cada IA. No guarda nada. */
+  enTuEquipo(): Promise<EnTuEquipo[]>;
   adjuntos(proyecto: number): Promise<Adjunto[]>;
   /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
   elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
@@ -339,6 +362,17 @@ export const puenteTauri: Puente = {
   cambiarAgente: (id, ficha) => pedir("cambiar_agente", { id, ficha }),
   encenderAgente: (id, encendido) => pedir("encender_agente", { id, encendido }),
   quitarAgente: (id) => pedir("quitar_agente", { id }),
+  conectores: (proyecto) => pedir("conectores", { proyecto }),
+  crearConector: (proyecto, ficha, ias) => pedir("crear_conector", { proyecto, ficha, ias }),
+  cambiarConector: (id, ficha) => pedir("cambiar_conector", { id, ficha }),
+  encenderConector: (id, visto) => pedir("encender_conector", { id, visto }),
+  apagarConector: (id) => pedir("apagar_conector", { id }),
+  skills: (proyecto) => pedir("skills", { proyecto }),
+  elegirSkill: (proyecto, ias) => pedir("elegir_skill", { proyecto, ias }),
+  sumarHallada: (proyecto, ia, nombre, ias) => pedir("sumar_hallada", { proyecto, ia, nombre, ias }),
+  quitarCapacidad: (cual) => pedir("quitar_capacidad", { cual }),
+  repartirCapacidad: (proyecto, cual, ias) => pedir("repartir_capacidad", { proyecto, cual, ias }),
+  enTuEquipo: () => pedir("en_tu_equipo"),
   adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
   elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
   adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),
@@ -474,7 +508,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -792,6 +826,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return { ...nueva };
     },
     ...agentesSimulados(),
+    ...capacidadesSimuladas(),
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),

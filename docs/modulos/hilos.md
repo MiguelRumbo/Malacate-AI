@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.12.0 (además cumple `delegacion::Ayudantes`, 0.3.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.12.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -54,7 +54,7 @@ Errores nuevos: `EsAyudante` (terminar un ayudante, borrar uno que comparte carp
 ## Dependencias
 
 - Del núcleo: base de datos, avisos, reloj.
-- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo` y `delegacion`.
+- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo`, `delegacion` y `capacidades`.
 - Del núcleo también `tapar`, que quita los secretos.
 
 ## Cómo apagarlo
@@ -68,6 +68,7 @@ No se apaga: es parte del corazón de la app.
 3. En una sola transacción: el mensaje pasa a enviado, se crea el turno, se agregan `Mensaje` e `Inicio` (y `Espero` o `Relevo` si los hubo) y el hilo pasa a `Trabajando`. Solo después se llama a la IA.
 4. La respuesta se guarda cada 500 ms y al cambiar de evento. Cada evento se guarda conforme llega.
 5. Si la IA pide permiso, decide `permisos`: permitir, negar o preguntar. Al preguntar el hilo queda en `EsperaPermiso`; puede haber varias a la vez. La decisión se guarda antes de contestar a la IA, y todo error cuenta como no.
+   El uso de un conector lo pide quien atiende a la CLI y lo decide el turno, igual que un permiso; tiene 22 minutos. Al acabar el turno, lo que seguía esperando se niega.
 6. Al terminar bien sale el siguiente mensaje de la cola. Con error o `detener` queda `Interrumpido` y la cola no avanza sola: la reactivan `enviar` (al final de la cola) o `continuar`.
 7. Si la IA no recibió el mensaje interrumpido, `enviar` lo saca antes que la cola. Si la persona lo detuvo, no: escribir otra cosa no revive lo que canceló.
 

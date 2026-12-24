@@ -69,8 +69,8 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
             {t.negar}
           </Boton>
           {solicitud.recordable && (
-            <Boton disabled={ocupado} title={t.ayudaSiempre} onClick={() => void responder("siempre")}>
-              {t.siempre}
+            <Boton disabled={ocupado} title={solicitud.accion.tipo === "Conector" ? t.ayudaSiempreConector : t.ayudaSiempre} onClick={() => void responder("siempre")}>
+              {solicitud.accion.tipo === "Conector" ? t.siempreConector : t.siempre}
             </Boton>
           )}
         </>

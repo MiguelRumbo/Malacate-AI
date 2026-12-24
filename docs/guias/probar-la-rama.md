@@ -31,6 +31,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 | `ayuda` | pide dos ayudantes |
 | `divide` | propone abrir dos hilos |
 | `recuerda` | propone algo para la memoria |
+| `conector` | usa un conector, si ya diste uno a esa IA |
 | `corrige` | en un pipeline, la revisión pide cambios |
 
 ## Recorrido de diez minutos
@@ -40,7 +41,8 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 3. **Agentes:** Equipo, Agentes. Toca «Revisa» y «Pedirle algo».
 4. **Pipelines:** «Cambio con revisión», Iniciar, objetivo «cambia el botón y corrige». Aprueba el plan y después el cambio.
 5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto.
-6. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
+6. **Integraciones:** Equipo, Integraciones. Enciende «Pedidos de prueba», toca los nudos de Claude y Codex, y en la conversación escribe «usa el conector». «Buscar» enseña conectores inventados.
+7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
 
 ## Qué mirar
 

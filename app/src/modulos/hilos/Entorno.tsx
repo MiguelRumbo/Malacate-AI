@@ -1,6 +1,6 @@
 import { BookOpen, File, Folder, GitBranch, Plug } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Entorno as Datos, Hilo, Ia, Proyecto, Resultado } from "../../contratos";
+import type { Conector, Entorno as Datos, Hilo, Ia, Proyecto, Resultado } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -24,6 +24,7 @@ type Props = {
 export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [cuenta, setCuenta] = useState<{ archivos: number; decisiones: number } | null>(null);
+  const [conectores, setConectores] = useState<Conector[] | null>(null);
   const [resultados, setResultados] = useState<Resultado[] | null>(null);
   const [todos, setTodos] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +40,7 @@ export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props
         void (vivo && poner(valor));
     const fallo = (e: unknown) => vivo && setError(explicar(e));
     puente.entorno(hilo.id).then(pon(setDatos), fallo);
+    puente.conectores(proyecto.id).then(pon(setConectores), fallo);
     puente.resultados(proyecto.id).then(pon(setResultados), fallo);
     Promise.all([puente.adjuntos(proyecto.id), puente.decisiones(proyecto.id)])
       .then(([a, d]) => ({ archivos: a.length, decisiones: d.length }))
@@ -49,6 +51,7 @@ export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props
   const lista = todos ? resultados : resultados?.slice(0, A_LA_VISTA);
   const git = datos?.git;
   const ia = hilo.ia ?? proyecto.reglas.ias[0]!;
+  const suyos = conectores?.filter((c) => c.estado.tipo === "Listo" && c.ias.includes(ia)).map((c) => c.ficha.nombre) ?? [];
   const sigue = relevos.find((r) => r.ia !== ia && r.conCuota)?.ia;
   return (
     <div className="entorno">
@@ -82,7 +85,10 @@ export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props
           <dt>
             <Plug size={15} aria-hidden="true" /> {t.conectores}
           </dt>
-          <dd>{proyecto.reglas.modo === "SinFreno" ? t.conectoresPropios : t.sinConectores}</dd>
+          <dd>
+            {suyos.length > 0 && suyos.join(", ")}
+            {proyecto.reglas.modo === "SinFreno" && ia === "Codex" ? <small>{t.conectoresPropios}</small> : !suyos.length && t.sinConectores}
+          </dd>
         </div>
       </dl>
       <Boton onClick={alVerConsumo}>{textos.consumo.verHilo}</Boton>

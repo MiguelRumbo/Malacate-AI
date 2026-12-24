@@ -214,3 +214,40 @@ fn recordar_dos_veces_o_tarde() {
     assert_eq!(mesa.permisos.permitir_siempre(99), Err(ErrorPermisos::NoExiste));
     assert!(mesa.permisos.reglas(1).unwrap().is_empty(), "una respuesta tardía no deja regla");
 }
+
+#[test]
+fn rf_50_una_herramienta_permitida_vale_solo_para_ella() {
+    let mesa = Mesa::nueva();
+    let accion = |conector: &str, herramienta: &str, datos: &str| Accion::Conector {
+        conector: conector.into(),
+        herramienta: herramienta.into(),
+        datos: datos.into(),
+    };
+    let permitir = |a: &Accion| {
+        let Veredicto::Preguntar { motivo, recordable } = mesa.permisos.evaluar(Modo::Auto, a, &mesa.lugar) else {
+            panic!("ya procede: {a:?}")
+        };
+        let s = mesa.permisos.pedir(7, 1, a, &motivo, recordable).unwrap();
+        mesa.permisos.permitir_siempre(s.id).unwrap()
+    };
+    let procede = |modo, a: &Accion| mesa.permisos.evaluar(modo, a, &mesa.lugar) == Veredicto::Permitir;
+    let (buscar, crear) = (accion("Tienda", "buscar", r#"{"texto":"ayer"}"#), accion("Tienda", "crear", "{}"));
+    assert_eq!(permitir(&buscar).clase, ClaseRegla::Herramienta);
+    permitir(&crear);
+    permitir(&accion("Tienda_", "buscar", "{}"));
+    // Con otros datos también; en otro modo, proyecto o conector, no.
+    assert!(procede(Modo::Auto, &accion("Tienda", "buscar", r#"{"texto":"hoy"}"#)));
+    assert!(!procede(Modo::Preguntar, &buscar) && !procede(Modo::Plan, &buscar));
+    assert!(!procede(Modo::Auto, &accion("Otra", "buscar", "{}")));
+    let otro = Lugar { proyecto: 2, ..mesa.lugar.clone() };
+    assert_ne!(mesa.permisos.evaluar(Modo::Auto, &buscar, &otro), Veredicto::Permitir);
+    // Un freno de la persona gana, también si aparece en los datos.
+    let freno = mesa.permisos.agregar_freno(1, "ayer").unwrap();
+    assert!(!procede(Modo::Auto, &buscar));
+    mesa.permisos.quitar_regla(freno.id).unwrap();
+
+    mesa.permisos.olvidar("Tienda", Some(&["buscar".into()])).unwrap();
+    assert!(!procede(Modo::Auto, &buscar) && procede(Modo::Auto, &crear));
+    mesa.permisos.olvidar("Tienda", None).unwrap();
+    assert!(!procede(Modo::Auto, &crear) && procede(Modo::Auto, &accion("Tienda_", "buscar", "{}")));
+}

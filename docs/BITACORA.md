@@ -590,3 +590,22 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Queda en la rama `feat/etapas-3-en-adelante`:** la etapa 3 completa, los cortes 4A y 4C y la etapa 5 completa. Para verla: [probar la rama](guias/probar-la-rama.md). No hay pull request: falta el sí de MiguelRumbo.
 
 **Pendiente de su decisión:** está en [la guía de la nube](guias/seguir-en-la-nube.md#necesito-de-miguelrumbo). El 4B espera la decisión sobre las claves; el teléfono y la etapa 6 van al final.
+
+## 2026-12-24: Corte 4B, conectores y skills
+
+**Hecho:** en Equipo, «Integraciones» deja configurar un conector o una skill una sola vez y elegir qué IAs los usan. Un conector nace apagado, se aprueba viendo qué abre y pregunta en cada uso. Módulo `capacidades`, [ADR 0027](adr/0027-conectores-que-abre-malacate.md) y [guía](guias/conectores.md).
+
+**Decisiones:**
+- [MiguelRumbo] Conectores sí, sin guardar claves: solo el nombre de la variable.
+- [Claude→MiguelRumbo] Los abre Malacate y no cada CLI, para que el freno y la protección de las claves sean los mismos con las tres IAs. Cambia la decisión 1 del plan.
+- [Claude→MiguelRumbo] «Permitir siempre» es por herramienta y por proyecto, y se olvida si el conector cambia.
+- [Claude→MiguelRumbo] Las comparaciones a ciegas no reciben conectores ni skills.
+
+**Comprobado:** un conector de mentira de principio a fin, con el programa, el permiso y el cierre de sus procesos; claves tapadas en respuestas y errores; y la ventana de Linux simulada.
+**Sin comprobar:** un conector real, las IAs reales, Windows y macOS.
+
+## 2026-12-24: Respuestas de MiguelRumbo
+
+- [MiguelRumbo] Sí a: conectores sin claves, leer registros viejos, librería de terminal, librería de medidores, Agenda, guardar por qué ganó una IA, ensayar reglas y la definición de «mismo resultado».
+- [MiguelRumbo] El pull request, las IAs reales y el GitHub real van después de que valide en su PC.
+- [MiguelRumbo] Abrir Malacate a la red de la casa, para el teléfono, queda pendiente.

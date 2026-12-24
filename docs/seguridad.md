@@ -63,6 +63,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app: ventana aparte, sin permisos, y solo páginas de este equipo. Probado en Linux con una página hostil | RF-46 |
 | Comparar a ciegas | La pantalla recibe quién hizo cada una y la elección deja de ser ciega | El motor no lo envía: ni en listas, avisos, ramas ni textos | RF-61 |
 | Memoria | Una IA guarda algo falso que después reciben todas | Solo propone; nada se guarda sin que la persona lo acepte | RF-52 |
+| Conectores | Un repositorio trae el suyo, o planta su versión del programa | No se leen conectores del repositorio; corre en una carpeta de Malacate y con el entorno mínimo | RF-50 |
+| Conectores | Se aprueba un programa y se abre otro | Se aprueba programa, argumentos y variables exactos; si cambian, se apaga y pierde sus permisos | RF-50 |
+| Conectores | La clave se guarda, la ve la IA o sale en un error | Solo se guarda el nombre de la variable; su valor se tapa en todo lo que contesta | RF-50 |
+| Conectores | Su respuesta da órdenes a la IA | Viaja marcada como información; cada uso pregunta con los datos a la vista | RF-50 |
+| Conectores | Una herramienta permitida cambia lo que hace | Si cambia su descripción, se olvida el permiso y se rechaza ese uso | RF-50 |
+| Skills | Un enlace lleva a la IA a leer otra parte del equipo | Se copia sin enlaces ni credenciales, y la IA solo la puede leer | RF-50 |
 | Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; no se leen agentes del repositorio | RF-51 |
 | Pipelines | Se aprueba una cosa y sigue otra | El visto bueno lleva una huella de lo que se vio; si cambió, se rechaza | RF-60 |
 | Pipelines | Publica solo, o una revisión da vueltas y gasta la cuota | Publicar siempre lo hace la persona; dos vueltas y pregunta | RF-60 |
@@ -100,6 +106,8 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - **Lo que corre por dentro** una prueba, compilación o instalación no se ve. Contenerlo pide aislar el proceso.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.
 - **El comando de un pipeline** corre con los permisos de la persona y sin preguntar. Lo escribe ella, pero puede ejecutar un script que la IA acaba de cambiar.
+- **El programa de un conector** corre con los permisos de la persona y con internet: no se encierra. Puede cambiar lo que hace por dentro sin cambiar su descripción, y con `npx` sin versión fija puede bajar otra.
+- Quien use Antigravity y ya tenga un servidor propio llamado `malacate` en su configuración podría confundir a la IA.
 - `git add .` puede guardar un `.env` que el proyecto no ignore. Publicarlo siempre pregunta.
 - Una IA podría saltarse los límites de los ayudantes ejecutando otra CLI desde la terminal.
 

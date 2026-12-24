@@ -33,23 +33,35 @@ pub(crate) struct Ventanilla {
     consultas: Sender<Consulta>,
 }
 
+/// Una herramienta de un conector: como la nombra la CLI y como la lee la persona.
+#[derive(Clone)]
+pub(crate) struct Nombrada {
+    pub clave: String,
+    pub visible: String,
+}
+
 /// El lado del turno. Al soltarla se cierran los conectores y quien esperaba se entera.
 pub(crate) struct Abierta<'a> {
     interno: &'a Interno,
     hilo: i64,
-    claves: Vec<String>,
+    nombres: Vec<Nombrada>,
     consultas: Receiver<Consulta>,
 }
 
 impl Abierta<'_> {
-    /// Como las nombra la CLI al pedir permiso.
-    pub fn claves(&self) -> Vec<String> {
-        self.claves.clone()
+    pub fn nombres(&self) -> Vec<Nombrada> {
+        self.nombres.clone()
     }
 
     pub fn siguiente(&self) -> Option<Consulta> {
         self.consultas.try_recv().ok()
     }
+}
+
+/// La acción de la CLI, con el nombre que la persona conoce.
+pub(crate) fn con_su_nombre(que: &str, nombres: &[Nombrada]) -> String {
+    let suya = |palabra: &str| nombres.iter().find(|n| n.clave == palabra);
+    que.split(' ').map(|p| suya(p).map_or(p, |n| &n.visible)).collect::<Vec<_>>().join(" ")
 }
 
 impl Drop for Abierta<'_> {
@@ -75,11 +87,15 @@ impl Interno {
             self.servicios.capacidades.empezar(hilo, proyecto, ia)
         };
         let (consultas, recibe) = mpsc::channel();
-        let claves = ofrecidas.iter().map(|o| format!("malacate/{}", o.clave)).collect();
+        let nombrada = |o: &Ofrecida| Nombrada {
+            clave: format!("malacate/{}", o.clave),
+            visible: format!("{}: {}", o.conector, o.herramienta),
+        };
+        let nombres = ofrecidas.iter().map(nombrada).collect();
         if !ofrecidas.is_empty() {
             self.ventanillas().insert(hilo, Ventanilla { ofrecidas, consultas });
         }
-        Abierta { interno: self, hilo, claves, consultas: recibe }
+        Abierta { interno: self, hilo, nombres, consultas: recibe }
     }
 
     pub(crate) fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida> {

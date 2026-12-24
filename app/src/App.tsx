@@ -7,6 +7,7 @@ import { Consumo } from "./modulos/consumo/Consumo";
 import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
+import { Integraciones } from "./modulos/capacidades/Integraciones";
 import { Oficios } from "./modulos/agentes/Oficios";
 import { useAgentes } from "./modulos/agentes/useAgentes";
 import { Agentes } from "./modulos/delegacion/Agentes";
@@ -55,12 +56,12 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "aprendizaje", "pipelines", "nuevo", "comparar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
-const PARTES_EQUIPO = (["reparto", "agentes", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
+const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
@@ -106,6 +107,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conVista, setConVista] = useState(true);
   const [conComparar, setConComparar] = useState(true);
   const [conPipelines, setConPipelines] = useState(true);
+  const [conCapacidades, setConCapacidades] = useState(true);
   const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
@@ -149,6 +151,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConVista(a.vista);
     setConComparar(a.comparar);
     setConPipelines(a.pipelines);
+      setConCapacidades(a.capacidades);
   }, []);
 
   const releerComparaciones = useCallback(
@@ -314,7 +317,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
   const marchanDos = enLista.filter((c) => c.marca !== "sinVer");
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
-  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "aprendizaje";
+  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "integraciones" || vista === "aprendizaje";
   const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
   const { datos: aprendido, error: sinAprendido } = aprendizaje;
   const memoria = useRecuerdos(puente, proyecto?.id);
@@ -714,6 +717,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO, "aprendizaje")} valor={vista} alElegir={setVista} />
           {vista === "reparto" ? (
             <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
+          ) : vista === "integraciones" ? (
+            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} libre={proyecto.reglas.modo === "SinFreno"} />
           ) : vista === "aprendizaje" ? (
             <Aprendizaje key={proyecto.id} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />
           ) : (

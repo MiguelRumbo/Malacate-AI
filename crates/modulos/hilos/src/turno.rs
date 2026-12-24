@@ -1,7 +1,6 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
-use crate::conectores::presentar;
-use crate::conectores::{Consulta, PLAZO, Quien};
+use crate::conectores::{Consulta, Nombrada, PLAZO, Quien, con_su_nombre, presentar};
 use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
@@ -155,8 +154,8 @@ struct Curso<'a> {
     /// Cuándo llegó lo último.
     llego: Instant,
     pendientes: &'a mut Vec<Pendiente>,
-    /// Las herramientas de conectores que se le dieron, como las nombra su CLI.
-    de_conectores: Vec<String>,
+    /// Las herramientas de conectores que se le dieron.
+    de_conectores: Vec<Nombrada>,
 }
 
 pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
@@ -604,7 +603,7 @@ impl Interno {
         let mut pedido = listo.pedido;
         // Antes que la sesión: se sueltan después de ella.
         let abierta = self.abrir_ventanilla(hilo, listo.proyecto, listo.ia, listo.ciego);
-        let de_conectores = abierta.claves();
+        let de_conectores = abierta.nombres();
         let mut _llave = None;
         let propio = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes));
         if let Some(alcance) = propio.or((!de_conectores.is_empty()).then_some(Alcance::Nada)) {
@@ -702,7 +701,9 @@ impl Interno {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
                 return Ok(());
             }
-            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: guardable(&que) },
+            EventoMotor::AccionInicia { id, que } => {
+                Contenido::AccionInicia { id, que: guardable(&con_su_nombre(&que, &curso.de_conectores)) }
+            }
             EventoMotor::AccionTermina { id, bien, salida } => {
                 Contenido::AccionTermina { id, bien, salida: guardable(&salida) }
             }
@@ -755,7 +756,7 @@ impl Interno {
         curso: &mut Curso,
     ) -> Result<(), Motivo> {
         // De un conector se pregunta al usarlo, con lo que se le manda a la vista; no dos veces.
-        if matches!(accion, Accion::Herramienta { nombre } if curso.de_conectores.contains(nombre)) {
+        if matches!(accion, Accion::Herramienta { nombre } if curso.de_conectores.iter().any(|n| n.clave == *nombre)) {
             return responder(sesion, quien, Decision::Permitir);
         }
         match self.servicios.permisos.evaluar(modo, accion, lugar) {

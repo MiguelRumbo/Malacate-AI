@@ -1,0 +1,51 @@
+# Agregar un conector
+
+Un conector es un programa que da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en **Equipo, Integraciones** y eliges qué IAs lo usan en cada proyecto.
+
+## Los pasos
+
+1. Busca en la página del conector cómo se abre. Suele venir como `command` y `args`, por ejemplo `npx` con `-y` y `nombre-del-paquete@1.2.3`.
+2. En Integraciones, **Agregar, Conector**. En «Programa» va el `command`. En «Argumentos», cada uno en su línea.
+3. En «Nombres de sus claves» escribe **el nombre** de la variable que pide, como `GITHUB_TOKEN`. Nunca la clave: Malacate no la guarda y la rechaza si la reconoce.
+4. Pon la clave en tu equipo, como se explica abajo, y vuelve a abrir Malacate.
+5. Pulsa **Encender**, revisa qué programa abre y apruébalo solo si confías en quien lo hizo: corre con tus permisos.
+
+Si ya lo tienes en Claude, Codex o Antigravity, **Buscar** lo muestra y «Configurar aquí» llena la ficha por ti.
+
+La primera vez que una IA use cada herramienta, Malacate te pregunta y te enseña lo que va a mandar.
+
+## Poner la clave en tu equipo
+
+Malacate lee las variables con las que se abrió. Si cambias una, ciérralo y ábrelo otra vez.
+
+**Linux, abriéndolo desde el menú.** Crea el archivo `~/.config/environment.d/malacate.conf` con una línea por variable, cierra tu sesión y vuelve a entrar:
+
+```bash
+GITHUB_TOKEN=aquí-va-tu-clave
+```
+
+Que solo tú puedas leerlo:
+
+```bash
+chmod 600 ~/.config/environment.d/malacate.conf
+```
+
+**Linux, abriéndolo desde una terminal.** Vale solo para esa vez, y la clave no queda en el historial:
+
+```bash
+read -rs GITHUB_TOKEN && export GITHUB_TOKEN && cargo run -p malacate
+```
+
+**Windows.** Busca «Editar las variables de entorno de esta cuenta», agrega una nueva y vuelve a abrir Malacate. Falta probarlo.
+
+Las demás aplicaciones que abras también podrán leer una variable puesta de forma permanente. Usa una clave con los permisos justos.
+
+## Si algo falla
+
+| Dice… | Qué hacer |
+|---|---|
+| Falta conectar | Falta la variable, o no la vio al abrirse. Vuelve a abrir Malacate |
+| No se pudo abrir | Lee el motivo en su detalle. Lo más común: el programa no está instalado |
+| Apagado: falta que lo apruebes | Cambiaste lo que abre. Revísalo y enciéndelo otra vez |
+
+Un conector que solo da una dirección de internet todavía no se puede agregar.

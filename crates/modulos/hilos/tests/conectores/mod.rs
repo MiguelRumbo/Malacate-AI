@@ -98,7 +98,15 @@ fn rf_50_con_los_ayudantes_apagados_quedan_los_conectores() {
     ajustes.ayudantes = false;
     nucleo::guardar_ajustes(&mundo.base, &ajustes).unwrap();
     ofrecer(&mundo, Ia::Claude);
-    let llave = en_turno(&mundo);
+    let llave = Llave::default();
+    let que = format!("herramienta: malacate/{CLAVE}");
+    let usa = Paso::Emite(EventoMotor::AccionInicia { id: "a".into(), que });
+    mundo.claude.guion(vec![usa, Paso::Espera(llave.clone()), Paso::Emite(EventoMotor::Fin)]);
+    mundo.enviar("busca");
+    // Se lee como la conoce la persona, no como la nombra la CLI.
+    let vista =
+        |e: Evento| matches!(e.contenido, Contenido::AccionInicia { que, .. } if que == "herramienta: Tienda: buscar");
+    esperar("la acción", || mundo.hilos.historia(mundo.hilo, None, 100).unwrap().into_iter().any(vista));
     assert_eq!(*mundo.delegacion.pedidas.lock().unwrap(), [(mundo.hilo, Alcance::Nada)]);
     llave.abrir();
     esperar("el fin", || mundo.estado() == Estado::Listo);

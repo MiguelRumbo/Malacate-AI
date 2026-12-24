@@ -120,7 +120,7 @@ fn corto(texto: &str, maximo: usize) -> String {
 /// Un campo de la cabecera, en una línea o en varias con sangría. No es YAML completo: basta para estos dos.
 fn campo(cabecera: &[&str], nombre: &str) -> Option<String> {
     let suya = |l: &&str| l.strip_prefix(nombre).and_then(|r| r.trim_start().strip_prefix(':')).is_some();
-    let donde = cabecera.iter().position(|l| suya(&l))?;
+    let donde = cabecera.iter().position(suya)?;
     let valor = cabecera[donde].split_once(':')?.1.trim();
     let siguen = cabecera[donde + 1..].iter().take_while(|l| l.is_empty() || l.starts_with([' ', '\t']));
     let resto: Vec<&str> = siguen.map(|l| l.trim()).collect();

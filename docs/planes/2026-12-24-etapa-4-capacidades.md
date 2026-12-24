@@ -20,8 +20,8 @@
 
 ## Decisiones propuestas
 
-1. **Malacate entrega las capacidades al abrir cada turno**, con lo que las tres CLIs aceptan por ejecución. No escribe en la configuración personal de ninguna.
-2. **Las claves de un conector no se guardan en Malacate.** Se guarda el *nombre* de la variable de entorno o se usa la sesión del propio conector. **Lo confirma MiguelRumbo:** es más seguro y menos cómodo.
+1. **Malacate abre los conectores y ofrece sus herramientas** por el servidor que ya crea en cada turno. Cambió al construirlo: el plan era que los abriera cada CLI ([ADR 0027](../adr/0027-conectores-que-abre-malacate.md)). No escribe en la configuración personal de ninguna.
+2. **Las claves de un conector no se guardan en Malacate.** Se guarda el *nombre* de la variable de entorno o se usa la sesión del propio conector. **Confirmado por MiguelRumbo** el 24 de diciembre: «Sí, sin guardar claves».
 3. **Un conector nuevo está apagado** hasta que la persona ve qué programa abre, con sus argumentos exactos, y lo enciende. Si el programa o los argumentos cambian, se apaga y vuelve a preguntar.
 4. **Las herramientas de un conector pasan por el freno.** En Auto preguntan, salvo las que la persona permita una por una. Lo que el conector diga de sí mismo («solo lectura») no cuenta.
 5. **Los plugins completos solo se listan**, con «No compatible» donde lo sea. Convertirlos de una IA a otra no es viable hoy.
@@ -46,6 +46,8 @@
 
 ## Corte 4B: conectores y skills
 
+**Construido el 2026-12-24** en [capacidades](../modulos/capacidades.md), probado con un conector de mentira y las tres IAs simuladas. Quedan fuera los que solo dan una dirección de internet.
+
 Módulo nuevo `capacidades` 0.1.0, apagable. Un `Conector` tiene nombre, programa y argumentos o dirección, nombres de variables, IAs elegidas, huella aprobada y herramientas permitidas. Una `Skill` es una carpeta con `SKILL.md`, copiada a los datos de Malacate como un adjunto.
 
 | Orden | Pieza | Puntaje | Se comprueba con |
@@ -59,22 +61,21 @@ Módulo nuevo `capacidades` 0.1.0, apagable. Un `Conector` tiene nombre, program
 
 ## Corte 4C: agentes
 
-**Construido el 2026-12-24** en su propio módulo, [agentes](../modulos/agentes.md) ([ADR 0025](../adr/0025-agentes-con-oficio.md)). Las capacidades por agente esperan al 4B.
+**Construido el 2026-12-24** en su propio módulo, [agentes](../modulos/agentes.md) ([ADR 0025](../adr/0025-agentes-con-oficio.md)). Todos los agentes usan las capacidades del proyecto; elegirlas por agente queda para cuando haga falta.
 
 Un `Agente` tiene nombre, instrucciones, tipo de tarea, modo máximo, capacidades y, si se quiere, IA fija. Se usa con `delegar(agente: …)`: es el mismo ayudante de la etapa 2, con instrucciones propias. No se escriben archivos de agentes en las carpetas de las CLIs.
 
 - [x] `rf_51_el_mismo_agente_trabaja_con_las_tres`
-- [x] `rf_51_no_puede_mas_que_quien_lo_pide`. Por sus capacidades: con el 4B.
+- [x] `rf_51_no_puede_mas_que_quien_lo_pide`. Sus capacidades son las del proyecto para esa IA.
 - [x] Un agente que trae el repositorio no vale: no se leen archivos de agentes.
 - [x] Pantalla para crear, cambiar, apagar y pedirle algo a un agente.
 
 ## Lo que hace falta de MiguelRumbo
 
-1. Decidir sobre las claves de los conectores (decisión 2).
-2. Decir con qué conector real quiere probar primero.
-3. Un sí aparte para probar con IAs reales. Previsto: 9 mensajes.
+1. Decir con qué conector real quiere probar primero.
+2. Un sí aparte para probar con IAs reales. Previsto: 9 mensajes.
 
 ## Estado para retomar
 
-- Hecho: 4A y 4C, en la rama `feat/etapas-3-en-adelante`.
-- Siguiente paso exacto: 4B, cuando MiguelRumbo confirme la decisión 2.
+- Hecho: los tres cortes, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: probar un conector real en la computadora de MiguelRumbo.

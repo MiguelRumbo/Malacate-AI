@@ -1,14 +1,13 @@
 use capacidades::{Lugares, ModuloCapacidades};
 use contratos::capacidades::*;
 use contratos::motores::Ia;
-use contratos::permisos::{Accion, Lugar, Modo, Permisos, Veredicto};
-use nucleo::{Avisos, Base};
-use permisos::ModuloPermisos;
+use contratos::permisos::*;
+use nucleo::Base;
 use serde_json::{Value, json};
 use std::fs;
 use std::io::{BufRead, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -65,9 +64,55 @@ fn falso_conector() {
     }
 }
 
+type Olvidado = (String, Option<Vec<String>>);
+
+/// Solo anota lo que se manda olvidar.
+#[derive(Default)]
+struct Olvidos(Mutex<Vec<Olvidado>>);
+
+impl Permisos for Olvidos {
+    fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
+        unreachable!()
+    }
+    fn pedir(&self, _: i64, _: i64, _: &Accion, _: &str, _: bool) -> Result<Solicitud, ErrorPermisos> {
+        unreachable!()
+    }
+    fn respuesta(&self, _: i64) -> Result<Option<Respuesta>, ErrorPermisos> {
+        unreachable!()
+    }
+    fn resolver(&self, _: i64, _: bool) -> Result<(), ErrorPermisos> {
+        unreachable!()
+    }
+    fn permitir_siempre(&self, _: i64) -> Result<Regla, ErrorPermisos> {
+        unreachable!()
+    }
+    fn reglas(&self, _: i64) -> Result<Vec<Regla>, ErrorPermisos> {
+        unreachable!()
+    }
+    fn agregar_freno(&self, _: i64, _: &str) -> Result<Regla, ErrorPermisos> {
+        unreachable!()
+    }
+    fn quitar_regla(&self, _: i64) -> Result<(), ErrorPermisos> {
+        unreachable!()
+    }
+    fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos> {
+        unreachable!()
+    }
+    fn vencer(&self, _: Option<i64>) -> Result<(), ErrorPermisos> {
+        unreachable!()
+    }
+    fn vencer_una(&self, _: i64) -> Result<(), ErrorPermisos> {
+        unreachable!()
+    }
+    fn olvidar(&self, conector: &str, cuales: Option<&[String]>) -> Result<(), ErrorPermisos> {
+        self.0.lock().unwrap().push((conector.into(), cuales.map(<[_]>::to_vec)));
+        Ok(())
+    }
+}
+
 struct Mundo {
     raiz: TempDir,
-    permisos: Arc<dyn Permisos>,
+    permisos: Arc<Olvidos>,
     modulo: Arc<ModuloCapacidades>,
 }
 
@@ -75,7 +120,7 @@ impl Mundo {
     fn nuevo() -> Self {
         let raiz = tempfile::tempdir().unwrap();
         let base = Base::abrir(&raiz.path().join("base.sqlite")).unwrap();
-        let permisos: Arc<dyn Permisos> = Arc::new(ModuloPermisos::abrir(base.clone(), Avisos::default()).unwrap());
+        let permisos = Arc::new(Olvidos::default());
         let casa = raiz.path().join("casa");
         let lugares = Lugares {
             claude_json: casa.join(".claude.json"),
@@ -185,30 +230,19 @@ fn rf_50_un_permiso_no_sobrevive_a_lo_que_se_permitio() {
     let mundo = Mundo::nuevo();
     let m = &mundo.modulo;
     let id = mundo.encendido(&[Ia::Claude]);
-    let accion = |herramienta: &str| Accion::Conector {
-        conector: "Tienda Ñandú".into(),
-        herramienta: herramienta.into(),
-        datos: "{}".into(),
-    };
-    let lugar = Lugar { proyecto: 1, carpeta: mundo.raiz.path().into(), ..Lugar::default() };
-    let permite = |h: &str| mundo.permisos.evaluar(Modo::Auto, &accion(h), &lugar) == Veredicto::Permitir;
-    let permitir = |h: &str| {
-        let pedida = mundo.permisos.pedir(1, 1, &accion(h), "", true).unwrap();
-        mundo.permisos.permitir_siempre(pedida.id).unwrap();
-        assert!(permite(h));
-    };
-    permitir("buscar");
-    permitir("crear.pedido");
+    let olvidado = || std::mem::take(&mut *mundo.permisos.0.lock().unwrap());
+    let tienda = || "Tienda Ñandú".to_string();
+    // De otro que se llamó igual podría quedar algo.
+    assert_eq!(olvidado(), [(tienda(), None)]);
     // Ahora dice que hace otra cosa.
     mundo.senal(id, "otra-descripcion");
     m.empezar(1, 1, Ia::Claude);
     assert_eq!(m.usar(1, "tienda_nandu__buscar", "{}"), Err(FalloAlUsar::Cambio));
-    assert!(!permite("buscar") && permite("crear.pedido"));
+    assert_eq!(olvidado(), [(tienda(), Some(vec!["buscar".into()]))]);
     assert_eq!(m.empezar(1, 1, Ia::Claude)[0].detalle, "Borra pedidos");
 
-    // Otro con el mismo nombre no hereda nada.
     m.quitar(Capacidad::Conector(id)).unwrap();
-    assert!(!permite("crear.pedido") && m.conectores(1).unwrap().is_empty() && !mundo.suya(id).exists());
+    assert!(olvidado() == [(tienda(), None)] && m.conectores(1).unwrap().is_empty() && !mundo.suya(id).exists());
 }
 
 #[test]

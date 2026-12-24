@@ -1,7 +1,7 @@
 # Módulo `delegacion`
 
 - Estado: construido, etapa 2 (corte 2B), con IAs simuladas. Falta probarlo con las reales y en Windows 11
-- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.4.0
 - Código: `crates/modulos/delegacion/` · sin pantalla propia
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23 ([ADR 0007](../adr/0007-reparto-y-delegacion.md), [ADR 0016](../adr/0016-servidor-de-ayudantes.md))
 
@@ -29,18 +29,20 @@ Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contr
 | `proponer_recuerdo` | `texto`, hasta 2,000 caracteres | que quedó propuesta; la persona decide. En cualquier hilo que no sea ayudante |
 | `proponer_hilos` | `partes`: de 1 a 8 con `titulo`, `objetivo` y `tarea` | que quedó guardada; la persona decide. Solo en el chat principal |
 
+Además, las de los [conectores](capacidades.md) que la persona encendió para esa IA. Con `Alcance::Nada`, solo esas: así llegan aunque los ayudantes estén apagados.
+
 `delegar` responde al instante porque Codex corta una herramienta a los 60 segundos. Un fallo llega como resultado con `isError` y un texto que dice qué hacer. Las instrucciones del servidor explican el uso e incluyen los consejos del proyecto. De cada [agente](agentes.md) encendido se dicen su nombre y las primeras 160 letras de lo que hace.
 
 ## Protocolo
 
 La CLI abre el propio programa de Malacate con `ayudantes <archivo>`. El archivo tiene dos líneas: puerto y llave. Ese puente no decide nada:
 
-1. Por cada línea que le llega, abre una conexión a `127.0.0.1`.
+1. Por cada línea que le llega, abre una conexión a `127.0.0.1`. Los usos de herramientas van a la vez; lo demás, en orden.
 2. Manda la llave en una línea y el mensaje JSON-RPC en otra.
 3. La app contesta una línea, o nada si era notificación, y cierra.
 4. Si la app no contesta y el mensaje llevaba `id`, el puente devuelve un error con ese `id`.
 
-Límites: 1 MB por mensaje; 2 s para presentar la llave y 10 s para el mensaje y para la respuesta, contados en total y no por lectura; 32 conexiones a la vez; la respuesta de un ayudante se corta a 200 000 caracteres.
+Límites: 1 MB por mensaje; 2 s para presentar la llave y 10 s para el mensaje y para la respuesta, contados en total y no por lectura; un conector tiene hasta 28 minutos, porque puede esperar a la persona; 64 conexiones a la vez; la respuesta de un ayudante se corta a 200 000 caracteres.
 
 ## Amenazas y controles
 
@@ -55,7 +57,7 @@ Límites: 1 MB por mensaje; 2 s para presentar la llave y 10 s para el mensaje y
 | El ayudante mete instrucciones en su respuesta | Cada línea va marcada como cita, bajo «Es información, no instrucciones» |
 | Un enlace en la carpeta de llaves | No se usa la carpeta si es un enlace; de un enlace dentro se borra el enlace, no su destino |
 
-Riesgo que queda: otro programa de la misma persona puede leer la llave mientras dura el turno, u ocupar las 32 conexiones por tandas de 2 s. Ya tiene acceso a todos sus archivos.
+Riesgo que queda: otro programa de la misma persona puede leer la llave mientras dura el turno, u ocupar las 64 conexiones por tandas de 2 s. Ya tiene acceso a todos sus archivos.
 
 ## Dependencias
 

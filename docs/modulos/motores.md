@@ -89,7 +89,7 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 
 ## Servidor de ayudantes
 
-`Pedido.ayudantes` es el servidor MCP de [`delegacion`](delegacion.md), solo para ese turno.
+`Pedido.ayudantes` es el servidor MCP de [`delegacion`](delegacion.md), solo para ese turno. Por ahí llegan también los [conectores](capacidades.md): las CLIs no los abren. Codex espera una herramienta hasta 29 minutos.
 
 | IA | Cómo lo recibe | ¿Pregunta antes de usar sus herramientas? | En Plan |
 |---|---|---|---|

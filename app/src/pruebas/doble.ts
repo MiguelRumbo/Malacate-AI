@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Comparacion, Contenido, Copia, Corrida, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Resultado, Salida, Solicitud } from "../contratos";
+import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Comparacion, Conector, Contenido, Copia, Corrida, CuotaDeIa, Decision, EnTuEquipo, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Resultado, Salida, Skill, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -152,7 +152,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; pipelines?: Pipeline[]; corridas?: Corrida[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -230,6 +230,17 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     decisiones: vi.fn<Puente["decisiones"]>(async () => datos.decisiones ?? []),
     guardarDecision: vi.fn<Puente["guardarDecision"]>(async (proyecto, texto) => ({ ...decision, id: 50, proyecto, texto })),
     cambiarDecision: vi.fn<Puente["cambiarDecision"]>(async (id, texto) => ({ ...decision, id, texto })),
+    conectores: vi.fn<Puente["conectores"]>(async () => datos.conectores ?? []),
+    crearConector: vi.fn<Puente["crearConector"]>(async () => 80),
+    cambiarConector: vi.fn<Puente["cambiarConector"]>(async () => {}),
+    encenderConector: vi.fn<Puente["encenderConector"]>(async () => {}),
+    apagarConector: vi.fn<Puente["apagarConector"]>(async () => {}),
+    skills: vi.fn<Puente["skills"]>(async () => datos.skills ?? []),
+    elegirSkill: vi.fn<Puente["elegirSkill"]>(async () => null),
+    sumarHallada: vi.fn<Puente["sumarHallada"]>(async () => 81),
+    quitarCapacidad: vi.fn<Puente["quitarCapacidad"]>(async () => {}),
+    repartirCapacidad: vi.fn<Puente["repartirCapacidad"]>(async () => {}),
+    enTuEquipo: vi.fn<Puente["enTuEquipo"]>(async () => datos.enTuEquipo ?? []),
     pipelines: vi.fn<Puente["pipelines"]>(async () => datos.pipelines ?? []),
     crearPipeline: vi.fn<Puente["crearPipeline"]>(async (de, receta) => ({ id: 70, proyecto: de, receta })),
     cambiarPipeline: vi.fn<Puente["cambiarPipeline"]>(async (id, receta) => ({ id, proyecto: 1, receta })),
@@ -262,7 +273,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
     quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true }),
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     consumo: vi.fn<Puente["consumo"]>(async (filtro, por) => datos.informes?.(filtro, por) ?? informe()),
     exportarConsumo: vi.fn<Puente["exportarConsumo"]>(async () => true),

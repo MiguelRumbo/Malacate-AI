@@ -1,0 +1,127 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { App } from "../App";
+import type { Conector, EnTuEquipo, Ia, Solicitud } from "../contratos";
+import { textos } from "../textos/es";
+import { doble, motor, proyecto } from "./doble";
+
+const t = textos.integraciones;
+const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
+const conector = (cambio: Partial<Conector> = {}): Conector => ({
+  id: 8,
+  ficha: { nombre: "Tienda", para_que: "Issues", programa: "npx", argumentos: ["-y", "servidor github"], variables: ["GITHUB_TOKEN"] },
+  estado: { tipo: "Listo" },
+  herramientas: [{ nombre: "buscar", detalle: "Busca issues" }],
+  ias: ["Claude"],
+  ...cambio,
+});
+const LAS_TRES: Ia[] = ["Claude", "Codex", "Antigravity"];
+
+async function abrir(datos: Parameters<typeof doble>[0] = {}) {
+  const usuario = userEvent.setup();
+  const base = proyecto(1, "Uno");
+  const todo = doble({ proyectos: [{ ...base, reglas: { ...base.reglas, ias: LAS_TRES } }], motores: [motor()], entorno: { repositorio: null, carpeta: "/p/Uno", git: null }, ...datos });
+  render(<App puente={todo.puente} />);
+  await usuario.click(await screen.findByRole("button", { name: textos.pestanas.equipo }));
+  await usuario.click(boton(textos.equipo.integraciones));
+  await screen.findByRole("heading", { name: t.titulo });
+  return { usuario, ...todo };
+}
+
+test("RF-50: rf_50_se_elige_que_ias_usan_cada_cosa", async () => {
+  const skill = { id: 3, nombre: "Recibos", detalle: "Con IVA", programas: true, ias: LAS_TRES };
+  const { usuario, puente } = await abrir({ conectores: [conector()], skills: [skill] });
+  const nudo = await screen.findByRole("button", { name: t.usa("Codex", "Tienda", t.sinUsar) });
+  expect(nudo.getAttribute("aria-pressed")).toBe("false");
+  await usuario.click(nudo);
+  expect(puente.repartirCapacidad).toHaveBeenLastCalledWith(1, { tipo: "Conector", dato: 8 }, ["Claude", "Codex"]);
+  await usuario.click(boton(t.usa("Codex", "Recibos", t.lista)));
+  expect(puente.repartirCapacidad).toHaveBeenLastCalledWith(1, { tipo: "Skill", dato: 3 }, ["Claude", "Antigravity"]);
+  await usuario.click(boton(/^Recibos/));
+  expect(within(screen.getByRole("complementary", { name: "Recibos" })).getByText(t.conProgramas)).toBeTruthy();
+});
+
+test("RF-50: rf_50_se_ve_lo_que_abre_antes_de_encender", async () => {
+  const { usuario, puente } = await abrir({ conectores: [conector({ estado: { tipo: "Apagado" }, herramientas: [] })] });
+  await screen.findByRole("button", { name: t.usa("Claude", "Tienda", t.falta) });
+  await usuario.click(boton(/^Tienda/));
+  const detalle = screen.getByRole("complementary", { name: "Tienda" });
+  // Un argumento con espacio no parece dos.
+  expect(detalle.querySelector("pre")!.textContent).toBe("npx\n  -y\n  servidor github");
+  expect(within(detalle).getByText("GITHUB_TOKEN")).toBeTruthy();
+  await usuario.click(boton(t.encender));
+  expect(puente.encenderConector).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(boton(t.todaviaNo));
+  puente.encenderConector.mockRejectedValueOnce({ tipo: "Cambio" });
+  await usuario.click(boton(t.siEncender));
+  expect(puente.encenderConector).toHaveBeenCalledWith(8, conector().ficha);
+  expect((await within(detalle).findByRole("alert")).textContent).toBe(t.errores.Cambio);
+});
+
+test("RF-50: rf_50_lo_que_falta_se_dice_con_palabras", async () => {
+  const sinClave = conector({ estado: { tipo: "FaltanVariables", dato: ["GITHUB_TOKEN"] } });
+  const roto = conector({ id: 9, ficha: { ...conector().ficha, nombre: "Pagos", variables: [] }, estado: { tipo: "NoAbrio", dato: "No encontré ese programa" } });
+  const { usuario, puente } = await abrir({ conectores: [sinClave, roto] });
+  await usuario.click(await screen.findByRole("button", { name: /^Tienda/ }));
+  expect(screen.getByText(t.noEsta) && screen.getByText(t.comoPoner)).toBeTruthy();
+  await usuario.click(boton(/^Pagos/));
+  expect(screen.getByRole("alert").textContent).toContain("No encontré ese programa");
+  await usuario.click(boton(t.quitar));
+  expect(document.activeElement).toBe(boton(t.conservar));
+  await usuario.click(boton(t.siQuitar));
+  expect(puente.quitarCapacidad).toHaveBeenCalledWith({ tipo: "Conector", dato: 9 });
+});
+
+test("RF-50: rf_50_se_agrega_uno_y_un_error_no_borra_lo_escrito", async () => {
+  const { usuario, puente } = await abrir();
+  const region = within(screen.getByRole("region", { name: t.titulo }));
+  await usuario.click(region.getByRole("button", { name: new RegExp(t.agregar) }));
+  await usuario.click(await screen.findByText(t.conector));
+  await usuario.type(screen.getByLabelText(t.nombre), "GitHub");
+  await usuario.type(screen.getByLabelText(new RegExp(`^${t.programa}`)), "npx");
+  await usuario.type(screen.getByLabelText(t.argumentos), "-y{enter}{enter}servidor");
+  await usuario.type(screen.getByLabelText(new RegExp(`^${t.variables}`)), "LLAVE=1");
+  puente.crearConector.mockRejectedValueOnce({ tipo: "VariableInvalida", dato: "LLAVE" });
+  await usuario.click(boton(t.guardar));
+  expect((await screen.findByRole("alert")).textContent).toBe(t.variableInvalida("LLAVE"));
+  expect(screen.getByLabelText<HTMLInputElement>(t.nombre).value).toBe("GitHub");
+  puente.conectores.mockResolvedValue([conector({ id: 80, estado: { tipo: "Apagado" } })]);
+  await usuario.click(boton(t.guardar));
+  expect(puente.crearConector).toHaveBeenLastCalledWith(1, { nombre: "GitHub", para_que: "", programa: "npx", argumentos: ["-y", "servidor"], variables: ["LLAVE=1"] }, LAS_TRES);
+  // Al guardarlo se ve lo que falta aprobar.
+  await screen.findByRole("button", { name: t.encender });
+});
+
+test("RF-50: rf_50_buscar_ensena_lo_que_ya_hay_y_lo_trae", async () => {
+  const enTuEquipo: EnTuEquipo[] = [
+    { ia: "Claude", clase: "Conector", nombre: "github", ficha: { ...conector().ficha, nombre: "github" } },
+    { ia: "Claude", clase: "Conector", nombre: "remoto", ficha: null },
+    { ia: "Claude", clase: "Plugin", nombre: "revisor@equipo", ficha: null },
+    { ia: "Codex", clase: "Skill", nombre: "Recibos", ficha: null },
+  ];
+  const { usuario, puente } = await abrir({ enTuEquipo });
+  expect(puente.enTuEquipo).not.toHaveBeenCalled();
+  await usuario.click(boton(t.buscar));
+  const panel = await screen.findByRole("complementary", { name: t.enEquipo });
+  await within(panel).findByText(t.soloNombre);
+  expect(within(panel).getByText(t.soloDe("Claude"))).toBeTruthy();
+  await usuario.click(boton(`${t.traer}: Recibos`));
+  expect(puente.sumarHallada).toHaveBeenCalledWith(1, "Codex", "Recibos", LAS_TRES);
+  await waitFor(() => expect(within(panel).queryByRole("status")).toBeNull());
+  await usuario.click(boton(`${t.configurar}: github`));
+  expect(screen.getByLabelText<HTMLInputElement>(t.nombre).value).toBe("github");
+  expect(screen.getByLabelText<HTMLTextAreaElement>(t.argumentos).value).toBe("-y\nservidor github");
+});
+
+test("RF-50: rf_50_el_permiso_ensena_lo_que_se_manda", async () => {
+  const pide: Solicitud = { id: 5, hilo: 1, accion: { tipo: "Conector", dato: { conector: "GitHub", herramienta: "crear_issue", datos: '{"titulo":"Hola\\u202e"}' } }, motivo: "Un conector", creada: 0, recordable: true };
+  const { puente } = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], pendientes: [pide] });
+  const { container } = render(<App puente={puente} />);
+  await screen.findByRole("heading", { name: textos.permiso.titulos.Conector });
+  const dicho = container.querySelector(".grana pre")!.textContent!;
+  expect(dicho).toContain("GitHub: crear_issue");
+  expect(dicho).toContain("u202e");
+  await userEvent.click(boton(textos.permiso.siempreConector));
+  expect(puente.permitirSiempre).toHaveBeenCalledWith(5);
+});

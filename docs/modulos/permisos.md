@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.5.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.6.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -69,6 +69,7 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 |---|---|---|
 | **Freno** | La persona escribe palabras de un comando o una ruta | Pregunta si aparecen en el comando, la carpeta o la ruta, sin distinguir mayúsculas ni comillas |
 | **Permiso** | «Permitir siempre este comando», al responder una solicitud | Ese comando exacto procede en Auto, desde la carpeta del hilo |
+| **Herramienta** | «Permitir siempre esta herramienta», al responder por un conector | Esa herramienta de ese conector procede en Auto, con cualquier dato. Un freno que aparezca en los datos gana |
 
 - El orden es: lista fija y freno propio, después permiso. Un freno siempre gana.
 - **Ningún permiso alcanza la lista fija.** Solo se puede recordar un comando cuya única pega es que no se entiende. Se vuelve a comprobar cada vez: una regla escrita a mano en la base tampoco sirve.
@@ -102,6 +103,8 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 | `reglas` | proyecto | lista de `Regla` | `Base` |
 | `agregar_freno` | proyecto, texto | `Regla` | `TextoVacio`, `MuyLargo`, `ConSecreto`, `YaEsta`, `Base` |
 | `quitar_regla` | id | nada | `NoExiste`, `Base` |
+| `olvidar` | un conector y, si se quiere, cuáles de sus herramientas | nada: borra lo permitido en todos los proyectos | `Base` |
+| `vencer_una` | id | nada | `Base` |
 | `pendientes` | nada | lista de `Solicitud`, de la más antigua a la más nueva | `Base` |
 | `vencer` | un hilo, o `None` para todos | nada | `Base` |
 
@@ -120,7 +123,7 @@ Salen después de guardar. Si no se pudo guardar, no hay aviso.
 
 Tabla `solicitudes`: `id`, `hilo`, `accion` (JSON), `motivo`, `creada`, `respuesta` (vacía mientras espera) y `resuelta`. Las horas van en milisegundos Unix. Un id nunca se reutiliza. `proyecto` y `recordable` se agregaron en el 1C.
 
-Tabla `reglas_de_permiso`: `proyecto`, `freno` (1) o permiso (0), `texto` y `creada`.
+Tabla `reglas_de_permiso`: `proyecto`, `freno` (0 permiso, 1 freno, 2 herramienta), `texto` y `creada`.
 
 ## Dependencias
 

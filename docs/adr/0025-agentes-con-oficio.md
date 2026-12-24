@@ -28,4 +28,4 @@ Cada CLI tiene sus propios agentes, en su carpeta y con su formato. Uno de Claud
 
 - Quitar un agente deja sus hilos sin sus instrucciones.
 - Cambiar sus instrucciones no llega a una conversación ya empezada, sino a la siguiente.
-- Las capacidades por agente («GitHub y Stripe» en la lámina) esperan al corte 4B.
+- Las capacidades por agente («GitHub y Stripe» en la lámina) quedan para cuando hagan falta: con el [4B](0027-conectores-que-abre-malacate.md), valen las del proyecto.
