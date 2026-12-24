@@ -247,3 +247,24 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] MiguelRumbo decide si quitar una IA debe detener el turno que ya tiene en marcha. Hoy no.
 - [ ] La pantalla no deja cambiar el modo de fábrica de un proyecto (C5).
 - [ ] Decidir los riesgos abiertos de [seguridad](seguridad.md).
+
+## 2026-12-23: Prueba con IAs reales (A11)
+
+**Contexto:** MiguelRumbo autorizó la prueba con Claude al 92 % de su ventana de 5 horas. Se usaron 11 mensajes de los 15 acordados: 1 de Claude, 5 de Codex y 5 de Antigravity, en un proyecto desechable.
+
+**Comprobado, en la ventana real de Linux:**
+- Claude escribe una función; Codex la continúa solo, sabe qué hizo Claude y respeta la decisión del proyecto. El límite de Claude se anotó a mano en la base: no se agotó de verdad.
+- Cambiar a mano a Antigravity y volver a Codex.
+- Ejecutar pruebas y publicar piden permiso; al negarlos no se ejecuta ni se publica nada.
+- Detener y continuar con la misma IA. Matar la app a media respuesta: al abrir queda interrumpida, no se repite sola y otra IA sabe hasta dónde se llegó.
+
+**Imprevistos:**
+- Codex aseguró que las pruebas habían corrido, cuando el permiso se negó: el paquete llevaba la acción sin su resultado. Ahora dice si falló, se negó o quedó sin terminar. Repetido con Antigravity, contestó bien. Dejó la lección L-0011.
+- Codex no publicó porque dio por hecho que no podía, sin pedir permiso. Se aclaró el aviso que recibe y en el siguiente intento lo pidió.
+
+**Decisiones:**
+- [Claude] No se guarda lo que respondió cada acción en el paquete, solo cómo acabó.
+
+**Pendientes:**
+- [ ] Un límite real, no anotado a mano.
+- [ ] Probar el diálogo del sistema para elegir carpeta, y la app en Windows y macOS.

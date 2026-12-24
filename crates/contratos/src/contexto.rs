@@ -18,7 +18,7 @@ pub struct Intervencion {
     /// `None`: la persona.
     pub quien: Option<Ia>,
     pub dijo: String,
-    /// Qué hizo, sin lo que respondió cada acción.
+    /// Qué hizo y si falló, sin lo que respondió cada acción.
     pub hizo: Vec<String>,
 }
 

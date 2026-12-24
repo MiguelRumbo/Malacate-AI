@@ -97,3 +97,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Guarda en disco qué se va a hacer y con qué condiciones; no lo reconstruyas a partir de lo que ya pasó.
 - **Cómo detectarlo:** Cerrar y reabrir en cada estado de espera, con un mensaje anterior sin terminar.
 - **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0011 · Lo que se cuenta a otra IA lleva su resultado
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos, contexto
+- **Qué pasó:** Codex dijo que unas pruebas habían corrido; la persona había negado el permiso.
+- **Causa:** El paquete listaba las acciones intentadas sin decir cómo acabaron, y la IA supuso que bien.
+- **Regla:** Al pasar trabajo a otra IA, di de cada acción si falló, se negó o quedó a medias.
+- **Cómo detectarlo:** Negar un permiso, cambiar de IA y preguntarle si se hizo.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]

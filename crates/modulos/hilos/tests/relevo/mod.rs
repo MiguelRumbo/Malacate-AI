@@ -65,8 +65,18 @@ fn en_espera(estado: &Estado) -> bool {
 #[test]
 fn rf_15_otra_ia_sigue_con_lo_que_quedo() {
     let mundo = dos();
-    let accion = EventoMotor::AccionInicia { id: "1".into(), que: "Editar pagar.ts".into() };
-    mundo.claude.guion(vec![sesion("s1"), texto("Encontré el error."), Paso::Emite(accion), limite(3600)]);
+    let empieza = |id: &str, que: &str| Paso::Emite(EventoMotor::AccionInicia { id: id.into(), que: que.into() });
+    let acaba = |id: &str, bien| Paso::Emite(EventoMotor::AccionTermina { id: id.into(), bien, salida: "ya".into() });
+    mundo.claude.guion(vec![
+        sesion("s1"),
+        texto("Encontré el error."),
+        empieza("1", "leer pagar.ts"),
+        empieza("2", "correr pruebas"),
+        acaba("2", false),
+        acaba("1", true),
+        empieza("3", "editar pagar.ts"),
+        limite(3600),
+    ]);
     mundo.codex.guion(vec![sesion("x1"), texto("Terminado."), fin()]);
     mundo.hilos.enviar(mundo.hilo, envio("arregla el pago")).unwrap();
     listo_con(&mundo, 1, 1);
@@ -83,7 +93,9 @@ fn rf_15_otra_ia_sigue_con_lo_que_quedo() {
     let claude = Intervencion {
         quien: Some(Ia::Claude),
         dijo: "Encontré el error.".into(),
-        hizo: vec!["Editar pagar.ts".into()],
+        hizo: ["leer pagar.ts", "Falló o se negó: correr pruebas", "Quedó sin terminar: editar pagar.ts"]
+            .map(String::from)
+            .into(),
     };
     assert_eq!(material.historia, [vec![persona, claude]]);
 
