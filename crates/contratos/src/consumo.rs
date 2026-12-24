@@ -88,11 +88,12 @@ pub struct Suma {
     pub turnos: u32,
     /// De esos, en cuántos la IA no informó sus tokens: no son cero.
     pub sin_tokens: u32,
-    pub entrada_nueva: u64,
-    pub cache_leida: u64,
-    pub cache_escrita: u64,
+    /// Los cuatro tipos: `None` si ningún turno informó ese.
+    pub entrada_nueva: Option<u64>,
+    pub cache_leida: Option<u64>,
+    pub cache_escrita: Option<u64>,
     /// Incluye el razonamiento.
-    pub salida: u64,
+    pub salida: Option<u64>,
     /// Milisegundos con la IA trabajando, sumando cada una aparte.
     pub trabajo: i64,
     pub espera_permiso: i64,

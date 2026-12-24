@@ -35,7 +35,7 @@ Un turno (con su IA, modelo pedido, esfuerzo, modo y tarea) y, dentro, los token
 | Dato | Aviso |
 |---|---|
 | Entrada nueva, caché leída, caché escrita, salida | se suman; el razonamiento va dentro de la salida y no se suma otra vez |
-| Ausente | se guarda como NULL y se lee como `None`: vacío no es cero. Una cifra que no cabe en la base queda igual |
+| Ausente | se guarda como NULL y se lee como `None`: vacío no es cero. En un informe, un tipo de token que nadie informó también es `None` y la pantalla dice «No disponible». Una cifra que no cabe en la base queda igual |
 | Inicio, fin, primer texto, espera de permiso y espera de cuota | milisegundos, con el reloj de la app |
 | Tarea | la pone `hilos`; `None` es «sin dato» |
 

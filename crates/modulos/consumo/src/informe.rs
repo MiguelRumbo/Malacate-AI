@@ -46,10 +46,14 @@ impl Grupo {
         s.espera_cuota = s.espera_cuota.saturating_add(m.espera_cuota);
         for linea in lineas {
             if let Some(c) = linea.consumo {
-                s.entrada_nueva = s.entrada_nueva.saturating_add(c.entrada_nueva.unwrap_or(0));
-                s.cache_leida = s.cache_leida.saturating_add(c.cache_leida.unwrap_or(0));
-                s.cache_escrita = s.cache_escrita.saturating_add(c.cache_escrita.unwrap_or(0));
-                s.salida = s.salida.saturating_add(c.salida.unwrap_or(0));
+                for (van, mas) in [
+                    (&mut s.entrada_nueva, c.entrada_nueva),
+                    (&mut s.cache_leida, c.cache_leida),
+                    (&mut s.cache_escrita, c.cache_escrita),
+                    (&mut s.salida, c.salida),
+                ] {
+                    *van = mas.map(|n| n.saturating_add(van.unwrap_or(0))).or(*van);
+                }
             }
             s.equivalente = s.equivalente.saturating_add(linea.valor.equivalente);
             s.ahorro_cache = s.ahorro_cache.saturating_add(linea.valor.ahorro_cache);
@@ -105,7 +109,10 @@ pub fn informe(turnos: &[Turno], por: Por) -> Informe {
     // El día y la hora ya salen en orden de tiempo; lo demás, de más tokens a menos.
     if !matches!(por, Por::Dia | Por::Hora) {
         let tokens = |s: &Suma| {
-            s.entrada_nueva.saturating_add(s.cache_leida).saturating_add(s.cache_escrita).saturating_add(s.salida)
+            [s.entrada_nueva, s.cache_leida, s.cache_escrita, s.salida]
+                .into_iter()
+                .flatten()
+                .fold(0, u64::saturating_add)
         };
         filas.sort_by_key(|f| std::cmp::Reverse(tokens(&f.suma)));
     }

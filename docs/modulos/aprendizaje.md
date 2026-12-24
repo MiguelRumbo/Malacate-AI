@@ -1,6 +1,6 @@
 # Módulo `aprendizaje`
 
-- Estado: construido el módulo (corte 2C); falta que `hilos` le entregue los hechos y que la pantalla lo muestre
+- Estado: construidos el módulo y la pantalla (corte 2C); falta que `hilos` le entregue los hechos
 - Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.1.0
 - Código: `crates/modulos/aprendizaje/` · pantalla: `app/src/modulos/aprendizaje/`
 - Decisiones: [ADR 0008](../adr/0008-aprendizaje-continuo.md) y [ADR 0018](../adr/0018-aprendizaje-por-hechos.md)
@@ -20,7 +20,7 @@ Cuenta cómo acaba cada turno y ajusta el reparto, diciendo qué cambió y con c
 | `pausar` | Deja de guardar y apaga sus reglas; al reanudar las enciende | `NoExiste` |
 | `borrar` | Hechos, ajustes, rechazos y reglas aprendidas del proyecto. La pausa queda | `Fallo` |
 
-Se abre con `ModuloAprendizaje::abrir(base, proyectos, cuotas)`. No publica avisos: al cambiar reglas, `proyectos` publica el suyo.
+Se abre con `ModuloAprendizaje::abrir(base, proyectos, cuotas)`. No publica avisos: al cambiar reglas, `proyectos` publica el suyo, y `hilos` publica `Aprendido { proyecto }` después de `observar`. La pantalla relee con esos dos; con el fin del turno sería demasiado pronto.
 
 ## Dependencias
 
@@ -51,6 +51,13 @@ Un dato de cuota que falta cuenta como «no se sabe»: no se ajusta.
 
 La regla va arriba de la lista, con origen «aprendida». La de `Programa` conserva el modelo y esfuerzo que ya se pedían a cada IA.
 
+## Pantalla (Equipo › Aprendizaje)
+
+- Preguntas sin responder (avisan con un punto en «Equipo» y «Aprendizaje»), ajustes con su porqué y «Deshacer», lo que aún no se puede saber, turnos por IA de 14 días (de `consumo`), la pausa y «Borrar lo aprendido» con confirmación.
+- Se lee al cambiar de proyecto, al entrar, al terminar o interrumpirse un turno del proyecto y al cambiar sus reglas. Solo vale la última lectura pedida.
+- Un `Prefiere` activo, sin pausa y con su IA usable, deja puesta IA, modelo y esfuerzo en el formulario de un hilo nuevo, y siguen en ese hilo. Lo que la persona elija manda; cambiar solo el modo no lo quita.
+- No hay «Ver los 3»: el contrato no trae la lista de casos.
+
 ## Decisiones de diseño
 
 - [Claude] Lo deshecho o rechazado solo se reaprende con hechos posteriores, por tipo de ajuste (y por IA cansada en `Programa`). Una pareja rechazada no se vuelve a preguntar.
@@ -60,7 +67,7 @@ La regla va arriba de la lista, con origen «aprendida». La de `Programa` conse
 
 ## Cómo probarlo
 
-`cargo test -p aprendizaje`, sin red ni cuota: RF-48, RF-49 y RF-53, cambio de versión, tres fallos, cortes, llamadas a la vez y 60 días inventados.
+`cargo test -p aprendizaje`, sin red ni cuota: RF-48, RF-49 y RF-53, cambio de versión, tres fallos, cortes, llamadas a la vez y 60 días inventados. La pantalla, con `npm --prefix app test` (`pruebas/aprendizaje.test.tsx`); en el navegador, `?escena=aprendizaje`.
 
 ## Pendientes y riesgos
 

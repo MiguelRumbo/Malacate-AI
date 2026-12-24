@@ -160,6 +160,7 @@ impl Taller {
 mod pruebas {
     use super::*;
     use crate::demo;
+    use contratos::consumo::{Filtro, Por};
     use contratos::hilos::*;
     use contratos::motores::Ia;
     use contratos::permisos::{Modo, Respuesta};
@@ -260,6 +261,16 @@ mod pruebas {
         assert_eq!(hijos[0].copia, None);
         assert!(hijos[1].copia.as_ref().unwrap().starts_with(casa.join("Malacate/tienda")));
         assert_eq!(std::fs::read_dir(datos.join("llaves")).unwrap().count(), 0);
+
+        // RF-62: cada hilo suma lo suyo y las partes dan el total, sin nombres al exportar.
+        let filtro = Filtro { proyecto: Some(proyecto.id), ..Filtro::default() };
+        let informe = esperar("el consumo", || {
+            let informe = taller.consumo.informe(filtro, Por::Hilo).unwrap();
+            (informe.filas.len() == 3).then_some(informe)
+        });
+        assert_eq!(informe.filas.iter().map(|f| f.suma.turnos).sum::<u32>(), informe.total.turnos);
+        let csv = taller.consumo.exportar(filtro).unwrap();
+        assert!(!csv.contains("tienda") && hijos.iter().all(|h| !csv.contains(h.titulo.as_deref().unwrap())), "{csv}");
 
         taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
         let historia = || taller.hilos.historia(principal, None, 200).unwrap();

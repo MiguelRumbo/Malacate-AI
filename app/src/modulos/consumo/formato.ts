@@ -13,9 +13,9 @@ export const duracion = (ms: number) => (ms <= 0 ? t.nada : textos.nudo.duracion
 
 /** Si ningún turno informó tokens, no hay nada que sumar: no es cero. */
 export const informo = (s: Suma) => s.turnos > s.sin_tokens;
-export const entrada = (s: Suma) => s.entrada_nueva + s.cache_leida + s.cache_escrita;
-export const tokens = (s: Suma) => entrada(s) + s.salida;
-export const dato = (s: Suma, n: number) => (informo(s) ? cifra(n) : t.sinDato);
+export const entrada = (s: Suma) => (s.entrada_nueva ?? 0) + (s.cache_leida ?? 0) + (s.cache_escrita ?? 0);
+export const tokens = (s: Suma) => entrada(s) + (s.salida ?? 0);
+export const dato = (s: Suma, n: number | null) => (informo(s) && n !== null ? cifra(n) : t.sinDato);
 
 export const conPrecio = (s: Suma) => informo(s) && (s.equivalente !== 0 || s.turnos - s.sin_tokens > s.sin_precio);
 

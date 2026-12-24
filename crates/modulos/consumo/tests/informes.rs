@@ -93,7 +93,7 @@ fn rf_58_dice_que_quedo_sin_precio() {
     for modelo in ["opus", "claude-sonnet-5-5", "gpt-6.3", "claude-opus-5-6-rapido", "gemini-4-hydrogen"] {
         let suma = total(medicion(1, Ia::Claude, DIC_24, vec![tokens(modelo, [M, 0, 0, M])]));
         assert_eq!((suma.equivalente, suma.ahorro_cache, suma.sin_precio), (0, 0, 1), "{modelo}");
-        assert_eq!(suma.entrada_nueva, M, "{modelo}");
+        assert_eq!(suma.entrada_nueva, Some(M), "{modelo}");
     }
     // Un turno cuenta una vez, aunque le falten dos modelos; lo que sí tiene precio se suma.
     let lineas = [("claude-sonnet-5-6", M), ("otro", M), ("uno-mas", M)];
@@ -121,6 +121,16 @@ fn lo_que_la_ia_no_informo_no_es_cero() {
     let hueco = medicion(2, Ia::Claude, DIC_24, vec![Consumo::default()]);
     let suma = informe_de(&[nada, hueco], Por::Ia).total;
     assert_eq!((suma.turnos, suma.sin_tokens, suma.sin_precio), (2, 2, 0));
+    assert_eq!((suma.entrada_nueva, suma.salida), (None, None));
+
+    // Antigravity no dice cuánta caché escribe: ese hueco no se vuelve cero, ni borra lo que otra IA sí dijo.
+    let parte = Consumo { cache_escrita: None, ..tokens("gemini-4-neon", [5, 6, 0, 7]) };
+    let suya = medicion(3, Ia::Antigravity, DIC_24, vec![parte]);
+    let otra = medicion(4, Ia::Claude, DIC_24, vec![tokens("claude-opus-5-6", [1, 1, 9, 1])]);
+    let informe = informe_de(&[suya, otra], Por::Ia);
+    assert_eq!(informe.total.cache_escrita, Some(9));
+    let fila = informe.filas.iter().find(|f| f.clave.as_deref() == Some("Antigravity")).unwrap();
+    assert_eq!((fila.suma.entrada_nueva, fila.suma.cache_escrita), (Some(5), None));
 }
 
 #[test]

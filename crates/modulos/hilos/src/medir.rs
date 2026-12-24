@@ -2,6 +2,7 @@
 
 use crate::Interno;
 use contratos::aprendizaje::{Final, Hecho};
+use contratos::avisos::Aviso;
 use contratos::consumo::Medicion;
 use contratos::hilos::{Contenido, Envio, Evento, Motivo};
 use contratos::permisos::{Accion, Modo, Respuesta};
@@ -17,7 +18,9 @@ impl Interno {
                 continue;
             };
             // Aprender es aparte: si falla, el turno y su medición siguen igual.
-            let _ = self.servicios.aprendizaje.observar(&hecho(&medicion, envio, &eventos));
+            if self.servicios.aprendizaje.observar(&hecho(&medicion, envio, &eventos)).is_ok() {
+                self.avisos.publicar(Aviso::Aprendido { proyecto });
+            }
             if self.servicios.consumo.anotar(&medicion).is_ok() {
                 let _ = self.repo.medido(turno);
             }

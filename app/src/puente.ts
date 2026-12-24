@@ -6,6 +6,7 @@ import type {
   Adjunto,
   Ajustes,
   Apertura,
+  Aprendido,
   Aviso,
   Candidato,
   Contenido,
@@ -112,6 +113,13 @@ export interface Puente {
   pausarConsumo(proyecto: number, pausa: boolean): Promise<void>;
   /** Para siempre. `null`: el de todos los proyectos. */
   borrarConsumo(proyecto: number | null): Promise<void>;
+  aprendido(proyecto: number): Promise<Aprendido>;
+  /** Con un no, no se vuelve a preguntar. */
+  responderAjuste(ajuste: number, si: boolean): Promise<void>;
+  deshacerAjuste(ajuste: number): Promise<void>;
+  pausarAprendizaje(proyecto: number, pausa: boolean): Promise<void>;
+  /** Para siempre; la pausa se conserva. */
+  borrarAprendizaje(proyecto: number): Promise<void>;
   /** Devuelve la función que deja de escuchar. */
   escuchar(cb: (aviso: Aviso) => void): () => void;
 }
@@ -174,6 +182,11 @@ export const puenteTauri: Puente = {
   consumoEnPausa: (proyecto) => pedir("consumo_en_pausa", { proyecto }),
   pausarConsumo: (proyecto, pausa) => pedir("pausar_consumo", { proyecto, pausa }),
   borrarConsumo: (proyecto) => pedir("borrar_consumo", { proyecto }),
+  aprendido: (proyecto) => pedir("aprendido", { proyecto }),
+  responderAjuste: (ajuste, si) => pedir("responder_ajuste", { ajuste, si }),
+  deshacerAjuste: (ajuste) => pedir("deshacer_ajuste", { ajuste }),
+  pausarAprendizaje: (proyecto, pausa) => pedir("pausar_aprendizaje", { proyecto, pausa }),
+  borrarAprendizaje: (proyecto) => pedir("borrar_aprendizaje", { proyecto }),
   escuchar(cb) {
     const dejar = listen<Aviso>("aviso", (e) => cb(e.payload));
     escuchando = Promise.all([escuchando, dejar]);
@@ -374,6 +387,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
 
   return {
     ...consumo,
+    ...aprendizajeSimulado(),
     proyectos: async () => structuredClone(proyectos),
     elegirCarpeta: async () => (carpeta = `${t.carpeta}-${proyectos.length + 1}`),
     async registrarProyecto(nombre, ia) {
@@ -589,6 +603,56 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 }
 
+/** El primer proyecto trae una pregunta, dos ajustes activos y uno apagado. */
+function aprendizajeSimulado() {
+  const desde = Date.now() - 9 * 86_400_000;
+  const uno = (id: number, que: Aprendido["ajustes"][number]["que"], situacion: Aprendido["ajustes"][number]["situacion"], casos: number) => ({ id, que, situacion, casos, desde });
+  const vacio = (): Aprendido => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30 });
+  const proyectos = new Map<number, Aprendido>([
+    [
+      1,
+      {
+        ...vacio(),
+        ajustes: [
+          uno(1, { tipo: "Programa", dato: { ia: "Codex", cansada: "Claude" } }, "Pregunta", 3),
+          uno(2, { tipo: "Documenta", dato: { ia: "Antigravity" } }, "Activo", 20),
+          uno(3, { tipo: "Prefiere", dato: { ia: "Codex", modelo: "gpt", esfuerzo: "medium" } }, "Activo", 3),
+          uno(4, { tipo: "Documenta", dato: { ia: "Codex" } }, "Apagado", 12),
+        ],
+        por_saber: [
+          { ia: "Claude", modelo: "opus", casos: 7 },
+          { ia: "Codex", modelo: "gpt", casos: 5 },
+        ],
+      },
+    ],
+  ]);
+  const de = (proyecto: number) => {
+    const suyo = proyectos.get(proyecto) ?? vacio();
+    proyectos.set(proyecto, suyo);
+    return suyo;
+  };
+  const buscar = (id: number) => {
+    for (const p of proyectos.values()) {
+      const ajuste = p.ajustes.find((a) => a.id === id);
+      if (ajuste) return { p, ajuste };
+    }
+    throw { tipo: "NoExiste" };
+  };
+  const quitar = (p: Aprendido, id: number) => void (p.ajustes = p.ajustes.filter((a) => a.id !== id));
+  return {
+    aprendido: async (proyecto: number) => structuredClone(de(proyecto)),
+    async responderAjuste(id: number, si: boolean) {
+      const { p, ajuste } = buscar(id);
+      if (ajuste.situacion !== "Pregunta") throw { tipo: "YaResuelto" };
+      if (si) Object.assign(ajuste, { situacion: "Activo", desde: Date.now() });
+      else quitar(p, id);
+    },
+    deshacerAjuste: async (id: number) => quitar(buscar(id).p, id),
+    pausarAprendizaje: async (proyecto: number, pausa: boolean) => void (de(proyecto).pausa = pausa),
+    borrarAprendizaje: async (proyecto: number) => void proyectos.set(proyecto, { ...vacio(), pausa: de(proyecto).pausa }),
+  };
+}
+
 /** Turnos inventados de los últimos 30 días, sumados como lo haría el módulo. */
 function consumoSimulado(vacio: boolean) {
   const modelos = [
@@ -608,13 +672,13 @@ function consumoSimulado(vacio: boolean) {
   const pausados = new Set<number>();
   type Turno = (typeof turnos)[number];
   const sumar = (lista: Turno[]): Suma => {
-    const s: Suma = { turnos: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: 0, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
+    const s: Suma = { turnos: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: null, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
     for (const { ia, precio, peso } of lista) {
       s.turnos++;
-      s.entrada_nueva += 9_000 * peso;
-      s.cache_leida += 180_000 * peso;
-      if (ia !== "Antigravity") s.cache_escrita += 12_000 * peso;
-      s.salida += 6_000 * peso;
+      s.entrada_nueva! += 9_000 * peso;
+      s.cache_leida! += 180_000 * peso;
+      if (ia !== "Antigravity") s.cache_escrita = (s.cache_escrita ?? 0) + 12_000 * peso;
+      s.salida! += 6_000 * peso;
       s.trabajo += 90_000 * peso;
       s.espera_permiso += peso === 6 ? 240_000 : 0;
       s.reloj += 80_000 * peso;

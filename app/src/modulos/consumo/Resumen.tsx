@@ -60,7 +60,7 @@ export function Resumen({ ia, dia }: { ia: Informe; dia: Informe }) {
           <strong>{dato(total, todos)}</strong>
           {t.enTurnos(total.turnos, numero(total.turnos))}
         </p>
-        {entrada(total) > 0 && (
+        {total.cache_leida !== null && entrada(total) > 0 && (
           <div>
             <h2>{t.cache(Math.round((total.cache_leida / entrada(total)) * 10))}</h2>
             <p>{t.cacheDetalle(cifra(entrada(total)), cifra(total.cache_leida))}</p>
@@ -68,8 +68,8 @@ export function Resumen({ ia, dia }: { ia: Informe; dia: Informe }) {
         )}
       </section>
       {todos > 0 && (
-        <div className="consumo-reparto" role="img" aria-label={t.reparto(TIPOS.map((x) => `${t.tipos[x]} ${numero((total[x] / todos) * 100)} %`).join(", "))}>
-          {TIPOS.map((x) => (total[x] > 0 ? <span key={x} className={x} style={{ flexGrow: total[x] / todos }} /> : null))}
+        <div className="consumo-reparto" role="img" aria-label={t.reparto(TIPOS.map((x) => `${t.tipos[x]} ${numero(((total[x] ?? 0) / todos) * 100)} %`).join(", "))}>
+          {TIPOS.map((x) => ((total[x] ?? 0) > 0 ? <span key={x} className={x} style={{ flexGrow: (total[x] ?? 0) / todos }} /> : null))}
         </div>
       )}
       <div className="consumo-tabla">

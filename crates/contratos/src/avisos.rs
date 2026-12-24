@@ -1,4 +1,4 @@
-//! Lo que los módulos anuncian cuando algo ya pasó y ya se guardó. Versión 0.3.0.
+//! Lo que los módulos anuncian cuando algo ya pasó y ya se guardó. Versión 0.4.0.
 
 use crate::cuotas::CuotaDeIa;
 use crate::hilos::{Estado, Evento, Hilo};
@@ -24,6 +24,10 @@ pub enum Aviso {
     },
     HiloCola {
         hilo: i64,
+    },
+    /// Ya se contó un turno: lo aprendido pudo cambiar.
+    Aprendido {
+        proyecto: i64,
     },
     Permiso(Solicitud),
     PermisoResuelto {

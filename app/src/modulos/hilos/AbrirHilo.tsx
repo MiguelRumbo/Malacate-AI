@@ -14,12 +14,14 @@ type Props = {
   /** `null` si ninguna IA sirve ahora. */
   eleccion: Omit<Envio, "texto"> | null;
   controles: ReactNode;
+  /** La elección se puso sola, por lo aprendido. */
+  puesto: boolean;
   alAbierto: (abierto: Abierto) => void;
   alCancelar: () => void;
 };
 
 /** Se usa con `key` del proyecto. */
-export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, alAbierto, alCancelar }: Props) {
+export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, alAbierto, alCancelar }: Props) {
   const [titulo, setTitulo] = useState("");
   const [objetivo, setObjetivo] = useState("");
   const [entorno, setEntorno] = useState<Entorno | null>(null);
@@ -68,6 +70,7 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, al
         <textarea rows={5} value={objetivo} placeholder={t.ejemploObjetivo} onChange={(e) => setObjetivo(e.target.value)} />
       </label>
       {controles && <div className="abrir-controles">{controles}</div>}
+      {puesto && <p>{t.puesto}</p>}
       {!eleccion && <p>{textos.proyectos.sinIa}</p>}
       {!!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
       {error && <p role="alert">{error}</p>}

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Abierto, CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
+import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
+import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { Agentes } from "./modulos/delegacion/Agentes";
@@ -16,7 +18,7 @@ import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
 import { sinCuota } from "./modulos/motores/cuotas";
 import { Motores } from "./modulos/motores/Motores";
-import { eleccionValida, nombreModelo, usable, type Eleccion } from "./modulos/motores/motores";
+import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/motores";
 import { Relevo } from "./modulos/motores/Relevo";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { Reglas } from "./modulos/permisos/Reglas";
@@ -36,12 +38,12 @@ const ANCHO_CON_ENTORNO = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "nuevo", "necesita", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "reparto", "agentes", "aprendizaje", "nuevo", "necesita", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
-const PARTES_EQUIPO = (["reparto", "agentes"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
+const PARTES_EQUIPO = (["reparto", "agentes", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
 
 /** Lo que más urge de varios hilos, para la barra. */
@@ -52,6 +54,15 @@ const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) =
 
 const agregarA = <T extends { id: number }>(lista: T[], uno: T) =>
   lista.some((x) => x.id === uno.id) ? lista.map((x) => (x.id === uno.id ? uno : x)) : [...lista, uno];
+
+/** El aviso de una pregunta sin responder, también para quien no ve el punto. */
+const ConPregunta = ({ nombre }: { nombre: string }) => (
+  <>
+    {nombre}
+    <span className="app-pregunta" aria-hidden="true" />
+    <span className="solo-lectores">{textos.aprendizaje.hayPregunta}</span>
+  </>
+);
 
 /** `agregando` y `vista` eligen qué se abre primero; solo los usa el modo de navegador. */
 export function App({ puente, agregando = false, vista: inicial = "hilo" }: { puente: Puente; agregando?: boolean; vista?: Vista }) {
@@ -175,21 +186,41 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
   const cuantos = esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
+  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "aprendizaje";
+  const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
+  const { datos: aprendido, error: sinAprendido } = aprendizaje;
+  const hayPregunta = !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta");
+  const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[], cual: T) =>
+    opciones.map((o) => (hayPregunta && o.id === cual ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} /> } : o));
+  // Lo que la persona siempre elige, para el formulario de un hilo nuevo.
+  const preferida =
+    !aprendido || aprendido.pausa || sinAprendido
+      ? undefined
+      : aprendido.ajustes.flatMap((a) => (a.situacion === "Activo" && a.que.tipo === "Prefiere" ? [a.que.dato] : []))[0];
 
   const elegir = (id: number, cambio: Partial<Eleccion>) => setElecciones((es) => ({ ...es, [id]: { ...es[id], ...cambio } }));
 
-  function caja(proyecto: Proyecto, hilo: Hilo, ultima: Ia | null) {
+  function caja(proyecto: Proyecto, hilo: Hilo, ultima: Ia | null, sugerida?: Partial<Eleccion> & { ia: Ia }) {
     const { ias, modo } = proyecto.reglas;
-    const elegida = elecciones[hilo.id];
+    const suya = elecciones[hilo.id];
+    // La sugerida vale hasta que la persona elige IA, modelo o esfuerzo.
+    const puesto = !!sugerida && suya?.ia === undefined && ias.includes(sugerida.ia) && puede(motores?.find((m) => m.ia === sugerida.ia), suya?.modo ?? modo);
+    const elegida = puesto ? { ...sugerida, ...suya } : suya;
     // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
-    if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null };
+    if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null, puesto };
     // Sin freno solo se ofrece donde la persona lo encendió, en Ajustes.
     const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
     const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const controles = motor && eleccion && (
-      <Controles motores={ofrecidos} ias={ias} motor={motor} eleccion={eleccion} alElegir={(cambio) => elegir(hilo.id, cambio)} />
+      <Controles
+        motores={ofrecidos}
+        ias={ias}
+        motor={motor}
+        eleccion={eleccion}
+        alElegir={(cambio) => elegir(hilo.id, "ia" in cambio ? { ...elegida, ...cambio } : cambio)}
+      />
     );
-    return { ia, eleccion, controles };
+    return { ia, eleccion, controles, puesto };
   }
 
   /** Las que pueden seguir si la actual se detiene; las que tienen cuota, primero. */
@@ -236,9 +267,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     alHilo();
   }
 
-  function alAbierto({ hilo, con_lfs }: Abierto) {
+  function alAbierto({ hilo, con_lfs }: Abierto, puesta?: Partial<Eleccion>) {
     // El modo y la IA que eligió siguen en el hilo.
-    setElecciones(({ [-hilo.proyecto]: elegida, ...es }) => (elegida ? { ...es, [hilo.id]: elegida } : es));
+    setElecciones(({ [-hilo.proyecto]: elegida, ...es }) => (puesta || elegida ? { ...es, [hilo.id]: puesta ?? elegida! } : es));
     if (con_lfs) setConLfs((l) => [...l, hilo.id]);
     abrirHilo(hilo, false);
   }
@@ -333,7 +364,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     if (vista === "nuevo") {
       const principal = hilos.find(esPrincipal) ?? hilo;
       // Todavía no existe: sus elecciones se guardan aparte.
-      const { eleccion, controles } = caja(proyecto, { ...principal, id: -proyecto.id }, null);
+      const { eleccion, controles, puesto } = caja(proyecto, { ...principal, id: -proyecto.id }, null, preferida);
       return (
         <AbrirHilo
           key={proyecto.id}
@@ -342,7 +373,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           principal={principal.id}
           eleccion={eleccion}
           controles={controles}
-          alAbierto={alAbierto}
+          puesto={puesto}
+          // Lo que se veía puesto sigue en el hilo.
+          alAbierto={(abierto) => alAbierto(abierto, puesto && eleccion ? eleccion : undefined)}
           alCancelar={alHilo}
         />
       );
@@ -352,8 +385,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <h1>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
-          opciones={PESTANAS}
-          valor={vista === "reparto" || vista === "agentes" ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
+          opciones={marcada(PESTANAS, "equipo")}
+          valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
         />
         {vista === "hilo" && (
@@ -370,13 +403,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <Contexto key={proyecto.id} puente={puente} proyecto={proyecto} />
         </>
       );
-    if (vista === "reparto" || vista === "agentes")
+    if (enEquipo)
       return (
         <>
           {cabecera}
-          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={PARTES_EQUIPO} valor={vista} alElegir={setVista} />
+          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO, "aprendizaje")} valor={vista} alElegir={setVista} />
           {vista === "reparto" ? (
             <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
+          ) : vista === "aprendizaje" ? (
+            <Aprendizaje key={proyecto.id} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />
           ) : (
             <Agentes
               key={proyecto.id}

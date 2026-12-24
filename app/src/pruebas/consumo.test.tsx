@@ -45,7 +45,7 @@ test("rf_58_sin_ningun_turno_con_precio_dice_sin_precio_y_no_cero", async () => 
 });
 
 test("rf_62_lo_que_no_se_sabe_dice_sin_dato_y_no_cero", async () => {
-  const sin = suma({ turnos: 2, sin_tokens: 2, entrada_nueva: 0, cache_leida: 0, cache_escrita: 0, salida: 0, equivalente: 0, ahorro_cache: 0 });
+  const sin = suma({ turnos: 2, sin_tokens: 2, entrada_nueva: null, cache_leida: null, cache_escrita: null, salida: null, equivalente: 0, ahorro_cache: 0 });
   const { usuario } = await abrir({ informes: () => informe({ total: sin, filas: [{ clave: null, suma: sin }], precios: null }) });
   await usuario.click(await screen.findByRole("button", { name: t.vistas.detalle }));
   const fila = await screen.findByRole("row", { name: new RegExp(`^${t.sinDato}`) });

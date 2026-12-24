@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Ajustes, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Paquete, Por, Suma, Proyecto, Regla, Resultado, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aprendido, Aviso, Candidato, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Paquete, Por, Suma, Proyecto, Regla, Resultado, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -145,6 +145,11 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     consumoEnPausa: vi.fn<Puente["consumoEnPausa"]>(async () => false),
     pausarConsumo: vi.fn<Puente["pausarConsumo"]>(async () => {}),
     borrarConsumo: vi.fn<Puente["borrarConsumo"]>(async () => {}),
+    aprendido: vi.fn<Puente["aprendido"]>(async (): Promise<Aprendido> => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30 })),
+    responderAjuste: vi.fn<Puente["responderAjuste"]>(async () => {}),
+    deshacerAjuste: vi.fn<Puente["deshacerAjuste"]>(async () => {}),
+    pausarAprendizaje: vi.fn<Puente["pausarAprendizaje"]>(async () => {}),
+    borrarAprendizaje: vi.fn<Puente["borrarAprendizaje"]>(async () => {}),
     escuchar: vi.fn<Puente["escuchar"]>((cb) => {
       oyentes.add(cb);
       return () => void oyentes.delete(cb);

@@ -9,7 +9,7 @@ import { conPrecio, dato, dinero, duracion, entrada, fecha, informo, numero, tok
 const t = textos.consumo;
 export type Grupo = keyof typeof t.por & Por;
 
-const parte = (s: Suma) => (entrada(s) > 0 ? s.cache_leida / entrada(s) : null);
+const parte = (s: Suma) => (s.cache_leida !== null && entrada(s) > 0 ? s.cache_leida / entrada(s) : null);
 
 /** `null` es «no se sabe»: al ordenar queda al final. */
 const VALORES: ((s: Suma) => number | null)[] = [

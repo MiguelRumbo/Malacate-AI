@@ -68,10 +68,15 @@ fn rf_62_las_partes_suman_el_total() {
         let suma = |f: fn(&Suma) -> i64| informe.filas.iter().map(|fila| f(&fila.suma)).sum::<i64>();
         macro_rules! cuadra {
             ($($campo:ident),+) => {$(
-                assert_eq!(suma(|s| s.$campo as i64), informe.total.$campo as i64, "{por:?} {}", stringify!($campo));
+                assert_eq!(suma(|s| i64::try_from(s.$campo).unwrap()), i64::try_from(informe.total.$campo).unwrap(), "{por:?} {}", stringify!($campo));
             )+};
         }
-        cuadra!(entrada_nueva, cache_leida, cache_escrita, salida, equivalente, ahorro_cache);
+        let tokens = |s: &Suma| [s.entrada_nueva, s.cache_leida, s.cache_escrita, s.salida].map(|n| n.unwrap() as i64);
+        for i in 0..4 {
+            let suyos = informe.filas.iter().map(|f| tokens(&f.suma)[i]).sum::<i64>();
+            assert_eq!(suyos, tokens(&informe.total)[i], "{por:?} {i}");
+        }
+        cuadra!(equivalente, ahorro_cache);
         if por != Por::Modelo {
             cuadra!(turnos, sin_tokens, sin_precio, trabajo, espera_permiso, espera_cuota);
         }

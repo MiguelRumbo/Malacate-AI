@@ -417,11 +417,15 @@ export type Suma = { turnos: number,
 /**
  * De esos, en cuántos la IA no informó sus tokens: no son cero.
  */
-sin_tokens: number, entrada_nueva: number, cache_leida: number, cache_escrita: number, 
+sin_tokens: number, 
+/**
+ * Los cuatro tipos: `None` si ningún turno informó ese.
+ */
+entrada_nueva: number | null, cache_leida: number | null, cache_escrita: number | null, 
 /**
  * Incluye el razonamiento.
  */
-salida: number, 
+salida: number | null, 
 /**
  * Milisegundos con la IA trabajando, sumando cada una aparte.
  */
@@ -493,4 +497,4 @@ hacen_falta: number, };
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
