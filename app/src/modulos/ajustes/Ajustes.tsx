@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Apariencia } from "../../contratos";
+import type { Ajustes as Valores } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
@@ -7,8 +7,10 @@ import { Pestanas } from "../../ui/Pestanas";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "hilos", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
+
+const A_LA_VEZ = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: String(n), nombre: String(n) }));
 
 type Props = {
   puente: Puente;
@@ -26,30 +28,33 @@ export function Ajustes({ puente, alVolver, permisos }: Props) {
       </div>
       <h1>{t.titulo}</h1>
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
-      {parte === "apariencia" ? <Tema puente={puente} /> : (permisos ?? <p>{t.sinProyecto}</p>)}
+      {parte === "permisos" ? (permisos ?? <p>{t.sinProyecto}</p>) : <Generales puente={puente} parte={parte} />}
     </div>
   );
 }
 
-function Tema({ puente }: { puente: Puente }) {
-  const [valor, setValor] = useState<Apariencia | null>(null);
+/** Lo que vale para toda la app. */
+function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "apariencia" }) {
+  const [valor, setValor] = useState<Valores | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
     puente.ajustes().then(
-      (a) => vivo && setValor(a.apariencia),
+      (a) => vivo && setValor(a),
       (e) => vivo && setError(explicar(e)),
     );
     return () => void (vivo = false);
   }, [puente]);
 
-  async function guardar(apariencia: Apariencia) {
+  async function guardar(cambio: Partial<Valores>) {
+    if (!valor) return;
     const antes = valor;
-    setValor(apariencia);
+    const nuevo = { ...valor, ...cambio };
+    setValor(nuevo);
     setError(null);
     try {
-      await puente.cambiarAjustes({ apariencia });
+      await puente.cambiarAjustes(nuevo);
     } catch (e) {
       setValor(antes);
       setError(explicar(e));
@@ -58,9 +63,14 @@ function Tema({ puente }: { puente: Puente }) {
 
   return (
     <section>
-      <h2>{t.colores}</h2>
-      <p>{t.coloresDetalle}</p>
-      {valor && <Pestanas juntas etiqueta={t.colores} opciones={APARIENCIAS} valor={valor} alElegir={(a) => void guardar(a)} />}
+      <h2>{parte === "hilos" ? t.aLaVez : t.colores}</h2>
+      <p>{parte === "hilos" ? t.aLaVezDetalle : t.coloresDetalle}</p>
+      {valor && parte === "hilos" && (
+        <Pestanas juntas etiqueta={t.aLaVez} opciones={A_LA_VEZ} valor={String(valor.hilos_a_la_vez)} alElegir={(n) => void guardar({ hilos_a_la_vez: Number(n) })} />
+      )}
+      {valor && parte === "apariencia" && (
+        <Pestanas juntas etiqueta={t.colores} opciones={APARIENCIAS} valor={valor.apariencia} alElegir={(apariencia) => void guardar({ apariencia })} />
+      )}
       {error && <p role="alert">{error}</p>}
     </section>
   );

@@ -10,18 +10,18 @@
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones
 - [Lecciones](LECCIONES.md) — errores e imprevistos, y la regla que los evita
 - [Seguridad](seguridad.md) — datos, amenazas, controles, riesgos aceptados
-- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md), [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md), [0011, dependencias de la ventana](adr/0011-dependencias-de-la-ventana.md), [0012, encierro de Antigravity](adr/0012-encierro-de-antigravity.md), [0013, relevo entre IAs](adr/0013-relevo-entre-ias.md) y [0014, contexto y rescate](adr/0014-contexto-y-rescate.md)
+- [ADRs](adr/) — decisiones estructurales; los últimos: [0006, permisos automáticos](adr/0006-permisos-automaticos.md), [0007, reparto y delegación](adr/0007-reparto-y-delegacion.md), [0008, aprendizaje continuo](adr/0008-aprendizaje-continuo.md), [0009, consumo local](adr/0009-consumo-local.md), [0010, sesiones y freno](adr/0010-sesiones-y-freno-en-la-app.md), [0011, dependencias de la ventana](adr/0011-dependencias-de-la-ventana.md), [0012, encierro de Antigravity](adr/0012-encierro-de-antigravity.md), [0013, relevo entre IAs](adr/0013-relevo-entre-ias.md), [0014, contexto y rescate](adr/0014-contexto-y-rescate.md) y [0015, hilos en paralelo y papelera](adr/0015-hilos-en-paralelo-y-papelera.md)
 - [Investigación](investigacion/) — [CLIs](investigacion/capacidades-cli.md), [virtudes de cada IA](investigacion/virtudes-ia.md), [Claude y OpenAI](investigacion/claude-openai.md), [IDEs](investigacion/ides.md), [orquestadores](investigacion/orquestadores.md), [aprendizaje continuo](investigacion/aprendizaje-continuo.md), [telemetría y precios](investigacion/telemetria.md)
-- [Planes](planes/) — [etapa 0](planes/2026-12-23-etapa-0-prueba-real.md), terminada; [etapa 1](planes/2026-12-23-etapa-1-continuidad.md), en curso; [etapa 2](planes/2026-12-24-etapa-2-hilos.md), lista para empezar; [3](planes/2026-12-24-etapa-3-git-y-github.md), [4](planes/2026-12-24-etapa-4-capacidades.md) y [5](planes/2026-12-24-etapa-5-pipelines.md), propuestas; [6](planes/2026-12-24-etapa-6-alcance.md), solo alcance
+- [Planes](planes/) — [etapa 0](planes/2026-12-23-etapa-0-prueba-real.md), terminada; [etapa 1](planes/2026-12-23-etapa-1-continuidad.md), en curso; [etapa 2](planes/2026-12-24-etapa-2-hilos.md), en curso; [3](planes/2026-12-24-etapa-3-git-y-github.md), [4](planes/2026-12-24-etapa-4-capacidades.md) y [5](planes/2026-12-24-etapa-5-pipelines.md), propuestas; [6](planes/2026-12-24-etapa-6-alcance.md), solo alcance
 
 ## Módulos
 
 | Módulo | Estado | Contrato | Doc |
 |---|---|---|---|
-| app | en construcción, corte 1C | no ofrece | [modulos/app.md](modulos/app.md) |
+| app | en construcción, corte 2A | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | en construcción, corte 1B | 0.2.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | en construcción, corte 1C | 0.5.0 | [modulos/hilos.md](modulos/hilos.md) |
+| hilos | en construcción, corte 2A | 0.6.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | en construcción, corte 1B; ayudantes en la etapa 2 | 0.1.0 | [modulos/reparto.md](modulos/reparto.md) |
@@ -30,7 +30,7 @@
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | en construcción, corte 1C | 0.2.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, corte 1C | 0.5.0 | [modulos/permisos.md](modulos/permisos.md) |
-| git | en construcción, corte 1C, leer el estado y las copias | 0.3.0 | [modulos/git.md](modulos/git.md) |
+| git | en construcción, corte 2A, crear, mover y quitar copias | 0.4.0 | [modulos/git.md](modulos/git.md) |
 
 Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.
 

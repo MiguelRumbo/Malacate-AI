@@ -38,6 +38,8 @@ pub struct Taller {
     pub elegida: Mutex<Option<PathBuf>>,
     /// Lo último que eligió para adjuntar.
     pub por_adjuntar: Mutex<Vec<PathBuf>>,
+    /// Donde quedan las carpetas de los hilos borrados.
+    pub papelera: PathBuf,
     _candado: Candado,
 }
 
@@ -65,6 +67,9 @@ impl Taller {
             ModuloContexto::abrir(base.clone(), &datos.join("adjuntos"), casa).map_err(|e| falla(format!("{e:?}")))?,
         );
         let git: Arc<dyn Git> = Arc::new(ModuloGit);
+        // Si la carpeta personal es un enlace, las copias van en la de verdad.
+        let copias = casa.canonicalize().unwrap_or(casa.into()).join("Malacate");
+        let papelera = hilos::papelera(&copias);
         let servicios = Servicios {
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
@@ -74,6 +79,7 @@ impl Taller {
             git: git.clone(),
             consumo: Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?),
             motores: motores.clone(),
+            copias,
         };
         let hilos = ModuloHilos::abrir(base.clone(), avisos.clone(), servicios);
         let hilos: Arc<dyn Hilos> = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
@@ -90,6 +96,7 @@ impl Taller {
             base,
             elegida,
             por_adjuntar,
+            papelera,
             _candado: candado,
         };
         // Sin esperar: cada IA tarda segundos en contestar.
@@ -173,5 +180,67 @@ mod pruebas {
         assert_eq!(taller.hilos.principal(proyecto.id).unwrap().estado, Estado::Interrumpido(Motivo::AppCerrada));
         taller.hilos.continuar(hilo, None).unwrap();
         esperar("continuar", || (taller.hilos.principal(proyecto.id).unwrap().estado == Estado::Listo).then_some(()));
+    }
+
+    /// Git de verdad, sin la configuración de quien corre la prueba.
+    fn git(carpeta: &Path, argumentos: &[&str]) -> String {
+        let salida = std::process::Command::new("git")
+            .current_dir(carpeta)
+            .args(["-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.test", "-c", "commit.gpgsign=false"])
+            .args(argumentos)
+            .output()
+            .unwrap();
+        assert!(salida.status.success(), "{argumentos:?}: {}", String::from_utf8_lossy(&salida.stderr));
+        String::from_utf8(salida.stdout).unwrap()
+    }
+
+    #[test]
+    fn rf_31_un_hilo_nace_entrega_se_borra_y_vuelve_con_git_real() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        git(&carpeta, &["init", "-q"]);
+        std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
+        git(&carpeta, &["add", "-A"]);
+        git(&carpeta, &["commit", "-qm", "uno"]);
+        std::fs::write(carpeta.join("suelto.txt"), "x").unwrap();
+
+        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores()).unwrap();
+        let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        let nuevo = |titulo: &str| Nuevo { titulo: titulo.into(), envio: envio("hola") };
+        let uno = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
+        let dos = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
+        assert_eq!((uno.sin_guardar, uno.con_lfs), (1, false));
+        let copia = uno.hilo.copia.clone().unwrap();
+        assert_eq!(copia, casa.join("Malacate/tienda/pago-con-tarjeta"));
+        assert_eq!(dos.hilo.copia.unwrap(), casa.join("Malacate/tienda/pago-con-tarjeta-2"));
+        for id in [uno.hilo.id, dos.hilo.id] {
+            let listo = |h: &Hilo| h.id == id && h.estado == Estado::Listo;
+            esperar("el hilo", || taller.hilos.todos(proyecto.id).unwrap().iter().any(listo).then_some(()));
+        }
+
+        std::fs::write(copia.join("precios.txt"), "12\n").unwrap();
+        taller.hilos.terminar(uno.hilo.id).unwrap();
+        let principal = taller.hilos.principal(proyecto.id).unwrap().id;
+        let evento = taller.hilos.historia(principal, None, 10).unwrap().pop().unwrap();
+        let Contenido::Entrega(entrega) = evento.contenido else { panic!("{evento:?}") };
+        assert_eq!((entrega.archivos, entrega.total), (vec!["precios.txt".to_string()], Some(1)));
+        assert_eq!(entrega.rama.as_deref(), Some("hilo/pago-con-tarjeta"));
+        assert!(!entrega.resumen.is_empty());
+
+        taller.hilos.borrar(uno.hilo.id).unwrap();
+        assert!(!copia.exists());
+        let visibles = taller.git.copias(&carpeta).unwrap();
+        assert_eq!(visibles.iter().filter(|c| c.carpeta.starts_with(&taller.papelera)).count(), 1);
+        taller.hilos.restaurar(uno.hilo.id).unwrap();
+        assert_eq!(std::fs::read_to_string(copia.join("precios.txt")).unwrap(), "12\n");
+
+        taller.hilos.borrar(dos.hilo.id).unwrap();
+        taller.hilos.vaciar(dos.hilo.id).unwrap();
+        assert!(git(&carpeta, &["branch", "--list", "hilo/*"]).contains("hilo/pago-con-tarjeta-2"));
+        assert_eq!(std::fs::read_to_string(carpeta.join("precios.txt")).unwrap(), "10\n");
+        taller.hilos.cerrar();
     }
 }

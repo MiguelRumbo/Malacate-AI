@@ -31,7 +31,7 @@
   background: var(--superficie);
 }
 
-.proyectos li button[aria-current="page"] .proyectos-nombre {
+.proyectos li button[aria-current] .proyectos-nombre {
   font-weight: 700;
 }
 
@@ -51,6 +51,25 @@
 .proyectos-estado.teNecesita {
   color: var(--grana-texto);
   font-weight: 700;
+}
+
+.proyectos .proyectos-hilos {
+  margin: 2px 0 6px 18px;
+  padding-left: 6px;
+  border-left: 1px solid var(--linea);
+}
+
+.proyectos .proyectos-hilos button {
+  padding: 6px 8px;
+}
+
+.proyectos .proyectos-hilos .proyectos-abrir {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  color: var(--tinta2);
+  font-size: 13px;
 }
 
 .proyectos-centro,
@@ -112,6 +131,30 @@
   background: var(--alzado);
   color: inherit;
   font: inherit;
+}
+
+.proyectos-nuevo textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}
+
+.proyectos-nuevo .abrir-controles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.proyectos-nuevo .abrir-aviso {
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
 }
 
 .proyectos-nuevo .opcion {

@@ -115,6 +115,34 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
           {textos.contexto.liberado(textos.ias[c.dato.ia])}
         </p>,
       );
+    else if (c.tipo === "Entrega")
+      salida.push(
+        <section key={numero} className="hilo-entrega" aria-label={textos.hilo.entrega(visible(c.dato.titulo))}>
+          <strong>{textos.hilo.entrega(visible(c.dato.titulo))}</strong>
+          {c.dato.resumen && <Respuesta texto={c.dato.resumen} />}
+          <small>
+            {textos.ias[c.dato.ia]}
+            {c.dato.rama && (
+              <>
+                {" · "}
+                <code>{visible(c.dato.rama)}</code>
+              </>
+            )}
+          </small>
+          {!!c.dato.total && (
+            <details>
+              <summary>{textos.hilo.entregaArchivos(c.dato.total)}</summary>
+              <ul>
+                {c.dato.archivos.map((archivo) => (
+                  <li key={archivo}>
+                    <code>{visible(archivo)}</code>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </section>,
+      );
     else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
     else if (!(seguido && c.dato.tipo === "SinCuota"))
       salida.push(

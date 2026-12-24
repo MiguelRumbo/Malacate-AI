@@ -358,3 +358,29 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Pendientes:**
 - [ ] MiguelRumbo elige cómo arranca la nube: una sesión de nube comparte el límite del plan con esta PC.
 - [ ] Todo lo anotado en «Necesito de MiguelRumbo» de la guía.
+
+## 2026-12-24: Corte 2A, hilos propios
+
+**Contexto:** MiguelRumbo pidió seguir con el desarrollo. El corte 2A permite abrir varios trabajos a la vez en un proyecto, cada uno en su propia copia del código.
+
+**Hecho:**
+- Abrir un hilo con nombre y objetivo, en su carpeta de `~/Malacate` y en su rama. Avisa cuántos archivos sin guardar no viajan.
+- Terminarlo deja su resumen, sus archivos y su rama en el chat del proyecto. La siguiente IA de ese chat se entera.
+- Archivar, borrar a una papelera, restaurar y borrar para siempre, que pregunta con el nombre y el número de archivos.
+- Trabajan tres hilos a la vez, o los que se elijan en Ajustes. Los demás esperan su turno y empiezan solos.
+- «Te necesita»: una lista con lo que espera a la persona en todos los proyectos.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] El chat principal nunca espera turno ni ocupa uno: ahí está la persona.
+- [Claude→MiguelRumbo] El objetivo es el primer mensaje del hilo, no un dato aparte. El resumen es la última respuesta de la IA: pedir otro gastaría cuota.
+- [Claude] La lista de lo que espera no lleva todavía entregas sin ver. Hoy solo entrega la persona; hará falta con los ayudantes.
+
+**Imprevistos:**
+- Borrar un hilo podía mover su carpeta justo cuando empezaba un turno. Lo delató una prueba que fallaba a veces. Corregido; dejó la lección L-0015.
+
+**Comprobado:** 347 pruebas de Rust y 92 de pantalla. En la ventana real de Linux, con IAs simuladas y Git de verdad: seis hilos, la fila de espera, la entrega, un cierre a la fuerza a la mitad y la papelera completa.
+
+**Pendientes:**
+- [ ] Probar el 1C y el 2A con IAs reales. Gasta cuota: pide permiso. El PR 7 se unió a `main` desde la cuenta de MiguelRumbo antes de esa prueba.
+- [ ] MiguelRumbo confirma si `~/Malacate` le parece bien para las copias.
+- [ ] Windows 11 y macOS, igual que el 1C.

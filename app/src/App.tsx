@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import type { Abierto, CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Contexto } from "./modulos/contexto/Contexto";
-import { nombreCopia, Trabajo } from "./modulos/git/Trabajo";
+import { nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Trabajo";
+import { AbrirHilo } from "./modulos/hilos/AbrirHilo";
+import { Acciones } from "./modulos/hilos/Acciones";
 import { Conversacion } from "./modulos/hilos/Conversacion";
 import { Entorno } from "./modulos/hilos/Entorno";
+import { detenido, Necesita } from "./modulos/hilos/Necesita";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
@@ -29,13 +32,13 @@ const ANCHO_CON_ENTORNO = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "motores", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "nuevo", "necesita", "motores", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 /** Lo que más urge de varios hilos, para la barra. */
-const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "Interrumpido", "Listo"];
+const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "EsperaLugar", "Interrumpido", "Listo"];
 const urgente = (hilos: Hilo[]) => [...hilos].sort((a, b) => URGENCIA.indexOf(a.estado.tipo) - URGENCIA.indexOf(b.estado.tipo))[0]?.estado;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
@@ -65,6 +68,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   // En una ventana angosta taparía la conversación.
   const [entorno, setEntorno] = useState(() => window.innerWidth >= ANCHO_CON_ENTORNO);
   const ahora = useAhora();
+  // Hilos cuya copia nació sin sus archivos grandes.
+  const [conLfs, setConLfs] = useState<number[]>([]);
+  const [falloHilo, setFalloHilo] = useState<{ hilo: number; texto: string } | null>(null);
   const borradores = useRef(new Map<number, string>());
 
   const releerPendientes = useCallback(async () => {
@@ -107,9 +113,16 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     // Primero escuchar, después pedir.
     const dejar = puente.escuchar((aviso) => {
       if (aviso.tipo === "HiloEstado") setEstados((e) => ({ ...e, [aviso.dato.hilo]: aviso.dato.estado }));
-      else if (aviso.tipo === "Cuota") setCuotas((c) => ({ ...c, [aviso.dato.ia]: aviso.dato }));
+      else if (aviso.tipo === "Hilo") {
+        const nuevo = aviso.dato;
+        setEstados((e) => ({ ...e, [nuevo.id]: nuevo.estado }));
+        setDatos((d) => d && { ...d, hilos: nuevo.situacion === "Vaciado" ? d.hilos.filter((h) => h.id !== nuevo.id) : agregarA(d.hilos, nuevo) });
+      } else if (aviso.tipo === "Cuota") setCuotas((c) => ({ ...c, [aviso.dato.ia]: aviso.dato }));
       else if (aviso.tipo === "HiloEvento") {
         const { hilo, evento } = aviso.dato;
+        const { contenido } = evento;
+        if (contenido.tipo === "Inicio")
+          setDatos((d) => d && { ...d, hilos: d.hilos.map((h) => (h.id === hilo ? { ...h, ia: contenido.dato.ia } : h)) });
         // Un relevo que no pidió la persona olvida lo que había elegido; el modo se queda.
         if (evento.contenido.tipo === "Relevo" && evento.contenido.dato.por_que !== "APeticion")
           setElecciones((es) => ({ ...es, [hilo]: { modo: es[hilo]?.modo } }));
@@ -138,7 +151,16 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const hilosDe = (p: Proyecto) =>
     (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
   const hilos = proyecto ? hilosDe(proyecto) : [];
-  const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id]) ?? hilos.find((h) => h.copia === null);
+  const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id] && h.situacion !== "EnPapelera") ?? hilos.find((h) => h.copia === null);
+  const enBarra = (p: Proyecto) => hilosDe(p).filter((h) => h.copia !== null && h.situacion === "Abierto");
+  const nombreDe = (h: Hilo) => (h.copia === null ? textos.necesita.chat : nombreHilo(h));
+  const deHilo = (id: number) => pendientes.filter((s) => s.hilo === id);
+  const esperan = (datos?.proyectos ?? []).flatMap((p) =>
+    hilosDe(p)
+      .filter((h) => deHilo(h.id).length > 0 || (detenido(h) && (h.copia === null || h.situacion === "Abierto")))
+      .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, permisos: <Permisos puente={puente} solicitudes={deHilo(h.id)} releer={releerPendientes} /> })),
+  );
+  const cuantos = esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
 
   const elegir = (id: number, cambio: Partial<Eleccion>) => setElecciones((es) => ({ ...es, [id]: { ...es[id], ...cambio } }));
@@ -179,6 +201,25 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     alHilo();
   }
 
+  function verHilo(h: Hilo) {
+    setElegido(h.proyecto);
+    setFormulario(false);
+    setAbiertos(({ [h.proyecto]: _, ...resto }) => (h.copia === null ? resto : { ...resto, [h.proyecto]: h.id }));
+    alHilo();
+  }
+
+  function alAbierto({ hilo, con_lfs }: Abierto) {
+    // El modo y la IA que eligió siguen en el hilo.
+    setElecciones(({ [-hilo.proyecto]: elegida, ...es }) => (elegida ? { ...es, [hilo.id]: elegida } : es));
+    if (con_lfs) setConLfs((l) => [...l, hilo.id]);
+    abrirHilo(hilo, false);
+  }
+
+  const terminar = (id: number) => {
+    setFalloHilo(null);
+    puente.terminarHilo(id).catch((e) => setFalloHilo({ hilo: id, texto: explicar(e) }));
+  };
+
   const alGuardado = (p: Proyecto) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) });
 
   function principal() {
@@ -210,6 +251,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }
         />
       );
+    if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} />;
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
     if (formulario)
       return (
@@ -233,6 +275,23 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         />
       );
     if (!proyecto || !hilo) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
+    if (vista === "nuevo") {
+      const principal = hilos.find((h) => h.copia === null) ?? hilo;
+      // Todavía no existe: sus elecciones se guardan aparte.
+      const { eleccion, controles } = caja(proyecto, { ...principal, id: -proyecto.id }, null);
+      return (
+        <AbrirHilo
+          key={proyecto.id}
+          puente={puente}
+          proyecto={proyecto}
+          principal={principal.id}
+          eleccion={eleccion}
+          controles={controles}
+          alAbierto={alAbierto}
+          alCancelar={alHilo}
+        />
+      );
+    }
     const cabecera = (
       <header className="app-cabecera">
         <h1>{proyecto.nombre}</h1>
@@ -255,7 +314,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       return (
         <>
           {cabecera}
-          <Trabajo key={proyecto.id} puente={puente} proyecto={proyecto} hilos={hilos} alAbrir={(h, nuevo) => abrirHilo(h, nuevo)} />
+          <Trabajo
+            key={proyecto.id}
+            puente={puente}
+            proyecto={proyecto}
+            hilos={hilos}
+            alAbrir={abrirHilo}
+            alCrear={() => setVista("nuevo")}
+            acciones={(h, nombre, alHecho) => <Acciones puente={puente} hilo={h} nombre={nombre} alHecho={alHecho} />}
+          />
         </>
       );
     return (
@@ -267,11 +334,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               <ArrowLeft size={16} aria-hidden="true" />
             </Boton>
             <div>
-              <strong>{nombreCopia({ carpeta: hilo.copia })}</strong>
+              <strong>{hilo.titulo ? nombreHilo(hilo) : nombreCopia({ carpeta: hilo.copia })}</strong>
               <small>
                 {textos.trabajo.hilo(proyecto.nombre)} <code>{hilo.copia}</code>
               </small>
+              {(hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && (
+                <small>{hilo.situacion === "Terminado" ? textos.abrirHilo.entregado : textos.abrirHilo.archivado}</small>
+              )}
+              {conLfs.includes(hilo.id) && <small>{textos.abrirHilo.conLfs}</small>}
+              {falloHilo?.hilo === hilo.id && <small role="alert">{falloHilo.texto}</small>}
             </div>
+            {hilo.situacion === "Abierto" && hilo.ia && hilo.estado.tipo === "Listo" && (
+              <Boton className="app-entregar" title={textos.abrirHilo.entregarDetalle} onClick={() => terminar(hilo.id)}>
+                {textos.abrirHilo.entregar}
+              </Boton>
+            )}
           </div>
         )}
         {avisoFallo}
@@ -304,12 +381,27 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <Simbolo />
           {textos.app}
         </div>
+        {cuantos > 0 && (
+          <button type="button" className="app-necesita" aria-current={vista === "necesita" ? "page" : undefined} onClick={() => setVista("necesita")}>
+            {textos.necesita.titulo}
+            <span aria-label={textos.necesita.cuantos(cuantos)}>{cuantos}</span>
+          </button>
+        )}
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {
             const suyos = hilosDe(p);
-            return { proyecto: p, estado: urgente(suyos), teNecesita: pendientes.some((s) => suyos.some((h) => h.id === s.hilo)) };
+            const vivos = suyos.filter((h) => h.copia === null || h.situacion === "Abierto");
+            return {
+              proyecto: p,
+              estado: urgente(vivos),
+              teNecesita: pendientes.some((s) => suyos.some((h) => h.id === s.hilo)),
+              hilos: enBarra(p).map((h) => ({ id: h.id, nombre: nombreHilo(h), ia: h.ia, estado: h.estado })),
+            };
           })}
           elegido={formulario ? null : (proyecto?.id ?? null)}
+          hiloElegido={vista === "hilo" && hilo?.copia ? hilo.id : null}
+          alElegirHilo={(id) => verHilo(hilos.find((h) => h.id === id)!)}
+          alAbrirHilo={() => setVista("nuevo")}
           alElegir={(id) => {
             setElegido(id);
             setFormulario(false);

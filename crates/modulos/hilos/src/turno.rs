@@ -1,5 +1,6 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
+use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
@@ -15,7 +16,7 @@ use std::sync::{Arc, MutexGuard, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
-const PASO: Duration = Duration::from_millis(100);
+pub(crate) const PASO: Duration = Duration::from_millis(100);
 const CADA_CUANTO_SE_GUARDA: Duration = Duration::from_millis(500);
 /// Una pausa así no parte una palabra: se muestra también la última.
 const PAUSA: Duration = Duration::from_secs(2);
@@ -84,6 +85,8 @@ enum Vuelta {
         reinicio: Option<i64>,
         salida: Salida,
     },
+    /// Ya trabajan todos los que se permiten.
+    SinLugar(Salida),
     Turno(Cierre),
 }
 
@@ -121,8 +124,8 @@ struct Listo {
     ia: Ia,
     motor: Arc<dyn Motor>,
     pedido: Pedido,
-    /// Lo que la IA sabrá del proyecto al recibir el mensaje.
-    conoce: String,
+    /// Lo que la IA sabrá al recibir el mensaje.
+    sabe: Sabe,
     salida: Salida,
 }
 
@@ -130,7 +133,7 @@ struct Curso<'a> {
     hilo: i64,
     turno: i64,
     ia: Ia,
-    conoce: String,
+    sabe: Sabe,
     texto: String,
     desde: Instant,
     /// Cuándo llegó lo último.
@@ -210,7 +213,8 @@ impl Interno {
     }
 
     /// Ya no hay trabajo en el hilo.
-    fn soltar(&self, mut activos: MutexGuard<'_, Activos>, hilo: i64) {
+    pub(crate) fn soltar(&self, mut activos: MutexGuard<'_, Activos>, hilo: i64) {
+        self.dejar_lugar(hilo);
         activos.remove(&hilo);
         self.termino.notify_all();
     }
@@ -227,16 +231,29 @@ impl Interno {
                     let _ = self.interrumpir(hilo, self.por_que_para());
                 }
                 // Retiraron el mensaje que esperaba.
-                if !hay && matches!(self.repo.hilo(hilo), Ok(Hilo { estado: Estado::EsperaCuota { .. }, .. })) {
+                if !hay && self.repo.hilo(hilo).is_ok_and(|h| espera_sola(&h.estado)) {
                     let _ = self.guardar(hilo, 0, &[], Some(Estado::Listo));
                 }
-                if !hay || detenido() {
+                // Un mensaje guardado justo antes de borrar el hilo espera a que lo restauren.
+                let se_fue = self.repo.hilo(hilo).is_ok_and(|h| sin_carpeta(h.situacion));
+                if !hay || detenido() || se_fue {
                     return self.soltar(activos, hilo);
                 }
             }
             let cierre = match self.un_turno(hilo, parar, primero.take(), espero) {
-                Vuelta::Retirado => continue,
+                Vuelta::Retirado => {
+                    self.dejar_lugar(hilo);
+                    continue;
+                }
+                Vuelta::SinLugar(salida) => {
+                    if !self.esperar_lugar(hilo, parar, &salida) {
+                        return;
+                    }
+                    primero = Some(salida);
+                    continue;
+                }
                 Vuelta::Espera { ia, hasta, salida } => {
+                    self.dejar_lugar(hilo);
                     if !self.esperar(hilo, parar, ia, hasta, &salida) {
                         return;
                     }
@@ -256,6 +273,9 @@ impl Interno {
             let _ = self.servicios.permisos.vencer(Some(hilo));
             if let Some(Motivo::SinCuota { .. }) = cierre.motivo {
                 primero = cierre.salida.clone();
+            } else {
+                // Entre un mensaje y otro pasa el que esperaba. Un relevo conserva su lugar.
+                self.dejar_lugar(hilo);
             }
             // El cierre se guarda con el candado puesto: `enviar` lo ve entero o no lo ve.
             let activos = self.activos();
@@ -426,6 +446,10 @@ impl Interno {
             Eleccion::SinModo => return Err(fallo(ErrorHilos::ModoNoDisponible)),
             Eleccion::SinPermitidas => return Err(fallo(ErrorHilos::IaNoPermitida)),
         };
+        // En el principal está la persona: no espera a nadie.
+        if antes.copia.is_some() && !self.tomar_lugar(hilo).map_err(fallo)? {
+            return Ok(Preparado::Otra(Vuelta::SinLugar(salida)));
+        }
         let motor = self.servicios.motores.iter().find(|m| m.ia() == ia).cloned();
         let motor = motor.ok_or_else(|| fallo(ErrorHilos::ModoNoDisponible))?;
 
@@ -445,7 +469,7 @@ impl Interno {
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
-        let (paquete, conoce) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
+        let (paquete, sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
         let mensaje = match &paquete {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
             None => texto,
@@ -486,7 +510,7 @@ impl Interno {
             ia,
             motor,
             pedido,
-            conoce,
+            sabe,
             salida,
         })))
     }
@@ -519,7 +543,7 @@ impl Interno {
             hilo,
             turno: listo.turno,
             ia: listo.ia,
-            conoce: listo.conoce,
+            sabe: listo.sabe,
             texto: String::new(),
             desde: Instant::now(),
             llego: Instant::now(),
@@ -590,8 +614,8 @@ impl Interno {
                 return Ok(());
             }
             EventoMotor::Sesion(id) => {
-                let Curso { hilo, turno, ia, ref conoce, .. } = *curso;
-                return self.repo.guardar_sesion(hilo, turno, ia, &id, conoce).map_err(fallo);
+                let Curso { hilo, turno, ia, ref sabe, .. } = *curso;
+                return self.repo.guardar_sesion(hilo, turno, ia, &id, sabe).map_err(fallo);
             }
             EventoMotor::Cuota(ventanas) => {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);

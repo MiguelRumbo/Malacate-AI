@@ -28,11 +28,12 @@ export const textos = {
   barra: { proyectos: "Proyectos", motores: "Motores" },
   proyectos: {
     agregar: "Agregar proyecto",
+    hilos: (proyecto: string) => `Hilos de ${proyecto}`,
     vacio: {
       titulo: "Agrega tu primer proyecto",
       detalle: "Un proyecto es una carpeta de este equipo. Ahí trabaja la IA y ahí queda la conversación.",
     },
-    estado: { trabajando: "Trabajando", teNecesita: "Te necesita", espera: "Espera cuota", interrumpido: "Interrumpido", quieto: "Sin actividad" },
+    estado: { trabajando: "Trabajando", teNecesita: "Te necesita", espera: "Espera cuota", enFila: "Espera su turno", interrumpido: "Interrumpido", quieto: "Sin actividad" },
     carpeta: "Carpeta",
     elegirCarpeta: "Elegir carpeta",
     otraCarpeta: "Elegir otra carpeta",
@@ -118,6 +119,8 @@ export const textos = {
     conservado: "Tu mensaje y la conversación están guardados.",
     cola: "Lo que escribas queda en cola.",
     sigue: (ia: string) => `A esa hora continúa ${ia}.`,
+    lugar: "Espera a que termine otro hilo",
+    lugarSigue: "Empieza solo, en orden de llegada. Cuántos trabajan a la vez se elige en Ajustes.",
     cancelar: "Cancelar",
   },
   contexto: {
@@ -149,9 +152,56 @@ export const textos = {
     liberado: (ia: string) => `Liberaste espacio en ${ia}. Tu próximo mensaje le lleva lo importante.`,
   },
   pestanas: { etiqueta: "Partes del proyecto", hilo: "Conversación", trabajo: "Trabajo", contexto: "Contexto" },
+  abrirHilo: {
+    abrir: "Abrir hilo",
+    empezar: "Abrir y empezar",
+    abriendo: "Abriendo…",
+    detalle: (proyecto: string) => `Un trabajo aparte de ${proyecto}, en su propia copia del código. Conoce las decisiones y los archivos del proyecto, no lo que se habló en su chat.`,
+    titulo: "Nombre",
+    ejemploTitulo: "Pago con tarjeta",
+    objetivo: "Qué debe lograr",
+    ejemploObjetivo: "Que la tienda pueda cobrar con tarjeta y avise si el pago falla",
+    sinGuardar: (n: number) =>
+      n === 1
+        ? "Hay 1 archivo sin guardar en Git. El hilo nace de lo último guardado, así que no lo verá."
+        : `Hay ${n} archivos sin guardar en Git. El hilo nace de lo último guardado, así que no los verá.`,
+    conLfs: "Este proyecto guarda archivos grandes con Git LFS. En la copia solo hay referencias a ellos.",
+    sinGit: "Este proyecto solo tiene su chat",
+    sinGitDetalle: "Cada hilo trabaja en su propia copia, y para crearla la carpeta debe ser un repositorio de Git. Puedes pedirle a una IA que lo prepare.",
+    volver: "Volver al chat",
+    entregar: "Terminar y entregar",
+    entregarDetalle: "Deja su resumen en el chat del proyecto",
+    entregado: "Ya entregó su resumen al chat del proyecto. Si le escribes, se abre otra vez.",
+    archivado: "Está archivado. Si le escribes, se abre otra vez.",
+  },
+  acciones: {
+    ver: "Más opciones",
+    pausar: { nombre: "Pausar", efecto: "Detiene a la IA. Todo queda como está. Después podrás archivarlo o borrarlo." },
+    archivar: { nombre: "Archivar", efecto: "Sale de la lista de hilos. Su carpeta no se toca." },
+    borrar: { nombre: "Borrar", efecto: "Su carpeta va a la papelera. La puedes recuperar." },
+    restaurar: { nombre: "Restaurar", efecto: "Vuelve a la lista de hilos, con su carpeta en su lugar." },
+    vaciar: {
+      nombre: "Borrar para siempre",
+      efecto: "Quita su carpeta de este equipo. Te pregunta antes.",
+      pregunta: (nombre: string) => `¿Borrar «${nombre}» para siempre?`,
+      pierde: (n: number | null) =>
+        `${n === null ? "No se pudo contar qué falta por guardar en Git. Lo que falte" : n === 0 ? "Todo está guardado en su rama. Lo que Git ignora, como contraseñas en archivos .env," : n === 1 ? "Hay 1 archivo sin guardar en Git, que" : `Hay ${n} archivos sin guardar en Git, que`} ${n !== null && n > 1 ? "se perderán" : "se perderá"} y no se podrá recuperar. Quedan su rama y la conversación.`,
+      si: "Sí, borrar",
+      no: "Conservar",
+    },
+  },
+  necesita: {
+    titulo: "Te necesita",
+    nada: "Nada espera por ti. Aquí aparecen los permisos y los hilos que se detuvieron, de todos tus proyectos.",
+    cuantos: (n: number) => (n === 1 ? "1 pendiente" : `${n} pendientes`),
+    chat: "Chat del proyecto",
+  },
   trabajo: {
     titulo: "Trabajos aparte",
     detalle: "Cada uno es una copia del código con su propia rama. Si quedó a medias, lo puede retomar cualquier IA del proyecto.",
+    situacion: { Terminado: "Entregado", Archivado: "Archivado" },
+    papelera: "Papelera",
+    papeleraDetalle: "Sus carpetas siguen en este equipo hasta que las borres para siempre.",
     buscando: "Buscando copias del código…",
     vacio: "No hay ninguno. Si una IA deja una copia del código a medias, aparece aquí.",
     cambios: (n: number) => (n === 1 ? "1 archivo sin guardar" : `${n} archivos sin guardar`),
@@ -280,9 +330,11 @@ export const textos = {
     cargando: "Abriendo la conversación…",
     anteriores: "Ver mensajes anteriores",
     irAlFinal: "Ir al final",
+    entregaArchivos: (n: number) => (n === 1 ? "1 archivo cambiado" : `${n} archivos cambiados`),
+    entrega: (titulo: string) => `Terminó el hilo «${titulo}».`,
     accion: "Acción",
     pausa: "En pausa hasta que decidas",
-    estado: { Listo: "Listo", Trabajando: "Trabajando", EsperaPermiso: "Te necesita", EsperaCuota: "Espera cuota", Interrumpido: "Interrumpido" },
+    estado: { Listo: "Listo", Trabajando: "Trabajando", EsperaPermiso: "Te necesita", EsperaCuota: "Espera cuota", EsperaLugar: "Espera su turno", Interrumpido: "Interrumpido" },
     nuevo: {
       titulo: "¿Qué quieres lograr?",
       detalle: "Escríbelo como se lo pedirías a una persona.",
@@ -333,7 +385,9 @@ export const textos = {
   },
   ajustes: {
     titulo: "Ajustes",
-    partes: { permisos: "Permisos", apariencia: "Apariencia" },
+    partes: { permisos: "Permisos", hilos: "Hilos", apariencia: "Apariencia" },
+    aLaVez: "Hilos que trabajan a la vez",
+    aLaVezDetalle: "Vale para toda la app. Los demás esperan su turno y empiezan solos. El chat principal nunca espera. Más hilos a la vez gastan más rápido tu cuota.",
     colores: "Colores",
     coloresDetalle: "Vale para toda la app.",
     apariencias: { Sistema: "Los del equipo", Clara: "Claros", Oscura: "Oscuros" },
@@ -391,6 +445,11 @@ export const textos = {
     NadaQueLiberar: "Esa IA no tiene nada guardado que liberar.",
     IaNoPermitida: "Este proyecto no permite usar esa IA.",
     CarpetaEnUso: (proyecto: string) => `Esa carpeta ya es parte del proyecto «${proyecto}», o contiene la suya.`,
+    Git: (motivo: string) => `Git no pudo hacerlo y nada cambió. ${motivo}`,
+    EsPrincipal: "Eso no se puede hacer con el chat principal.",
+    NadaQueEntregar: "Ninguna IA ha trabajado todavía en ese hilo.",
+    EnPapelera: "Ese hilo está en la papelera. Restáuralo primero.",
+    FueraDePapelera: "Solo se borra para siempre lo que está en la papelera.",
     CopiaInvalida: (motivo: string) => `Esa copia no se puede retomar. ${motivo}.`,
     CarpetaInvalida: (motivo: string) => `Esa carpeta no se puede usar. ${motivo}`,
     ReglaInvalida: (motivo: string) => `Esa regla no es válida. ${motivo}`,
@@ -504,7 +563,7 @@ export function explicar(error: unknown): string {
   const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
   const t = textos.errores;
   if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
-  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida") return t[tipo](String(dato));
+  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "Git") return t[tipo](String(dato));
   const fijo = t[tipo as keyof typeof t];
   return typeof fijo === "string" ? fijo : t.otro;
 }

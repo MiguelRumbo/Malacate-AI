@@ -404,3 +404,72 @@ button.nudo-titulo {
 .entorno li > small {
   grid-column: 2;
 }
+
+.acciones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.acciones > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.acciones .boton {
+  min-width: 104px;
+}
+
+.acciones p[role="alert"] {
+  color: var(--grana-texto);
+}
+
+.necesita {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 0;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.necesita header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.necesita header > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hilo-entrega {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  overflow-wrap: anywhere;
+}
+
+.hilo-entrega small,
+.hilo-entrega details {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hilo-entrega summary {
+  cursor: pointer;
+}
+
+.hilo-entrega ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}

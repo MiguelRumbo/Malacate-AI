@@ -120,6 +120,45 @@
   font-weight: 400;
 }
 
+.app-copia small[role="alert"] {
+  color: var(--grana-texto);
+}
+
+.app-copia .app-entregar {
+  flex: none;
+  margin-left: auto;
+}
+
+.app-necesita {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: var(--grana-velo);
+  color: var(--grana-texto);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.app-necesita[aria-current="page"] {
+  outline: 1px solid var(--grana);
+}
+
+.app-necesita span {
+  min-width: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background: var(--grana);
+  color: var(--sobre-grana);
+  font-size: 12px;
+  line-height: 20px;
+  text-align: center;
+}
+
 .app-cargando {
   margin: auto;
   color: var(--tinta3);

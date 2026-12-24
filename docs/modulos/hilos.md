@@ -1,13 +1,13 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1B; del 1C, los hilos de copias, el espacio de cada sesión, el entorno y los archivos creados, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.5.0
+- Estado: construido hasta el corte 1C; del 2A, hilos propios con tope, entrega y papelera, con pantalla
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.6.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
 
-Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Cada proyecto tiene su chat principal y un hilo por cada copia de trabajo que se retoma. Crear hilos nuevos y los **ayudantes** llegan después.
+Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Cada proyecto tiene su chat principal y los hilos que la persona abre o retoma, cada uno en su copia. Los **ayudantes** llegan después.
 
 ## Contrato
 
@@ -17,12 +17,18 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 |---|---|---|
 | `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
 | `de_copia(proyecto, copia)` | El hilo que trabaja en esa copia del repositorio; lo crea si falta | `CopiaInvalida`, `NoExiste` |
-| `todos(proyecto)` | El principal, si ya existe, y los de copias | |
-| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible` |
+| `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
+| `terminar(hilo)` | Deja su entrega en el principal. Si ya no estaba abierto, no hace nada | `NadaQueEntregar`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
+| `archivar(hilo)` | Lo saca de la vista; no toca su carpeta | `Ocupado`, `EsPrincipal`, `EnPapelera` |
+| `borrar(hilo)` | Mueve su carpeta a la papelera | los de `archivar`, `Git`, `CopiaInvalida` |
+| `restaurar(hilo)` | Lo deja abierto, con su carpeta en su lugar | `Git`, `CopiaInvalida`, `NoExiste` si ya se vació |
+| `vaciar(hilo)` | Borra su carpeta para siempre. Quedan la rama y la conversación | `FueraDePapelera`, `Git` |
+| `todos(proyecto)` | El principal, si ya existe, y los demás, menos los vaciados | |
+| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `EnPapelera` |
 | `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
 | `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
-| `continuar(hilo, ia)` | Retoma un hilo interrumpido, con la IA indicada o la que toque | `NadaQueContinuar`, `IaNoPermitida`, `ModoNoDisponible` |
+| `continuar(hilo, ia)` | Retoma un hilo interrumpido, con la IA indicada o la que toque | `NadaQueContinuar`, `IaNoPermitida`, `ModoNoDisponible`, `EnPapelera` |
 | `historia(hilo, antes_de, cuantos)` | Los últimos eventos (tope 500), del más viejo al más nuevo | `NoExiste` |
 | `entorno(hilo)` | Su carpeta, la rama y cuántos archivos faltan de guardar en Git | `NoExiste` |
 | `resultados(proyecto)` | Los archivos que aparecieron en los turnos y siguen ahí, con su IA; hasta 200 | `NoExiste` |
@@ -32,9 +38,9 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 
 Todos pueden dar `Base`.
 
-Avisos que publica, siempre después de guardar: `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
+Avisos que publica, siempre después de guardar: `Hilo` (uno nuevo, o cambió su situación), `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
 
-Previsto para cortes posteriores, todavía fuera del contrato: abrir y archivar hilos hijos, terminar con resumen e identificar un turno.
+Previsto para el corte 2B, todavía fuera del contrato: hilos hijos.
 
 ## Dependencias
 
@@ -87,6 +93,25 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 
 **La IA elegida a mano** se intenta aunque parezca agotada, si ya lo parecía cuando la persona la eligió (`mensajes.insiste`). Si se agotó mientras el mensaje esperaba en la cola, decide el relevo. El modelo y el esfuerzo solo valen para la IA con la que se eligieron.
 
+## La vida de un hilo
+
+`vida.rs`, con las decisiones del [ADR 0015](../adr/0015-hilos-en-paralelo-y-papelera.md). `Abierto` → `Terminado` o `Archivado` → `EnPapelera` → `Vaciado`. Escribir en uno terminado o archivado lo abre otra vez.
+
+- **Objetivo:** es el primer mensaje del hilo. La IA recibe además las decisiones y los adjuntos del proyecto, nunca la charla del principal.
+- **Entrega:** título, IA, última respuesta, hasta 100 archivos cambiados desde que nació, cuántos son en total y su rama. Se guarda en el principal en la misma transacción que marca el hilo como terminado, así que no se repite. Si no se sabe qué cambió, `total` es `None`.
+- **La IA del principal se entera** en su siguiente mensaje: la entrega viaja en el paquete, entre lo que no vio, como dato. `sesiones.entregas` guarda la última que recibió cada sesión.
+- **Borrar** anota primero y mueve después. La carpeta queda en `~/Malacate/.papelera/<número del hilo>`: como el lugar se deduce, un cierre a la mitad no la pierde, y `restaurar` y `vaciar` la encuentran en cualquiera de los dos sitios.
+- **Con un turno en marcha, una espera o un mensaje por salir**, terminar, archivar y borrar responden `Ocupado`.
+
+## Varios a la vez
+
+`lugares.rs` (RF-32). Trabajan a la vez los que diga `Ajustes.hilos_a_la_vez` (de 1 a 8, inicial 3), en toda la app. Los demás quedan en `EsperaLugar`, con su mensaje en disco, y salen en orden de llegada; al reabrir la app conservan el orden.
+
+- El chat principal no cuenta ni espera: ahí está la persona.
+- Quien espera permiso conserva su lugar. Quien espera cuota lo suelta y vuelve a la fila.
+- Entre un mensaje y el siguiente de su cola, un hilo cede el lugar al que esperaba. Un relevo no.
+- El tope se lee en cada intento. Bajarlo no detiene a nadie. `detener` saca de la fila y no pierde el mensaje.
+
 ## Conversaciones largas
 
 RNF-09, medido el 2026-12-24 en la ventana de Linux, compilada para desarrollo, con motores simulados y sin tarjeta gráfica. 10,024 eventos en 500 turnos, todos cargados:
@@ -116,14 +141,17 @@ Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelve
 - Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 
-Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
 
 ## Cómo probarlo
 
-`cargo test -p hilos`: RF-11 a RF-16, RF-18, RF-20, RF-22, RF-24, RF-25, RF-28 y RF-57, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de los demás módulos en `tests/comun/`. Las del relevo están en `tests/relevo/`. Sin red ni cuota.
+`cargo test -p hilos`: RF-11 a RF-16, RF-18, RF-20, RF-22, RF-24, RF-25, RF-28 y RF-57, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de los demás módulos en `tests/comun/`. Las del relevo están en `tests/relevo/` y las de RF-31, 33, 34, 36 y 43 en `tests/vida/`. Con Git real: `cargo test -p malacate`. Sin red ni cuota.
 
 ## Pendientes y riesgos
 
+- Si algo falla justo después de crear la copia, su primer mensaje se pierde; la copia queda en «Trabajo» para retomarla.
+- Si la app muere mientras vacía una carpeta, puede quedar borrada a medias en la papelera y hay que quitarla a mano.
+- El paquete cuenta cada entrega como un turno.
 - La IA que entra puede repetir una acción que la anterior dejó a medias. El mensaje le pide revisar primero.
 - Si dos hilos trabajan a la vez en la misma carpeta, o la persona crea un archivo durante un turno, se le anota a la IA de ese turno.
 - Si la app muere a mitad de un turno, lo creado se anota al abrirla, comparando con la lista de archivos que se guardó al empezar (`turnos.antes`, que se borra al cerrar el turno). Lo que la persona cree en ese rato también se le anota a esa IA.

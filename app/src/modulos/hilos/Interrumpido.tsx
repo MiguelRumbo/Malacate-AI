@@ -7,7 +7,7 @@ import { esHoy, hora } from "../../ui/hora";
 
 const t = textos.interrumpido;
 
-function partes(motivo: Motivo, ia: Ia) {
+export function partes(motivo: Motivo, ia: Ia) {
   switch (motivo.tipo) {
     case "SinCuota": {
       const { reinicio } = motivo.dato;
@@ -58,6 +58,13 @@ export function Interrumpido({ motivo, ia, hayCola, otras, alContinuar }: Props)
         </details>
       )}
     </AvisoEstado>
+  );
+}
+
+export function EsperaLugar({ ia, alCancelar }: { ia: Ia; alCancelar: () => void }) {
+  const e = textos.espera;
+  return (
+    <AvisoEstado titulo={e.lugar} conservado={`${e.conservado} ${e.cola}`} sigue={e.lugarSigue} ia={ia} acciones={<Boton onClick={alCancelar}>{e.cancelar}</Boton>} />
   );
 }
 

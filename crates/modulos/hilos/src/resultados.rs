@@ -55,7 +55,9 @@ impl Interno {
 
     pub(crate) fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos> {
         let hilo = self.repo.hilo(hilo)?;
-        let carpeta = match hilo.copia {
+        let en_papelera =
+            Some(self.en_papelera(hilo.id)).filter(|p| hilo.situacion == Situacion::EnPapelera && p.exists());
+        let carpeta = match en_papelera.or(hilo.copia) {
             Some(copia) => copia,
             None => self.proyecto(hilo.proyecto)?.carpeta,
         };

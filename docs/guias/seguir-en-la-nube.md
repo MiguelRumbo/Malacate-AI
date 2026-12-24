@@ -17,7 +17,7 @@ Al acabar, dime en español sencillo qué quedó hecho, qué comprobaste y qué 
 
 | # | Trabajo | Plan | ¿Se puede en la nube? |
 |---|---|---|---|
-| 1 | Corte 2A, hilos propios | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
+| hecho | Corte 2A, hilos propios | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
 | 2 | Corte 2B, reparto y ayudantes | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
 | 3 | Corte 2C, consumo y aprendizaje | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, completo |
 | 4 | Etapas [3](../planes/2026-12-24-etapa-3-git-y-github.md), [4](../planes/2026-12-24-etapa-4-capacidades.md) y [5](../planes/2026-12-24-etapa-5-pipelines.md) | cada una el suyo | **solo con un sí de MiguelRumbo**: el diseño pide usar antes la etapa anterior |
@@ -27,7 +27,7 @@ Se queda en la computadora de MiguelRumbo: probar el 1C y la etapa 2 con IAs rea
 
 ## Ramas y pull requests
 
-- Las ramas se apilan mientras lo anterior no esté unido: `feat/etapa-1c-contexto-y-rescate` (PR 7) → `feat/etapa-2a-hilos` → `feat/etapa-2b-ayudantes` → `feat/etapa-2c-consumo-y-aprendizaje`.
+- Las ramas se apilan mientras lo anterior no esté unido: `feat/etapa-2a-hilos` → `feat/etapa-2b-ayudantes` → `feat/etapa-2c-consumo-y-aprendizaje`.
 - Antes de crear una rama, `git fetch` y mirar si ya existe: otra sesión pudo empezarla. **Una sola sesión por rama.**
 - Un pull request en borrador por corte, hacia la rama anterior; hacia `main` si esta ya se unió.
 - **Los controles de GitHub corren en todo pull request**, apunte a donde apunte.
@@ -82,7 +82,7 @@ Consultado el 2026-12-24.
 ## Necesito de MiguelRumbo
 
 - [ ] Probar «Agregar archivos» en la ventana.
-- [ ] Un sí para probar el 1C con IAs reales (hasta 13 mensajes), y después unir el PR 7.
+- [ ] Un sí para probar el 1C con IAs reales (hasta 13 mensajes). El PR 7 ya está unido, sin esa prueba.
 - [ ] Decir si tiene una computadora con Windows 11, o si se usa una máquina virtual.
 - [ ] Decir si las etapas 3 a 5 se pueden adelantar sin haber usado la 2.
 - [ ] Aceptar o cambiar los [riesgos abiertos](../seguridad.md#riesgos-abiertos).

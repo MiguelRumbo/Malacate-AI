@@ -1,5 +1,6 @@
 mod comun;
 mod relevo;
+mod vida;
 
 use comun::*;
 use contratos::avisos::Aviso;

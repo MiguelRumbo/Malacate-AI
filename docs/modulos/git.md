@@ -1,12 +1,12 @@
 # Módulo `git`
 
-- Estado: en curso (corte 1C: lee el estado y encuentra copias)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.3.0
+- Estado: en curso (corte 2A: crea, mueve y quita copias)
+- Contrato: `crates/contratos/src/git.rs` · versión 0.4.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
 
-Dice en qué rama está el proyecto, qué archivos cambiaron y cuáles son los últimos commits, para que la IA que entra lo sepa. También encuentra las copias de trabajo (worktrees) y dice cuáles quedaron a medias. Crear, archivar y borrar copias llega en la etapa 2.
+Dice en qué rama está el proyecto, qué archivos cambiaron y cuáles son los últimos commits, para que la IA que entra lo sepa. También encuentra las copias de trabajo (worktrees) y dice cuáles quedaron a medias. Crea una copia por hilo y la mueve a la papelera cuando se borra.
 
 ## Contrato
 
@@ -29,6 +29,17 @@ Revisa hasta 200 copias en 20 s; las que no alcanzan salen `Ilegible`. `movida` 
 
 `Git::reconoce(carpeta, copia)` dice si hoy es una copia sana, sin abrir el programa `git`. Quien vaya a trabajar ahí lo pregunta cada vez.
 
+Para los hilos ([ADR 0015](../adr/0015-hilos-en-paralelo-y-papelera.md)):
+
+| Función | Qué hace | Cuándo se niega |
+|---|---|---|
+| `crear(carpeta, lugar, nombre)` | Copia en `lugar/nombre`, rama `hilo/nombre`, desde el último commit. Si alguna existe, prueba con `-2` hasta `-99`. Dice cuántos archivos sin guardar no viajaron y si hay Git LFS | Sin Git, sin commits, nombre con algo más que `a-z`, `0-9` y `-`, o `lugar` pasa por un enlace |
+| `mover(carpeta, copia, destino)` | La cambia de lugar con todo, también lo que Git ignora. Sirve para la papelera y para restaurar | El destino existe, o Git no puede: submódulos, copia bloqueada u otro disco. Nada cambia |
+| `eliminar(carpeta, copia, papelera)` | Borra la carpeta para siempre. La rama se queda | La copia no está directamente en `papelera`, o no está en ninguna rama |
+| `cambiados(copia, desde)` | Archivos distintos desde ese commit, guardados en Git o no | `desde` no es un commit completo |
+
+Estas cuatro tienen 5 minutos, porque escribir un repositorio grande tarda.
+
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.
 
 ## Cómo apagarlo
@@ -39,6 +50,8 @@ No se apaga. En una carpeta sin Git no aporta nada.
 
 - Se usa el programa `git` y no una biblioteca, para respetar la configuración de la persona.
 - Leer no ejecuta nada del repositorio (L-0003): sin monitor de archivos, ganchos, filtros (ni los incluidos con `include`), firmas, submódulos, transportes ni paginador, y sin escribir el índice. Se ignoran las variables `GIT_*` heredadas.
+- Crear, mover y borrar copias usa las mismas protecciones, y además anula `smudge`, el filtro que corre al escribir archivos.
+- Si crear falla a la mitad, se quita solo lo que ese intento anotó en Git.
 - Los ajustes van en `GIT_CONFIG_*` y no con `-c`, porque un filtro con `=` en el nombre se cortaría. Si `git` no las entiende, no se lee.
 - Las copias se leen de `.git/worktrees/`, no de `git worktree list`: su salida sin ambigüedades pide git 2.36. Una copia solo vale si su carpeta señala el mismo registro que la nombra ([ADR 0014](../adr/0014-contexto-y-rescate.md)).
 - También se anulan los filtros globales de la persona: un archivo de Git LFS tocado puede salir como `M`.
@@ -46,11 +59,12 @@ No se apaga. En una carpeta sin Git no aporta nada.
 
 ## Cómo probarlo
 
-`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa.
+`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa. Las de copias están en `tests/copias/`.
 
 ## Pendientes y riesgos
 
 - Sin probar en Windows ni macOS.
 - Los ganchos declarados en la configuración (`hook.<nombre>.command`, git 2.54) no se han probado; `post-index-change` no debería dispararse porque no se escribe el índice.
 - Un repositorio hecho con `git clone --shared` o `--reference` queda sin estado de Git en el paquete.
+- Un corte a mitad de `eliminar` puede dejar la copia borrada a medias; ya estaba en la papelera.
 - Se anulan los filtros que había al empezar: si algo cambia `.git/config` mientras se lee, no queda cubierto.

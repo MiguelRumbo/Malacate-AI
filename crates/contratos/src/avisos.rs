@@ -1,7 +1,7 @@
-//! Lo que los módulos anuncian cuando algo ya pasó y ya se guardó. Versión 0.2.0.
+//! Lo que los módulos anuncian cuando algo ya pasó y ya se guardó. Versión 0.3.0.
 
 use crate::cuotas::CuotaDeIa;
-use crate::hilos::{Estado, Evento};
+use crate::hilos::{Estado, Evento, Hilo};
 use crate::permisos::{Respuesta, Solicitud};
 use crate::proyectos::Proyecto;
 use serde::Serialize;
@@ -12,9 +12,22 @@ use serde::Serialize;
 pub enum Aviso {
     Proyecto(Proyecto),
     Cuota(CuotaDeIa),
-    HiloEstado { hilo: i64, estado: Estado },
-    HiloEvento { hilo: i64, evento: Evento },
-    HiloCola { hilo: i64 },
+    /// Uno nuevo, o cambió su situación.
+    Hilo(Hilo),
+    HiloEstado {
+        hilo: i64,
+        estado: Estado,
+    },
+    HiloEvento {
+        hilo: i64,
+        evento: Evento,
+    },
+    HiloCola {
+        hilo: i64,
+    },
     Permiso(Solicitud),
-    PermisoResuelto { id: i64, respuesta: Respuesta },
+    PermisoResuelto {
+        id: i64,
+        respuesta: Respuesta,
+    },
 }

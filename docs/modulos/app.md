@@ -1,6 +1,6 @@
 # `app`: la ventana
 
-- Estado: en construcción, corte 1C
+- Estado: en construcción, corte 2A
 - Contrato: no ofrece ninguno; consume los de los demás módulos
 - Decisiones: [ADR 0002](../adr/0002-rust-tauri-react.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md)
 
@@ -35,10 +35,14 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Conversación | Nudo de relevo con el paquete (se pide al abrirlo), espera de cuota, «Seguir con otra IA», anillo de contexto; al pulsarlo, qué ocupa y «Liberar espacio» | `modulos/hilos/`, `ui/Anillo.tsx` |
 | Entorno | Panel junto a la conversación, que se cierra con un botón y empieza cerrado en ventanas de menos de 1280 px: carpeta, rama, contexto, conectores y los archivos que hizo cada IA | `modulos/hilos/Entorno.tsx` |
 | Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/motores.ts`, `Controles.tsx` |
-| Trabajo | Las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo | `modulos/git/Trabajo.tsx` |
+| Hilos en la barra | Bajo el proyecto elegido, los abiertos con su IA y su estado, y «Abrir hilo» | `modulos/proyectos/BarraProyectos.tsx` |
+| Abrir hilo | Nombre, qué debe lograr, IA y modo. Avisa cuántos archivos sin guardar no viajan; sin Git, explica por qué no se puede | `modulos/hilos/AbrirHilo.tsx` |
+| Te necesita | De todos los proyectos: los permisos, que se responden ahí mismo, y los hilos que se detuvieron sin que la persona lo pidiera. En la barra, cuántos son; con cero, no aparece | `modulos/hilos/Necesita.tsx` |
+| Trabajo | Las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo. En cada hilo, Pausar, Archivar, Borrar y Restaurar con su efecto al lado (`modulos/hilos/Acciones.tsx`), y la papelera | `modulos/git/Trabajo.tsx` |
 | Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
 | Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
 | Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Sin freno, que pide confirmación | `modulos/permisos/Reglas.tsx` |
+| Ajustes: Hilos | Cuántos trabajan a la vez en toda la app | `modulos/ajustes/Ajustes.tsx` |
 | Ajustes: Apariencia | Colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
 
 ## Límites de la pantalla
@@ -49,7 +53,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 
 ## Cómo probarlo
 
-`npm --prefix app test` y `npm --prefix app run tipos`. Sin Tauri, `npm --prefix app run dev` abre la pantalla con datos inventados; `?escena=vacio|permiso|agregar|relevo|espera|motores|contexto|trabajo|ajustes` elige qué enseña.
+`npm --prefix app test` y `npm --prefix app run tipos`. Sin Tauri, `npm --prefix app run dev` abre la pantalla con datos inventados; `?escena=vacio|permiso|agregar|relevo|espera|motores|contexto|trabajo|nuevo|necesita|ajustes` elige qué enseña.
 
 La ventana real:
 
@@ -64,7 +68,7 @@ Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos va
 
 Para comprobar un corte sin gastar cuota, en Linux:
 
-1. Datos aparte: `XDG_DATA_HOME=<carpeta temporal>`. El diálogo de carpetas es del sistema; para saltarlo, agrega una fila a `proyectos` en la base simulada con la app cerrada.
+1. Datos aparte: `XDG_DATA_HOME=<carpeta temporal>`, y `HOME=<otra>` si vas a abrir hilos: sus copias van a `~/Malacate`. El diálogo de carpetas es del sistema; para saltarlo, agrega una fila a `proyectos` en la base simulada con la app cerrada.
 2. Abre con `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9321` (solo en compilaciones de desarrollo) y conéctate a `/socket/1/1/WebPage`. Los mensajes van dentro de `Target.sendMessageToTarget`; `Runtime.evaluate` escribe y pulsa, `Page.snapshotRect` toma la foto.
 3. Para el cierre a la mitad, mata el proceso durante una respuesta «larga» y vuelve a abrir.
 4. Una lista numerada no trae sus números en `innerText`: cuenta los `li`.

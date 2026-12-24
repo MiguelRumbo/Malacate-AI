@@ -44,7 +44,7 @@ Rama `feat/etapa-2a-hilos`. Primero el **ADR 0015: hilos en paralelo y papelera*
 1. **Dónde viven las copias:** `~/Malacate/<proyecto>/<hilo>`, rama `hilo/<título-corto>`. Si el nombre existe, se agrega `-2`. Los nombres solo llevan `a-z`, `0-9` y `-`, hasta 40 caracteres.
 2. **De qué punto nacen:** del último commit de la rama en que está el proyecto. Lo que no esté guardado en Git no viaja, y la pantalla lo avisa antes de abrir.
 3. **Crear una copia no ejecuta nada del repositorio:** sin ganchos ni filtros (L-0003). Si el repo usa Git LFS, sus archivos grandes quedan como referencias y se avisa.
-4. **Archivar** esconde el hilo y no toca la carpeta. **Borrar** la mueve con `git worktree move` a `~/Malacate/.papelera/<id>` y la bloquea con `git worktree lock`: viajan también los archivos que Git ignora, como `.env`. La rama nunca se borra. **Restaurar** la regresa. **Vaciar** es lo único definitivo: pide confirmación con el nombre y el número de archivos.
+4. **Archivar** esconde el hilo y no toca la carpeta. **Borrar** la mueve con `git worktree move` a `~/Malacate/.papelera/<id>`: viajan también los archivos que Git ignora, como `.env`. La rama nunca se borra. **Restaurar** la regresa. **Vaciar** es lo único definitivo: pide confirmación con el nombre y el número de archivos.
 5. **Si no se puede mover** (otro disco, submódulos), no se borra y se dice por qué.
 6. **El resumen es la última respuesta del hilo**, con sus archivos y su rama. No se le pide otro a la IA: gastaría cuota.
 7. **Un proyecto sin Git** solo tiene su chat principal. La pantalla lo explica y no ofrece abrir hilos.
@@ -64,53 +64,54 @@ Rama `feat/etapa-2a-hilos`. Primero el **ADR 0015: hilos en paralelo y papelera*
 `git` 0.4.0 agrega:
 
 ```rust
-fn crear(&self, carpeta: &Path, copia: &Path, rama: &str) -> Result<Creada, ErrorGit>;
+fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit>; // elige carpeta y rama libres
 fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit>; // papelera y restaurar
-fn eliminar(&self, carpeta: &Path, copia: &Path) -> Result<(), ErrorGit>;             // solo dentro de la papelera
+fn eliminar(&self, carpeta: &Path, copia: &Path, papelera: &Path) -> Result<(), ErrorGit>; // solo dentro de la papelera
 fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit>;
-pub struct Creada { pub desde: String, pub sin_guardar: u32, pub con_lfs: bool }
+pub struct Creada { pub carpeta: PathBuf, pub rama: String, pub desde: String, pub sin_guardar: u32, pub con_lfs: bool }
 ```
 
-`hilos` 0.6.0: `Hilo` gana `titulo: Option<String>`, `objetivo: Option<String>`, `padre: Option<i64>`, `situacion: Situacion` (`Abierto`, `Terminado`, `Archivado`, `EnPapelera`) y `desde: Option<String>`. `Estado` gana `EsperaLugar`. `Contenido` gana `Entrega { hilo, titulo, resumen, archivos, rama }`. Métodos: `abrir(proyecto, Nuevo { titulo, objetivo, envio })`, `terminar(hilo)`, `archivar(hilo)`, `borrar(hilo)`, `restaurar(hilo)`, `vaciar(hilo)`. `Aviso::Hilo(Hilo)` avisa que cambió la lista.
+`hilos` 0.6.0: `Hilo` gana `titulo: Option<String>` y `situacion: Situacion` (`Abierto`, `Terminado`, `Archivado`, `EnPapelera`, `Vaciado`). El objetivo es el primer mensaje, y `padre` llega con los ayudantes (2B-3). `Estado` gana `EsperaLugar` (2A-4). `Contenido` gana `Entrega { hilo, titulo, ia, resumen, archivos, total, rama }`. Métodos: `abrir(proyecto, Nuevo { titulo, envio })`, `terminar(hilo)`, `archivar(hilo)`, `borrar(hilo)`, `restaurar(hilo)`, `vaciar(hilo)`. `Aviso::Hilo(Hilo)` avisa que cambió la lista.
 
-- [ ] ADR 0015, contratos, tipos de la pantalla y documentos de `git` e `hilos`.
+- [x] ADR 0015 y contrato de `git`.
+- [x] Contrato de `hilos`, tipos de la pantalla y su documento.
 
 ### 2A-2. Copias y papelera en `git`
 
-- [ ] `rf_31_cada_hilo_tiene_su_carpeta_y_su_rama`
-- [ ] `rf_31_crear_no_ejecuta_nada_del_repositorio`: ganchos `post-checkout`, `reference-transaction` y filtros trampa; la prueba comprueba primero que sin protección sí corren.
-- [ ] `rf_31_no_escribe_por_un_enlace`: `~/Malacate` o la carpeta del proyecto como enlace se rechaza (L-0004).
-- [ ] `rf_43_lo_borrado_vuelve_con_los_mismos_archivos`: modificados, nuevos, ignorados y ejecutables, comparados byte por byte.
-- [ ] `rf_36_eliminar_fuera_de_la_papelera_se_rechaza`, también con `..` y con un enlace.
-- [ ] `rf_36_si_no_se_puede_mover_no_se_pierde_nada`: con un submódulo dentro.
+- [x] `rf_31_cada_hilo_tiene_su_carpeta_y_su_rama`
+- [x] `rf_31_crear_y_mover_no_ejecutan_nada_del_repositorio`: ganchos `post-checkout`, `reference-transaction` y filtros trampa; la prueba comprueba primero que sin protección sí corren.
+- [x] `rf_31_no_escribe_por_un_enlace`: `~/Malacate` o la carpeta del proyecto como enlace se rechaza (L-0004).
+- [x] `rf_43_lo_borrado_vuelve_con_los_mismos_archivos`: modificados, nuevos, preparados e ignorados, comparados byte por byte.
+- [x] `rf_36_solo_se_elimina_lo_que_esta_en_la_papelera`, también con `..`.
+- [x] `rf_36_si_no_se_puede_mover_no_se_pierde_nada`: con un submódulo dentro.
 
 ### 2A-3. Abrir y entregar en `hilos`
 
 El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la charla del principal. Al terminar, `Entrega` se guarda en el principal, y la siguiente IA del principal la recibe como dato delimitado (L-0005), aunque ya tuviera su sesión abierta.
 
-- [ ] `rf_33_recibe_objetivo_decisiones_y_memoria_no_la_charla`
-- [ ] `rf_34_la_entrega_llega_al_principal_con_sus_archivos`, y otra vez tras cerrar y abrir la app sin duplicarse.
-- [ ] `rf_34_la_ia_del_principal_se_entera_una_sola_vez`
-- [ ] `rf_36_borrar_con_un_turno_en_marcha_devuelve_ocupado`
-- [ ] `rf_11_un_hilo_nuevo_respeta_la_lista_de_ias`
-- [ ] `rnf_12` con una base del 1C: los hilos de copias retomadas siguen y salen como abiertos.
+- [x] `rf_33_recibe_objetivo_decisiones_y_memoria_no_la_charla`
+- [x] `rf_34_la_entrega_llega_al_principal_con_sus_archivos`, y otra vez tras cerrar y abrir la app sin duplicarse.
+- [x] `rf_34_la_ia_del_principal_se_entera_una_sola_vez`
+- [x] `rf_36_borrar_con_un_turno_en_marcha_devuelve_ocupado`
+- [x] RF-11 en un hilo nuevo, dentro de `rf_31_lo_que_no_se_puede_abrir_no_deja_copia`
+- [x] `rnf_12` con una base anterior: los hilos de copias retomadas siguen y salen como abiertos.
 
 ### 2A-4. Varios a la vez
 
 `Ajustes` gana `hilos_a_la_vez` (de 1 a 8, inicial 3), para toda la app. Lo que excede queda en `EsperaLugar`, en disco, y sale en orden de llegada. Un hilo que espera permiso conserva su lugar; uno que espera cuota lo suelta.
 
-- [ ] `rf_32_lo_que_excede_espera_y_sale_en_orden`
-- [ ] `rf_32_esperar_cuota_suelta_el_lugar`
-- [ ] `rf_32_bajar_el_tope_no_detiene_a_nadie`
-- [ ] `rf_24_al_reabrir_la_espera_de_lugar_sigue`
-- [ ] `rf_32_dos_hilos_que_terminan_juntos_no_pasan_el_tope`
+- [x] `rf_32_lo_que_excede_espera_y_sale_en_orden`
+- [x] `rf_32_esperar_cuota_suelta_el_lugar`
+- [x] `rf_32_bajar_el_tope_no_detiene_a_nadie`
+- [x] `rf_24_al_reabrir_la_espera_de_lugar_sigue`
+- [x] `rf_32_dos_hilos_que_terminan_juntos_no_pasan_el_tope`
 
 ### 2A-5 y 2A-6. Pantallas
 
-- [ ] La barra muestra los hilos bajo su proyecto: título, IA y estado en palabras. «Abrir hilo» pide título, objetivo, IA y modo, y avisa cuántos archivos sin guardar no viajan.
-- [ ] En «Trabajo»: Pausar, Archivar, Borrar y Restaurar, con el efecto escrito al lado, como en la pantalla 06. Vaciar la papelera confirma con nombre y número de archivos.
-- [ ] «Te necesita» junta permisos, hilos detenidos por error o cuota y entregas sin ver, de todos los proyectos, con su total en la barra. Lo arma la pantalla con lo que ya ofrecen `permisos` e `hilos`: no hace falta otro contrato.
-- [ ] Pruebas de pantalla `rf_31` a `rf_36` y `rf_35`, con teclado y con «reducir movimiento».
+- [x] La barra muestra los hilos bajo su proyecto: título, IA y estado en palabras. «Abrir hilo» pide título, objetivo, IA y modo, y avisa cuántos archivos sin guardar no viajan.
+- [x] En «Trabajo»: Pausar, Archivar, Borrar y Restaurar, con el efecto escrito al lado, como en la pantalla 06. Vaciar la papelera confirma con nombre y número de archivos.
+- [x] «Te necesita» junta permisos e hilos que se detuvieron sin que la persona lo pidiera, de todos los proyectos, con su total en la barra. Lo arma la pantalla con lo que ya ofrecen `permisos` e `hilos`: no hace falta otro contrato. Las entregas sin ver llegan con los ayudantes (2B): hoy solo entrega la persona, así que ya las vio.
+- [x] Pruebas de pantalla `rf_31` a `rf_36` y `rf_35`, con teclado y con «reducir movimiento».
 
 ---
 
@@ -232,4 +233,5 @@ Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-c
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: rama `feat/etapa-2a-hilos` y pieza 2A-1, empezando por el ADR 0015.
+- Hechas: todo el corte 2A, en la rama `feat/etapa-2a-hilos`, con su pull request en borrador hacia `main`. Probado con IAs simuladas y Git real; con IAs reales, no.
+- Siguiente paso exacto: rama `feat/etapa-2b-ayudantes` desde `feat/etapa-2a-hilos`, y el ADR 0016.

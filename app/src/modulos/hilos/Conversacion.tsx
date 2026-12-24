@@ -10,7 +10,7 @@ import { CajaEscribir } from "../../ui/CajaEscribir";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
 import { Ocupado } from "./Ocupado";
-import { EsperaCuota, Interrumpido } from "./Interrumpido";
+import { EsperaCuota, EsperaLugar, Interrumpido } from "./Interrumpido";
 import { iaDe, Turno, type Props as PropsTurno } from "./Turno";
 import { useHilo } from "./useHilo";
 import "./hilos.css";
@@ -50,7 +50,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
   const alFinal = useRef(true);
   const antes = useRef<{ primero?: number; alto: number }>({ alto: 0 });
   const estado = hilo.estado.tipo;
-  const enMarcha = estado === "Trabajando" || estado === "EsperaPermiso" || estado === "EsperaCuota";
+  const enMarcha = estado === "Trabajando" || estado === "EsperaPermiso" || estado === "EsperaCuota" || estado === "EsperaLugar";
   const ultima = turnos.reduceRight<Ia | null>((ia, [, delTurno]) => ia ?? iaDe(delTurno), null);
   const { ia, eleccion, controles } = caja(ultima);
   // Lo último que dijo esa IA. Al liberar espacio deja de valer.
@@ -164,6 +164,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               />
             )}
             {hilo.estado.tipo === "EsperaCuota" && <EsperaCuota {...hilo.estado.dato} hayCola={cola.length > 0} alCancelar={detener} />}
+            {estado === "EsperaLugar" && <EsperaLugar ia={ultima ?? ia} alCancelar={detener} />}
             {cola.map((m) => (
               <MensajePersona
                 key={m.id}
@@ -218,7 +219,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
                 </button>
               </>
             }
-            estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" ? t.estado[estado] : undefined}
+            estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" || estado === "EsperaLugar" ? t.estado[estado] : undefined}
             marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : vacio ? t.nuevo.marcador : undefined}
             explicar={(e) => `${textos.caja.noSeEnvio} ${explicar(e)}`}
             textoInicial={props.borrador}
