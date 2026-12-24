@@ -54,6 +54,14 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 - ¿Algo te estorba o te falta en la lista de hilos o en el panel derecho?
 - Prueba también **agregar otro repositorio** en Trabajo: el diálogo para elegir carpeta no se pudo probar en la nube.
 
+## El archivo de diseño
+
+`diseno/malacate.fig` ya trae ocho láminas más, de la 29 a la 36, al final de la página «Pantallas». Se escribieron sin OpenPencil y **nadie lo ha abierto ahí todavía**. Ábrelo y mira la 29 y la 36. Si falla o algo se ve mal, el de antes está a salvo:
+
+```bash
+git show origin/main:diseno/malacate.fig > malacate-anterior.fig
+```
+
 ## Tu consumo de antes
 
 Con las IAs simuladas, estos datos son inventados. Para ver los tuyos, abre la rama **sin** `MALACATE_SIMULADO`:

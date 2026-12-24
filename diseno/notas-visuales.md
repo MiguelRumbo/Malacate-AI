@@ -1,9 +1,9 @@
 # Notas visuales: del video a Malacate
 
-- Fecha: 2026-12-24. Pedido por [MiguelRumbo]; el detalle es **propuesta de Claude**, todavía sin su visto bueno.
+- Fecha: 2026-12-24. Pedido por [MiguelRumbo], que aprobó las figuras de los agentes y pidió juntar el diseño en la rama. El resto del detalle es propuesta de Claude: lo mirará al probarla.
 - Fuente: el video de 27.5 s que mandó, visto en cuadros fijos (uno cada medio segundo y ampliaciones). No se escuchó el audio.
 - El video muestra otra app ya personalizada. De ahí salen **ideas**, no dibujos: ni su nombre, ni sus iconos, ni sus personajes. Todo lo de abajo usa el [sistema visual](../.interface-design/system.md) que ya está aprobado.
-- Las láminas 29 a 36 están en `pantallas/` (clara y oscura) y en la copia `malacate.fig` de esta carpeta. Si una lámina y esta nota se contradicen, vale la lámina.
+- Las láminas 29 a 36 están en `pantallas/` (clara y oscura) y en `malacate.fig`, al final de la página «Pantallas». Nadie ha abierto ese archivo en OpenPencil desde que se agregaron. Si una lámina y esta nota se contradicen, vale la lámina.
 
 | Lámina | Qué enseña | Se construye con |
 |---|---|---|

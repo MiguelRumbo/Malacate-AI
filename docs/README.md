@@ -50,5 +50,5 @@ Estados: `planeado` · `activo` · `apagado` · `deprecado`
 - [Probar la rama](guias/probar-la-rama.md): abrir lo más nuevo con IAs simuladas, sin gastar
 - [Agregar un conector](guias/conectores.md): qué escribir y dónde va la clave
 - [Entorno de trabajo con IA](guias/entorno-ia.md): plugins, skills y qué usar en cada fase
-- [Propuesta visual del 24 de diciembre](../diseno/notas-visuales.md): láminas 29 a 36, sin el visto bueno de MiguelRumbo
+- [Propuesta visual del 24 de diciembre](../diseno/notas-visuales.md): láminas 29 a 36, ya dentro de `diseno/malacate.fig`; MiguelRumbo aprobó las figuras
 - [Sistema visual](../.interface-design/system.md): colores, tipografía y componentes

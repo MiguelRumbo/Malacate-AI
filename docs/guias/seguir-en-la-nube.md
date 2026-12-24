@@ -100,7 +100,9 @@ Consultado el 2026-12-24.
 - [ ] Probar «Agregar archivos» en la ventana.
 - [ ] Un sí para probar el 1C con IAs reales (hasta 13 mensajes). El PR 7 ya está unido, sin esa prueba.
 - [ ] Decir si tiene una computadora con Windows 11, o si se usa una máquina virtual.
-- [ ] Probar la rama y dar su visto bueno al diseño nuevo ([guía](probar-la-rama.md)). También abrir `diseno/malacate-propuesta.fig` en OpenPencil: no se pudo abrir en la nube.
+- [x] Las figuras de los agentes: aprobadas el 24 de diciembre.
+- [ ] Probar la rama y decir qué cambiar de las demás pantallas ([guía](probar-la-rama.md)).
+- [ ] Abrir `diseno/malacate.fig` en OpenPencil: no se pudo abrir en la nube ([qué mirar](probar-la-rama.md#el-archivo-de-diseño)).
 - [ ] Decir si se abre el pull request de `feat/etapas-3-en-adelante`. Lo dejó para después de validar en su PC.
 - [ ] Un repositorio de GitHub de prueba, para publicar y unir de verdad. Después de validar en su PC.
 - [ ] Un sí para probar con IAs reales las etapas 3 a 5: unos 30 mensajes en total. Después de validar en su PC.

@@ -658,3 +658,13 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** con un reloj de mentira, los días, el cambio de horario, la app cerrada y un corte a la mitad; con hilos, permisos y pipelines simulados de principio a fin; y en la ventana de Linux, dos trabajos que empezaron solos a su hora.
 **Sin comprobar:** IAs reales, y la computadora dormida.
+
+**Corregido al revisar todo junto:** abrir Malacate justo después de cerrarla podía decir que ya estaba abierta, si en ese instante se abría otro programa. Ahora espera medio segundo antes de decirlo.
+
+**También al revisar:** dos pruebas fallaban a veces con la máquina cargada. Una suponía cuál de dos ayudantes llega primero y la otra miraba el estado antes de que cambiara; la app hacía lo correcto.
+
+## 2026-12-24: El diseño se junta en la rama
+
+- [MiguelRumbo] Aprobó las figuras de los agentes y pidió juntar el diseño en esta rama.
+- `diseno/malacate.fig` ahora trae las láminas 29 a 36. Se comparó con el anterior: sus 10,558 piezas siguen iguales y solo hay nuevas. La copia aparte se quitó.
+- **Sin comprobar:** abrirlo en OpenPencil.
