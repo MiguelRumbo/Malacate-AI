@@ -4,6 +4,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Imagen } from "../../ui/Imagen";
 import "./cambios.css";
 
 const t = textos.notas;
@@ -40,6 +41,7 @@ export function Notas({ puente, hilo, notas, releer, envio }: Props) {
         {notas.map((n) => (
           <li key={n.id}>
             <small>{donde(n)}</small>
+            {n.sobre.tipo === "Elemento" && n.sobre.dato.imagen !== null && <Imagen entera leer={puente.imagen} id={n.sobre.dato.imagen} nombre={textos.navegador.foto} />}
             {editando?.id === n.id ? (
               <>
                 <textarea aria-label={t.campo} rows={3} autoFocus value={editando.texto} onChange={(e) => setEditando({ id: n.id, texto: e.target.value })} />

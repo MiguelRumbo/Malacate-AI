@@ -39,9 +39,32 @@ test("rf_46_se_senala_algo_y_la_nota_llega_al_hilo", async () => {
   expect(puente.anotar).not.toHaveBeenCalled();
   await usuario.type(screen.getByRole("textbox", { name: t.nota }), "Más grande");
   await usuario.click(boton(t.agregar));
-  expect(puente.anotar).toHaveBeenCalledWith(30, { tipo: "Elemento", dato: senalado }, "Más grande");
+  expect(puente.anotar).toHaveBeenCalledWith(30, { tipo: "Elemento", dato: { ...senalado, imagen: null } }, "Más grande");
   await waitFor(() => expect(puente.notas).toHaveBeenCalledTimes(2));
   expect(puente.enviarNotas).not.toHaveBeenCalled();
+});
+
+test("rf_46_la_nota_lleva_como_se_ve_y_se_puede_quitar", async () => {
+  const { usuario, puente } = await abrir();
+  URL.createObjectURL = () => "blob:x";
+  URL.revokeObjectURL = () => {};
+  await usuario.click(screen.getByRole("tab", { name: "Navegador" }));
+  puente.vistaFoto.mockResolvedValue(8);
+  const senalado = { pagina, selector: "#pagar", nombre: "button Pagar", html: "<button>" };
+  // Deja de señalar en la misma lectura en que llega lo elegido.
+  puente.vistaLeer.mockResolvedValue(vista()).mockResolvedValueOnce(vista({ senalando: true })).mockResolvedValueOnce(vista({ senalado }));
+  await usuario.click(await screen.findByRole("button", { name: "localhost:5173" }));
+  expect(await screen.findByRole("button", { name: textos.imagenes.agrandar(t.foto) }, { timeout: 4000 })).toBeTruthy();
+  expect(puente.vistaFoto).toHaveBeenCalledWith(1);
+  await usuario.type(screen.getByRole("textbox", { name: t.nota }), "Más grande");
+  await usuario.click(boton(t.agregar));
+  expect(puente.anotar).toHaveBeenLastCalledWith(30, { tipo: "Elemento", dato: { ...senalado, imagen: 8 } }, "Más grande");
+
+  puente.vistaLeer.mockResolvedValueOnce(vista({ senalado }));
+  await usuario.click(await screen.findByRole("button", { name: t.sinFoto }, { timeout: 4000 }));
+  await usuario.type(screen.getByRole("textbox", { name: t.nota }), "Otra");
+  await usuario.click(boton(t.agregar));
+  expect(puente.anotar).toHaveBeenLastCalledWith(30, { tipo: "Elemento", dato: { ...senalado, imagen: null } }, "Otra");
 });
 
 test("rf_46_una_direccion_de_fuera_no_se_abre_y_una_salida_se_dice", async () => {

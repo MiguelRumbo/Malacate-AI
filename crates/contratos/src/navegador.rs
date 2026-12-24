@@ -1,4 +1,4 @@
-//! Contrato de `navegador`, versión 0.3.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
+//! Contrato de `navegador`, versión 0.4.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
 //! (ADR 0031).
 
 use crate::capacidades::Ofrecida;
@@ -16,6 +16,17 @@ pub struct Senalado {
     /// Cómo lo reconoce una persona: «botón Pagar».
     pub nombre: String,
     pub html: String,
+}
+
+/// Dónde estaba en la ventana lo señalado. También lo dice la página.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Recuadro {
+    pub x: f64,
+    pub y: f64,
+    pub ancho: f64,
+    pub alto: f64,
+    /// Cuánto mide la ventana por dentro: la foto puede tener más puntos.
+    pub ventana: f64,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
@@ -79,7 +90,7 @@ pub trait Navegador: Send + Sync {
     /// Lo que se ejecuta para preguntar qué se señaló.
     fn pregunta(&self) -> &'static str;
     /// Lo que contestó la página, con topes.
-    fn entender(&self, contesta: &str) -> (bool, Option<Senalado>);
+    fn entender(&self, contesta: &str) -> (bool, Option<(Senalado, Option<Recuadro>)>);
 
     /// Quién tiene las ventanas. Se llama una vez, al arrancar.
     fn conectar(&self, ventanas: Arc<dyn Ventanas>);

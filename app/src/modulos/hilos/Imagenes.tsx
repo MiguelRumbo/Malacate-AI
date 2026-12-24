@@ -1,45 +1,19 @@
 import { ImagePlus, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { preparar, TIPOS } from "../../ui/imagen";
 import { Boton } from "../../ui/Boton";
+import { Imagen } from "../../ui/Imagen";
 
 const t = textos.imagenes;
 const VARIAS = 6;
-
-function Imagen({ puente, id, nombre }: { puente: Puente; id: number; nombre: string }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [falta, setFalta] = useState(false);
-  const [grande, setGrande] = useState(false);
-  useEffect(() => {
-    let suya: string | null = null;
-    let vivo = true;
-    puente.imagen(id).then(
-      (datos) => {
-        if (vivo) setUrl((suya = URL.createObjectURL(new Blob([datos]))));
-      },
-      () => vivo && setFalta(true),
-    );
-    return () => {
-      vivo = false;
-      if (suya) URL.revokeObjectURL(suya);
-    };
-  }, [puente, id]);
-  if (falta) return <small>{t.falta}</small>;
-  if (!url) return <span className="imagen-hueco" />;
-  return (
-    <button type="button" className={`imagen ${grande ? "grande" : ""}`} aria-expanded={grande} aria-label={grande ? t.achicar(nombre) : t.agrandar(nombre)} onClick={() => setGrande(!grande)}>
-      <img src={url} alt="" />
-    </button>
-  );
-}
 
 export function Imagenes({ puente, ids }: { puente: Puente; ids: number[] }) {
   return (
     <div className="imagenes">
       {ids.map((id, i) => (
-        <Imagen key={id} puente={puente} id={id} nombre={t.nombre(i + 1)} />
+        <Imagen key={id} leer={puente.imagen} id={id} nombre={t.nombre(i + 1)} />
       ))}
     </div>
   );
@@ -94,7 +68,7 @@ export function useImagenes(puente: Puente, proyecto: number) {
       <div className="imagenes">
         {puestas.map((id, i) => (
           <span key={id}>
-            <Imagen puente={puente} id={id} nombre={t.nombre(i + 1)} />
+            <Imagen leer={puente.imagen} id={id} nombre={t.nombre(i + 1)} />
             <button type="button" className="imagen-quitar" aria-label={t.quitar(i + 1)} title={t.quitar(i + 1)} onClick={() => setPuestas((p) => p.filter((x) => x !== id))}>
               <X size={12} aria-hidden="true" />
             </button>

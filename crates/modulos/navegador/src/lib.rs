@@ -50,7 +50,7 @@ impl Navegador for ModuloNavegador {
         PREGUNTA
     }
 
-    fn entender(&self, contesta: &str) -> (bool, Option<Senalado>) {
+    fn entender(&self, contesta: &str) -> (bool, Option<(Senalado, Option<Recuadro>)>) {
         let leer = |t: &str| serde_json::from_str::<Value>(t).ok();
         // Según el sistema, el texto llega tal cual o entre comillas.
         let dato = match leer(contesta) {
@@ -62,12 +62,13 @@ impl Navegador for ModuloNavegador {
             Some(dato["elegido"][clave].as_str()?.chars().take(tope).collect())
         };
         let senalado = || {
-            Some(Senalado {
+            let suyo = Senalado {
                 pagina: texto("pagina", LARGO)?,
                 selector: texto("selector", LARGO)?,
                 nombre: texto("nombre", NOMBRE)?,
                 html: texto("html", LARGO)?,
-            })
+            };
+            Some((suyo, recuadro(&dato["elegido"]["caja"])))
         };
         (dato["senalando"] == true, senalado())
     }
@@ -105,6 +106,18 @@ impl Navegador for ModuloNavegador {
     fn cerrar(&self, hilo: i64) {
         self.0.cerrar(hilo);
     }
+}
+
+/// Solo la parte que se ve, con un poco de aire alrededor. `None`: no hay nada que fotografiar.
+fn recuadro(caja: &Value) -> Option<Recuadro> {
+    const AIRE: f64 = 8.0;
+    let medida = |n: usize| caja[n].as_f64().filter(|v| v.is_finite() && v.abs() < 100_000.0);
+    let (x, y, ancho, alto) = (medida(0)?, medida(1)?, medida(2)?, medida(3)?);
+    let (ventana, fondo) = (medida(4)?, medida(5)?);
+    let (izquierda, arriba) = ((x - AIRE).max(0.0), (y - AIRE).max(0.0));
+    let (derecha, abajo) = ((x + ancho + AIRE).min(ventana), (y + alto + AIRE).min(fondo));
+    let se_ve = ventana >= 1.0 && derecha - izquierda >= 1.0 && abajo - arriba >= 1.0;
+    se_ve.then_some(Recuadro { x: izquierda, y: arriba, ancho: derecha - izquierda, alto: abajo - arriba, ventana })
 }
 
 /// Entiende «3000», «localhost:3000/pagar» o la dirección completa. Solo de este equipo.
@@ -188,12 +201,25 @@ mod pruebas {
         let dentro = serde_json::json!({"senalando": false, "elegido": elegido}).to_string();
         for contesta in [dentro.clone(), serde_json::to_string(&dentro).unwrap()] {
             let (senalando, s) = ModuloNavegador::default().entender(&contesta);
-            let s = s.unwrap();
+            let (s, caja) = s.unwrap();
+            assert_eq!(caja, None);
             assert!(!senalando);
             assert_eq!((s.nombre.len(), s.html.chars().count(), s.selector.as_str()), (200, 2000, "#pagar"));
         }
         for basura in ["", "null", "\"\"", "{", r#"{"elegido":{"pagina":3}}"#, r#"{"senalando":"si"}"#] {
             assert_eq!(ModuloNavegador::default().entender(basura), (false, None), "{basura}");
+        }
+    }
+
+    #[test]
+    fn rf_46_solo_se_fotografia_lo_que_se_ve() {
+        let caja = |n: [f64; 6]| recuadro(&serde_json::json!(n)).map(|r| (r.x, r.y, r.ancho, r.alto));
+        assert_eq!(caja([100.0, 50.0, 200.0, 40.0, 1000.0, 700.0]), Some((92.0, 42.0, 216.0, 56.0)));
+        assert_eq!(caja([-50.0, 680.0, 5000.0, 900.0, 1000.0, 700.0]), Some((0.0, 672.0, 1000.0, 28.0)));
+        assert_eq!(caja([0.0, 900.0, 10.0, 10.0, 1000.0, 700.0]), None, "está más abajo");
+        assert_eq!(caja([0.0, 0.0, 10.0, 10.0, 0.0, 0.0]), None);
+        for mala in ["null", "[1,2,3]", r#"["a",0,1,1,9,9]"#, "[1e300,0,1,1,9,9]", r#"{"0":1}"#] {
+            assert_eq!(recuadro(&serde_json::from_str(mala).unwrap()), None, "{mala}");
         }
     }
 

@@ -981,7 +981,9 @@ impl Repositorio {
         self.con(|c| {
             c.prepare(
                 "SELECT i.id, i.formato FROM imagenes i LEFT JOIN mensajes m ON m.id = i.mensaje
-                 WHERE i.creada < ?1 AND (m.id IS NULL OR m.situacion = 'retirado')",
+                 WHERE i.creada < ?1 AND (m.id IS NULL OR m.situacion = 'retirado')
+                   AND i.id NOT IN (SELECT json_extract(sobre, '$.dato.imagen') FROM notas
+                                    WHERE json_extract(sobre, '$.dato.imagen') IS NOT NULL)",
             )?
             .query_map([antes_de], |f| Ok((f.get(0)?, f.get(1)?)))?
             .collect()

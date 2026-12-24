@@ -70,3 +70,39 @@ fn rf_79_la_que_nadie_mando_se_borra_al_dia_siguiente() {
     assert_eq!(hilos.imagen(nueva).unwrap(), PNG);
     assert_eq!(fs::read_dir(mundo.carpeta.path().join("imagenes")).unwrap().count(), 2);
 }
+
+#[test]
+fn rf_46_la_imagen_de_lo_senalado_viaja_con_su_nota() {
+    let mundo = Mundo::nuevo();
+    let [suya, borrada, ajena] = [0; 3].map(|_| mundo.hilos.guardar_imagen(1, PNG).unwrap());
+    let anotar = |imagen, texto| {
+        let sobre = Sobre::Elemento {
+            pagina: "http://localhost/".into(),
+            selector: "#pagar".into(),
+            nombre: "button Pagar".into(),
+            html: "<button>".into(),
+            imagen,
+        };
+        mundo.hilos.anotar(mundo.hilo, sobre, texto).unwrap()
+    };
+    mundo.base.con(|c| c.execute("UPDATE imagenes SET proyecto = 2 WHERE id = ?1", [ajena])).unwrap();
+    assert!(matches!(anotar(Some(ajena), "de otro").sobre, Sobre::Elemento { imagen: None, .. }));
+    anotar(None, "Sin imagen");
+    anotar(Some(borrada), "Ya no está");
+    anotar(Some(suya), "Más grande");
+    fs::remove_file(mundo.carpeta.path().join(format!("imagenes/{borrada}.png"))).unwrap();
+
+    // Mientras la nota espera, su imagen no se limpia.
+    mundo.base.con(|c| c.execute("UPDATE imagenes SET creada = 0", [])).unwrap();
+    let (_base, _motor, hilos) = reabrir(&mundo);
+    assert_eq!(hilos.imagen(suya).unwrap(), PNG);
+
+    mundo.claude.guion(vec![texto("Va."), fin()]);
+    mundo.hilos.enviar_notas(mundo.hilo, envio("")).unwrap();
+    esperar("el turno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
+    let mensaje = mundo.claude.registro.mensajes()[0].clone();
+    assert!(mensaje.contains("(`#pagar`), así se ve en la imagen 1:"), "{mensaje}");
+    assert_eq!(mensaje.matches("así se ve").count(), 1);
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[0].imagenes.len(), 1);
+    assert!(mundo.contenidos().contains(&Contenido::Imagenes(vec![suya])));
+}

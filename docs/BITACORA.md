@@ -727,3 +727,11 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Hecho:** módulo `credenciales`, la parte «Contraseñas» de Ajustes y la herramienta `navegador_entrar`.
 **Comprobado:** en la ventana de Linux, con páginas y claves de mentira: entrar en uno y en dos pasos, una página que repite la clave en el texto y en la dirección, un «mostrar contraseña», un formulario que la manda a otro sitio, un registro, y un formulario que la pondría en la dirección. Después se buscó la clave en la base, los registros y los datos: no está.
 **Sin comprobar:** un sitio de internet, Windows, macOS e IAs reales. Nadie más ha revisado el cifrado.
+
+## 2026-12-24: La nota lleva su imagen
+
+- [Claude→MiguelRumbo] Solo en Linux, sin librerías nuevas ni código inseguro → [ADR 0021](adr/0021-vista-previa-en-ventana-aparte.md), punto 7.
+
+**Hecho:** al señalar algo, la nota enseña cómo se ve y la manda a la IA; se puede quitar antes.
+**Comprobado:** en la ventana de Linux, señalar un botón, ver su foto, guardar la nota y mandarla: la IA simulada recibió la imagen.
+**Sin comprobar:** una pantalla con la escala al doble y que una IA real la aproveche.

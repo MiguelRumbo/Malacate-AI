@@ -1957,6 +1957,7 @@ dependencies = [
  "delegacion",
  "git",
  "github",
+ "gtk",
  "hilos",
  "motores",
  "navegador",
@@ -1972,6 +1973,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tempfile",
  "terminal",
+ "webkit2gtk",
 ]
 
 [[package]]

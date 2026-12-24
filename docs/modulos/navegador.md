@@ -1,7 +1,7 @@
 # Módulo `navegador`
 
 - Estado: en curso (cortes 3D y 6A). Comprobado en Linux, con IAs simuladas
-- Contrato: `crates/contratos/src/navegador.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/navegador.rs` · versión 0.4.0
 - Código: `crates/modulos/navegador/` · ventana: `app/src-tauri/src/vista.rs` · pantalla: `app/src/modulos/navegador/`
 
 ## Propósito
@@ -19,7 +19,7 @@ Dos cosas aparte:
 | `direccion(texto)` | Entiende «3000», «localhost:3000/pagar» o la dirección completa. `Afuera` si no es de este equipo |
 | `guion(senalar)` | Lo que se ejecuta en la página para empezar o dejar de señalar |
 | `pregunta()` | Lo que se ejecuta para saber qué se señaló. Se entrega una sola vez |
-| `entender(contesta)` | Lee la respuesta con topes: 2,000 caracteres por campo y 200 en el nombre |
+| `entender(contesta)` | Lee la respuesta con topes: 2,000 caracteres por campo y 200 en el nombre. Dice también dónde estaba en la ventana (`Recuadro`), para recortar su foto |
 
 Para la IA de un hilo:
 
@@ -40,6 +40,8 @@ El módulo no conoce la ventana. La abre y la cierra el puente, que usa estas fu
 
 La nota se guarda con `hilos::anotar` (`Sobre::Elemento`), así que sobrevive a recargar la página y a cerrar la app. «Pedirlo ahora» la manda sin pasar por la lista, y la página se recarga cuando la IA termina; se apaga ahí mismo.
 
+En Linux la nota lleva también una foto de lo señalado, que la persona ve y puede quitar antes. La toma el puente (`vista_foto`) y la guarda `hilos` como cualquier imagen.
+
 ## Cómo apagarlo
 
 En Ajustes, «GitHub y vista previa». Apagada la vista previa no hay pestaña ni se busca ningún puerto. Apagado el navegador de las IAs, ninguna recibe las herramientas.
@@ -53,4 +55,5 @@ En los ADR [0021](../adr/0021-vista-previa-en-ventana-aparte.md) y [0031](../adr
 - Con «window.open» no se abre nada, y a la IA no se le dice.
 - Un marco de otro sitio se anota como si la página quisiera irse.
 - Fuera de este equipo, a una pregunta de la página («¿Seguro?») se contesta siempre que no.
+- En Windows y macOS la nota va sin foto ([ADR 0021](../adr/0021-vista-previa-en-ventana-aparte.md)).
 - Falta comprobar Windows y macOS, y que una IA real la use bien.

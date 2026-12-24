@@ -597,7 +597,11 @@ choca: Array<string> | null, };
 
 export type Periodo = "SinGuardar" | "UltimoTurno" | "TodoElHilo";
 
-export type Sobre = { "tipo": "Linea", "dato": { ruta: string, clase: ClaseLinea, numero: number, codigo: string, } } | { "tipo": "Elemento", "dato": { pagina: string, selector: string, nombre: string, html: string, } };
+export type Sobre = { "tipo": "Linea", "dato": { ruta: string, clase: ClaseLinea, numero: number, codigo: string, } } | { "tipo": "Elemento", "dato": { pagina: string, selector: string, nombre: string, html: string, 
+/**
+ * Cómo se veía, de `guardar_imagen`. Se manda con las notas.
+ */
+imagen: number | null, } };
 
 export type Nota = { id: number, hilo: number, sobre: Sobre, texto: string, 
 /**

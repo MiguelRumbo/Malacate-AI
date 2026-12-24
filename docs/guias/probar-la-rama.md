@@ -58,13 +58,14 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 4. **Pipelines:** «Cambio con revisión», Iniciar, objetivo «cambia el botón y corrige». Aprueba el plan y después el cambio.
 5. **Memoria:** en la conversación escribe «recuerda» y ve a Contexto. Ahí puedes aceptar la propuesta o pulsar «Ensayar antes».
 6. **Integraciones:** Equipo, Integraciones. Enciende «Pedidos de prueba», toca los nudos de Claude y Codex, y en la conversación escribe «usa el conector». «Buscar» enseña conectores inventados.
-7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
+7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella: la nota lleva su imagen, y la puedes quitar.
 8. **Navegador de la IA:** en un hilo escribe «navega localhost:3000» con el puerto de una página tuya, y pulsa «Tomar el control». Con «navega https://example.com» te pregunta antes de abrir. La página es de verdad; solo la IA es simulada.
 9. **Imágenes y preguntas:** en un hilo, pega una captura en la caja o usa su botón, y mándala. Después escribe «pregunta algo» y contesta con los botones.
 10. **Otro camino:** pasa el cursor sobre un turno terminado y pulsa «Seguir por otro camino». Se abre otro hilo con la conversación y los archivos hasta ahí.
 11. **Revisión:** en un hilo con cambios, panel derecho, Cambios, «Pedir una revisión».
 12. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
-13. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».M. **Contraseñas:** Ajustes, Contraseñas. Crea el banco y agrega una **de mentira** para una página tuya de este equipo que pida entrar, como `localhost:3000`. Escribe «navega localhost:3000/entrar entra», con tu dirección: eliges con cuál, Malacate la escribe y a la IA le llega tapada.
+13. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
+14. **Contraseñas:** Ajustes, Contraseñas. Crea el banco y agrega una **de mentira** para una página tuya de este equipo que pida entrar, como `localhost:3000`. Escribe «navega localhost:3000/entrar entra», con tu dirección: eliges con cuál, Malacate la escribe y a la IA le llega tapada.
 
 ## Qué mirar
 

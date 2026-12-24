@@ -197,6 +197,7 @@ fn main() -> ExitCode {
             vista::vista_abrir,
             vista::vista_senalar,
             vista::vista_leer,
+            vista::vista_foto,
             vista::vista_recargar,
             vista::vista_cerrar,
             vista::pagina_de_ia,
@@ -297,6 +298,7 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     });
     app.manage(taller);
     app.manage(vista::Detenida::default());
+    app.manage(vista::Foto::default());
     app.state::<Taller>().navegador.conectar(std::sync::Arc::new(vista::DeIas::nuevas(app)));
     let pantalla = app.clone();
     std::thread::spawn(move || {

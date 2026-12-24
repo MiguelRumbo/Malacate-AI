@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.17.0.
+//! Contrato de `hilos`, versión 0.18.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor};
@@ -354,7 +354,15 @@ pub enum Sobre {
     /// Una línea de los cambios. `numero` es el de ahora o, si se quitó, el de antes.
     Linea { ruta: String, clase: ClaseLinea, numero: u32, codigo: String },
     /// Un elemento de la vista previa.
-    Elemento { pagina: String, selector: String, nombre: String, html: String },
+    Elemento {
+        pagina: String,
+        selector: String,
+        nombre: String,
+        html: String,
+        /// Cómo se veía, de `guardar_imagen`. Se manda con las notas.
+        #[serde(default)]
+        imagen: Option<i64>,
+    },
 }
 
 /// Los trabajos del proyecto frente a lo publicado.

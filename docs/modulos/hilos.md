@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.17.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.18.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -42,7 +42,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `ciegos`, `descubrir`, `resumen` | Los hilos de una comparación: no salen en ningún otro lado hasta descubrirlos ([ADR 0024](../adr/0024-comparar-a-ciegas.md)). Uno puede llevar una regla en ensayo, que se olvida al descubrirlo | |
 | `mapa(proyecto)` | Uno por repositorio: cada copia con su rama, su hilo, quién trabajó y si choca con lo publicado | `Git` |
 | `notas`, `anotar`, `cambiar_nota`, `quitar_nota` | Lo que la persona señaló y todavía no envía | `TextoVacio`, `NoExiste` |
-| `enviar_notas(hilo, envio)` | Todas en un mensaje, y se quitan al quedar en la cola | `TextoVacio` si no hay ninguna |
+| `enviar_notas(hilo, envio)` | Todas en un mensaje, con las fotos de lo señalado (hasta 6 imágenes), y se quitan al quedar en la cola | `TextoVacio` si no hay ninguna |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
 Todos pueden dar `Base`.

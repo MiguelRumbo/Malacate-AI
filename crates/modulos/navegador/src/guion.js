@@ -55,7 +55,8 @@
           e.stopImmediatePropagation();
           const el = que === "click" && deLaPagina(e);
           if (!el) return;
-          v.elegido = { pagina: location.href.slice(0, LARGO), selector: selectorDe(el).slice(0, LARGO), nombre: nombreDe(el).slice(0, 200), html: el.outerHTML.slice(0, LARGO) };
+          const r = el.getBoundingClientRect();
+          v.elegido = { caja: [r.left, r.top, r.width, r.height, innerWidth, innerHeight], pagina: location.href.slice(0, LARGO), selector: selectorDe(el).slice(0, LARGO), nombre: nombreDe(el).slice(0, 200), html: el.outerHTML.slice(0, LARGO) };
           v.poner(false);
         },
         true,

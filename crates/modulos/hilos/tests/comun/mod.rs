@@ -500,7 +500,7 @@ impl Navegador for NavegadorDoble {
     fn pregunta(&self) -> &'static str {
         ""
     }
-    fn entender(&self, _: &str) -> (bool, Option<Senalado>) {
+    fn entender(&self, _: &str) -> (bool, Option<(Senalado, Option<contratos::navegador::Recuadro>)>) {
         (false, None)
     }
     fn conectar(&self, _: Arc<dyn Ventanas>) {}

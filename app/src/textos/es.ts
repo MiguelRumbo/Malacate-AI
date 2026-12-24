@@ -1209,6 +1209,8 @@ export const textos = {
     dejar: "Dejar de señalar",
     senalando: "Pulsa en la página lo que quieres cambiar. Con Escape lo dejas.",
     nota: "¿Qué quieres cambiar aquí?",
+    foto: "cómo se ve",
+    sinFoto: "No mandar la imagen",
     agregar: "Agregar nota",
     pedirYa: "Pedirlo ahora",
     recarga: "Recargar la página cuando la IA termine",

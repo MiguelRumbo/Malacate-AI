@@ -22,7 +22,7 @@
 | app | en construcción, corte 3A | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | construido, corte 3C | 0.5.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | construido con IAs simuladas, corte 5B | 0.17.0 | [modulos/hilos.md](modulos/hilos.md) |
+| hilos | construido con IAs simuladas, corte 5B | 0.18.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.6.0 | [modulos/motores.md](modulos/motores.md) |
 | credenciales | construido, probado con claves de mentira | 0.1.0 | [modulos/credenciales.md](modulos/credenciales.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
@@ -40,7 +40,7 @@
 | github | en construcción, corte 3B | 0.1.0 | [modulos/github.md](modulos/github.md) |
 | comparaciones | construido con IAs simuladas, corte 5B | 0.2.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |
 | pipelines | construido con IAs simuladas, corte 5A | 0.2.0 | [modulos/pipelines.md](modulos/pipelines.md) |
-| navegador | en construcción, cortes 3D y 6A | 0.3.0 | [modulos/navegador.md](modulos/navegador.md) |
+| navegador | en construcción, cortes 3D y 6A | 0.4.0 | [modulos/navegador.md](modulos/navegador.md) |
 
 Los módulos de la etapa 6 tendrán su documento cuando se diseñen.
 

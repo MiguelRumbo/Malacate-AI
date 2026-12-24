@@ -2,7 +2,8 @@
 //! puede llamar a la app: la app le pregunta a ella.
 
 use crate::taller::Taller;
-use contratos::navegador::{ErrorNavegador, PaginaDeIa, Ventanas, Vista};
+use contratos::hilos::ErrorHilos;
+use contratos::navegador::{ErrorNavegador, PaginaDeIa, Recuadro, Ventanas, Vista};
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -17,6 +18,10 @@ const ESPERA: Duration = Duration::from_secs(3);
 /// La última dirección a la que la página quiso ir y no se le dejó.
 #[derive(Default)]
 pub struct Detenida(Mutex<Option<String>>);
+
+/// Cómo se veía lo último que se señaló, en PNG. Se guarda solo si la persona sigue con la nota.
+#[derive(Default)]
+pub struct Foto(Mutex<Option<Vec<u8>>>);
 
 /// Tauri ya rechaza lo que pide una página de fuera. Esto lo rechaza además por la ventana de la que viene.
 pub fn solo_principal(
@@ -106,12 +111,55 @@ pub fn vista_leer(app: AppHandle, taller: State<'_, Taller>) -> Result<Vista, Er
     ventana.eval_with_callback(pregunta, move |dice| drop(enviar.send(dice))).map_err(fallo)?;
     let dice = recibir.recv_timeout(ESPERA).map_err(|_| ErrorNavegador::Tarde)?;
     let (senalando, senalado) = taller.navegador.entender(&dice);
+    let senalado = senalado.map(|(suyo, recuadro)| {
+        let foto = recuadro.and_then(|r| fotografiar(&ventana, r));
+        *app.state::<Foto>().0.lock().unwrap_or_else(PoisonError::into_inner) = foto;
+        suyo
+    });
     if senalado.is_some()
         && let Some(principal) = app.get_webview_window("principal")
     {
         let _ = principal.set_focus();
     }
     Ok(Vista { pagina, senalando, senalado, detenida })
+}
+
+/// Guarda la foto de lo señalado. `None`: no la hay.
+#[tauri::command(async)]
+pub fn vista_foto(app: AppHandle, taller: State<'_, Taller>, proyecto: i64) -> Result<Option<i64>, ErrorHilos> {
+    let foto = app.state::<Foto>().0.lock().unwrap_or_else(PoisonError::into_inner).take();
+    foto.map(|datos| taller.hilos.guardar_imagen(proyecto, &datos)).transpose()
+}
+
+/// La ventana se fotografía ella misma y se recorta lo señalado. Si algo falla, la nota va sin imagen.
+#[cfg(target_os = "linux")]
+fn fotografiar(ventana: &WebviewWindow, r: Recuadro) -> Option<Vec<u8>> {
+    use gtk::{cairo, gdk, gio};
+    use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
+    let (enviar, recibir) = mpsc::channel();
+    let recortar = move |foto: cairo::Surface| {
+        let foto = cairo::ImageSurface::try_from(foto).ok()?;
+        let escala = f64::from(foto.width()) / r.ventana;
+        let punto = |n: f64, tope: i32| ((n * escala).round() as i32).clamp(0, tope);
+        let (x, y) = (punto(r.x, foto.width() - 1), punto(r.y, foto.height() - 1));
+        let ancho = punto(r.ancho, foto.width() - x).max(1);
+        let alto = punto(r.alto, foto.height() - y).max(1);
+        gdk::pixbuf_get_from_surface(&foto, x, y, ancho, alto)?.save_to_bufferv("png", &[]).ok()
+    };
+    let pedir = ventana.with_webview(move |vista| {
+        let nada = None::<&gio::Cancellable>;
+        vista.inner().snapshot(SnapshotRegion::Visible, SnapshotOptions::NONE, nada, move |foto| {
+            let _ = enviar.send(foto.ok().and_then(recortar));
+        });
+    });
+    pedir.ok()?;
+    recibir.recv_timeout(ESPERA).ok()?
+}
+
+/// En Windows y macOS pide código sin las garantías de Rust, y aquí no se usa. La nota va sin imagen.
+#[cfg(not(target_os = "linux"))]
+fn fotografiar(_: &WebviewWindow, _: Recuadro) -> Option<Vec<u8>> {
+    None
 }
 
 #[tauri::command(async)]

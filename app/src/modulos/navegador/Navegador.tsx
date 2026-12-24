@@ -5,6 +5,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Imagen } from "../../ui/Imagen";
 import { Interruptor } from "../../ui/Interruptor";
 import { recordado, recordar } from "../../ui/recordar";
 import "./navegador.css";
@@ -45,6 +46,7 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, en
   const [servidores, setServidores] = useState<number[] | null>(null);
   const [vista, setVista] = useState<Vista>(cerrada);
   const [senalado, setSenalado] = useState<Senalado | null>(null);
+  const [foto, setFoto] = useState<number | null>(null);
   const [detenida, setDetenida] = useState<string | null>(null);
   const [texto, setTexto] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -76,6 +78,18 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, en
       clearTimeout(reloj);
     };
   }, [puente, abierta, vista.senalando]);
+
+  useEffect(() => {
+    setFoto(null);
+    if (!senalado) return;
+    let vivo = true;
+    // La nota sirve igual sin ella.
+    puente.vistaFoto(proyecto).then(
+      (id) => vivo && setFoto(id),
+      () => undefined,
+    );
+    return () => void (vivo = false);
+  }, [puente, proyecto, senalado]);
 
   // Para ver el cambio en cuanto la IA acaba. Una página que se recarga sola no pierde nada con otra vez.
   useEffect(() => {
@@ -111,7 +125,7 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, en
     e.preventDefault();
     if (!senalado || !texto.trim()) return;
     void hacer(async () => {
-      await puente.anotar(hilo, { tipo: "Elemento", dato: senalado }, texto);
+      await puente.anotar(hilo, { tipo: "Elemento", dato: { ...senalado, imagen: foto } }, texto);
       setSenalado(null);
       setTexto("");
       await ya?.();
@@ -173,6 +187,12 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, en
         <form className="navegador-nota" onSubmit={anotar}>
           <strong>{visible(senalado.nombre)}</strong>
           <code>{visible(senalado.selector)}</code>
+          {foto !== null && (
+            <div className="navegador-foto">
+              <Imagen entera leer={puente.imagen} id={foto} nombre={t.foto} />
+              <Boton onClick={() => setFoto(null)}>{t.sinFoto}</Boton>
+            </div>
+          )}
           <textarea aria-label={t.nota} placeholder={t.nota} rows={3} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} />
           <div className="navegador-botones">
             <Boton type="submit" variante="principal" disabled={!texto.trim()}>

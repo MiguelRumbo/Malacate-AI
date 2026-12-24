@@ -7,6 +7,7 @@ export function vistaSimulada(): { [K in keyof Puente as K extends `vista${strin
   const cerrada: Vista = { pagina: null, senalando: false, senalado: null, detenida: null };
   let vista = cerrada;
   return {
+    vistaFoto: async () => null,
     vistaServidores: async () => [3000, 5173],
     async vistaAbrir(direccion) {
       const pagina = /^\d+$/.test(direccion) ? `http://localhost:${direccion}/` : direccion;

@@ -735,8 +735,19 @@ impl Hilos for ModuloHilos {
         if notas.is_empty() {
             return Err(ErrorHilos::TextoVacio);
         }
-        let texto = cambios::redactar(&envio.texto, &notas);
-        let en_cola = self.enviar(hilo, Envio { texto, ..envio })?;
+        // Las que puso la persona van primero. Las que no caben se quedan sin imagen, no sin nota.
+        let mut imagenes = envio.imagenes.clone();
+        for nota in &notas {
+            if let Sobre::Elemento { imagen: Some(i), .. } = &nota.sobre
+                && !imagenes.contains(i)
+                && imagenes.len() < imagenes::VARIAS
+                && self.0.ruta_de_imagen(*i).is_ok()
+            {
+                imagenes.push(*i);
+            }
+        }
+        let texto = cambios::redactar(&envio.texto, &notas, &imagenes);
+        let en_cola = self.enviar(hilo, Envio { texto, imagenes, ..envio })?;
         // Ya está en la cola: si esto falla, se ven otra vez, pero no se pierden.
         let _ = self.0.repo.quitar_notas(&notas.iter().map(|n| n.id).collect::<Vec<_>>());
         Ok(en_cola)
