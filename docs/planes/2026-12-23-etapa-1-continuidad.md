@@ -254,11 +254,11 @@ Archivos: `app/src/modulos/{proyectos,hilos,motores,permisos}/`, `app/src/App.ts
 
 Primero con motores simulados, sin cuota. Después, **con permiso**, en un proyecto personal: hasta 5 mensajes por IA, 15 en total. Si una corrección pide más, se pregunta antes.
 
-- [ ] Agregar un proyecto y pedir un cambio pequeño.
-- [ ] Pedir que publique, y no permitirlo.
-- [ ] Detener una respuesta a la mitad y continuar.
-- [ ] Cerrar la app a la mitad, abrirla y continuar.
-- [ ] Comprobar que Antigravity trabaja en Auto sin salir de su copia.
+- [x] Pedir un cambio pequeño. El proyecto se agregó directo a la base: el diálogo para elegir carpeta sigue sin probar.
+- [x] Pedir que publique, y no permitirlo.
+- [x] Detener una respuesta a la mitad y continuar.
+- [x] Cerrar la app a la mitad, abrirla y continuar.
+- [x] Comprobar que Antigravity trabaja en Auto y pide permiso para ejecutar.
 - [ ] Bitácora, lecciones, documentos al día y pull request del corte.
 
 ---
