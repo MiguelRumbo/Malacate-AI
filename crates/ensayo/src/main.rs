@@ -104,7 +104,7 @@ fn real(argumentos: &[String]) -> Result<bool, String> {
     }
     let opciones = Opciones { limite: Duration::from_secs(300), modelos };
     let programa = std::env::current_exe().map_err(|e| e.to_string())?;
-    let elegidos: Vec<&dyn Motor> = motores().into_iter().filter(|m| solo.contains(&m.ia())).collect();
+    let elegidos: Vec<&dyn Motor> = solo.iter().filter_map(|ia| motores().into_iter().find(|m| m.ia() == *ia)).collect();
     let mut resultados = Vec::new();
     let mut anotar = |resultado: Resultado| {
         mostrar(&resultado, textos);
