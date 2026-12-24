@@ -1,0 +1,259 @@
+use contratos::avisos::Aviso;
+use contratos::motores::Ia;
+use contratos::permisos::Modo;
+use contratos::proyectos::{ErrorProyectos, Proyectos, Reglas};
+use nucleo::{Avisos, Base};
+use proyectos::ModuloProyectos;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Barrier;
+use tempfile::TempDir;
+
+struct Mesa {
+    dir: TempDir,
+    avisos: Avisos,
+    modulo: ModuloProyectos,
+}
+
+impl Mesa {
+    fn nueva() -> Mesa {
+        let dir = tempfile::tempdir().unwrap();
+        fs::create_dir_all(dir.path().join("casa")).unwrap();
+        let avisos = Avisos::default();
+        let modulo = abrir(dir.path(), avisos.clone());
+        Mesa { dir, avisos, modulo }
+    }
+
+    fn carpeta(&self, ruta: &str) -> PathBuf {
+        let carpeta = self.dir.path().join(ruta);
+        fs::create_dir_all(&carpeta).unwrap();
+        fs::canonicalize(carpeta).unwrap()
+    }
+
+    fn registrar(&self, carpeta: &Path) -> Result<i64, ErrorProyectos> {
+        self.modulo.registrar(carpeta, "Otro", Ia::Claude).map(|p| p.id)
+    }
+}
+
+fn base(dir: &Path) -> Base {
+    Base::abrir(&dir.join("datos/base.db")).unwrap()
+}
+
+fn abrir(dir: &Path, avisos: Avisos) -> ModuloProyectos {
+    ModuloProyectos::abrir(base(dir), avisos, &dir.join("casa")).unwrap()
+}
+
+fn en_uso(nombre: &str) -> Result<i64, ErrorProyectos> {
+    Err(ErrorProyectos::CarpetaEnUso { proyecto: nombre.into() })
+}
+
+fn motivo(resultado: Result<i64, ErrorProyectos>) -> String {
+    match resultado {
+        Err(ErrorProyectos::CarpetaInvalida(motivo)) => motivo,
+        otro => panic!("esperaba CarpetaInvalida, llegó {otro:?}"),
+    }
+}
+
+#[test]
+fn empieza_con_una_ia_y_en_auto() {
+    let mesa = Mesa::nueva();
+    let carpeta = mesa.carpeta("casa/web");
+    let avisos = mesa.avisos.escuchar();
+
+    let proyecto = mesa.modulo.registrar(&carpeta, "  Mi web  ", Ia::Codex).unwrap();
+
+    assert_eq!(proyecto.nombre, "Mi web");
+    assert_eq!(proyecto.carpeta, carpeta);
+    assert_eq!(proyecto.reglas, Reglas { ias: vec![Ia::Codex], modo: Modo::Auto });
+    assert_eq!(mesa.modulo.obtener(proyecto.id), Ok(proyecto.clone()));
+    assert_eq!(mesa.modulo.listar(), Ok(vec![proyecto.clone()]));
+    assert_eq!(avisos.try_recv(), Ok(Aviso::Proyecto(proyecto)));
+}
+
+#[test]
+fn un_nombre_vacio_no_se_guarda() {
+    let mesa = Mesa::nueva();
+    let carpeta = mesa.carpeta("casa/web");
+    assert_eq!(mesa.modulo.registrar(&carpeta, "   ", Ia::Claude), Err(ErrorProyectos::NombreVacio));
+    assert_eq!(mesa.modulo.listar(), Ok(vec![]));
+}
+
+#[cfg(unix)]
+#[test]
+fn rf_10_la_misma_carpeta_no_entra_dos_veces() {
+    let mesa = Mesa::nueva();
+    let carpeta = mesa.carpeta("casa/web");
+    let enlace = mesa.dir.path().join("enlace");
+    std::os::unix::fs::symlink(&carpeta, &enlace).unwrap();
+    mesa.modulo.registrar(&enlace, "Web", Ia::Claude).unwrap();
+    let avisos = mesa.avisos.escuchar();
+
+    assert_eq!(mesa.modulo.listar().unwrap()[0].carpeta, carpeta);
+    assert_eq!(mesa.registrar(&carpeta), en_uso("Web"));
+    assert_eq!(mesa.registrar(&enlace), en_uso("Web"));
+    assert_eq!(mesa.modulo.listar().unwrap().len(), 1);
+    assert!(avisos.try_recv().is_err());
+    // La base lo impide por sí sola, sin pasar por el módulo.
+    let copia = "INSERT INTO proyectos (nombre, carpeta, reglas) SELECT nombre, carpeta, reglas FROM proyectos";
+    assert!(base(mesa.dir.path()).con(|c| c.execute(copia, [])).is_err());
+}
+
+#[test]
+fn rf_10_ni_una_carpeta_dentro_de_otra() {
+    let mesa = Mesa::nueva();
+    let fuera = mesa.carpeta("casa/a");
+    let dentro = mesa.carpeta("casa/a/b/c");
+    mesa.modulo.registrar(&mesa.carpeta("casa/a/b"), "B", Ia::Claude).unwrap();
+
+    assert_eq!(mesa.registrar(&dentro), en_uso("B"));
+    assert_eq!(mesa.registrar(&fuera), en_uso("B"));
+    // Se compara por partes de la ruta: `a/bc` no está dentro de `a/b`.
+    assert!(mesa.registrar(&mesa.carpeta("casa/a/bc")).is_ok());
+}
+
+#[test]
+fn rechaza_la_carpeta_personal_y_el_disco() {
+    let mesa = Mesa::nueva();
+    let casa = mesa.carpeta("casa");
+    let archivo = mesa.carpeta("casa/web").join("nota.txt");
+    fs::write(&archivo, "hola").unwrap();
+
+    let disco = casa.ancestors().last().unwrap();
+    assert!(motivo(mesa.registrar(disco)).contains("disco"));
+    assert!(motivo(mesa.registrar(&casa)).contains("es tu carpeta personal"));
+    assert!(motivo(mesa.registrar(casa.parent().unwrap())).contains("contiene tu carpeta personal"));
+    assert!(motivo(mesa.registrar(&archivo)).contains("archivo"));
+    assert!(motivo(mesa.registrar(&casa.join("no-esta"))).contains("no existe"));
+    assert_eq!(mesa.modulo.listar(), Ok(vec![]));
+}
+
+#[test]
+fn rechaza_las_carpetas_ocultas_de_la_personal() {
+    let mesa = Mesa::nueva();
+    for oculta in ["casa/.ssh", "casa/.config/otra"] {
+        assert!(motivo(mesa.registrar(&mesa.carpeta(oculta))).contains("ajustes o llaves"));
+    }
+    mesa.registrar(&mesa.carpeta("casa/web/.interna")).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn rechaza_la_carpeta_personal_aunque_llegue_por_un_enlace() {
+    let dir = tempfile::tempdir().unwrap();
+    let real = dir.path().join("real");
+    fs::create_dir(&real).unwrap();
+    std::os::unix::fs::symlink(&real, dir.path().join("casa")).unwrap();
+    let modulo = abrir(dir.path(), Avisos::default());
+    motivo(modulo.registrar(&real, "Casa", Ia::Claude).map(|p| p.id));
+}
+
+#[test]
+fn sin_carpeta_personal_no_abre() {
+    let dir = tempfile::tempdir().unwrap();
+    let resultado = ModuloProyectos::abrir(base(dir.path()), Avisos::default(), &dir.path().join("no-esta"));
+    assert!(matches!(resultado, Err(ErrorProyectos::CarpetaInvalida(_))));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn una_ruta_que_no_es_texto_no_se_guarda_con_perdida() {
+    use std::os::unix::ffi::OsStrExt;
+    let mesa = Mesa::nueva();
+    let carpeta = mesa.carpeta("casa").join(std::ffi::OsStr::from_bytes(b"mal\xff"));
+    fs::create_dir(&carpeta).unwrap();
+    motivo(mesa.registrar(&carpeta));
+    assert_eq!(mesa.modulo.listar(), Ok(vec![]));
+}
+
+#[test]
+fn cambiar_reglas_guarda_y_avisa() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let avisos = mesa.avisos.escuchar();
+    let reglas = Reglas { ias: vec![Ia::Antigravity, Ia::Claude], modo: Modo::Plan };
+
+    let proyecto = mesa.modulo.cambiar_reglas(id, reglas.clone()).unwrap();
+
+    assert_eq!(proyecto.reglas, reglas);
+    assert_eq!(mesa.modulo.obtener(id), Ok(proyecto.clone()));
+    assert_eq!(avisos.try_recv(), Ok(Aviso::Proyecto(proyecto)));
+}
+
+#[test]
+fn cambiar_reglas_rechaza_vacia_repetida_y_sin_freno() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let antes = mesa.modulo.obtener(id).unwrap();
+    let avisos = mesa.avisos.escuchar();
+
+    for reglas in [
+        Reglas { ias: vec![], modo: Modo::Auto },
+        Reglas { ias: vec![Ia::Claude, Ia::Codex, Ia::Claude], modo: Modo::Auto },
+        Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno },
+    ] {
+        let resultado = mesa.modulo.cambiar_reglas(id, reglas);
+        assert!(matches!(resultado, Err(ErrorProyectos::ReglaInvalida(_))), "{resultado:?}");
+    }
+    assert_eq!(mesa.modulo.obtener(id), Ok(antes));
+    assert!(avisos.try_recv().is_err());
+}
+
+#[test]
+fn cambiar_reglas_de_un_proyecto_que_no_existe() {
+    let mesa = Mesa::nueva();
+    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::Auto };
+    assert_eq!(mesa.modulo.cambiar_reglas(7, reglas), Err(ErrorProyectos::NoExiste));
+    assert_eq!(mesa.modulo.obtener(7), Err(ErrorProyectos::NoExiste));
+}
+
+#[test]
+fn unas_reglas_ilegibles_son_un_error() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    base(mesa.dir.path()).con(|c| c.execute("UPDATE proyectos SET reglas = '{}'", [])).unwrap();
+
+    assert!(matches!(mesa.modulo.obtener(id), Err(ErrorProyectos::Base(_))));
+    assert!(matches!(mesa.modulo.listar(), Err(ErrorProyectos::Base(_))));
+}
+
+#[test]
+fn todo_sigue_al_reabrir_la_base() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let reglas = Reglas { ias: vec![Ia::Codex, Ia::Claude], modo: Modo::Preguntar };
+    let guardado = mesa.modulo.cambiar_reglas(id, reglas).unwrap();
+    let Mesa { dir, modulo, .. } = mesa;
+    drop(modulo);
+
+    assert_eq!(abrir(dir.path(), Avisos::default()).listar(), Ok(vec![guardado]));
+}
+
+#[test]
+fn dos_registros_a_la_vez_no_se_cuelan() {
+    // Dos conexiones distintas: así decide la base y no el candado en memoria.
+    for _ in 0..30 {
+        let mesa = Mesa::nueva();
+        let otro = abrir(mesa.dir.path(), Avisos::default());
+        let fuera = mesa.carpeta("casa/a");
+        let dentro = mesa.carpeta("casa/a/b");
+        let salida = Barrier::new(2);
+
+        let resultados = std::thread::scope(|hilos| {
+            let registrar = |modulo, carpeta, nombre| {
+                let salida = &salida;
+                hilos.spawn(move || {
+                    salida.wait();
+                    let modulo: &ModuloProyectos = modulo;
+                    modulo.registrar(carpeta, nombre, Ia::Claude)
+                })
+            };
+            let a = registrar(&mesa.modulo, &fuera, "Fuera");
+            let b = registrar(&otro, &dentro, "Dentro");
+            [a.join().unwrap(), b.join().unwrap()]
+        });
+
+        assert_eq!(resultados.iter().filter(|r| r.is_ok()).count(), 1, "{resultados:?}");
+        assert!(resultados.iter().any(|r| matches!(r, Err(ErrorProyectos::CarpetaEnUso { .. }))), "{resultados:?}");
+        assert_eq!(mesa.modulo.listar().unwrap().len(), 1);
+    }
+}

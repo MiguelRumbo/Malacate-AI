@@ -159,11 +159,11 @@ fn ahora() -> i64;                                           // ms Unix
 
 Archivos: `crates/modulos/proyectos/src/{lib,repositorio}.rs`.
 
-- [ ] `rf_10_la_misma_carpeta_no_entra_dos_veces`, también por enlace simbólico (L-0001). La ruta real es `UNIQUE` en la base.
-- [ ] `rf_10_ni_una_carpeta_dentro_de_otra`, en ambos sentidos: permitiría saltarse la lista de IAs.
-- [ ] `rechaza_la_carpeta_personal_y_el_disco`, y un archivo o una ruta que no existe: `CarpetaInvalida`.
-- [ ] `empieza_con_una_ia_y_en_auto`; si esa IA no ofrece Auto, la pantalla propone el primero de `modos`.
-- [ ] `cambiar_reglas` rechaza una lista vacía, una IA repetida y Sin freno.
+- [x] `rf_10_la_misma_carpeta_no_entra_dos_veces`, también por enlace simbólico (L-0001). La ruta real es `UNIQUE` en la base.
+- [x] `rf_10_ni_una_carpeta_dentro_de_otra`, en ambos sentidos: permitiría saltarse la lista de IAs.
+- [x] `rechaza_la_carpeta_personal_y_el_disco`, y un archivo o una ruta que no existe: `CarpetaInvalida`.
+- [x] `empieza_con_una_ia_y_en_auto`; si esa IA no ofrece Auto, la pantalla propone el primero de `modos`.
+- [x] `cambiar_reglas` rechaza una lista vacía, una IA repetida y Sin freno.
 
 ### A4. Solicitudes de permiso
 
@@ -224,12 +224,12 @@ Comandos: `proyectos`, `elegir_carpeta`, `registrar_proyecto`, `motores` (IA, ve
 
 Archivos: `app/{package.json,vite.config.ts,tsconfig.json,index.html}`, `app/src/ui/`, `app/src/textos/es.ts`, `app/src/puente.ts`.
 
-- [ ] `tokens.css` con los 19 colores en claro y oscuro, tipografías incluidas y medidas de `system.md`. Sigue el tema del sistema.
-- [ ] Piezas: botón, riel, nombre de IA, mensaje, respuesta, acción, bloque grana, caja de escribir, menú, aviso de estado.
-- [ ] `respuesta_sin_html`: `<img onerror>` y `<script>` se ven como texto; un enlace no navega y muestra su dirección.
-- [ ] `rf_47_sin_movimiento`: con «reducir movimiento», la punta del riel no late.
-- [ ] Todo se usa con teclado; `Escape` cierra menús y el foco vuelve a su botón.
-- [ ] `puente.ts` es el único archivo que habla con Tauri; una prueba lo vigila.
+- [x] `tokens.css` con los 19 colores en claro y oscuro, tipografías incluidas y medidas de `system.md`. Sigue el tema del sistema.
+- [x] Piezas: botón, riel, nombre de IA, mensaje, respuesta, acción, bloque grana, caja de escribir, menú, aviso de estado.
+- [x] `respuesta_sin_html`: `<img onerror>` y `<script>` se ven como texto; un enlace no navega y muestra su dirección.
+- [x] `rf_47_sin_movimiento`: con «reducir movimiento», la punta del riel no late.
+- [x] Todo se usa con teclado; `Escape` cierra menús y el foco vuelve a su botón.
+- [x] `puente.ts` es el único archivo que habla con Tauri; una prueba lo vigila.
 
 ### A9. Pantallas
 
