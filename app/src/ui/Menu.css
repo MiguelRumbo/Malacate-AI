@@ -1,0 +1,100 @@
+.menu {
+  position: relative;
+}
+
+.menu-boton {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.menu-boton:hover,
+.menu-boton[aria-expanded="true"] {
+  background: var(--hundido);
+}
+
+.menu-lista {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 200px;
+  max-width: 320px;
+  max-height: 50vh;
+  padding: 7px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+  overflow-y: auto;
+}
+
+.menu-lista.arriba {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.menu-lista button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 9px;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  font-size: 13px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu-lista button:hover:enabled,
+.menu-lista button:focus-visible,
+.menu-lista button[aria-checked="true"] {
+  background: var(--hundido);
+}
+
+.menu-lista button:focus-visible {
+  outline-offset: -2px;
+}
+
+.menu-lista button:disabled {
+  color: var(--tinta3);
+  cursor: default;
+}
+
+.menu-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.menu-texto small {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .menu-lista {
+    animation: entra-menu var(--t-menu) var(--curva);
+  }
+
+  @keyframes entra-menu {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}

@@ -1,0 +1,15 @@
+.nombre-ia {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 7px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.nombre-ia small {
+  grid-column: 2;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}

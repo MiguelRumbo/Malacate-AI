@@ -1,0 +1,65 @@
+.caja {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-caja);
+  background: var(--alzado);
+}
+
+.caja:has(textarea:focus-visible) {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.caja-texto {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.caja textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 200px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 23px;
+  resize: none;
+  outline: none;
+  field-sizing: content;
+}
+
+.caja textarea::placeholder {
+  color: var(--tinta3);
+}
+
+.caja-estado {
+  padding-top: 4px;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.caja p {
+  margin: 0 6px;
+  color: var(--grana-texto);
+  font-size: 13px;
+}
+
+.caja-controles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.caja-boton {
+  width: var(--alto-boton);
+  margin-left: auto;
+  padding: 0;
+}

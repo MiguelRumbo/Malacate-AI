@@ -1,0 +1,59 @@
+.respuesta {
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 23px;
+  overflow-wrap: anywhere;
+}
+
+.respuesta > :first-child {
+  margin-top: 0;
+}
+
+.respuesta > :last-child {
+  margin-bottom: 0;
+}
+
+.respuesta h1,
+.respuesta h2,
+.respuesta h3,
+.respuesta h4 {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.respuesta code {
+  font-size: 13px;
+}
+
+.respuesta pre {
+  padding: 10px 12px;
+  border-radius: var(--radio-boton);
+  background: var(--hundido);
+  overflow-x: auto;
+  overflow-wrap: normal;
+}
+
+.respuesta table {
+  display: block;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.respuesta th,
+.respuesta td {
+  padding: 4px 10px;
+  border: 1px solid var(--linea-suave);
+  text-align: left;
+}
+
+.respuesta blockquote {
+  margin-inline: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--linea);
+  color: var(--tinta2);
+}
+
+.respuesta .direccion {
+  color: var(--tinta3);
+}
