@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Copia, Hilo, Proyecto } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
@@ -8,6 +8,8 @@ import { hora } from "../../ui/hora";
 import "./git.css";
 
 const t = textos.trabajo;
+
+export const nombreHilo = (h: Hilo) => visible(h.titulo ?? nombreCopia({ carpeta: h.copia ?? "" }));
 
 /** Trabajo que se perdería o se olvidaría: archivos sin guardar o commits que el proyecto no tiene. */
 export const aMedias = ({ estado }: Copia) => estado.tipo === "Sana" && (estado.dato.cambios > 0 || !!estado.dato.adelante);
@@ -27,10 +29,13 @@ type Props = {
   /** Los del proyecto, con su estado de ahora. */
   hilos: Hilo[];
   alAbrir: (hilo: Hilo, nuevo: boolean) => void;
+  alCrear: () => void;
+  /** Lo que se puede hacer con un hilo. `alHecho`: algo cambió. */
+  acciones: (hilo: Hilo, nombre: string, alHecho: () => void) => ReactNode;
 };
 
 /** Se usa con `key` del proyecto. */
-export function Trabajo({ puente, proyecto, hilos, alAbrir }: Props) {
+export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, acciones }: Props) {
   const [copias, setCopias] = useState<Copia[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -55,11 +60,15 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir }: Props) {
     setOcupado(false);
   }
 
+  const papelera = hilos.filter((h) => h.situacion === "EnPapelera");
   const orden = copias && [...copias].sort((a, b) => Number(aMedias(b)) - Number(aMedias(a)));
   return (
     <div className="trabajo">
       <h1>{t.titulo}</h1>
       <p>{t.detalle}</p>
+      <div>
+        <Boton onClick={alCrear}>{textos.abrirHilo.abrir}</Boton>
+      </div>
       {error && (
         <div className="trabajo-error" role="alert">
           {error} <Boton onClick={leer}>{textos.fallo.reintentar}</Boton>
@@ -70,16 +79,23 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir }: Props) {
       <ul>
         {orden?.map((copia) => {
           const hilo = hilos.find((h) => h.copia === copia.carpeta);
-          const nombre = visible(nombreCopia(copia));
+          const nombre = hilo ? nombreHilo({ ...hilo, titulo: hilo.titulo ?? nombreCopia(copia) }) : visible(nombreCopia(copia));
           return (
             <li key={copia.carpeta}>
               <div>
                 <strong>{nombre}</strong>
+                {hilo && (hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && <span>{t.situacion[hilo.situacion]}</span>}
                 <span className={aMedias(copia) || copia.estado.tipo !== "Sana" ? "a-medias" : undefined}>{situacion(copia)}</span>
                 <small>
                   {copia.movida !== null && `${t.movida(hora(copia.movida / 1000))} · `}
                   <code>{visible(copia.carpeta)}</code>
                 </small>
+                {hilo && (
+                  <details>
+                    <summary>{textos.acciones.ver}</summary>
+                    {acciones(hilo, nombre, leer)}
+                  </details>
+                )}
               </div>
               {copia.estado.tipo === "Sana" && (
                 <Boton
@@ -96,6 +112,22 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir }: Props) {
         })}
       </ul>
       {!!orden?.length && <p className="trabajo-nota">{t.aviso}</p>}
+      {papelera.length > 0 && (
+        <section aria-label={t.papelera}>
+          <h2>{t.papelera}</h2>
+          <p>{t.papeleraDetalle}</p>
+          <ul>
+            {papelera.map((h) => (
+              <li key={h.id}>
+                <div>
+                  <strong>{nombreHilo(h)}</strong>
+                  {acciones(h, nombreHilo(h), leer)}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

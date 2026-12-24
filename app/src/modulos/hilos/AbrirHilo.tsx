@@ -1,0 +1,82 @@
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import type { Abierto, Entorno, Envio } from "../../contratos";
+import type { Puente } from "../../puente";
+import { explicar, textos } from "../../textos/es";
+import { Boton } from "../../ui/Boton";
+
+const t = textos.abrirHilo;
+
+type Props = {
+  puente: Puente;
+  proyecto: { id: number; nombre: string };
+  /** El hilo del chat del proyecto: de su carpeta nace la copia. */
+  principal: number;
+  /** `null` si ninguna IA sirve ahora. */
+  eleccion: Omit<Envio, "texto"> | null;
+  controles: ReactNode;
+  alAbierto: (abierto: Abierto) => void;
+  alCancelar: () => void;
+};
+
+/** Se usa con `key` del proyecto. */
+export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, alAbierto, alCancelar }: Props) {
+  const [titulo, setTitulo] = useState("");
+  const [objetivo, setObjetivo] = useState("");
+  const [entorno, setEntorno] = useState<Entorno | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const listo = titulo.trim() !== "" && objetivo.trim() !== "" && eleccion !== null && !ocupado;
+
+  useEffect(() => {
+    let vivo = true;
+    // Si no se puede leer, abrir lo dirá.
+    puente.entorno(principal).then((e) => vivo && setEntorno(e), () => {});
+    return () => void (vivo = false);
+  }, [puente, principal]);
+
+  async function abrir(e: FormEvent) {
+    e.preventDefault();
+    if (!listo) return;
+    setOcupado(true);
+    setError(null);
+    try {
+      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), envio: { ...eleccion, texto: objetivo } }));
+    } catch (fallo) {
+      setError(explicar(fallo));
+      setOcupado(false);
+    }
+  }
+
+  if (entorno && !entorno.git)
+    return (
+      <div className="proyectos-centro">
+        <h1>{t.sinGit}</h1>
+        <p>{t.sinGitDetalle}</p>
+        <Boton onClick={alCancelar}>{t.volver}</Boton>
+      </div>
+    );
+  return (
+    <form className="proyectos-nuevo" aria-labelledby="abrir-hilo-titulo" onSubmit={(e) => void abrir(e)}>
+      <h1 id="abrir-hilo-titulo">{t.abrir}</h1>
+      <p>{t.detalle(proyecto.nombre)}</p>
+      <label className="campo">
+        <span>{t.titulo}</span>
+        <input type="text" value={titulo} maxLength={80} placeholder={t.ejemploTitulo} onChange={(e) => setTitulo(e.target.value)} />
+      </label>
+      <label className="campo">
+        <span>{t.objetivo}</span>
+        <textarea rows={5} value={objetivo} placeholder={t.ejemploObjetivo} onChange={(e) => setObjetivo(e.target.value)} />
+      </label>
+      {controles && <div className="abrir-controles">{controles}</div>}
+      {!eleccion && <p>{textos.proyectos.sinIa}</p>}
+      {!!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div className="campo-acciones">
+        <Boton type="submit" variante="principal" disabled={!listo}>
+          {ocupado ? t.abriendo : t.empezar}
+        </Boton>
+        <Boton onClick={alCancelar}>{textos.proyectos.cancelar}</Boton>
+      </div>
+    </form>
+  );
+}

@@ -2,6 +2,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Abierto,
   Adjunto,
   Ajustes,
   Aviso,
@@ -20,6 +21,7 @@ import type {
   Ia,
   Modelo,
   Modo,
+  Nuevo,
   Paquete,
   Proyecto,
   Regla,
@@ -43,6 +45,15 @@ export interface Puente {
   copias(proyecto: number): Promise<Copia[]>;
   /** El hilo de esa copia; lo crea si falta. */
   retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
+  abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
+  /** Deja su resumen en el chat del proyecto. */
+  terminarHilo(hilo: number): Promise<void>;
+  archivarHilo(hilo: number): Promise<void>;
+  /** Su carpeta va a la papelera. */
+  borrarHilo(hilo: number): Promise<void>;
+  restaurarHilo(hilo: number): Promise<void>;
+  /** Para siempre. Solo desde la papelera. */
+  vaciarHilo(hilo: number): Promise<void>;
   /** Los últimos `cuantos` eventos anteriores a `antesDe`, del más viejo al más nuevo. */
   historia(hilo: number, antesDe: number | null, cuantos: number): Promise<Evento[]>;
   cola(hilo: number): Promise<EnCola[]>;
@@ -99,6 +110,12 @@ export const puenteTauri: Puente = {
   hilos: (proyecto) => pedir("hilos", { proyecto }),
   copias: (proyecto) => pedir("copias", { proyecto }),
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
+  abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
+  terminarHilo: (hilo) => pedir("terminar_hilo", { hilo }),
+  archivarHilo: (hilo) => pedir("archivar_hilo", { hilo }),
+  borrarHilo: (hilo) => pedir("borrar_hilo", { hilo }),
+  restaurarHilo: (hilo) => pedir("restaurar_hilo", { hilo }),
+  vaciarHilo: (hilo) => pedir("vaciar_hilo", { hilo }),
   historia: (hilo, antesDe, cuantos) => pedir("historia", { hilo, antesDe, cuantos }),
   cola: (hilo) => pedir("cola", { hilo }),
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
@@ -243,10 +260,17 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     hiloDe(id).estado = estado;
     avisar({ tipo: "HiloEstado", dato: { hilo: id, estado } });
   };
+  const situar = (id: number, situacion: Hilo["situacion"]) => {
+    const hilo = hiloDe(id);
+    hilo.situacion = situacion;
+    avisar({ tipo: "Hilo", dato: { ...hilo } });
+  };
   const inicio = (ia: Ia, paquete: number | null = null): Contenido => ({ tipo: "Inicio", dato: { ia, modelo: null, esfuerzo: null, modo: "Auto", paquete } });
   const trabajar = (hilo: number, texto: string, pedida: Ia | null) => {
     estado(hilo, { tipo: "Trabajando" });
-    anotar(hilo, inicio(pedida ?? proyectos.find((p) => p.id === hilo)?.reglas.ias[0] ?? "Claude"));
+    const ia = pedida ?? proyectos.find((p) => p.id === hilo)?.reglas.ias[0] ?? "Claude";
+    hiloDe(hilo).ia = ia;
+    anotar(hilo, inicio(ia));
     relojes.set(
       hilo,
       setTimeout(() => {
@@ -265,7 +289,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 
   // El primer proyecto ya trae conversación.
-  hilos.set(1, { id: 1, proyecto: 1, copia: null, titulo: null, situacion: "Abierto", estado: { tipo: "Listo" } });
+  hilos.set(1, { id: 1, proyecto: 1, copia: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } });
   anotar(1, { tipo: "Mensaje", dato: t.pedido });
   anotar(1, inicio("Claude"));
   anotar(1, { tipo: "Texto", dato: t.respuesta });
@@ -312,18 +336,39 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.
-      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, titulo: null, situacion: "Abierto", estado: { tipo: "Listo" } });
+      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } });
       return { ...hiloDe(proyecto) };
     },
     hilos: async (proyecto) => [...hilos.values()].filter((h) => h.proyecto === proyecto).map((h) => ({ ...h })),
-    copias: async (proyecto) => (proyecto === 1 ? structuredClone(copias) : []),
+    copias: async (proyecto) => {
+      const enPapelera = (c: Copia) => [...hilos.values()].some((h) => h.copia === c.carpeta && (h.situacion === "EnPapelera" || h.situacion === "Vaciado"));
+      return proyecto === 1 ? structuredClone(copias.filter((c) => !enPapelera(c))) : [];
+    },
     async retomarCopia(proyecto, copia) {
       const ya = [...hilos.values()].find((h) => h.copia === copia);
       if (ya) return { ...ya };
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, titulo: null, situacion: "Abierto", estado: { tipo: "Listo" } };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } };
       hilos.set(hilo.id, hilo);
       return { ...hilo };
     },
+    async abrirHilo(proyecto, { titulo, envio }) {
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } };
+      hilos.set(hilo.id, hilo);
+      copias.push({ carpeta: hilo.copia!, rama: `hilo/${hilo.id}`, estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: Date.now() });
+      anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
+      trabajar(hilo.id, envio.texto, envio.ia);
+      return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
+    },
+    async terminarHilo(id) {
+      const { titulo, ia, proyecto } = hiloDe(id);
+      if (!ia) throw { tipo: "NadaQueEntregar" };
+      anotar(proyecto, { tipo: "Entrega", dato: { hilo: id, titulo: titulo ?? "", ia, resumen: t.respuesta, archivos: ["pago.ts"], total: 1, rama: `hilo/${id}` } });
+      situar(id, "Terminado");
+    },
+    archivarHilo: async (id) => situar(id, "Archivado"),
+    borrarHilo: async (id) => situar(id, "EnPapelera"),
+    restaurarHilo: async (id) => situar(id, "Abierto"),
+    vaciarHilo: async (id) => situar(id, "Vaciado"),
     historia: async (hilo, antesDe, cuantos) =>
       (eventos.get(hilo) ?? []).filter((e) => antesDe === null || e.numero < antesDe).slice(-cuantos),
     cola: async (hilo) => [...(colas.get(hilo) ?? [])],

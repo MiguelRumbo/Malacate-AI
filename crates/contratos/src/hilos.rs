@@ -52,6 +52,8 @@ pub struct Hilo {
     pub copia: Option<PathBuf>,
     /// El que puso la persona al abrirlo. `None`: el principal o una copia retomada.
     pub titulo: Option<String>,
+    /// La que hizo su último turno.
+    pub ia: Option<Ia>,
     pub situacion: Situacion,
     pub estado: Estado,
 }

@@ -7,7 +7,7 @@ import { esHoy, hora } from "../../ui/hora";
 
 const t = textos.interrumpido;
 
-function partes(motivo: Motivo, ia: Ia) {
+export function partes(motivo: Motivo, ia: Ia) {
   switch (motivo.tipo) {
     case "SinCuota": {
       const { reinicio } = motivo.dato;

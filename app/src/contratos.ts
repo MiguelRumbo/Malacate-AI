@@ -105,7 +105,11 @@ copia: string | null,
 /**
  * El que puso la persona al abrirlo. `None`: el principal o una copia retomada.
  */
-titulo: string | null, situacion: Situacion, estado: Estado, };
+titulo: string | null, 
+/**
+ * La que hizo su último turno.
+ */
+ia: Ia | null, situacion: Situacion, estado: Estado, };
 
 export type Nuevo = { titulo: string, 
 /**

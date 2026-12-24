@@ -571,7 +571,8 @@ fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<
     c.execute("UPDATE hilos SET situacion = ?2 WHERE id = ?1", params![hilo, situacion]).map(drop)
 }
 
-const HILO: &str = "id, proyecto, copia, estado, titulo, situacion";
+const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
+    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1)";
 
 fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
     let copia: String = fila.get(2)?;
@@ -582,6 +583,7 @@ fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
         estado: json(serde_json::from_str(&fila.get::<_, String>(3)?))?,
         titulo: fila.get(4)?,
         situacion: json(serde_json::from_str(&fila.get::<_, String>(5)?))?,
+        ia: fila.get::<_, Option<String>>(6)?.map(|ia| json(serde_json::from_str(&ia))).transpose()?,
     })
 }
 
