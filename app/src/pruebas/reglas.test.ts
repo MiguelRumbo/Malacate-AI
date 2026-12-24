@@ -14,6 +14,18 @@ test("solo_el_puente_habla_con_tauri", () => {
   expect(culpables).toEqual(["puente.ts"]);
 });
 
+test("un módulo de pantalla no importa de otro", () => {
+  const deModulos = archivos.filter((ruta) => ruta.startsWith("modulos/"));
+  const culpables = deModulos.flatMap((ruta) =>
+    [...leer(ruta).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)]
+      .map((m) => join(ruta, "..", m[1]!))
+      .filter((destino) => destino.startsWith("modulos/") && destino.split("/")[1] !== ruta.split("/")[1])
+      .map((destino) => `${ruta} -> ${destino}`),
+  );
+  expect(new Set(deModulos.map((ruta) => ruta.split("/")[1]))).toEqual(new Set(["hilos", "motores", "permisos", "proyectos"]));
+  expect(culpables).toEqual([]);
+});
+
 test("no_hay_colores_sueltos", () => {
   const color = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(|:\s*(white|black|red|blue|green|gr[ae]y)\b/i;
   const culpables = archivos.filter((ruta) => ruta !== join("ui", "tokens.css") && color.test(leer(ruta)));

@@ -1,5 +1,10 @@
 import { createRoot } from "react-dom/client";
-import { textos } from "./textos/es";
+import { App } from "./App";
+import { puenteDelEntorno } from "./puente";
 import "./ui/tokens.css";
 
-createRoot(document.getElementById("raiz")!).render(<h1>{textos.app}</h1>);
+// `?escena=vacio|permiso|agregar` elige qué enseña el navegador; dentro de la ventana no hace nada.
+const escena = new URLSearchParams(location.search).get("escena");
+const puente = puenteDelEntorno(escena);
+
+createRoot(document.getElementById("raiz")!).render(<App puente={puente} agregando={escena === "agregar"} />);

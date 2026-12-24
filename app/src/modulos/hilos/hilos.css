@@ -1,0 +1,110 @@
+.hilo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.hilo-vista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* La posición de lectura la cuida la pantalla; así no se ajusta dos veces. */
+  overflow-anchor: none;
+}
+
+.hilo-columna,
+.hilo-pie {
+  width: 100%;
+  max-width: calc(var(--columna) + 48px);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.hilo-columna {
+  display: flex;
+  flex-direction: column;
+  padding-top: 16px;
+  padding-bottom: 8px;
+}
+
+.hilo-columna > .boton {
+  align-self: center;
+}
+
+.hilo-pie {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  padding-bottom: 16px;
+}
+
+.hilo-al-final {
+  position: absolute;
+  top: calc(-1 * var(--alto-boton));
+  align-self: center;
+}
+
+.hilo.vacio {
+  justify-content: center;
+}
+
+.hilo.vacio .hilo-vista {
+  flex: none;
+}
+
+.hilo-nuevo h2 {
+  margin: 0 0 6px;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.hilo-nuevo p {
+  margin: 0 0 4px;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.hilo-nota {
+  margin: 0;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hilo-alerta,
+.hilo-fallo p {
+  margin: 0;
+  color: var(--grana-texto);
+  font-size: 13px;
+}
+
+.hilo-fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 16px 24px;
+}
+
+.hilo-error {
+  margin-top: 8px;
+  font-size: 13px;
+}
+
+.hilo-error pre {
+  max-height: 200px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hilo.vacio .riel {
+  padding: 0;
+}
+
+.hilo.vacio .riel::before {
+  display: none;
+}

@@ -1,0 +1,23 @@
+import type { Accion } from "../../contratos";
+import { textos } from "../../textos/es";
+
+// Un salto de línea dentro de una ruta fingiría ser otra ruta.
+const enUnaLinea = (texto: string) => texto.replace(/\n/g, "\\n");
+
+/** El valor exacto de lo que se quiere hacer. Puede venir de la IA: se muestra solo como comando. */
+export function valorDe({ tipo, dato }: Accion): string {
+  switch (tipo) {
+    case "Leer":
+    case "Escribir":
+      return dato.rutas.map(enUnaLinea).join("\n");
+    case "Ejecutar":
+      // La carpeta va primero: nada que escriba el comando puede hacerse pasar por ella.
+      return dato.carpeta === null ? dato.comando : `${textos.permiso.enCarpeta}${enUnaLinea(dato.carpeta)}\n\n${dato.comando}`;
+    case "Red":
+      return dato.destino;
+    case "Herramienta":
+      return dato.nombre;
+    case "Desconocida":
+      return dato.que;
+  }
+}

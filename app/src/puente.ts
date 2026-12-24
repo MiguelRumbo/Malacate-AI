@@ -1,5 +1,5 @@
 // El único archivo que habla con Tauri.
-import { invoke } from "@tauri-apps/api/core";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Aviso, Contenido, EnCola, Envio, Estado, Evento, Hilo, Ia, Modelo, Modo, Proyecto, Solicitud } from "./contratos";
 import { textos } from "./textos/es";
@@ -26,32 +26,43 @@ export interface Puente {
   escuchar(cb: (aviso: Aviso) => void): () => void;
 }
 
+// Nada se pide hasta que la ventana escucha: un aviso entre medias se perdería.
+let escuchando: Promise<unknown> = Promise.resolve();
+const pedir = <T>(comando: string, datos?: Record<string, unknown>) => escuchando.then(() => invoke<T>(comando, datos));
+
 export const puenteTauri: Puente = {
-  proyectos: () => invoke("proyectos"),
-  elegirCarpeta: () => invoke("elegir_carpeta"),
-  registrarProyecto: (nombre, ia) => invoke("registrar_proyecto", { nombre, ia }),
-  motores: () => invoke("motores"),
-  hiloPrincipal: (proyecto) => invoke("hilo_principal", { proyecto }),
-  historia: (hilo, antesDe, cuantos) => invoke("historia", { hilo, antesDe, cuantos }),
-  cola: (hilo) => invoke("cola", { hilo }),
-  enviar: (hilo, envio) => invoke("enviar", { hilo, envio }),
-  retirar: (mensaje) => invoke("retirar", { mensaje }),
-  detener: (hilo) => invoke("detener", { hilo }),
-  continuar: (hilo) => invoke("continuar", { hilo }),
-  permisosPendientes: () => invoke("permisos_pendientes"),
-  resolverPermiso: (id, permitir) => invoke("resolver_permiso", { id, permitir }),
+  proyectos: () => pedir("proyectos"),
+  elegirCarpeta: () => pedir("elegir_carpeta"),
+  registrarProyecto: (nombre, ia) => pedir("registrar_proyecto", { nombre, ia }),
+  motores: () => pedir("motores"),
+  hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
+  historia: (hilo, antesDe, cuantos) => pedir("historia", { hilo, antesDe, cuantos }),
+  cola: (hilo) => pedir("cola", { hilo }),
+  enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
+  retirar: (mensaje) => pedir("retirar", { mensaje }),
+  detener: (hilo) => pedir("detener", { hilo }),
+  continuar: (hilo) => pedir("continuar", { hilo }),
+  permisosPendientes: () => pedir("permisos_pendientes"),
+  resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
   escuchar(cb) {
     const dejar = listen<Aviso>("aviso", (e) => cb(e.payload));
-    return () => void dejar.then((f) => f());
+    escuchando = Promise.all([escuchando, dejar]);
+    escuchando.catch(() => {}); // Lo cuenta la primera petición.
+    return () => void dejar.then((f) => f(), () => {});
   },
 };
 
+/** Dentro de la ventana, Tauri; en un navegador, datos inventados. `escena` solo cambia estos. */
+export function puenteDelEntorno(escena: string | null): Puente {
+  return isTauri() ? puenteTauri : crearPuenteSimulado(escena);
+}
+
 /** Datos inventados en memoria, para ver la app en un navegador sin Tauri. */
-export function crearPuenteSimulado(): Puente {
+export function crearPuenteSimulado(escena: string | null = null): Puente {
   const t = textos.simulado;
   const oyentes = new Set<(aviso: Aviso) => void>();
   const avisar = (aviso: Aviso) => oyentes.forEach((cb) => cb(aviso));
-  const proyectos: Proyecto[] = t.proyectos.map((nombre, i) => ({
+  const proyectos: Proyecto[] = (escena === "vacio" ? [] : t.proyectos).map((nombre, i) => ({
     id: i + 1,
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
@@ -63,6 +74,7 @@ export function crearPuenteSimulado(): Puente {
   const relojes = new Map<number, ReturnType<typeof setTimeout>>();
   let carpeta: string | null = null;
   let numero = 0;
+  let turno = 0;
   let pendientes: Solicitud[] = [
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now() },
   ];
@@ -73,7 +85,8 @@ export function crearPuenteSimulado(): Puente {
     return hilo;
   };
   const anotar = (hilo: number, contenido: Contenido) => {
-    const evento: Evento = { numero: ++numero, turno: 1, cuando: Date.now(), contenido };
+    if (contenido.tipo === "Mensaje") turno++;
+    const evento: Evento = { numero: ++numero, turno, cuando: Date.now(), contenido };
     eventos.set(hilo, [...(eventos.get(hilo) ?? []), evento]);
     avisar({ tipo: "HiloEvento", dato: { hilo, evento } });
   };
@@ -83,6 +96,8 @@ export function crearPuenteSimulado(): Puente {
   };
   const trabajar = (hilo: number, texto: string) => {
     estado(hilo, { tipo: "Trabajando" });
+    const ia = proyectos.find((p) => p.id === hilo)?.reglas.ias[0] ?? "Claude";
+    anotar(hilo, { tipo: "Inicio", dato: { ia, modelo: null, esfuerzo: null, modo: "Auto" } });
     relojes.set(
       hilo,
       setTimeout(() => {
@@ -108,6 +123,10 @@ export function crearPuenteSimulado(): Puente {
   anotar(1, { tipo: "AccionInicia", dato: { id: "a1", que: t.accion } });
   anotar(1, { tipo: "AccionTermina", dato: { id: "a1", bien: false, salida: t.salida } });
   anotar(1, { tipo: "Fin" });
+  if (escena === "permiso") {
+    hiloDe(1).estado = { tipo: "EsperaPermiso" };
+    anotar(1, { tipo: "Permiso", dato: pendientes[0]! });
+  }
 
   return {
     proyectos: async () => structuredClone(proyectos),
@@ -178,5 +197,3 @@ export function crearPuenteSimulado(): Puente {
     },
   };
 }
-
-export const puenteSimulado = crearPuenteSimulado();

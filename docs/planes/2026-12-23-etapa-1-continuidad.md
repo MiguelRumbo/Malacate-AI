@@ -235,14 +235,14 @@ Archivos: `app/{package.json,vite.config.ts,tsconfig.json,index.html}`, `app/src
 
 Archivos: `app/src/modulos/{proyectos,hilos,motores,permisos}/`, `app/src/App.tsx`. Referencias: `01-proyecto`, `02-hilo`, `04-modelo-esfuerzo-y-modo` y `25-estados` en `diseno/pantallas/`.
 
-- [ ] Barra lateral: proyectos con su estado y motores con «Listo», «Sin instalar» o «Inicia sesión».
-- [ ] Agregar proyecto: carpeta, nombre, IA y la pregunta de confianza, porque las instrucciones de esa carpeta influirán en la IA.
-- [ ] Conversación: riel, mensajes en cola con «No enviar», acciones plegadas y respuesta que crece sin mover lo que se está leyendo.
-- [ ] Permiso: qué quiere hacer, por qué se detuvo, el comando exacto, **Permitir** y **No permitir**. Aprobar pide una pulsación clara: `Enter` en la caja de escribir nunca aprueba.
-- [ ] Caja: modelo, esfuerzo y modo según lo que informe cada IA; **Enviar** cambia a **Detener** mientras trabaja.
-- [ ] Estados: sin proyectos, proyecto nuevo, interrumpido, sin cuota con su hora, sin sesión y error, cada uno con qué se conservó y qué sigue.
-- [ ] Carga 200 eventos y pide los anteriores al subir. Una salida larga se corta en pantalla con «Ver todo».
-- [ ] Comparar con las pantallas aprobadas en claro y oscuro, a 1440 y 1100 de ancho.
+- [x] Barra lateral: proyectos con su estado y motores con «Listo», «Sin instalar» o «Inicia sesión».
+- [x] Agregar proyecto: carpeta, nombre, IA y la pregunta de confianza, porque las instrucciones de esa carpeta influirán en la IA.
+- [x] Conversación: riel, mensajes en cola con «No enviar», acciones plegadas y respuesta que crece sin mover lo que se está leyendo.
+- [x] Permiso: qué quiere hacer, por qué se detuvo, el comando exacto, **Permitir** y **No permitir**. Aprobar pide una pulsación clara: `Enter` en la caja de escribir nunca aprueba.
+- [x] Caja: modelo, esfuerzo y modo según lo que informe cada IA; **Enviar** cambia a **Detener** mientras trabaja.
+- [x] Estados: sin proyectos, proyecto nuevo, interrumpido, sin cuota con su hora, sin sesión y error, cada uno con qué se conservó y qué sigue.
+- [x] Carga 200 eventos y pide los anteriores al subir. Una salida larga se corta en pantalla con «Ver todo».
+- [x] Comparar con las pantallas aprobadas en claro y oscuro, a 1440 y 1100 de ancho.
 
 ### A10. Revisión y seguridad
 

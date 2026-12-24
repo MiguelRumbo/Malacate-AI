@@ -13,9 +13,121 @@ export const textos = {
     etiqueta: "Mensaje",
     marcador: "Pide algo",
     marcadorTrabajando: "Agrega una indicación",
+    marcadorPausa: "Responde o da otra instrucción",
     enviar: "Enviar",
     detener: "Detener",
     noSeEnvio: "No se pudo enviar. Tu mensaje sigue aquí; inténtalo de nuevo.",
+  },
+
+  fallo: {
+    reintentar: "Reintentar",
+    cargar: "No se pudo abrir esta parte. Tus datos siguen guardados en este equipo.",
+    pantalla: "Algo falló al mostrar la conversación. Está guardada; puedes intentarlo de nuevo.",
+    anteriores: "No se pudieron traer los mensajes anteriores.",
+  },
+  barra: { proyectos: "Proyectos", motores: "Motores" },
+  proyectos: {
+    agregar: "Agregar proyecto",
+    vacio: {
+      titulo: "Agrega tu primer proyecto",
+      detalle: "Un proyecto es una carpeta de este equipo. Ahí trabaja la IA y ahí queda la conversación.",
+    },
+    estado: { trabajando: "Trabajando", teNecesita: "Te necesita", interrumpido: "Interrumpido", quieto: "Sin actividad" },
+    carpeta: "Carpeta",
+    elegirCarpeta: "Elegir carpeta",
+    otraCarpeta: "Elegir otra carpeta",
+    nombre: "Nombre",
+    ia: "Qué IA trabajará",
+    sinIa: "No hay ninguna IA lista. Instala una, inicia sesión en ella y vuelve a revisar.",
+    revisar: "Volver a revisar",
+    confianzaTitulo: "¿Confías en esta carpeta?",
+    confianza:
+      "Confío en quien hizo el contenido de esta carpeta. Las instrucciones guardadas en ella influirán en lo que haga la IA.",
+    cancelar: "Cancelar",
+  },
+  motores: { listo: "Listo", revisando: "Revisando las IAs…", noDisponible: "No disponible" },
+  menus: {
+    modelo: "Modelo",
+    esfuerzo: "Esfuerzo",
+    modo: "Modo",
+    deSiempre: (ia: string) => `${ia}, el de siempre`,
+  },
+  esfuerzos: {
+    deSiempre: "El de siempre",
+    nombres: { none: "Ninguno", minimal: "Mínimo", low: "Bajo", medium: "Medio", high: "Alto", xhigh: "Muy alto", max: "Máximo" },
+  },
+  modos: {
+    Plan: { nombre: "Plan", detalle: "Estudia y propone" },
+    Preguntar: { nombre: "Preguntar", detalle: "Consulta antes de actuar" },
+    Auto: { nombre: "Auto", detalle: "Trabaja sola y se detiene ante lo peligroso" },
+    SinFreno: { nombre: "Sin freno", detalle: "No se detiene ante nada" },
+  },
+  hilo: {
+    conversacion: "Conversación",
+    cargando: "Abriendo la conversación…",
+    anteriores: "Ver mensajes anteriores",
+    irAlFinal: "Ir al final",
+    accion: "Acción",
+    pausa: "En pausa hasta que decidas",
+    estado: { Listo: "Listo", Trabajando: "Trabajando", EsperaPermiso: "Te necesita", Interrumpido: "Interrumpido" },
+    nuevo: {
+      titulo: "¿Qué quieres lograr?",
+      detalle: "Escríbelo como se lo pedirías a una persona.",
+      marcador: "Quiero que…",
+    },
+    sinIa: (ia: string) => `${ia} no está disponible`,
+    sinIaConservado: "La conversación está guardada.",
+    sinIaSigue: "Instálala o inicia sesión en ella y vuelve a revisar.",
+  },
+  cola: { noEnviar: "No enviar" },
+  interrumpido: {
+    continuar: "Continuar",
+    conservado: "La conversación está guardada.",
+    colaGuardada: "Tus mensajes en cola siguen guardados.",
+    sinHora: "La IA no informó cuándo vuelve. Prueba «Continuar» más tarde.",
+    conHora: (hora: string) => `Vuelve: ${hora}. Pulsa «Continuar» a partir de esa hora.`,
+    verError: "Ver el error",
+    AppCerrada: { titulo: "Este turno quedó interrumpido", sigue: "La app se cerró a la mitad. Si continúas, la IA revisa primero qué quedó hecho." },
+    Detenido: { titulo: "Detuviste este turno", sigue: "Lo que se hizo hasta ahí sigue así. Pulsa «Continuar» para seguir." },
+    SinCuota: { titulo: (ia: string) => `${ia} llegó a su límite` },
+    SinSesion: {
+      titulo: (ia: string) => `${ia} necesita que inicies sesión`,
+      sigue: (programa: string) =>
+        `Abre una terminal, ejecuta «${programa}», inicia sesión y pulsa «Continuar». Malacate no ve tu contraseña.`,
+    },
+    Error: { titulo: "El turno falló", sigue: "Si continúas, la IA revisa primero qué quedó hecho." },
+  },
+  programas: { Claude: "claude", Codex: "codex login", Antigravity: "agy" },
+  permiso: {
+    titulos: {
+      Leer: "¿Puede leer esto?",
+      Escribir: "¿Puede cambiar estos archivos?",
+      Ejecutar: "¿Puede ejecutar este comando?",
+      Red: "¿Puede conectarse a internet?",
+      Herramienta: "¿Puede usar esta herramienta?",
+      Desconocida: "¿Puede hacer esto? Malacate no reconoce la acción.",
+    },
+    detalle: "No se hará nada hasta que decidas.",
+    enCarpeta: "En la carpeta: ",
+    permitir: "Permitir",
+    negar: "No permitir",
+    yaNo: "Ese permiso ya no hacía falta. No se hizo nada con tu respuesta.",
+    noSeGuardo: "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
+    respuesta: { Permitida: "Permitiste", Negada: "No permitiste", Vencida: "Venció sin respuesta" },
+  },
+  errores: {
+    NoExiste: "Eso ya no existe.",
+    NombreVacio: "Escribe un nombre para el proyecto.",
+    TextoVacio: "El mensaje está vacío.",
+    SinTurno: "No había nada en marcha.",
+    NadaQueContinuar: "No hay nada que continuar.",
+    ModoNoDisponible: "Esta IA no ofrece ese modo. Elige otro.",
+    IaNoPermitida: "Este proyecto no permite usar esa IA.",
+    CarpetaEnUso: (proyecto: string) => `Esa carpeta ya es parte del proyecto «${proyecto}», o contiene la suya.`,
+    CarpetaInvalida: (motivo: string) => `Esa carpeta no se puede usar. ${motivo}`,
+    ReglaInvalida: (motivo: string) => `Esa regla no es válida. ${motivo}`,
+    Base: "No se pudo leer o guardar en este equipo.",
+    otro: "Algo falló. Inténtalo de nuevo.",
   },
 
   /** Datos inventados del puente simulado. */
@@ -29,7 +141,7 @@ export const textos = {
     accion: "Probó el cobro",
     salida: "3 pasan, 1 falla",
     contesta: (texto: string) => `Recibí tu mensaje: «${texto}».`,
-    sinCli: "No está instalado.",
+    sinCli: "Sin instalar",
     continuar: "Continúa donde quedaste.",
   },
 
@@ -96,3 +208,13 @@ export const textos = {
     },
   },
 } as const;
+
+/** Traduce el error de un contrato a algo que se entienda. */
+export function explicar(error: unknown): string {
+  const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
+  const t = textos.errores;
+  if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
+  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida") return t[tipo](String(dato));
+  const fijo = t[tipo as keyof typeof t];
+  return typeof fijo === "string" ? fijo : t.otro;
+}

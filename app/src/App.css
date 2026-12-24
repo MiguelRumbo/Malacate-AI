@@ -1,0 +1,104 @@
+.app {
+  display: grid;
+  grid-template-columns: var(--barra) minmax(0, 1fr);
+  height: 100vh;
+  overflow: hidden;
+}
+
+.app-barra {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  padding: 20px 14px 16px;
+  overflow-y: auto;
+}
+
+.app-marca {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.barra-titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.app-barra .motores {
+  margin-top: auto;
+}
+
+.app-hoja {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 8px 8px 8px 0;
+  border-radius: var(--radio-bloque);
+  background: var(--superficie);
+  overflow: auto;
+}
+
+.app-cabecera {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.app-cabecera h1 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-cabecera code {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--tinta3);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-cargando {
+  margin: auto;
+  color: var(--tinta3);
+}
+
+.app-fallo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin: auto;
+  padding: 16px 24px;
+  color: var(--grana-texto);
+}
+
+.app-cabecera + .app-fallo {
+  margin: 0 auto;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

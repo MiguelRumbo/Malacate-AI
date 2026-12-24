@@ -137,7 +137,7 @@ RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida
 
 ## Pendientes y riesgos
 
-- **La pantalla debe hacer visibles los caracteres engañosos** de la acción y el motivo: los de control (como `U+001B` o un salto de línea), los de dirección de texto (`U+200E`, `U+200F`, `U+061C`, `U+202A`–`U+202E`, `U+2066`–`U+2069`) y los invisibles (como `U+200B`). Sin eso, un comando puede verse distinto de lo que es.
+- La pantalla escribe como `\u{…}` los caracteres invisibles, de control y de dirección de la acción y del motivo (`visible`, en `app/src/ui/BloqueGrana.tsx`). Un salto de línea en un comando se ve como salto; dentro de una ruta, como `\n`.
 - Una acción cuya ruta no es texto válido no se puede guardar: `pedir` devuelve error y la acción no procede.
 - El freno depende de lo que cada CLI deje interceptar. La etapa 0 debe comprobarlo con acciones reales.
 - Instalar librerías sin preguntar acepta cierto riesgo; se puede cambiar por proyecto.

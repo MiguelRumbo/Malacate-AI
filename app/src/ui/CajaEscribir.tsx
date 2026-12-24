@@ -11,23 +11,29 @@ type Props = {
   alDetener: () => void;
   controles?: ReactNode;
   estado?: string;
+  marcador?: string;
+  /** Qué decir si el envío falla. */
+  explicar?: (error: unknown) => string;
+  textoInicial?: string;
+  alEscribir?: (texto: string) => void;
 };
 
-export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estado }: Props) {
-  const [texto, setTexto] = useState("");
-  const [fallo, setFallo] = useState(false);
+export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estado, marcador, explicar, textoInicial = "", alEscribir }: Props) {
+  const [texto, setTexto] = useState(textoInicial);
+  const [fallo, setFallo] = useState<string | null>(null);
   const enviando = useRef(false);
 
   async function enviar() {
     if (!texto.trim() || enviando.current) return;
     enviando.current = true;
-    setFallo(false);
+    setFallo(null);
     try {
       await alEnviar(texto);
       // Si se siguió escribiendo mientras salía, no se borra.
       setTexto((ahora) => (ahora === texto ? "" : ahora));
-    } catch {
-      setFallo(true);
+      alEscribir?.("");
+    } catch (error) {
+      setFallo(explicar?.(error) ?? textos.caja.noSeEnvio);
     } finally {
       enviando.current = false;
     }
@@ -45,22 +51,26 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
       <div className="caja-texto">
         <textarea
           aria-label={textos.caja.etiqueta}
-          placeholder={trabajando ? textos.caja.marcadorTrabajando : textos.caja.marcador}
+          placeholder={marcador ?? (trabajando ? textos.caja.marcadorTrabajando : textos.caja.marcador)}
           rows={Math.min(8, texto.split("\n").length)}
           value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          onChange={(e) => {
+            setTexto(e.target.value);
+            alEscribir?.(e.target.value);
+          }}
           onKeyDown={tecla}
         />
         {estado && <span className="caja-estado">{estado}</span>}
       </div>
-      {fallo && <p role="alert">{textos.caja.noSeEnvio}</p>}
+      {fallo && <p role="alert">{fallo}</p>}
       <div className="caja-controles">
         {controles}
-        {trabajando ? (
+        {trabajando && (
           <Boton variante="principal" className="caja-boton" aria-label={textos.caja.detener} title={textos.caja.detener} onClick={alDetener}>
             <Square size={14} aria-hidden="true" />
           </Boton>
-        ) : (
+        )}
+        {(!trabajando || texto.trim()) && (
           <Boton variante="principal" className="caja-boton" aria-label={textos.caja.enviar} title={textos.caja.enviar} onClick={() => void enviar()}>
             <ArrowUp size={18} aria-hidden="true" />
           </Boton>

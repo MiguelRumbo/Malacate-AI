@@ -2,8 +2,8 @@ import { useId, type ReactNode } from "react";
 import "./BloqueGrana.css";
 
 // Caracteres invisibles o que voltean el texto harían que se apruebe algo distinto de lo que se lee.
-const visible = (comando: string) =>
-  comando.replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16).toUpperCase()}}`);
+export const visible = (comando: string) =>
+  comando.replace(/(?![\n\t])[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}]/gu, (c) => `\\u{${c.codePointAt(0)!.toString(16).toUpperCase()}}`);
 
 type Props = { titulo: string; children?: ReactNode; comando?: string; acciones: ReactNode; nota?: string };
 

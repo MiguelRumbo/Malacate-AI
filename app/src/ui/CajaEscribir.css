@@ -63,3 +63,7 @@
   margin-left: auto;
   padding: 0;
 }
+
+.caja-boton + .caja-boton {
+  margin-left: 0;
+}
