@@ -152,3 +152,13 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Guardar el error de cuota agotada la primera vez que ocurra.
 
 **Siguiente paso sugerido:** cerrar la rama y planear la etapa 1, la primera ventana.
+
+## 2026-12-23: Checks y unión automática
+
+**Hecho:** cada pull request revisa formato, avisos y pruebas de Rust en Linux ([checks](../.github/workflows/checks.yml)). El código se formateó una sola vez con `rustfmt`.
+
+**Decisiones:**
+- [MiguelRumbo] Unir solo cuando todo esté en verde, exigido por el ruleset de `main`.
+- [Claude] El ruleset exige un solo trabajo, «Todo en verde», que espera a los demás. Así se agregan revisiones sin tocarlo.
+- [Claude] Sin excepciones: tampoco `docs(bitacora)` ni `chore` entran directo a `main`.
+- [Claude] Las acciones de terceros van fijadas por commit, y el flujo solo puede leer el repositorio.

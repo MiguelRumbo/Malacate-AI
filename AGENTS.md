@@ -38,7 +38,7 @@ Resumen:
   ejecutados. Ver `metodo:git-flujo`.
 - **Seguridad:** sin secretos en código ni en el chat; amenazas y controles en
   `docs/seguridad.md`. Ver `metodo:seguridad`.
-- **Commit directo en main:** solo docs(bitacora) y chore
+- **Commit directo en main:** nunca. Todo entra por pull request y se une solo cuando «Todo en verde» y GitGuardian pasan (ruleset `main`, [checks](.github/workflows/checks.yml)).
 
 ## Estado
 
@@ -65,6 +65,7 @@ MiguelRumbo dirige el producto y no programa. Por eso:
 | Para… | Comando |
 |---|---|
 | Probar todo, sin red ni cuota | `cargo test --workspace` |
+| Lo mismo que revisa el pull request | `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
 | Ver versión, modelos y cuota de cada IA, sin gastar | `cargo run -p ensayo -- consultar` |
 | Ensayo con IAs reales. **Gasta cuota: pregunta antes** | `cargo run -p ensayo -- real --gasta-cuota` |
 
