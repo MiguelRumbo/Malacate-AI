@@ -24,8 +24,8 @@
 | hilos | en construcción, corte 2A | 0.6.0 | [modulos/hilos.md](modulos/hilos.md) |
 | motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
-| reparto | en construcción, corte 1B; ayudantes en la etapa 2 | 0.1.0 | [modulos/reparto.md](modulos/reparto.md) |
-| delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |
+| reparto | construido, corte 2B | 0.2.0 | [modulos/reparto.md](modulos/reparto.md) |
+| delegacion | construido con IAs simuladas, corte 2B | 0.1.0 | [modulos/delegacion.md](modulos/delegacion.md) |
 | consumo | en construcción, corte 1B, sin pantalla | 0.1.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | en construcción, corte 1C | 0.2.0 | [modulos/contexto.md](modulos/contexto.md) |
