@@ -455,3 +455,10 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Las pruebas de `hilos` dependen de tiempos: con 24 copias a la vez fallaron 23 de 300 corridas, y con una sola ninguna. `rf_28_no_reintenta_sin_fin` se paró 2 veces de 96 y no se repitió en 300; no se encontró causa en la app.
 - [ ] Comprobar con las IAs reales qué nombre de modelo informan: el precio exige que coincida exacto.
 - [ ] Recorrido en la ventana real y con datos de 60 días.
+
+## 2026-12-24: La etapa 2 entra a `main`
+
+**Decisiones:**
+- [MiguelRumbo] Unir los PR 8, 9 y 10, antes de la prueba con IAs reales.
+
+**Comprobado:** `main` quedó idéntico, archivo por archivo, a la rama del 2C que ya había pasado todos los controles.
