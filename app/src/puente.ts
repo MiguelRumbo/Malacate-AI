@@ -24,6 +24,7 @@ import type {
   Estado,
   Evento,
   Filtro,
+  Hallazgo,
   Hilo,
   Ia,
   Informe,
@@ -170,6 +171,10 @@ export interface Puente {
   consumo(filtro: Filtro, por: Por): Promise<Informe>;
   /** `false`: la persona cerró el diálogo. */
   exportarConsumo(filtro: Filtro): Promise<boolean>;
+  /** Lee los números de los registros de las IAs. No guarda nada. */
+  buscarConsumoAnterior(proyecto: number): Promise<Hallazgo>;
+  sumarConsumoAnterior(proyecto: number): Promise<Hallazgo>;
+  quitarConsumoAnterior(proyecto: number): Promise<void>;
   consumoEnPausa(proyecto: number): Promise<boolean>;
   pausarConsumo(proyecto: number, pausa: boolean): Promise<void>;
   /** Para siempre. `null`: el de todos los proyectos. */
@@ -269,6 +274,9 @@ export const puenteTauri: Puente = {
   cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
   consumo: (filtro, por) => pedir("consumo", { filtro, por }),
   exportarConsumo: (filtro) => pedir("exportar_consumo", { filtro }),
+  buscarConsumoAnterior: (proyecto) => pedir("buscar_consumo_anterior", { proyecto }),
+  sumarConsumoAnterior: (proyecto) => pedir("sumar_consumo_anterior", { proyecto }),
+  quitarConsumoAnterior: (proyecto) => pedir("quitar_consumo_anterior", { proyecto }),
   consumoEnPausa: (proyecto) => pedir("consumo_en_pausa", { proyecto }),
   pausarConsumo: (proyecto, pausa) => pedir("pausar_consumo", { proyecto, pausa }),
   borrarConsumo: (proyecto) => pedir("borrar_consumo", { proyecto }),
@@ -759,6 +767,8 @@ function aprendizajeSimulado() {
 
 /** Turnos inventados de los últimos 30 días, sumados como lo haría el módulo. */
 function consumoSimulado(vacio: boolean) {
+  let sumado = 0;
+  const anterior: Omit<Hallazgo, "sumados"> = { anteriores: [{ ia: "Claude", sesiones: 5, turnos: 12, desde: Date.now() - 40 * 86_400_000, hasta: Date.now() - 4 * 86_400_000, tokens: 2_600_000 }], saltados: 0 };
   const modelos = [
     { ia: "Claude", modelo: "opus", precio: 9 },
     { ia: "Claude", modelo: "sonnet", precio: 3 },
@@ -776,7 +786,7 @@ function consumoSimulado(vacio: boolean) {
   const pausados = new Set<number>();
   type Turno = (typeof turnos)[number];
   const sumar = (lista: Turno[]): Suma => {
-    const s: Suma = { turnos: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: null, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
+    const s: Suma = { turnos: 0, anteriores: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: null, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
     for (const { ia, precio, peso } of lista) {
       s.turnos++;
       s.entrada_nueva! += 9_000 * peso;
@@ -824,6 +834,9 @@ function consumoSimulado(vacio: boolean) {
       };
     },
     exportarConsumo: async (_filtro: Filtro) => true,
+    buscarConsumoAnterior: async () => ({ ...anterior, sumados: sumado }),
+    sumarConsumoAnterior: async () => ({ ...anterior, sumados: (sumado = 12) }),
+    quitarConsumoAnterior: async () => void (sumado = 0),
     consumoEnPausa: async (proyecto: number) => pausados.has(proyecto),
     async pausarConsumo(proyecto: number, pausa: boolean) {
       if (pausa) pausados.add(proyecto);

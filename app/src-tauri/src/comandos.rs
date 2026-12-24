@@ -3,7 +3,7 @@
 use crate::taller::Taller;
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
-use contratos::consumo::{ErrorConsumo, Filtro, Informe, Por};
+use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
@@ -528,6 +528,30 @@ pub fn exportar_consumo(app: AppHandle, taller: State<'_, Taller>, filtro: Filtr
     }
     std::fs::write(archivo, taller.consumo.exportar(filtro)?).map_err(|e| falla(&e))?;
     Ok(true)
+}
+
+/// Hasta cuándo es «antes de Malacate»: desde su primer mensaje, la app ya lo mide.
+fn antes_de(taller: &Taller, proyecto: i64) -> Result<(PathBuf, i64), ErrorConsumo> {
+    let carpeta = taller.proyectos.obtener(proyecto).map_err(|_| ErrorConsumo("Ese proyecto ya no existe.".into()))?;
+    let estreno = taller.hilos.estreno(proyecto).map_err(|e| ErrorConsumo(format!("{e:?}")))?;
+    Ok((carpeta.carpeta, estreno.unwrap_or_else(nucleo::ahora)))
+}
+
+#[tauri::command(async)]
+pub fn buscar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<Hallazgo, ErrorConsumo> {
+    let (carpeta, antes) = antes_de(&taller, proyecto)?;
+    taller.consumo.buscar_anterior(proyecto, &carpeta, antes)
+}
+
+#[tauri::command(async)]
+pub fn sumar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<Hallazgo, ErrorConsumo> {
+    let (carpeta, antes) = antes_de(&taller, proyecto)?;
+    taller.consumo.sumar_anterior(proyecto, &carpeta, antes)
+}
+
+#[tauri::command(async)]
+pub fn quitar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<(), ErrorConsumo> {
+    taller.consumo.quitar_anterior(proyecto)
 }
 
 #[tauri::command(async)]

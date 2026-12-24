@@ -515,3 +515,14 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** en la ventana de Linux, con ratón de verdad: señalar un botón no lo pulsa, la nota se guarda, y la página no pudo llamar a la app, irse a otro sitio ni abrir ventanas.
 **Sin comprobar:** Windows, macOS y un proyecto suyo.
+
+## 2026-12-24: Corte 3E, consumo anterior
+
+**Hecho:** en Consumo, con un proyecto elegido, «Lo de antes de Malacate» enseña qué dejaron Claude y Codex en este equipo y lo suma si la persona quiere. [ADR 0022](adr/0022-consumo-anterior.md).
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Se suma solo lo anterior al primer mensaje del proyecto en Malacate. Así no se cuenta doble.
+- [Claude→MiguelRumbo] Lo anterior no entra al aprendizaje.
+
+**Comprobado:** siete pruebas con registros inventados, una con un secreto dentro que no aparece en la base, los errores ni el archivo exportado; y la ventana de Linux en modo simulado.
+**Sin comprobar:** registros de verdad. Contienen conversaciones: espera su sí.

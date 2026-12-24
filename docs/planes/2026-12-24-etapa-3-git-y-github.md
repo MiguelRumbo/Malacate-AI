@@ -18,7 +18,7 @@
 | **3B. GitHub** (construido) | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
 | **3C. Varios repositorios** | Tener la tienda y su servidor en el mismo proyecto | RF-44 |
 | **3D. Vista previa con notas** (construido) | Señalar algo en la página y pedir el cambio | RF-46 |
-| **3E. Consumo anterior** | Sumar lo que usaste antes de Malacate | RF-65 |
+| **3E. Consumo anterior** (construido) | Sumar lo que usaste antes de Malacate | RF-65 |
 
 3A → 3B en ese orden. 3C, 3D y 3E son independientes entre sí después de 3A.
 
@@ -89,9 +89,11 @@ No se importan cookies del navegador personal.
 
 Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardarlo ni mostrarlo. La persona elige proyectos y ve antes qué se leerá. Lo importado se marca, no se cuenta dos veces y dice qué falta. Pruebas con registros inventados; probar con los suyos pide su sí, porque contienen conversaciones.
 
-- [ ] `rf_65_solo_lee_numeros`: con un secreto dentro del registro, no aparece en base, error ni salida.
-- [ ] `rf_65_no_cuenta_dos_veces_lo_que_abrio_malacate`
-- [ ] `rf_65_un_proyecto_no_elegido_no_se_lee`
+**Construido el 2026-12-24** ([ADR 0022](../adr/0022-consumo-anterior.md)), con registros inventados.
+
+- [x] `rf_65_solo_lee_numeros`: con un secreto dentro del registro, no aparece en base, error ni salida.
+- [x] `rf_65_no_cuenta_dos_veces_lo_que_abrio_malacate`
+- [x] `rf_65_un_proyecto_no_elegido_no_se_lee`
 
 ## Lo que hace falta de MiguelRumbo
 
@@ -101,5 +103,5 @@ Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardar
 
 ## Estado para retomar
 
-- Hecho: 3A, 3B y 3D, en la rama `feat/etapas-3-en-adelante`.
-- Siguiente paso exacto: 3E, importar el consumo anterior.
+- Hecho: 3A, 3B, 3D y 3E, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: 3C, varios repositorios.

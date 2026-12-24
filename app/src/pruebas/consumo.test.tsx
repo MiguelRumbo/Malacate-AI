@@ -216,3 +216,24 @@ test("rf_63_el_puente_simulado_no_tiene_nada_tras_borrar", async () => {
   expect((await puente.consumo(todo, "Ia")).total.turnos).toBe(0);
   expect((await crearPuenteSimulado("consumo-sin-datos").consumo(todo, "Ia")).filas).toEqual([]);
 });
+
+test("rf_65_nada_se_lee_hasta_pedirlo_y_se_ve_que_falta_antes_de_sumar", async () => {
+  const total = suma({ turnos: 9, anteriores: 9, trabajo: 0, reloj: 0 });
+  const { usuario, puente } = await abrir({ informes: () => informe({ total, filas: [{ clave: "Codex", suma: total }] }) });
+  const a = t.anterior;
+  expect(puente.buscarConsumoAnterior).not.toHaveBeenCalled();
+  await usuario.click(await screen.findByRole("button", { name: a.buscar }));
+  expect(await screen.findByText(a.hay("9", "2", "12 mil"))).toBeTruthy();
+  expect(texto()).toContain(a.saltados(1));
+  expect(texto()).toContain(a.falta);
+  expect(puente.sumarConsumoAnterior).not.toHaveBeenCalled();
+  const antes = puente.consumo.mock.calls.length;
+  await usuario.click(boton(a.sumar));
+  expect(puente.sumarConsumoAnterior).toHaveBeenCalledWith(1);
+  expect(await screen.findByText(a.sumados(9))).toBeTruthy();
+  expect(puente.consumo.mock.calls.length).toBeGreaterThan(antes);
+  // No se inventa cuánto tardaron.
+  expect(texto()).toContain(a.enInforme(9));
+  await usuario.click(boton(a.quitar));
+  expect(puente.quitarConsumoAnterior).toHaveBeenCalledWith(1);
+});

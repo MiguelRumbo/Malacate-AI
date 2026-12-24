@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.8.0.
+//! Contrato de `hilos`, versión 0.9.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -433,6 +433,8 @@ pub trait Hilos: Send + Sync {
     fn restaurar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Borra para siempre una carpeta de la papelera.
     fn vaciar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Cuándo se usó Malacate por primera vez en ese proyecto, en milisegundos Unix.
+    fn estreno(&self, proyecto: i64) -> Result<Option<i64>, ErrorHilos>;
     /// El principal, si ya existe, y los demás, menos los vaciados, en orden de creación.
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos>;
     /// Guarda el mensaje antes de volver; el turno corre aparte.

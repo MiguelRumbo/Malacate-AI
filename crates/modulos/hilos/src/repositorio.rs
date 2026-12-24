@@ -287,6 +287,11 @@ impl Repositorio {
         })
     }
 
+    pub fn estreno(&self, proyecto: i64) -> Result<Option<i64>, ErrorHilos> {
+        let consulta = "SELECT min(cuando) FROM eventos WHERE hilo IN (SELECT id FROM hilos WHERE proyecto = ?1)";
+        self.con(|c| c.query_row(consulta, [proyecto], |f| f.get(0)))
+    }
+
     pub fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
         let todos: Vec<Hilo> = self.con(|c| {
             c.prepare(&format!("SELECT {HILO} FROM hilos WHERE proyecto = ?1 ORDER BY id"))?

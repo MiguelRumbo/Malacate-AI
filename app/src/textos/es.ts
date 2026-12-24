@@ -854,6 +854,23 @@ export const textos = {
   },
   consumo: {
     titulo: "Consumo",
+    anterior: {
+      titulo: "Lo de antes de Malacate",
+      detalle: (proyecto: string) =>
+        `Claude y Codex guardan en este equipo un registro de sus sesiones. Malacate puede leer de ahí los números de «${proyecto}»: modelo, esfuerzo, fecha y tokens. No guarda ni muestra lo que se escribió. De otros proyectos solo mira de qué carpeta son.`,
+      buscar: "Ver qué hay",
+      buscando: "Leyendo números…",
+      hay: (turnos: string, sesiones: string, tokens: string) => `${turnos} turnos en ${sesiones} sesiones, ${tokens} tokens`,
+      entre: (desde: string, hasta: string) => (desde === hasta ? desde : `del ${desde} al ${hasta}`),
+      nada: "No hay nada de este proyecto en los registros.",
+      saltados: (n: number) => (n === 1 ? "Una parte no se entendió: la cuenta puede quedar corta." : `${n} partes no se entendieron: la cuenta puede quedar corta.`),
+      falta: "No incluye Antigravity, que no anota de qué proyecto es cada sesión; las sesiones que las IAs ya borraron; ni lo que uses fuera de Malacate de ahora en adelante.",
+      sumar: "Sumarlo a mi consumo",
+      otraVez: "Volver a sumar",
+      quitar: "Quitar lo sumado",
+      sumados: (n: number) => (n === 1 ? "1 turno sumado" : `${n} turnos sumados`),
+      enInforme: (n: number) => (n === 1 ? "1 turno es de antes de Malacate: no se sabe cuánto tardó." : `${n} turnos son de antes de Malacate: no se sabe cuánto tardaron.`),
+    },
     vistas: { etiqueta: "Partes del consumo", resumen: "Resumen", tiempo: "Tiempo", detalle: "Detalle" },
     periodo: "Periodo",
     periodos: { hoy: "Hoy", semana: "7 días", mes: "30 días", todo: "Todo" },

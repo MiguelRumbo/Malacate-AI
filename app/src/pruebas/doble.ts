@@ -69,6 +69,7 @@ export const hiloAparte = (mas: Partial<Hilo> = {}): Hilo => ({ id: 30, proyecto
 
 export const suma = (mas: Partial<Suma> = {}): Suma => ({
   turnos: 4,
+  anteriores: 0,
   sin_tokens: 0,
   entrada_nueva: 1000,
   cache_leida: 8000,
@@ -171,6 +172,9 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     consumo: vi.fn<Puente["consumo"]>(async (filtro, por) => datos.informes?.(filtro, por) ?? informe()),
     exportarConsumo: vi.fn<Puente["exportarConsumo"]>(async () => true),
+    buscarConsumoAnterior: vi.fn<Puente["buscarConsumoAnterior"]>(async () => ({ anteriores: [{ ia: "Codex", sesiones: 2, turnos: 9, desde: 0, hasta: 86_400_000, tokens: 12_000 }], saltados: 1, sumados: 0 })),
+    sumarConsumoAnterior: vi.fn<Puente["sumarConsumoAnterior"]>(async () => ({ anteriores: [{ ia: "Codex", sesiones: 2, turnos: 9, desde: 0, hasta: 86_400_000, tokens: 12_000 }], saltados: 1, sumados: 9 })),
+    quitarConsumoAnterior: vi.fn<Puente["quitarConsumoAnterior"]>(async () => {}),
     consumoEnPausa: vi.fn<Puente["consumoEnPausa"]>(async () => false),
     pausarConsumo: vi.fn<Puente["pausarConsumo"]>(async () => {}),
     borrarConsumo: vi.fn<Puente["borrarConsumo"]>(async () => {}),

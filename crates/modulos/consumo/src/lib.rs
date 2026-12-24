@@ -1,20 +1,52 @@
 //! Cuánto se usó y cuánto tardó cada turno.
 
+mod anterior;
 mod informe;
 mod precios;
 mod repositorio;
 
-use contratos::consumo::{Consumos, ErrorConsumo, Filtro, Informe, Medicion, Por};
+pub use anterior::Registros;
+use contratos::consumo::{Anterior, Consumos, ErrorConsumo, Filtro, Hallazgo, Informe, Medicion, Por};
+use contratos::motores::{Consumo, Ia};
 use nucleo::{Base, ErrorBase};
+use std::collections::BTreeSet;
+use std::path::Path;
 
 pub struct ModuloConsumo {
     base: Base,
+    registros: Registros,
 }
 
 impl ModuloConsumo {
     pub fn abrir(base: Base) -> Result<Self, ErrorConsumo> {
+        Self::con_registros(base, Registros::default())
+    }
+
+    /// Sabiendo dónde anota cada CLI, para sumar lo anterior a Malacate.
+    pub fn con_registros(base: Base, registros: Registros) -> Result<Self, ErrorConsumo> {
         repositorio::migrar(&base).map_err(de_base)?;
-        Ok(Self { base })
+        Ok(Self { base, registros })
+    }
+
+    fn hallar(&self, proyecto: i64, leido: &anterior::Leido) -> Result<Hallazgo, ErrorConsumo> {
+        let mut anteriores: Vec<Anterior> = Vec::new();
+        // Los registros de Antigravity no dicen de qué proyecto son.
+        for ia in [Ia::Claude, Ia::Codex] {
+            let suyos: Vec<_> = leido.turnos.iter().filter(|t| t.ia == ia).collect();
+            let cuando = || suyos.iter().map(|t| t.inicio);
+            let (Some(desde), Some(hasta)) = (cuando().min(), cuando().max()) else { continue };
+            let cifras = |c: &Consumo| [c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida];
+            anteriores.push(Anterior {
+                ia,
+                sesiones: cuenta(suyos.iter().map(|t| &t.sesion).collect::<BTreeSet<_>>().len()),
+                turnos: cuenta(suyos.len()),
+                desde,
+                hasta,
+                tokens: suyos.iter().flat_map(|t| &t.tokens).flat_map(cifras).flatten().fold(0, u64::saturating_add),
+            });
+        }
+        let sumados = repositorio::anteriores(&self.base, proyecto).map_err(de_base)?;
+        Ok(Hallazgo { anteriores, saltados: leido.saltados, sumados })
     }
 
     fn turnos(&self, filtro: Filtro) -> Result<Vec<repositorio::Turno>, ErrorConsumo> {
@@ -28,8 +60,9 @@ impl Consumos for ModuloConsumo {
     }
 
     fn mediciones(&self, proyecto: i64) -> Result<Vec<Medicion>, ErrorConsumo> {
+        // Lo anterior a Malacate no: no se sabe cómo acabó ni cuánto tardó.
         let filtro = Filtro { proyecto: Some(proyecto), ..Filtro::default() };
-        Ok(self.turnos(filtro)?.into_iter().map(|t| t.medicion).collect())
+        Ok(self.turnos(filtro)?.into_iter().filter(|t| !t.anterior).map(|t| t.medicion).collect())
     }
 
     fn informe(&self, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo> {
@@ -48,9 +81,30 @@ impl Consumos for ModuloConsumo {
         repositorio::en_pausa(&self.base, proyecto).map_err(de_base)
     }
 
+    fn buscar_anterior(&self, proyecto: i64, carpeta: &Path, antes_de: i64) -> Result<Hallazgo, ErrorConsumo> {
+        self.hallar(proyecto, &anterior::leer(&self.registros, carpeta, antes_de))
+    }
+
+    fn sumar_anterior(&self, proyecto: i64, carpeta: &Path, antes_de: i64) -> Result<Hallazgo, ErrorConsumo> {
+        if self.en_pausa(proyecto)? {
+            return Err(ErrorConsumo("El consumo de este proyecto está en pausa.".into()));
+        }
+        let leido = anterior::leer(&self.registros, carpeta, antes_de);
+        repositorio::guardar_anteriores(&self.base, proyecto, &leido.turnos).map_err(de_base)?;
+        self.hallar(proyecto, &leido)
+    }
+
+    fn quitar_anterior(&self, proyecto: i64) -> Result<(), ErrorConsumo> {
+        repositorio::guardar_anteriores(&self.base, proyecto, &[]).map_err(de_base)
+    }
+
     fn borrar(&self, proyecto: Option<i64>) -> Result<(), ErrorConsumo> {
         repositorio::borrar(&self.base, proyecto).map_err(de_base)
     }
+}
+
+fn cuenta(n: usize) -> u32 {
+    n.try_into().unwrap_or(u32::MAX)
 }
 
 /// Si cambiaron el reloj a media medición, se ajusta en vez de perder el turno.

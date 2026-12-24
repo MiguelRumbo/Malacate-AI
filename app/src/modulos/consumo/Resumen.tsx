@@ -97,6 +97,7 @@ export function Resumen({ ia, dia }: { ia: Informe; dia: Informe }) {
           </tfoot>
         </table>
       </div>
+      {total.anteriores > 0 && <p>{t.anterior.enInforme(total.anteriores)}</p>}
       {total.sin_tokens > 0 && <p>{t.sinTokens(total.sin_tokens)}</p>}
       <div className="consumo-dos">
         {pico && (

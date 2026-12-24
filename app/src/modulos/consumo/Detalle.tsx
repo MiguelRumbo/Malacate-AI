@@ -4,7 +4,7 @@ import type { Fila, Informe, Por, Suma } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Pestanas } from "../../ui/Pestanas";
-import { conPrecio, dato, dinero, duracion, entrada, fecha, informo, numero, tokens } from "./formato";
+import { conPrecio, dato, dinero, entrada, fecha, informo, numero, tiempo, tokens } from "./formato";
 
 const t = textos.consumo;
 export type Grupo = keyof typeof t.por & Por;
@@ -45,7 +45,7 @@ export function Detalle({ informe, por, grupos, alAgrupar, nombre, alExportar }:
     return (
       <>
         <td>{numero(suma.turnos)}</td>
-        <td>{duracion(suma.trabajo)}</td>
+        <td>{tiempo(suma, suma.trabajo)}</td>
         <td>
           {barra && informo(suma) && <i className="consumo-barra" style={{ width: `${(tokens(suma) / tope) * 80}px` }} aria-hidden="true" />}
           {dato(suma, tokens(suma))}
@@ -67,6 +67,7 @@ export function Detalle({ informe, por, grupos, alAgrupar, nombre, alExportar }:
       </p>
       {informe.precios && <small>{t.precios(fecha(informe.precios))}</small>}
       {informe.total.sin_precio > 0 && <small>{t.sinPrecioTurnos(informe.total.sin_precio)}</small>}
+      {informe.total.anteriores > 0 && <small>{t.anterior.enInforme(informe.total.anteriores)}</small>}
       {informe.total.sin_tokens > 0 && <small>{t.sinTokens(informe.total.sin_tokens)}</small>}
       {informe.total.estimado && <small>{t.porQueEstimado}</small>}
       <div className="consumo-fila">

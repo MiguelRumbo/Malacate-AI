@@ -1,7 +1,7 @@
 //! El único lugar que conoce los módulos concretos.
 
 use aprendizaje::ModuloAprendizaje;
-use consumo::ModuloConsumo;
+use consumo::{ModuloConsumo, Registros};
 use contexto::ModuloContexto;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::consumo::Consumos;
@@ -73,8 +73,17 @@ pub fn motores(datos: &Path) -> Motores {
     vec![Arc::new(MotorClaude), Arc::new(MotorCodex), Arc::new(antigravity)]
 }
 
+/// Donde cada CLI anota lo suyo. Solo se abre cuando la persona pide sumar lo de antes.
+pub fn registros(casa: &Path) -> Registros {
+    let raiz = |variable: &str, comun: &str| std::env::var_os(variable).map_or_else(|| casa.join(comun), PathBuf::from);
+    Registros {
+        claude: Some(raiz("CLAUDE_CONFIG_DIR", ".claude").join("projects")),
+        codex: Some(raiz("CODEX_HOME", ".codex").join("sessions")),
+    }
+}
+
 impl Taller {
-    pub fn abrir(datos: &Path, casa: &Path, motores: Motores) -> Result<Self, String> {
+    pub fn abrir(datos: &Path, casa: &Path, motores: Motores, registros: Registros) -> Result<Self, String> {
         let falla = |que: String| format!("No pude abrir tus datos. No se cambió nada. Detalle: {que}");
         let candado = candado(datos).map_err(|e| match e {
             ErrorCandado::YaAbierta => "Malacate ya está abierta en otra ventana.".to_string(),
@@ -102,7 +111,7 @@ impl Taller {
             Err(_) => Arc::new(SinAyudantes),
         };
         let consumo: Arc<dyn Consumos> =
-            Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?);
+            Arc::new(ModuloConsumo::con_registros(base.clone(), registros).map_err(|e| falla(e.to_string()))?);
         let aprendizaje: Arc<dyn Aprendizaje> = Arc::new(
             ModuloAprendizaje::abrir(base.clone(), proyectos.clone(), cuotas.clone())
                 .map_err(|e| falla(format!("{e:?}")))?,
@@ -200,8 +209,11 @@ mod pruebas {
         let casa = raiz.path().join("casa");
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
-        let taller = Taller::abrir(&datos, &casa, demo::motores()).unwrap();
-        assert!(Taller::abrir(&datos, &casa, demo::motores()).is_err_and(|e| e.contains("ya está abierta")));
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default()).unwrap();
+        assert!(
+            Taller::abrir(&datos, &casa, demo::motores(), Registros::default())
+                .is_err_and(|e| e.contains("ya está abierta"))
+        );
 
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Codex).unwrap();
         let hilo = taller.hilos.principal(proyecto.id).unwrap().id;
@@ -224,7 +236,7 @@ mod pruebas {
         });
         taller.hilos.cerrar();
         drop(taller);
-        let taller = Taller::abrir(&datos, &casa, demo::motores()).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default()).unwrap();
         assert_eq!(taller.proyectos.listar().unwrap().len(), 1);
         assert_eq!(taller.hilos.principal(proyecto.id).unwrap().estado, Estado::Interrumpido(Motivo::AppCerrada));
         taller.hilos.continuar(hilo, None).unwrap();
@@ -255,7 +267,7 @@ mod pruebas {
         std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
         git(&carpeta, &["add", "-A"]);
         git(&carpeta, &["commit", "-qm", "uno"]);
-        let taller = Taller::abrir(&datos, &casa, demo::motores()).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default()).unwrap();
         let mut proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         proyecto.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
         taller.proyectos.cambiar_reglas(proyecto.id, proyecto.reglas.clone()).unwrap();
@@ -315,7 +327,7 @@ mod pruebas {
         let (carpeta, casa) = (raiz.path().join("tienda"), raiz.path().join("casa"));
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
-        let taller = Taller::abrir(&raiz.path().join("datos"), &casa, demo::motores()).unwrap();
+        let taller = Taller::abrir(&raiz.path().join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let mut p = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         p.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
         taller.proyectos.cambiar_reglas(p.id, p.reglas).unwrap();
@@ -366,7 +378,7 @@ mod pruebas {
         git(&carpeta, &["commit", "-qm", "uno"]);
         std::fs::write(carpeta.join("suelto.txt"), "x").unwrap();
 
-        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores()).unwrap();
+        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         let nuevo = |titulo: &str| Nuevo { titulo: titulo.into(), envio: envio("hola") };
         let uno = taller.hilos.abrir(proyecto.id, nuevo("Pago con tarjeta")).unwrap();
@@ -416,7 +428,7 @@ mod pruebas {
         std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
         git(&carpeta, &["add", "-A"]);
         git(&carpeta, &["commit", "-qm", "uno"]);
-        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores()).unwrap();
+        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         let nuevo = Nuevo { titulo: "Pago".into(), envio: envio("cambia el recibo") };
         let hilo = taller.hilos.abrir(proyecto.id, nuevo).unwrap().hilo;

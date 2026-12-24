@@ -617,6 +617,15 @@ impl Consumos for ConsumosDoble {
     fn borrar(&self, _: Option<i64>) -> Result<(), ErrorConsumo> {
         unimplemented!("los hilos no borran")
     }
+    fn buscar_anterior(&self, _: i64, _: &Path, _: i64) -> Result<Hallazgo, ErrorConsumo> {
+        Ok(Hallazgo::default())
+    }
+    fn sumar_anterior(&self, _: i64, _: &Path, _: i64) -> Result<Hallazgo, ErrorConsumo> {
+        Ok(Hallazgo::default())
+    }
+    fn quitar_anterior(&self, _: i64) -> Result<(), ErrorConsumo> {
+        Ok(())
+    }
 }
 
 pub struct Mundo {

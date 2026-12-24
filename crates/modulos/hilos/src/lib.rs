@@ -446,6 +446,10 @@ impl Hilos for ModuloHilos {
         self.0.vaciar(hilo)
     }
 
+    fn estreno(&self, proyecto: i64) -> Result<Option<i64>, ErrorHilos> {
+        self.0.repo.estreno(proyecto)
+    }
+
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
         self.0.repo.todos(proyecto)
     }

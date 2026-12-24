@@ -8,6 +8,7 @@ import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Menu } from "../../ui/Menu";
 import { Pestanas } from "../../ui/Pestanas";
+import { Anterior } from "./Anterior";
 import { Detalle, type Grupo } from "./Detalle";
 import { Resumen } from "./Resumen";
 import { Tiempo } from "./Tiempo";
@@ -166,6 +167,7 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
       </header>
       {exportado?.clave === clave && <p role={exportado.fallo ? "alert" : "status"}>{exportado.texto}</p>}
       {contenido()}
+      {elegido && alcance.hilo === null && <Anterior key={`anterior-${elegido.id}`} puente={puente} proyecto={elegido} alCambiar={releer} />}
       {/* Con `key`: una confirmación abierta nunca cambia de proyecto por debajo. */}
       <Datos key={alcance.proyecto ?? "todos"} puente={puente} proyectos={elegido ? [elegido] : proyectos} unico={elegido ?? null} alBorrar={releer} />
     </div>

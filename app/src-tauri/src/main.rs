@@ -90,6 +90,9 @@ fn main() -> ExitCode {
             comandos::equipo,
             comandos::consumo,
             comandos::exportar_consumo,
+            comandos::buscar_consumo_anterior,
+            comandos::sumar_consumo_anterior,
+            comandos::quitar_consumo_anterior,
             comandos::consumo_en_pausa,
             comandos::pausar_consumo,
             comandos::borrar_consumo,
@@ -144,10 +147,16 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let simulado = std::env::var_os("MALACATE_SIMULADO").is_some_and(|v| v == "1");
     let datos = app.path().app_data_dir()?;
     let datos = if simulado { datos.join("simulado") } else { datos };
-    let motores = if simulado { demo::motores() } else { taller::motores(&datos) };
-    let mut taller = Taller::abrir(&datos, &app.path().home_dir()?, motores)?;
+    let casa = app.path().home_dir()?;
+    let (motores, registros) = if simulado {
+        (demo::motores(), demo::registros(&datos))
+    } else {
+        (taller::motores(&datos), taller::registros(&casa))
+    };
+    let mut taller = Taller::abrir(&datos, &casa, motores, registros)?;
     if simulado {
         taller.github = Arc::new(demo_github::GitHubDemo::nuevo(taller.git.clone()));
+        demo::inventar_registros(&datos, &taller.proyectos.listar().unwrap_or_default());
     }
 
     // Antes de abrir la ventana: así no nace con otros colores.

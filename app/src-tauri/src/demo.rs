@@ -1,10 +1,13 @@
 //! IAs simuladas, para usar la ventana sin gastar cuota: MALACATE_SIMULADO=1.
 
 use crate::taller::Motores;
+use consumo::Registros;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
+use contratos::proyectos::Proyecto;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+use std::path::Path;
 use std::sync::Arc;
 use std::thread::sleep;
 use std::time::Duration;
@@ -18,6 +21,49 @@ struct Turno {
 
 pub fn motores() -> Motores {
     [Ia::Claude, Ia::Codex, Ia::Antigravity].map(|ia| Arc::new(Simulada(ia)) as Arc<dyn Motor>).into()
+}
+
+/// Aparte de los de verdad, que en modo simulado no se tocan.
+pub fn registros(datos: &Path) -> Registros {
+    Registros { claude: Some(datos.join("registros/claude")), codex: Some(datos.join("registros/codex")) }
+}
+
+/// Unas sesiones de hace días, para probar «Lo de antes de Malacate».
+pub fn inventar_registros(datos: &Path, proyectos: &[Proyecto]) {
+    let hoy = nucleo::ahora() / 86_400_000;
+    for proyecto in proyectos {
+        let cwd = proyecto.carpeta.display().to_string();
+        let nombre: String = cwd.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+        let lineas: Vec<String> = (1..=12)
+            .flat_map(|n| {
+                let fecha = format!("{}T1{}:20:00.000Z", dia(hoy - 3 * n), n % 9);
+                let comun = json!({"sessionId": format!("s{}", n / 3), "cwd": cwd, "timestamp": fecha});
+                let mut pide = comun.clone();
+                pide["type"] = json!("user");
+                let mut responde = comun;
+                responde["type"] = json!("assistant");
+                responde["message"] = json!({"id": format!("m{n}"), "model": "claude-sonnet-5-6", "usage": {
+                    "input_tokens": 900 * n, "cache_read_input_tokens": 30_000 * n,
+                    "cache_creation_input_tokens": 2_000 * n, "output_tokens": 700 * n}});
+                [pide.to_string(), responde.to_string()]
+            })
+            .collect();
+        let carpeta = datos.join("registros/claude").join(nombre);
+        let _ = std::fs::create_dir_all(&carpeta)
+            .and_then(|()| std::fs::write(carpeta.join("inventada.jsonl"), lineas.join("\n")));
+    }
+}
+
+/// Días desde 1970 a «2026-12-24».
+fn dia(dias: i64) -> String {
+    let z = dias + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
 }
 
 fn texto(que: &str) -> EventoMotor {

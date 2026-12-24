@@ -537,6 +537,10 @@ export type Por = "Ia" | "Modelo" | "Esfuerzo" | "Tarea" | "Proyecto" | "Hilo" |
 
 export type Suma = { turnos: number, 
 /**
+ * De esos, cuántos son de antes de Malacate: no se sabe cuánto tardaron.
+ */
+anteriores: number, 
+/**
  * De esos, en cuántos la IA no informó sus tokens: no son cero.
  */
 sin_tokens: number, 
@@ -572,6 +576,26 @@ sin_precio: number,
  * Alguna cifra usa un supuesto: el tramo bajo del precio o una lista de referencia.
  */
 estimado: boolean, };
+
+export type Anterior = { ia: Ia, sesiones: number, turnos: number, 
+/**
+ * Milisegundos Unix del primero y del último.
+ */
+desde: number, hasta: number, tokens: number, };
+
+export type Hallazgo = { 
+/**
+ * Una por IA que dejó algo.
+ */
+anteriores: Array<Anterior>, 
+/**
+ * Archivos o líneas que no se entendieron: la cuenta puede quedar corta.
+ */
+saltados: number, 
+/**
+ * Turnos anteriores que ya están sumados.
+ */
+sumados: number, };
 
 export type Fila = { 
 /**
