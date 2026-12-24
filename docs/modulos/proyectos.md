@@ -1,6 +1,6 @@
 # Módulo `proyectos`
 
-- Estado: construido en el corte 1A; todavía sin pantalla
+- Estado: construido en el corte 1A, con pantalla
 - Contrato: `crates/contratos/src/proyectos.rs` · versión 0.1.0
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
@@ -63,6 +63,6 @@ No se apaga: es parte del corazón de la app.
 
 ## Pendientes y riesgos
 
-- Definir qué pasa si la carpeta se mueve o se cambia por un enlace después de registrada: la ruta solo se revisa al registrar.
+- Si la carpeta se mueve o se cambia por un enlace, `hilos` no abre el turno y lo dice. Falta poder señalar la nueva ubicación.
 - En macOS, que no distingue mayúsculas, falta comprobar que la misma carpeta escrita de otra forma no entre dos veces.
 - Una carpeta oculta directa de la personal (`~/.ssh`, `~/.config`, `~/.local`) o lo que tenga dentro no entra: ahí hay llaves, sesiones y los datos de la app en Linux. En macOS y Windows los datos de la app viven en otro lugar y falta cubrirlo.

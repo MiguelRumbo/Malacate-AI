@@ -1,8 +1,8 @@
 # Módulo `hilos`
 
-- Estado: corte 1A construido; falta conectarlo a la ventana (A7)
+- Estado: corte 1A construido, con pantalla
 - Contrato: `crates/contratos/src/hilos.rs` · versión 0.1.0
-- Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/` (A9)
+- Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
@@ -47,10 +47,13 @@ No se apaga: es parte del corazón de la app.
 4. La respuesta se guarda cada 500 ms y al cambiar de evento. Cada evento se guarda conforme llega.
 5. Si la IA pide permiso, decide `permisos`: permitir, negar o preguntar. Al preguntar el hilo queda en `EsperaPermiso`; puede haber varias a la vez. La decisión se guarda antes de contestar a la IA, y todo error cuenta como no.
 6. Al terminar bien sale el siguiente mensaje de la cola. Con límite, error o `detener` queda `Interrumpido` y la cola no avanza sola: la reactivan `enviar` (al final de la cola) o `continuar`.
+7. Si la IA no recibió el mensaje interrumpido, `enviar` lo saca antes que la cola. Si la persona lo detuvo, no: escribir otra cosa no revive lo que canceló.
 
-`continuar` retoma la sesión guardada de la IA con «Continúa donde quedaste. Revisa primero qué quedó hecho.» y el modelo, esfuerzo y modo del último envío; si la IA nunca abrió sesión con ese mensaje, manda otra vez el original para no perderlo. Si el último turno sí había acabado, solo saca la cola.
+`continuar` retoma la sesión guardada de la IA con «Continúa donde quedaste. Revisa primero qué quedó hecho.» y el modelo, esfuerzo y modo del último envío; si la IA nunca recibió ese mensaje (lo dice `EventoMotor::Sesion`), manda otra vez el original para no perderlo. Si el último turno sí había acabado, solo saca la cola.
 
-Si la app se cerró a medias, al abrir todo turno en marcha queda `Interrumpido(AppCerrada)`, sus permisos vencen y no se reenvía nada. La cola se conserva.
+Si la app se cerró a medias, al abrir todo turno en marcha queda `Interrumpido(AppCerrada)`, sus permisos vencen y no se reenvía nada. La cola se conserva; un hilo quieto con cola también queda `Interrumpido`, para poder continuarlo.
+
+Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesión guardada y el error lo dice: el siguiente empieza sin memoria, pero el hilo tiene salida.
 
 ## Decisiones de diseño
 
@@ -59,6 +62,8 @@ Si la app se cerró a medias, al abrir todo turno en marcha queda `Interrumpido(
 - Si la base falla, se suelta la sesión (eso cierra la CLI). Si tampoco se puede guardar el cierre, el hilo se repara en el siguiente `enviar`, `detener` o `continuar`, o al abrir la app.
 - Las reglas del proyecto no se copian: se leen al abrir cada turno.
 - El historial se lee por páginas.
+- Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Las solicitudes de permiso nunca.
+- Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 - `EventoMotor::Cuota` se ignora hasta el 1B.
 
 Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo), `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
@@ -70,4 +75,5 @@ Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo), `repositorio.rs` (todo el 
 ## Pendientes y riesgos
 
 - Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
+- Detener puede tardar unos 13 segundos si la IA no responde; la pantalla no lo explica.
 - Definir cómo propone hilos el chat principal con cada IA.

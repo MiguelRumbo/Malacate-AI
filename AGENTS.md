@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa 0 terminada: `crates/` tiene los contratos, los motores, el freno y el ensayo. Todavía no hay ventana. Sigue el [plan de la etapa 1](docs/planes/2026-12-23-etapa-1-continuidad.md); va en el corte 1A.
+Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): el corte 1A ya tiene ventana, proyectos, conversación guardada y permisos. Sigue el corte 1B, el relevo entre IAs.
 
 ## Con quién trabajas
 
@@ -67,6 +67,8 @@ MiguelRumbo dirige el producto y no programa. Por eso:
 | Actualizar los tipos de la pantalla tras cambiar un contrato | `MALACATE_TIPOS=1 cargo test -p contratos` |
 | Probar todo, sin red ni cuota | `cargo test --workspace` |
 | Lo mismo que revisa el pull request | `cargo fmt --all -- --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace` |
+| Abrir la app con IAs simuladas, sin gastar | `npm --prefix app ci --ignore-scripts && npm --prefix app run build && MALACATE_SIMULADO=1 cargo run -p malacate` |
+| Probar la pantalla | `npm --prefix app test && npm --prefix app run tipos` |
 | Ver versión, modelos y cuota de cada IA, sin gastar | `cargo run -p ensayo -- consultar` |
 | Ensayo con IAs reales. **Gasta cuota: pregunta antes** | `cargo run -p ensayo -- real --gasta-cuota` |
 

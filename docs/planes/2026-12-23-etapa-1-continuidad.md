@@ -216,7 +216,7 @@ Comandos: `proyectos`, `elegir_carpeta`, `registrar_proyecto`, `motores` (IA, ve
 - [x] Datos en la carpeta de datos del sistema, identificador `ai.malacate.app`.
 - [x] `registrar_proyecto` solo acepta la carpeta que devolvió el diálogo, no una ruta escrita por la pantalla.
 - [x] Política de contenido sin orígenes externos ni código en línea; sin permisos de archivos ni de terminal para la pantalla.
-- [ ] Al cerrar la ventana con un turno en marcha: preguntar, y `Hilos::cerrar` antes de salir.
+- [x] Al cerrar la ventana con un turno en marcha: preguntar, y `Hilos::cerrar` antes de salir.
 - [x] `MALACATE_SIMULADO=1` arma motores simulados con una base aparte, para probar sin gastar cuota.
 - [x] Prueba: enviar, aprobar y leer la historia por los comandos, con motor simulado.
 
@@ -246,9 +246,9 @@ Archivos: `app/src/modulos/{proyectos,hilos,motores,permisos}/`, `app/src/App.ts
 
 ### A10. Revisión y seguridad
 
-- [ ] Revisor contra este plan y auditor sobre A4 a A7: escapar del encierro, aprobar por engaño, comandos del puente y texto malicioso en la conversación.
-- [ ] `npm audit`, `cargo audit` y búsqueda de secretos en el cambio.
-- [ ] Cada hallazgo se corrige con una prueba que lo reproduce.
+- [x] Revisor contra este plan y auditor sobre A4 a A7: escapar del encierro, aprobar por engaño, comandos del puente y texto malicioso en la conversación.
+- [x] `npm audit`, `cargo audit` y búsqueda de secretos en el cambio.
+- [x] Cada hallazgo se corrige con una prueba que lo reproduce.
 
 ### A11. Prueba de uso
 

@@ -1,6 +1,6 @@
 # Módulo `permisos`
 
-- Estado: en construcción. Existen el freno (`evaluar`) y las solicitudes; faltan reglas recordadas (corte 1C) y pantalla
+- Estado: corte 1A construido, con pantalla; faltan las reglas recordadas (corte 1C)
 - Contrato: `crates/contratos/src/permisos.rs` · versión 0.3.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación

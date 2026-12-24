@@ -42,8 +42,13 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Desactivar ganchos y monitores al leer | RF-23 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |
 | Abrir un repo ajeno | Sus ganchos o MCP corren sin aviso | Pedir confianza la primera vez | RF-20 |
-| Conversación guardada | Un secreto queda escrito en el historial | Detectar y tapar antes de guardar y de relevar | RNF-02 |
-| Procesos | Una IA sigue trabajando tras detenerla o cerrar | Cerrar el árbol de procesos y revisar al abrir | RF-14, RF-24 |
+| Conversación guardada | Un secreto queda escrito en el historial | Detectar y tapar antes de guardar y de relevar (llega en el corte 1B) | RNF-02 |
+| Procesos | Una IA sigue trabajando tras detenerla o cerrar | Cerrar el árbol de procesos; en Linux la CLI muere si la app muere de golpe | RF-14, RF-24 |
+| IA encerrada | Prepara en un turno algo que le abra más en el siguiente | Lo que decide el encierro no se puede escribir desde adentro; se prueba en dos turnos seguidos | RF-20 |
+| Llavero del sistema | Una IA lee las claves de otros programas | Solo pasa la ruta exacta de su propia clave | RF-20 |
+| Conversaciones de una CLI | Un proyecto lee o altera las de otro | Una carpeta por proyecto en Antigravity | RF-11 |
+| Carpeta registrada | Se cambia por un enlace a otro lugar | Se comprueba al abrir cada turno | RF-10 |
+| Salida de una acción | Llena el disco o congela la ventana | Se recorta a 64 KB por tramo | RF-12 |
 | Texto de la IA en pantalla | Contenido que ejecuta código en la ventana | Mostrar como texto, sin HTML crudo; política de contenido estricta | RNF-03 |
 
 ## Riesgos abiertos
@@ -53,7 +58,10 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - La base local no va cifrada. Quien entre a la sesión del equipo puede leerla.
 - La detección de secretos nunca es completa.
 - Alguna CLI podría no dejar interceptar una acción delicada, o actuar sin consultar a la app según su propia configuración. Se comprueba en la etapa 0; mientras no se resuelva, no se ofrece Auto con ese motor ([ADR 0006](adr/0006-permisos-automaticos.md)).
-- **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)); en otros sistemas no se ofrece. Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet y agregar archivos en su propia carpeta `~/.gemini/antigravity-cli`.
+- **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)); en otros sistemas no se ofrece. Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
+- Si la app muere de golpe, un comando que Claude o Codex ya habían abierto puede seguir hasta terminar.
+- Nada limita cuánto puede escribir una IA en total durante un turno muy largo.
+- El pull request no corre `cargo audit`; se corre a mano al cerrar cada corte.
 - **Codex** cumple las reglas personales de `~/.codex/rules` sin consultar. Falta avisar si existen.
 - **Lo que corre por dentro** una prueba, compilación o instalación no se ve. Contenerlo pide aislar el proceso.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.

@@ -183,3 +183,35 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Pendientes:**
 - [ ] Aprobación del plan y de los dos ADR.
 - [ ] Instalar `libwebkit2gtk-4.1-dev`.
+
+## 2026-12-23: Corte 1A, primera ventana
+
+**Contexto:** MiguelRumbo aprobó el plan de la etapa 1 y pidió seguir hasta abrir el pull request.
+
+**Hecho:** la app abre una ventana con proyectos, conversación guardada, permisos, cola, Detener y Continuar. Antigravity trabaja encerrada en Linux.
+
+**Decisiones:**
+- [MiguelRumbo] Aprobar el plan, los ADR 0011 y 0012 y sus descargas; `cargo-audit` se agregó con su permiso.
+- [Claude] Toda `.git` queda en solo lectura para Antigravity, así que no puede guardar cambios en Git. Proteger solo algunos archivos se podía rodear.
+- [Claude] Del llavero pasa únicamente la clave de Antigravity, por su ruta. Se descartó apagarla y se descartó un llavero aparte.
+- [Claude] Cada proyecto guarda por separado sus conversaciones de Antigravity. No se ven las que la persona tenga en `agy`.
+- [Claude] `EventoMotor::Sesion` significa «la IA ya recibió el mensaje». El tipo no cambia, se aclara en el contrato.
+- [Claude] Un mensaje que la IA no recibió sale antes que el siguiente, salvo que la persona lo haya detenido.
+- [Claude] Tras dos fallos seguidos sin recibir el mensaje se olvida la sesión de esa IA, y se avisa.
+- [Claude] No se registran carpetas ocultas de la carpeta personal: ahí hay llaves y sesiones.
+- [Claude] La pantalla no espera a revisar las IAs para mostrar la conversación.
+
+**Comprobado:**
+- Pruebas de Rust y de pantalla, y revisión de dependencias sin vulnerabilidades conocidas.
+- Ventana real con IAs simuladas: permisos, cola, detener, límite, cierre con trabajo en marcha y muerte repentina a media respuesta.
+- La ventana reconoce las tres IAs instaladas y Antigravity abre sesión dentro del encierro. No se envió ningún mensaje real.
+
+**Imprevistos:**
+- La auditoría encontró tres fallos altos en el encierro y la revisión, dos formas de perder un mensaje. Corregidos; dejaron las lecciones L-0007 y L-0008 y ampliaron la L-0006.
+- El modo automático bloqueó una comprobación contra el llavero real. Se hizo con uno falso en un bus privado.
+
+**Pendientes:**
+- [ ] A11: prueba con IAs reales, hasta 5 mensajes por IA. Pide permiso porque gasta cuota.
+- [ ] Probar el diálogo del sistema para elegir carpeta; en la prueba el proyecto se agregó directo a la base.
+- [ ] Decidir los riesgos abiertos de [seguridad](seguridad.md).
+- [ ] Al llegar el relevo (1B): `continuar` arrastra el modelo y el esfuerzo de la IA anterior.

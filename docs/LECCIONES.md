@@ -55,9 +55,27 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 
 ## L-0006 · El encierro de una CLI se prueba, no se supone
 - **Estado:** activa
-- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores
+- **Fecha:** 2026-12-23 · **Veces:** 2 · **Alcance:** proyecto · **Módulo:** motores
 - **Qué pasó:** El modo de Codex «solo la carpeta» leía todo el disco y dejaba publicar en un remoto local.
 - **Causa:** Se confió en el nombre del modo y no se midió qué permitía.
-- **Regla:** Comprueba con comandos reales qué deja leer, escribir y publicar cada modo antes de ofrecerlo.
+- **Regla:** Comprueba con comandos reales qué deja leer, escribir y publicar cada modo antes de ofrecerlo. Pruébalo en dos turnos seguidos y con enlaces: lo que la IA escribe en uno puede abrirle algo en el siguiente.
 - **Cómo detectarlo:** `codex sandbox` con lecturas y escrituras fuera de la copia, sin gastar cuota.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0007 · Se protege la carpeta entera, no la lista de archivos que hoy importan
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 2 · **Alcance:** proyecto · **Módulo:** motores
+- **Qué pasó:** Con `.git/config` y `.git/hooks` en solo lectura, se podía mover `.git` o crear `.git/commondir`, y Git ejecutó un programa ajeno.
+- **Causa:** Se protegieron los archivos conocidos y no lo que se puede crear a su lado o mover por encima.
+- **Regla:** Ante una carpeta que da permisos o lanza programas, monta entera en solo lectura y prueba a moverla, reemplazar su carpeta de arriba y crear archivos nuevos dentro.
+- **Cómo detectarlo:** Las pruebas de `encierro.rs` corren esos tres ataques con `bwrap` de verdad.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0008 · Un doble de prueba no define lo que significa un evento
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos, motores
+- **Qué pasó:** Detener pronto a Codex y continuar perdía el mensaje, con todas las pruebas en verde.
+- **Causa:** `hilos` leía `Sesion` como «mensaje recibido»; Codex la mandaba al abrir la conversación. El motor de prueba copiaba la suposición de `hilos`.
+- **Regla:** Escribe en el contrato qué garantiza cada evento y pruébalo en cada adaptador, no solo en quien lo usa.
+- **Cómo detectarlo:** Interrumpir cada adaptador entre abrir la conversación y enviar el mensaje.
 - **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
