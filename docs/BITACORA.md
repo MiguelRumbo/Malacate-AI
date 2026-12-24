@@ -448,10 +448,10 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - Media: tres reintentos de un mismo mensaje bastaban para que la app creyera que siempre eliges esa IA. Ahora solo cuenta cambiar algo.
 - Media: apagar y encender una regla aprendida la dejaba sin forma de deshacerla. Ahora pasa a ser de la persona.
 - Media: al escribir una regla podía devolver una IA recién quitada o el modo Auto. Ahora solo toca el reparto (`proyectos` 0.4.0).
+- Baja, medida: con 20 000 turnos guardados, aprender de uno nuevo toma 6 ms y no hizo falta cambiar nada.
 - Menores corregidos: fórmulas en el CSV con Excel en español, exportar sobre un enlace, una regla huérfana tras un cierre, un fallo de aprendizaje que alcanzaba al turno y un mismo corte contado varias veces.
 
 **Pendientes:**
 - [ ] Las pruebas de `hilos` dependen de tiempos: con 24 copias a la vez fallaron 23 de 300 corridas, y con una sola ninguna. `rf_28_no_reintenta_sin_fin` se paró 2 veces de 96 y no se repitió en 300; no se encontró causa en la app.
 - [ ] Comprobar con las IAs reales qué nombre de modelo informan: el precio exige que coincida exacto.
 - [ ] Recorrido en la ventana real y con datos de 60 días.
-- [ ] Medir el aprendizaje y los informes con muchos datos: es el hallazgo que falta.

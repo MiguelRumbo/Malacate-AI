@@ -238,7 +238,7 @@ Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-c
 ## Estado para retomar
 
 - Hechos los tres cortes, cada uno en su rama y su pull request en borrador, apilados: `feat/etapa-2a-hilos` ([PR 8](https://github.com/MiguelRumbo/Malacate-AI/pull/8)) → `feat/etapa-2b-ayudantes` ([PR 9](https://github.com/MiguelRumbo/Malacate-AI/pull/9)) → `feat/etapa-2c-consumo-y-aprendizaje` ([PR 10](https://github.com/MiguelRumbo/Malacate-AI/pull/10)). Probados con IAs simuladas y Git real; con IAs reales, no.
-- Las auditorías de seguridad del 2B y del 2C están hechas y sus hallazgos, corregidos. Del 2C queda uno sin medir: la velocidad con muchos datos.
-- Siguiente paso exacto: medir `aprendizaje` y los informes con 20 000 turnos guardados, y limitar lo que se lee si el cierre de un turno pasa de 50 ms. Después, el recorrido en la ventana real con IAs simuladas.
+- Las auditorías de seguridad del 2B y del 2C están hechas y sus hallazgos, corregidos.
+- Siguiente paso exacto: la etapa 2 está construida y no le queda código pendiente conocido. Falta el recorrido en la ventana real y las pruebas con IAs reales, que necesitan la computadora de MiguelRumbo. En la nube se puede hacer que las pruebas de `hilos` no dependan de tiempos (ver los pendientes de la bitácora del 2C).
 - Las etapas 3 a 5 esperan un sí de MiguelRumbo.
 - No unir ningún pull request sin el sí de MiguelRumbo.

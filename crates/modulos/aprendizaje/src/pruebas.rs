@@ -582,3 +582,24 @@ fn rf_49_tres_hilos_que_topan_a_la_vez_son_un_solo_corte() {
     }
     assert_eq!(m.ajustes(), vec![]);
 }
+
+#[test]
+fn con_veinte_mil_turnos_aprender_no_hace_esperar() {
+    let m = mundo();
+    m.dias(0, 0);
+    m.modulo
+        .base
+        .con(|c| {
+            c.execute_batch(
+                "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 20000)
+                 INSERT INTO aprendizaje_hechos SELECT h.turno + 100000 + i, h.proyecto, h.cuando + i, h.datos
+                 FROM aprendizaje_hechos h, n;",
+            )
+        })
+        .unwrap();
+    let empezo = std::time::Instant::now();
+    m.dias(1, 1);
+    // Sin optimizar y en una máquina ocupada tiene que sobrar.
+    assert!(empezo.elapsed().as_millis() < 900, "{:?}", empezo.elapsed());
+    assert_eq!(repositorio::hechos(&m.modulo.base, 1).unwrap().len(), 20_002);
+}
