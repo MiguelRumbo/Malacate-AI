@@ -1,6 +1,6 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1C; del 2A, abrir, entregar, archivar, borrar y restaurar hilos, todavía sin pantalla
+- Estado: construido hasta el corte 1C; del 2A, hilos propios con tope, entrega y papelera, con pantalla
 - Contrato: `crates/contratos/src/hilos.rs` · versión 0.6.0
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1

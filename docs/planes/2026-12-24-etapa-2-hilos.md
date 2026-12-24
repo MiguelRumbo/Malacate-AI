@@ -108,10 +108,10 @@ El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la
 
 ### 2A-5 y 2A-6. Pantallas
 
-- [ ] La barra muestra los hilos bajo su proyecto: título, IA y estado en palabras. «Abrir hilo» pide título, objetivo, IA y modo, y avisa cuántos archivos sin guardar no viajan.
-- [ ] En «Trabajo»: Pausar, Archivar, Borrar y Restaurar, con el efecto escrito al lado, como en la pantalla 06. Vaciar la papelera confirma con nombre y número de archivos.
-- [ ] «Te necesita» junta permisos, hilos detenidos por error o cuota y entregas sin ver, de todos los proyectos, con su total en la barra. Lo arma la pantalla con lo que ya ofrecen `permisos` e `hilos`: no hace falta otro contrato.
-- [ ] Pruebas de pantalla `rf_31` a `rf_36` y `rf_35`, con teclado y con «reducir movimiento».
+- [x] La barra muestra los hilos bajo su proyecto: título, IA y estado en palabras. «Abrir hilo» pide título, objetivo, IA y modo, y avisa cuántos archivos sin guardar no viajan.
+- [x] En «Trabajo»: Pausar, Archivar, Borrar y Restaurar, con el efecto escrito al lado, como en la pantalla 06. Vaciar la papelera confirma con nombre y número de archivos.
+- [x] «Te necesita» junta permisos e hilos que se detuvieron sin que la persona lo pidiera, de todos los proyectos, con su total en la barra. Lo arma la pantalla con lo que ya ofrecen `permisos` e `hilos`: no hace falta otro contrato. Las entregas sin ver llegan con los ayudantes (2B): hoy solo entrega la persona, así que ya las vio.
+- [x] Pruebas de pantalla `rf_31` a `rf_36` y `rf_35`, con teclado y con «reducir movimiento».
 
 ---
 
@@ -233,4 +233,5 @@ Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-c
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: rama `feat/etapa-2a-hilos` y pieza 2A-1, empezando por el ADR 0015.
+- Hechas: todo el corte 2A, en la rama `feat/etapa-2a-hilos`, con su pull request en borrador hacia `main`. Probado con IAs simuladas y Git real; con IAs reales, no.
+- Siguiente paso exacto: rama `feat/etapa-2b-ayudantes` desde `feat/etapa-2a-hilos`, y el ADR 0016.

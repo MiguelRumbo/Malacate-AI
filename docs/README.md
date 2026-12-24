@@ -18,7 +18,7 @@
 
 | Módulo | Estado | Contrato | Doc |
 |---|---|---|---|
-| app | en construcción, corte 1C | no ofrece | [modulos/app.md](modulos/app.md) |
+| app | en construcción, corte 2A | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | en construcción, corte 1B | 0.2.0 | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | en construcción, corte 2A | 0.6.0 | [modulos/hilos.md](modulos/hilos.md) |
