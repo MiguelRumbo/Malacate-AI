@@ -93,7 +93,7 @@ Consultado el 2026-12-24.
 - [ ] Leer sus registros viejos de Claude y Codex: solo números. Ya está construido (3E); están en su PC, así que lo pulsa ahí ([cómo](probar-la-rama.md#tu-consumo-de-antes)).
 - [x] Una librería para escribir en la terminal. Fueron dos piezas ([por qué](../adr/0029-terminal-propia-y-medidores.md)).
 - [x] Una librería para medir CPU y memoria en Windows y macOS. Falta verla en esos sistemas.
-- [ ] La Agenda de la lámina 34.
+- [x] La Agenda de la lámina 34 ([reglas](../adr/0030-agenda.md)).
 
 ## Necesito de MiguelRumbo
 

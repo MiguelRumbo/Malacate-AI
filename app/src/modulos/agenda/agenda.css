@@ -1,0 +1,328 @@
+.agenda {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 28px 32px 32px;
+  overflow-wrap: anywhere;
+}
+
+.agenda h1,
+.programar h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.agenda h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.agenda p,
+.programar p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.agenda small,
+.programar small {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.agenda [role="alert"],
+.programar [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.agenda ul,
+.agenda ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.agenda > header > div {
+  flex: 1;
+  min-width: 240px;
+}
+
+.agenda .en-marcha {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.agenda-aviso {
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+}
+
+.agenda-vacia {
+  padding: 40px 0;
+  text-align: center;
+}
+
+.agenda .agenda-pie {
+  color: var(--tinta3);
+}
+
+.agenda-figura {
+  display: inline-flex;
+  flex: none;
+  justify-content: center;
+  min-width: 24px;
+  color: var(--ia, var(--tinta3));
+}
+
+/* Siete columnas; en una ventana angosta, una debajo de otra. */
+.agenda-semana {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  min-height: 320px;
+  border: 1px solid var(--linea-suave);
+  border-radius: var(--radio-bloque);
+}
+
+.agenda-semana > li {
+  min-width: 0;
+  padding: 8px 6px;
+}
+
+.agenda-semana > li + li {
+  border-left: 1px solid var(--linea-suave);
+}
+
+.agenda-semana h2 button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  padding: 4px 6px 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta2);
+  font: 700 18px/24px var(--letra);
+  cursor: pointer;
+}
+
+.agenda-semana h2 button:hover {
+  background: var(--hundido);
+}
+
+.agenda-semana [aria-current="date"] h2 button,
+.agenda-semana [aria-current="date"] h2 small {
+  color: var(--tinta);
+}
+
+.agenda-semana li ul,
+.agenda-dia ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.agenda-semana li li button,
+.agenda-dia li button {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: var(--radio-bloque);
+  background: var(--hundido);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agenda-semana li li button:hover,
+.agenda-dia li button:hover {
+  border-color: var(--linea);
+}
+
+.agenda-semana time {
+  color: var(--tinta2);
+  font-weight: 400;
+  text-align: right;
+}
+
+.agenda-semana li li strong,
+.agenda-semana li li small,
+.agenda-dia li small,
+.agenda-dia li p {
+  grid-column: 1 / -1;
+}
+
+.agenda-semana li li strong {
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.agenda-dia {
+  max-width: var(--columna);
+}
+
+.agenda-dia > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.agenda-dia h2 {
+  flex: 1;
+}
+
+.agenda-dia li button {
+  grid-template-columns: auto auto 1fr;
+}
+
+.agenda-lista {
+  margin-top: 4px;
+}
+
+.agenda-lista li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.agenda-lista li > div {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.agenda-lista li > div > span {
+  color: var(--tinta3);
+  font-weight: 400;
+}
+
+.agenda-lista strong {
+  margin-right: 8px;
+  color: var(--tinta);
+  font-weight: 500;
+}
+
+.agenda-lista .apagada strong {
+  color: var(--tinta3);
+}
+
+.agenda-lista .agenda-figura {
+  min-width: 28px;
+}
+
+.agenda-lista .boton {
+  min-width: var(--alto-boton);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.agenda-lista .enlace {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.programar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding: 28px 24px 32px;
+}
+
+.programar-hora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.programar-hora > div {
+  display: flex;
+  gap: 4px;
+}
+
+.programar-hora button {
+  width: var(--alto-boton);
+  height: var(--alto-boton);
+  border: 1px solid var(--linea);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--tinta2);
+  font: inherit;
+  cursor: pointer;
+}
+
+.programar-hora button[aria-pressed="true"] {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--inverso);
+}
+
+.programar-hora input {
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+}
+
+.programar .programar-hora input[type="text"] {
+  width: 76px;
+}
+
+.programar-quitar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 1100px) {
+  .agenda-semana {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .agenda-semana > li + li {
+    border-top: 1px solid var(--linea-suave);
+    border-left: 0;
+  }
+}

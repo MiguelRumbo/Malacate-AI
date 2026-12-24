@@ -28,6 +28,7 @@ hilos.workspace = true
 motores.workspace = true
 agentes.workspace = true
 capacidades.workspace = true
+agenda.workspace = true
 pipelines.workspace = true
 comparaciones.workspace = true
 navegador.workspace = true

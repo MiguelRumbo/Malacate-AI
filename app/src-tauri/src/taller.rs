@@ -1,11 +1,13 @@
 //! El único lugar que conoce los módulos concretos.
 
+use agenda::{Mias, ModuloAgenda};
 use agentes::ModuloAgentes;
 use aprendizaje::ModuloAprendizaje;
 use capacidades::{Lugares, ModuloCapacidades};
 use comparaciones::ModuloComparaciones;
 use consumo::{ModuloConsumo, Registros};
 use contexto::ModuloContexto;
+use contratos::agenda::Agenda;
 use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::capacidades::Capacidades;
@@ -57,6 +59,7 @@ pub struct Taller {
     pub comparaciones: Arc<dyn Comparaciones>,
     pub terminal: Arc<dyn Terminales>,
     pub pipelines: Arc<dyn Pipelines>,
+    pub agenda: Arc<dyn Agenda>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -186,6 +189,10 @@ impl Taller {
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
         let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone());
         let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
+        let manos = Box::new(Mias { hilos: hilos.clone(), pipelines: pipelines.clone() });
+        let agenda = ModuloAgenda::abrir(base.clone(), avisos.clone(), manos, Box::new(nucleo::ahora));
+        let agenda = Arc::new(agenda.map_err(|e| falla(format!("{e:?}")))?);
+        agenda.vigilar();
         let suyos = hilos.clone();
         let carpeta_de = move |hilo| {
             let carpeta = suyos.entorno(hilo).map_err(|_| "Ese hilo ya no está")?.carpeta;
@@ -208,6 +215,7 @@ impl Taller {
             comparaciones,
             terminal,
             pipelines,
+            agenda,
             hilos,
             motores,
             avisos,
@@ -233,8 +241,9 @@ impl Taller {
         self.motores.iter().map(leer).collect()
     }
 
-    /// Primero los comandos: así ninguno le pide algo a un hilo que se está cerrando.
+    /// Primero lo que empieza trabajo: así nadie le pide algo a un hilo que se está cerrando.
     pub fn cerrar(&self) {
+        self.agenda.cerrar();
         self.terminal.cerrar_todas();
         self.pipelines.cerrar();
         self.hilos.cerrar();
@@ -1053,6 +1062,17 @@ mod pruebas {
         let fin = taller.pipelines.aprobar(id, &parada.huella).unwrap();
         assert_eq!((fin.estado, fin.hechos.last().unwrap().como), (EstadoCorrida::Terminada, Como::Saltado));
 
+        // Que una revisión quede conforme no le da más vueltas a la siguiente: juntas no gastan sin fin.
+        let Paso::Ia { titulo, tarea, solo_lectura, ia, .. } = paso("Otra revisión", Tarea::Revisar, true) else {
+            panic!()
+        };
+        let otra = Paso::Ia { titulo, instrucciones: "Queda inconforme.".into(), tarea, solo_lectura, ia };
+        let pasos = vec![paso("Construir", Tarea::Implementar, false), paso("Revisar", Tarea::Revisar, true), otra];
+        let doble = taller.pipelines.crear(proyecto, &Receta { nombre: "Doble".into(), ..receta(pasos) }).unwrap();
+        let id = taller.pipelines.iniciar(doble.id, encargo("cambia el botón")).unwrap().id;
+        self::parada(&taller, id, Falta::MuchasVueltas);
+        assert_eq!((mensajes(&taller, id).len(), doble.sin_parar), (9, 9));
+
         let mut ajustes = nucleo::leer_ajustes(&taller.base).unwrap();
         ajustes.pipelines = false;
         nucleo::guardar_ajustes(&taller.base, &ajustes).unwrap();
@@ -1115,6 +1135,63 @@ mod pruebas {
         let (taller, _) = para_comparar(&base);
         parada(&taller, id, Falta::VistoBueno);
         assert_eq!(mensajes(&taller, id), enviado);
+        taller.cerrar();
+    }
+
+    /// Con hilos, permisos y pipelines de verdad. El reloj se prueba en el módulo.
+    #[test]
+    fn rf_76_lo_programado_abre_su_hilo_y_no_decide_por_la_persona() {
+        use contratos::agenda::*;
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let programa = |objetivo: &str, quien| Programa {
+            titulo: "Revisar pendientes".into(),
+            objetivo: objetivo.into(),
+            quien,
+            modo: Modo::Auto,
+            repositorio: None,
+            cuando: Cuando::Dias((0..7).collect()),
+            hora: 9 * 60,
+        };
+        let empezar = |programa: &Programa| {
+            let id = taller.agenda.crear(proyecto, programa).unwrap().id;
+            (id, taller.agenda.empezar(id).unwrap().veces.remove(0))
+        };
+        let hilo_de = |vez: &Vez| {
+            let todos = taller.hilos.todos(proyecto).unwrap();
+            todos.into_iter().find(|h| Some(h.id) == vez.hilo).unwrap()
+        };
+
+        // Un permiso delicado espera a la persona, y mientras no empieza otra vez.
+        let documenta = taller.agentes.todos(proyecto).unwrap().into_iter().find(|a| a.ficha.nombre == "Documenta");
+        let agente = documenta.unwrap().id;
+        let (id, vez) = empezar(&programa("publica la rama", Quien::Agente(agente)));
+        assert_eq!(vez.como, ComoFue::Empezo);
+        let solicitud = esperar("el permiso", || taller.permisos.pendientes().unwrap().pop());
+        let hilo = hilo_de(&vez);
+        assert_eq!((Some(solicitud.hilo), hilo.agente), (vez.hilo, Some(agente)));
+        assert!(hilo.titulo.unwrap().starts_with("Revisar pendientes "));
+        assert_eq!(taller.agenda.empezar(id), Err(ErrorAgenda::YaVa));
+        taller.permisos.resolver(solicitud.id, false).unwrap();
+        esperar("el fin", || (hilo_de(&vez).estado == Estado::Listo).then_some(()));
+        let otra = taller.agenda.empezar(id).unwrap().veces;
+        assert_eq!((otra.len(), otra[0].hilo == otra[1].hilo), (2, false));
+
+        // Un pipeline se queda en su primera parada.
+        let receta = taller.pipelines.todos(proyecto).unwrap().remove(0);
+        assert_eq!(receta.sin_parar, 1);
+        let (id, vez) = empezar(&programa("cambia el botón", Quien::Pipeline(receta.id)));
+        let corrida = taller.pipelines.corridas(proyecto).unwrap().remove(0);
+        assert_eq!(corrida.hilo, vez.hilo);
+        parada(&taller, corrida.id, Falta::VistoBueno);
+        assert_eq!(taller.agenda.empezar(id), Err(ErrorAgenda::YaVa));
+        assert_eq!(mensajes(&taller, corrida.id).len(), 1);
+
+        // Lo que ya no está se dice.
+        let (_, vez) = empezar(&programa("algo", Quien::Agente(999)));
+        assert_eq!(vez.como, ComoFue::Hilo(ErrorHilos::SinAgente));
+        let (_, vez) = empezar(&programa("algo", Quien::Pipeline(999)));
+        assert_eq!(vez.como, ComoFue::Pipeline(ErrorPipelines::NoExiste));
         taller.cerrar();
     }
 }

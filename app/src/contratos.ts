@@ -789,7 +789,11 @@ export type Receta = {
  */
 nombre: string, detalle: string, pasos: Array<PasoDePipeline>, };
 
-export type Pipeline = { id: number, proyecto: number, receta: Receta, };
+export type Pipeline = { id: number, proyecto: number, receta: Receta, 
+/**
+ * Lo más que hacen las IAs antes de la primera parada: cuántos mensajes, con las vueltas de una revisión.
+ */
+sin_parar: number, };
 
 export type EncargoDePipeline = { titulo: string, objetivo: string, 
 /**
@@ -959,7 +963,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**
@@ -1088,3 +1092,49 @@ hasta: number,
 fin: boolean, };
 
 export type ErrorTerminal = { "tipo": "Apagada" } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "MuyLargo" };
+
+export type Quien = { "tipo": "Reparto" } | { "tipo": "Agente", "dato": number } | { "tipo": "Pipeline", "dato": number };
+
+export type Cuando = { "tipo": "Dias", "dato": Array<number> } | { "tipo": "Fecha", "dato": string };
+
+export type Programa = { titulo: string, 
+/**
+ * Lo que se le pide cada vez.
+ */
+objetivo: string, quien: Quien, 
+/**
+ * Con el que empieza. Nunca `SinFreno`: no hay nadie delante.
+ */
+modo: Modo, 
+/**
+ * Uno de los del proyecto. `None`: el principal.
+ */
+repositorio: string | null, cuando: Cuando, 
+/**
+ * Minutos desde la medianoche, en la hora de este equipo.
+ */
+hora: number, };
+
+export type ComoFue = { "tipo": "Empezando" } | { "tipo": "Empezo" } | { "tipo": "Cerrada" } | { "tipo": "Apagada" } | { "tipo": "SigueOtra" } | { "tipo": "Cortada" } | { "tipo": "Hilo", "dato": ErrorHilos } | { "tipo": "Pipeline", "dato": ErrorPipelines };
+
+export type Vez = { 
+/**
+ * La hora a la que tocaba, en milisegundos Unix.
+ */
+cuando: number, como: ComoFue, hilo: number | null, };
+
+export type Cita = { id: number, proyecto: number, programa: Programa, 
+/**
+ * Apagada no empieza. Una de una sola vez se apaga al pasar su hora.
+ */
+encendida: boolean, 
+/**
+ * La siguiente, en milisegundos Unix. `None`: apagada, o ya pasó.
+ */
+sigue: number | null, 
+/**
+ * Las últimas, de la más nueva a la más vieja.
+ */
+veces: Array<Vez>, };
+
+export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "Base", "dato": string };

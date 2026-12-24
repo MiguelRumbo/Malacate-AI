@@ -110,6 +110,11 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
           </div>
           <p>{t.capacidadesDetalle}</p>
           <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.agenda} encendido={valor.agenda} alCambiar={() => void guardar({ agenda: !valor.agenda })} />
+            <span>{t.agenda}</span>
+          </div>
+          <p>{t.agendaDetalle}</p>
+          <div className="ajustes-interruptor">
             <Interruptor etiqueta={t.terminal} encendido={valor.terminal} alCambiar={() => void guardar({ terminal: !valor.terminal })} />
             <span>{t.terminal}</span>
           </div>

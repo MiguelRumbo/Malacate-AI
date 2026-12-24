@@ -12,7 +12,7 @@
 | 31 Comparar IAs | dos resultados sin saber de quién son | corte 5B |
 | 32 Agentes con figura | Equipo › Agentes | corte 4C |
 | 33 Panel derecho | las otras cuatro pestañas y sus reglas | 3A y 3D |
-| 34 Agenda | trabajo programado; aprobado por [MiguelRumbo] el 2026-12-24 | tarea de desarrollo |
+| 34 Agenda | trabajo programado; aprobado por [MiguelRumbo] el 2026-12-24 | construida ([ADR 0030](../docs/adr/0030-agenda.md)) |
 | 35 Piezas nuevas | cada pieza con sus estados | según la pieza |
 | 36 Caras de los agentes | las ocho formas en sus seis caras | corte 4C |
 
@@ -156,7 +156,7 @@ Grupo al final de Detalles: tres **arcos** de 270°, 56 px, trazo 4, fondo Linea
 
 ## 7. Agenda
 
-El video tiene tareas que corren solas a cierta hora y un calendario de la semana. **Hoy Malacate no tiene nada programado y ningún requisito lo pide**: la [lámina 34](pantallas/34-agenda.png) era una idea y MiguelRumbo la aprobó el 2026-12-24. Una automatización gasta cuota sin él delante, así que valen los límites de abajo.
+El video tiene tareas que corren solas a cierta hora y un calendario de la semana. La [lámina 34](pantallas/34-agenda.png) era una idea; MiguelRumbo la aprobó el 2026-12-24 y ya está construida (RF-76). Al construirla, la primera columna es hoy y no el lunes. Una automatización gasta cuota sin él delante, así que valen los límites de abajo.
 
 Cómo es: días en columnas, cada tarea con figura, hora, pipeline que corre y lo que puede gastar; interruptor por tarea, y nunca publica ni acepta permisos sola.
 

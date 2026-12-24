@@ -21,6 +21,7 @@ github = { path = "crates/modulos/github" }
 hilos = { path = "crates/modulos/hilos" }
 motores = { path = "crates/modulos/motores" }
 agentes = { path = "crates/modulos/agentes" }
+agenda = { path = "crates/modulos/agenda" }
 pipelines = { path = "crates/modulos/pipelines" }
 capacidades = { path = "crates/modulos/capacidades" }
 comparaciones = { path = "crates/modulos/comparaciones" }

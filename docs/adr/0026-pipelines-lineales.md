@@ -14,7 +14,7 @@ Repetir una forma de trabajar («una construye, otra revisa y yo decido») pide 
 1. **Una lista de hasta 12 pasos,** sin ramas. Clases: una IA, visto bueno, comando y publicar. El primero es de una IA y publicar va al final.
 2. **Una corrida es un hilo con una copia.** Cada paso de IA es un mensaje a ese hilo; nadie escribe a la vez.
 3. **Quién hace cada paso lo decide el reparto.** Quien construyó corrige lo suyo. Para que revise otra empresa, `hilos` ya dice quién construyó también dentro de un mismo hilo.
-4. **Una revisión termina con «VEREDICTO: BIEN» o «CORREGIR».** Si pide corregir, vuelve a construir; después de dos vueltas pregunta. Sin veredicto claro, también pregunta.
+4. **Una revisión termina con «VEREDICTO: BIEN» o «CORREGIR».** Si pide corregir, vuelve a construir; después de dos vueltas pregunta. Las dos se cuentan entre todas las revisiones seguidas, hasta que decide la persona. Sin veredicto claro, también pregunta.
 5. **Se aprueba lo que se ve.** El visto bueno lleva una huella del último evento, el texto y los cambios. Si algo cambió, se rechaza. El plan aprobado viaja palabra por palabra a quien construye.
 6. **Publicar nunca es automático:** el paso lleva a la pantalla de publicar, con su propia confirmación.
 7. **Cada corrida guarda sus pasos.** Cambiar el pipeline no la cambia.

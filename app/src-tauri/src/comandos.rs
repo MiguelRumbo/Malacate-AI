@@ -1,6 +1,7 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
+use contratos::agenda::{Cita, ErrorAgenda, Programa};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
@@ -874,6 +875,37 @@ pub fn repartir_capacidad(
 #[tauri::command(async)]
 pub fn en_tu_equipo(taller: State<'_, Taller>) -> Vec<EnTuEquipo> {
     taller.capacidades.en_tu_equipo()
+}
+
+/// De todos los proyectos.
+#[tauri::command(async)]
+pub fn agenda(taller: State<'_, Taller>) -> Result<Vec<Cita>, ErrorAgenda> {
+    taller.agenda.todas()
+}
+
+#[tauri::command(async)]
+pub fn crear_cita(taller: State<'_, Taller>, proyecto: i64, programa: Programa) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.crear(proyecto, &programa)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_cita(taller: State<'_, Taller>, id: i64, programa: Programa) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.cambiar(id, &programa)
+}
+
+#[tauri::command(async)]
+pub fn encender_cita(taller: State<'_, Taller>, id: i64, encendida: bool) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.encender(id, encendida)
+}
+
+#[tauri::command(async)]
+pub fn quitar_cita(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgenda> {
+    taller.agenda.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn empezar_cita(taller: State<'_, Taller>, id: i64) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.empezar(id)
 }
 
 #[tauri::command(async)]

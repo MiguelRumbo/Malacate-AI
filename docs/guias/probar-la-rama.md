@@ -44,6 +44,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 6. **Integraciones:** Equipo, Integraciones. Enciende «Pedidos de prueba», toca los nudos de Claude y Codex, y en la conversación escribe «usa el conector». «Buscar» enseña conectores inventados.
 7. **GitHub, Navegador y Consumo:** los datos son inventados. En Navegador, si tienes una página corriendo en `localhost`, señala algo en ella.
 8. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
+9. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
 
 ## Qué mirar
 

@@ -74,7 +74,7 @@ fn texto(que: &str) -> EventoMotor {
     EventoMotor::Texto(que.into())
 }
 
-/// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba.
+/// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba. «inconforme»: siempre.
 fn veredicto(pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     if !mensaje.contains("VEREDICTO:") {
@@ -82,7 +82,7 @@ fn veredicto(pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     }
     let archivo = pedido.carpeta.join("malacate-demo.md");
     let veces = std::fs::read_to_string(archivo).map_or(0, |t| t.lines().count().saturating_sub(1));
-    let dicho = if mensaje.contains("corrige") && veces < 2 {
+    let dicho = if mensaje.contains("inconforme") || mensaje.contains("corrige") && veces < 2 {
         "- El botón de pago no dice el total.\n\nVEREDICTO: CORREGIR\n"
     } else {
         "No encontré nada que rompa algo.\n\nVEREDICTO: BIEN\n"

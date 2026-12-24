@@ -1,5 +1,7 @@
 //! Todo el SQL del módulo.
 
+use crate::VUELTAS;
+use crate::recetas::sin_parar;
 use contratos::permisos::Modo;
 use contratos::pipelines::*;
 use nucleo::rusqlite::types::Type;
@@ -206,7 +208,9 @@ fn leer(f: &Row) -> rusqlite::Result<Fila> {
 }
 
 fn leer_pipeline(f: &Row) -> rusqlite::Result<Pipeline> {
-    Ok(Pipeline { id: f.get(0)?, proyecto: f.get(1)?, receta: de_texto(&f.get::<_, String>(2)?, 2)? })
+    let receta: Receta = de_texto(&f.get::<_, String>(2)?, 2)?;
+    let sin_parar = sin_parar(&receta.pasos, VUELTAS);
+    Ok(Pipeline { id: f.get(0)?, proyecto: f.get(1)?, receta, sin_parar })
 }
 
 fn texto<T: Serialize>(valor: &T) -> rusqlite::Result<String> {

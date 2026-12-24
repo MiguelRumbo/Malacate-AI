@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
+import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
@@ -41,7 +42,7 @@ import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, ChartColumn, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Calendar, ChartColumn, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -57,7 +58,7 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
@@ -110,6 +111,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conPipelines, setConPipelines] = useState(true);
   const [conCapacidades, setConCapacidades] = useState(true);
   const [conTerminal, setConTerminal] = useState(true);
+  const [conAgenda, setConAgenda] = useState(true);
   const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
@@ -155,8 +157,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConVista(a.vista);
     setConComparar(a.comparar);
     setConPipelines(a.pipelines);
-      setConCapacidades(a.capacidades);
+    setConCapacidades(a.capacidades);
     setConTerminal(a.terminal);
+    setConAgenda(a.agenda);
   }, []);
 
   const releerComparaciones = useCallback(
@@ -463,6 +466,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     if (suyo) verHilo(suyo);
   };
 
+  /** Lo que la agenda dice de un hilo que abrió, esté en el proyecto que esté. */
+  function deAgenda(id: number): Suyo | undefined {
+    const suyo = datos?.hilos.find((h) => h.id === id);
+    if (!suyo || suyo.situacion === "EnPapelera") return undefined;
+    const hilo = { ...suyo, estado: estados[id] ?? suyo.estado };
+    const corrida = corridas.lista.find((c) => c.hilo === id && sigue(c));
+    return { ...(corrida ? comoVa(corrida, hilo) : marcaDe(hilo, deHilo(id)[0])), ia: hilo.ia, alVer: () => verHilo(hilo) };
+  }
+
   const terminar = (id: number) => {
     setFalloHilo(null);
     puente.terminarHilo(id).catch((e) => setFalloHilo({ hilo: id, texto: explicar(e) }));
@@ -529,6 +541,19 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               },
             )
           }
+        />
+      );
+    if (vista === "agenda")
+      return (
+        <Agenda
+          puente={puente}
+          proyectos={datos.proyectos}
+          proyecto={proyecto?.id ?? null}
+          modosDe={(p) => paraPropuesta(p.reglas).modos(null)}
+          hiloDe={deAgenda}
+          conPipelines={conPipelines}
+          encendida={conAgenda}
+          ahora={ahora}
         />
       );
     if (vista === "consumo")
@@ -922,6 +947,17 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             <Activity size={16} aria-hidden="true" />
             {textos.enMarcha.titulo}
             {marchando.length + marchanDos.length > 0 && <span aria-label={textos.enMarcha.cuantos(marchando.length + marchanDos.length)}>{marchando.length + marchanDos.length}</span>}
+          </button>
+          <button
+            type="button"
+            aria-current={vista === "agenda" ? "page" : undefined}
+            onClick={() => {
+              setFormulario(false);
+              setVista("agenda");
+            }}
+          >
+            <Calendar size={16} aria-hidden="true" />
+            {textos.agenda.titulo}
           </button>
         </nav>
         <BarraProyectos

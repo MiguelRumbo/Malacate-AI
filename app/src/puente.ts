@@ -14,6 +14,7 @@ import type {
   Candidato,
   Capacidad,
   Conector,
+  Cita,
   Comparacion,
   Contenido,
   Copia,
@@ -54,6 +55,7 @@ import type {
   Pipeline,
   Periodo,
   Por,
+  Programa,
   Proyecto,
   Prueba,
   Pull,
@@ -76,6 +78,7 @@ import type {
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
 import { capacidadesSimuladas } from "./simulado/capacidades";
+import { agendaSimulada } from "./simulado/agenda";
 import { terminalSimulada } from "./simulado/terminal";
 import { githubSimulado } from "./simulado/github";
 import { pipelinesSimulados } from "./simulado/pipelines";
@@ -125,6 +128,15 @@ export interface Puente {
   entorno(hilo: number): Promise<Entorno>;
   /** La primera vez tarda un poco. */
   equipo(): Promise<Equipo>;
+  // Lo que empieza solo. Falla con `ErrorAgenda`.
+  /** De todos los proyectos. */
+  agenda(): Promise<Cita[]>;
+  crearCita(proyecto: number, programa: Programa): Promise<Cita>;
+  cambiarCita(id: number, programa: Programa): Promise<Cita>;
+  encenderCita(id: number, encendida: boolean): Promise<Cita>;
+  quitarCita(id: number): Promise<void>;
+  /** Una vez más, sin mover sus horas. */
+  empezarCita(id: number): Promise<Cita>;
   // La consola de la persona en un hilo. Falla con `ErrorTerminal`.
   abrirTerminal(hilo: number, tamano: Tamano): Promise<void>;
   /** Lo que siga a `desde`; si no hay nada nuevo, espera unos segundos. */
@@ -320,6 +332,12 @@ export const puenteTauri: Puente = {
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
   entorno: (hilo) => pedir("entorno", { hilo }),
   equipo: () => pedir("equipo"),
+  agenda: () => pedir("agenda"),
+  crearCita: (proyecto, programa) => pedir("crear_cita", { proyecto, programa }),
+  cambiarCita: (id, programa) => pedir("cambiar_cita", { id, programa }),
+  encenderCita: (id, encendida) => pedir("encender_cita", { id, encendida }),
+  quitarCita: (id) => pedir("quitar_cita", { id }),
+  empezarCita: (id) => pedir("empezar_cita", { id }),
   abrirTerminal: (hilo, tamano) => pedir("abrir_terminal", { hilo, tamano }),
   leerTerminal: (hilo, desde) => pedir("leer_terminal", { hilo, desde }),
   escribirTerminal: (hilo, texto) => pedir("escribir_terminal", { hilo, texto }),
@@ -858,6 +876,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ...agentesSimulados(),
     ...capacidadesSimuladas(),
     ...terminalSimulada(),
+    ...agendaSimulada(avisar),
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),

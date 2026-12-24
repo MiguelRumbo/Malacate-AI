@@ -21,7 +21,7 @@ const espera = (mas: Partial<Corrida> = {}) =>
 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
-  const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], hilos: [hiloAparte()], pipelines: [{ id: 3, proyecto: 1, receta }], ...datos });
+  const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], hilos: [hiloAparte()], pipelines: [{ id: 3, proyecto: 1, receta, sin_parar: 2 }], ...datos });
   render(<App puente={todo.puente} />);
   await usuario.click(await screen.findByRole("button", { name: textos.pestanas.pipelines }));
   await screen.findByRole("heading", { name: receta.nombre });

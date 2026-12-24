@@ -1,4 +1,4 @@
-//! Lo que los módulos anuncian cuando algo ya pasó y ya se guardó. Versión 0.7.0.
+//! Lo que los módulos anuncian cuando algo ya pasó y ya se guardó. Versión 0.8.0.
 
 use crate::cuotas::CuotaDeIa;
 use crate::hilos::{Estado, Evento, Hilo};
@@ -33,6 +33,8 @@ pub enum Aviso {
     Corrida {
         proyecto: i64,
     },
+    /// Empezó, se saltó o cambió algo de la agenda.
+    Agenda,
     /// Una IA propuso algo para la memoria del proyecto.
     Recuerdo {
         proyecto: i64,

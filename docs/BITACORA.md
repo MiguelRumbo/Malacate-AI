@@ -641,3 +641,20 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Corregido al probarlo:** al cerrarla, lo que se había dejado corriendo de fondo seguía vivo.
 **Comprobado:** en la ventana de Linux: escribir, colores, letras con acento y dibujos, cambiar de pestaña y volver, cerrar y salir. El código encaja en Windows y macOS.
 **Sin comprobar:** verla correr en Windows y macOS.
+
+## 2026-12-24: Agenda
+
+**Hecho:** «Agenda» en la barra. Se programa un trabajo por días o para una sola vez, con un agente, un pipeline o la IA que toque, y a su hora abre un hilo. Módulo `agenda` y [ADR 0030](adr/0030-agenda.md).
+
+**Decisiones:**
+- [MiguelRumbo] Construirla como la lámina 34.
+- [Claude→MiguelRumbo] La semana empieza en hoy y no en lunes: lo que importa es lo que viene.
+- [Claude→MiguelRumbo] De fábrica en Plan, nunca en Sin freno, y se salta una vez si la anterior no ha terminado.
+- [Claude→MiguelRumbo] La lista de proyectos se recorre por su cuenta: con muchos hilos, Motores y Ajustes se iban de la vista.
+
+**Corregido al construirla:**
+- Un pipeline con dos revisiones seguidas podía dar vueltas sin fin: que la primera quedara conforme le regalaba dos vueltas más a la segunda. Ahora las comparten.
+- La terminal se comía letras al abrirse ([L-0016](LECCIONES.md)).
+
+**Comprobado:** con un reloj de mentira, los días, el cambio de horario, la app cerrada y un corte a la mitad; con hilos, permisos y pipelines simulados de principio a fin; y en la ventana de Linux, dos trabajos que empezaron solos a su hora.
+**Sin comprobar:** IAs reales, y la computadora dormida.

@@ -70,6 +70,15 @@ pub fn autor(pasos: &[Paso], i: usize) -> Option<usize> {
     pasos[..i].iter().rposition(|p| matches!(p, Paso::Ia { .. }) && !es_revision(p))
 }
 
+/// Mensajes de IA hasta la primera parada, contando lo más que puede volver atrás una revisión.
+pub fn sin_parar(pasos: &[Paso], vueltas: u32) -> u32 {
+    let para = pasos.iter().position(|p| matches!(p, Paso::Aprobar | Paso::Publicar)).unwrap_or(pasos.len());
+    let cuantas = |de: usize, a: usize| pasos[de..a].iter().filter(|p| matches!(p, Paso::Ia { .. })).count() as u32;
+    let revisa = (0..para).filter(|&i| es_revision(&pasos[i]));
+    let vuelta = revisa.filter_map(|i| constructor(pasos, i).map(|c| cuantas(c, i + 1))).max();
+    cuantas(0, para) + vueltas * vuelta.unwrap_or(0)
+}
+
 /// El tercero del diseño, comparar dos IAs, ya está al abrir un hilo.
 pub fn de_fabrica() -> Vec<Receta> {
     let ia = |titulo: &str, tarea, solo_lectura, instrucciones: &str| Paso::Ia {
@@ -169,5 +178,17 @@ mod pruebas {
         let suelto = Paso::Ia { titulo, instrucciones, tarea, solo_lectura: false, ia };
         let guardada = revisar(&receta(vec![hace.clone(), suelto])).unwrap();
         assert_eq!((guardada.nombre.as_str(), &guardada.pasos[1]), ("Mi flujo", revisa));
+    }
+    #[test]
+    fn rf_76_cuanto_hace_sin_la_persona() {
+        let [cambio, error] = de_fabrica().try_into().unwrap();
+        // Planea y espera el visto bueno.
+        assert_eq!(sin_parar(&cambio.pasos, 2), 1);
+        // Busca, arregla y revisa; puede arreglar y revisar dos veces más.
+        assert_eq!(sin_parar(&error.pasos, 2), 7);
+        assert_eq!(sin_parar(&cambio.pasos[2..3], 2), 1);
+        // Dos revisiones comparten las vueltas.
+        let seguidas = [&cambio.pasos[2], &cambio.pasos[3], &cambio.pasos[3]].map(Clone::clone);
+        assert_eq!(sin_parar(&seguidas, 2), 9);
     }
 }

@@ -1,7 +1,7 @@
 # Módulo `pipelines`
 
 - Estado: construido con IAs simuladas (corte 5A)
-- Contrato: `crates/contratos/src/pipelines.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/pipelines.rs` · versión 0.2.0
 - Código: `crates/modulos/pipelines/` · pantalla: `app/src/modulos/pipelines/`
 
 ## Propósito
@@ -21,6 +21,8 @@ Guardar una forma de trabajar por pasos y repetirla, con paradas para la persona
 | `repetir`, `saltar` | Otra vez el paso detenido, o seguir sin él | `NoToca` |
 | `detener`, `dejar` | Detiene lo que corre; o termina la corrida sin borrar nada | `NoToca` |
 | `cerrar` | Corta los comandos al salir de la app | |
+
+Cada `Pipeline` dice en `sin_parar` cuántos mensajes de IA hace como mucho antes de su primera parada, contando dos vueltas de revisión.
 
 Avisa con `Corrida { proyecto }`. La pantalla relee.
 

@@ -1,5 +1,6 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
+use crate::agenda::*;
 use crate::agentes::*;
 use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
@@ -181,6 +182,13 @@ fn tipos_de_pantalla_al_dia() {
         Tamano,
         Tramo,
         ErrorTerminal,
+        Quien,
+        Cuando,
+        Programa,
+        ComoFue,
+        Vez,
+        Cita,
+        ErrorAgenda,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
     let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");

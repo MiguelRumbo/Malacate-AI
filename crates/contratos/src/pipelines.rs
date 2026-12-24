@@ -1,4 +1,4 @@
-//! Contrato de `pipelines`, versión 0.1.0. Una forma de trabajar guardada: pasos en orden, con paradas.
+//! Contrato de `pipelines`, versión 0.2.0. Una forma de trabajar guardada: pasos en orden, con paradas.
 
 use crate::git::Cambios;
 use crate::hilos::ErrorHilos;
@@ -45,6 +45,8 @@ pub struct Pipeline {
     pub id: i64,
     pub proyecto: i64,
     pub receta: Receta,
+    /// Lo más que hacen las IAs antes de la primera parada: cuántos mensajes, con las vueltas de una revisión.
+    pub sin_parar: u32,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
@@ -154,7 +156,7 @@ pub enum Causa {
     SinEnviar(ErrorHilos),
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "tipo", content = "dato")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ErrorPipelines {

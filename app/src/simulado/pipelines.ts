@@ -14,6 +14,12 @@ const deFabrica = (): Receta[] =>
     ),
   }));
 
+/** Sin contar las vueltas de una revisión, que aquí nunca pide corregir. */
+function sinParar({ pasos }: Receta) {
+  const para = pasos.findIndex((p) => p.tipo === "Aprobar" || p.tipo === "Publicar");
+  return (para < 0 ? pasos : pasos.slice(0, para)).filter((p) => p.tipo === "Ia").length;
+}
+
 /** Pipelines en memoria: cada paso «termina» al segundo y medio. No abre hilos. */
 export function pipelinesSimulados(avisar: (aviso: Aviso) => void): Pick<Puente, Suyas> {
   let ultimo = 0;
@@ -54,17 +60,17 @@ export function pipelinesSimulados(avisar: (aviso: Aviso) => void): Pick<Puente,
     async pipelines(proyecto) {
       if (!estrenados.has(proyecto)) {
         estrenados.add(proyecto);
-        for (const receta of deFabrica()) lista.push({ id: ++ultimo, proyecto, receta });
+        for (const receta of deFabrica()) lista.push({ id: ++ultimo, proyecto, receta, sin_parar: sinParar(receta) });
       }
       return structuredClone(lista.filter((p) => p.proyecto === proyecto));
     },
     async crearPipeline(proyecto, receta) {
-      const nuevo = { id: ++ultimo, proyecto, receta: structuredClone(receta) };
+      const nuevo = { id: ++ultimo, proyecto, receta: structuredClone(receta), sin_parar: sinParar(receta) };
       lista.push(nuevo);
       return structuredClone(nuevo);
     },
     async cambiarPipeline(id, receta) {
-      buscar(lista, id).receta = structuredClone(receta);
+      Object.assign(buscar(lista, id), { receta: structuredClone(receta), sin_parar: sinParar(receta) });
       return structuredClone(buscar(lista, id));
     },
     async quitarPipeline(id) {

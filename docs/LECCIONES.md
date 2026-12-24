@@ -142,3 +142,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Lee primero el dato de donde sale algo y después el dato a donde llega, o los dos en la misma transacción. Una prueba que falla a veces se investiga; no se repite hasta que pase.
 - **Cómo detectarlo:** Una prueba que intenta la acción sin parar mientras el otro lado avanza (`rf_36_nunca_mueve_una_carpeta_donde_empieza_un_turno`).
 - **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0016 · Lo que mide su hueco no puede ensancharlo
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** terminal
+- **Qué pasó:** La terminal se achicaba columna por columna, unas 40 veces al abrir, y se comía letras de lo que se escribía.
+- **Causa:** Sus columnas ensanchaban el panel del que se calculan las columnas.
+- **Regla:** Saca del acomodo lo que se dibuja según el tamaño de su hueco, y mide la letra una sola vez.
+- **Cómo detectarlo:** Contar cuántas veces cambia de tamaño al abrir en la ventana de verdad: debe ser una.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]

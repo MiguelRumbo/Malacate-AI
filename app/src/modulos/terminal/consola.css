@@ -16,14 +16,24 @@
 }
 
 .consola-hoja {
+  position: relative;
   flex: 1;
   width: 100%;
   min-height: 240px;
-  padding: 8px 0 8px 10px;
   overflow: hidden;
   border-radius: var(--radio-boton);
   background: var(--hundido);
   font-family: var(--letra-mono);
+}
+
+/* Fuera del acomodo: si no, sus columnas ensancharían el panel que las decide. */
+.consola-hoja > .xterm {
+  position: absolute;
+  inset: 8px 4px 8px 10px;
+}
+
+.consola-hoja > .xterm .xterm-viewport {
+  background-color: transparent;
 }
 
 .consola > footer {

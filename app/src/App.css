@@ -34,6 +34,14 @@
   font-weight: 400;
 }
 
+/* Con muchos hilos se recorre la lista; Motores y Ajustes no se van de la vista. */
+.app-barra > .proyectos {
+  flex: 0 1 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .app-barra .motores {
   margin-top: auto;
 }

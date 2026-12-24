@@ -57,11 +57,14 @@ export function Consola({ puente, hilo }: { puente: Puente; hilo: number }) {
       const sinEstilos = conEstilos(hoja);
       una.open(hoja);
       una.textarea?.setAttribute("aria-label", t.escribir);
+      // De cada letra, una vez: al cambiar de tamaño, lo dibujado tarda en coincidir con las columnas.
+      let ancho = 0;
+      let alto = 0;
       const ajustar = () => {
-        const pantalla = hoja.querySelector(".xterm-screen");
-        if (!pantalla?.clientWidth || !hoja.clientWidth) return;
-        const [ancho, alto] = [pantalla.clientWidth / una.cols, pantalla.clientHeight / una.rows];
-        const tamano = { columnas: Math.max(20, Math.floor((hoja.clientWidth - 14) / ancho)), filas: Math.max(4, Math.floor(hoja.clientHeight / alto)) };
+        const pantalla = hoja.querySelector(".xterm-screen")?.getBoundingClientRect();
+        if (!ancho && pantalla) [ancho, alto] = [pantalla.width / una.cols, pantalla.height / una.rows];
+        if (!ancho || !hoja.clientWidth) return;
+        const tamano = { columnas: Math.max(20, Math.floor((hoja.clientWidth - 14) / ancho)), filas: Math.max(4, Math.floor((hoja.clientHeight - 16) / alto)) };
         if (tamano.columnas === una.cols && tamano.filas === una.rows) return;
         una.resize(tamano.columnas, tamano.filas);
         void puente.ajustarTerminal(hilo, tamano).catch(() => {});

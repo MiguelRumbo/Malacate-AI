@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Veces que una revisión vuelve atrás sin preguntar.
+/// Veces que se vuelve atrás sin preguntar, entre todas las revisiones, desde la última vez que decidió la persona.
 const VUELTAS: u32 = 2;
 /// Letras de un plan, una revisión o un comando que recibe el paso siguiente.
 const LARGO: usize = 20_000;
@@ -251,17 +251,12 @@ impl Interno {
                 datos.nota = Some(Nota { persona: None, dato: Some(resumen) });
                 datos.fase = Fase::PorEmpezar;
             }
-            None => {
-                if revisa {
-                    datos.vueltas = 0;
-                }
-                Self::pasar(fila);
-            }
+            None => Self::pasar(fila),
         }
         self.guardar(fila)
     }
 
-    /// Al paso que viene. Las vueltas de una revisión siguen contando hasta que se queda conforme o decide la persona.
+    /// Al paso que viene.
     fn pasar(fila: &mut Fila) {
         fila.datos.va += 1;
         fila.datos.nota = None;
