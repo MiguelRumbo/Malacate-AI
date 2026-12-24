@@ -6,6 +6,7 @@ use contratos::contexto::{Intervencion, Material, Paquete};
 use contratos::hilos::{Contenido, Evento, Motivo};
 use contratos::motores::Ia;
 use contratos::proyectos::Proyecto;
+use std::collections::HashMap;
 
 /// Con esto ya se llena cualquier paquete: lo más viejo solo se cuenta.
 const SUFICIENTE: usize = 256 * 1024;
@@ -52,6 +53,14 @@ impl Interno {
 
 fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
     let mut salida: Vec<Intervencion> = Vec::new();
+    // Cómo acabó cada acción: sin esto, la IA que entra da por hecho lo que se negó o falló.
+    let acabaron: HashMap<String, bool> = eventos
+        .iter()
+        .filter_map(|e| match &e.contenido {
+            Contenido::AccionTermina { id, bien, .. } => Some((id.clone(), *bien)),
+            _ => None,
+        })
+        .collect();
     for evento in eventos {
         match evento.contenido {
             Contenido::Mensaje(dijo) => salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() }),
@@ -59,7 +68,12 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
                 salida.push(Intervencion { quien: Some(ia), dijo: String::new(), hizo: Vec::new() });
             }
             Contenido::Texto(texto) => salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&texto)),
-            Contenido::AccionInicia { que, .. } => {
+            Contenido::AccionInicia { id, que } => {
+                let que = match acabaron.get(&id) {
+                    Some(true) => que,
+                    Some(false) => format!("Falló o se negó: {que}"),
+                    None => format!("Quedó sin terminar: {que}"),
+                };
                 salida.iter_mut().last().into_iter().for_each(|i| i.hizo.push(que.clone()))
             }
             _ => {}
