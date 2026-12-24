@@ -48,6 +48,8 @@ impl Base {
         conexion.pragma_update(None, "journal_mode", "WAL")?;
         conexion.pragma_update(None, "foreign_keys", "ON")?;
         conexion.pragma_update(None, "synchronous", "FULL")?;
+        // Lo borrado o tapado no queda en el archivo; del `-wal` lo quita `limpiar`.
+        conexion.pragma_update(None, "secure_delete", "ON")?;
         Ok(Base(Arc::new(Mutex::new(conexion))))
     }
 
@@ -70,6 +72,11 @@ impl Base {
             cambio.commit()?;
         }
         Ok(())
+    }
+
+    /// Vacía el `-wal`, donde sigue escrito lo que se acaba de borrar o tapar.
+    pub fn limpiar(&self) -> Result<(), ErrorBase> {
+        self.con(|c| c.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |_| Ok(())))
     }
 
     pub fn con<T>(&self, f: impl FnOnce(&mut Connection) -> rusqlite::Result<T>) -> Result<T, ErrorBase> {
