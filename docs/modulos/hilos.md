@@ -88,7 +88,7 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 - Si la base falla, se suelta la sesión (eso cierra la CLI). Si tampoco se puede guardar el cierre, el hilo se repara en el siguiente `enviar`, `detener` o `continuar`, o al abrir la app.
 - Las reglas del proyecto no se copian: se leen al abrir cada turno.
 - El historial se lee por páginas.
-- Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Las solicitudes de permiso nunca.
+- Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 
 Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.

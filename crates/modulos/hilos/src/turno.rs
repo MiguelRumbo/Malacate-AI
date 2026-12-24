@@ -155,13 +155,21 @@ fn motivo_motor(error: ErrorMotor) -> Motivo {
 const OLVIDO: &str = "\n\nLa IA no pudo abrir su conversación anterior dos veces seguidas. Si continúas, empezará \
                       una nueva con lo que quedó guardado aquí.";
 
-fn recortar(mut texto: String) -> String {
-    if texto.len() > TEXTO_MAXIMO {
-        let sobra = texto.len() - TEXTO_MAXIMO;
-        texto.truncate(texto.floor_char_boundary(TEXTO_MAXIMO));
-        texto.push_str(&format!("\n\n[Malacate recortó {} KB]", sobra.div_ceil(1024)));
+/// Sin secretos y con un tope de tamaño. Lo que no se va a guardar no se revisa: una salida puede medir megas.
+fn guardable(texto: &str) -> String {
+    let mut fin = texto.len();
+    if fin > 2 * TEXTO_MAXIMO {
+        let tope = texto.floor_char_boundary(2 * TEXTO_MAXIMO);
+        // Entre palabras: media llave no se reconocería.
+        fin = texto[..tope].rfind(char::is_whitespace).unwrap_or(tope);
     }
-    texto
+    let mut limpio = tapar(&texto[..fin]);
+    let sobra = texto.len() - fin + limpio.len().saturating_sub(TEXTO_MAXIMO);
+    if sobra > 0 {
+        limpio.truncate(limpio.floor_char_boundary(TEXTO_MAXIMO));
+        limpio.push_str(&format!("\n\n[Malacate recortó {} KB]", sobra.div_ceil(1024)));
+    }
+    limpio
 }
 
 /// Si lo que siga después puede ser el resto de un secreto: guardado en dos partes no se reconocería.
@@ -569,9 +577,9 @@ impl Interno {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
                 return Ok(());
             }
-            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: recortar(tapar(&que)) },
+            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: guardable(&que) },
             EventoMotor::AccionTermina { id, bien, salida } => {
-                Contenido::AccionTermina { id, bien, salida: recortar(tapar(&salida)) }
+                Contenido::AccionTermina { id, bien, salida: guardable(&salida) }
             }
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },
@@ -608,7 +616,7 @@ impl Interno {
         if curso.texto.is_empty() {
             return Ok(());
         }
-        let texto = Contenido::Texto(recortar(tapar(&std::mem::take(&mut curso.texto))));
+        let texto = Contenido::Texto(guardable(&std::mem::take(&mut curso.texto)));
         self.guardar(curso.hilo, curso.turno, &[texto], None).map_err(fallo)
     }
 
@@ -690,6 +698,15 @@ mod pruebas {
         assert!(son_demasiados(&cada(1, 5), 5 * 60_000) && !son_demasiados(&cada(1, 4), 5 * 60_000));
         assert!(son_demasiados(&cada(20, 20), 400 * 60_000) && !son_demasiados(&cada(20, 19), 400 * 60_000));
         assert!(!son_demasiados(&cada(300, 20), 6000 * 60_000));
+    }
+
+    #[test]
+    fn recortar_no_deja_media_llave() {
+        // Al taparse encoge tanto que el corte queda a la vista.
+        let salida = guardable(&format!("password={} ", "a1B2".repeat(75)).repeat(1000));
+        assert!(!salida.contains("a1B2") && salida.len() < TEXTO_MAXIMO, "{}", salida.len());
+        assert!(salida.ends_with("KB]"));
+        assert_eq!(guardable("corto"), "corto");
     }
 
     #[test]
