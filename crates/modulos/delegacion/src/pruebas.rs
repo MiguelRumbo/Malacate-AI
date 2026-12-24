@@ -71,6 +71,9 @@ impl Ayudantes for Doble {
         let titulos: Vec<_> = partes.iter().map(|p| format!("{}:{:?}", p.titulo, p.tarea)).collect();
         self.anotar(hilo, format!("proponer {}", titulos.join(",")))
     }
+    fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar> {
+        self.anotar(hilo, format!("recordar {texto}"))
+    }
 }
 
 struct Escena {
@@ -300,7 +303,7 @@ fn rf_37_presenta_y_lista_sus_herramientas() {
     for parte in ["delegar", "estado", "resultado", "rama", "Corre las pruebas antes"] {
         assert!(guia.contains(parte), "{parte}: {guia}");
     }
-    assert_eq!(lista(&s), ["delegar", "estado", "resultado"]);
+    assert_eq!(lista(&s), ["delegar", "estado", "resultado", "proponer_recuerdo"]);
     assert_eq!(hablar(&s, &json!({"jsonrpc":"2.0","method":"notifications/initialized"})), None);
     // Sin id no se hace nada, tampoco una herramienta.
     let mut sin_id = llamada("delegar", encargo());
@@ -319,7 +322,7 @@ fn rf_37_solo_el_principal_propone() {
     assert_eq!(hablar(&hijo, &llamada("proponer_hilos", partes.clone())).unwrap()["error"]["code"], -32601);
     assert!(e.doble.vistos().is_empty());
     let principal = secreto(&e.modulo.abrir(1, Alcance::DelegarYProponer).unwrap());
-    assert_eq!(lista(&principal), ["delegar", "estado", "resultado", "proponer_hilos"]);
+    assert_eq!(lista(&principal), ["delegar", "estado", "resultado", "proponer_recuerdo", "proponer_hilos"]);
     let (texto, error) = texto_y_error(&hablar(&principal, &llamada("proponer_hilos", partes)).unwrap());
     assert!(!error && texto.contains("persona"), "{texto}");
     assert_eq!(e.doble.vistos(), [(1, "proponer A:Pruebas".to_string())]);
@@ -455,4 +458,17 @@ fn rf_37_el_puente_lleva_y_trae() {
         fs::write(&copia, "1\nllave\n").unwrap();
     }
     assert!(puente(&e.datos.path().join("no-existe"), "".as_bytes(), Vec::new()).is_err());
+}
+
+#[test]
+fn rf_52_una_ia_propone_un_recuerdo_desde_cualquier_hilo() {
+    let e = escena();
+    let s = secreto(&e.modulo.abrir(2, Alcance::Delegar).unwrap());
+    let r = hablar(&s, &llamada("proponer_recuerdo", json!({"texto":" Montos en centavos "}))).unwrap();
+    let (texto, error) = texto_y_error(&r);
+    assert!(!error && texto.contains("no la des por hecha"), "{texto}");
+    assert_eq!(e.doble.vistos(), [(2, "recordar Montos en centavos".into())]);
+    for malo in [json!({}), json!({"texto":" "}), json!({"texto":"a".repeat(2001)})] {
+        assert!(texto_y_error(&hablar(&s, &llamada("proponer_recuerdo", malo)).unwrap()).1);
+    }
 }

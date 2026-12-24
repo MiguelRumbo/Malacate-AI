@@ -548,3 +548,14 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** pruebas con dos repositorios y las IAs simuladas que buscan los nombres en todo lo que recibe la pantalla, incluidos los avisos; cerrar la app a medias; y la ventana de Linux de principio a fin.
 **Sin comprobar:** IAs reales. Costaría dos mensajes por comparación.
+
+## 2026-12-24: Corte 4A, memoria
+
+**Hecho:** una IA puede proponer algo para la memoria del proyecto con `proponer_recuerdo`; la persona lo acepta, corrige o descarta. Cada decisión dice quién la propuso y cuándo se guardó, y con cinco o más se puede buscar sin acentos.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Proponer no pide permiso: no cambia nada hasta que la persona acepta.
+- [Claude→MiguelRumbo] Lo descartado no se vuelve a proponer con el mismo texto.
+
+**Comprobado:** pruebas del motor, de la herramienta y de pantalla, y la ventana de Linux simulada con el mensaje «recuerda».
+**Sin comprobar:** que una IA real la use cuando conviene y no de más.

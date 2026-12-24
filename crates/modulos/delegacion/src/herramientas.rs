@@ -22,6 +22,7 @@ const TAREAS: [(&str, Tarea); 12] = [
 const TITULO: usize = 120;
 const OBJETIVO: usize = 20_000;
 const PARTES: usize = 8;
+const RECUERDO: usize = 2_000;
 /// De la respuesta de un ayudante, en caracteres.
 const RESPUESTA: usize = 200_000;
 
@@ -29,7 +30,8 @@ const GUIA: &str = "Con estas herramientas pides ayudantes: otras IAs que hacen 
     «delegar» contesta al instante con un número; el ayudante sigue por su cuenta. Consulta con «estado» y, cuando \
     termine, recoge su respuesta con «resultado». Un ayudante no ve lo que no esté guardado en Git. Si trabajó en \
     copia propia, sus cambios quedan en su rama: unirlos es cosa tuya. Pide ayuda solo para partes independientes \
-    o para otra opinión: cada ayudante gasta la cuota de la persona.";
+    o para otra opinión: cada ayudante gasta la cuota de la persona. Si se toma una decisión que todo trabajo futuro \
+    del proyecto deba respetar, propónla con «proponer_recuerdo»; no propongas lo que ya se ve en el código.";
 
 /// La línea de respuesta. `None` si era una notificación: sin `id` no se hace nada.
 pub fn contestar(ayudantes: Option<&dyn Ayudantes>, hilo: i64, alcance: Alcance, mensaje: &[u8]) -> Option<Value> {
@@ -109,6 +111,14 @@ fn lista(alcance: Alcance) -> Vec<Value> {
             "annotations": lectura,
         }),
     ];
+    herramientas.push(json!({
+        "name": "proponer_recuerdo",
+        "description": "Propone a la persona guardar una decisión del proyecto para que toda IA la conozca. No se \
+                        guarda hasta que ella lo acepte.",
+        "inputSchema": objeto(json!({
+            "texto": {"type": "string", "maxLength": RECUERDO, "description": "La decisión, en una o dos frases"},
+        })),
+    }));
     if alcance == Alcance::DelegarYProponer {
         let parte = objeto(json!({"titulo": titulo, "objetivo": objetivo, "tarea": tarea}));
         herramientas.push(json!({
@@ -137,6 +147,10 @@ fn usar(a: &dyn Ayudantes, hilo: i64, herramienta: &str, datos: &Value) -> Resul
         "resultado" => {
             let ayudante = numero(datos)?;
             a.resultado(hilo, ayudante).map(|r| como_dato(ayudante, r)).map_err(explicar)
+        }
+        "proponer_recuerdo" => {
+            a.recordar(hilo, &texto(datos, "texto", RECUERDO)?).map_err(explicar)?;
+            Ok("Quedó propuesta. La persona decide si se guarda: no la des por hecha.".into())
         }
         "proponer_hilos" => {
             let partes = datos["partes"].as_array().filter(|p| (1..=PARTES).contains(&p.len()));

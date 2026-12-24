@@ -108,7 +108,8 @@ fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
             Err(revision.motivos.join("; "))
         }
         Accion::Herramienta { nombre }
-            if ["malacate/delegar", "malacate/estado", "malacate/resultado"].contains(&nombre.as_str()) =>
+            if ["malacate/delegar", "malacate/estado", "malacate/resultado", "malacate/proponer_recuerdo"]
+                .contains(&nombre.as_str()) =>
         {
             Ok(Alcance::Cambia)
         }

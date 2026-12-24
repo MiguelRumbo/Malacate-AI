@@ -2,6 +2,7 @@
 
 use crate::comun::*;
 use contratos::ajustes::Ajustes;
+use contratos::avisos::Aviso;
 use contratos::delegacion::*;
 use contratos::hilos::*;
 use contratos::motores::*;
@@ -677,4 +678,18 @@ fn rf_37_al_reabrir_un_ayudante_a_medias_queda_interrumpido() {
     let (_, hilos) = reabrir(&mundo);
     assert_eq!(hilo(&hilos, id).estado, Estado::Interrumpido(Motivo::AppCerrada));
     assert_eq!(hilo(&hilos, id).padre, Some(mundo.hilo));
+}
+
+#[test]
+fn rf_52_un_recuerdo_queda_propuesto_con_su_ia_y_su_hilo() {
+    let mundo = Mundo::nuevo();
+    let avisos = mundo.avisos.escuchar();
+    assert_eq!(mundo.hilos.recordar(mundo.hilo, "antes de trabajar"), Err(ErrorDelegar::SinPermiso));
+    let _padre = padre(&mundo, fin());
+    mundo.hilos.recordar(mundo.hilo, "Montos en centavos").unwrap();
+    let propuestos = mundo.contexto.propuestos.lock().unwrap().clone();
+    assert_eq!(propuestos, [(mundo.hilo, Ia::Claude, "Montos en centavos".into())]);
+    assert!(avisos.try_iter().any(|a| a == Aviso::Recuerdo { proyecto: 1 }));
+    let otra_vez = mundo.hilos.recordar(mundo.hilo, "Montos en centavos");
+    assert!(matches!(otra_vez, Err(ErrorDelegar::Invalido(_))));
 }

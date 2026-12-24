@@ -45,7 +45,7 @@ En Auto solo procede lo que se reconoce por completo como seguro. Si una parte d
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
 | Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo; usar después, en el mismo comando, una ruta que aún no existe |
 | Git local: ver, agregar, guardar cambios y crear una rama | `--amend`, `--no-verify`, cambiar de rama, `fetch`, `pull`, `push` |
-| `malacate/delegar`, `malacate/estado` y `malacate/resultado` | Toda conexión a internet y cualquier otra herramienta |
+| `malacate/delegar`, `malacate/estado`, `malacate/resultado` y `malacate/proponer_recuerdo`, que solo deja una propuesta | Toda conexión a internet y cualquier otra herramienta |
 
 También pregunta por:
 

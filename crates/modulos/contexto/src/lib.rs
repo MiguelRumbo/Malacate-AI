@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Caracteres.
+/// Una IA que propone sin parar no llena la pantalla.
+const POR_RESPONDER: usize = 20;
 const LARGO_DECISION: usize = 2000;
 
 /// Bytes de texto que viajan en cada hilo nuevo, entre todo lo fijado.
@@ -116,6 +118,32 @@ impl Contexto for ModuloContexto {
             true => Ok(()),
             false => Err(ErrorContexto::NoExiste),
         }
+    }
+
+    fn proponer_recuerdo(&self, proyecto: i64, hilo: i64, ia: Ia, texto: &str) -> Result<(), ErrorContexto> {
+        let texto = texto.trim();
+        let limpio = revisar(texto)?;
+        // Tapado no diría nada, y la IA debe saber que ahí no van.
+        if limpio != texto {
+            return Err(ErrorContexto::Secretos(Vec::new()));
+        }
+        if self.recuerdos(proyecto)?.len() >= POR_RESPONDER {
+            return Err(ErrorContexto::NoCabe);
+        }
+        let guardada = self.decisiones(proyecto)?.iter().any(|d| d.texto == limpio);
+        if guardada || !repositorio::proponer(&self.base, proyecto, hilo, ia, &limpio).map_err(de_base)? {
+            return Err(ErrorContexto::YaEsta);
+        }
+        Ok(())
+    }
+
+    fn recuerdos(&self, proyecto: i64) -> Result<Vec<Recuerdo>, ErrorContexto> {
+        repositorio::recuerdos(&self.base, proyecto).map_err(de_base)
+    }
+
+    fn responder_recuerdo(&self, id: i64, guardar: Option<&str>) -> Result<Option<Decision>, ErrorContexto> {
+        let texto = guardar.map(revisar).transpose()?;
+        repositorio::responder(&self.base, id, texto.as_deref()).map_err(de_base)?.ok_or(ErrorContexto::NoExiste)
     }
 
     fn adjuntos(&self, proyecto: i64) -> Result<Vec<Adjunto>, ErrorContexto> {

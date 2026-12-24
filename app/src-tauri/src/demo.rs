@@ -188,6 +188,11 @@ fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<Even
         pasos.extend(pedir(servidor, vec![("delegar", revisar), ("delegar", hacer)]));
         pasos.push(texto("Quedaron trabajando. Te aviso cuando terminen.\n"));
         Some(pasos)
+    } else if mensaje.contains("recuerda") {
+        let decision = json!({"texto": "Los precios siempre incluyen IVA y se guardan en centavos."});
+        let mut pasos = vec![texto("Esto lo deberían saber todas. Lo propongo para la memoria del proyecto.\n\n")];
+        pasos.extend(pedir(servidor, vec![("proponer_recuerdo", decision)]));
+        Some(pasos)
     } else if mensaje.contains("divide") {
         let partes = json!({"partes": [
             {"titulo": "Pago con tarjeta", "objetivo": "Agrega el pago con tarjeta.", "tarea": "implementar"},

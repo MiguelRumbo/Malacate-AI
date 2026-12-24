@@ -6,7 +6,7 @@ use crate::aprendizaje::{
 };
 use crate::comparaciones::*;
 use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
-use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
+use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Recuerdo};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::equipo::{Equipo, Uso};
 use crate::git::*;
@@ -74,6 +74,7 @@ fn tipos_de_pantalla_al_dia() {
         CuotaDeIa,
         ErrorCuotas,
         Decision,
+        Recuerdo,
         Paquete,
         Origen,
         Adjunto,

@@ -1,7 +1,8 @@
 //! Todo el SQL del módulo.
 
-use contratos::contexto::{Adjunto, Decision, Paquete};
+use contratos::contexto::{Adjunto, Decision, Paquete, Recuerdo};
 use contratos::motores::Ia;
+use nucleo::rusqlite::types::Type;
 use nucleo::rusqlite::{self, OptionalExtension, Row};
 use nucleo::{Base, ErrorBase, ahora};
 
@@ -32,9 +33,23 @@ CREATE TABLE paquetes (
     creado INTEGER NOT NULL
 );
 ALTER TABLE paquetes ADD COLUMN adjuntos INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE decisiones ADD COLUMN propuso TEXT;
+ALTER TABLE decisiones ADD COLUMN hilo INTEGER;
+ALTER TABLE decisiones ADD COLUMN guardada INTEGER;
+CREATE TABLE recuerdos (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto INTEGER NOT NULL,
+    texto TEXT NOT NULL,
+    propuso TEXT NOT NULL,
+    hilo INTEGER NOT NULL,
+    creado INTEGER NOT NULL,
+    respondido INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (proyecto, texto)
+)",
 ];
 
-const COLUMNAS: &str = "id, proyecto, texto";
+const COLUMNAS: &str = "id, proyecto, texto, propuso, hilo, guardada";
+const DE_RECUERDO: &str = "id, proyecto, texto, propuso, hilo, creado";
 
 pub fn migrar(base: &Base) -> Result<(), ErrorBase> {
     base.migrar("contexto", PASOS)
@@ -52,8 +67,8 @@ pub fn decisiones(base: &Base, proyecto: i64) -> Result<Vec<Decision>, ErrorBase
 pub fn insertar_decision(base: &Base, proyecto: i64, texto: &str) -> Result<Decision, ErrorBase> {
     base.con(|conexion| {
         conexion.query_row(
-            &format!("INSERT INTO decisiones (proyecto, texto) VALUES (?1, ?2) RETURNING {COLUMNAS}"),
-            (proyecto, texto),
+            &format!("INSERT INTO decisiones (proyecto, texto, guardada) VALUES (?1, ?2, ?3) RETURNING {COLUMNAS}"),
+            (proyecto, texto, ahora()),
             leer,
         )
     })
@@ -63,8 +78,8 @@ pub fn cambiar_decision(base: &Base, id: i64, texto: &str) -> Result<Option<Deci
     base.con(|conexion| {
         conexion
             .query_row(
-                &format!("UPDATE decisiones SET texto = ?2 WHERE id = ?1 RETURNING {COLUMNAS}"),
-                (id, texto),
+                &format!("UPDATE decisiones SET texto = ?2, guardada = ?3 WHERE id = ?1 RETURNING {COLUMNAS}"),
+                (id, texto, ahora()),
                 leer,
             )
             .optional()
@@ -121,7 +136,76 @@ pub fn paquete(base: &Base, id: i64) -> Result<Option<Paquete>, ErrorBase> {
 }
 
 fn leer(fila: &Row) -> rusqlite::Result<Decision> {
-    Ok(Decision { id: fila.get(0)?, proyecto: fila.get(1)?, texto: fila.get(2)? })
+    Ok(Decision {
+        id: fila.get(0)?,
+        proyecto: fila.get(1)?,
+        texto: fila.get(2)?,
+        propuso: fila.get::<_, Option<String>>(3)?.map(|ia| de_texto(&ia, 3)).transpose()?,
+        hilo: fila.get(4)?,
+        guardada: fila.get(5)?,
+    })
+}
+
+fn leer_recuerdo(fila: &Row) -> rusqlite::Result<Recuerdo> {
+    Ok(Recuerdo {
+        id: fila.get(0)?,
+        proyecto: fila.get(1)?,
+        texto: fila.get(2)?,
+        propuso: de_texto(&fila.get::<_, String>(3)?, 3)?,
+        hilo: fila.get(4)?,
+        creado: fila.get(5)?,
+    })
+}
+
+fn de_texto(ia: &str, columna: usize) -> rusqlite::Result<Ia> {
+    serde_json::from_str(ia).map_err(|e| rusqlite::Error::FromSqlConversionFailure(columna, Type::Text, e.into()))
+}
+
+/// `false`: ya estaba, propuesta o rechazada.
+pub fn proponer(base: &Base, proyecto: i64, hilo: i64, ia: Ia, texto: &str) -> Result<bool, ErrorBase> {
+    base.con(|conexion| {
+        let ia = serde_json::to_string(&ia).map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+        let nuevas = conexion.execute(
+            "INSERT OR IGNORE INTO recuerdos (proyecto, texto, propuso, hilo, creado) VALUES (?1, ?2, ?3, ?4, ?5)",
+            (proyecto, texto, ia, hilo, ahora()),
+        )?;
+        Ok(nuevas > 0)
+    })
+}
+
+pub fn recuerdos(base: &Base, proyecto: i64) -> Result<Vec<Recuerdo>, ErrorBase> {
+    base.con(|conexion| {
+        conexion
+            .prepare(&format!(
+                "SELECT {DE_RECUERDO} FROM recuerdos WHERE proyecto = ?1 AND NOT respondido ORDER BY id"
+            ))?
+            .query_map([proyecto], leer_recuerdo)?
+            .collect()
+    })
+}
+
+/// La respuesta y la decisión, las dos cosas o ninguna. `None`: ya se había contestado.
+pub fn responder(base: &Base, id: i64, guardar: Option<&str>) -> Result<Option<Option<Decision>>, ErrorBase> {
+    base.con(|conexion| {
+        let cambio = conexion.transaction()?;
+        let hecho = cambio.execute("UPDATE recuerdos SET respondido = 1 WHERE id = ?1 AND NOT respondido", [id])?;
+        if hecho == 0 {
+            return Ok(None);
+        }
+        let decision = guardar.map(|texto| {
+            cambio.query_row(
+                &format!(
+                    "INSERT INTO decisiones (proyecto, texto, propuso, hilo, guardada)
+                     SELECT proyecto, ?2, propuso, hilo, ?3 FROM recuerdos WHERE id = ?1 RETURNING {COLUMNAS}"
+                ),
+                (id, texto, ahora()),
+                leer,
+            )
+        });
+        let decision = decision.transpose()?;
+        cambio.commit()?;
+        Ok(Some(decision))
+    })
 }
 
 const DE_ADJUNTO: &str = "id, proyecto, nombre, origen, fijado, apagadas, tokens, creado";

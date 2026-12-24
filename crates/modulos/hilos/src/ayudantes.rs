@@ -5,6 +5,7 @@ use crate::turno::Salida;
 use crate::vida::{ARCHIVOS, LARGO_TITULO, corto, resumen};
 use crate::{Activos, Interno, ModuloHilos, menor};
 use contratos::avisos::Aviso;
+use contratos::contexto::ErrorContexto;
 use contratos::delegacion::*;
 use contratos::hilos::*;
 use contratos::motores::Ia;
@@ -40,6 +41,25 @@ impl Ayudantes for ModuloHilos {
         let proyecto = self.0.repo.hilo(padre).and_then(|h| self.0.proyecto(h.proyecto));
         let reglas = proyecto.map(|p| p.reglas.reparto).unwrap_or_default();
         reglas.into_iter().filter(|r| r.encendida && r.tareas.is_empty()).map(|r| r.texto).collect()
+    }
+
+    fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar> {
+        let interno = &self.0;
+        let datos = interno.repo.hilo(hilo).map_err(delegando)?;
+        if datos.padre.is_some() || interno.es_ciego(hilo) || !interno.repo.ajustes().map_err(delegando)?.ayudantes {
+            return Err(ErrorDelegar::SinPermiso);
+        }
+        let ia = datos.ia.ok_or(ErrorDelegar::SinPermiso)?;
+        interno.servicios.contexto.proponer_recuerdo(datos.proyecto, hilo, ia, texto).map_err(|e| match e {
+            ErrorContexto::YaEsta => {
+                ErrorDelegar::Invalido("Eso ya se guardó, ya se propuso o ya lo descartaron".into())
+            }
+            ErrorContexto::Secretos(_) => ErrorDelegar::Invalido("Parece llevar una contraseña o una llave".into()),
+            ErrorContexto::NoCabe => ErrorDelegar::Fallo("Hay demasiadas propuestas sin responder".into()),
+            otro => ErrorDelegar::Fallo(format!("{otro:?}")),
+        })?;
+        interno.avisos.publicar(Aviso::Recuerdo { proyecto: datos.proyecto });
+        Ok(())
     }
 
     fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar> {

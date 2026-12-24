@@ -32,6 +32,7 @@ import type {
   Informe,
   Letra,
   Quedo,
+  Recuerdo,
   Issue,
   IssueDetalle,
   Mapa,
@@ -170,6 +171,10 @@ export interface Puente {
   guardarDecision(proyecto: number, texto: string): Promise<Decision>;
   cambiarDecision(id: number, texto: string): Promise<Decision>;
   quitarDecision(id: number): Promise<void>;
+  /** Lo que las IAs proponen y espera un sí. */
+  recuerdos(proyecto: number): Promise<Recuerdo[]>;
+  /** Con texto se guarda así; con `null` se descarta. */
+  responderRecuerdo(id: number, guardar: string | null): Promise<Decision | null>;
   adjuntos(proyecto: number): Promise<Adjunto[]>;
   /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
   elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
@@ -285,6 +290,8 @@ export const puenteTauri: Puente = {
   guardarDecision: (proyecto, texto) => pedir("guardar_decision", { proyecto, texto }),
   cambiarDecision: (id, texto) => pedir("cambiar_decision", { id, texto }),
   quitarDecision: (id) => pedir("quitar_decision", { id }),
+  recuerdos: (proyecto) => pedir("recuerdos", { proyecto }),
+  responderRecuerdo: (id, guardar) => pedir("responder_recuerdo", { id, guardar }),
   adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
   elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
   adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),
@@ -384,7 +391,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     copia(t.copias.aMedias, 4, { tipo: "Sana", dato: { cambios: 6, adelante: 2 } }),
     copia(t.copias.borrada, 9, { tipo: "Borrada" }),
   ];
-  let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto }));
+  let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto, propuso: null, hilo: null, guardada: Date.now() - (i + 1) * 86_400_000 }));
+  let recuerdos: Recuerdo[] = [{ id: 1, proyecto: 1, texto: t.recuerdo, propuso: "Codex", hilo: 1, creado: Date.now() - 600_000 }];
   let ultima = decisiones.length;
   const decision = (id: number) => {
     const una = decisiones.find((d) => d.id === id);
@@ -713,7 +721,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, adjuntos: 4, archivos: 6, turnos: 2, omitidos: 0 }),
     decisiones: async (proyecto) => structuredClone(decisiones.filter((d) => d.proyecto === proyecto)),
     async guardarDecision(proyecto, texto) {
-      const nueva = { id: ++ultima, proyecto, texto: conTexto(texto) };
+      const nueva: Decision = { id: ++ultima, proyecto, texto: conTexto(texto), propuso: null, hilo: null, guardada: Date.now() };
       decisiones.push(nueva);
       return { ...nueva };
     },
@@ -725,6 +733,16 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async quitarDecision(id) {
       decision(id);
       decisiones = decisiones.filter((d) => d.id !== id);
+    },
+    recuerdos: async (proyecto) => structuredClone(recuerdos.filter((r) => r.proyecto === proyecto)),
+    async responderRecuerdo(id, guardar) {
+      const suyo = recuerdos.find((r) => r.id === id);
+      if (!suyo) throw { tipo: "NoExiste" };
+      recuerdos = recuerdos.filter((r) => r.id !== id);
+      if (guardar === null) return null;
+      const nueva: Decision = { id: ++ultima, proyecto: suyo.proyecto, texto: guardar, propuso: suyo.propuso, hilo: suyo.hilo, guardada: Date.now() };
+      decisiones.push(nueva);
+      return { ...nueva };
     },
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),

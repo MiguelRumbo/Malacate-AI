@@ -66,6 +66,8 @@ fn main() -> ExitCode {
             comandos::quitar_nota,
             comandos::enviar_notas,
             comandos::github_repositorio,
+            comandos::recuerdos,
+            comandos::responder_recuerdo,
             comandos::comparar,
             comandos::comparaciones,
             comandos::detalle_comparado,

@@ -1,7 +1,7 @@
 # Módulo `delegacion`
 
 - Estado: construido, etapa 2 (corte 2B), con IAs simuladas. Falta probarlo con las reales y en Windows 11
-- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.2.0
 - Código: `crates/modulos/delegacion/` · sin pantalla propia
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23 ([ADR 0007](../adr/0007-reparto-y-delegacion.md), [ADR 0016](../adr/0016-servidor-de-ayudantes.md))
 
@@ -26,6 +26,7 @@ Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contr
 | `delegar` | `tarea`, `titulo` (hasta 120), `objetivo` (hasta 20 000), `solo_lectura` | al instante: número, IA, modelo, motivo y archivos sin guardar que no viajaron |
 | `estado` | `ayudante` | en qué va y con qué IA |
 | `resultado` | `ayudante` | lo que respondió, sus archivos y su rama, marcado como dato |
+| `proponer_recuerdo` | `texto`, hasta 2,000 caracteres | que quedó propuesta; la persona decide. En cualquier hilo que no sea ayudante |
 | `proponer_hilos` | `partes`: de 1 a 8 con `titulo`, `objetivo` y `tarea` | que quedó guardada; la persona decide. Solo en el chat principal |
 
 `delegar` responde al instante porque Codex corta una herramienta a los 60 segundos. Un fallo llega como resultado con `isError` y un texto que dice qué hacer. Las instrucciones del servidor explican el uso e incluyen los consejos del proyecto.

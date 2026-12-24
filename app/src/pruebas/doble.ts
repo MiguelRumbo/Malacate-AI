@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Comparacion, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, PullDetalle, Regla, Resultado, Salida, Solicitud } from "../contratos";
+import type { Adjunto, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Comparacion, Contenido, Copia, CuotaDeIa, Decision, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Por, Suma, Proyecto, PullDetalle, Recuerdo, Regla, Resultado, Salida, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -9,6 +9,8 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   otros: [],
   reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [] },
 });
+
+export const decision: Decision = { id: 1, proyecto: 1, texto: "", propuso: null, hilo: null, guardada: null };
 
 export const candidata = (letra: "A" | "B", mas: Partial<Candidata> = {}): Candidata => ({
   letra,
@@ -114,7 +116,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -190,8 +192,10 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     cambiarReglas: vi.fn<Puente["cambiarReglas"]>(async (id, reglas) => ({ ...proyectos.find((p) => p.id === id)!, reglas })),
     paquete: vi.fn<Puente["paquete"]>(async (id) => paquete({ id })),
     decisiones: vi.fn<Puente["decisiones"]>(async () => datos.decisiones ?? []),
-    guardarDecision: vi.fn<Puente["guardarDecision"]>(async (proyecto, texto) => ({ id: 50, proyecto, texto })),
-    cambiarDecision: vi.fn<Puente["cambiarDecision"]>(async (id, texto) => ({ id, proyecto: 1, texto })),
+    guardarDecision: vi.fn<Puente["guardarDecision"]>(async (proyecto, texto) => ({ ...decision, id: 50, proyecto, texto })),
+    cambiarDecision: vi.fn<Puente["cambiarDecision"]>(async (id, texto) => ({ ...decision, id, texto })),
+    recuerdos: vi.fn<Puente["recuerdos"]>(async () => datos.recuerdos ?? []),
+    responderRecuerdo: vi.fn<Puente["responderRecuerdo"]>(async (id, texto) => (texto === null ? null : { ...decision, id: 60 + id, texto, propuso: "Codex", hilo: 1 })),
     quitarDecision: vi.fn<Puente["quitarDecision"]>(async () => {}),
     adjuntos: vi.fn<Puente["adjuntos"]>(async () => datos.adjuntos ?? []),
     elegirParaAdjuntar: vi.fn<Puente["elegirParaAdjuntar"]>(async () => datos.candidatos ?? []),

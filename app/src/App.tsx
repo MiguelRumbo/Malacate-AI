@@ -6,6 +6,7 @@ import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
 import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Contexto } from "./modulos/contexto/Contexto";
+import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
 import { Agentes } from "./modulos/delegacion/Agentes";
 import { GitHub, type Elegido, type Encargo } from "./modulos/github/GitHub";
 import { Publicar } from "./modulos/github/Publicar";
@@ -63,11 +64,11 @@ const agregarA = <T extends { id: number }>(lista: T[], uno: T) =>
   lista.some((x) => x.id === uno.id) ? lista.map((x) => (x.id === uno.id ? uno : x)) : [...lista, uno];
 
 /** El aviso de una pregunta sin responder, también para quien no ve el punto. */
-const ConPregunta = ({ nombre }: { nombre: string }) => (
+const ConPregunta = ({ nombre, que }: { nombre: string; que: string }) => (
   <>
     {nombre}
     <span className="app-pregunta" aria-hidden="true" />
-    <span className="solo-lectores">{textos.aprendizaje.hayPregunta}</span>
+    <span className="solo-lectores">{que}</span>
   </>
 );
 
@@ -287,9 +288,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const enEquipo = vista === "reparto" || vista === "agentes" || vista === "aprendizaje";
   const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
   const { datos: aprendido, error: sinAprendido } = aprendizaje;
+  const memoria = useRecuerdos(puente, proyecto?.id);
   const hayPregunta = !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta");
   const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[], cual: T) =>
-    opciones.map((o) => (hayPregunta && o.id === cual ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} /> } : o));
+    opciones.map((o) => (hayPregunta && o.id === cual ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={textos.aprendizaje.hayPregunta} /> } : o));
   // Lo que la persona siempre elige, para el formulario de un hilo nuevo.
   const preferida =
     !aprendido || aprendido.pausa || sinAprendido
@@ -570,7 +572,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <h1>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
-          opciones={marcada(PESTANAS.filter((p) => conGitHub || p.id !== "github"), "equipo")}
+          opciones={marcada(PESTANAS.filter((p) => conGitHub || p.id !== "github"), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
         />
@@ -588,7 +590,16 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       return (
         <>
           {cabecera}
-          <Contexto key={proyecto.id} puente={puente} proyecto={proyecto} />
+          <Contexto
+            key={proyecto.id}
+            puente={puente}
+            proyecto={proyecto}
+            {...memoria}
+            nombreDe={(id) => {
+              const suyo = datos.hilos.find((h) => h.id === id);
+              return suyo ? nombreDe(suyo) : null;
+            }}
+          />
         </>
       );
     if (vista === "github" && conGitHub) {

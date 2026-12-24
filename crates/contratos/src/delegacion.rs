@@ -1,4 +1,4 @@
-//! Contrato de `delegacion`, versión 0.1.0. Ver el ADR 0016.
+//! Contrato de `delegacion`, versión 0.2.0. Ver el ADR 0016.
 
 use crate::hilos::{Hilo, Parte};
 use crate::motores::{Ia, ServidorAyudantes};
@@ -8,7 +8,7 @@ use std::sync::Weak;
 /// Qué herramientas recibe la IA de un hilo. Un ayudante no recibe ninguna.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Alcance {
-    /// `delegar`, `estado` y `resultado`.
+    /// `delegar`, `estado`, `resultado` y `proponer_recuerdo`.
     Delegar,
     /// Además `proponer_hilos`: solo el chat principal.
     DelegarYProponer,
@@ -37,6 +37,8 @@ pub trait Ayudantes: Send + Sync {
     fn consejos(&self, padre: i64) -> Vec<String>;
     /// La guarda para que la persona decida. No abre nada.
     fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar>;
+    /// Deja una decisión para que la persona diga si toda IA del proyecto debe saberla.
+    fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

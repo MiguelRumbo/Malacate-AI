@@ -1,11 +1,11 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import type { Contenido, Evento, Ia } from "../contratos";
 import { textos } from "../textos/es";
 import { eleccionValida } from "../modulos/motores/motores";
-import { cuota, doble, ev, motor, paquete, proyecto, texto } from "./doble";
+import { cuota, decision, doble, ev, motor, paquete, proyecto, texto } from "./doble";
 
 const caja = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Mensaje" });
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
@@ -276,7 +276,7 @@ test("RF-56: sin desglose solo se ve el total, y no se libera a media tarea", as
 
 test("Memoria: agregar, editar, quitar con confirmación y errores explicados", async () => {
   const usuario = userEvent.setup();
-  const { puente } = doble({ decisiones: [{ id: 1, proyecto: 1, texto: "Precios con IVA" }] });
+  const { puente } = doble({ decisiones: [{ ...decision, texto: "Precios con IVA" }] });
   render(<App puente={puente} />);
   await caja();
   await usuario.click(boton("Contexto"));
@@ -304,6 +304,34 @@ test("Memoria: agregar, editar, quitar con confirmación y errores explicados", 
   await usuario.click(boton("Sí, quitar"));
   expect(puente.quitarDecision).toHaveBeenCalledWith(1);
   expect(screen.queryByText("Precios sin IVA")).toBeNull();
+});
+
+test("RF-52: lo que propone una IA espera un sí, se puede corregir y buscar no distingue acentos", async () => {
+  const usuario = userEvent.setup();
+  const textosDe = ["Precios con IVA", "Usar pnpm", "Sin app móvil", "Montos en centavos", "Tú apruebas los envíos"];
+  const recuerdo = { id: 4, proyecto: 1, texto: "El cobro usa Stripe\u202E", propuso: "Codex" as const, hilo: 1, creado: Date.now() };
+  const { puente } = doble({ decisiones: textosDe.map((texto, i) => ({ ...decision, id: i + 1, texto })), recuerdos: [recuerdo, { ...recuerdo, id: 5, texto: "Borrar todo" }] });
+  render(<App puente={puente} />);
+  await caja();
+  await usuario.click(await screen.findByRole("button", { name: /Contexto.*Hay propuestas/ }));
+  // Con propuestas, abre directo la memoria.
+  expect(await screen.findByRole("region", { name: textos.memoria.propuestos(2) })).toBeTruthy();
+  await usuario.click(boton("Corregir: El cobro usa Stripe\\u{202E}"));
+  const campo = screen.getByRole("textbox", { name: "Decisión" });
+  await usuario.clear(campo);
+  await usuario.type(campo, "El cobro usa la página de Stripe");
+  puente.recuerdos.mockResolvedValue([{ ...recuerdo, id: 5, texto: "Borrar todo" }]);
+  await usuario.click(boton(/^Aceptar: El cobro/));
+  expect(puente.responderRecuerdo).toHaveBeenCalledWith(4, "El cobro usa la página de Stripe");
+  expect(await screen.findByText("El cobro usa la página de Stripe")).toBeTruthy();
+  puente.recuerdos.mockResolvedValue([]);
+  await usuario.click(boton("Descartar: Borrar todo"));
+  expect(puente.responderRecuerdo).toHaveBeenLastCalledWith(5, null);
+  await waitFor(() => expect(screen.queryByText("Borrar todo")).toBeNull());
+
+  await usuario.type(screen.getByRole("searchbox"), "ENVIOS");
+  expect(screen.getByText("Tú apruebas los envíos")).toBeTruthy();
+  expect(screen.queryByText("Usar pnpm")).toBeNull();
 });
 
 test("la barra enseña un solo grupo de cuota por IA", async () => {

@@ -97,7 +97,7 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 | Codex | configuración del hilo, `default_tools_approval_mode = "approve"` | No | Debería funcionar; sin comprobar con la real |
 | Antigravity | `mcpServers` por ACP | Sí | Sí, con el mismo permiso |
 
-- En Claude el «sí» automático exige que el servidor vaya en ese pedido y que el nombre sea exactamente `mcp__<servidor>__<herramienta>`, con `delegar`, `estado`, `resultado` o `proponer_hilos`. `--strict-mcp-config` deja fuera cualquier otro servidor con ese nombre.
+- En Claude el «sí» automático exige que el servidor vaya en ese pedido y que el nombre sea exactamente `mcp__<servidor>__<herramienta>`, con `delegar`, `estado`, `resultado`, `proponer_hilos` o `proponer_recuerdo`. `--strict-mcp-config` deja fuera cualquier otro servidor con ese nombre.
 - En Antigravity se sigue preguntando: no tiene cómo ignorar los servidores de la persona o del proyecto, y uno llamado `malacate` se vería igual que el propio.
 - Encerrada, Antigravity ve de los datos de la app solo el programa puente y el archivo de la llave, en solo lectura, y llega a `127.0.0.1`. Probado con `bwrap` real.
 - Sin probar: el puente dentro del encierro cuando Malacate se distribuye como AppImage, que necesita más archivos que su ejecutable.

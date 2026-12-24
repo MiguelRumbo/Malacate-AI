@@ -5,7 +5,7 @@ use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
-use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
+use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Recuerdo};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
@@ -701,4 +701,18 @@ pub fn elegir_comparada(
     eleccion: Quedo,
 ) -> Result<Comparacion, ErrorComparaciones> {
     taller.comparaciones.elegir(id, eleccion)
+}
+
+#[tauri::command(async)]
+pub fn recuerdos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Recuerdo>, ErrorContexto> {
+    taller.contexto.recuerdos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn responder_recuerdo(
+    taller: State<'_, Taller>,
+    id: i64,
+    guardar: Option<String>,
+) -> Result<Option<Decision>, ErrorContexto> {
+    taller.contexto.responder_recuerdo(id, guardar.as_deref())
 }

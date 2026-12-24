@@ -225,3 +225,54 @@ fn sin_trabajo_anterior_no_se_inventa_uno() {
     assert_eq!(m.paquete(p2.id).unwrap(), p2);
     assert_eq!(m.paquete(99), Err(ErrorContexto::NoExiste));
 }
+
+#[test]
+fn rf_52_lo_que_propone_una_ia_no_se_guarda_sin_un_si() {
+    let (_carpeta, m) = modulo();
+    let proponer = |texto: &str| m.proponer_recuerdo(1, 7, Ia::Codex, texto);
+    proponer(" Los montos van en centavos ").unwrap();
+    proponer("Usar pnpm").unwrap();
+    m.proponer_recuerdo(2, 9, Ia::Claude, "Usar pnpm").unwrap();
+    assert!(m.decisiones(1).unwrap().is_empty());
+    let huella = m.conoce(1, Ia::Claude).unwrap();
+    let material = Material { proyecto: 1, ..Material::default() };
+    assert!(!m.armar(&material).unwrap().texto.contains("centavos"));
+
+    let esperan = m.recuerdos(1).unwrap();
+    let textos: Vec<_> = esperan.iter().map(|r| (r.texto.as_str(), r.propuso, r.hilo)).collect();
+    assert_eq!(textos, [("Los montos van en centavos", Ia::Codex, 7), ("Usar pnpm", Ia::Codex, 7)]);
+    let decision = m.responder_recuerdo(esperan[0].id, Some("Montos en centavos, siempre")).unwrap().unwrap();
+    assert_eq!((decision.propuso, decision.hilo), (Some(Ia::Codex), Some(7)));
+    assert_eq!(m.decisiones(1).unwrap(), vec![decision]);
+    assert_ne!(m.conoce(1, Ia::Claude).unwrap(), huella);
+    assert!(m.armar(&material).unwrap().texto.contains("Montos en centavos, siempre"));
+
+    // Un no se recuerda: no se vuelve a preguntar.
+    assert_eq!(m.responder_recuerdo(esperan[1].id, None), Ok(None));
+    assert_eq!(m.responder_recuerdo(esperan[1].id, Some("otra vez")), Err(ErrorContexto::NoExiste));
+    for repetido in ["Usar pnpm", "Los montos van en centavos", "Montos en centavos, siempre"] {
+        assert_eq!(proponer(repetido), Err(ErrorContexto::YaEsta));
+    }
+    assert_eq!(proponer("La clave es password=Xk39dkLmmq2"), Err(ErrorContexto::Secretos(vec![])));
+    assert_eq!(proponer(" "), Err(ErrorContexto::TextoVacio));
+    for n in 0..20 {
+        proponer(&format!("idea {n}")).unwrap();
+    }
+    assert_eq!(proponer("una más"), Err(ErrorContexto::NoCabe));
+    assert_eq!((m.decisiones(1).unwrap().len(), m.recuerdos(2).unwrap().len()), (1, 1));
+}
+
+#[test]
+fn rnf_12_las_decisiones_de_antes_siguen_sin_fecha() {
+    let (carpeta, m) = modulo();
+    let id = m.guardar_decision(1, "De la etapa 2").unwrap().id;
+    drop(m);
+    let atras = "ALTER TABLE decisiones DROP COLUMN propuso; ALTER TABLE decisiones DROP COLUMN hilo;
+                 ALTER TABLE decisiones DROP COLUMN guardada; DROP TABLE recuerdos;
+                 UPDATE migraciones SET version = 2 WHERE modulo = 'contexto';";
+    Base::abrir(&carpeta.path().join("datos.db")).unwrap().con(|c| c.execute_batch(atras)).unwrap();
+    let m = abrir(&carpeta);
+    let vieja = m.decisiones(1).unwrap().remove(0);
+    assert_eq!((vieja.id, vieja.texto.as_str(), vieja.propuso, vieja.guardada), (id, "De la etapa 2", None, None));
+    assert!(m.cambiar_decision(id, "Cambiada").unwrap().guardada.is_some());
+}

@@ -25,10 +25,10 @@
 | motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | construido, corte 2B | 0.2.0 | [modulos/reparto.md](modulos/reparto.md) |
-| delegacion | construido con IAs simuladas, corte 2B | 0.1.0 | [modulos/delegacion.md](modulos/delegacion.md) |
+| delegacion | construido con IAs simuladas, corte 2B | 0.2.0 | [modulos/delegacion.md](modulos/delegacion.md) |
 | consumo | construido, corte 3E | 0.4.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | construido, corte 2C | 0.2.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
-| contexto | en construcción, corte 1C | 0.2.0 | [modulos/contexto.md](modulos/contexto.md) |
+| contexto | construido, corte 4A | 0.3.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, corte 1C | 0.5.0 | [modulos/permisos.md](modulos/permisos.md) |
 | git | en construcción, corte 3B | 0.6.0 | [modulos/git.md](modulos/git.md) |
 | github | en construcción, corte 3B | 0.1.0 | [modulos/github.md](modulos/github.md) |

@@ -35,6 +35,8 @@
 
 ## Corte 4A: memoria
 
+**Construido el 2026-12-24** en [contexto](../modulos/contexto.md). Falta que una sesión abierta ofrezca empezar otra al borrar: hoy se dice con palabras.
+
 | Orden | Pieza | Puntaje | Se comprueba con |
 |---|---|---|---|
 | 1 | `contexto` 0.3.0: quién lo guardó, cuándo y desde qué hilo; buscar sin acentos ni mayúsculas | A2 R1 I0 C1 V0 = 5 | RF-52, `rnf_12` |
@@ -72,4 +74,5 @@ Un `Agente` tiene nombre, instrucciones, tipo de tarea, modo máximo, capacidade
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: con su sí, rama `feat/etapa-4a-memoria` y contrato `contexto` 0.3.0.
+- Hecho: 4A, en la rama `feat/etapas-3-en-adelante`.
+- Siguiente paso exacto: 4C, agentes. El 4B espera la decisión 2.

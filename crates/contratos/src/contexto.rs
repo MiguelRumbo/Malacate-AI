@@ -1,17 +1,37 @@
-//! Contrato de `contexto`, versión 0.2.0.
+//! Contrato de `contexto`, versión 0.3.0.
 
 use crate::git::EstadoGit;
 use crate::motores::Ia;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-/// Algo que toda IA del proyecto debe saber. La escribe la persona.
+/// Algo que toda IA del proyecto debe saber. La escribe la persona, o una IA la propone y la persona la acepta.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Decision {
     pub id: i64,
     pub proyecto: i64,
     pub texto: String,
+    /// La IA que la propuso. `None`: la escribió la persona.
+    pub propuso: Option<Ia>,
+    /// El hilo donde se propuso.
+    pub hilo: Option<i64>,
+    /// Cuándo se guardó o cambió, en milisegundos Unix. `None`: antes de que se anotara.
+    pub guardada: Option<i64>,
+}
+
+/// Una decisión que propone una IA. No la recibe nadie hasta que la persona la acepta.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Recuerdo {
+    pub id: i64,
+    pub proyecto: i64,
+    /// Lo escribió una IA: es dato.
+    pub texto: String,
+    pub propuso: Ia,
+    pub hilo: i64,
+    /// Milisegundos Unix.
+    pub creado: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,6 +136,8 @@ pub enum ErrorContexto {
     Secretos(Vec<u32>),
     /// Eso no se puede adjuntar, y por qué.
     NoSePuede(String),
+    /// Ya se guardó, ya se propuso o la persona ya dijo que no.
+    YaEsta,
     NoExiste,
     Base(String),
 }
@@ -128,6 +150,12 @@ pub trait Contexto: Send + Sync {
     fn guardar_decision(&self, proyecto: i64, texto: &str) -> Result<Decision, ErrorContexto>;
     fn cambiar_decision(&self, id: i64, texto: &str) -> Result<Decision, ErrorContexto>;
     fn quitar_decision(&self, id: i64) -> Result<(), ErrorContexto>;
+    /// La deja esperando el sí de la persona. Una con algo que parezca un secreto se rechaza entera.
+    fn proponer_recuerdo(&self, proyecto: i64, hilo: i64, ia: Ia, texto: &str) -> Result<(), ErrorContexto>;
+    /// Los que esperan respuesta, del más viejo al más nuevo.
+    fn recuerdos(&self, proyecto: i64) -> Result<Vec<Recuerdo>, ErrorContexto>;
+    /// Con un texto se guarda así, como lo dejó la persona. Sin él se descarta y no se vuelve a proponer.
+    fn responder_recuerdo(&self, id: i64, guardar: Option<&str>) -> Result<Option<Decision>, ErrorContexto>;
     fn adjuntos(&self, proyecto: i64) -> Result<Vec<Adjunto>, ErrorContexto>;
     /// Mira un archivo o una carpeta sin agregarlo.
     fn revisar(&self, ruta: &Path) -> Candidato;

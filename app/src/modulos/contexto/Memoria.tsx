@@ -1,15 +1,25 @@
-import { Pencil, Trash2 } from "lucide-react";
+import { Pencil, Search, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { Decision, Proyecto } from "../../contratos";
+import type { Decision, Proyecto, Recuerdo } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
+import { Propuestos } from "./Propuestos";
 import "./memoria.css";
 
 const t = textos.memoria;
 
+/** Con menos, se ven de un vistazo. */
+const MUCHAS = 5;
+const sinAcentos = (texto: string) =>
+  texto
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+
 /** Se usa con `key` del proyecto. */
-export function Memoria({ puente, proyecto }: { puente: Puente; proyecto: Proyecto }) {
+export function Memoria({ puente, proyecto, recuerdos, releer, nombreDe }: { puente: Puente; proyecto: Proyecto; recuerdos: Recuerdo[]; releer: () => Promise<void>; nombreDe: (hilo: number) => string | null }) {
+  const [busca, setBusca] = useState("");
   const [lista, setLista] = useState<Decision[] | null>(null);
   const [nueva, setNueva] = useState("");
   const [abierta, setAbierta] = useState<{ id: number; como: "editar" | "quitar"; texto: string } | null>(null);
@@ -72,10 +82,21 @@ export function Memoria({ puente, proyecto }: { puente: Puente; proyecto: Proyec
       setAbierta(null);
     });
 
+  const todas = lista ?? [];
+  const encontradas = todas.filter((d) => sinAcentos(d.texto).includes(sinAcentos(busca.trim())));
   return (
     <div className="memoria">
       <h1>{t.titulo}</h1>
       <p>{t.detalle(proyecto.nombre)}</p>
+      <Propuestos
+        puente={puente}
+        recuerdos={recuerdos}
+        nombreDe={nombreDe}
+        alResponder={async (guardada) => {
+          if (guardada) setLista((l) => [...(l ?? []), guardada]);
+          await releer();
+        }}
+      />
       <form onSubmit={agregar}>
         <textarea aria-label={t.nueva} placeholder={t.marcador} rows={2} value={nueva} onChange={(e) => setNueva(e.target.value)} />
         <Boton type="submit" variante="principal">
@@ -89,8 +110,15 @@ export function Memoria({ puente, proyecto }: { puente: Puente; proyecto: Proyec
         </div>
       )}
       {lista?.length === 0 && <p>{t.vacio}</p>}
+      {todas.length >= MUCHAS && (
+        <label className="buscar">
+          <Search size={15} aria-hidden="true" />
+          <input type="search" aria-label={t.buscar(todas.length)} placeholder={t.buscar(todas.length)} value={busca} onChange={(e) => setBusca(e.target.value)} />
+        </label>
+      )}
+      {todas.length > 0 && !encontradas.length && <p>{t.sinCoincidencias}</p>}
       <ul>
-        {lista?.map((d) => (
+        {encontradas.map((d) => (
           <li key={d.id}>
             {abierta?.id === d.id && abierta.como === "editar" ? (
               <form onSubmit={guardar}>
@@ -103,6 +131,12 @@ export function Memoria({ puente, proyecto }: { puente: Puente; proyecto: Proyec
             ) : (
               <>
                 <span>{d.texto}</span>
+                {(d.propuso || d.guardada) && (
+                  <small className={d.propuso ? `ia-${d.propuso}` : undefined}>
+                    {d.propuso && <span className="punto" aria-hidden="true" />} {d.propuso ? textos.ias[d.propuso] : t.tu}
+                    {d.guardada && `, ${new Date(d.guardada).toLocaleDateString("es-MX", { day: "numeric", month: "short" })}`}
+                  </small>
+                )}
                 <Boton aria-label={`${t.editar}: ${d.texto}`} title={t.editar} data-origen={`editar-${d.id}`} onClick={() => abrir("editar", d)}>
                   <Pencil size={15} aria-hidden="true" />
                 </Boton>

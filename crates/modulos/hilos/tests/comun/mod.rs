@@ -404,6 +404,7 @@ pub struct ContextoDoble {
     pub armados: Mutex<Vec<Material>>,
     pub decisiones: Mutex<Vec<String>>,
     pub lecturas: Mutex<Vec<(Ia, PathBuf)>>,
+    pub propuestos: Mutex<Vec<(i64, Ia, String)>>,
 }
 
 impl Contexto for ContextoDoble {
@@ -421,7 +422,10 @@ impl Contexto for ContextoDoble {
     }
     fn decisiones(&self, proyecto: i64) -> Result<Vec<contexto::Decision>, ErrorContexto> {
         let textos = self.decisiones.lock().unwrap().clone();
-        Ok(textos.into_iter().map(|texto| contexto::Decision { id: 1, proyecto, texto }).collect())
+        Ok(textos
+            .into_iter()
+            .map(|texto| contexto::Decision { id: 1, proyecto, texto, propuso: None, hilo: None, guardada: None })
+            .collect())
     }
     fn guardar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
@@ -431,6 +435,20 @@ impl Contexto for ContextoDoble {
     }
     fn quitar_decision(&self, _: i64) -> Result<(), ErrorContexto> {
         Err(ErrorContexto::NoExiste)
+    }
+    fn proponer_recuerdo(&self, _: i64, hilo: i64, ia: Ia, texto: &str) -> Result<(), ErrorContexto> {
+        let mut propuestos = self.propuestos.lock().unwrap();
+        if propuestos.iter().any(|(.., t)| t == texto) {
+            return Err(ErrorContexto::YaEsta);
+        }
+        propuestos.push((hilo, ia, texto.into()));
+        Ok(())
+    }
+    fn recuerdos(&self, _: i64) -> Result<Vec<contexto::Recuerdo>, ErrorContexto> {
+        unimplemented!()
+    }
+    fn responder_recuerdo(&self, _: i64, _: Option<&str>) -> Result<Option<contexto::Decision>, ErrorContexto> {
+        unimplemented!()
     }
     fn adjuntos(&self, _: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
         Ok(Vec::new())

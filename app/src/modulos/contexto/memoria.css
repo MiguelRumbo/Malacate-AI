@@ -64,3 +64,48 @@
 .memoria-error {
   color: var(--grana-texto);
 }
+
+.propuestos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 16px;
+  border-radius: var(--radio-bloque);
+  background: var(--grana-velo);
+}
+
+.propuestos h2 {
+  margin: 0;
+  color: var(--grana-texto);
+  font-size: 15px;
+}
+
+.propuestos li > div {
+  display: flex;
+  flex: 1 1 260px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.propuestos li textarea {
+  flex: none;
+  width: 100%;
+}
+
+.memoria small {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.memoria li > small {
+  flex: 0 0 170px;
+}
+
+.memoria .buscar {
+  width: 320px;
+  max-width: 100%;
+}

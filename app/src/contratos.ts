@@ -361,7 +361,29 @@ problema: string | null, };
 
 export type ErrorCuotas = { "tipo": "Base", "dato": string };
 
-export type Decision = { id: number, proyecto: number, texto: string, };
+export type Decision = { id: number, proyecto: number, texto: string, 
+/**
+ * La IA que la propuso. `None`: la escribió la persona.
+ */
+propuso: Ia | null, 
+/**
+ * El hilo donde se propuso.
+ */
+hilo: number | null, 
+/**
+ * Cuándo se guardó o cambió, en milisegundos Unix. `None`: antes de que se anotara.
+ */
+guardada: number | null, };
+
+export type Recuerdo = { id: number, proyecto: number, 
+/**
+ * Lo escribió una IA: es dato.
+ */
+texto: string, propuso: Ia, hilo: number, 
+/**
+ * Milisegundos Unix.
+ */
+creado: number, };
 
 export type Paquete = { id: number, 
 /**
@@ -415,7 +437,7 @@ secretos: Array<number>,
  */
 problema: string | null, };
 
-export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoCabe" } | { "tipo": "Secretos", "dato": Array<number> } | { "tipo": "NoSePuede", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoCabe" } | { "tipo": "Secretos", "dato": Array<number> } | { "tipo": "NoSePuede", "dato": string } | { "tipo": "YaEsta" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
 
 export type EstadoCopia = { "tipo": "Sana", "dato": { 
 /**
@@ -735,7 +757,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**
