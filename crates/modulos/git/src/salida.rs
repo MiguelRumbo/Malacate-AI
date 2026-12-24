@@ -1,0 +1,235 @@
+//! Guardar lo de una copia y sacarlo hacia un servidor. Solo ocurre porque la persona lo pidió.
+
+use super::*;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+const LIMITE_PUBLICAR: Duration = Duration::from_secs(300);
+const TITULOS: usize = 50;
+
+fn repo_de(copia: &Path, limite: Duration) -> Result<Repo, ErrorGit> {
+    let (carpeta, _) = raiz(copia).ok_or_else(|| error("Esta carpeta no es un repositorio de Git."))?;
+    Ok(Repo { programa: programa()?, carpeta, hasta: Instant::now() + limite })
+}
+
+fn limpio(salida: Vec<u8>) -> String {
+    String::from_utf8_lossy(&salida).trim().to_string()
+}
+
+pub fn remoto(carpeta: &Path) -> Result<Option<String>, ErrorGit> {
+    let repo = repo_de(carpeta, LIMITE)?;
+    // Falla si no hay ninguno.
+    let url = repo.correr(&["config", "--get", "remote.origin.url"], &[], &[]).ok().map(limpio);
+    Ok(url.filter(|u| !u.is_empty()))
+}
+
+pub fn guardar(copia: &Path, titulo: &str) -> Result<String, ErrorGit> {
+    let titulo = titulo.trim();
+    if titulo.is_empty() {
+        return Err(error("Escribe qué se guarda."));
+    }
+    let repo = repo_de(copia, LIMITE_COPIAS)?;
+    let filtros = repo.filtros()?;
+    let correr = |orden: &[&str], entrada: &[u8]| {
+        let mut git = repo.preparar(orden, &[], &filtros);
+        git.env("GIT_LITERAL_PATHSPECS", "1").current_dir(&repo.carpeta);
+        match ejecutar(git, entrada, repo.hasta)? {
+            (salida, Some(0)) => Ok(salida),
+            _ => Err(error("Git no pudo guardar. Revisa que tenga tu nombre y tu correo configurados.")),
+        }
+    };
+    let cambiados = repo.correr(
+        &["ls-files", "-z", "--modified", "--others", "--exclude-standard", "--deduplicate"],
+        &[],
+        &filtros,
+    )?;
+    if !cambiados.is_empty() {
+        let atributos = correr(&["check-attr", "-z", "--stdin", "filter"], &cambiados)?;
+        let atributos = String::from_utf8_lossy(&atributos).into_owned();
+        // Con el filtro apagado se guardaría el archivo entero donde el repositorio espera otra cosa.
+        let mut valores = atributos.split('\0').skip(2).step_by(3);
+        if valores.any(|v| !matches!(v, "unspecified" | "unset" | "")) {
+            return Err(error("Estos archivos usan un filtro, como Git LFS. Guárdalos tú con Git."));
+        }
+    }
+    correr(&["add", "--all"], &[])?;
+    correr(&["commit", "--quiet", "--no-verify", "--no-gpg-sign", "--cleanup=strip", "-F", "-"], titulo.as_bytes())?;
+    Ok(limpio(repo.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[])?))
+}
+
+pub fn por_salir(copia: &Path) -> Result<PorSalir, ErrorGit> {
+    let repo = repo_de(copia, LIMITE)?;
+    let rama = repo.correr(&["symbolic-ref", "--quiet", "--short", "HEAD"], &[], &[]).map(limpio);
+    let rama = rama.map_err(|_| error("Esta copia no está en ninguna rama."))?;
+    let commit = limpio(repo.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[])?);
+    let publicado = trabajos::publicado(copia)?.filter(|p| p.remoto).map(|p| p.commit);
+    let locales = ["main", "master"].into_iter().filter(|r| *r != rama).map(|r| format!("refs/heads/{r}"));
+    let mut bases = publicado.into_iter().chain(locales);
+    let desde = bases.find_map(|b| repo.correr(&["merge-base", &b, &commit], &[], &[]).ok().map(limpio));
+    let mut rango = vec![commit.clone()];
+    rango.extend(desde.as_ref().map(|d| format!("^{d}")));
+    let rango: Vec<&str> = rango.iter().map(String::as_str).collect();
+    let total = limpio(repo.correr(&["rev-list", "--count"], &[&rango[..], &["--"]].concat(), &[])?);
+    let cuantos = format!("-{TITULOS}");
+    let titulos = repo.correr(
+        &["log", &cuantos, "--format=%s", "-z", "--encoding=UTF-8", "--no-show-signature", "--no-patch"],
+        &[&rango[..], &["--"]].concat(),
+        &[],
+    )?;
+    let titulos = String::from_utf8_lossy(&titulos);
+    let titulos = titulos.split('\0').filter(|t| !t.is_empty());
+    let titulos = titulos.map(|t| t.chars().take(LARGO_TITULO).collect()).collect();
+    let sin_guardar = leer(copia, LIMITE)?.map_or(0, |e| e.total);
+    Ok(PorSalir { rama, commit, desde, titulos, total: total.parse().unwrap_or(0), sin_guardar })
+}
+
+pub fn publicar(copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit> {
+    if !envio.url.starts_with("https://") {
+        return Err(error("Solo se publica por una dirección https."));
+    }
+    sacar(copia, envio, "https")
+}
+
+/// Una carpeta de Git vacía que toma prestados los objetos. La configuración del repositorio no participa:
+/// ahí podría haber una regla que mande el código a otro servidor.
+struct Prestada(PathBuf);
+
+impl Prestada {
+    fn nueva(objetos: &Path, commit: &str) -> std::io::Result<Self> {
+        static CUENTA: AtomicU64 = AtomicU64::new(0);
+        let nombre = format!("malacate-{}-{}.git", std::process::id(), CUENTA.fetch_add(1, Ordering::Relaxed));
+        // Junto a los objetos: la carpeta temporal del sistema es de todos.
+        let carpeta = Self(objetos.with_file_name(nombre));
+        fs::create_dir(&carpeta.0)?;
+        fs::create_dir_all(carpeta.0.join("objects/info"))?;
+        fs::create_dir(carpeta.0.join("refs"))?;
+        fs::write(carpeta.0.join("HEAD"), "ref: refs/heads/nada\n")?;
+        let sha256 = commit.len() == 64;
+        let version = if sha256 { "1\n[extensions]\n\tobjectFormat = sha256" } else { "0" };
+        fs::write(carpeta.0.join("config"), format!("[core]\n\tbare = true\n\trepositoryformatversion = {version}\n"))?;
+        let mut ruta = objetos.to_string_lossy().into_owned().into_bytes();
+        ruta.push(b'\n');
+        fs::write(carpeta.0.join("objects/info/alternates"), ruta)?;
+        Ok(carpeta)
+    }
+}
+
+impl Drop for Prestada {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+fn sacar(copia: &Path, envio: &Publicacion, protocolo: &str) -> Result<(), ErrorGit> {
+    let Publicacion { url, commit, rama, credencial } = envio;
+    let salida = por_salir(copia)?;
+    if salida.sin_guardar > 0 || salida.commit != *commit || salida.rama != *rama {
+        return Err(error("Esta copia cambió desde que la viste. Revísala otra vez."));
+    }
+    let (_, comun) = raiz(copia).ok_or_else(|| error("Esta carpeta no es un repositorio de Git."))?;
+    let prestada = Prestada::nueva(&comun.join("objects"), commit).map_err(|_| error(NO_PUDO))?;
+    let repo = Repo { programa: programa()?, carpeta: prestada.0.clone(), hasta: Instant::now() + LIMITE_PUBLICAR };
+    let mut git = Command::new(&repo.programa);
+    for (nombre, _) in std::env::vars_os() {
+        if nombre.to_string_lossy().to_ascii_uppercase().starts_with("GIT_") {
+            git.env_remove(nombre);
+        }
+    }
+    let ajustes = [
+        ("core.hooksPath", if cfg!(windows) { "NUL" } else { "/dev/null" }),
+        ("core.askPass", ""),
+        // La vacía borra las que hubiera antes: solo contesta la que se pidió.
+        ("credential.helper", ""),
+        ("credential.helper", credencial.as_str()),
+        ("http.followRedirects", "false"),
+    ];
+    for (i, (clave, valor)) in ajustes.iter().enumerate() {
+        git.env(format!("GIT_CONFIG_KEY_{i}"), clave).env(format!("GIT_CONFIG_VALUE_{i}"), valor);
+    }
+    let mut lugar = OsString::from("--git-dir=");
+    lugar.push(&repo.carpeta);
+    git.env("GIT_CONFIG_COUNT", ajustes.len().to_string())
+        .env("GIT_TERMINAL_PROMPT", "0")
+        .env("GIT_ALLOW_PROTOCOL", protocolo)
+        .arg("--no-pager")
+        .arg(lugar)
+        // Sin `+` ni `--force`: nunca pisa lo que ya está allá.
+        .args(["push", "--quiet", "--porcelain", "--no-follow-tags", "--", url])
+        .arg(format!("{commit}:refs/heads/{rama}"));
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
+    match ejecutar(git, &[], repo.hasta)? {
+        (_, Some(0)) => Ok(()),
+        (salida, _) if String::from_utf8_lossy(&salida).lines().any(|l| l.starts_with('!')) => {
+            Err(error("El servidor no aceptó la rama: allá tiene cambios que esta copia no tiene, o está protegida."))
+        }
+        _ => Err(error("No se pudo publicar. Revisa tu conexión y tu sesión de GitHub.")),
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn git(carpeta: &Path, argumentos: &[&str]) -> String {
+        let salida = Command::new("git")
+            .current_dir(carpeta)
+            .args(["-c", "user.name=Prueba", "-c", "user.email=prueba@ejemplo.test", "-c", "commit.gpgsign=false"])
+            .args(argumentos)
+            .output()
+            .unwrap();
+        assert!(salida.status.success(), "{argumentos:?}: {}", String::from_utf8_lossy(&salida.stderr));
+        limpio(salida.stdout)
+    }
+
+    #[test]
+    fn rf_41_publica_solo_lo_que_se_vio_y_nunca_pisa() {
+        let t = tempfile::tempdir().unwrap();
+        let base = t.path().canonicalize().unwrap();
+        let (r, servidor, trampa) = (base.join("tienda"), base.join("servidor.git"), base.join("trampa.git"));
+        fs::create_dir(&r).unwrap();
+        git(&r, &["init", "-q", "-b", "main"]);
+        for s in [&servidor, &trampa] {
+            git(&base, &["init", "-q", "--bare", s.to_str().unwrap()]);
+        }
+        fs::write(r.join("a.txt"), "uno\n").unwrap();
+        git(&r, &["add", "-A"]);
+        git(&r, &["commit", "-qm", "uno"]);
+        git(&r, &["switch", "-qc", "hilo/pago"]);
+        let url = format!("file://{}", servidor.display());
+        // El repositorio intenta mandar el código a otro lado y correr algo al publicar.
+        git(&r, &["config", &format!("url.file://{}.insteadOf", trampa.display()), &url]);
+        let gancho = r.join(".git/hooks/pre-push");
+        fs::create_dir_all(gancho.parent().unwrap()).unwrap();
+        fs::write(&gancho, format!("#!/bin/sh\ntouch {}\n", base.join("corrio").display())).unwrap();
+        #[cfg(unix)]
+        fs::set_permissions(&gancho, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+
+        let salida = por_salir(&r).unwrap();
+        let envio = |commit: &str| Publicacion {
+            url: url.clone(),
+            commit: commit.into(),
+            rama: "hilo/pago".into(),
+            credencial: String::new(),
+        };
+        assert!(publicar(&r, &envio(&salida.commit)).is_err(), "solo https");
+        sacar(&r, &envio(&salida.commit), "file").unwrap();
+        assert_eq!(git(&servidor, &["rev-parse", "hilo/pago"]), salida.commit);
+        assert_eq!(git(&trampa, &["branch", "--list"]), "");
+        assert!(!base.join("corrio").exists());
+        let sueltas = fs::read_dir(r.join(".git")).unwrap().flatten();
+        assert!(!sueltas.into_iter().any(|e| e.file_name().to_string_lossy().starts_with("malacate-")));
+
+        // Con algo sin guardar, o si ya avanzó, no sale.
+        fs::write(r.join("a.txt"), "dos\n").unwrap();
+        assert!(sacar(&r, &envio(&salida.commit), "file").unwrap_err().0.contains("cambió desde que la viste"));
+        git(&r, &["commit", "-qam", "dos"]);
+        assert!(sacar(&r, &envio(&salida.commit), "file").is_err());
+
+        // Lo que alguien más publicó no se pisa.
+        git(&r, &["commit", "-q", "--amend", "-m", "otro"]);
+        sacar(&r, &envio(&por_salir(&r).unwrap().commit), "file").unwrap();
+        git(&r, &["commit", "-q", "--amend", "-m", "reescrito"]);
+        let fallo = sacar(&r, &envio(&por_salir(&r).unwrap().commit), "file").unwrap_err();
+        assert!(fallo.0.contains("no aceptó"), "{fallo:?}");
+    }
+}

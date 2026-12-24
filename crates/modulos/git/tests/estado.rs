@@ -1,5 +1,6 @@
 mod cambios;
 mod copias;
+mod salida;
 mod trabajos;
 
 use contratos::git::{Copia, EstadoCopia, EstadoGit, Git};

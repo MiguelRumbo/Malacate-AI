@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.4.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.5.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -11,11 +11,19 @@ pub struct Ajustes {
     pub hilos_a_la_vez: u8,
     /// Las IAs pueden pedir ayudantes y proponer hilos.
     pub ayudantes: bool,
+    /// Leer y publicar en GitHub. Apagado, Malacate no lo usa para nada.
+    pub github: bool,
 }
 
 impl Default for Ajustes {
     fn default() -> Self {
-        Self { apariencia: Apariencia::default(), fondo: Fondo::default(), hilos_a_la_vez: 3, ayudantes: true }
+        Self {
+            apariencia: Apariencia::default(),
+            fondo: Fondo::default(),
+            hilos_a_la_vez: 3,
+            ayudantes: true,
+            github: true,
+        }
     }
 }
 

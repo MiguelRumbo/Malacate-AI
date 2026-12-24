@@ -8,6 +8,7 @@ const FONDO: &str = "fondo";
 const LISO: &str = "liso";
 const HILOS: &str = "hilos_a_la_vez";
 const AYUDANTES: &str = "ayudantes";
+const GITHUB: &str = "github";
 const HILOS_MAXIMOS: u8 = 8;
 
 fn nombre(apariencia: Apariencia) -> &'static str {
@@ -34,6 +35,7 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
         fondo: if leer(FONDO)?.as_deref() == Some(LISO) { Fondo::Liso } else { Fondo::Tejido },
         hilos_a_la_vez: hilos.unwrap_or(inicial.hilos_a_la_vez),
         ayudantes: leer(AYUDANTES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.ayudantes),
+        github: leer(GITHUB)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.github),
     })
 }
 
@@ -46,6 +48,7 @@ pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> 
         (FONDO, fondo.to_string()),
         (HILOS, hilos),
         (AYUDANTES, ajustes.ayudantes.to_string()),
+        (GITHUB, ajustes.github.to_string()),
     ];
     base.con(|c| {
         let mut guardar = c.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?1, ?2)")?;

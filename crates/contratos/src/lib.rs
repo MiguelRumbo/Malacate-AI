@@ -9,6 +9,7 @@ pub mod cuotas;
 pub mod delegacion;
 pub mod equipo;
 pub mod git;
+pub mod github;
 pub mod hilos;
 pub mod motores;
 pub mod permisos;

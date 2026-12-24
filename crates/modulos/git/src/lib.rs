@@ -2,6 +2,7 @@
 
 mod cambios;
 mod copias;
+mod salida;
 mod trabajos;
 
 use contratos::git::*;
@@ -125,6 +126,22 @@ impl Git for ModuloGit {
 
     fn union(&self, copia: &Path, con: &str, desde: Option<&str>) -> Result<Union, ErrorGit> {
         trabajos::union(copia, con, desde)
+    }
+
+    fn remoto(&self, carpeta: &Path) -> Result<Option<String>, ErrorGit> {
+        salida::remoto(carpeta)
+    }
+
+    fn guardar(&self, copia: &Path, titulo: &str) -> Result<String, ErrorGit> {
+        salida::guardar(copia, titulo)
+    }
+
+    fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit> {
+        salida::por_salir(copia)
+    }
+
+    fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit> {
+        salida::publicar(copia, envio)
     }
 }
 

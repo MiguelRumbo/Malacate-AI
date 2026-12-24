@@ -547,6 +547,18 @@ impl Git for GitRoto {
     fn union(&self, _: &Path, _: &str, _: Option<&str>) -> Result<Union, ErrorGit> {
         Err(ErrorGit("no contesta".into()))
     }
+    fn remoto(&self, _: &Path) -> Result<Option<String>, ErrorGit> {
+        Ok(None)
+    }
+    fn guardar(&self, _: &Path, _: &str) -> Result<String, ErrorGit> {
+        unimplemented!("hilos no guarda en Git")
+    }
+    fn por_salir(&self, _: &Path) -> Result<PorSalir, ErrorGit> {
+        unimplemented!("hilos no publica")
+    }
+    fn publicar(&self, _: &Path, _: &Publicacion) -> Result<(), ErrorGit> {
+        unimplemented!("hilos no publica")
+    }
 }
 
 #[derive(Default)]

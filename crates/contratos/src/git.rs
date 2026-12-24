@@ -1,4 +1,4 @@
-//! Contrato de `git`, versión 0.5.0.
+//! Contrato de `git`, versión 0.6.0.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -165,6 +165,30 @@ impl fmt::Display for ErrorGit {
     }
 }
 
+/// Lo que una copia tiene y lo publicado no.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PorSalir {
+    pub rama: String,
+    pub commit: String,
+    /// Donde se separó de lo publicado. `None`: no comparten historia.
+    pub desde: Option<String>,
+    /// Los últimos commits, del más nuevo al más viejo.
+    pub titulos: Vec<String>,
+    pub total: u32,
+    /// Archivos que todavía no están en Git: no salen.
+    pub sin_guardar: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Publicacion {
+    pub url: String,
+    /// El que vio la persona. Si la copia ya no está ahí, no sale nada.
+    pub commit: String,
+    pub rama: String,
+    /// Quién contesta por la clave, como lo pide `credential.helper`. Malacate nunca la ve.
+    pub credencial: String,
+}
+
 pub trait Git: Send + Sync {
     /// `None` si la carpeta no es la raíz de un repositorio. Leer no ejecuta nada del repositorio.
     fn estado(&self, carpeta: &Path) -> Result<Option<EstadoGit>, ErrorGit>;
@@ -198,4 +222,11 @@ pub trait Git: Send + Sync {
     fn publicado(&self, carpeta: &Path) -> Result<Option<Publicado>, ErrorGit>;
     /// Compara lo guardado en la copia con ese commit. `desde` es de donde nació, si se sabe.
     fn union(&self, copia: &Path, con: &str, desde: Option<&str>) -> Result<Union, ErrorGit>;
+    /// La dirección de `origin`, tal como está escrita.
+    fn remoto(&self, carpeta: &Path) -> Result<Option<String>, ErrorGit>;
+    /// Guarda todo lo de la copia en un commit a nombre de la persona. No corre los ganchos del repositorio.
+    fn guardar(&self, copia: &Path, titulo: &str) -> Result<String, ErrorGit>;
+    fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit>;
+    /// Lo único de Malacate que saca código del equipo. Nunca pisa lo que ya está en el servidor.
+    fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit>;
 }
