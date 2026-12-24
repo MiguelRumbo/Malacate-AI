@@ -12,6 +12,7 @@ function estadoDe({ estado, teNecesita }: ProyectoEnBarra) {
   if (teNecesita || estado?.tipo === "EsperaPermiso") return "teNecesita";
   if (estado?.tipo === "Trabajando") return "trabajando";
   if (estado?.tipo === "EsperaCuota") return "espera";
+  if (estado?.tipo === "EsperaLugar") return "enFila";
   return estado?.tipo === "Interrumpido" ? "interrumpido" : "quieto";
 }
 

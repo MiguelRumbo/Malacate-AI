@@ -61,6 +61,13 @@ export function Interrumpido({ motivo, ia, hayCola, otras, alContinuar }: Props)
   );
 }
 
+export function EsperaLugar({ ia, alCancelar }: { ia: Ia; alCancelar: () => void }) {
+  const e = textos.espera;
+  return (
+    <AvisoEstado titulo={e.lugar} conservado={`${e.conservado} ${e.cola}`} sigue={e.lugarSigue} ia={ia} acciones={<Boton onClick={alCancelar}>{e.cancelar}</Boton>} />
+  );
+}
+
 export function EsperaCuota({ ia, hasta, hayCola, alCancelar }: { ia: Ia; hasta: number; hayCola: boolean; alCancelar: () => void }) {
   const e = textos.espera;
   return (

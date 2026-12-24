@@ -1,6 +1,7 @@
 //! Guarda la conversación y dirige cada turno.
 
 mod espacio;
+mod lugares;
 mod medir;
 mod paquete;
 mod repositorio;
@@ -18,8 +19,9 @@ use contratos::motores::{Ia, Motor};
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Reparto};
+use lugares::Lugares;
 use nucleo::{Avisos, Base};
-use repositorio::{Repositorio, en_marcha, estado_tapado, sin_carpeta};
+use repositorio::{Repositorio, en_marcha, espera_sola, estado_tapado, sin_carpeta};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -60,6 +62,7 @@ struct Interno {
     cerrado: AtomicBool,
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
+    lugares: Mutex<Lugares>,
 }
 
 impl ModuloHilos {
@@ -72,21 +75,26 @@ impl ModuloHilos {
             termino: Condvar::new(),
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
+            lugares: Mutex::default(),
         });
         let a_medias = interno.repo.a_medias()?;
         for (hilo, estado) in &a_medias {
             // Lo que quedó a medias no se reenvía: podría repetir acciones.
-            if !matches!(estado, Estado::EsperaCuota { .. }) {
+            if !espera_sola(estado) {
                 interno.interrumpir(*hilo, Motivo::AppCerrada)?;
                 let _ = interno.servicios.permisos.vencer(Some(*hilo));
             }
         }
         interno.medir_pendientes();
-        for (hilo, estado) in a_medias {
-            if let Estado::EsperaCuota { .. } = estado {
-                let esperaba = interno.repo.espera(hilo)?;
-                interno.lanzar(&mut interno.activos(), hilo, esperaba);
-            }
+        let mut esperan = Vec::new();
+        for (hilo, estado) in a_medias.into_iter().filter(|(_, e)| espera_sola(e)) {
+            esperan.push((interno.repo.espera(hilo)?, hilo, estado));
+        }
+        // El número del mensaje dice quién llegó primero.
+        esperan.sort_by_key(|(salida, ..)| salida.as_ref().map(|s| s.mensaje));
+        interno.formar(esperan.iter().filter(|(_, _, e)| *e == Estado::EsperaLugar).map(|(_, hilo, _)| *hilo));
+        for (salida, hilo, _) in esperan {
+            interno.lanzar(&mut interno.activos(), hilo, salida);
         }
         Ok(Self(interno))
     }
@@ -214,7 +222,7 @@ impl Interno {
             envio.modo = proyecto.reglas.modo;
         }
         // Sale sin la persona delante: vale lo más estricto entre lo que pidió y lo que dice hoy el proyecto.
-        if salida.sola || salida.tarde || matches!(hilo.estado, Estado::EsperaCuota { .. }) {
+        if salida.sola || salida.tarde || espera_sola(&hilo.estado) {
             let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];
             let (pedido, de_hoy) = (envio.modo, proyecto.reglas.modo);
             envio.modo = orden.into_iter().find(|m| *m == pedido || *m == de_hoy).unwrap_or(pedido);

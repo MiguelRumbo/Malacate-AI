@@ -32,7 +32,7 @@ export const textos = {
       titulo: "Agrega tu primer proyecto",
       detalle: "Un proyecto es una carpeta de este equipo. Ahí trabaja la IA y ahí queda la conversación.",
     },
-    estado: { trabajando: "Trabajando", teNecesita: "Te necesita", espera: "Espera cuota", interrumpido: "Interrumpido", quieto: "Sin actividad" },
+    estado: { trabajando: "Trabajando", teNecesita: "Te necesita", espera: "Espera cuota", enFila: "Espera su turno", interrumpido: "Interrumpido", quieto: "Sin actividad" },
     carpeta: "Carpeta",
     elegirCarpeta: "Elegir carpeta",
     otraCarpeta: "Elegir otra carpeta",
@@ -118,6 +118,8 @@ export const textos = {
     conservado: "Tu mensaje y la conversación están guardados.",
     cola: "Lo que escribas queda en cola.",
     sigue: (ia: string) => `A esa hora continúa ${ia}.`,
+    lugar: "Espera a que termine otro hilo",
+    lugarSigue: "Empieza solo, en orden de llegada. Cuántos trabajan a la vez se elige en Ajustes.",
     cancelar: "Cancelar",
   },
   contexto: {
@@ -283,7 +285,7 @@ export const textos = {
     entrega: (titulo: string) => `Terminó el hilo «${titulo}».`,
     accion: "Acción",
     pausa: "En pausa hasta que decidas",
-    estado: { Listo: "Listo", Trabajando: "Trabajando", EsperaPermiso: "Te necesita", EsperaCuota: "Espera cuota", Interrumpido: "Interrumpido" },
+    estado: { Listo: "Listo", Trabajando: "Trabajando", EsperaPermiso: "Te necesita", EsperaCuota: "Espera cuota", EsperaLugar: "Espera su turno", Interrumpido: "Interrumpido" },
     nuevo: {
       titulo: "¿Qué quieres lograr?",
       detalle: "Escríbelo como se lo pedirías a una persona.",
@@ -334,7 +336,9 @@ export const textos = {
   },
   ajustes: {
     titulo: "Ajustes",
-    partes: { permisos: "Permisos", apariencia: "Apariencia" },
+    partes: { permisos: "Permisos", hilos: "Hilos", apariencia: "Apariencia" },
+    aLaVez: "Hilos que trabajan a la vez",
+    aLaVezDetalle: "Vale para toda la app. Los demás esperan su turno y empiezan solos. El chat principal nunca espera. Más hilos a la vez gastan más rápido tu cuota.",
     colores: "Colores",
     coloresDetalle: "Vale para toda la app.",
     apariencias: { Sistema: "Los del equipo", Clara: "Claros", Oscura: "Oscuros" },

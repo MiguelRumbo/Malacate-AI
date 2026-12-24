@@ -35,7 +35,7 @@ export type Vista = (typeof VISTAS)[number];
 const PESTANAS = (["hilo", "trabajo", "contexto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 /** Lo que más urge de varios hilos, para la barra. */
-const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "Interrumpido", "Listo"];
+const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "EsperaLugar", "Interrumpido", "Listo"];
 const urgente = (hilos: Hilo[]) => [...hilos].sort((a, b) => URGENCIA.indexOf(a.estado.tipo) - URGENCIA.indexOf(b.estado.tipo))[0]?.estado;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));

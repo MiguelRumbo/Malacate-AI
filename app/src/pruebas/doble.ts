@@ -108,7 +108,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
     quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema" }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", hilos_a_la_vez: 3 }),
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     escuchar: vi.fn<Puente["escuchar"]>((cb) => {
       oyentes.add(cb);

@@ -85,6 +85,8 @@ impl Interno {
     /// Con el candado puesto ningún turno empieza. Falla si es el principal, si trabaja o si tiene un mensaje por salir.
     fn quieto(&self, hilo: i64) -> Result<(MutexGuard<'_, Activos>, Hilo), ErrorHilos> {
         let activos = self.activos();
+        // La cola antes que el estado: un mensaje que sale entre las dos lecturas ya se ve en el estado.
+        let hay_cola = !self.repo.cola(hilo)?.is_empty();
         let mut datos = self.repo.hilo(hilo)?;
         if datos.copia.is_none() {
             return Err(ErrorHilos::EsPrincipal);
@@ -92,7 +94,7 @@ impl Interno {
         datos.estado = self.reparar(&activos, hilo)?;
         // Listo y sin cola ya acabó, aunque su hilo del sistema todavía no se haya despedido.
         let ocupado = match datos.estado {
-            Estado::Listo => !self.repo.cola(hilo)?.is_empty(),
+            Estado::Listo => hay_cola,
             ref otro => en_marcha(otro) || activos.contains_key(&hilo),
         };
         if ocupado {

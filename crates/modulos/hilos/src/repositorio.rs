@@ -81,8 +81,13 @@ pub(crate) struct Sabe {
     pub entregas: i64,
 }
 
+/// Espera sin la persona: al cerrar la app se queda así y al abrirla sigue.
+pub(crate) fn espera_sola(estado: &Estado) -> bool {
+    matches!(estado, Estado::EsperaCuota { .. } | Estado::EsperaLugar)
+}
+
 pub(crate) fn en_marcha(estado: &Estado) -> bool {
-    matches!(estado, Estado::Trabajando | Estado::EsperaPermiso | Estado::EsperaCuota { .. })
+    matches!(estado, Estado::Trabajando | Estado::EsperaPermiso) || espera_sola(estado)
 }
 
 fn json<T>(resultado: serde_json::Result<T>) -> rusqlite::Result<T> {
@@ -408,7 +413,12 @@ impl Repositorio {
         .map(|m| m.map(|m| m.envio))
     }
 
-    /// Lo que quedó sin salir por falta de cuota.
+    pub fn tope(&self) -> Result<usize, ErrorHilos> {
+        let ajustes = nucleo::leer_ajustes(&self.0).map_err(|e| ErrorHilos::Base(e.to_string()))?;
+        Ok(ajustes.hilos_a_la_vez.into())
+    }
+
+    /// Lo que quedó sin salir por falta de cuota o de lugar.
     pub fn espera(&self, hilo: i64) -> Result<Option<Salida>, ErrorHilos> {
         self.con(|c| {
             let espera: Option<String> = c.query_row("SELECT espera FROM hilos WHERE id = ?1", [hilo], |f| f.get(0))?;

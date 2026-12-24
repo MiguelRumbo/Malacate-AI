@@ -103,6 +103,15 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 - **Borrar** anota primero y mueve después. La carpeta queda en `~/Malacate/.papelera/<número del hilo>`: como el lugar se deduce, un cierre a la mitad no la pierde, y `restaurar` y `vaciar` la encuentran en cualquiera de los dos sitios.
 - **Con un turno en marcha, una espera o un mensaje por salir**, terminar, archivar y borrar responden `Ocupado`.
 
+## Varios a la vez
+
+`lugares.rs` (RF-32). Trabajan a la vez los que diga `Ajustes.hilos_a_la_vez` (de 1 a 8, inicial 3), en toda la app. Los demás quedan en `EsperaLugar`, con su mensaje en disco, y salen en orden de llegada; al reabrir la app conservan el orden.
+
+- El chat principal no cuenta ni espera: ahí está la persona.
+- Quien espera permiso conserva su lugar. Quien espera cuota lo suelta y vuelve a la fila.
+- Entre un mensaje y el siguiente de su cola, un hilo cede el lugar al que esperaba. Un relevo no.
+- El tope se lee en cada intento. Bajarlo no detiene a nadie. `detener` saca de la fila y no pierde el mensaje.
+
 ## Conversaciones largas
 
 RNF-09, medido el 2026-12-24 en la ventana de Linux, compilada para desarrollo, con motores simulados y sin tarjeta gráfica. 10,024 eventos en 500 turnos, todos cargados:
@@ -132,7 +141,7 @@ Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelve
 - Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 
-Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
 
 ## Cómo probarlo
 

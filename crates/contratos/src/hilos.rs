@@ -36,6 +36,8 @@ pub enum Estado {
         /// Desde cuándo espera, en milisegundos Unix.
         desde: i64,
     },
+    /// Ya trabajan todos los hilos que se permiten a la vez. Sale solo, en orden de llegada. `detener` lo cancela.
+    EsperaLugar,
     /// La cola no avanza sola hasta `continuar` o un envío nuevo.
     Interrumpido(Motivo),
 }

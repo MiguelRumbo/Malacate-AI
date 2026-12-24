@@ -2,6 +2,7 @@
 
 use crate::comun::*;
 use crate::reabrir;
+use contratos::ajustes::Ajustes;
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
 use contratos::motores::*;
@@ -21,7 +22,7 @@ fn hilo(mundo: &Mundo, id: i64) -> Hilo {
 }
 
 fn quieto(mundo: &Mundo, id: i64) {
-    esperar("que acabe", || hilo(mundo, id).estado == Estado::Listo && mundo.hilos.cola(id).unwrap().is_empty());
+    esperar("que acabe", || mundo.hilos.cola(id).unwrap().is_empty() && hilo(mundo, id).estado == Estado::Listo);
 }
 
 /// Un hilo que ya respondió «Listo» y dejó `hecho.txt`.
@@ -261,4 +262,147 @@ fn rf_43_un_cierre_a_media_mudanza_se_repara() {
     mundo.hilos.vaciar(h.id).unwrap();
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
     assert!(Path::new(mundo.carpeta.path()).exists());
+}
+
+/// `cuantos` hilos que no acaban hasta abrir su llave.
+fn ocupados(mundo: &Mundo, cuantos: usize) -> Vec<(i64, Llave)> {
+    let uno = |n| {
+        let llave = Llave::default();
+        mundo.claude.guion(vec![sesion("h"), Paso::Espera(llave.clone()), fin()]);
+        let id = mundo.hilos.abrir(1, nuevo(&format!("ocupado {n}"), "trabaja")).unwrap().hilo.id;
+        esperar("que trabaje", || mundo.abiertas() == n);
+        (id, llave)
+    };
+    (1..=cuantos).map(uno).collect()
+}
+
+fn en_fila(mundo: &Mundo, objetivo: &str) -> i64 {
+    let id = mundo.hilos.abrir(1, nuevo(objetivo, objetivo)).unwrap().hilo.id;
+    esperar("que espere lugar", || hilo(mundo, id).estado == Estado::EsperaLugar);
+    id
+}
+
+fn a_la_vez(mundo: &Mundo, hilos_a_la_vez: u8) {
+    nucleo::guardar_ajustes(&mundo.base, &Ajustes { hilos_a_la_vez, ..Ajustes::default() }).unwrap();
+}
+
+#[test]
+fn rf_32_lo_que_excede_espera_y_sale_en_orden() {
+    let mundo = Mundo::nuevo();
+    let trabajan = ocupados(&mundo, 3);
+    let (cuatro, cinco) = (en_fila(&mundo, "cuatro"), en_fila(&mundo, "cinco"));
+    // El principal no espera.
+    mundo.enviar("hola");
+    esperar("el principal", || mundo.claude.registro.mensajes().len() == 4 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.abiertas(), 3);
+    assert_eq!(mundo.hilos.borrar(cuatro), Err(ErrorHilos::Ocupado));
+
+    let llave = Llave::default();
+    mundo.claude.guion(vec![Paso::Espera(llave.clone()), fin()]);
+    trabajan[1].1.abrir();
+    esperar("el cuarto", || hilo(&mundo, cuatro).estado == Estado::Trabajando);
+    mundo.dejar_leer();
+    assert_eq!((hilo(&mundo, cinco).estado, mundo.abiertas()), (Estado::EsperaLugar, 3));
+    llave.abrir();
+    quieto(&mundo, cinco);
+    assert_eq!(mundo.claude.registro.mensajes()[4..], ["cuatro", "cinco"]);
+    trabajan.iter().for_each(|(_, llave)| llave.abrir());
+    mundo.hilos.cerrar();
+}
+
+#[test]
+fn rf_32_esperar_cuota_suelta_el_lugar() {
+    let mundo = Mundo::nuevo();
+    a_la_vez(&mundo, 1);
+    let agotada = EventoMotor::Limite { reinicio: Some(nucleo::ahora() / 1000 + 3600), detalle: "agotada".into() };
+    mundo.claude.guion(vec![sesion("h"), Paso::Emite(agotada)]);
+    let uno = mundo.hilos.abrir(1, nuevo("uno", "uno")).unwrap().hilo.id;
+    esperar("la cuota", || matches!(hilo(&mundo, uno).estado, Estado::EsperaCuota { .. }));
+    mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
+    let con_codex = Nuevo { titulo: "dos".into(), envio: Envio { ia: Some(Ia::Codex), ..envio("dos") } };
+    let dos = mundo.hilos.abrir(1, con_codex).unwrap().hilo.id;
+    quieto(&mundo, dos);
+    mundo.hilos.cerrar();
+}
+
+#[test]
+fn rf_32_bajar_el_tope_no_detiene_a_nadie() {
+    let mundo = Mundo::nuevo();
+    let trabajan = ocupados(&mundo, 2);
+    a_la_vez(&mundo, 1);
+    let tres = en_fila(&mundo, "tres");
+    assert_eq!(mundo.abiertas(), 2);
+    trabajan[0].1.abrir();
+    quieto(&mundo, trabajan[0].0);
+    mundo.dejar_leer();
+    assert_eq!(hilo(&mundo, tres).estado, Estado::EsperaLugar, "todavía trabaja uno y cabe uno");
+    trabajan[1].1.abrir();
+    quieto(&mundo, tres);
+}
+
+#[test]
+fn rf_32_dos_hilos_que_terminan_juntos_no_pasan_el_tope() {
+    let mundo = Mundo::nuevo();
+    let trabajan = ocupados(&mundo, 3);
+    let esperan: Vec<i64> = (0..5).map(|n| en_fila(&mundo, &format!("espera {n}"))).collect();
+    let llaves: Vec<Llave> = (0..5).map(|_| Llave::default()).collect();
+    llaves.iter().for_each(|l| mundo.claude.guion(vec![Paso::Espera(l.clone()), fin()]));
+    trabajan[0].1.abrir();
+    trabajan[1].1.abrir();
+    esperar("dos más", || mundo.claude.registro.mensajes().len() == 5);
+    mundo.dejar_leer();
+    assert_eq!((mundo.abiertas(), mundo.claude.registro.mensajes().len()), (3, 5));
+    trabajan[2].1.abrir();
+    llaves.iter().for_each(Llave::abrir);
+    esperan.iter().for_each(|id| quieto(&mundo, *id));
+}
+
+#[test]
+fn rf_32_quien_espera_se_puede_detener_o_retirar() {
+    let mundo = Mundo::nuevo();
+    let trabajan = ocupados(&mundo, 3);
+    let (cuatro, cinco, seis) = (en_fila(&mundo, "cuatro"), en_fila(&mundo, "cinco"), en_fila(&mundo, "seis"));
+    mundo.hilos.detener(cuatro).unwrap();
+    assert_eq!(hilo(&mundo, cuatro).estado, Estado::Interrumpido(Motivo::Detenido));
+    mundo.hilos.retirar(mundo.hilos.cola(cinco).unwrap()[0].id).unwrap();
+    quieto(&mundo, cinco);
+    trabajan[0].1.abrir();
+    quieto(&mundo, seis);
+    // Lo detenido no se perdió.
+    mundo.hilos.continuar(cuatro, None).unwrap();
+    quieto(&mundo, cuatro);
+    assert_eq!(mundo.claude.registro.mensajes()[3..], ["seis", "cuatro"]);
+    trabajan.iter().for_each(|(_, llave)| llave.abrir());
+}
+
+#[test]
+fn rf_24_al_reabrir_la_espera_de_lugar_sigue() {
+    let mundo = Mundo::nuevo();
+    a_la_vez(&mundo, 1);
+    ocupados(&mundo, 1);
+    let (dos, tres) = (en_fila(&mundo, "dos"), en_fila(&mundo, "tres"));
+    let (_base, nuevo, hilos) = reabrir(&mundo);
+    let listo = |id| hilos.todos(1).unwrap().iter().any(|h| h.id == id && h.estado == Estado::Listo);
+    esperar("los dos", || listo(dos) && listo(tres));
+    assert_eq!(nuevo.registro.mensajes(), ["dos", "tres"]);
+    mundo.hilos.cerrar();
+    // Cerrar no los saca de la fila.
+    assert_eq!(hilo(&mundo, tres).estado, Estado::EsperaLugar);
+}
+
+#[test]
+fn rf_36_nunca_mueve_una_carpeta_donde_empieza_un_turno() {
+    let mundo = Mundo::nuevo();
+    for n in 0..40 {
+        let llave = Llave::default();
+        mundo.claude.guion(vec![Paso::Espera(llave.clone()), fin()]);
+        let h = mundo.hilos.abrir(1, nuevo(&format!("hilo {n}"), "trabaja")).unwrap().hilo;
+        // Desde antes de que salga el mensaje hasta que ya trabaja.
+        while mundo.abiertas() == 0 {
+            assert_eq!(mundo.hilos.borrar(h.id), Err(ErrorHilos::Ocupado));
+            std::thread::sleep(std::time::Duration::from_micros(50));
+        }
+        llave.abrir();
+        quieto(&mundo, h.id);
+    }
 }

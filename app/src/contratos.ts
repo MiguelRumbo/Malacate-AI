@@ -34,7 +34,11 @@ export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | {
 
 export type Apariencia = "Sistema" | "Clara" | "Oscura";
 
-export type Ajustes = { apariencia: Apariencia, };
+export type Ajustes = { apariencia: Apariencia, 
+/**
+ * Cuántos trabajan al mismo tiempo en toda la app, de 1 a 8. Los chats principales no cuentan.
+ */
+hilos_a_la_vez: number, };
 
 export type ClaseRegla = "Freno" | "Permiso";
 
@@ -88,7 +92,7 @@ hasta: number,
 /**
  * Desde cuándo espera, en milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Interrumpido", "dato": Motivo };
+desde: number, } } | { "tipo": "EsperaLugar" } | { "tipo": "Interrumpido", "dato": Motivo };
 
 export type Situacion = "Abierto" | "Terminado" | "Archivado" | "EnPapelera" | "Vaciado";
 

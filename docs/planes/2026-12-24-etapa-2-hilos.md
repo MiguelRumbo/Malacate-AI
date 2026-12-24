@@ -100,11 +100,11 @@ El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la
 
 `Ajustes` gana `hilos_a_la_vez` (de 1 a 8, inicial 3), para toda la app. Lo que excede queda en `EsperaLugar`, en disco, y sale en orden de llegada. Un hilo que espera permiso conserva su lugar; uno que espera cuota lo suelta.
 
-- [ ] `rf_32_lo_que_excede_espera_y_sale_en_orden`
-- [ ] `rf_32_esperar_cuota_suelta_el_lugar`
-- [ ] `rf_32_bajar_el_tope_no_detiene_a_nadie`
-- [ ] `rf_24_al_reabrir_la_espera_de_lugar_sigue`
-- [ ] `rf_32_dos_hilos_que_terminan_juntos_no_pasan_el_tope`
+- [x] `rf_32_lo_que_excede_espera_y_sale_en_orden`
+- [x] `rf_32_esperar_cuota_suelta_el_lugar`
+- [x] `rf_32_bajar_el_tope_no_detiene_a_nadie`
+- [x] `rf_24_al_reabrir_la_espera_de_lugar_sigue`
+- [x] `rf_32_dos_hilos_que_terminan_juntos_no_pasan_el_tope`
 
 ### 2A-5 y 2A-6. Pantallas
 
