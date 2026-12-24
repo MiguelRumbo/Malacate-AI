@@ -1,4 +1,4 @@
-//! Contrato de `git`, versión 0.3.0.
+//! Contrato de `git`, versión 0.4.0.
 
 use serde::Serialize;
 use std::collections::BTreeSet;
@@ -53,6 +53,19 @@ pub enum EstadoCopia {
     Ilegible(String),
 }
 
+/// Una copia recién hecha.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Creada {
+    pub carpeta: PathBuf,
+    pub rama: String,
+    /// El commit del que nació.
+    pub desde: String,
+    /// Archivos de la carpeta del proyecto que no viajaron por no estar guardados en Git.
+    pub sin_guardar: u32,
+    /// Usa Git LFS: sus archivos grandes quedaron como referencias.
+    pub con_lfs: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ErrorGit(pub String);
@@ -72,4 +85,13 @@ pub trait Git: Send + Sync {
     fn copias(&self, carpeta: &Path) -> Result<Vec<Copia>, ErrorGit>;
     /// Si `copia` es hoy una copia sana del repositorio de `carpeta`. No abre el programa git.
     fn reconoce(&self, carpeta: &Path, copia: &Path) -> bool;
+    /// Una copia en `lugar/nombre`, con la rama `hilo/nombre` desde el último commit. Si alguna existe, prueba
+    /// `nombre-2` y las que siguen. No ejecuta nada del repositorio.
+    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit>;
+    /// Cambia una copia de lugar con todo lo que tiene, también lo que Git ignora. Si no se puede, no toca nada.
+    fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit>;
+    /// Borra para siempre una copia que está directamente en `papelera`. La rama se queda.
+    fn eliminar(&self, carpeta: &Path, copia: &Path, papelera: &Path) -> Result<(), ErrorGit>;
+    /// Lo que cambió en la copia desde ese commit, guardado en Git o no.
+    fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit>;
 }

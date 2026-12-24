@@ -1,6 +1,8 @@
-//! Lee el repositorio de la persona sin ejecutar nada de él.
+//! Lee el repositorio de la persona y maneja sus copias sin ejecutar nada de él.
 
-use contratos::git::{Copia, ErrorGit, EstadoCopia, EstadoGit, Git, Inventario};
+mod copias;
+
+use contratos::git::{Copia, Creada, ErrorGit, EstadoCopia, EstadoGit, Git, Inventario};
 use std::ffi::OsString;
 use std::fs::{self, File};
 use std::io::Read;
@@ -20,6 +22,7 @@ const LIMITE_INVENTARIO: Duration = Duration::from_secs(3);
 /// Para revisar todas las copias. Las que no alcancen se listan sin su estado.
 const LIMITE_COPIAS: Duration = Duration::from_secs(20);
 const COPIAS_MAXIMAS: usize = 200;
+const NO_PUDO: &str = "Git no pudo leer el repositorio.";
 
 /// Ajustes que mandan sobre los del repositorio.
 const AJUSTES: &[(&str, &str)] = &[
@@ -74,6 +77,22 @@ impl Git for ModuloGit {
     fn reconoce(&self, carpeta: &Path, copia: &Path) -> bool {
         raiz(carpeta)
             .is_some_and(|(_, comun)| registradas(&comun).iter().any(|(gitdir, c)| c == copia && es_copia(gitdir, c)))
+    }
+
+    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
+        copias::crear(carpeta, lugar, nombre)
+    }
+
+    fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit> {
+        copias::mover(carpeta, copia, destino)
+    }
+
+    fn eliminar(&self, carpeta: &Path, copia: &Path, papelera: &Path) -> Result<(), ErrorGit> {
+        copias::eliminar(carpeta, copia, papelera)
+    }
+
+    fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit> {
+        copias::cambiados(copia, desde)
     }
 }
 
@@ -244,7 +263,7 @@ struct Repo {
 }
 
 impl Repo {
-    /// Los filtros que declara la configuración: `git status` los ejecutaría al comparar archivos.
+    /// Los filtros que declara la configuración: Git los ejecutaría al comparar archivos o al escribirlos.
     fn filtros(&self) -> Result<Vec<String>, ErrorGit> {
         // La marca viaja por el mismo canal que las anulaciones: si no vuelve, este git las ignora.
         let marca = ["malacate.comprobado".to_string()];
@@ -261,7 +280,10 @@ impl Repo {
             claves.split('\0').filter_map(|c| Some(c.strip_prefix("filter.")?.rsplit_once('.')?.0)).collect();
         nombres.sort_unstable();
         nombres.dedup();
-        Ok(nombres.iter().flat_map(|n| ["clean", "process", "required"].map(|c| format!("filter.{n}.{c}"))).collect())
+        Ok(nombres
+            .iter()
+            .flat_map(|n| ["clean", "smudge", "process", "required"].map(|c| format!("filter.{n}.{c}")))
+            .collect())
     }
 
     /// `anuladas` son claves que se dejan vacías; una clave `required` vacía es falsa.
@@ -318,7 +340,7 @@ fn ejecutar(mut orden: Command, hasta: Instant) -> Result<Vec<u8>, ErrorGit> {
 }
 
 fn esperar(hijo: &mut Child, hasta: Instant) -> Result<Vec<u8>, ErrorGit> {
-    let fallo = || error("Git no pudo leer el repositorio.");
+    let fallo = || error(NO_PUDO);
     let tarde = || error("Git tardó demasiado en responder.");
     let tubo = hijo.stdout.take().ok_or_else(fallo)?;
     let (enviar, recibir) = mpsc::channel();

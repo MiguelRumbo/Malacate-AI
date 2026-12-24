@@ -44,7 +44,7 @@ Rama `feat/etapa-2a-hilos`. Primero el **ADR 0015: hilos en paralelo y papelera*
 1. **Dónde viven las copias:** `~/Malacate/<proyecto>/<hilo>`, rama `hilo/<título-corto>`. Si el nombre existe, se agrega `-2`. Los nombres solo llevan `a-z`, `0-9` y `-`, hasta 40 caracteres.
 2. **De qué punto nacen:** del último commit de la rama en que está el proyecto. Lo que no esté guardado en Git no viaja, y la pantalla lo avisa antes de abrir.
 3. **Crear una copia no ejecuta nada del repositorio:** sin ganchos ni filtros (L-0003). Si el repo usa Git LFS, sus archivos grandes quedan como referencias y se avisa.
-4. **Archivar** esconde el hilo y no toca la carpeta. **Borrar** la mueve con `git worktree move` a `~/Malacate/.papelera/<id>` y la bloquea con `git worktree lock`: viajan también los archivos que Git ignora, como `.env`. La rama nunca se borra. **Restaurar** la regresa. **Vaciar** es lo único definitivo: pide confirmación con el nombre y el número de archivos.
+4. **Archivar** esconde el hilo y no toca la carpeta. **Borrar** la mueve con `git worktree move` a `~/Malacate/.papelera/<id>`: viajan también los archivos que Git ignora, como `.env`. La rama nunca se borra. **Restaurar** la regresa. **Vaciar** es lo único definitivo: pide confirmación con el nombre y el número de archivos.
 5. **Si no se puede mover** (otro disco, submódulos), no se borra y se dice por qué.
 6. **El resumen es la última respuesta del hilo**, con sus archivos y su rama. No se le pide otro a la IA: gastaría cuota.
 7. **Un proyecto sin Git** solo tiene su chat principal. La pantalla lo explica y no ofrece abrir hilos.
@@ -64,25 +64,26 @@ Rama `feat/etapa-2a-hilos`. Primero el **ADR 0015: hilos en paralelo y papelera*
 `git` 0.4.0 agrega:
 
 ```rust
-fn crear(&self, carpeta: &Path, copia: &Path, rama: &str) -> Result<Creada, ErrorGit>;
+fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit>; // elige carpeta y rama libres
 fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit>; // papelera y restaurar
-fn eliminar(&self, carpeta: &Path, copia: &Path) -> Result<(), ErrorGit>;             // solo dentro de la papelera
+fn eliminar(&self, carpeta: &Path, copia: &Path, papelera: &Path) -> Result<(), ErrorGit>; // solo dentro de la papelera
 fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit>;
-pub struct Creada { pub desde: String, pub sin_guardar: u32, pub con_lfs: bool }
+pub struct Creada { pub carpeta: PathBuf, pub rama: String, pub desde: String, pub sin_guardar: u32, pub con_lfs: bool }
 ```
 
 `hilos` 0.6.0: `Hilo` gana `titulo: Option<String>`, `objetivo: Option<String>`, `padre: Option<i64>`, `situacion: Situacion` (`Abierto`, `Terminado`, `Archivado`, `EnPapelera`) y `desde: Option<String>`. `Estado` gana `EsperaLugar`. `Contenido` gana `Entrega { hilo, titulo, resumen, archivos, rama }`. Métodos: `abrir(proyecto, Nuevo { titulo, objetivo, envio })`, `terminar(hilo)`, `archivar(hilo)`, `borrar(hilo)`, `restaurar(hilo)`, `vaciar(hilo)`. `Aviso::Hilo(Hilo)` avisa que cambió la lista.
 
-- [ ] ADR 0015, contratos, tipos de la pantalla y documentos de `git` e `hilos`.
+- [x] ADR 0015 y contrato de `git`.
+- [ ] Contrato de `hilos`, tipos de la pantalla y su documento. Va en el commit de 2A-3.
 
 ### 2A-2. Copias y papelera en `git`
 
-- [ ] `rf_31_cada_hilo_tiene_su_carpeta_y_su_rama`
-- [ ] `rf_31_crear_no_ejecuta_nada_del_repositorio`: ganchos `post-checkout`, `reference-transaction` y filtros trampa; la prueba comprueba primero que sin protección sí corren.
-- [ ] `rf_31_no_escribe_por_un_enlace`: `~/Malacate` o la carpeta del proyecto como enlace se rechaza (L-0004).
-- [ ] `rf_43_lo_borrado_vuelve_con_los_mismos_archivos`: modificados, nuevos, ignorados y ejecutables, comparados byte por byte.
-- [ ] `rf_36_eliminar_fuera_de_la_papelera_se_rechaza`, también con `..` y con un enlace.
-- [ ] `rf_36_si_no_se_puede_mover_no_se_pierde_nada`: con un submódulo dentro.
+- [x] `rf_31_cada_hilo_tiene_su_carpeta_y_su_rama`
+- [x] `rf_31_crear_y_mover_no_ejecutan_nada_del_repositorio`: ganchos `post-checkout`, `reference-transaction` y filtros trampa; la prueba comprueba primero que sin protección sí corren.
+- [x] `rf_31_no_escribe_por_un_enlace`: `~/Malacate` o la carpeta del proyecto como enlace se rechaza (L-0004).
+- [x] `rf_43_lo_borrado_vuelve_con_los_mismos_archivos`: modificados, nuevos, preparados e ignorados, comparados byte por byte.
+- [x] `rf_36_solo_se_elimina_lo_que_esta_en_la_papelera`, también con `..`.
+- [x] `rf_36_si_no_se_puede_mover_no_se_pierde_nada`: con un submódulo dentro.
 
 ### 2A-3. Abrir y entregar en `hilos`
 

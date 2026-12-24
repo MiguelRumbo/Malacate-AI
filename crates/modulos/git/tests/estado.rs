@@ -1,3 +1,5 @@
+mod copias;
+
 use contratos::git::{Copia, EstadoCopia, EstadoGit, Git};
 use git::ModuloGit;
 use std::fs;
