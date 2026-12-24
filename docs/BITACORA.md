@@ -735,3 +735,12 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Hecho:** al señalar algo, la nota enseña cómo se ve y la manda a la IA; se puede quitar antes.
 **Comprobado:** en la ventana de Linux, señalar un botón, ver su foto, guardar la nota y mandarla: la IA simulada recibió la imagen.
 **Sin comprobar:** una pantalla con la escala al doble y que una IA real la aproveche.
+
+## 2026-12-24: Aprendizaje medido y conectores de internet
+
+- [Claude→MiguelRumbo] Los conectores de internet van por el `curl` del equipo, sin librería nueva → [ADR 0027](adr/0027-conectores-que-abre-malacate.md), punto 11.
+
+**Hecho:** agregar un conector con solo su dirección; y se [midieron los umbrales del aprendizaje](investigacion/2026-12-24-umbrales-del-aprendizaje.md) con personas inventadas.
+**Corregido al medir:** quien usaba Codex solo cuando a Claude se le acababa la cuota terminaba con Codex puesto; y una racha por casualidad quedaba puesta para siempre.
+**Comprobado:** en la ventana de Linux, agregar, aprobar y encender un conector de mentira por HTTP; en las pruebas, que la clave llega, que no aparece en los errores y que no sigue a otra dirección.
+**Sin comprobar:** un conector real de internet, Windows y macOS.

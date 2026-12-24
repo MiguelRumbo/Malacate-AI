@@ -4,6 +4,7 @@ mod cliente;
 mod equipo;
 mod repositorio;
 mod skills;
+mod web;
 
 pub use equipo::Lugares;
 
@@ -119,11 +120,15 @@ pub(crate) fn ficha_valida(ficha: &FichaConector) -> Result<FichaConector, Error
     }
     let programa = ficha.programa.trim().to_string();
     let raro = |t: &str| t.chars().any(char::is_control);
+    let direccion = web::es_direccion(&programa);
+    if direccion && !(web::se_puede(&programa) && ficha.argumentos.is_empty()) {
+        return Err(E::DireccionInvalida);
+    }
     let suelto = !programa.contains(['/', '\\']) && !programa.contains(char::is_whitespace);
     if programa.is_empty()
         || raro(&programa)
         || programa.starts_with('-')
-        || !(suelto || Path::new(&programa).is_absolute())
+        || !(suelto || direccion || Path::new(&programa).is_absolute())
     {
         return Err(E::ProgramaInvalido);
     }
@@ -146,6 +151,10 @@ pub(crate) fn ficha_valida(ficha: &FichaConector) -> Result<FichaConector, Error
             variables.push(variable.into());
         }
     }
+    // La clave va en una sola cabecera.
+    if direccion && variables.len() > 1 {
+        return Err(E::DireccionInvalida);
+    }
     let largos = ficha.argumentos.iter().chain([&programa]).chain(&variables).any(|a| a.chars().count() > LARGO);
     let muchos = ficha.argumentos.len() > ARGUMENTOS || variables.len() > VARIABLES;
     if largos || muchos || nombre.chars().count() > NOMBRE || para_que.chars().count() > PARA_QUE {
@@ -155,7 +164,8 @@ pub(crate) fn ficha_valida(ficha: &FichaConector) -> Result<FichaConector, Error
     let argumentos = ficha.argumentos.clone();
     let junto = [&nombre, &para_que, &programa, &argumentos.join(" ")].map(String::as_str).join("\n");
     let clave_suelta = argumentos.windows(2).any(|p| lleva_clave(&p[0]) && !p[1].starts_with('-'));
-    if tapar(&junto) != junto || clave_suelta {
+    let en_la_direccion = direccion && web::datos(&programa).any(lleva_clave);
+    if tapar(&junto) != junto || clave_suelta || en_la_direccion {
         return Err(E::ConSecreto);
     }
     Ok(FichaConector { nombre, para_que, programa, argumentos, variables })

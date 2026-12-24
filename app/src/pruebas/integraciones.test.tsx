@@ -125,3 +125,20 @@ test("RF-50: rf_50_el_permiso_ensena_lo_que_se_manda", async () => {
   await userEvent.click(boton(textos.permiso.siempre.Conector.nombre));
   expect(puente.permitirSiempre).toHaveBeenCalledWith(5);
 });
+
+test("RF-50: rf_50_un_conector_de_internet_no_pide_argumentos_y_dice_a_donde_va", async () => {
+  const web = { ...conector().ficha, programa: "https://ejemplo.test/mcp", argumentos: [], variables: ["UNA_LLAVE"] };
+  const { usuario, puente } = await abrir({ conectores: [conector({ ficha: web, estado: { tipo: "Apagado" }, herramientas: [] })] });
+  await usuario.click(await screen.findByRole("button", { name: /^Tienda/ }));
+  await usuario.click(boton(t.encender));
+  expect(screen.getByRole("group", { name: t.aprobarWeb })).toBeTruthy();
+  expect(screen.getByText(t.conecta)).toBeTruthy();
+  await usuario.click(boton(t.siConectar));
+  expect(puente.encenderConector).toHaveBeenCalledWith(8, web);
+  await usuario.click(await screen.findByRole("button", { name: t.todaviaNo }));
+
+  await usuario.click(boton(t.cambiar));
+  expect(screen.queryByRole("textbox", { name: t.argumentos })).toBeNull();
+  await usuario.clear(screen.getByRole("textbox", { name: new RegExp(t.programa) }));
+  expect(screen.getByRole("textbox", { name: t.argumentos })).toBeTruthy();
+});

@@ -1,6 +1,6 @@
 # Agregar un conector
 
-Un conector es un programa que da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en **Equipo, Integraciones** y eliges qué IAs lo usan en cada proyecto.
+Un conector da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en **Equipo, Integraciones** y eliges qué IAs lo usan en cada proyecto.
 
 ## Los pasos
 
@@ -47,5 +47,9 @@ Las demás aplicaciones que abras también podrán leer una variable puesta de f
 | Falta conectar | Falta la variable, o no la vio al abrirse. Vuelve a abrir Malacate |
 | No se pudo abrir | Lee el motivo en su detalle. Lo más común: el programa no está instalado |
 | Apagado: falta que lo apruebes | Cambiaste lo que abre. Revísalo y enciéndelo otra vez |
+| Pide una clave… | Algunos solo dejan entrar iniciando sesión en una página. Esos todavía no se pueden |
+| Falta «curl» | En Linux, instálalo con el gestor de tu sistema. Windows y macOS ya lo traen |
 
-Un conector que solo da una dirección de internet todavía no se puede agregar.
+## Si solo te dan una dirección
+
+Pégala en **Programa o dirección**, por ejemplo `https://ejemplo.com/mcp`. Si pide una clave, escribe el nombre de su variable; Malacate la manda como `Authorization: Bearer`. Antes de encenderlo ves a dónde se conecta.

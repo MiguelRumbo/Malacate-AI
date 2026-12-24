@@ -3,6 +3,7 @@ import type { Conector, Skill } from "../../contratos";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { esDireccion } from "./FormularioConector";
 
 const t = textos.integraciones;
 
@@ -32,12 +33,14 @@ type DeConector = Comun & { conector: Conector; alEncender: () => void; alApagar
 export function DetalleConector({ conector, ocupado, error, alEncender, alApagar, alEditar, alQuitar }: DeConector) {
   const [aprobando, setAprobando] = useState(false);
   const { ficha, estado, herramientas } = conector;
+  const web = esDireccion(ficha.programa);
+  const pregunta = web ? t.aprobarWeb : t.aprobar;
   const faltan = estado.tipo === "FaltanVariables" ? estado.dato : [];
   return (
     <aside className="integraciones-panel" aria-label={ficha.nombre}>
       <h2>{ficha.nombre}</h2>
       {ficha.para_que && <p>{ficha.para_que}</p>}
-      <h3>{t.abre}</h3>
+      <h3>{web ? t.conecta : t.abre}</h3>
       <pre>{loQueAbre(conector)}</pre>
       {ficha.variables.length > 0 && (
         <>
@@ -75,11 +78,11 @@ export function DetalleConector({ conector, ocupado, error, alEncender, alApagar
       {error && <p role="alert">{error}</p>}
       {ocupado && <p role="status">{ocupado}</p>}
       {estado.tipo === "Apagado" && aprobando ? (
-        <div className="integraciones-seguro" role="group" aria-label={t.aprobar}>
-          <strong>{t.aprobar}</strong>
-          <p>{t.aprobarDetalle}</p>
+        <div className="integraciones-seguro" role="group" aria-label={pregunta}>
+          <strong>{pregunta}</strong>
+          <p>{web ? t.aprobarWebDetalle(ficha.variables.length > 0) : t.aprobarDetalle}</p>
           <Boton variante="principal" aria-disabled={!!ocupado} onClick={alEncender}>
-            {t.siEncender}
+            {web ? t.siConectar : t.siEncender}
           </Boton>
           <Boton autoFocus onClick={() => setAprobando(false)}>
             {t.todaviaNo}

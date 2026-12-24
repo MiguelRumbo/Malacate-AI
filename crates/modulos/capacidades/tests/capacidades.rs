@@ -5,7 +5,8 @@ use contratos::permisos::*;
 use nucleo::Base;
 use serde_json::{Value, json};
 use std::fs;
-use std::io::{BufRead, Write};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -332,6 +333,16 @@ fn rf_50_una_ficha_rara_o_con_clave_no_se_guarda() {
         assert_eq!(falla(&|f| f.programa = programa.into()), E::ProgramaInvalido, "{programa}");
     }
     assert_eq!(falla(&|f| f.argumentos = vec!["a\nb".into()]), E::ProgramaInvalido);
+    let web = |direccion: &str, variables: &[&str]| {
+        falla(&|f| {
+            (f.programa, f.argumentos) = (direccion.into(), vec![]);
+            f.variables = variables.iter().map(|v| v.to_string()).collect();
+        })
+    };
+    assert_eq!(web("http://ejemplo.test/mcp", &[]), E::DireccionInvalida);
+    assert_eq!(web("https://ejemplo.test/mcp", &["UNA", "DOS"]), E::DireccionInvalida);
+    assert_eq!(web("https://ejemplo.test/mcp?api_key=abc123", &[]), E::ConSecreto);
+    assert_eq!(falla(&|f| f.programa = "https://ejemplo.test/mcp".into()), E::DireccionInvalida);
     let llave = format!("ghp_{}", "a1B2".repeat(9));
     assert_eq!(falla(&|f| f.variables = vec![llave.clone()]), E::ConSecreto);
     assert_eq!(falla(&|f| f.argumentos = vec![llave.clone()]), E::ConSecreto);
@@ -406,7 +417,9 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     let servidores = json!({
         "github": {"command": "npx", "args": ["-y", "servidor"], "env": {"GITHUB_TOKEN": llave}},
         "pegada": {"command": "npx", "args": ["--token", llave]},
-        "remoto": {"type": "http", "url": "https://ejemplo.test/mcp"},
+        "remoto": {"type": "http", "url": "https://ejemplo.test/mcp", "headers": {"Authorization": "Bearer ${LA_LLAVE}"}},
+        "remoto-pegada": {"type": "http", "url": "https://ejemplo.test/mcp", "headers": {"X-Api-Key": "abc"}},
+        "viejo": {"type": "sse", "url": "https://ejemplo.test/sse"},
     });
     poner(".claude.json", json!({"mcpServers": servidores, "oauthAccount": {"emailAddress": "x"}}).to_string());
     poner(".claude/settings.json", json!({"enabledPlugins": {"dev@tienda": true, "viejo@tienda": false}}).to_string());
@@ -414,7 +427,7 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
         ".codex/config.toml",
         format!(
             "model = \"x\"\n[mcp_servers.docs]\ncommand = \"uvx\"\nargs = [\"docs\", \"--fast\"]\n\
-             [mcp_servers.docs.env]\nDOCS_KEY = \"{llave}\"\n[mcp_servers.\"con.punto\"]\nurl = \"https://x.test\"\n\
+             [mcp_servers.docs.env]\nDOCS_KEY = \"{llave}\"\n[mcp_servers.\"con.punto\"]\nurl = \"https://x.test\"\nbearer_token_env_var = \"X_LLAVE\"\n\
              [plugins.\"figma@codex\"]\nenabled = true\n"
         ),
     );
@@ -425,10 +438,17 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     let de = |ia, nombre: &str| todo.iter().find(|h| h.ia == ia && h.nombre == nombre).unwrap();
     let github = de(Ia::Claude, "github").ficha.clone().unwrap();
     assert_eq!((github.programa.as_str(), &github.variables[..]), ("npx", &["GITHUB_TOKEN".to_string()][..]));
-    assert!(de(Ia::Claude, "pegada").ficha.is_none() && de(Ia::Claude, "remoto").ficha.is_none());
+    assert!(de(Ia::Claude, "pegada").ficha.is_none() && de(Ia::Claude, "remoto-pegada").ficha.is_none());
+    assert!(de(Ia::Claude, "viejo").ficha.is_none());
+    let remoto = de(Ia::Claude, "remoto").ficha.clone().unwrap();
+    assert_eq!(
+        (remoto.programa.as_str(), &remoto.variables[..]),
+        ("https://ejemplo.test/mcp", &["LA_LLAVE".to_string()][..])
+    );
     let docs = de(Ia::Codex, "docs").ficha.clone().unwrap();
     assert_eq!((docs.argumentos.len(), &docs.variables[..]), (2, &["DOCS_KEY".to_string()][..]));
-    assert!(de(Ia::Codex, "con.punto").ficha.is_none());
+    let con_punto = de(Ia::Codex, "con.punto").ficha.clone().unwrap();
+    assert_eq!((con_punto.programa.as_str(), con_punto.variables.len()), ("https://x.test", 1));
     assert_eq!(de(Ia::Claude, "dev@tienda").clase, ClaseDeHallazgo::Plugin);
     assert_eq!(de(Ia::Codex, "figma@codex").clase, ClaseDeHallazgo::Plugin);
     assert!(!todo.iter().any(|h| h.nombre == "viejo@tienda"));
@@ -437,4 +457,121 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     assert_eq!(mundo.modulo.skills(1).unwrap()[0].ias, [Ia::Codex]);
     let ajena = mundo.modulo.sumar_hallada(1, Ia::Codex, "Recibos", &[]);
     assert_eq!(ajena, Err(ErrorCapacidades::NoExiste));
+}
+
+/// Un conector de internet de mentira. Devuelve su dirección y lo que recibió.
+fn falsa_web(modo: &'static str) -> (String, Arc<Mutex<Vec<String>>>) {
+    let puerta = TcpListener::bind("127.0.0.1:0").unwrap();
+    let direccion = format!("http://{}/mcp", puerta.local_addr().unwrap());
+    let recibido = Arc::new(Mutex::new(Vec::new()));
+    let suyo = recibido.clone();
+    thread::spawn(move || {
+        for conexion in puerta.incoming() {
+            let (mut conexion, suyo) = (conexion.unwrap(), suyo.clone());
+            thread::spawn(move || {
+                let mut lector = BufReader::new(conexion.try_clone().unwrap());
+                let mut cabeza = String::new();
+                while !cabeza.ends_with("\r\n\r\n") && lector.read_line(&mut cabeza).unwrap() > 0 {}
+                let largo = cabeza.lines().find_map(|l| l.strip_prefix("Content-Length: ")?.parse().ok());
+                let mut cuerpo = vec![0; largo.unwrap_or(0)];
+                lector.read_exact(&mut cuerpo).unwrap();
+                let mensaje: Value = serde_json::from_slice(&cuerpo).unwrap_or_default();
+                suyo.lock().unwrap().push(format!("{cabeza}{mensaje}"));
+                let mut di = |t: String| conexion.write_all(t.as_bytes()).and_then(|()| conexion.flush());
+                let _ = di(responde(modo, &mensaje));
+                if modo == "partes" && mensaje["method"] == "tools/call" {
+                    // Sigue abierta aunque ya contestó.
+                    thread::sleep(Duration::from_secs(20));
+                }
+            });
+        }
+    });
+    (direccion, recibido)
+}
+
+fn responde(modo: &str, mensaje: &Value) -> String {
+    let con = |estado: &str, mas: &str, cuerpo: &str| {
+        format!("HTTP/1.1 {estado}\r\n{mas}Connection: close\r\nContent-Length: {}\r\n\r\n{cuerpo}", cuerpo.len())
+    };
+    match modo {
+        "llave" => return con("401 Unauthorized", "", "token capacidades malo"),
+        "salto" => return con("302 Found", "Location: http://127.0.0.1:1/\r\n", ""),
+        "roto" => return con("500 Error", "", "se cayó con capacidades"),
+        _ => {}
+    }
+    let Some(id) = mensaje.get("id") else { return con("202 Accepted", "", "") };
+    let datos = &mensaje["params"]["arguments"];
+    let resultado = match mensaje["method"].as_str().unwrap() {
+        "initialize" => json!({"protocolVersion": "2025-03-26", "capabilities": {}}),
+        "tools/list" => json!({"tools": [{"name": "buscar", "description": "Busca"}]}),
+        _ => json!({"content": [{"type": "text", "text": format!("eco {}", datos["texto"])}]}),
+    };
+    let respuesta = json!({"jsonrpc": "2.0", "id": id, "result": resultado}).to_string();
+    let sesion = "Mcp-Session-Id: s-1\r\n";
+    if modo == "partes" {
+        let aviso = json!({"jsonrpc": "2.0", "method": "notifications/progress", "params": {}});
+        return format!(
+            "HTTP/1.1 200 OK\r\n{sesion}Content-Type: text/event-stream\r\nConnection: close\r\n\r\n\
+             : hola\n\nevent: message\ndata: {aviso}\n\nid: 4\ndata: {respuesta}\n\n"
+        );
+    }
+    con("200 OK", &format!("{sesion}Content-Type: application/json\r\n"), &respuesta)
+}
+
+fn ficha_web(direccion: &str) -> FichaConector {
+    // Cargo pone esta variable, con el valor «capacidades»: hace de clave.
+    let variables = vec!["CARGO_PKG_NAME".into()];
+    FichaConector { programa: direccion.into(), argumentos: vec![], variables, ..ficha() }
+}
+
+#[test]
+fn rf_50_un_conector_de_internet_se_usa_igual() {
+    for modo in ["entera", "partes"] {
+        let mundo = Mundo::nuevo();
+        let (direccion, recibido) = falsa_web(modo);
+        let ficha = ficha_web(&direccion);
+        let id = mundo.modulo.crear(1, &ficha, &[Ia::Codex]).unwrap();
+        assert!(recibido.lock().unwrap().is_empty(), "apagado no se conecta");
+        mundo.modulo.encender(id, &ficha).unwrap();
+        assert_eq!(mundo.uno(id).estado, EstadoConector::Listo, "{modo}");
+
+        let dadas = mundo.modulo.empezar(1, 1, Ia::Codex);
+        assert_eq!(dadas.iter().map(|o| o.clave.as_str()).collect::<Vec<_>>(), ["tienda_nandu__buscar"]);
+        let raro = "comillas \" y \\ y\nsalto: ñ";
+        let antes = Instant::now();
+        let dice = mundo.modulo.usar(1, "tienda_nandu__buscar", &json!({"texto": raro}).to_string()).unwrap();
+        assert_eq!(dice, format!("eco {}", json!(raro)));
+        assert!(antes.elapsed() < Duration::from_secs(10), "no espera a que cierre");
+        let largo = json!({"texto": "x".repeat(100_000)}).to_string();
+        assert!(mundo.modulo.usar(1, "tienda_nandu__buscar", &largo).is_err());
+        mundo.modulo.terminar(1);
+
+        let hasta = Instant::now() + Duration::from_secs(10);
+        while !recibido.lock().unwrap().iter().any(|r| r.starts_with("DELETE")) {
+            assert!(Instant::now() < hasta, "se despide");
+            thread::sleep(Duration::from_millis(20));
+        }
+        let recibido = recibido.lock().unwrap();
+        assert!(recibido.iter().all(|r| r.contains("Authorization: Bearer capacidades\r\n")), "{recibido:?}");
+        assert!(!recibido[0].contains("Mcp-Session-Id") && recibido[2].contains("Mcp-Session-Id: s-1\r\n"));
+        assert!(recibido[2].contains("MCP-Protocol-Version: 2025-03-26\r\n"));
+    }
+}
+
+#[test]
+fn rf_50_si_el_de_internet_falla_se_dice_por_que_y_sin_la_clave() {
+    let mundo = Mundo::nuevo();
+    let por = |direccion: &str| {
+        let ficha = ficha_web(direccion);
+        let id = mundo.modulo.crear(1, &ficha, &[Ia::Claude]).unwrap();
+        mundo.modulo.encender(id, &ficha).unwrap();
+        let EstadoConector::NoAbrio(por) = mundo.uno(id).estado else { panic!() };
+        mundo.modulo.quitar(Capacidad::Conector(id)).unwrap();
+        assert!(!por.contains("capacidades"), "{por}");
+        por
+    };
+    assert_eq!(por(&falsa_web("llave").0), "No aceptó la clave");
+    assert!(por(&falsa_web("salto").0).starts_with("Esa dirección manda a otra"));
+    assert_eq!(por(&falsa_web("roto").0), "Contestó 500. se cayó con •••");
+    assert!(por("http://127.0.0.1:1/mcp").starts_with("No se pudo conectar"));
 }

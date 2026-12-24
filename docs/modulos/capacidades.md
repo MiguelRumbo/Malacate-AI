@@ -1,7 +1,7 @@
 # Módulo `capacidades`
 
-- Estado: construido con IAs simuladas y un conector de prueba (corte 4B)
-- Contrato: `crates/contratos/src/capacidades.rs` · versión 0.1.0
+- Estado: construido con IAs simuladas y conectores de prueba (corte 4B)
+- Contrato: `crates/contratos/src/capacidades.rs` · versión 0.2.0
 - Código: `crates/modulos/capacidades/` · pantalla: `app/src/modulos/capacidades/`
 
 ## Propósito
@@ -13,7 +13,7 @@ Conectores y skills que se configuran una vez y usa la IA que la persona elija.
 | Método | Qué hace | Errores |
 |---|---|---|
 | `conectores`, `skills` | Todos, con las IAs que los usan en ese proyecto | |
-| `crear`, `cambiar` | Guarda la ficha. Nace apagado; cambiar lo que abre lo apaga | `NombreVacio`, `NombreInvalido`, `ProgramaInvalido`, `VariableInvalida`, `ConSecreto`, `MuyLargo`, `YaEsta` |
+| `crear`, `cambiar` | Guarda la ficha. Nace apagado; cambiar lo que abre lo apaga | `NombreVacio`, `NombreInvalido`, `ProgramaInvalido`, `DireccionInvalida`, `VariableInvalida`, `ConSecreto`, `MuyLargo`, `YaEsta` |
 | `encender` | Aprueba exactamente la ficha que la persona vio y lo abre para saber qué ofrece | `Cambio`, `NoExiste` |
 | `apagar`, `quitar` | Deja de contestar en el momento, también a media conversación | `NoExiste` |
 | `sumar_skill`, `sumar_hallada` | Copia una carpeta con `SKILL.md` | `NoEsSkill`, `ConEnlaces`, `ConSecreto`, `MuyLargo`, `YaEsta` |
@@ -27,6 +27,7 @@ Conectores y skills que se configuran una vez y usa la IA que la persona elija.
 ## Por dentro
 
 - `cliente.rs`: habla con el programa por su entrada y salida (MCP por stdio), con tiempos límite, y tapa claves en lo que contesta.
+- `web.rs`: habla con uno de internet (MCP por HTTP) por medio del `curl` del equipo. La clave va por su entrada, nunca en sus argumentos.
 - `equipo.rs`: lee `~/.claude.json`, `~/.codex/config.toml` y los de Antigravity. Solo se llama al pulsar «Buscar».
 - `skills.rs`: revisa la carpeta completa antes de copiar.
 
@@ -41,7 +42,7 @@ Ajustes, «Conectores y skills». Apagado, ninguna IA los recibe ni ve sus nombr
 ## Lo que falta
 
 - Probarlo con un conector real y con las IAs reales, y en Windows y macOS.
-- Conectores que viven en internet.
+- Conectores de internet que piden iniciar sesión en una página (OAuth): hoy solo con una clave o sin ella.
 - Capacidades distintas por agente: hoy valen las del proyecto.
 
 ## Decisiones de diseño

@@ -29,7 +29,7 @@
 | reparto | construido, corte 2B | 0.2.0 | [modulos/reparto.md](modulos/reparto.md) |
 | agentes | construido con IAs simuladas, corte 4C | 0.2.0 | [modulos/agentes.md](modulos/agentes.md) |
 | delegacion | construido con IAs simuladas, cortes 2B y 4A a 4C | 0.4.0 | [modulos/delegacion.md](modulos/delegacion.md) |
-| capacidades | construido con IAs simuladas, corte 4B | 0.1.0 | [modulos/capacidades.md](modulos/capacidades.md) |
+| capacidades | construido con IAs simuladas, corte 4B | 0.2.0 | [modulos/capacidades.md](modulos/capacidades.md) |
 | agenda | construido con IAs simuladas | 0.1.0 | [modulos/agenda.md](modulos/agenda.md) |
 | terminal | construido, en Linux | 0.1.0 | [modulos/terminal.md](modulos/terminal.md) |
 | consumo | construido, corte 3E | 0.4.0 | [modulos/consumo.md](modulos/consumo.md) |

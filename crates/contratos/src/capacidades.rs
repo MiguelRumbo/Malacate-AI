@@ -1,4 +1,4 @@
-//! Contrato de `capacidades`, versión 0.1.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
+//! Contrato de `capacidades`, versión 0.2.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
 
 use crate::motores::Ia;
 use serde::{Deserialize, Serialize};
@@ -11,7 +11,8 @@ pub struct FichaConector {
     /// Único en la app, sin distinguir mayúsculas ni signos.
     pub nombre: String,
     pub para_que: String,
-    /// Un nombre que se busca en el `PATH`, o una ruta completa.
+    /// Un nombre que se busca en el `PATH`, una ruta completa, o la dirección de un conector de internet. Con una
+    /// dirección no hay argumentos, y la única variable es su clave (`Authorization: Bearer`).
     pub programa: String,
     pub argumentos: Vec<String>,
     /// Nombres de variables de entorno. Su valor se lee al abrirlo y no se guarda.
@@ -124,6 +125,8 @@ pub enum ErrorCapacidades {
     ConSecreto,
     /// Ni un nombre suelto ni una ruta completa.
     ProgramaInvalido,
+    /// No es `https://` ni de este equipo, o lleva algo que no va con una dirección.
+    DireccionInvalida,
     /// Se espera solo el nombre de la variable.
     VariableInvalida(String),
     /// Ya no es la ficha que la persona vio.

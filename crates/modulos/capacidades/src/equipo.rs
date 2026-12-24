@@ -84,6 +84,20 @@ fn textos(valor: &Value) -> Option<Vec<String>> {
 }
 
 fn de_json(nombre: &str, datos: &Value) -> Option<FichaConector> {
+    if let Some(direccion) = ["httpUrl", "serverUrl", "url"].iter().find_map(|c| datos[c].as_str()) {
+        // El modo viejo, que habla por dos conexiones, no se ofrece.
+        if datos["type"] == "sse" {
+            return None;
+        }
+        let mut clave = Vec::new();
+        for (cabecera, valor) in datos["headers"].as_object().into_iter().flatten() {
+            // Solo si es «Bearer ${NOMBRE}»: cualquier otra cosa puede ser la clave misma.
+            let nombre = valor.as_str()?.strip_prefix("Bearer ")?.trim().strip_prefix('$')?;
+            let nombre = nombre.strip_prefix('{').map_or(Some(nombre), |n| n.strip_suffix('}'))?;
+            cabecera.eq_ignore_ascii_case("authorization").then(|| clave.push(nombre.to_string()))?;
+        }
+        return ficha(nombre, direccion, Vec::new(), clave);
+    }
     let argumentos = if datos["args"].is_null() { Vec::new() } else { textos(&datos["args"])? };
     let variables = datos["env"].as_object().into_iter().flat_map(|e| e.keys().cloned()).collect();
     ficha(nombre, datos["command"].as_str()?, argumentos, variables)
@@ -132,7 +146,9 @@ fn de_codex(texto: &str) -> Vec<(ClaseDeHallazgo, String, Option<FichaConector>)
             "command" => suyo.programa = literal.or_else(|| serde_json::from_str(valor).ok()),
             "args" => suyo.argumentos = serde_json::from_str(valor).ok(),
             "env_vars" => suyo.variables.extend(serde_json::from_str::<Vec<String>>(valor).unwrap_or_default()),
-            "env" => suyo.dudoso = true,
+            "url" => suyo.programa = literal.or_else(|| serde_json::from_str(valor).ok()),
+            "bearer_token_env_var" => suyo.variables.extend(serde_json::from_str::<String>(valor).ok()),
+            "env" | "http_headers" | "env_http_headers" => suyo.dudoso = true,
             _ => {}
         }
         suyo.dudoso |= clave == "args" && suyo.argumentos.is_none();

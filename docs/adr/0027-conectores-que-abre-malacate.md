@@ -3,7 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-12-24
 - Decisores: [MiguelRumbo] conectores sin guardar claves («Sí, sin guardar claves»); [Claude→MiguelRumbo] cómo se construyen
-- Afecta a: capacidades 0.1.0 (nuevo), permisos 0.6.0, delegacion 0.4.0, ajustes 0.9.0, hilos, app
+- Afecta a: capacidades 0.1.0 (nuevo; el punto 11 es 0.2.0), permisos 0.6.0, delegacion 0.4.0, ajustes 0.9.0, hilos, app
 
 ## Contexto y problema
 
@@ -21,12 +21,16 @@ Cada CLI abre sus propios conectores (servidores MCP), con su formato, sus permi
 8. **Se configura una vez para todos los proyectos;** en cada proyecto se elige qué IAs lo usan. Los ayudantes que pide una IA también los reciben. Las comparaciones a ciegas, no: cambiaría lo que se compara.
 9. **Una skill se copia a los datos de Malacate** y llega a la IA como una carpeta que puede leer, con su nombre y descripción al empezar la conversación. Sin enlaces ni credenciales, hasta 500 archivos y 10 MB.
 10. **Lo que cada CLI ya tiene solo se muestra** cuando la persona pulsa «Buscar». Un conector con una clave escrita dentro se ve por su nombre y no se copia. Los plugins no se convierten.
+11. **También sirve una dirección de internet** (agregado después). Se conecta el `curl` del equipo: trae sus certificados y su proxy, y la app no suma una librería de red.
+    - Solo `https://`, o `http://` de este equipo. No sigue redirecciones: la clave es para la dirección que se aprobó.
+    - Una clave como mucho, por su variable. Va en `Authorization: Bearer`, y `curl` la recibe por su entrada, no en sus argumentos.
+    - Sin iniciar sesión en una página (OAuth): se dice y no se intenta.
 
 ## Opciones consideradas
 
 - **Pasar los conectores a cada CLI:** tres formatos y tres frenos; la clave llega a la CLI.
 - **Guardar las claves en el llavero del sistema:** más cómodo, pero MiguelRumbo eligió no guardarlas.
-- **Conectores por internet (HTTP):** piden una librería para hablar por la red. Quedan fuera; un programa puente en el equipo puede cubrirlos.
+- **Una librería de red para los de internet:** más control, a cambio de una dependencia grande. `curl` ya viene con Windows y macOS, y en Linux casi siempre está.
 
 ## Consecuencias
 

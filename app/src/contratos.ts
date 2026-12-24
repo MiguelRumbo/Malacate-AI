@@ -785,7 +785,8 @@ export type FichaConector = {
  */
 nombre: string, para_que: string, 
 /**
- * Un nombre que se busca en el `PATH`, o una ruta completa.
+ * Un nombre que se busca en el `PATH`, una ruta completa, o la dirección de un conector de internet. Con una
+ * dirección no hay argumentos, y la única variable es su clave (`Authorization: Bearer`).
  */
 programa: string, argumentos: Array<string>, 
 /**
@@ -819,7 +820,7 @@ export type EnTuEquipo = { ia: Ia, clase: ClaseDeHallazgo, nombre: string,
  */
 ficha: FichaConector | null, };
 
-export type ErrorCapacidades = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "NombreInvalido" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "ProgramaInvalido" } | { "tipo": "VariableInvalida", "dato": string } | { "tipo": "Cambio" } | { "tipo": "NoEsSkill" } | { "tipo": "ConEnlaces", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorCapacidades = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "NombreInvalido" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "ProgramaInvalido" } | { "tipo": "DireccionInvalida" } | { "tipo": "VariableInvalida", "dato": string } | { "tipo": "Cambio" } | { "tipo": "NoEsSkill" } | { "tipo": "ConEnlaces", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type PasoDePipeline = { "tipo": "Ia", "dato": { titulo: string, instrucciones: string, 
 /**
