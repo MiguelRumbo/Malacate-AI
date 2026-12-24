@@ -1,7 +1,8 @@
-//! Contrato de `hilos`, versión 0.1.0.
+//! Contrato de `hilos`, versión 0.2.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
+use crate::reparto::PorQue;
 use serde::{Deserialize, Serialize};
 
 /// Por qué se detuvo un turno.
@@ -26,6 +27,14 @@ pub enum Estado {
     Listo,
     Trabajando,
     EsperaPermiso,
+    /// Ninguna IA permitida tiene cuota: a esa hora el hilo sigue solo. `detener` lo cancela.
+    EsperaCuota {
+        ia: Ia,
+        /// Segundos Unix.
+        hasta: i64,
+        /// Desde cuándo espera, en milisegundos Unix.
+        desde: i64,
+    },
     /// La cola no avanza sola hasta `continuar` o un envío nuevo.
     Interrumpido(Motivo),
 }
@@ -42,7 +51,9 @@ pub struct Hilo {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Envio {
     pub texto: String,
-    /// `None`: lo que la CLI use por defecto.
+    /// La que eligió la persona. `None`: la que toque según el reparto.
+    pub ia: Option<Ia>,
+    /// Solo vale para `ia`; si trabaja otra, va con el suyo. `None`: lo que la CLI use por defecto.
     pub modelo: Option<String>,
     pub esfuerzo: Option<String>,
     pub modo: Modo,
@@ -66,6 +77,19 @@ pub enum Contenido {
         modelo: Option<String>,
         esfuerzo: Option<String>,
         modo: Modo,
+        /// El de `contexto` que recibió antes del mensaje.
+        paquete: Option<i64>,
+    },
+    /// El nudo: cambió la IA.
+    Relevo {
+        de: Ia,
+        a: Ia,
+        por_que: PorQue,
+    },
+    /// El hilo siguió solo al volver la cuota.
+    Espero {
+        /// Milisegundos Unix.
+        desde: i64,
     },
     /// Un tramo de la respuesta. Los seguidos forman un solo texto.
     Texto(String),
@@ -126,7 +150,8 @@ pub trait Hilos: Send + Sync {
     fn cola(&self, hilo: i64) -> Result<Vec<EnCola>, ErrorHilos>;
     fn retirar(&self, mensaje: i64) -> Result<(), ErrorHilos>;
     fn detener(&self, hilo: i64) -> Result<(), ErrorHilos>;
-    fn continuar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Con `ia`, continúa esa aunque parezca no tener cuota.
+    fn continuar(&self, hilo: i64, ia: Option<Ia>) -> Result<(), ErrorHilos>;
     /// Los últimos `cuantos` anteriores a `antes_de`, del más viejo al más nuevo.
     fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos>;
     /// Detiene todo y espera a que no quede ningún proceso.

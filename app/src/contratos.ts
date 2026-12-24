@@ -28,11 +28,25 @@ export type Respuesta = "Permitida" | "Negada" | "Vencida";
 
 export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
 
+export type Relevo = { 
+/**
+ * Cambiar de IA sin preguntar.
+ */
+solo: boolean, 
+/**
+ * Volver a la primera de la lista cuando recupere su cuota.
+ */
+volver: boolean, 
+/**
+ * Si ninguna tiene cuota, esperar y continuar sin que la persona lo pida.
+ */
+esperar: boolean, };
+
 export type Reglas = { 
 /**
  * En orden de preferencia. Una IA que no está aquí nunca recibe nada.
  */
-ias: Array<Ia>, modo: Modo, };
+ias: Array<Ia>, modo: Modo, relevo: Relevo, };
 
 export type Proyecto = { id: number, nombre: string, 
 /**
@@ -42,25 +56,47 @@ carpeta: string, reglas: Reglas, };
 
 export type ErrorProyectos = { "tipo": "CarpetaEnUso", "dato": { proyecto: string, } } | { "tipo": "CarpetaInvalida", "dato": string } | { "tipo": "NombreVacio" } | { "tipo": "NoExiste" } | { "tipo": "ReglaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
+export type PorQue = "SinCuota" | "APeticion" | "Reglas";
+
 export type Motivo = { "tipo": "AppCerrada" } | { "tipo": "Detenido" } | { "tipo": "SinCuota", "dato": { 
 /**
  * Segundos Unix, si la IA lo informó.
  */
 reinicio: number | null, } } | { "tipo": "SinSesion" } | { "tipo": "Error", "dato": string };
 
-export type Estado = { "tipo": "Listo" } | { "tipo": "Trabajando" } | { "tipo": "EsperaPermiso" } | { "tipo": "Interrumpido", "dato": Motivo };
+export type Estado = { "tipo": "Listo" } | { "tipo": "Trabajando" } | { "tipo": "EsperaPermiso" } | { "tipo": "EsperaCuota", "dato": { ia: Ia, 
+/**
+ * Segundos Unix.
+ */
+hasta: number, 
+/**
+ * Desde cuándo espera, en milisegundos Unix.
+ */
+desde: number, } } | { "tipo": "Interrumpido", "dato": Motivo };
 
 export type Hilo = { id: number, proyecto: number, estado: Estado, };
 
 export type Envio = { texto: string, 
 /**
- * `None`: lo que la CLI use por defecto.
+ * La que eligió la persona. `None`: la que toque según el reparto.
+ */
+ia: Ia | null, 
+/**
+ * Solo vale para `ia`; si trabaja otra, va con el suyo. `None`: lo que la CLI use por defecto.
  */
 modelo: string | null, esfuerzo: string | null, modo: Modo, };
 
 export type EnCola = { id: number, envio: Envio, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Fin" };
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+/**
+ * El de `contexto` que recibió antes del mensaje.
+ */
+paquete: number | null, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
+/**
+ * Milisegundos Unix.
+ */
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -74,4 +110,56 @@ cuando: number, contenido: Contenido, };
 
 export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Base", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Ventana = { 
+/**
+ * Modelos que comparten el límite, si la CLI los separa.
+ */
+grupo: string | null, minutos: number | null, 
+/**
+ * De 0 a 100.
+ */
+usado: number, 
+/**
+ * Segundos Unix.
+ */
+reinicio: number | null, };
+
+export type CuotaDeIa = { ia: Ia, 
+/**
+ * Las que informó la IA. Vacía: no disponible.
+ */
+ventanas: Array<Ventana>, 
+/**
+ * Milisegundos Unix de la última lectura buena.
+ */
+leida: number | null, 
+/**
+ * La IA dijo que se quedó sin cuota hasta esta hora, en segundos Unix.
+ */
+limite: number | null, 
+/**
+ * Por qué falló la última lectura.
+ */
+problema: string | null, };
+
+export type ErrorCuotas = { "tipo": "Base", "dato": string };
+
+export type Decision = { id: number, proyecto: number, texto: string, };
+
+export type Paquete = { id: number, 
+/**
+ * Exactamente lo que se envía.
+ */
+texto: string, objetivo: string | null, decisiones: number, 
+/**
+ * Archivos cambiados. `None`: sin repositorio o no se pudo leer.
+ */
+archivos: number | null, turnos: number, 
+/**
+ * Turnos que no cupieron.
+ */
+omitidos: number, };
+
+export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };

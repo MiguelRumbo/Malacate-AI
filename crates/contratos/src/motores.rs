@@ -30,6 +30,7 @@ pub struct Modelo {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Ventana {
     /// Modelos que comparten el límite, si la CLI los separa.
     pub grupo: Option<String>,

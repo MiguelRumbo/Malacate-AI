@@ -246,3 +246,4 @@ stateDiagram-v2
 - [0010: sesiones en dos sentidos y freno decidido por la app](adr/0010-sesiones-y-freno-en-la-app.md)
 - [0011: dependencias de la primera ventana](adr/0011-dependencias-de-la-ventana.md)
 - [0012: encerrar a Antigravity en su copia](adr/0012-encierro-de-antigravity.md)
+- [0013: relevo entre IAs](adr/0013-relevo-entre-ias.md)

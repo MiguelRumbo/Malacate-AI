@@ -1,10 +1,15 @@
 //! Lo que cada módulo ofrece a los demás: tipos y servicios, sin lógica.
 
 pub mod avisos;
+pub mod consumo;
+pub mod contexto;
+pub mod cuotas;
+pub mod git;
 pub mod hilos;
 pub mod motores;
 pub mod permisos;
 pub mod proyectos;
+pub mod reparto;
 
 #[cfg(test)]
 mod tipos;
