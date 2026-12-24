@@ -174,7 +174,7 @@ fn rnf_02_un_secreto_no_queda_en_la_conversacion() {
 fn rf_18_todas_agotadas_espera_y_sigue_sola() {
     let mundo = dos();
     mundo.claude.guion(vec![sesion("s1"), limite(3600)]);
-    mundo.codex.guion(vec![sesion("x1"), limite(1)]);
+    mundo.codex.guion(vec![sesion("x1"), limite(2)]);
     enviar(&mundo, "termina");
     esperar("la espera", || en_espera(&mundo.estado()));
     assert!(matches!(mundo.estado(), Estado::EsperaCuota { ia: Ia::Codex, .. }));
@@ -220,7 +220,7 @@ fn rf_28_detener_cancela_la_espera() {
     mundo.hilos.detener(mundo.hilo).unwrap();
     assert_eq!(mundo.estado(), Estado::Interrumpido(Motivo::Detenido));
     // La persona insiste: se intenta sin esperar la hora anunciada.
-    mundo.hilos.continuar(mundo.hilo, Some(Ia::Claude)).unwrap();
+    mundo.continuar(mundo.hilo, Some(Ia::Claude));
     listo_con(&mundo, 2, 0);
 }
 
@@ -254,7 +254,7 @@ fn rf_16_sin_relevo_automatico_se_detiene_y_la_persona_elige() {
     enviar(&mundo, "termina");
     esperar("se detiene", || matches!(mundo.estado(), Estado::Interrumpido(Motivo::SinCuota { reinicio: Some(_) })));
     assert!(mundo.codex.registro.mensajes().is_empty());
-    mundo.hilos.continuar(mundo.hilo, Some(Ia::Codex)).unwrap();
+    mundo.continuar(mundo.hilo, Some(Ia::Codex));
     listo_con(&mundo, 1, 1);
     assert_eq!(mundo.codex.registro.mensajes(), [con_paquete(1, &continua("termina"))]);
 }
@@ -327,7 +327,7 @@ fn rf_28_no_reintenta_sin_fin() {
     });
     assert_eq!(mundo.claude.registro.mensajes().len(), 5);
     // La persona sí puede insistir.
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("otra vez", || mundo.claude.registro.mensajes().len() == 6);
 }
 
@@ -340,7 +340,7 @@ fn rf_16_la_ia_elegida_atiende_el_mensaje_que_seguia_en_la_cola() {
     mundo.cuotas.0.lock().unwrap().insert(Ia::Claude, ahora() / 1000 + 3600);
     enviar(&mundo, "dos");
     esperar("se detiene", || sin_cuota(&mundo));
-    mundo.hilos.continuar(mundo.hilo, Some(Ia::Codex)).unwrap();
+    mundo.continuar(mundo.hilo, Some(Ia::Codex));
     listo_con(&mundo, 1, 1);
     assert_eq!(mundo.codex.registro.mensajes(), ["dos"]);
     assert!(mundo.cola().is_empty());
@@ -368,7 +368,7 @@ fn rf_28_al_reabrir_sigue_justo_lo_que_esperaba() {
     enviar(&mundo, "termina");
     esperar("se cae", || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(_))));
     mundo.cuotas.0.lock().unwrap().insert(Ia::Claude, ahora() / 1000 + 3600);
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("la espera", || en_espera(&mundo.estado()));
     mundo.hilos.cerrar();
     let (_base, nuevo, _hilos) = reabrir(&mundo);
@@ -483,7 +483,7 @@ fn rnf_12_un_mensaje_del_corte_anterior_conserva_su_modelo() {
     mundo.enviar("termina");
     esperar("se cae", || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(_))));
     mundo.base.con(|c| c.execute("UPDATE mensajes SET envio = json_remove(envio, '$.ia')", [])).unwrap();
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     listo_con(&mundo, 2, 0);
     assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].modelo.as_deref(), Some("m1"));
 }
@@ -509,7 +509,7 @@ fn rf_16_continuar_tras_un_relevo_sigue_con_la_que_trabajaba() {
     mundo.enviar("termina");
     esperar("se cae", || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(_))));
     mundo.cuotas.0.lock().unwrap().clear();
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     listo_con(&mundo, 1, 2);
 }
 

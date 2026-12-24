@@ -306,10 +306,12 @@ impl Cuotas for CuotasDoble {
         if self.1.load(Ordering::SeqCst) {
             thread::sleep(Duration::from_secs(4));
         }
+        // Con un solo candado: hay pruebas que borran los límites a la vez.
+        let mut limites = self.0.lock().unwrap();
         if let Some(reinicio) = reinicio {
-            self.0.lock().unwrap().insert(ia, reinicio);
+            limites.insert(ia, reinicio);
         }
-        self.agotada(ia)
+        Ok(limites.get(&ia).copied().filter(|r| *r > ahora() / 1000))
     }
     fn quitar_limite(&self, ia: Ia) -> Result<(), ErrorCuotas> {
         self.0.lock().unwrap().remove(&ia);
@@ -516,7 +518,10 @@ pub struct AprendizajeDoble(pub Mutex<Vec<Hecho>>);
 impl Aprendizaje for AprendizajeDoble {
     fn observar(&self, hecho: &Hecho) -> Result<(), ErrorAprendizaje> {
         self.0.lock().unwrap().push(hecho.clone());
-        Err(ErrorAprendizaje::Fallo("no estorba".into()))
+        match hecho.a_mano {
+            None => Ok(()),
+            Some(_) => Err(ErrorAprendizaje::Fallo("no estorba".into())),
+        }
     }
     fn aprendido(&self, _: i64) -> Result<Aprendido, ErrorAprendizaje> {
         unimplemented!()
@@ -665,6 +670,16 @@ impl Mundo {
 
     pub fn estado(&self) -> Estado {
         self.hilos.principal(1).unwrap().estado
+    }
+
+    /// El estado se guarda un instante antes de soltar el hilo.
+    pub fn continuar(&self, hilo: i64, ia: Option<Ia>) {
+        let mut dijo = Ok(());
+        esperar("que suelte", || {
+            dijo = self.hilos.continuar(hilo, ia);
+            dijo != Err(ErrorHilos::NadaQueContinuar)
+        });
+        dijo.unwrap();
     }
 
     pub fn esperar_estado(&self, estado: Estado) {

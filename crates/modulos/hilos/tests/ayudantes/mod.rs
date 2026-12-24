@@ -167,7 +167,7 @@ fn rf_37_si_el_padre_baja_de_modo_el_ayudante_tambien() {
     interrumpido(&mundo, propio.id);
     mundo.proyectos.modo(Modo::Plan);
     let antes = pedidos(&mundo);
-    mundo.hilos.continuar(propio.id, None).unwrap();
+    mundo.continuar(propio.id, None);
     quieto(&mundo, propio.id);
     assert_eq!(pedido(&mundo, antes).modo, Modo::Plan);
 }
@@ -354,7 +354,7 @@ fn rf_38_un_reintento_no_pide_ia_por_su_cuenta_ni_vuelve_a_la_primera() {
     esperar("falla", || matches!(mundo.estado(), Estado::Interrumpido(_)));
     // La persona la eligió de verdad: la IA aún no lo tenía.
     assert_eq!((ultimo_caso(&mundo).pedida, ultimo_caso(&mundo).relevo.volver), (Some(Ia::Claude), true));
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("sigue", || pedidos(&mundo) == 2 && mundo.estado() == Estado::Listo);
     let caso = ultimo_caso(&mundo);
     assert_eq!((caso.pedida, caso.actual, caso.relevo.volver), (None, Some(Ia::Claude), false));
@@ -417,7 +417,7 @@ fn rf_39_cambiar_su_ia_deja_un_nudo() {
     let _a = ocupado(&mundo);
     let id = delegado(&mundo, encargo("uno", false)).hilo.id;
     mundo.hilos.detener(id).unwrap();
-    mundo.hilos.continuar(id, Some(Ia::Codex)).unwrap();
+    mundo.continuar(id, Some(Ia::Codex));
     quieto(&mundo, id);
     let eventos = mundo.hilos.historia(id, None, 100).unwrap();
     let nudo = Contenido::Relevo { de: Ia::Claude, a: Ia::Codex, por_que: PorQue::APeticion };

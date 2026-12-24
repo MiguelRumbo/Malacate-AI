@@ -369,7 +369,7 @@ fn rf_32_quien_espera_se_puede_detener_o_retirar() {
     trabajan[0].1.abrir();
     quieto(&mundo, seis);
     // Lo detenido no se perdió.
-    mundo.hilos.continuar(cuatro, None).unwrap();
+    mundo.continuar(cuatro, None);
     quieto(&mundo, cuatro);
     assert_eq!(mundo.claude.registro.mensajes()[3..], ["seis", "cuatro"]);
     trabajan.iter().for_each(|(_, llave)| llave.abrir());

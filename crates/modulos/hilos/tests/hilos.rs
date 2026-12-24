@@ -116,12 +116,12 @@ fn una_sesion_perdida_no_deja_el_hilo_sin_salida() {
     mundo.enviar("dos");
     mundo.esperar_estado(Estado::Interrumpido(Motivo::Error("no existe esa sesión".into())));
     mundo.claude.guion(perdida());
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar(
         "lo dice",
         || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(d)) if d.contains("empezará una nueva")),
     );
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("sale", || mundo.claude.registro.mensajes().len() == 4 && mundo.estado() == Estado::Listo);
     let previas: Vec<_> = mundo
         .claude
@@ -259,6 +259,7 @@ fn rf_62_la_medicion_lleva_la_tarea_del_mensaje_y_no_se_anota_otra_vez() {
 fn rf_48_cada_turno_deja_un_hecho_sin_texto() {
     use contratos::aprendizaje::Final;
     let mundo = Mundo::nuevo();
+    let avisos = mundo.avisos.escuchar();
     let limite = EventoMotor::Limite { reinicio: Some(nucleo::ahora() / 1000 + 3600), detalle: "límite".into() };
     mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s".into())), Paso::Emite(limite)]);
     let pide = Envio { ia: None, modelo: None, esfuerzo: None, ..envio("solo") };
@@ -266,6 +267,8 @@ fn rf_48_cada_turno_deja_un_hecho_sin_texto() {
     let hechos = || mundo.aprendizaje.0.lock().unwrap().clone();
     esperar("el primero", || hechos().len() == 1);
     assert_eq!((hechos()[0].resultado, hechos()[0].a_mano.clone()), (Final::SinCuota, None));
+    // Sale después de contarlo: quien lo escucha ya lee lo nuevo.
+    esperar("el aviso", || avisos.try_iter().any(|a| a == Aviso::Aprendido { proyecto: 1 }));
 
     let mundo = Mundo::nuevo();
     mundo.claude.guion(vec![fin()]);
@@ -518,7 +521,7 @@ fn rf_24_continuar_retoma_la_sesion() {
     ]);
     mundo.enviar("haz algo");
     interrumpido_error(&mundo);
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     mundo.esperar_estado(Estado::Listo);
     esperar("el segundo", || mundo.claude.registro.mensajes().len() == 2);
 
@@ -546,14 +549,14 @@ fn rf_24_continuar_no_pierde_un_mensaje_que_la_ia_no_recibio() {
 
     // Se envía el original, pero ya recibido no se repite: la IA pudo haber hecho algo.
     mundo.claude.guion(vec![sesion(), Paso::Emite(EventoMotor::Error("se cayó".into()))]);
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("el original", || mundo.claude.registro.mensajes().len() == 3);
     interrumpido_error(&mundo);
     mundo.claude.falla_al_iniciar(ErrorMotor::Falla("no arrancó".into()));
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("continúa", || mundo.claude.registro.mensajes().len() == 4);
     interrumpido_error(&mundo);
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("otra vez", || mundo.claude.registro.mensajes().len() == 5 && mundo.estado() == Estado::Listo);
 
     let continua = "Continúa donde quedaste. Revisa primero qué quedó hecho.";
@@ -572,7 +575,7 @@ fn rf_24_continuar_sin_sesion_manda_el_original_y_antes_que_la_cola() {
     llave.abrir();
     interrumpido_error(&mundo);
 
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("todo", || mundo.claude.registro.mensajes().len() == 3 && mundo.estado() == Estado::Listo);
     assert_eq!(mundo.claude.registro.mensajes(), ["original", "original", "después"]);
     assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[1].sesion_previa, None);
@@ -655,7 +658,7 @@ fn continuar_tras_un_turno_acabado_solo_saca_la_cola() {
     interrumpido_error(&mundo);
     mundo.proyectos.ias(vec![Ia::Claude]);
 
-    mundo.hilos.continuar(mundo.hilo, None).unwrap();
+    mundo.continuar(mundo.hilo, None);
     esperar("la cola", || mundo.claude.registro.mensajes().len() == 2 && mundo.estado() == Estado::Listo);
     assert_eq!(mundo.claude.registro.mensajes(), ["uno", "dos"]);
 }
