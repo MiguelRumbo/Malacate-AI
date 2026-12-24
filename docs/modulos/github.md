@@ -18,6 +18,7 @@ Ver pull requests e issues, saber si se puede unir o qué falta, publicar el tra
 | `salida(copia)` | Todo lo que saldría de una copia. No publica |
 | `guardar(copia, titulo)` | Lo guarda en Git, en este equipo |
 | `traer(carpeta, numero)` | Baja lo de un pull request para empezar un hilo ahí. `Ajeno` si viene de la copia de otra cuenta |
+| `en_el_servidor(carpeta, rama)` | El commit que GitHub tiene en esa rama, si existe |
 | `publicar(copia, commit, nuevo)` | Sube ese commit y, si se pide, abre su pull request. Si ya hay uno, lo actualiza |
 | `comentar`, `pedir_revision` | Escriben en GitHub al instante |
 | `unir(numero, commit)` | Une ese commit, como el repositorio lo permita, o nada |

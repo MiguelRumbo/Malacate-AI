@@ -1961,6 +1961,7 @@ dependencies = [
  "hilos",
  "motores",
  "navegador",
+ "nube",
  "nucleo",
  "permisos",
  "pipelines",
@@ -2135,6 +2136,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c3b335231dfd352ffb0f8017f3b6027a4917f7df785ea2143d8af2adc66980ae"
 dependencies = [
  "winapi",
+]
+
+[[package]]
+name = "nube"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

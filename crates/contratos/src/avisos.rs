@@ -35,6 +35,10 @@ pub enum Aviso {
     },
     /// Empezó, se saltó o cambió algo de la agenda.
     Agenda,
+    /// Ya se sabe dónde ver algo que se mandó a la nube.
+    Nube {
+        proyecto: i64,
+    },
     /// Una IA propuso algo para la memoria del proyecto.
     Recuerdo {
         proyecto: i64,

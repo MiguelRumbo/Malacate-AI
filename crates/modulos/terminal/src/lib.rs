@@ -55,9 +55,17 @@ fn medida(tamano: Tamano) -> PtySize {
 }
 
 impl Consola {
-    fn abrir(carpeta: PathBuf, tamano: Tamano) -> Result<Arc<Self>, String> {
+    /// Sin `programa`, la consola de siempre.
+    fn abrir(carpeta: PathBuf, tamano: Tamano, programa: Option<Orden>) -> Result<Arc<Self>, String> {
         let par = native_pty_system().openpty(medida(tamano)).map_err(|e| e.to_string())?;
-        let mut orden = CommandBuilder::new_default_prog();
+        let mut orden = match programa {
+            Some(que) => {
+                let mut orden = CommandBuilder::new(que.programa);
+                orden.args(que.argumentos);
+                orden
+            }
+            None => CommandBuilder::new_default_prog(),
+        };
         orden.cwd(carpeta);
         orden.env("TERM", "xterm-256color");
         let mut hijo = par.slave.spawn_command(orden).map_err(|e| e.to_string())?;
@@ -199,9 +207,26 @@ impl Terminales for ModuloTerminal {
         let mut consolas = candado(&self.consolas);
         // Pudo abrirse mientras se buscaba la carpeta.
         if !consolas.get(&hilo).is_some_and(|c| c.viva()) {
-            consolas.insert(hilo, Consola::abrir(carpeta, tamano).map_err(ErrorTerminal::NoAbrio)?);
+            consolas.insert(hilo, Consola::abrir(carpeta, tamano, None).map_err(ErrorTerminal::NoAbrio)?);
         }
         Ok(())
+    }
+
+    fn correr(&self, hilo: i64, tamano: Tamano, orden: Orden) -> Result<(), ErrorTerminal> {
+        if !leer_ajustes(&self.base).is_ok_and(|a| a.terminal) {
+            return Err(ErrorTerminal::Apagada);
+        }
+        let mut consolas = candado(&self.consolas);
+        if consolas.get(&hilo).is_some_and(|c| c.viva()) {
+            return Err(ErrorTerminal::Ocupada);
+        }
+        let nueva = Consola::abrir(orden.carpeta.clone(), tamano, Some(orden)).map_err(ErrorTerminal::NoAbrio)?;
+        consolas.insert(hilo, nueva);
+        Ok(())
+    }
+
+    fn ocupada(&self, hilo: i64) -> bool {
+        self.de(hilo).is_ok_and(|c| c.viva())
     }
 
     fn leer(&self, hilo: i64, desde: i64) -> Result<Tramo, ErrorTerminal> {

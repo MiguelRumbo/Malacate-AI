@@ -335,6 +335,21 @@ impl GitHub for ModuloGitHub {
         Ok(String::from_utf8_lossy(&dicho).trim().rsplit('/').next().and_then(|n| n.parse().ok()))
     }
 
+    fn en_el_servidor(&self, carpeta: &Path, rama: &str) -> Result<Option<String>, ErrorGitHub> {
+        self.encendido()?;
+        let repo = self.nombre(carpeta)?;
+        let letra = |b: u8| match b {
+            b if b.is_ascii_alphanumeric() || b"-_./".contains(&b) => char::from(b).to_string(),
+            b => format!("%{b:02X}"),
+        };
+        let rama: String = rama.bytes().map(letra).collect();
+        match self.json(&["api", &format!("repos/{repo}/git/ref/heads/{rama}")]) {
+            Ok(dato) => Ok(dato["object"]["sha"].as_str().map(String::from)),
+            Err(ErrorGitHub::NoExiste) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     fn traer(&self, carpeta: &Path, numero: u64) -> Result<String, ErrorGitHub> {
         let gh = self.gh()?;
         let repo = self.nombre(carpeta)?;

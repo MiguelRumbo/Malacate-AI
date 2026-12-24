@@ -744,3 +744,13 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Corregido al medir:** quien usaba Codex solo cuando a Claude se le acababa la cuota terminaba con Codex puesto; y una racha por casualidad quedaba puesta para siempre.
 **Comprobado:** en la ventana de Linux, agregar, aprobar y encender un conector de mentira por HTTP; en las pruebas, que la clave llega, que no aparece en los errores y que no sigue a otra dirección.
 **Sin comprobar:** un conector real de internet, Windows y macOS.
+
+## 2026-12-24: Seguir un pull request y mandar a la nube
+
+- [MiguelRumbo] «sigue con todo lo pendiente», con el teléfono al final.
+- [Claude→MiguelRumbo] La nube viene apagada, cada proyecto dice quién lo recibe y solo va lo que ya está en GitHub → [ADR 0035](adr/0035-mandar-a-la-nube-de-una-ia.md).
+
+**Hecho:** un pull request se pasa a un hilo con lo que ya trae; un hilo publicado manda un encargo a la nube de Claude o Codex desde su terminal; y [qué deja hacer cada una](investigacion/2026-12-24-sesiones-de-nube.md).
+**Corregido:** la terminal de un hilo salía angosta, sin usar el ancho del panel.
+**Comprobado:** en la ventana de Linux, con una nube simulada: encenderla, permitir, mandar un encargo con símbolos de consola y ver su enlace.
+**Sin comprobar:** una sesión real, Windows y macOS. Escritorio queda pendiente: falta un ejemplo real de para qué se quiere.

@@ -5,6 +5,7 @@ mod comandos;
 mod demo;
 mod demo_conector;
 mod demo_github;
+mod demo_nube;
 mod taller;
 mod vista;
 
@@ -24,6 +25,10 @@ fn main() -> ExitCode {
     // Así lo abre la CLI de una IA para pedir ayudantes: sin ventana, solo pasa mensajes a la app (ADR 0016).
     let mut argumentos = std::env::args_os().skip(1);
     let primero = argumentos.next();
+    if primero.as_ref().is_some_and(|a| a == demo_nube::ARGUMENTO) {
+        demo_nube::atender(argumentos);
+        return ExitCode::SUCCESS;
+    }
     if primero.as_ref().is_some_and(|a| a == demo_conector::ARGUMENTO) {
         demo_conector::atender();
         return ExitCode::SUCCESS;
@@ -167,6 +172,12 @@ fn main() -> ExitCode {
             comandos::escribir_terminal,
             comandos::ajustar_terminal,
             comandos::cerrar_terminal,
+            comandos::nube_revisar,
+            comandos::nube_permitir,
+            comandos::nube_mandar,
+            comandos::nube_mandados,
+            comandos::nube_olvidar,
+            comandos::nube_ver,
             comandos::consumo,
             comandos::exportar_consumo,
             comandos::buscar_consumo_anterior,
@@ -281,7 +292,8 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let mut taller = Taller::abrir(&datos, &casa, motores, registros, lugares)?;
     if simulado {
         demo_conector::poner(&*taller.capacidades);
-        taller.github = Arc::new(demo_github::GitHubDemo::nuevo(taller.git.clone()));
+        let github = Arc::new(demo_github::GitHubDemo::nuevo(taller.git.clone()));
+        taller = taller.con_github(github)?;
         demo::inventar_registros(&datos, &taller.proyectos.listar().unwrap_or_default());
     }
 

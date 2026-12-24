@@ -106,7 +106,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-83 | Respaldar los datos y volver a un respaldo | nucleo, app | Hay uno al día y otro antes de actualizar; al volver, lo de ahora se guarda; una base dañada no impide abrir |
 | RF-84 | Entrar a una página con una contraseña guardada que la IA no ve | credenciales, navegador, permisos | Va cifrada; la persona elige cada vez, solo para el sitio exacto; no aparece en la conversación, la base ni los registros aunque la página la repita |
 | RF-70 | Dejar que una IA use un navegador dentro de la app. Se cumple cuando abre, lee, pulsa y escribe en una ventana vacía a la vista, fuera de este equipo pregunta cada paso y la persona puede tomar el control | navegador | 6 |
-| RF-71 | Abrir y traer sesiones de nube de cada IA | nube | 6 |
+| RF-71 | Mandar un trabajo a la nube de una IA y seguirlo aquí. Se cumple cuando antes se ve qué sale y a quién, cada proyecto dice quién puede recibirlo, solo va lo que ya está en GitHub y lo que vuelve se pasa a un hilo | nube | 6 |
 | RF-72 | Controlar ventanas del escritorio | escritorio | 6 |
 
 ## Cómo debe comportarse

@@ -33,6 +33,7 @@ agenda.workspace = true
 pipelines.workspace = true
 comparaciones.workspace = true
 navegador.workspace = true
+nube.workspace = true
 terminal.workspace = true
 nucleo.workspace = true
 permisos.workspace = true

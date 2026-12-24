@@ -10,6 +10,9 @@ import type {
   Apertura,
   Aprendido,
   Aviso,
+  Mandado,
+  PorEncargar,
+  PorMandar,
   Cambios,
   Candidato,
   Capacidad,
@@ -84,6 +87,7 @@ import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
 import { capacidadesSimuladas } from "./simulado/capacidades";
 import { agendaSimulada } from "./simulado/agenda";
+import { nubeSimulada } from "./simulado/nube";
 import { terminalSimulada } from "./simulado/terminal";
 import { githubSimulado } from "./simulado/github";
 import { pipelinesSimulados } from "./simulado/pipelines";
@@ -154,6 +158,14 @@ export interface Puente {
   escribirTerminal(hilo: number, texto: string): Promise<void>;
   ajustarTerminal(hilo: number, tamano: Tamano): Promise<void>;
   cerrarTerminal(hilo: number): Promise<void>;
+
+  // La nube de cada IA. Falla con `ErrorNube`.
+  nubeRevisar(proyecto: number, hilo: number): Promise<PorMandar>;
+  nubePermitir(proyecto: number, ia: Ia, si: boolean): Promise<void>;
+  nubeMandar(proyecto: number, hilo: number, que: PorEncargar, tamano: Tamano): Promise<Mandado>;
+  nubeMandados(proyecto: number): Promise<Mandado[]>;
+  nubeOlvidar(id: number): Promise<void>;
+  nubeVer(id: number): Promise<void>;
   /** La persona tiene el hilo a la vista. */
   visto(hilo: number): Promise<void>;
   cambios(hilo: number, periodo: Periodo): Promise<Cambios>;
@@ -386,6 +398,12 @@ export const puenteTauri: Puente = {
   escribirTerminal: (hilo, texto) => pedir("escribir_terminal", { hilo, texto }),
   ajustarTerminal: (hilo, tamano) => pedir("ajustar_terminal", { hilo, tamano }),
   cerrarTerminal: (hilo) => pedir("cerrar_terminal", { hilo }),
+  nubeRevisar: (proyecto, hilo) => pedir("nube_revisar", { proyecto, hilo }),
+  nubePermitir: (proyecto, ia, si) => pedir("nube_permitir", { proyecto, ia, si }),
+  nubeMandar: (proyecto, hilo, que, tamano) => pedir("nube_mandar", { proyecto, hilo, que, tamano }),
+  nubeMandados: (proyecto) => pedir("nube_mandados", { proyecto }),
+  nubeOlvidar: (id) => pedir("nube_olvidar", { id }),
+  nubeVer: (id) => pedir("nube_ver", { id }),
   visto: (hilo) => pedir("visto", { hilo }),
   cambios: (hilo, periodo) => pedir("cambios", { hilo, periodo }),
   detalle: (hilo, periodo, ruta, antes) => pedir("detalle", { hilo, periodo, ruta, antes }),
@@ -615,7 +633,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -950,6 +968,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ...agentesSimulados(),
     ...capacidadesSimuladas(),
     ...terminalSimulada(),
+    ...nubeSimulada(),
     ...agendaSimulada(avisar),
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],

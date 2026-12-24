@@ -4,7 +4,14 @@ use std::io;
 use std::process::{Command, Stdio};
 
 /// Nada más estas: una dirección que escribió otro no se abre sola.
-const PERMITIDAS: [&str; 3] = ["https://github.com/", "http://localhost:", "http://127.0.0.1:"];
+const PERMITIDAS: [&str; 5] = [
+    "https://github.com/",
+    "http://localhost:",
+    "http://127.0.0.1:",
+    // Las sesiones de nube.
+    "https://claude.ai/code/",
+    "https://chatgpt.com/codex/",
+];
 
 pub fn se_puede_abrir(url: &str) -> bool {
     PERMITIDAS.iter().any(|p| url.starts_with(p))

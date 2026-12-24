@@ -1,5 +1,37 @@
 // Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.
 
+export type ErrorNube = { "tipo": "Apagada" } | { "tipo": "SinPermiso", "dato": Ia } | { "tipo": "NoRecibe", "dato": Ia } | { "tipo": "NoInstalada", "dato": Ia } | { "tipo": "SinPublicar" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "Cambio" } | { "tipo": "Ocupada" } | { "tipo": "NoExiste" } | { "tipo": "Fallo", "dato": string };
+
+export type Mandado = { id: number, hilo: number, ia: Ia, encargo: string, rama: string, 
+/**
+ * Dónde verlo, si la CLI lo dijo.
+ */
+enlace: string | null, 
+/**
+ * Milisegundos Unix.
+ */
+cuando: number, };
+
+export type PorEncargar = { ia: Ia, 
+/**
+ * El que vio la persona.
+ */
+commit: string, encargo: string, };
+
+export type PorMandar = { repositorio: string, publico: boolean, rama: string, commit: string, 
+/**
+ * Archivos cambiados que esa nube no verá, porque no están guardados en Git.
+ */
+sin_guardar: number, 
+/**
+ * Las que pueden recibir un encargo. Las demás se usan desde su propia terminal.
+ */
+ias: Array<Ia>, 
+/**
+ * De esas, a cuáles dejó la persona recibir el código de este proyecto.
+ */
+permitidas: Array<Ia>, };
+
 export type Ia = "Claude" | "Codex" | "Antigravity";
 
 export type Modelo = { id: string, nombre: string, 
@@ -92,7 +124,11 @@ agenda: boolean,
 /**
  * Que una IA abra y maneje páginas en su propia ventana.
  */
-navegador: boolean, };
+navegador: boolean, 
+/**
+ * Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
+ */
+nube: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
@@ -1016,7 +1052,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Nube", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**
@@ -1194,7 +1230,7 @@ hasta: number,
  */
 fin: boolean, };
 
-export type ErrorTerminal = { "tipo": "Apagada" } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "MuyLargo" };
+export type ErrorTerminal = { "tipo": "Apagada" } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "MuyLargo" } | { "tipo": "Ocupada" };
 
 export type Quien = { "tipo": "Reparto" } | { "tipo": "Agente", "dato": number } | { "tipo": "Pipeline", "dato": number };
 

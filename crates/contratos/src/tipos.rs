@@ -19,6 +19,7 @@ use crate::equipo::{Equipo, Uso};
 use crate::git::*;
 use crate::github::*;
 use crate::navegador::*;
+use crate::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use crate::pipelines::{
     Causa as CausaDeCorrida, Como as ComoAcabo, Corrida, Encargo as EncargoDePipeline, ErrorPipelines, EstadoCorrida,
     Falta as FaltaEnCorrida, Hecho as PasoHecho, Parada, Paso as PasoDePipeline, Pipeline, Receta,
@@ -40,6 +41,10 @@ macro_rules! declarar {
 #[test]
 fn tipos_de_pantalla_al_dia() {
     let tipos = declarar![
+        ErrorNube,
+        Mandado,
+        PorEncargar,
+        PorMandar,
         Ia,
         Modelo,
         Consumo,

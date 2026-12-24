@@ -184,6 +184,10 @@ impl GitHub for GitHubDemo {
         pulls.insert(0, propio);
         Ok(Some(numero))
     }
+    /// Como si lo guardado ya estuviera publicado.
+    fn en_el_servidor(&self, carpeta: &Path, _: &str) -> Result<Option<String>, ErrorGitHub> {
+        self.git.por_salir(carpeta).map(|s| Some(s.commit)).map_err(de_git)
+    }
     /// Aquí no hay servidor: se queda en lo que ya tiene el repositorio.
     fn traer(&self, carpeta: &Path, numero: u64) -> Result<String, ErrorGitHub> {
         if self.pull(carpeta, numero)?.pull.ajeno {

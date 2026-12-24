@@ -675,6 +675,9 @@ impl Git for GitRoto {
     fn reconoce(&self, _: &Path, copia: &Path) -> bool {
         self.1.lock().unwrap().iter().any(|c| c == copia)
     }
+    fn aparte(&self, _: &Path, _: &Path, _: &str) -> Result<(), ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
     fn traer(&self, _: &Path, _: &Traida) -> Result<(), ErrorGit> {
         Err(ErrorGit("no contesta".into()))
     }

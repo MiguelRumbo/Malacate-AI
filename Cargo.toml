@@ -29,6 +29,7 @@ pipelines = { path = "crates/modulos/pipelines" }
 capacidades = { path = "crates/modulos/capacidades" }
 comparaciones = { path = "crates/modulos/comparaciones" }
 navegador = { path = "crates/modulos/navegador" }
+nube = { path = "crates/modulos/nube" }
 nucleo = { path = "crates/nucleo" }
 permisos = { path = "crates/modulos/permisos" }
 proyectos = { path = "crates/modulos/proyectos" }

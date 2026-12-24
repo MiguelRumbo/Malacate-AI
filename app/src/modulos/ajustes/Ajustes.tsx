@@ -92,6 +92,12 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
             <span>{t.navegador}</span>
           </div>
           <p>{t.navegadorDetalle}</p>
+          <h2>{t.nubeTitulo}</h2>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.nube} encendido={valor.nube} alCambiar={() => void guardar({ nube: !valor.nube })} />
+            <span>{t.nube}</span>
+          </div>
+          <p>{t.nubeDetalle}</p>
         </>
       )}
       {valor && parte === "hilos" && (

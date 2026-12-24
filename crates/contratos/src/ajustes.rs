@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.11.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.12.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,8 @@ pub struct Ajustes {
     pub agenda: bool,
     /// Que una IA abra y maneje páginas en su propia ventana.
     pub navegador: bool,
+    /// Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
+    pub nube: bool,
 }
 
 impl Default for Ajustes {
@@ -44,6 +46,7 @@ impl Default for Ajustes {
             terminal: true,
             agenda: true,
             navegador: true,
+            nube: false,
         }
     }
 }

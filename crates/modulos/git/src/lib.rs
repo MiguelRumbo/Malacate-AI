@@ -146,6 +146,10 @@ impl Git for ModuloGit {
         salida::por_salir(copia)
     }
 
+    fn aparte(&self, copia: &Path, lugar: &Path, url: &str) -> Result<(), ErrorGit> {
+        salida::aparte(copia, lugar, url)
+    }
+
     fn traer(&self, carpeta: &Path, que: &Traida) -> Result<(), ErrorGit> {
         salida::traer(carpeta, que)
     }

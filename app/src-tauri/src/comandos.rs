@@ -16,6 +16,7 @@ use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
 use contratos::github::*;
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
+use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
@@ -1105,4 +1106,41 @@ pub fn detener_corrida(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPi
 #[tauri::command(async)]
 pub fn dejar_corrida(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
     taller.pipelines.dejar(id)
+}
+
+/// Pregunta a GitHub: puede tardar.
+#[tauri::command(async)]
+pub fn nube_revisar(taller: State<'_, Taller>, proyecto: i64, hilo: i64) -> Result<PorMandar, ErrorNube> {
+    taller.nube.revisar(proyecto, hilo)
+}
+
+#[tauri::command(async)]
+pub fn nube_permitir(taller: State<'_, Taller>, proyecto: i64, ia: Ia, si: bool) -> Result<(), ErrorNube> {
+    taller.nube.permitir(proyecto, ia, si)
+}
+
+#[tauri::command(async)]
+pub fn nube_mandar(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    hilo: i64,
+    que: PorEncargar,
+    tamano: Tamano,
+) -> Result<Mandado, ErrorNube> {
+    taller.nube.mandar(proyecto, hilo, &que, tamano)
+}
+
+#[tauri::command(async)]
+pub fn nube_mandados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Mandado>, ErrorNube> {
+    taller.nube.mandados(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn nube_olvidar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
+    taller.nube.olvidar(id)
+}
+
+#[tauri::command(async)]
+pub fn nube_ver(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
+    taller.nube.ver(id)
 }

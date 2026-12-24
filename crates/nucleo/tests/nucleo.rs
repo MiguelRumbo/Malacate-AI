@@ -147,6 +147,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: true,
             agenda: true,
             navegador: true,
+            nube: false,
         }
     );
     nucleo::guardar_ajustes(
@@ -164,6 +165,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: true,
             agenda: true,
             navegador: true,
+            nube: false,
         },
     )
     .unwrap();
@@ -182,6 +184,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: false,
             agenda: false,
             navegador: false,
+            nube: true,
         },
     )
     .unwrap();
@@ -202,6 +205,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: false,
             agenda: false,
             navegador: false,
+            nube: true,
         }
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();

@@ -22,6 +22,7 @@ use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
+use contratos::nube::Nube;
 use contratos::permisos::{Accion, PasoWeb, Permisos};
 use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
@@ -35,6 +36,7 @@ use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use navegador::ModuloNavegador;
+use nube::{ModuloNube, Piezas};
 use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, candado};
 use permisos::ModuloPermisos;
 use pipelines::ModuloPipelines;
@@ -94,6 +96,7 @@ pub struct Taller {
     pub credenciales: Arc<dyn Credenciales>,
     pub comparaciones: Arc<dyn Comparaciones>,
     pub terminal: Arc<dyn Terminales>,
+    pub nube: Arc<dyn Nube>,
     pub pipelines: Arc<dyn Pipelines>,
     pub agenda: Arc<dyn Agenda>,
     pub hilos: Arc<dyn Hilos>,
@@ -148,6 +151,25 @@ pub fn lugares(casa: &Path) -> Lugares {
         gemini: casa.join(".gemini"),
         agentes: casa.join(".agents"),
     }
+}
+
+fn la_nube(
+    base: &Base,
+    avisos: &Avisos,
+    datos: &Path,
+    git: Arc<dyn Git>,
+    github: Arc<dyn GitHub>,
+    terminal: Arc<dyn Terminales>,
+    hilos: Arc<dyn Hilos>,
+) -> Result<Arc<dyn Nube>, String> {
+    let donde = move |proyecto, hilo| {
+        let suyo = hilos.todos(proyecto).ok()?.into_iter().find(|h| h.id == hilo)?;
+        suyo.copia.map(PathBuf::from)
+    };
+    let programa = Box::new(crate::demo_nube::programa);
+    let piezas = Piezas { git, github, terminal, donde: Box::new(donde), programa };
+    let nube = ModuloNube::abrir(base.clone(), avisos.clone(), datos, piezas).map_err(|e| format!("{e:?}"))?;
+    Ok(Arc::new(nube))
 }
 
 impl Taller {
@@ -253,6 +275,8 @@ impl Taller {
             if carpeta.is_dir() { Ok(carpeta) } else { Err("Su carpeta ya no está donde estaba".into()) }
         };
         let terminal = Arc::new(ModuloTerminal::abrir(base.clone(), &avisos, Box::new(carpeta_de)));
+        let nube = la_nube(&base, &avisos, datos, git.clone(), github.clone(), terminal.clone(), hilos.clone());
+        let nube = nube.map_err(falla)?;
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
             proyectos,
@@ -269,6 +293,7 @@ impl Taller {
             credenciales,
             comparaciones,
             terminal,
+            nube,
             pipelines,
             agenda,
             hilos,
@@ -285,6 +310,14 @@ impl Taller {
         // Sin esperar: cada IA tarda segundos en contestar.
         taller.leer_cuotas();
         Ok(taller)
+    }
+
+    /// Otro GitHub, inventado: también lo usa lo que se manda a la nube.
+    pub fn con_github(mut self, github: Arc<dyn GitHub>) -> Result<Self, String> {
+        let (git, terminal, hilos) = (self.git.clone(), self.terminal.clone(), self.hilos.clone());
+        self.nube = la_nube(&self.base, &self.avisos, &self.datos, git, github.clone(), terminal, hilos)?;
+        self.github = github;
+        Ok(self)
     }
 
     pub fn leer_cuotas(&self) -> Vec<JoinHandle<()>> {
@@ -410,6 +443,8 @@ mod pruebas {
             "conectores",
             "lecturas",
             "migraciones",
+            "nube_mandados",
+            "nube_permitidas",
             "paquetes",
             "proyectos_repositorios",
             "reglas_de_permiso",

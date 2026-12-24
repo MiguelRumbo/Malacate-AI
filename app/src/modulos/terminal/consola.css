@@ -63,6 +63,7 @@
   height: 100%;
 }
 
+.terminales > .consola,
 .terminales > .terminal {
   width: 100%;
 }

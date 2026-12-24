@@ -17,6 +17,7 @@ import { useAgentes } from "./modulos/agentes/useAgentes";
 import { Agentes } from "./modulos/delegacion/Agentes";
 import { GitHub, type Elegido, type Encargo } from "./modulos/github/GitHub";
 import { Publicar } from "./modulos/github/Publicar";
+import { Nube } from "./modulos/nube/Nube";
 import { esPrincipal, nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Trabajo";
 import { AbrirHilo } from "./modulos/hilos/AbrirHilo";
 import { Acciones } from "./modulos/hilos/Acciones";
@@ -46,7 +47,7 @@ import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Calendar, ChartColumn, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -62,7 +63,7 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
@@ -118,6 +119,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conPipelines, setConPipelines] = useState(true);
   const [conCapacidades, setConCapacidades] = useState(true);
   const [conTerminal, setConTerminal] = useState(true);
+  const [conNube, setConNube] = useState(false);
   const [conAgenda, setConAgenda] = useState(true);
   const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
@@ -166,6 +168,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConPipelines(a.pipelines);
     setConCapacidades(a.capacidades);
     setConTerminal(a.terminal);
+    setConNube(a.nube);
     setConAgenda(a.agenda);
   }, []);
 
@@ -686,6 +689,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }}
         />
       );
+    if (vista === "nube" && conNube && hilo.copia)
+      return (
+        <Nube
+          key={hilo.id}
+          puente={puente}
+          proyecto={proyecto.id}
+          hilo={hilo.id}
+          nombre={nombreHilo(hilo)}
+          alVolver={alHilo}
+          alMandado={() => {
+            alHilo();
+            verPestana(proyecto.id, "terminal");
+          }}
+        />
+      );
     const cabecera = (
       <header className="app-cabecera">
         <h1 title={visible(proyecto.nombre)}>{proyecto.nombre}</h1>
@@ -876,6 +894,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               {conGitHub && hilo.padre === null && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
                 <Boton title={textos.publicar.botonDetalle} onClick={() => setVista("publicar")}>
                   <GitPullRequestArrow size={16} aria-hidden="true" /> {textos.publicar.boton}
+                </Boton>
+              )}
+              {conNube && conGitHub && conTerminal && hilo.padre === null && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
+                <Boton title={textos.nube.botonDetalle} onClick={() => setVista("nube")}>
+                  <CloudUpload size={16} aria-hidden="true" /> {textos.nube.boton}
                 </Boton>
               )}
               {hilo.padre === null && hilo.situacion === "Abierto" && hilo.ia && hilo.estado.tipo === "Listo" && (
