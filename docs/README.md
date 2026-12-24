@@ -5,6 +5,7 @@
 ## Mapa
 
 - [Diseño del producto](specs/2026-12-23-malacate-design.md): qué es, etapas y decisiones que faltan
+- [Calificación](calificacion.md): qué tan bien está cada función y qué sigue, al 24 de diciembre
 - [Requisitos](requisitos.md): qué debe hacer y cómo se comprueba
 - [Arquitectura](arquitectura.md) — dónde está cada cosa, módulos, contratos y patrones
 - [Bitácora](BITACORA.md) — historial de trabajo y decisiones

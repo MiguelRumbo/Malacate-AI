@@ -54,4 +54,5 @@ Condición mínima: una ventana elegida por la persona, un botón para detener q
 
 ## Estado para retomar
 
-- Hechas: ninguna. No empezar sin su sí.
+- MiguelRumbo pidió 6A el 2026-12-24, con notas sobre los elementos y un banco de credenciales propio. El orden está en la [calificación](../calificacion.md#lo-que-sigue-en-orden).
+- 6B y 6C: no empezar sin su sí.

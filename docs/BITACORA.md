@@ -675,3 +675,11 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Comprobado:** en la ventana de Linux, que solo se escribe la base en la carpeta pedida; y la revisión de tipos de todo el código para Windows.
 **Sin comprobar:** abrirla en Windows.
+
+## 2026-12-24: Calificación y orden de lo que sigue
+
+- [MiguelRumbo] Pidió un navegador que la IA controle, notas sobre los elementos, un banco de credenciales propio con máxima seguridad, calificar cada función, tronar la app y mejorar el rendimiento.
+- [Claude→MiguelRumbo] Orden: navegador, notas, banco, pruebas para tronarla, rendimiento y base lista para sincronizar.
+
+**Hecho:** [calificación](calificacion.md) de cada función, solo leyendo; no se cambió código.
+**Espera su sí:** `argon2` y `chacha20poly1305`, para cifrar el banco.
