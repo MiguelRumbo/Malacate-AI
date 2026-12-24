@@ -4,23 +4,100 @@ use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::{Respuesta, Veredicto};
+use contratos::permisos::{Modo, Respuesta, Veredicto};
+use contratos::reparto::{Eleccion, PorQue};
+use nucleo::{ahora, tapar};
+use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, MutexGuard, mpsc};
 use std::thread;
 use std::time::{Duration, Instant};
 
 const PASO: Duration = Duration::from_millis(100);
 const CADA_CUANTO_SE_GUARDA: Duration = Duration::from_millis(500);
+/// Una pausa así no parte una palabra: se muestra también la última.
+const PAUSA: Duration = Duration::from_secs(2);
 const PARA_CERRAR: Duration = Duration::from_secs(10);
 /// Una IA en bucle llenaría el disco y congelaría la ventana.
 const TEXTO_MAXIMO: usize = 64 * 1024;
 
+/// Las reglas y las cuotas pueden cambiar durante la espera.
+const CADA_CUANTO_SE_REVISA: Duration = Duration::from_secs(1);
+/// La cuota no vuelve en el segundo exacto que se anunció.
+const MARGEN: i64 = 5;
+
+const CONTINUA: &str = "Continúa donde quedaste. Revisa primero qué quedó hecho.";
+
+const UNA_HORA: i64 = 60 * 60 * 1000;
+
+/// Para un mismo mensaje y sin la persona: 5 turnos por hora y 20 por día. Una IA que anuncia siempre un reinicio
+/// cercano no puede gastar sin fin.
+fn son_demasiados(intentos: &[i64], ahora: i64) -> bool {
+    let desde = |horas| intentos.iter().filter(|i| ahora - **i < horas * UNA_HORA).count();
+    desde(1) >= 5 || desde(24) >= 20
+}
+
+/// Un mensaje por llevar. Se guarda si tiene que esperar: al reabrir la app no hay que adivinar cuál era.
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Salida {
+    pub mensaje: i64,
+    /// Todavía no ha salido de la cola.
+    pub en_cola: bool,
+    /// Sigue sin que la persona lo pida: no se anota como mensaje suyo.
+    pub sola: bool,
+    /// Salió de la cola después de una espera: la persona pudo irse.
+    pub tarde: bool,
+    /// Se intenta aunque parezca no tener cuota.
+    pub forzada: Option<Ia>,
+    /// Las que llegaron a su límite con este mensaje sin decir cuándo vuelven.
+    pub intentadas: Vec<Ia>,
+    /// Cuándo acabó cada turno de este mensaje.
+    pub intentos: Vec<i64>,
+}
+
+impl Salida {
+    pub fn nueva(mensaje: i64) -> Self {
+        Self {
+            mensaje,
+            en_cola: false,
+            sola: false,
+            tarde: false,
+            forzada: None,
+            intentadas: Vec::new(),
+            intentos: Vec::new(),
+        }
+    }
+}
+
+/// Qué pasó al intentar un turno.
+enum Vuelta {
+    /// El mensaje se retiró antes de salir.
+    Retirado,
+    Espera {
+        ia: Ia,
+        hasta: i64,
+        salida: Salida,
+    },
+    SinCuota {
+        reinicio: Option<i64>,
+        salida: Salida,
+    },
+    Turno(Cierre),
+}
+
+/// Lo que decide `preparar`.
+enum Preparado {
+    Otra(Vuelta),
+    Listo(Box<Listo>),
+}
+
 /// Cómo terminó un turno: `motivo` es `None` si la IA acabó.
 struct Cierre {
     turno: Option<i64>,
+    /// Lo que se llevó, para que otra IA lo siga.
+    salida: Option<Salida>,
     motivo: Option<Motivo>,
     /// Peticiones que nadie llegó a contestar.
     pendientes: Vec<Pendiente>,
@@ -35,21 +112,31 @@ struct Pendiente {
 
 /// Lo que ya se guardó y todavía no recibe la IA.
 struct Listo {
+    proyecto: i64,
+    /// El del proyecto al elegir.
+    modo: Modo,
     turno: i64,
     ia: Ia,
     motor: Arc<dyn Motor>,
     pedido: Pedido,
+    /// Las que la IA conocerá al recibir el mensaje.
+    decisiones: String,
+    salida: Salida,
 }
 
 struct Curso<'a> {
     hilo: i64,
     turno: i64,
+    ia: Ia,
+    decisiones: String,
     texto: String,
     desde: Instant,
+    /// Cuándo llegó lo último.
+    llego: Instant,
     pendientes: &'a mut Vec<Pendiente>,
 }
 
-fn fallo(error: ErrorHilos) -> Motivo {
+pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
     Motivo::Error(match error {
         ErrorHilos::Base(causa) => format!("No se pudo guardar: {causa}"),
         ErrorHilos::IaNoPermitida => "El proyecto no permite ninguna IA".into(),
@@ -65,8 +152,8 @@ fn motivo_motor(error: ErrorMotor) -> Motivo {
     }
 }
 
-const OLVIDO: &str = "\n\nLa IA no pudo abrir su conversación anterior dos veces seguidas. Si continúas, empezará sin recordarla; \
-                      aquí sigue guardada completa.";
+const OLVIDO: &str = "\n\nLa IA no pudo abrir su conversación anterior dos veces seguidas. Si continúas, empezará \
+                      una nueva con lo que quedó guardado aquí.";
 
 fn recortar(mut texto: String) -> String {
     if texto.len() > TEXTO_MAXIMO {
@@ -75,6 +162,14 @@ fn recortar(mut texto: String) -> String {
         texto.push_str(&format!("\n\n[Malacate recortó {} KB]", sobra.div_ceil(1024)));
     }
     texto
+}
+
+/// Si lo que siga después puede ser el resto de un secreto: guardado en dos partes no se reconocería.
+fn a_medio_secreto(texto: &str) -> bool {
+    let sonda = "a1B2".repeat(10);
+    [format!(" {sonda}"), format!("={sonda}"), "A1B2".repeat(4), sonda]
+        .iter()
+        .any(|sonda| !tapar(&format!("{texto}{sonda}")).ends_with(sonda))
 }
 
 fn negar(motivo: &str) -> Decision {
@@ -89,47 +184,135 @@ fn responder(sesion: &mut dyn Sesion, peticion: &str, decision: Decision) -> Res
 }
 
 impl Interno {
-    pub(crate) fn lanzar(self: &Arc<Self>, activos: &mut Activos, hilo: i64, primero: Option<EnCola>) {
+    pub(crate) fn lanzar(self: &Arc<Self>, activos: &mut Activos, hilo: i64, primero: Option<Salida>) {
         let parar = Arc::new(AtomicBool::new(false));
         activos.insert(hilo, parar.clone());
         let interno = self.clone();
         thread::spawn(move || {
             if catch_unwind(AssertUnwindSafe(|| interno.atender(hilo, &parar, primero))).is_err() {
-                let mut activos = interno.activos();
+                let activos = interno.activos();
                 let _ = interno.interrumpir(hilo, Motivo::Error("El turno falló por dentro".into()));
-                activos.remove(&hilo);
-                interno.termino.notify_all();
-                drop(activos);
-                let _ = interno.permisos.vencer(Some(hilo));
+                interno.soltar(activos, hilo);
+                let _ = interno.servicios.permisos.vencer(Some(hilo));
+                interno.medir_pendientes();
             }
         });
     }
 
+    /// Ya no hay trabajo en el hilo.
+    fn soltar(&self, mut activos: MutexGuard<'_, Activos>, hilo: i64) {
+        activos.remove(&hilo);
+        self.termino.notify_all();
+    }
+
     /// Lleva `primero` y luego la cola, hasta vaciarla o interrumpirse.
-    fn atender(&self, hilo: i64, parar: &AtomicBool, mut primero: Option<EnCola>) {
+    fn atender(&self, hilo: i64, parar: &AtomicBool, mut primero: Option<Salida>) {
         let detenido = || parar.load(Ordering::SeqCst) || self.cerrado.load(Ordering::SeqCst);
+        let mut espero = false;
         loop {
             {
-                let mut activos = self.activos();
+                let activos = self.activos();
                 let hay = primero.is_some() || self.repo.cola(hilo).is_ok_and(|c| !c.is_empty());
                 if hay && detenido() {
                     let _ = self.interrumpir(hilo, self.por_que_para());
                 }
+                // Retiraron el mensaje que esperaba.
+                if !hay && matches!(self.repo.hilo(hilo), Ok(Hilo { estado: Estado::EsperaCuota { .. }, .. })) {
+                    let _ = self.guardar(hilo, 0, &[], Some(Estado::Listo));
+                }
                 if !hay || detenido() {
-                    activos.remove(&hilo);
-                    self.termino.notify_all();
-                    return;
+                    return self.soltar(activos, hilo);
                 }
             }
-            let Some(cierre) = self.un_turno(hilo, parar, primero.take()) else { continue };
-            let _ = self.permisos.vencer(Some(hilo));
+            let cierre = match self.un_turno(hilo, parar, primero.take(), espero) {
+                Vuelta::Retirado => continue,
+                Vuelta::Espera { ia, hasta, salida } => {
+                    if !self.esperar(hilo, parar, ia, hasta, &salida) {
+                        return;
+                    }
+                    primero = Some(salida);
+                    espero = true;
+                    continue;
+                }
+                Vuelta::SinCuota { reinicio, salida } => {
+                    let _ = self.repo.guardar_espera(hilo, &salida);
+                    let activos = self.activos();
+                    // Sin evento: el turno que llegó al límite ya lo dice.
+                    let _ = self.guardar(hilo, 0, &[], Some(Estado::Interrumpido(Motivo::SinCuota { reinicio })));
+                    return self.soltar(activos, hilo);
+                }
+                Vuelta::Turno(cierre) => cierre,
+            };
+            let _ = self.servicios.permisos.vencer(Some(hilo));
+            if let Some(Motivo::SinCuota { .. }) = cierre.motivo {
+                primero = cierre.salida.clone();
+            }
             // El cierre se guarda con el candado puesto: `enviar` lo ve entero o no lo ve.
-            let mut activos = self.activos();
-            if !self.cerrar_turno(hilo, cierre) {
-                activos.remove(&hilo);
-                self.termino.notify_all();
+            let activos = self.activos();
+            let sigue = self.cerrar_turno(hilo, cierre);
+            if sigue {
+                drop(activos);
+            } else {
+                self.soltar(activos, hilo);
+            }
+            self.medir_pendientes();
+            if !sigue {
                 return;
             }
+        }
+    }
+
+    /// Mantiene el hilo esperando la cuota. `true`: ya puede intentarse otra vez.
+    fn esperar(&self, hilo: i64, parar: &AtomicBool, mut ia: Ia, mut hasta: i64, salida: &Salida) -> bool {
+        let desde = match self.repo.hilo(hilo) {
+            Ok(Hilo { estado: Estado::EsperaCuota { desde, .. }, .. }) => desde,
+            _ => ahora(),
+        };
+        let guardada = self
+            .repo
+            .guardar_espera(hilo, salida)
+            .and_then(|()| self.guardar(hilo, 0, &[], Some(Estado::EsperaCuota { ia, hasta, desde })));
+        if let Err(error) = guardada {
+            let activos = self.activos();
+            let _ = self.interrumpir(hilo, fallo(error));
+            self.soltar(activos, hilo);
+            return false;
+        }
+        let mut revisado = Instant::now();
+        loop {
+            // Al cerrar la app el estado se queda: al abrirla sigue esperando.
+            if self.cerrado.load(Ordering::SeqCst) {
+                self.soltar(self.activos(), hilo);
+                return false;
+            }
+            if parar.load(Ordering::SeqCst) {
+                let activos = self.activos();
+                let _ = self.interrumpir(hilo, Motivo::Detenido);
+                self.soltar(activos, hilo);
+                return false;
+            }
+            let segundos = ahora() / 1000;
+            if segundos >= hasta + MARGEN {
+                return true;
+            }
+            if segundos < hasta && revisado.elapsed() >= CADA_CUANTO_SE_REVISA {
+                revisado = Instant::now();
+                let eleccion = self.cargar(hilo, salida).and_then(|cargado| match cargado {
+                    Some((_, proyecto, envio)) => self.elegir(hilo, &proyecto, &envio, salida).map(Some),
+                    None => Ok(None),
+                });
+                match eleccion {
+                    Ok(Some(Eleccion::Espera { ia: otra, hasta: hora })) => {
+                        if (otra, hora) != (ia, hasta) {
+                            (ia, hasta) = (otra, hora);
+                            let _ = self.guardar(hilo, 0, &[], Some(Estado::EsperaCuota { ia, hasta, desde }));
+                        }
+                    }
+                    // Al intentarlo se dice qué cambió.
+                    _ => return true,
+                }
+            }
+            thread::sleep(PASO);
         }
     }
 
@@ -148,6 +331,8 @@ impl Interno {
             .collect();
         let (ultimo, estado, sigue) = match cierre.motivo {
             None => (Contenido::Fin, Estado::Listo, true),
+            // Falta ver si sigue otra IA o se espera; hasta entonces el hilo no se ha detenido.
+            Some(motivo @ Motivo::SinCuota { .. }) => (Contenido::Interrumpido(motivo), Estado::Trabajando, true),
             Some(motivo) => (Contenido::Interrumpido(motivo.clone()), Estado::Interrumpido(motivo), false),
         };
         contenidos.push(ultimo);
@@ -164,53 +349,123 @@ impl Interno {
         if self.cerrado.load(Ordering::SeqCst) { Motivo::AppCerrada } else { Motivo::Detenido }
     }
 
-    /// `None` si el mensaje se retiró antes de salir.
-    fn un_turno(&self, hilo: i64, parar: &AtomicBool, primero: Option<EnCola>) -> Option<Cierre> {
+    fn un_turno(&self, hilo: i64, parar: &AtomicBool, primero: Option<Salida>, tarde: bool) -> Vuelta {
         let mut pendientes = Vec::new();
-        let listo = match self.preparar(hilo, primero) {
-            Ok(listo) => listo?,
-            Err(motivo) => return Some(Cierre { turno: None, motivo: Some(motivo), pendientes }),
+        let listo = match self.preparar(hilo, primero, tarde) {
+            Ok(Preparado::Listo(listo)) => listo,
+            Ok(Preparado::Otra(vuelta)) => return vuelta,
+            Err(motivo) => {
+                return Vuelta::Turno(Cierre { turno: None, salida: None, motivo: Some(motivo), pendientes });
+            }
         };
-        let turno = listo.turno;
-        let motivo = self.conducir(hilo, listo, parar, &mut pendientes).err();
-        Some(Cierre { turno: Some(turno), motivo, pendientes })
+        let (turno, ia, mut salida) = (listo.turno, listo.ia, listo.salida.clone());
+        let motivo = self.conducir(hilo, *listo, parar, &mut pendientes).err();
+        // Con hora, `cuotas` ya la da por agotada hasta entonces.
+        if let Some(Motivo::SinCuota { reinicio: None }) = motivo {
+            salida.intentadas.push(ia);
+        }
+        salida.intentos.push(ahora());
+        salida = Salida { en_cola: false, sola: true, forzada: None, ..salida };
+        if motivo.is_none() {
+            let _ = self.servicios.cuotas.quitar_limite(ia);
+        }
+        // Aparte: preguntar tarda segundos y el siguiente mensaje no espera por eso.
+        let cuotas = self.servicios.cuotas.clone();
+        thread::spawn(move || cuotas.actualizar(ia));
+        Vuelta::Turno(Cierre { turno: Some(turno), salida: Some(salida), motivo, pendientes })
     }
 
-    /// Deja en disco el mensaje y el turno. Las reglas se leen aquí, cada vez.
-    fn preparar(&self, hilo: i64, primero: Option<EnCola>) -> Result<Option<Listo>, Motivo> {
-        let de_cola = primero.is_none();
-        let mensaje = match primero {
-            Some(mensaje) => mensaje,
-            None => match self.repo.cola(hilo).map_err(fallo)?.into_iter().next() {
-                Some(mensaje) => mensaje,
-                None => return Ok(None),
+    /// Deja en disco el mensaje, el paquete y el turno.
+    fn preparar(&self, hilo: i64, primero: Option<Salida>, tarde: bool) -> Result<Preparado, Motivo> {
+        let salida = match primero {
+            Some(salida) => salida,
+            None => match self.repo.siguiente(hilo).map_err(fallo)? {
+                Some(salida) => Salida { tarde, ..salida },
+                None => return Ok(Preparado::Otra(Vuelta::Retirado)),
             },
         };
-        let proyecto = self.proyecto(self.repo.hilo(hilo).map_err(fallo)?.proyecto).map_err(fallo)?;
+        let Some((antes, proyecto, envio)) = self.cargar(hilo, &salida).map_err(fallo)? else {
+            return Ok(Preparado::Otra(Vuelta::Retirado));
+        };
         // Cambiada por un enlace, la IA trabajaría en una carpeta que nadie aprobó.
         if proyecto.carpeta.canonicalize().ok().as_ref() != Some(&proyecto.carpeta) {
             let carpeta = proyecto.carpeta.display();
             return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));
         }
-        let Envio { texto, modelo, esfuerzo, modo } = mensaje.envio;
-        let (ia, motor) = self.elegir(&proyecto, modo).map_err(fallo)?;
+        let actual = self.repo.ultima_ia(hilo).map_err(fallo)?;
+        let sin_cuota = |reinicio, salida| Ok(Preparado::Otra(Vuelta::SinCuota { reinicio, salida }));
+        let vuelve = |ia: Option<Ia>| self.servicios.cuotas.agotada(ia?).ok()?;
+        if salida.sola && son_demasiados(&salida.intentos, ahora()) {
+            return sin_cuota(vuelve(actual), salida);
+        }
+        let (ia, releva) = match self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)? {
+            Eleccion::Trabaja { ia, releva } => (ia, releva),
+            Eleccion::Espera { ia, hasta } => return Ok(Preparado::Otra(Vuelta::Espera { ia, hasta, salida })),
+            Eleccion::SinCuota { reinicio } => return sin_cuota(reinicio, salida),
+            Eleccion::Pregunta => return sin_cuota(vuelve(actual.or(envio.ia)), salida),
+            Eleccion::SinModo => return Err(fallo(ErrorHilos::ModoNoDisponible)),
+            Eleccion::SinPermitidas => return Err(fallo(ErrorHilos::IaNoPermitida)),
+        };
+        let motor = self.servicios.motores.iter().find(|m| m.ia() == ia).cloned();
+        let motor = motor.ok_or_else(|| fallo(ErrorHilos::ModoNoDisponible))?;
+
+        let Envio { texto, ia: para, modelo, esfuerzo, modo } = envio;
+        let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
+        // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
+        let (dicho, texto) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
+            let relevado = releva.is_some_and(|(_, por_que)| por_que != PorQue::APeticion);
+            let texto = if relevado { tapar(&texto) } else { texto };
+            (texto.clone(), texto)
+        } else if sesion.is_some() && self.repo.recibido(salida.mensaje, Some(ia)).map_err(fallo)? {
+            (CONTINUA.into(), CONTINUA.into())
+        } else {
+            // El paquete puede recortar el pedido; aquí va entero.
+            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió la persona:\n{}", tapar(&texto)))
+        };
+        // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
+        let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
+        let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
+        let (paquete, decisiones) = self.paquete(hilo, &proyecto, ia, sesion.as_ref())?;
+        let mensaje = match &paquete {
+            Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
+            None => texto,
+        };
         let pedido = Pedido {
             carpeta: proyecto.carpeta,
-            mensaje: texto.clone(),
+            mensaje,
             modo,
             modelo: modelo.clone(),
             esfuerzo: esfuerzo.clone(),
-            sesion_previa: self.repo.sesion(hilo, ia).map_err(fallo)?,
+            sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
         };
-        let inicio = [Contenido::Mensaje(texto), Contenido::Inicio { ia, modelo, esfuerzo, modo }];
-        let Some((turno, eventos)) = self.repo.abrir_turno(hilo, mensaje.id, de_cola, ia, &inicio).map_err(fallo)?
-        else {
-            return Ok(None);
+        let espero = match antes.estado {
+            Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
+            _ => None,
         };
+        let inicio: Vec<Contenido> = [
+            espero,
+            (!salida.sola).then_some(Contenido::Mensaje(dicho)),
+            releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),
+            Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id) }),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        let abierto = self.repo.abrir_turno(hilo, salida.mensaje, salida.en_cola, ia, &inicio).map_err(fallo)?;
+        let Some((turno, eventos)) = abierto else { return Ok(Preparado::Otra(Vuelta::Retirado)) };
         self.publicar(hilo, eventos, Some(&Estado::Trabajando));
         self.avisos.publicar(Aviso::HiloCola { hilo });
-        Ok(Some(Listo { turno, ia, motor, pedido }))
+        Ok(Preparado::Listo(Box::new(Listo {
+            proyecto: proyecto.id,
+            modo: proyecto.reglas.modo,
+            turno,
+            ia,
+            motor,
+            pedido,
+            decisiones,
+            salida,
+        })))
     }
 
     /// La sesión se suelta al salir, por la vía que sea: nada sigue corriendo sin quedar escrito.
@@ -226,16 +481,30 @@ impl Interno {
             return Err(self.por_que_para());
         }
         let (modo, carpeta) = (listo.pedido.modo, listo.pedido.carpeta.clone());
+        // Armar el paquete tarda: en ese rato pudieron quitar a esta IA de la lista o cambiar el modo.
+        let reglas = self.proyecto(listo.proyecto).map_err(fallo)?.reglas;
+        if !reglas.ias.contains(&listo.ia) || reglas.modo != listo.modo {
+            return Err(Motivo::Error("Las reglas del proyecto cambiaron justo antes de empezar".into()));
+        }
         let mut sesion = listo.motor.iniciar(listo.pedido).map_err(motivo_motor)?;
-        let mut curso = Curso { hilo, turno: listo.turno, texto: String::new(), desde: Instant::now(), pendientes };
+        let mut curso = Curso {
+            hilo,
+            turno: listo.turno,
+            ia: listo.ia,
+            decisiones: listo.decisiones,
+            texto: String::new(),
+            desde: Instant::now(),
+            llego: Instant::now(),
+            pendientes,
+        };
         loop {
             if detenido() {
-                self.parar_sesion(&mut *sesion, listo.ia, &mut curso)?;
+                self.parar_sesion(&mut *sesion, &mut curso)?;
                 return Err(self.por_que_para());
             }
             self.contestar(&mut *sesion, &mut curso)?;
             if curso.desde.elapsed() >= CADA_CUANTO_SE_GUARDA {
-                self.volcar(&mut curso)?;
+                self.volcar_parte(&mut curso)?;
             }
             let evento = match sesion.siguiente(PASO) {
                 Ok(Some(evento)) => evento,
@@ -252,7 +521,7 @@ impl Interno {
                 }
                 EventoMotor::Limite { reinicio, .. } => {
                     self.volcar(&mut curso)?;
-                    return Err(Motivo::SinCuota { reinicio });
+                    return Err(Motivo::SinCuota { reinicio: self.anotar_limite(listo.ia, reinicio, detenido) });
                 }
                 EventoMotor::Error(mut detalle) => {
                     self.volcar(&mut curso)?;
@@ -262,27 +531,47 @@ impl Interno {
                     return Err(Motivo::Error(detalle));
                 }
                 EventoMotor::Fin => return self.volcar(&mut curso),
-                otro => self.anotar(listo.ia, otro, &mut curso)?,
+                otro => self.anotar(otro, &mut curso)?,
+            }
+        }
+    }
+
+    /// Preguntar la hora a la IA puede tardar medio minuto: `detener` no lo espera.
+    fn anotar_limite(&self, ia: Ia, reinicio: Option<i64>, detenido: impl Fn() -> bool) -> Option<i64> {
+        let (enviar, recibir) = mpsc::channel();
+        let cuotas = self.servicios.cuotas.clone();
+        thread::spawn(move || enviar.send(cuotas.anotar_limite(ia, reinicio)));
+        loop {
+            match recibir.recv_timeout(PASO) {
+                Ok(hasta) => return hasta.ok().flatten(),
+                Err(mpsc::RecvTimeoutError::Timeout) if !detenido() => {}
+                Err(_) => return None,
             }
         }
     }
 
     /// Guarda lo que no cambia el rumbo del turno.
-    fn anotar(&self, ia: Ia, evento: EventoMotor, curso: &mut Curso) -> Result<(), Motivo> {
+    fn anotar(&self, evento: EventoMotor, curso: &mut Curso) -> Result<(), Motivo> {
         let contenido = match evento {
             EventoMotor::Texto(texto) => {
                 if curso.texto.is_empty() {
                     curso.desde = Instant::now();
                 }
+                curso.llego = Instant::now();
                 curso.texto.push_str(&texto);
                 return Ok(());
             }
             EventoMotor::Sesion(id) => {
-                return self.repo.guardar_sesion(curso.hilo, curso.turno, ia, &id).map_err(fallo);
+                let Curso { hilo, turno, ia, ref decisiones, .. } = *curso;
+                return self.repo.guardar_sesion(hilo, turno, ia, &id, decisiones).map_err(fallo);
             }
-            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: recortar(que) },
+            EventoMotor::Cuota(ventanas) => {
+                let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
+                return Ok(());
+            }
+            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: recortar(tapar(&que)) },
             EventoMotor::AccionTermina { id, bien, salida } => {
-                Contenido::AccionTermina { id, bien, salida: recortar(salida) }
+                Contenido::AccionTermina { id, bien, salida: recortar(tapar(&salida)) }
             }
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },
@@ -292,11 +581,34 @@ impl Interno {
         self.guardar(curso.hilo, curso.turno, &[contenido], None).map_err(fallo)
     }
 
+    /// Guarda lo que ya llegó, hasta la última palabra completa y sin partir un secreto.
+    fn volcar_parte(&self, curso: &mut Curso) -> Result<(), Motivo> {
+        curso.desde = Instant::now();
+        let lleno = curso.texto.len() >= TEXTO_MAXIMO;
+        let corte = if curso.llego.elapsed() >= PAUSA {
+            curso.texto.len()
+        } else {
+            curso.texto.rfind(char::is_whitespace).unwrap_or(0)
+        };
+        if corte > 0 && !a_medio_secreto(&curso.texto[..corte]) {
+            let resto = curso.texto.split_off(corte);
+            self.volcar(curso)?;
+            curso.texto = resto;
+        } else if lleno {
+            // Una llave privada abierta sigue abierta: lo que falta de ella también se tapa.
+            let llave = curso.texto.rfind("-----BEGIN ").and_then(|i| curso.texto[i..].lines().next());
+            let resto = llave.map(|cabecera| format!("{cabecera}\n")).unwrap_or_default();
+            self.volcar(curso)?;
+            curso.texto = if a_medio_secreto(&resto) { resto } else { String::new() };
+        }
+        Ok(())
+    }
+
     fn volcar(&self, curso: &mut Curso) -> Result<(), Motivo> {
         if curso.texto.is_empty() {
             return Ok(());
         }
-        let texto = Contenido::Texto(recortar(std::mem::take(&mut curso.texto)));
+        let texto = Contenido::Texto(recortar(tapar(&std::mem::take(&mut curso.texto))));
         self.guardar(curso.hilo, curso.turno, &[texto], None).map_err(fallo)
     }
 
@@ -308,11 +620,11 @@ impl Interno {
         carpeta: &Path,
         curso: &mut Curso,
     ) -> Result<(), Motivo> {
-        match self.permisos.evaluar(modo, &peticion.accion, carpeta) {
+        match self.servicios.permisos.evaluar(modo, &peticion.accion, carpeta) {
             Veredicto::Permitir => responder(sesion, &peticion.id, Decision::Permitir),
             Veredicto::Negar { motivo } => responder(sesion, &peticion.id, negar(&motivo)),
             Veredicto::Preguntar { motivo } => {
-                let Ok(solicitud) = self.permisos.pedir(curso.hilo, &peticion.accion, &motivo) else {
+                let Ok(solicitud) = self.servicios.permisos.pedir(curso.hilo, &peticion.accion, &motivo) else {
                     return responder(sesion, &peticion.id, negar(&motivo));
                 };
                 curso.pendientes.push(Pendiente { solicitud: solicitud.id, peticion: peticion.id, motivo });
@@ -326,7 +638,7 @@ impl Interno {
     fn contestar(&self, sesion: &mut dyn Sesion, curso: &mut Curso) -> Result<(), Motivo> {
         let mut indice = 0;
         while indice < curso.pendientes.len() {
-            let respuesta = match self.permisos.respuesta(curso.pendientes[indice].solicitud) {
+            let respuesta = match self.servicios.permisos.respuesta(curso.pendientes[indice].solicitud) {
                 Ok(None) => {
                     indice += 1;
                     continue;
@@ -350,7 +662,7 @@ impl Interno {
     }
 
     /// Interrumpe y recoge lo que la IA alcance a decir antes de cerrar.
-    fn parar_sesion(&self, sesion: &mut dyn Sesion, ia: Ia, curso: &mut Curso) -> Result<(), Motivo> {
+    fn parar_sesion(&self, sesion: &mut dyn Sesion, curso: &mut Curso) -> Result<(), Motivo> {
         let _ = sesion.interrumpir();
         let hasta = Instant::now() + PARA_CERRAR;
         while Instant::now() < hasta {
@@ -359,11 +671,35 @@ impl Interno {
                 Ok(Some(EventoMotor::Permiso(peticion))) => {
                     let _ = sesion.responder(&peticion.id, negar("el turno se está deteniendo"));
                 }
-                Ok(Some(evento)) => self.anotar(ia, evento, curso)?,
+                Ok(Some(evento)) => self.anotar(evento, curso)?,
                 Ok(None) => {}
                 Err(_) => break,
             }
         }
         self.volcar(curso)
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn tope_de_turnos_sin_la_persona() {
+        let cada = |minutos: i64, n: i64| (0..n).map(|i| i * minutos * 60_000).collect::<Vec<_>>();
+        assert!(son_demasiados(&cada(1, 5), 5 * 60_000) && !son_demasiados(&cada(1, 4), 5 * 60_000));
+        assert!(son_demasiados(&cada(20, 20), 400 * 60_000) && !son_demasiados(&cada(20, 19), 400 * 60_000));
+        assert!(!son_demasiados(&cada(300, 20), 6000 * 60_000));
+    }
+
+    #[test]
+    fn reconoce_un_secreto_a_medias() {
+        let llave = "-----BEGIN PRIVATE KEY-----\nabc\ndef";
+        for abierto in ["usa password=", "DB_PASSWORD", "el token: ", "Bearer", "empieza con sk-", "AKIA", llave] {
+            assert!(a_medio_secreto(abierto), "{abierto}");
+        }
+        for cerrado in ["", "Ya casi termino", "¿Cuál prefieres?", "-----END PRIVATE KEY-----"] {
+            assert!(!a_medio_secreto(cerrado), "{cerrado}");
+        }
     }
 }

@@ -1,11 +1,16 @@
-//! Dobles de Motor, Proyectos y Permisos: un módulo no depende de otro ni en pruebas.
+//! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
+use contratos::consumo::*;
+use contratos::contexto::{self, Contexto, ErrorContexto, Material, Paquete};
+use contratos::cuotas::*;
+use contratos::git::*;
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::*;
 use contratos::proyectos::*;
-use hilos::ModuloHilos;
-use nucleo::{Avisos, Base};
+use contratos::reparto::*;
+use hilos::{ModuloHilos, Servicios};
+use nucleo::{Avisos, Base, ahora};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -184,6 +189,12 @@ impl ProyectosDoble {
     pub fn ias(&self, ias: Vec<Ia>) {
         self.0.lock().unwrap().reglas.ias = ias;
     }
+    pub fn modo(&self, modo: Modo) {
+        self.0.lock().unwrap().reglas.modo = modo;
+    }
+    pub fn relevo(&self, relevo: Relevo) {
+        self.0.lock().unwrap().reglas.relevo = relevo;
+    }
 }
 
 impl Proyectos for ProyectosDoble {
@@ -248,6 +259,127 @@ impl Permisos for PermisosDoble {
     }
 }
 
+/// Hasta cuándo no tiene cuota cada IA. Con lo segundo, preguntar la hora de un límite tarda.
+#[derive(Default)]
+pub struct CuotasDoble(pub Mutex<HashMap<Ia, i64>>, pub AtomicBool);
+
+impl Cuotas for CuotasDoble {
+    fn todas(&self) -> Result<Vec<CuotaDeIa>, ErrorCuotas> {
+        Ok(Vec::new())
+    }
+    fn actualizar(&self, _: Ia) -> Result<(), ErrorCuotas> {
+        Ok(())
+    }
+    fn anotar(&self, _: Ia, _: &[Ventana]) -> Result<(), ErrorCuotas> {
+        Ok(())
+    }
+    fn anotar_limite(&self, ia: Ia, reinicio: Option<i64>) -> Result<Option<i64>, ErrorCuotas> {
+        if self.1.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_secs(4));
+        }
+        if let Some(reinicio) = reinicio {
+            self.0.lock().unwrap().insert(ia, reinicio);
+        }
+        self.agotada(ia)
+    }
+    fn quitar_limite(&self, ia: Ia) -> Result<(), ErrorCuotas> {
+        self.0.lock().unwrap().remove(&ia);
+        Ok(())
+    }
+    fn agotada(&self, ia: Ia) -> Result<Option<i64>, ErrorCuotas> {
+        Ok(self.0.lock().unwrap().get(&ia).copied().filter(|r| *r > ahora() / 1000))
+    }
+}
+
+/// La pedida, la actual o la primera de la lista que tenga cuota.
+struct RepartoDoble;
+
+impl Reparto for RepartoDoble {
+    fn elegir(&self, caso: &Caso) -> Eleccion {
+        let orden: Vec<Ia> = [caso.pedida, caso.actual]
+            .into_iter()
+            .flatten()
+            .filter(|ia| caso.permitidas.contains(ia))
+            .chain(caso.permitidas.clone())
+            .collect();
+        let agotada = |ia: &Ia| caso.agotadas.iter().any(|(a, _)| a == ia) || caso.intentadas.contains(ia);
+        let Some(primera) = orden.first() else { return Eleccion::SinPermitidas };
+        match orden.iter().find(|ia| !agotada(ia)) {
+            Some(ia) => {
+                let de = caso.actual.unwrap_or(*primera);
+                let por_que = if caso.pedida == Some(*ia) { PorQue::APeticion } else { PorQue::SinCuota };
+                if de != *ia && por_que == PorQue::SinCuota && !caso.relevo.solo {
+                    return Eleccion::Pregunta;
+                }
+                Eleccion::Trabaja { ia: *ia, releva: (de != *ia).then_some((de, por_que)) }
+            }
+            None => match caso.agotadas.iter().min_by_key(|(_, hasta)| *hasta) {
+                Some((ia, hasta)) if caso.relevo.esperar => Eleccion::Espera { ia: *ia, hasta: *hasta },
+                otra => Eleccion::SinCuota { reinicio: otra.map(|(_, hasta)| *hasta) },
+            },
+        }
+    }
+}
+
+#[derive(Default)]
+pub struct ContextoDoble {
+    pub armados: Mutex<Vec<Material>>,
+    pub decisiones: Mutex<Vec<String>>,
+}
+
+impl Contexto for ContextoDoble {
+    fn armar(&self, material: &Material) -> Result<Paquete, ErrorContexto> {
+        let mut armados = self.armados.lock().unwrap();
+        armados.push(material.clone());
+        let id = armados.len() as i64;
+        let objetivo = material.objetivo.clone();
+        let turnos = material.historia.len() as u32;
+        Ok(Paquete { id, texto: format!("PAQUETE {id}"), objetivo, decisiones: 0, archivos: None, turnos, omitidos: 0 })
+    }
+    fn paquete(&self, _: i64) -> Result<Paquete, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn decisiones(&self, proyecto: i64) -> Result<Vec<contexto::Decision>, ErrorContexto> {
+        let textos = self.decisiones.lock().unwrap().clone();
+        Ok(textos.into_iter().map(|texto| contexto::Decision { id: 1, proyecto, texto }).collect())
+    }
+    fn guardar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn cambiar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn quitar_decision(&self, _: i64) -> Result<(), ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+}
+
+/// Git no contesta. Mientras tanto puede pasar algo.
+#[derive(Default)]
+pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>);
+
+impl Git for GitRoto {
+    fn estado(&self, _: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
+        self.0.lock().unwrap().take().into_iter().for_each(|pasa| pasa());
+        Err(ErrorGit("no contesta".into()))
+    }
+}
+
+#[derive(Default)]
+pub struct ConsumosDoble(pub Mutex<Vec<Medicion>>);
+
+impl Consumos for ConsumosDoble {
+    fn anotar(&self, medicion: &Medicion) -> Result<(), ErrorConsumo> {
+        let mut todas = self.0.lock().unwrap();
+        todas.retain(|m| m.turno != medicion.turno);
+        todas.push(medicion.clone());
+        Ok(())
+    }
+    fn mediciones(&self, _: i64) -> Result<Vec<Medicion>, ErrorConsumo> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+}
+
 pub struct Mundo {
     pub carpeta: tempfile::TempDir,
     pub base: Base,
@@ -256,6 +388,11 @@ pub struct Mundo {
     pub codex: Arc<MotorDoble>,
     pub proyectos: Arc<ProyectosDoble>,
     pub permisos: Arc<PermisosDoble>,
+    pub cuotas: Arc<CuotasDoble>,
+    pub contexto: Arc<ContextoDoble>,
+    pub consumo: Arc<ConsumosDoble>,
+    pub git: Arc<GitRoto>,
+    pub servicios: Servicios,
     pub hilos: Arc<ModuloHilos>,
     pub hilo: i64,
 }
@@ -281,7 +418,7 @@ impl Mundo {
             id: 1,
             nombre: "prueba".into(),
             carpeta: carpeta.path().into(),
-            reglas: Reglas { ias: vec![Ia::Claude], modo: Modo::Auto },
+            reglas: Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
         })));
         let permisos = Arc::new(PermisosDoble {
             veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into() }),
@@ -289,12 +426,36 @@ impl Mundo {
             falla_pedir: AtomicBool::new(false),
             falla_respuesta: AtomicBool::new(false),
         });
-        let motores: Vec<Arc<dyn Motor>> = vec![claude.clone(), codex.clone()];
-        let hilos = Arc::new(
-            ModuloHilos::abrir(base.clone(), avisos.clone(), proyectos.clone(), permisos.clone(), motores).unwrap(),
-        );
+        let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
+        let git = Arc::new(GitRoto::default());
+        let servicios = Servicios {
+            proyectos: proyectos.clone(),
+            permisos: permisos.clone(),
+            cuotas: cuotas.clone(),
+            reparto: Arc::new(RepartoDoble),
+            contexto: contexto.clone(),
+            git: git.clone(),
+            consumo: consumo.clone(),
+            motores: vec![claude.clone(), codex.clone()],
+        };
+        let hilos = Arc::new(ModuloHilos::abrir(base.clone(), avisos.clone(), servicios.clone()).unwrap());
         let hilo = hilos.principal(1).unwrap().id;
-        Mundo { carpeta, base, avisos, claude, codex, proyectos, permisos, hilos, hilo }
+        Mundo {
+            carpeta,
+            base,
+            avisos,
+            claude,
+            codex,
+            proyectos,
+            permisos,
+            cuotas,
+            contexto,
+            consumo,
+            git,
+            servicios,
+            hilos,
+            hilo,
+        }
     }
 
     pub fn enviar(&self, texto: &str) -> EnCola {
@@ -338,7 +499,13 @@ impl Mundo {
 }
 
 pub fn envio(texto: &str) -> Envio {
-    Envio { texto: texto.into(), modelo: Some("m1".into()), esfuerzo: Some("alto".into()), modo: Modo::Auto }
+    Envio {
+        texto: texto.into(),
+        ia: Some(Ia::Claude),
+        modelo: Some("m1".into()),
+        esfuerzo: Some("alto".into()),
+        modo: Modo::Auto,
+    }
 }
 
 pub fn esperar(que: &str, mut condicion: impl FnMut() -> bool) {
