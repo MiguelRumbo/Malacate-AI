@@ -56,4 +56,4 @@ Modos que se ofrecen:
 
 ## Corrección tras la auditoría (2026-12-23)
 
-La primera versión se podía abrir de tres formas: un `.git` inventado en un turno montaba la carpeta personal en el siguiente, el llavero entregaba las claves de todos los programas y un proyecto leía las conversaciones de otro. Las tres están corregidas, y en `encierro.rs` hay una prueba por cada una salvo el filtro del llavero, que se comprobó con un llavero falso en un bus privado: leyó su clave; leer otra, leer varias y guardar quedaron negados.
+La primera versión se podía abrir de tres formas: un `.git` inventado en un turno montaba la carpeta personal en el siguiente, el llavero entregaba las claves de todos los programas y un proyecto leía las conversaciones de otro. Las tres están corregidas, y en `encierro.rs` hay una prueba por cada una salvo el filtro del llavero, que se comprobó con un llavero falso en un bus privado: leyó su clave; leer otra, leer varias y guardar quedaron negados. El 2026-12-23 se repitió una vez con el llavero real, con permiso de MiguelRumbo: su clave pasó; otra clave, varias juntas y el nombre de otra quedaron negados.

@@ -42,7 +42,7 @@ Resumen:
 
 ## Estado
 
-Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): el corte 1A ya tiene ventana, proyectos, conversación guardada y permisos. Sigue el corte 1B, el relevo entre IAs.
+Etapa 0 terminada. Etapa 1 en curso, con su [plan](docs/planes/2026-12-23-etapa-1-continuidad.md): los cortes 1A (ventana, proyectos, conversación y permisos) y 1B (relevo entre IAs, espera de cuota y memoria del proyecto) están construidos. Falta probarlos con IAs reales. Sigue el corte 1C, contexto con archivos y rescate.
 
 ## Con quién trabajas
 

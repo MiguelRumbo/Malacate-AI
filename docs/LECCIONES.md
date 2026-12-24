@@ -79,3 +79,21 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Escribe en el contrato qué garantiza cada evento y pruébalo en cada adaptador, no solo en quien lo usa.
 - **Cómo detectarlo:** Interrumpir cada adaptador entre abrir la conversación y enviar el mensaje.
 - **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0009 · Un ciclo que gasta cuota lleva un tope propio
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos, reparto
+- **Qué pasó:** Con una IA que no decía cuándo volvía y otra que sí, el relevo las probaba por turnos sin fin.
+- **Causa:** La lista de IAs ya intentadas se borraba al terminar la espera. Las pruebas cubrían cada caso, no la mezcla.
+- **Regla:** Pon un tope a todo ciclo que gaste cuota sin la persona y prueba las combinaciones de respuestas, no cada una sola.
+- **Cómo detectarlo:** Una prueba con un motor que siempre llega a su límite y cuenta los intentos.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]
+
+## L-0010 · Lo pendiente se guarda, no se deduce
+- **Estado:** activa
+- **Fecha:** 2026-12-23 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Qué pasó:** Al reabrir la app en plena espera podía seguir un mensaje viejo en vez del que esperaba.
+- **Causa:** El mensaje pendiente se deducía del historial, y varios historiales distintos se veían igual.
+- **Regla:** Guarda en disco qué se va a hacer y con qué condiciones; no lo reconstruyas a partir de lo que ya pasó.
+- **Cómo detectarlo:** Cerrar y reabrir en cada estado de espera, con un mensaje anterior sin terminar.
+- **Origen:** docs/BITACORA.md (2026-12-23) · [Claude]

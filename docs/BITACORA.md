@@ -215,3 +215,35 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Probar el diálogo del sistema para elegir carpeta; en la prueba el proyecto se agregó directo a la base.
 - [ ] Decidir los riesgos abiertos de [seguridad](seguridad.md).
 - [ ] Al llegar el relevo (1B): `continuar` arrastra el modelo y el esfuerzo de la IA anterior.
+
+## 2026-12-23: Corte 1B, relevo entre IAs
+
+**Contexto:** MiguelRumbo pidió seguir con el corte 1B. El [ADR 0013](adr/0013-relevo-entre-ias.md) dice cómo se decidió el relevo.
+
+**Hecho:** si una IA llega a su límite, otra del proyecto continúa con lo necesario para entender el trabajo; si ninguna puede, el hilo espera y sigue solo, aunque se cierre la app. La ventana enseña la cuota de cada IA, el nudo con lo que recibió la que entra, el orden de relevo y las decisiones del proyecto.
+
+**Decisiones:**
+- [MiguelRumbo] Que el trabajo continúe con otra IA o espere y siga solo.
+- [Claude] Un proyecto que ya existía sigue con una sola IA hasta que la persona encienda otra: encenderla autoriza que reciba la conversación.
+- [Claude] Lo que un hilo espera se guarda en disco; antes se deducía del historial y podía revivir otro mensaje.
+- [Claude] Sin la persona, un mensaje tiene como mucho 5 turnos por hora y 20 por día, y vale el modo con menos libertad entre el pedido y el de hoy.
+- [Claude] Elegir a mano una IA agotada la intenta una vez. Si se agota mientras el mensaje esperaba en la cola, decide el relevo.
+- [Claude] Un repositorio que toma objetos de otro (`git clone --shared`) viaja sin su estado de Git: no se distingue de uno fabricado.
+
+**Comprobado:**
+- Pruebas de Rust y de pantalla, y revisión de dependencias. Las de `hilos` se repitieron varias veces por ser de tiempos.
+- Ventana real con IAs simuladas, sobre una copia de los datos del corte 1A: relevo doble, espera que continúa sola, cola, cancelar, y cerrar y reabrir en plena espera.
+- El filtro del llavero de Antigravity, con el llavero real y permiso de MiguelRumbo. Cierra la duda del corte anterior.
+
+**Imprevistos:**
+- Una auditoría y una revisión encontraron un reintento sin fin y varios casos en que se perdía o confundía el mensaje. Corregidos con sus pruebas; dejaron las lecciones L-0009 y L-0010.
+- La segunda auditoría encontró que una contraseña quedaba sin tapar si había `::` cerca, y que el archivo auxiliar de la base la conservaba. Corregido.
+- Una prueba inestable mostró que elegir una IA a mano valía distinto según el momento. Ahora se guarda con el mensaje.
+
+**Delegado:** `cuotas`, `contexto`, `git`, `consumo` y las pantallas a Sonnet; dos auditorías y una revisión a Opus.
+
+**Pendientes:**
+- [ ] A11: prueba con IAs reales, ahora también con un relevo. Pide permiso porque gasta cuota.
+- [ ] MiguelRumbo decide si quitar una IA debe detener el turno que ya tiene en marcha. Hoy no.
+- [ ] La pantalla no deja cambiar el modo de fábrica de un proyecto (C5).
+- [ ] Decidir los riesgos abiertos de [seguridad](seguridad.md).

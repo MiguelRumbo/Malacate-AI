@@ -22,9 +22,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 
 | Flujo | Amenaza | Control | Requisito |
 |---|---|---|---|
-| Relevo | El contexto llega a una IA no permitida | Una sola función elige y relee las reglas en cada relevo | RF-11 |
+| Relevo | El contexto llega a una IA no permitida | Una sola función elige y relee las reglas en cada turno, también al terminar una espera | RF-11 |
 | Registrar proyecto | La misma carpeta registrada dos veces evita las reglas | Ruta real única en la base de datos | RF-10 |
-| Paquete de contexto | Un archivo o una IA mete instrucciones falsas | Todo lo externo va delimitado como dato | RF-17 |
+| Relevo | Una IA que anuncia siempre un reinicio cercano gasta la cuota sin fin | No se repite una IA que no dijo la hora; sin la persona, 5 turnos por hora y 20 por día para cada mensaje | RF-28 |
+| Espera de cuota | El trabajo sigue solo con más libertad de la que el proyecto tiene hoy | Vale el modo con menos libertad entre el pedido y el actual | RF-20 |
+| Relevo | Se quita una IA o cambia el modo mientras se arma su paquete | Las reglas se leen otra vez justo antes de abrirla | RF-11 |
+| Paquete de contexto | Un archivo o una IA mete instrucciones falsas | Todo lo externo va delimitado como dato y no puede escribir la marca de cierre | RF-17 |
 | Acciones de la IA | Borra, publica o sale de la carpeta | En Auto, la lista de frenos siempre pregunta; ante un error no se ejecuta | RF-20 |
 | Comandos en Auto | Un archivo recién creado se vuelve opción, o una instalación enlaza hacia afuera | Se pregunta ante comodines tras un cambio y rutas que aún no existen | RF-20 |
 | Permisos | Se aprueba una acción distinta de la que se ejecuta | Un permiso repetido o ajeno no hereda datos de otro; sin datos propios es desconocido | RF-20 |
@@ -39,10 +42,11 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Archivos adjuntos | Un secreto o un archivo privado llega a una empresa no deseada | Aviso antes de guardar y elección de IAs por archivo | RF-54 |
 | Hábitos guardados | Se conserva más de lo que la persona espera | Solo conteos, en este equipo, visibles y borrables | RF-53 |
 | Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app | RF-46 |
-| Leer un repo ajeno | Su configuración de Git ejecuta un programa | Desactivar ganchos y monitores al leer | RF-23 |
+| Leer un repo ajeno | Su configuración de Git ejecuta un programa | Ganchos, monitores, filtros y firmas anulados; se probó con repos hostiles | RF-23 |
+| Leer un repo ajeno | Una carpeta `.git` fabricada muestra el historial de otro repo | Se rechazan las que apuntan fuera, las que tienen enlaces por dentro y las que toman objetos de otro repo | RF-23 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |
 | Abrir un repo ajeno | Sus ganchos o MCP corren sin aviso | Pedir confianza la primera vez | RF-20 |
-| Conversación guardada | Un secreto queda escrito en el historial | Detectar y tapar antes de guardar y de relevar (llega en el corte 1B) | RNF-02 |
+| Conversación guardada | Un secreto queda escrito en el historial | Se tapan las formas conocidas al guardar y otra vez al armar el paquete; no se guarda un texto a medio secreto; lo borrado se sobrescribe en la base | RNF-02 |
 | Procesos | Una IA sigue trabajando tras detenerla o cerrar | Cerrar el árbol de procesos; en Linux la CLI muere si la app muere de golpe | RF-14, RF-24 |
 | IA encerrada | Prepara en un turno algo que le abra más en el siguiente | Lo que decide el encierro no se puede escribir desde adentro; se prueba en dos turnos seguidos | RF-20 |
 | Llavero del sistema | Una IA lee las claves de otros programas | Solo pasa la ruta exacta de su propia clave | RF-20 |
@@ -56,7 +60,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 Nadie los ha aceptado todavía; los decide MiguelRumbo.
 
 - La base local no va cifrada. Quien entre a la sesión del equipo puede leerla.
-- La detección de secretos nunca es completa.
+- La detección de secretos nunca es completa: uno sin forma conocida puede pasar, como `curl -u usuario:clave` o una contraseña con espacios. Las solicitudes de permiso se guardan exactas, porque es lo que se aprueba.
+- Cada paquete deja otra copia de parte de la conversación en la base. Las conversaciones del corte 1A no se tapan hacia atrás, aunque sí al viajar.
+- El archivo auxiliar de la base (`-wal`) se vacía al tapar un mensaje. Lo demás que se borra puede quedar ahí por un tiempo.
+- Quitar una IA del proyecto no detiene un turno que ya está en marcha.
+- El mensaje original queda intacto en la base hasta que una IA lo recibe.
+- Una espera continúa sola, aunque la persona no esté.
 - Alguna CLI podría no dejar interceptar una acción delicada, o actuar sin consultar a la app según su propia configuración. Se comprueba en la etapa 0; mientras no se resuelva, no se ofrece Auto con ese motor ([ADR 0006](adr/0006-permisos-automaticos.md)).
 - **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)); en otros sistemas no se ofrece. Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
 - Si la app muere de golpe, un comando que Claude o Codex ya habían abierto puede seguir hasta terminar.
