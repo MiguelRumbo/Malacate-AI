@@ -1,0 +1,142 @@
+//! Corre el comando que escribió la persona, con hora límite, y corta todo lo que abrió.
+
+use contratos::pipelines::Causa;
+use nucleo::tapar;
+use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::thread::sleep;
+use std::time::{Duration, Instant};
+
+const LIMITE: Duration = Duration::from_secs(15 * 60);
+const RESPIRO: Duration = Duration::from_millis(50);
+/// Lo que se enseña y recibe la IA: el final, donde está el error.
+const COLA: u64 = 6 * 1024;
+/// Un comando que escribe sin parar llenaría el disco.
+const TOPE: u64 = 64 * 1024 * 1024;
+
+pub fn correr(orden: &str, carpeta: &Path, corta: &AtomicBool) -> Result<(), Causa> {
+    correr_hasta(orden, carpeta, corta, LIMITE)
+}
+
+fn correr_hasta(orden: &str, carpeta: &Path, corta: &AtomicBool, limite: Duration) -> Result<(), Causa> {
+    let falla = |e: std::io::Error| Causa::Comando { salida: format!("No se pudo abrir: {e}") };
+    let salida = Salida::nueva().map_err(falla)?;
+    let mut hijo = abrir(orden, carpeta, &salida.archivo).map_err(falla)?;
+    let inicio = Instant::now();
+    let fin = loop {
+        match hijo.try_wait() {
+            Ok(Some(fin)) => break Ok(fin.success()),
+            Ok(None) if corta.load(Ordering::SeqCst) => break Err(Causa::Cortado),
+            Ok(None) if inicio.elapsed() > limite => break Err(Causa::Tarde),
+            Ok(None) if salida.archivo.metadata().is_ok_and(|m| m.len() > TOPE) => {
+                break Err(Causa::Comando { salida: "Escribió demasiado y se cortó.".into() });
+            }
+            Ok(None) => sleep(RESPIRO),
+            Err(e) => break Err(falla(e)),
+        }
+    };
+    // También lo que dejó abierto un comando que ya acabó.
+    matar(&mut hijo);
+    if fin? { Ok(()) } else { Err(Causa::Comando { salida: salida.cola() }) }
+}
+
+fn abrir(orden: &str, carpeta: &Path, salida: &File) -> std::io::Result<Child> {
+    #[cfg(unix)]
+    let mut programa = {
+        let mut programa = Command::new("/bin/sh");
+        programa.args(["-c", orden]);
+        // En su propio grupo, para poder cortar también lo que abra.
+        std::os::unix::process::CommandExt::process_group(&mut programa, 0);
+        programa
+    };
+    #[cfg(windows)]
+    let mut programa = {
+        use std::os::windows::process::CommandExt;
+        let mut programa = Command::new("cmd");
+        programa.raw_arg("/D /S /C ").raw_arg(format!("\"{orden}\"")).creation_flags(0x0800_0000);
+        programa
+    };
+    programa
+        .current_dir(carpeta)
+        // Casi todas las herramientas dejan de preguntar y de dibujar con esto.
+        .env("CI", "1")
+        .env("NO_COLOR", "1")
+        .stdin(Stdio::null())
+        .stdout(salida.try_clone()?)
+        .stderr(salida.try_clone()?)
+        .spawn()
+}
+
+fn matar(hijo: &mut Child) {
+    let id = hijo.id().to_string();
+    #[cfg(unix)]
+    let (programa, argumentos) = ("kill", ["-KILL".to_string(), "--".into(), format!("-{id}")]);
+    #[cfg(windows)]
+    let (programa, argumentos) = ("taskkill", ["/T".to_string(), "/F".into(), "/PID".into(), id]);
+    let _ = Command::new(programa).args(argumentos).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    let _ = hijo.kill();
+    let _ = hijo.wait();
+}
+
+/// Un archivo pasajero: así un tubo lleno no congela el comando.
+struct Salida {
+    ruta: PathBuf,
+    archivo: File,
+}
+
+impl Salida {
+    fn nueva() -> std::io::Result<Self> {
+        static VEZ: AtomicU64 = AtomicU64::new(0);
+        let vez = VEZ.fetch_add(1, Ordering::SeqCst);
+        let ruta = std::env::temp_dir().join(format!("malacate-{}-{}-{vez}", std::process::id(), nucleo::ahora()));
+        // Si ya hay algo con ese nombre, no lo sigue ni lo pisa.
+        let mut opciones = File::options();
+        opciones.create_new(true).read(true).append(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opciones, 0o600);
+        Ok(Self { archivo: opciones.open(&ruta)?, ruta })
+    }
+
+    fn cola(&self) -> String {
+        let mut bytes = Vec::new();
+        let mut archivo = &self.archivo;
+        let largo = archivo.metadata().map_or(0, |m| m.len());
+        let _ = archivo.seek(SeekFrom::Start(largo.saturating_sub(COLA)));
+        let _ = archivo.take(COLA).read_to_end(&mut bytes);
+        tapar(String::from_utf8_lossy(&bytes).trim())
+    }
+}
+
+impl Drop for Salida {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.ruta);
+    }
+}
+
+#[cfg(all(test, unix))]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rf_60_un_comando_que_falla_dice_por_que_y_no_deja_nada_corriendo() {
+        let carpeta = tempfile::tempdir().unwrap();
+        let corre = |orden: &str, corta: bool, ms| {
+            correr_hasta(orden, carpeta.path(), &AtomicBool::new(corta), Duration::from_millis(ms))
+        };
+        assert_eq!(corre("test \"$CI\" = 1 && echo hola > uno.txt", false, 9_000), Ok(()));
+        assert!(carpeta.path().join("uno.txt").exists());
+        let Err(Causa::Comando { salida }) = corre("echo antes; echo password=Xk39dkLmmq2 >&2; exit 3", false, 9_000)
+        else {
+            panic!()
+        };
+        assert!(salida.starts_with("antes") && !salida.contains("Xk39dkLmmq2"), "{salida}");
+        // Lo que abrió también se corta.
+        assert_eq!(corre("(sleep 1; touch tarde.txt) & sleep 9", false, 100), Err(Causa::Tarde));
+        assert_eq!(corre("sleep 9", true, 9_000), Err(Causa::Cortado));
+        sleep(Duration::from_millis(1_200));
+        assert!(!carpeta.path().join("tarde.txt").exists());
+    }
+}

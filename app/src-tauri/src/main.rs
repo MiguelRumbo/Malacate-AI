@@ -73,6 +73,18 @@ fn main() -> ExitCode {
             comandos::cambiar_agente,
             comandos::encender_agente,
             comandos::quitar_agente,
+            comandos::pipelines,
+            comandos::crear_pipeline,
+            comandos::cambiar_pipeline,
+            comandos::quitar_pipeline,
+            comandos::iniciar_corrida,
+            comandos::corridas,
+            comandos::aprobar_corrida,
+            comandos::corregir_corrida,
+            comandos::repetir_corrida,
+            comandos::saltar_paso,
+            comandos::detener_corrida,
+            comandos::dejar_corrida,
             comandos::comparar,
             comandos::comparaciones,
             comandos::detalle_comparado,
@@ -152,7 +164,7 @@ fn main() -> ExitCode {
             if let RunEvent::Exit = evento
                 && let Some(taller) = app.try_state::<Taller>()
             {
-                taller.hilos.cerrar();
+                taller.cerrar();
             }
         });
     ExitCode::SUCCESS
@@ -221,7 +233,7 @@ fn cerrar(app: &AppHandle) {
                 .buttons(MessageDialogButtons::OkCancelCustom("Cerrar".into(), "Seguir aquí".into()))
                 .blocking_show();
         if seguro {
-            app.state::<Taller>().hilos.cerrar();
+            app.state::<Taller>().cerrar();
             app.exit(0);
         }
     });

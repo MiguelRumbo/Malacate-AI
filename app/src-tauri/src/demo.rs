@@ -70,6 +70,22 @@ fn texto(que: &str) -> EventoMotor {
     EventoMotor::Texto(que.into())
 }
 
+/// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba.
+fn veredicto(pedido: &Pedido) -> Option<Vec<EventoMotor>> {
+    let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
+    if !mensaje.contains("VEREDICTO:") {
+        return None;
+    }
+    let archivo = pedido.carpeta.join("malacate-demo.md");
+    let veces = std::fs::read_to_string(archivo).map_or(0, |t| t.lines().count().saturating_sub(1));
+    let dicho = if mensaje.contains("corrige") && veces < 2 {
+        "- El botón de pago no dice el total.\n\nVEREDICTO: CORREGIR\n"
+    } else {
+        "No encontré nada que rompa algo.\n\nVEREDICTO: BIEN\n"
+    };
+    Some(vec![texto("Leo los cambios de esta copia.\n\n"), texto(dicho)])
+}
+
 fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
     // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
@@ -253,7 +269,8 @@ impl Motor for Simulada {
         cambiar(self.0, &pedido);
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
-        pasos.extend(repartido.unwrap_or_else(|| guion(self.0, &pedido.mensaje)));
+        let pasos_de = || veredicto(&pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
+        pasos.extend(repartido.unwrap_or_else(pasos_de));
         Ok(Box::new(Turno { pasos, espera: None }))
     }
 }

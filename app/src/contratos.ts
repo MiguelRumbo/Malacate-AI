@@ -56,7 +56,11 @@ vista: boolean,
 /**
  * Pedir lo mismo a dos IAs y elegir sin saber cuál es cuál.
  */
-comparar: boolean, };
+comparar: boolean, 
+/**
+ * Correr pasos en orden, con paradas. Apagado no se inicia ninguno; los que ya van siguen.
+ */
+pipelines: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso";
 
@@ -705,6 +709,86 @@ encendido: boolean, };
 
 export type ErrorAgentes = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
 
+export type PasoDePipeline = { "tipo": "Ia", "dato": { titulo: string, instrucciones: string, 
+/**
+ * Con ella decide el reparto. `Revisar` da un veredicto: si pide corregir, vuelve al que construyó.
+ */
+tarea: Tarea, solo_lectura: boolean, 
+/**
+ * Siempre esta. `None`: la que toque.
+ */
+ia: Ia | null, } } | { "tipo": "Aprobar" } | { "tipo": "Comprobar", "dato": { orden: string, } } | { "tipo": "Publicar" };
+
+export type Receta = { 
+/**
+ * Único en el proyecto, sin distinguir mayúsculas.
+ */
+nombre: string, detalle: string, pasos: Array<PasoDePipeline>, };
+
+export type Pipeline = { id: number, proyecto: number, receta: Receta, };
+
+export type EncargoDePipeline = { titulo: string, objetivo: string, 
+/**
+ * Uno de los del proyecto. `None`: el principal.
+ */
+repositorio: string | null, 
+/**
+ * El de los pasos que pueden cambiar archivos. Los demás van en `Plan`.
+ */
+modo: Modo, };
+
+export type Corrida = { id: number, proyecto: number, 
+/**
+ * Cómo se llamaba el pipeline.
+ */
+pipeline: string, titulo: string, objetivo: string, pasos: Array<PasoDePipeline>, 
+/**
+ * El paso en que va, desde 0. Igual a cuántos hay: acabó.
+ */
+va: number, estado: EstadoCorrida, 
+/**
+ * `None`: no se llegó a abrir.
+ */
+hilo: number | null, 
+/**
+ * En orden. Un paso puede salir varias veces.
+ */
+hechos: Array<PasoHecho>, 
+/**
+ * Archivos del proyecto que no viajaron por no estar guardados en Git.
+ */
+sin_guardar: number, 
+/**
+ * Milisegundos Unix.
+ */
+creada: number, movida: number, };
+
+export type PasoHecho = { paso: number, ia: Ia | null, como: ComoAcabo, };
+
+export type ComoAcabo = "Bien" | "Corregir" | "Saltado";
+
+export type EstadoCorrida = { "tipo": "EnMarcha" } | { "tipo": "Espera", "dato": Parada } | { "tipo": "Detenida", "dato": CausaDeCorrida } | { "tipo": "Terminada" } | { "tipo": "Dejada" };
+
+export type Parada = { que: FaltaEnCorrida, 
+/**
+ * Lo que la persona está viendo. Aprobar otra cosa se rechaza.
+ */
+huella: string, 
+/**
+ * Lo último que dijo la IA.
+ */
+resumen: string, 
+/**
+ * `None`: no se pudieron comparar.
+ */
+cambios: Cambios | null, };
+
+export type FaltaEnCorrida = "VistoBueno" | "Publicar" | "MuchasVueltas" | "SinVeredicto";
+
+export type CausaDeCorrida = { "tipo": "Hilo" } | { "tipo": "Comando", "dato": { salida: string, } } | { "tipo": "Tarde" } | { "tipo": "Cortado" } | { "tipo": "SinEnviar", "dato": ErrorHilos };
+
+export type ErrorPipelines = { "tipo": "NoExiste" } | { "tipo": "Apagado" } | { "tipo": "NombreVacio" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Pasos" } | { "tipo": "Orden" } | { "tipo": "Cambio" } | { "tipo": "NoToca" } | { "tipo": "Hilo", "dato": ErrorHilos } | { "tipo": "Base", "dato": string };
+
 export type Preferida = { ia: Ia, 
 /**
  * Cuántas veces se quedó la persona con su trabajo, de `de` comparaciones.
@@ -797,7 +881,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**

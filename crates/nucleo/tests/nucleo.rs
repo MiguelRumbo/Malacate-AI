@@ -142,6 +142,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             github: true,
             vista: true,
             comparar: true,
+            pipelines: true,
         }
     );
     nucleo::guardar_ajustes(
@@ -154,6 +155,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             github: true,
             vista: true,
             comparar: true,
+            pipelines: true,
         },
     )
     .unwrap();
@@ -167,6 +169,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             github: false,
             vista: false,
             comparar: false,
+            pipelines: false,
         },
     )
     .unwrap();
@@ -182,6 +185,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             github: false,
             vista: false,
             comparar: false,
+            pipelines: false,
         }
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();

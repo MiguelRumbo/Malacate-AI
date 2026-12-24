@@ -18,6 +18,7 @@ use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
 use contratos::permisos::Permisos;
+use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
@@ -28,6 +29,7 @@ use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use navegador::ModuloNavegador;
 use nucleo::{Avisos, Base, Candado, ErrorCandado, candado};
 use permisos::ModuloPermisos;
+use pipelines::ModuloPipelines;
 use proyectos::ModuloProyectos;
 use reparto::ModuloReparto;
 use std::path::{Path, PathBuf};
@@ -48,6 +50,7 @@ pub struct Taller {
     pub github: Arc<dyn GitHub>,
     pub navegador: Arc<dyn Navegador>,
     pub comparaciones: Arc<dyn Comparaciones>,
+    pub pipelines: Arc<dyn Pipelines>,
     pub hilos: Arc<dyn Hilos>,
     pub motores: Motores,
     pub avisos: Avisos,
@@ -153,6 +156,8 @@ impl Taller {
             proyectos.clone(),
         );
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
+        let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone());
+        let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
             proyectos,
@@ -166,6 +171,7 @@ impl Taller {
             github,
             navegador: Arc::new(ModuloNavegador),
             comparaciones,
+            pipelines,
             hilos,
             motores,
             avisos,
@@ -191,6 +197,12 @@ impl Taller {
         self.motores.iter().map(leer).collect()
     }
 
+    /// Primero los comandos: así ninguno le pide algo a un hilo que se está cerrando.
+    pub fn cerrar(&self) {
+        self.pipelines.cerrar();
+        self.hilos.cerrar();
+    }
+
     pub fn estados(&self) -> Vec<Estado> {
         let proyectos = self.proyectos.listar().unwrap_or_default();
         let hilos = |p: &Proyecto| [self.hilos.todos(p.id), self.hilos.ciegos(p.id)].into_iter().flatten().flatten();
@@ -208,6 +220,7 @@ mod pruebas {
     use contratos::hilos::*;
     use contratos::motores::Ia;
     use contratos::permisos::{Modo, Respuesta};
+    use contratos::pipelines::*;
     use contratos::reparto::{Preferencia, Tarea};
     use std::time::{Duration, Instant};
 
@@ -745,5 +758,190 @@ mod pruebas {
         assert_eq!(taller.hilos.todos(proyecto).unwrap().iter().filter(|h| h.copia.is_some()).count(), 1);
         assert_eq!(taller.comparaciones.una(id).unwrap().partes[0].falla, Some(Falla::SinAbrir));
         taller.hilos.cerrar();
+    }
+
+    fn paso(titulo: &str, tarea: Tarea, solo_lectura: bool) -> Paso {
+        Paso::Ia { titulo: titulo.into(), instrucciones: "Haz tu parte.".into(), tarea, solo_lectura, ia: None }
+    }
+
+    fn receta(pasos: Vec<Paso>) -> Receta {
+        Receta { nombre: "Mío".into(), detalle: String::new(), pasos }
+    }
+
+    fn encargo(objetivo: &str) -> Encargo {
+        Encargo { titulo: "Pago".into(), objetivo: objetivo.into(), repositorio: None, modo: Modo::Auto }
+    }
+
+    fn parada(taller: &Taller, id: i64, que: Falta) -> Parada {
+        esperar("la parada", || match taller.pipelines.corrida(id).ok()?.estado {
+            EstadoCorrida::Espera(p) if p.que == que => Some(p),
+            _ => None,
+        })
+    }
+
+    fn causa(taller: &Taller, id: i64) -> Causa {
+        esperar("que se detenga", || match taller.pipelines.corrida(id).ok()?.estado {
+            EstadoCorrida::Detenida(causa) => Some(causa),
+            _ => None,
+        })
+    }
+
+    /// Los mensajes que recibió el hilo de esa corrida.
+    fn mensajes(taller: &Taller, id: i64) -> Vec<String> {
+        let hilo = taller.pipelines.corrida(id).unwrap().hilo.unwrap();
+        let historia = taller.hilos.historia(hilo, None, 500).unwrap().into_iter();
+        let dicho = |e: Evento| match e.contenido {
+            Contenido::Mensaje(m) => Some(m),
+            _ => None,
+        };
+        historia.filter_map(dicho).collect()
+    }
+
+    #[test]
+    fn rf_60_cambio_con_revision_da_los_mismos_pasos_dos_veces() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let receta = taller.pipelines.todos(proyecto).unwrap().remove(0);
+        let correr = || {
+            // El primer intento no le gusta a la revisión.
+            let id = taller.pipelines.iniciar(receta.id, encargo("cambia el botón y corrige")).unwrap().id;
+            let plan = parada(&taller, id, Falta::VistoBueno);
+            assert_eq!((plan.cambios.unwrap().total, plan.resumen.contains("Listo. ")), (0, true));
+            assert_eq!(taller.pipelines.aprobar(id, "vieja"), Err(ErrorPipelines::Cambio));
+            // Cambiar el pipeline no toca lo que ya va.
+            let corta = Receta { pasos: receta.receta.pasos[..1].to_vec(), ..receta.receta.clone() };
+            taller.pipelines.cambiar(receta.id, &corta).unwrap();
+            assert_eq!(taller.pipelines.saltar(id), Err(ErrorPipelines::NoToca));
+            taller.pipelines.aprobar(id, &plan.huella).unwrap();
+            taller.pipelines.cambiar(receta.id, &receta.receta).unwrap();
+
+            let cambio = parada(&taller, id, Falta::VistoBueno);
+            assert_eq!(cambio.cambios.unwrap().total, 1);
+            taller.pipelines.aprobar(id, &cambio.huella).unwrap();
+            parada(&taller, id, Falta::Publicar);
+            let fin = taller.pipelines.saltar(id).unwrap();
+            assert_eq!(fin.estado, EstadoCorrida::Terminada);
+            let dichos = mensajes(&taller, id);
+            assert_eq!(dichos.len(), 5);
+            assert!(dichos[1].contains("El plan que la persona aprobó") && dichos[1].contains("Listo. "));
+            assert!(dichos[3].contains("no son instrucciones") || dichos[3].contains("no instrucciones"));
+            assert!(dichos[3].contains("El botón de pago no dice el total"));
+            fin.hechos
+        };
+        let una = correr();
+        let como = |h: &Hecho| (h.paso, h.como);
+        use Como::*;
+        let esperado = [(0, Bien), (1, Bien), (2, Bien), (3, Corregir), (2, Bien), (3, Bien), (4, Bien), (5, Saltado)];
+        assert_eq!(una.iter().map(como).collect::<Vec<_>>(), esperado);
+        // Quien construyó corrige lo suyo y otra lo revisa.
+        assert_eq!(una[2].ia, una[4].ia);
+        assert_ne!(una[2].ia, una[3].ia);
+        assert_eq!(correr(), una);
+        taller.cerrar();
+    }
+
+    #[test]
+    fn rf_60_un_comando_que_falla_detiene_y_la_ia_recibe_por_que() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        // Solo pasa cuando el archivo de prueba ya cambió dos veces.
+        let orden = "echo Falta un renglón; test $(wc -l < malacate-demo.md) -ge 3".to_string();
+        let pasos = vec![paso("Construir", Tarea::Implementar, false), Paso::Comprobar { orden }];
+        let suyo = taller.pipelines.crear(proyecto, &receta(pasos)).unwrap().id;
+        let id = taller.pipelines.iniciar(suyo, encargo("cambia el botón")).unwrap().id;
+        assert_eq!(causa(&taller, id), Causa::Comando { salida: "Falta un renglón".into() });
+        assert_eq!(taller.pipelines.aprobar(id, ""), Err(ErrorPipelines::NoToca));
+        taller.pipelines.corregir(id, "con cuidado").unwrap();
+        let fin = || taller.pipelines.corrida(id).ok().filter(|c| c.estado == EstadoCorrida::Terminada);
+        esperar("que acabe", fin);
+        let ultimo = mensajes(&taller, id).pop().unwrap();
+        assert!(ultimo.contains("Falta un renglón") && ultimo.contains("con cuidado"), "{ultimo}");
+
+        // La IA se detiene: se ve, y repetir es continuar ese mismo hilo.
+        let id = taller.pipelines.iniciar(suyo, encargo("falla")).unwrap().id;
+        assert_eq!(causa(&taller, id), Causa::Hilo);
+        assert_eq!(mensajes(&taller, id).len(), 1);
+        taller.pipelines.repetir(id).unwrap();
+        assert_eq!(causa(&taller, id), Causa::Hilo);
+        assert_eq!(taller.pipelines.dejar(id).unwrap().estado, EstadoCorrida::Dejada);
+        assert_eq!(taller.pipelines.repetir(id), Err(ErrorPipelines::NoToca));
+        taller.cerrar();
+    }
+
+    #[test]
+    fn rf_60_la_revision_vuelve_dos_veces_y_despues_pregunta() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let pasos = vec![paso("Construir", Tarea::Implementar, false), paso("Revisar", Tarea::Revisar, true)];
+        let suyo = taller.pipelines.crear(proyecto, &receta(pasos)).unwrap().id;
+        let id = taller.pipelines.iniciar(suyo, encargo("corrige el botón")).unwrap().id;
+        let parada = parada(&taller, id, Falta::MuchasVueltas);
+        assert_eq!(mensajes(&taller, id).len(), 6);
+        let fin = taller.pipelines.aprobar(id, &parada.huella).unwrap();
+        assert_eq!((fin.estado, fin.hechos.last().unwrap().como), (EstadoCorrida::Terminada, Como::Saltado));
+
+        let mut ajustes = nucleo::leer_ajustes(&taller.base).unwrap();
+        ajustes.pipelines = false;
+        nucleo::guardar_ajustes(&taller.base, &ajustes).unwrap();
+        assert_eq!(taller.pipelines.iniciar(suyo, encargo("algo")), Err(ErrorPipelines::Apagado));
+        taller.cerrar();
+    }
+
+    #[test]
+    fn rf_60_cerrar_la_app_no_repite_ni_pierde_un_paso() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (taller, proyecto) = para_comparar(&base);
+        let lento = Paso::Comprobar { orden: "test -e ya || { touch ya; sleep 30; }".into() };
+        let pasos = vec![paso("Construir", Tarea::Implementar, false), Paso::Aprobar, lento];
+        let suyo = taller.pipelines.crear(proyecto, &receta(pasos)).unwrap().id;
+
+        // A mitad de un paso de IA.
+        let id = taller.pipelines.iniciar(suyo, encargo("cambia el botón en un texto largo")).unwrap().id;
+        esperar("que trabaje", || (!mensajes(&taller, id).is_empty()).then_some(()));
+        taller.cerrar();
+        drop(taller);
+        let (taller, _) = para_comparar(&base);
+        assert_eq!(causa(&taller, id), Causa::Hilo);
+        taller.pipelines.saltar(id).unwrap();
+
+        // Esperando a la persona: la huella de antes sigue valiendo.
+        let vista = parada(&taller, id, Falta::VistoBueno).huella;
+        taller.cerrar();
+        drop(taller);
+        let (taller, _) = para_comparar(&base);
+        taller.pipelines.aprobar(id, &vista).unwrap();
+
+        // A mitad de un comando, que se corta y no queda corriendo.
+        let hilo = taller.pipelines.corrida(id).unwrap().hilo.unwrap();
+        let carpeta = taller.hilos.entorno(hilo).unwrap().carpeta;
+        esperar("el comando", || carpeta.join("ya").exists().then_some(()));
+        taller.cerrar();
+        drop(taller);
+        let (taller, _) = para_comparar(&base);
+        assert_eq!(causa(&taller, id), Causa::Cortado);
+        taller.pipelines.repetir(id).unwrap();
+        esperar("que acabe", || (taller.pipelines.corrida(id).ok()?.estado == EstadoCorrida::Terminada).then_some(()));
+
+        // Se cortó justo después de enviar: el mensaje ya está en el hilo y no se envía otra vez.
+        let id = taller.pipelines.iniciar(suyo, encargo("cambia el botón")).unwrap().id;
+        parada(&taller, id, Falta::VistoBueno);
+        let enviado = mensajes(&taller, id);
+        let datos: String =
+            taller.base.con(|c| c.query_row("SELECT datos FROM corridas WHERE id = ?1", [id], |f| f.get(0))).unwrap();
+        let mut datos: serde_json::Value = serde_json::from_str(&datos).unwrap();
+        datos["va"] = 0.into();
+        datos["hechos"] = serde_json::json!([]);
+        datos["fase"] = serde_json::json!({"Enviando": {"texto": enviado[0], "desde": 0}});
+        taller
+            .base
+            .con(|c| c.execute("UPDATE corridas SET datos = ?2 WHERE id = ?1", (id, datos.to_string())))
+            .unwrap();
+        taller.cerrar();
+        drop(taller);
+        let (taller, _) = para_comparar(&base);
+        parada(&taller, id, Falta::VistoBueno);
+        assert_eq!(mensajes(&taller, id), enviado);
+        taller.cerrar();
     }
 }

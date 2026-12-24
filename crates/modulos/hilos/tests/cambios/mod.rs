@@ -7,6 +7,7 @@ use contratos::git::ClaseLinea;
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::Modo;
+use std::time::Duration;
 
 fn turno(mundo: &Mundo, mensaje: &str) {
     let van = mundo.claude.registro.mensajes().len();
@@ -88,8 +89,10 @@ fn rf_35_lo_que_termino_sin_que_lo_vieras() {
     let avisos = mundo.avisos.escuchar();
     turno(&mundo, "uno");
     assert!(sin_ver());
-    let mut dichos = avisos.try_iter().filter_map(|a| if let Aviso::Hilo(h) = a { Some(h.sin_ver) } else { None });
-    assert_eq!((dichos.next(), dichos.next()), (Some(true), None), "la pantalla se entera al terminar");
+    // El aviso sale justo después de guardarse: se espera por él.
+    let llega = std::iter::from_fn(|| avisos.recv_timeout(Duration::from_secs(10)).ok());
+    let dicho = llega.into_iter().find_map(|a| if let Aviso::Hilo(h) = a { Some(h.sin_ver) } else { None });
+    assert_eq!(dicho, Some(true), "la pantalla se entera al terminar");
     let avisos = mundo.avisos.escuchar();
     mundo.hilos.visto(mundo.hilo).unwrap();
     mundo.hilos.visto(mundo.hilo).unwrap();

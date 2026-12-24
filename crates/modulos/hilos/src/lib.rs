@@ -312,10 +312,12 @@ impl Interno {
         caso.intentadas.clone_from(&salida.intentadas);
         caso.actual = self.repo.ultima_ia(hilo)?;
         caso.pedida = pedida;
-        if envio.tarea == Some(Tarea::Revisar)
-            && let Some(padre) = self.repo.hilo(hilo)?.padre
-        {
-            let inicio = self.repo.ultimo_inicio(padre)?;
+        if envio.tarea == Some(Tarea::Revisar) {
+            let inicio = match self.repo.hilo(hilo)?.padre {
+                Some(padre) => self.repo.ultimo_inicio(padre)?,
+                // En su propio hilo, quien pudo cambiar archivos por última vez.
+                None => self.repo.ultimo_que_escribio(hilo)?,
+            };
             caso.construyo = inicio.map(|(ia, modelo, _)| Empresa::de(ia, modelo.as_deref()));
         }
         Ok(self.servicios.reparto.elegir(&caso))

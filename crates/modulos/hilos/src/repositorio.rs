@@ -228,10 +228,22 @@ impl Repositorio {
 
     /// Con qué se abrió su último turno.
     pub fn ultimo_inicio(&self, hilo: i64) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
+        self.inicio(hilo, "")
+    }
+
+    /// Sin los turnos en `Plan`, que no tocan archivos.
+    pub fn ultimo_que_escribio(&self, hilo: i64) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
+        self.inicio(hilo, "AND json_extract(contenido, '$.dato.modo') <> 'Plan'")
+    }
+
+    fn inicio(&self, hilo: i64, ademas: &str) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
         let contenido: Option<Evento> = self.con(|c| {
             c.query_row(
-                "SELECT numero, turno, cuando, contenido FROM eventos
-                 WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"Inicio\"%' ORDER BY numero DESC LIMIT 1",
+                &format!(
+                    "SELECT numero, turno, cuando, contenido FROM eventos
+                     WHERE hilo = ?1 AND contenido LIKE '{{\"tipo\":\"Inicio\"%' {ademas}
+                     ORDER BY numero DESC LIMIT 1"
+                ),
                 [hilo],
                 evento,
             )

@@ -13,6 +13,10 @@ use crate::equipo::{Equipo, Uso};
 use crate::git::*;
 use crate::github::*;
 use crate::navegador::*;
+use crate::pipelines::{
+    Causa as CausaDeCorrida, Como as ComoAcabo, Corrida, Encargo as EncargoDePipeline, ErrorPipelines, EstadoCorrida,
+    Falta as FaltaEnCorrida, Hecho as PasoHecho, Parada, Paso as PasoDePipeline, Pipeline, Receta,
+};
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
@@ -114,6 +118,18 @@ fn tipos_de_pantalla_al_dia() {
         Ficha,
         Agente,
         ErrorAgentes,
+        PasoDePipeline,
+        Receta,
+        Pipeline,
+        EncargoDePipeline,
+        Corrida,
+        PasoHecho,
+        ComoAcabo,
+        EstadoCorrida,
+        Parada,
+        FaltaEnCorrida,
+        CausaDeCorrida,
+        ErrorPipelines,
         Preferida,
         Aprendido,
         AComparar,

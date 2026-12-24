@@ -16,6 +16,7 @@ pub mod hilos;
 pub mod motores;
 pub mod navegador;
 pub mod permisos;
+pub mod pipelines;
 pub mod proyectos;
 pub mod reparto;
 

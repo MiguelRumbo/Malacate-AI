@@ -14,6 +14,7 @@ use contratos::github::*;
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
+use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use contratos::reparto::{Eleccion, Tarea};
 use serde::Serialize;
@@ -741,4 +742,64 @@ pub fn encender_agente(taller: State<'_, Taller>, id: i64, encendido: bool) -> R
 #[tauri::command(async)]
 pub fn quitar_agente(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgentes> {
     taller.agentes.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn pipelines(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Pipeline>, ErrorPipelines> {
+    taller.pipelines.todos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn crear_pipeline(taller: State<'_, Taller>, proyecto: i64, receta: Receta) -> Result<Pipeline, ErrorPipelines> {
+    taller.pipelines.crear(proyecto, &receta)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_pipeline(taller: State<'_, Taller>, id: i64, receta: Receta) -> Result<Pipeline, ErrorPipelines> {
+    taller.pipelines.cambiar(id, &receta)
+}
+
+#[tauri::command(async)]
+pub fn quitar_pipeline(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPipelines> {
+    taller.pipelines.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn iniciar_corrida(taller: State<'_, Taller>, pipeline: i64, encargo: Encargo) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.iniciar(pipeline, encargo)
+}
+
+#[tauri::command(async)]
+pub fn corridas(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Corrida>, ErrorPipelines> {
+    taller.pipelines.corridas(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn aprobar_corrida(taller: State<'_, Taller>, id: i64, huella: String) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.aprobar(id, &huella)
+}
+
+#[tauri::command(async)]
+pub fn corregir_corrida(taller: State<'_, Taller>, id: i64, nota: String) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.corregir(id, &nota)
+}
+
+#[tauri::command(async)]
+pub fn repetir_corrida(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.repetir(id)
+}
+
+#[tauri::command(async)]
+pub fn saltar_paso(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.saltar(id)
+}
+
+#[tauri::command(async)]
+pub fn detener_corrida(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPipelines> {
+    taller.pipelines.detener(id)
+}
+
+#[tauri::command(async)]
+pub fn dejar_corrida(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.dejar(id)
 }
