@@ -1,9 +1,9 @@
 import { Check, ChevronDown } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Ia } from "../contratos";
 import "./Menu.css";
 
-export type Opcion = { id: string; nombre: string; detalle?: string; ia?: Ia; apagada?: boolean };
+export type Opcion = { id: string; nombre: string; detalle?: string; ia?: Ia; apagada?: boolean; grupo?: string };
 
 type Props = {
   /** Qué se elige; se lee junto al valor. */
@@ -79,27 +79,33 @@ export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba =
       </button>
       {abierto && (
         <div ref={lista} role="menu" aria-label={etiqueta} className={`menu-lista ${haciaArriba ? "arriba" : ""}`}>
-          {opciones.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              role="menuitemradio"
-              aria-checked={o.id === valor}
-              tabIndex={-1}
-              disabled={o.apagada}
-              className={o.ia ? `ia-${o.ia}` : undefined}
-              onClick={() => {
-                alElegir(o.id);
-                cerrar();
-              }}
-            >
-              {o.ia && <span className="punto" aria-hidden="true" />}
-              <span className="menu-texto">
-                {o.nombre}
-                {o.detalle && <small>{o.detalle}</small>}
-              </span>
+          {opciones.map((o, i) => (
+            <Fragment key={o.id}>
+              {o.grupo && o.grupo !== opciones[i - 1]?.grupo && (
+                <div role="presentation" className="menu-grupo">
+                  {o.grupo}
+                </div>
+              )}
+              <button
+                type="button"
+                role="menuitemradio"
+                aria-checked={o.id === valor}
+                tabIndex={-1}
+                disabled={o.apagada}
+                className={o.ia ? `ia-${o.ia}` : undefined}
+                onClick={() => {
+                  alElegir(o.id);
+                  cerrar();
+                }}
+              >
+                {o.ia && <span className="punto" aria-hidden="true" />}
+                <span className="menu-texto">
+                  {o.nombre}
+                  {o.detalle && <small>{o.detalle}</small>}
+                </span>
               {o.id === valor && <Check size={14} aria-hidden="true" />}
-            </button>
+              </button>
+            </Fragment>
           ))}
         </div>
       )}

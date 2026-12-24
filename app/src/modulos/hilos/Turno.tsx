@@ -1,24 +1,38 @@
 import { memo, type ComponentType, type ReactNode } from "react";
 import type { Evento, Ia, Respuesta as RespuestaPermiso, Solicitud } from "../../contratos";
+import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { AccionLinea } from "../../ui/AccionLinea";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { NombreIa } from "../../ui/NombreIa";
 import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
+import { esHoy, hora } from "../../ui/hora";
+import { Nudo } from "./Nudo";
 
 export type Props = {
   eventos: Evento[];
+  puente: Puente;
+  /** Otra IA siguió, o el hilo está esperando: quedarse sin cuota no es un fallo. */
+  seguido: boolean;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
   LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso }>;
 };
 
 export const iaDe = (eventos: Evento[]) => {
-  for (const { contenido } of eventos) if (contenido.tipo === "Inicio") return contenido.dato.ia;
+  for (const { contenido } of eventos) {
+    if (contenido.tipo === "Inicio") return contenido.dato.ia;
+    if (contenido.tipo === "Relevo") return contenido.dato.a;
+  }
   return null;
 };
 
-function piezas({ eventos, nombreModelo, LineaPermiso }: Props): ReactNode[] {
+function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props) {
+  const inicio = eventos.find((e) => e.contenido.tipo === "Inicio")?.contenido;
+  const paquete = inicio?.tipo === "Inicio" ? inicio.dato.paquete : null;
+  const hayRelevo = eventos.some((e) => e.contenido.tipo === "Relevo");
+  // Dónde va el nudo: ahí cambia de color el riel.
+  let nudo: { de: Ia; en: number } | null = null;
   const fines = new Map<string, { bien: boolean; salida: string }>();
   const iniciadas = new Set<string>();
   const respuestas = new Map<number, RespuestaPermiso>();
@@ -64,9 +78,32 @@ function piezas({ eventos, nombreModelo, LineaPermiso }: Props): ReactNode[] {
     }
     cerrar();
     if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} />);
-    else if (c.tipo === "Inicio") salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);
-    else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
-    else
+    else if (c.tipo === "Inicio") {
+      if (paquete !== null && !hayRelevo) salida.push(<Nudo key={`p${numero}`} puente={puente} titulo={textos.nudo.soloPaquete} paquete={paquete} />);
+      salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);
+    } else if (c.tipo === "Relevo") {
+      const { de, a, por_que } = c.dato;
+      const cuando = eventos.find((e) => e.numero === numero)!.cuando / 1000;
+      nudo = { de, en: salida.length };
+      salida.push(
+        <Nudo
+          key={numero}
+          relevo
+          puente={puente}
+          titulo={textos.nudo[por_que](textos.ias[de], textos.ias[a])}
+          cuando={(esHoy(cuando) ? textos.nudo.hoy : textos.nudo.otroDia)(hora(cuando))}
+          paquete={paquete}
+        />,
+      );
+    } else if (c.tipo === "Espero") {
+      const min = Math.floor((eventos.find((e) => e.numero === numero)!.cuando - c.dato.desde) / 60_000);
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.nudo.espero(textos.nudo.duracion(min))}
+        </p>,
+      );
+    } else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
+    else if (!(seguido && c.dato.tipo === "SinCuota"))
       salida.push(
         <p key={numero} className="hilo-nota">
           {textos.hilo.estado.Interrumpido}
@@ -74,13 +111,27 @@ function piezas({ eventos, nombreModelo, LineaPermiso }: Props): ReactNode[] {
       );
   }
   cerrar();
-  return salida;
+  return { salida, nudo: nudo as { de: Ia; en: number } | null };
+}
+
+function dibujar(props: Props) {
+  const { salida, nudo } = piezas(props);
+  const ia = iaDe(props.eventos);
+  if (!nudo) return <Riel ia={ia}>{salida}</Riel>;
+  return (
+    <>
+      {nudo.en > 0 && <Riel ia={nudo.de}>{salida.slice(0, nudo.en)}</Riel>}
+      <Riel ia={ia}>{salida.slice(nudo.en)}</Riel>
+    </>
+  );
 }
 
 /** Solo se vuelve a dibujar el turno que cambió. */
 export const Turno = memo(
-  (props: Props) => <Riel ia={iaDe(props.eventos)}>{piezas(props)}</Riel>,
+  dibujar,
   (a, b) =>
+    a.puente === b.puente &&
+    a.seguido === b.seguido &&
     a.nombreModelo === b.nombreModelo &&
     a.LineaPermiso === b.LineaPermiso &&
     a.eventos.length === b.eventos.length &&

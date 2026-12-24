@@ -1,27 +1,49 @@
 import { Gauge, ShieldCheck } from "lucide-react";
-import type { Modo } from "../../contratos";
+import type { Ia, Modo } from "../../contratos";
 import type { Motor } from "../../puente";
 import { textos } from "../../textos/es";
 import { Menu } from "../../ui/Menu";
-import type { Eleccion } from "./motores";
+import { puede, type Eleccion } from "./motores";
 
 const t = textos.menus;
 const nombres: Record<string, string> = textos.esfuerzos.nombres;
 
-export function Controles({ motor, eleccion, alElegir }: { motor: Motor; eleccion: Eleccion; alElegir: (e: Eleccion) => void }) {
+type Props = {
+  motores: Motor[];
+  /** Las del proyecto. */
+  ias: Ia[];
+  /** La que se enseña. */
+  motor: Motor;
+  eleccion: Eleccion;
+  /** Solo lo que la persona cambió. */
+  alElegir: (cambio: Partial<Eleccion>) => void;
+};
+
+export function Controles({ motores, ias, motor, eleccion, alElegir }: Props) {
   const esfuerzos = motor.modelos.find((m) => m.id === eleccion.modelo)?.esfuerzos ?? [];
-  const ia = motor.ia;
+  const varias = ias.length > 1;
+  const opciones = ias.flatMap((ia) => {
+    const suyo = motores.find((m) => m.ia === ia);
+    if (!puede(suyo, eleccion.modo)) return [];
+    const grupo = varias ? textos.ias[ia] : undefined;
+    return [
+      { id: `${ia}:`, nombre: t.deSiempre(textos.ias[ia]), ia, grupo },
+      ...suyo.modelos.map((m) => ({ id: `${ia}:${m.id}`, nombre: `${textos.ias[ia]}, ${m.nombre}`, ia, grupo })),
+    ];
+  });
   return (
     <>
       <Menu
         etiqueta={t.modelo}
         haciaArriba
-        valor={eleccion.modelo ?? ""}
-        opciones={[
-          { id: "", nombre: t.deSiempre(textos.ias[ia]), ia },
-          ...motor.modelos.map((m) => ({ id: m.id, nombre: `${textos.ias[ia]}, ${m.nombre}`, ia })),
-        ]}
-        alElegir={(id) => alElegir({ ...eleccion, modelo: id || null })}
+        valor={varias && !eleccion.ia ? "" : `${motor.ia}:${eleccion.modelo ?? ""}`}
+        opciones={varias ? [{ id: "", ...t.automatico }, ...opciones] : opciones}
+        alElegir={(id) => {
+          if (!id) return alElegir({ ia: null, modelo: null, esfuerzo: null });
+          const corte = id.indexOf(":");
+          const ia = id.slice(0, corte) as Ia;
+          alElegir({ ia, modelo: id.slice(corte + 1) || null, ...(ia !== motor.ia && { esfuerzo: null }) });
+        }}
       />
       {esfuerzos.length > 0 && (
         <Menu
@@ -33,7 +55,7 @@ export function Controles({ motor, eleccion, alElegir }: { motor: Motor; eleccio
             { id: "", nombre: textos.esfuerzos.deSiempre },
             ...esfuerzos.map((id) => ({ id, nombre: nombres[id] ?? id })),
           ]}
-          alElegir={(id) => alElegir({ ...eleccion, esfuerzo: id || null })}
+          alElegir={(id) => alElegir({ ia: motor.ia, esfuerzo: id || null })}
         />
       )}
       <Menu
@@ -42,7 +64,7 @@ export function Controles({ motor, eleccion, alElegir }: { motor: Motor; eleccio
         icono={<ShieldCheck size={15} aria-hidden="true" />}
         valor={eleccion.modo}
         opciones={motor.modos.map((id) => ({ id, ...textos.modos[id] }))}
-        alElegir={(modo) => alElegir({ ...eleccion, modo: modo as Modo })}
+        alElegir={(modo) => alElegir({ modo: modo as Modo })}
       />
     </>
   );

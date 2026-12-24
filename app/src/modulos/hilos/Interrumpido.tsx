@@ -3,19 +3,9 @@ import { textos } from "../../textos/es";
 import { AvisoEstado } from "../../ui/AvisoEstado";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { esHoy, hora } from "../../ui/hora";
 
 const t = textos.interrumpido;
-
-function hora(segundos: number) {
-  const cuando = new Date(segundos * 1000);
-  const otroDia = cuando.toDateString() !== new Date().toDateString();
-  return cuando.toLocaleString("es-MX", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    ...(otroDia && { day: "numeric", month: "long" }),
-  });
-}
 
 function partes(motivo: Motivo, ia: Ia) {
   switch (motivo.tipo) {
@@ -30,8 +20,18 @@ function partes(motivo: Motivo, ia: Ia) {
   }
 }
 
-export function Interrumpido({ motivo, ia, hayCola, alContinuar }: { motivo: Motivo; ia: Ia; hayCola: boolean; alContinuar: () => void }) {
+type Props = {
+  motivo: Motivo;
+  ia: Ia;
+  hayCola: boolean;
+  /** Otras IAs del proyecto que se pueden usar; las que tienen cuota, primero. */
+  otras: { ia: Ia; conCuota: boolean }[];
+  alContinuar: (ia: Ia | null) => void;
+};
+
+export function Interrumpido({ motivo, ia, hayCola, otras, alContinuar }: Props) {
   const { titulo, sigue } = partes(motivo, ia);
+  const conOtra = motivo.tipo === "SinCuota" && !!otras[0]?.conCuota;
   return (
     <AvisoEstado
       titulo={titulo}
@@ -39,9 +39,16 @@ export function Interrumpido({ motivo, ia, hayCola, alContinuar }: { motivo: Mot
       sigue={sigue}
       ia={ia}
       acciones={
-        <Boton variante="principal" onClick={alContinuar}>
-          {t.continuar}
-        </Boton>
+        <>
+          <Boton variante={conOtra ? "secundario" : "principal"} onClick={() => alContinuar(null)}>
+            {t.continuar}
+          </Boton>
+          {otras.slice(0, 2).map((otra, i) => (
+            <Boton key={otra.ia} variante={conOtra && i === 0 ? "principal" : "secundario"} onClick={() => alContinuar(otra.ia)}>
+              {t.seguirCon(textos.ias[otra.ia])}
+            </Boton>
+          ))}
+        </>
       }
     >
       {motivo.tipo === "Error" && (
@@ -51,5 +58,18 @@ export function Interrumpido({ motivo, ia, hayCola, alContinuar }: { motivo: Mot
         </details>
       )}
     </AvisoEstado>
+  );
+}
+
+export function EsperaCuota({ ia, hasta, hayCola, alCancelar }: { ia: Ia; hasta: number; hayCola: boolean; alCancelar: () => void }) {
+  const e = textos.espera;
+  return (
+    <AvisoEstado
+      titulo={(esHoy(hasta) ? e.hoy : e.otroDia)(hora(hasta))}
+      conservado={`${e.conservado} ${hayCola ? t.colaGuardada : e.cola}`}
+      sigue={e.sigue(textos.ias[ia])}
+      ia={ia}
+      acciones={<Boton onClick={alCancelar}>{e.cancelar}</Boton>}
+    />
   );
 }

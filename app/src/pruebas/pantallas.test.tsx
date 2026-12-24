@@ -83,7 +83,7 @@ test("un permiso de otro proyecto se ve como «Te necesita»", async () => {
 test("un mensaje en cola se puede retirar; si ya salió, no alarma", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Trabajando" } });
-  const enCola = { id: 5, envio: { texto: "luego esto", modelo: null, esfuerzo: null, modo: "Auto" as const } };
+  const enCola = { id: 5, envio: { texto: "luego esto", ia: null, modelo: null, esfuerzo: null, modo: "Auto" as const } };
   puente.cola.mockResolvedValue([enCola]);
   puente.retirar.mockImplementation(async () => {
     puente.cola.mockResolvedValue([]);
@@ -121,13 +121,13 @@ const interrupciones: [string, Motivo, string[]][] = [
 test.each(interrupciones)("interrumpido, %s: dice qué pasó y deja continuar", async (_, motivo, esperado) => {
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Interrumpido", dato: motivo } });
-  puente.cola.mockResolvedValue([{ id: 5, envio: { texto: "pendiente", modelo: null, esfuerzo: null, modo: "Auto" } }]);
+  puente.cola.mockResolvedValue([{ id: 5, envio: { texto: "pendiente", ia: null, modelo: null, esfuerzo: null, modo: "Auto" } }]);
   render(<App puente={puente} />);
   await screen.findByRole("button", { name: textos.interrumpido.continuar });
   await screen.findByText("pendiente");
   for (const parte of [...esperado, textos.interrumpido.colaGuardada]) expect(cuerpo()).toContain(parte);
   await usuario.click(boton(textos.interrumpido.continuar));
-  expect(puente.continuar).toHaveBeenCalledWith(1);
+  expect(puente.continuar).toHaveBeenCalledWith(1, null);
 });
 
 test("eventos repetidos o desordenados no se duplican ni se descolocan", async () => {
@@ -169,7 +169,7 @@ test("cambiar de proyecto mientras carga ignora la respuesta vieja", async () =>
 test("las acciones se juntan por turno e id, y los textos seguidos en una respuesta", async () => {
   const { puente } = doble({
     eventos: [
-      ev(1, { tipo: "Inicio", dato: { ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto" } }),
+      ev(1, { tipo: "Inicio", dato: { ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto", paquete: null } }),
       texto(2, "Ho"),
       texto(3, "la"),
       ev(4, { tipo: "AccionInicia", dato: { id: "a", que: "Probó" } }),
@@ -217,7 +217,7 @@ test("la barra dice el estado de cada proyecto y de cada IA", async () => {
   render(<App puente={puente} />);
   await caja();
   const barra = within(screen.getByRole("complementary"));
-  for (const t of [textos.motores.listo, "Sin instalar", "Falta bwrap"]) expect(await barra.findByText(t)).toBeTruthy();
+  for (const t of [textos.motores.noDisponible, "Sin instalar", "Falta bwrap"]) expect(await barra.findByText(t)).toBeTruthy();
   const estado = (e: Estado) => act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 1, estado: e } }));
   estado({ tipo: "Trabajando" });
   expect(barra.getByText(textos.proyectos.estado.trabajando)).toBeTruthy();
@@ -246,7 +246,7 @@ test("solo se ofrecen los modos del motor, los esfuerzos en español y la elecci
   expect(boton(/^Modelo/).textContent).toContain("el de siempre");
   await usuario.click(boton(/^Uno/));
   await usuario.type(await caja(), "va{Enter}");
-  expect(puente.enviar).toHaveBeenLastCalledWith(1, { texto: "va", modelo: "opus", esfuerzo: "xhigh", modo: "Auto" });
+  expect(puente.enviar).toHaveBeenLastCalledWith(1, { texto: "va", ia: "Claude", modelo: "opus", esfuerzo: "xhigh", modo: "Auto" });
 });
 
 test("carga 200 y pide los anteriores al acercarse arriba, sin mover lo que se lee", async () => {
@@ -287,7 +287,7 @@ test("se puede leer y escribir mientras se revisan las IAs", async () => {
   expect(await screen.findByText("ya estaba")).toBeTruthy();
   expect(screen.getByText(textos.motores.revisando)).toBeTruthy();
   await usuario.type(await caja(), "hola{Enter}");
-  expect(puente.enviar).toHaveBeenCalledWith(1, { texto: "hola", modelo: null, esfuerzo: null, modo: "Auto" });
+  expect(puente.enviar).toHaveBeenCalledWith(1, { texto: "hola", ia: null, modelo: null, esfuerzo: null, modo: "Auto" });
 });
 
 test("si la IA del proyecto no está disponible, se dice y no hay caja", async () => {
