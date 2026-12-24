@@ -204,7 +204,10 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
         }
     }
 
-    let llavero = abrir_llavero(pedido.clave)?;
+    let llavero = match buscar_clave(pedido.clave) {
+        Some(clave) => abrir_llavero(&clave)?,
+        None => None,
+    };
     if let Some(llavero) = &llavero {
         m.poner(&[&"--ro-bind", &llavero.enchufe, &"/run/user/bus"]);
         m.poner(&[&"--setenv", &"DBUS_SESSION_BUS_ADDRESS", &"unix:path=/run/user/bus"]);
@@ -225,6 +228,10 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
 
 /// Dónde está la sesión de la IA en el llavero. `None` si no hay: la CLI dirá que falta iniciar sesión.
 fn buscar_clave(clave: &[(&str, &str)]) -> Option<String> {
+    // Sin datos, el llavero contesta con las claves de todos.
+    if clave.is_empty() {
+        return None;
+    }
     let salida = Command::new("busctl")
         .args(["--user", "--json=short", "--timeout=5", "call", LLAVEROS, "/org/freedesktop/secrets"])
         .args(["org.freedesktop.Secret.Service", "SearchItems", "a{ss}", &clave.len().to_string()])
@@ -254,9 +261,8 @@ fn reglas_llavero(clave: &str) -> [String; 6] {
 }
 
 /// Del bus solo pasa la sesión de la IA: por ahí se podría pedir a otro programa que actúe afuera.
-fn abrir_llavero(clave: &[(&str, &str)]) -> Result<Option<Llavero>, ErrorMotor> {
+fn abrir_llavero(clave: &str) -> Result<Option<Llavero>, ErrorMotor> {
     static CUENTA: AtomicU32 = AtomicU32::new(0);
-    let Some(clave) = buscar_clave(clave) else { return Ok(None) };
     let Some(corredor) = env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else { return Ok(None) };
     if !corredor.join("bus").exists() {
         return Ok(None);
@@ -270,7 +276,7 @@ fn abrir_llavero(clave: &[(&str, &str)]) -> Result<Option<Llavero>, ErrorMotor> 
         .arg(format!("unix:path={}", corredor.join("bus").display()))
         .arg(&enchufe)
         .arg("--filter")
-        .args(reglas_llavero(&clave))
+        .args(reglas_llavero(clave))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -442,11 +448,6 @@ impl Encierro {
             .collect();
         (!nuevos.is_empty())
             .then(|| format!("Aparecieron archivos que pueden lanzar programas. Revísalos: {}", nuevos.join(", ")))
-    }
-
-    #[cfg(test)]
-    fn llavero(&self) -> Option<&Path> {
-        self.llavero.as_ref().map(|l| l.enchufe.as_path())
     }
 }
 
@@ -824,7 +825,9 @@ mod pruebas {
     fn al_cerrar_no_queda_ningun_proceso() {
         let e = escena();
         let encierro = encerrar(&pedido(&e, &e.carpeta, true, "setsid sleep 7341 & sleep 7341")).unwrap();
-        let enchufe = encierro.llavero().map(Path::to_path_buf);
+        assert!(encierro.llavero.is_none());
+        let llavero = abrir_llavero("/org/freedesktop/secrets/collection/prueba/0").unwrap();
+        let enchufe = llavero.as_ref().map(|l| l.enchufe.clone());
         let mut hijo = Command::new(BWRAP).args(&encierro.argumentos).spawn().unwrap();
         let vivos =
             || String::from_utf8(Command::new("ps").args(["-A", "-o", "args="]).output().unwrap().stdout).unwrap();
@@ -835,7 +838,7 @@ mod pruebas {
         assert_eq!(vivos().lines().filter(|l| *l == "sleep 7341").count(), 2);
         hijo.kill().unwrap();
         hijo.wait().unwrap();
-        drop(encierro);
+        drop(llavero);
         let sobra = |l: &str| l == "sleep 7341" || enchufe.as_ref().is_some_and(|e| l.contains(&*e.to_string_lossy()));
         while vivos().lines().any(sobra) && Instant::now() < hasta {
             thread::sleep(Duration::from_millis(20));
