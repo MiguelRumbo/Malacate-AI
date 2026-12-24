@@ -122,21 +122,25 @@ fn mundo() -> Mundo {
     Mundo { carpeta, proyectos, cuotas, modulo, turno: AtomicI64::new(1) }
 }
 
+fn hecho_de(turno: i64, ia: Ia) -> Hecho {
+    Hecho {
+        turno,
+        proyecto: 1,
+        ia,
+        modelo: Some(format!("{ia}-1")),
+        esfuerzo: None,
+        tarea: Some(Tarea::Implementar),
+        a_mano: None,
+        regla: None,
+        resultado: Final::Termino,
+        cuando: INICIO + turno,
+    }
+}
+
 impl Mundo {
     fn hecho(&self, dia: i64, ia: Ia) -> Hecho {
-        let turno = self.turno.fetch_add(1, Ordering::SeqCst);
-        Hecho {
-            turno,
-            proyecto: 1,
-            ia,
-            modelo: Some(format!("{ia}-1")),
-            esfuerzo: None,
-            tarea: Some(Tarea::Implementar),
-            a_mano: None,
-            regla: None,
-            resultado: Final::Termino,
-            cuando: INICIO + dia * DIA + turno,
-        }
+        let hecho = hecho_de(self.turno.fetch_add(1, Ordering::SeqCst), ia);
+        Hecho { cuando: hecho.cuando + dia * DIA, ..hecho }
     }
     fn ve(&self, hecho: Hecho) {
         self.modulo.observar(&hecho).unwrap();
@@ -284,6 +288,79 @@ fn rf_48_deja_puesto_lo_que_la_persona_elige_siempre() {
     assert_eq!(m.aprendidas(), []);
     m.proyectos.reglas.lock().unwrap().ias = vec![Codex];
     assert_eq!(m.ajustes(), []);
+}
+
+#[test]
+fn rf_48_lo_que_eligio_por_falta_de_cuota_no_es_un_gusto() {
+    let m = mundo();
+    m.usa(&[(Claude, 50.0), (Codex, 50.0), (Antigravity, 50.0)]);
+    m.sin_cuota(0, Claude);
+    (0..4).for_each(|_| m.elige_a_mano(0, Codex));
+    assert_eq!(m.ajustes(), []);
+    // Claude ya volvió a trabajar: ahora sí la elige.
+    m.dias(1, 1);
+    (0..3).for_each(|_| m.elige_a_mano(1, Codex));
+    assert_eq!(m.unico().que, Que::Prefiere(Preferencia { ia: Codex, modelo: None, esfuerzo: None }));
+}
+
+#[test]
+fn rf_48_deja_de_ponerlo_cuando_ya_estorba() {
+    let m = mundo();
+    (0..3).for_each(|_| m.elige_a_mano(0, Codex));
+    for ia in [Claude, Antigravity] {
+        m.elige_a_mano(0, ia);
+    }
+    assert_eq!(m.ajustes().len(), 1);
+    m.elige_a_mano(0, Claude);
+    assert_eq!(m.ajustes(), []);
+    // Para volver a ponerlo hacen falta tres elecciones nuevas.
+    (0..2).for_each(|_| m.elige_a_mano(0, Claude));
+    assert_eq!(m.ajustes(), []);
+    m.elige_a_mano(0, Claude);
+    assert_eq!(m.unico().que, Que::Prefiere(Preferencia { ia: Claude, modelo: None, esfuerzo: None }));
+}
+
+/// Los umbrales, con personas inventadas: cuántas veces lo que se deja puesto acierta y cuántas estorba, de cada 100.
+#[test]
+fn rf_48_lo_que_deja_puesto_acierta_mas_de_lo_que_estorba() {
+    let reglas = mundo().reglas();
+    let mide = |persona: &dyn Fn(u64, u64) -> Ia| {
+        let (mut acierta, mut estorba) = (0, 0);
+        for semilla in 1..=200u64 {
+            let mut azar = semilla.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            let (mut hechos, mut desde, mut puesta) = (vec![], 0, None::<Preferencia>);
+            for vez in 0..60 {
+                azar ^= azar << 13;
+                azar ^= azar >> 7;
+                azar ^= azar << 17;
+                let ia = persona(vez, azar >> 20);
+                let elegida = Preferencia { ia, modelo: None, esfuerzo: None };
+                match &puesta {
+                    Some(p) if *p == elegida => acierta += 1,
+                    Some(_) => estorba += 1,
+                    None => {}
+                }
+                hechos.push(Hecho { a_mano: Some(elegida), ..hecho_de(vez as i64, ia) });
+                if let Some((Que::Prefiere(p), _)) = umbrales::prefiere(&hechos[desde..], &reglas) {
+                    puesta = Some(p);
+                } else if puesta.as_ref().is_some_and(|p| umbrales::ya_no_prefiere(&hechos[desde..], p)) {
+                    (puesta, desde) = (None, hechos.len());
+                }
+            }
+        }
+        (acierta / 120, estorba / 120)
+    };
+    let otra = |n: u64| [Codex, Antigravity][(n / 100 % 2) as usize];
+    let casi = |de_cada_100: u64| move |_: u64, n: u64| if n % 100 < de_cada_100 { Claude } else { otra(n) };
+    let cambia = |vez: u64, n: u64| if n % 100 >= 95 { Antigravity } else { [Claude, Codex][(vez / 30) as usize] };
+    let sin_gusto = |_: u64, n: u64| [Claude, Codex, Antigravity][(n % 3) as usize];
+    let medidas = [mide(&casi(90)), mide(&casi(75)), mide(&cambia), mide(&sin_gusto)];
+    println!("{medidas:?}");
+    let [fiel, casi_siempre, cambio, ninguno] = medidas;
+    assert!(fiel.0 >= 75 && fiel.1 <= 12, "{medidas:?}");
+    assert!(casi_siempre.0 >= 2 * casi_siempre.1, "{medidas:?}");
+    assert!(cambio.0 >= 75 && cambio.1 <= 12, "{medidas:?}");
+    assert!(ninguno.1 <= 25, "{medidas:?}");
 }
 
 #[test]
@@ -556,10 +633,10 @@ fn recorrido_de_60_dias_inventados() {
             respondida = true;
         }
     }
-    let codex = Preferencia { ia: Codex, modelo: None, esfuerzo: None };
+    // Codex siempre fue por necesidad: no es lo que prefiere.
     let mut hay: Vec<Que> = m.aprendido().ajustes.into_iter().map(|a| a.que).collect();
     hay.sort_by_key(|que| format!("{que:?}"));
-    assert_eq!(hay, [Que::Documenta { ia: Antigravity }, Que::Prefiere(codex), programa()]);
+    assert_eq!(hay, [Que::Documenta { ia: Antigravity }, programa()]);
     assert_eq!(m.aprendidas().len(), 2);
     assert_eq!(m.elige(Tarea::Documentar).0, Antigravity);
     assert_eq!(m.elige(Tarea::Implementar).0, Antigravity);

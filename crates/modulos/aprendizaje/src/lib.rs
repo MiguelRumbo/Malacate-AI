@@ -197,13 +197,17 @@ impl ModuloAprendizaje {
 
         let reglas = self.reglas(proyecto)?;
         let preferir = Que::Prefiere(Preferencia { ia: Ia::Claude, modelo: None, esfuerzo: None });
+        let anterior = hay(&preferir);
         if let Some((que, casos)) = umbrales::prefiere(desde_el_corte(&preferir), &reglas) {
-            let anterior = hay(&preferir);
             if anterior.is_none_or(|f| f.que != que) {
                 let mut fila = nueva(que, casos, Estado::Activo);
                 fila.id = anterior.map_or(0, |f| f.id);
                 self.guardar(&mut fila)?;
             }
+        } else if let Some(fila @ Fila { que: Que::Prefiere(puesta), .. }) = anterior
+            && umbrales::ya_no_prefiere(desde_el_corte(&preferir), puesta)
+        {
+            self.cambia_estado(fila.clone(), Estado::Deshecho, cuando)?;
         }
 
         let rechazadas: Vec<Que> =

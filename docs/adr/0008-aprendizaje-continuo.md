@@ -42,7 +42,7 @@ La investigación recomendaba solo sugerir el ejemplo de Antigravity. Se eligió
 
 ### Negativas
 
-- Los umbrales son propuestas sin medir; se corrigen con el uso.
+- Los umbrales se [midieron con personas inventadas](../investigacion/2026-12-24-umbrales-del-aprendizaje.md); se corrigen con el uso.
 - Las señales engañan: aceptar un cambio no prueba que esté bien.
 - Guardar hábitos puede sentirse como vigilancia. Por eso se ve, se pausa y se borra.
 
