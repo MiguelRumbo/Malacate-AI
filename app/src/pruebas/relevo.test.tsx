@@ -241,6 +241,7 @@ test("Memoria: agregar, editar, quitar con confirmación y errores explicados", 
   const { puente } = doble({ decisiones: [{ id: 1, proyecto: 1, texto: "Precios con IVA" }] });
   render(<App puente={puente} />);
   await caja();
+  await usuario.click(boton("Contexto"));
   await usuario.click(boton("Memoria"));
   expect(await screen.findByText("Precios con IVA")).toBeTruthy();
   expect(cuerpo()).toContain("Todas las IAs de este proyecto");

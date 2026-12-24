@@ -9,6 +9,7 @@ use contratos::permisos::Modo;
 use contratos::proyectos::Relevo;
 use contratos::reparto::PorQue;
 use nucleo::ahora;
+use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -510,4 +511,23 @@ fn rf_16_continuar_tras_un_relevo_sigue_con_la_que_trabajaba() {
     mundo.cuotas.0.lock().unwrap().clear();
     mundo.hilos.continuar(mundo.hilo, None).unwrap();
     listo_con(&mundo, 1, 2);
+}
+
+#[test]
+fn rf_54_cada_ia_recibe_solo_las_lecturas_suyas() {
+    let mundo = Mundo::nuevo();
+    let sube = |ruta: &str| mundo.contexto.lecturas.lock().unwrap().push((Ia::Claude, ruta.into()));
+    mundo.contexto.lecturas.lock().unwrap().push((Ia::Codex, "/ajeno".into()));
+    for (i, ruta) in [None, Some("/marca"), None].into_iter().enumerate() {
+        ruta.into_iter().for_each(sube);
+        mundo.claude.guion(vec![sesion("s1"), fin()]);
+        mundo.enviar("sigue");
+        listo_con(&mundo, i + 1, 0);
+    }
+    let recibidos = mundo.claude.registro.recibidos.lock().unwrap();
+    let lecturas: Vec<_> = recibidos.iter().map(|p| p.lecturas.clone()).collect();
+    assert_eq!(lecturas, [vec![], vec![PathBuf::from("/marca")], vec!["/marca".into()]]);
+    // Un archivo nuevo se anuncia una vez.
+    let armados = mundo.contexto.armados.lock().unwrap();
+    assert_eq!((armados.len(), armados[0].ia, armados[0].sabia.as_deref()), (1, Some(Ia::Claude), Some("[]")));
 }

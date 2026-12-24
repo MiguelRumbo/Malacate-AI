@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: corte 1A construido, con pantalla; faltan las reglas recordadas (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.4.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -56,6 +56,8 @@ También pregunta por:
 - Un comodín inicial (`*`, `?`, `[`) después de que el comando ya cambió algo: un archivo recién creado podría volverse una opción.
 - Cambios en `.git`, `.claude`, `.codex`, `.vscode`, `.cargo`, `.github/workflows` y otros archivos que dan permisos o lanzan programas.
 - Todo, si la carpeta del hilo es la raíz del disco o la carpeta personal.
+
+**Lo que la persona adjuntó** (`Lugar.lecturas`) se puede leer aunque esté fuera de la copia, y nada más: con la acción de leer o con `ls`, `cat`, `head`, `tail`, `wc`, `sort`, `uniq`, `diff`, `sed`, `grep`, `rg` y `find`. Escribir, copiar desde ahí, entrar con `cd` o usarlo con otro programa pregunta; sus contraseñas también. La ruta se resuelve por completo: un enlace dentro de lo adjunto no lleva a otro lado.
 
 En Plan proceden las lecturas y los comandos que solo leen; un comando que cambia algo pregunta y editar un archivo se niega.
 

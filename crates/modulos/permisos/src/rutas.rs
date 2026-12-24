@@ -18,6 +18,8 @@ pub type R<T = ()> = Result<T, &'static str>;
 pub struct Carpeta {
     dada: PathBuf,
     pub real: PathBuf,
+    /// Lo que se puede leer fuera de ella.
+    pub lecturas: Vec<PathBuf>,
 }
 
 pub struct Ruta {
@@ -35,11 +37,25 @@ impl Carpeta {
         if !dada.is_absolute() || !real.is_dir() || casa.starts_with(&real) {
             return Err(GENERAL);
         }
-        Ok(Carpeta { dada: dada.into(), real })
+        Ok(Carpeta { dada: dada.into(), real, lecturas: Vec::new() })
     }
 
     pub fn leer(&self, base: &Path, ruta: &Path) -> R<Ruta> {
         self.resolver(base, ruta, false)
+    }
+
+    /// Como `leer`, y también dentro de lo que la persona adjuntó. Solo para lo que nada más lee.
+    pub fn leer_adjunto(&self, base: &Path, ruta: &Path) -> R<Ruta> {
+        let fallo = match self.leer(base, ruta) {
+            Err(FUERA) if ruta.is_absolute() => FUERA,
+            otro => return otro,
+        };
+        // Resuelto del todo: un enlace puesto dentro no lleva a otro lado.
+        let real = ruta.canonicalize().map_err(|_| RUTA_DUDOSA)?;
+        let relativa = self.lecturas.iter().find_map(|l| real.strip_prefix(l).ok()).ok_or(fallo)?;
+        permitida(&nombres(relativa), false)?;
+        permitida(&nombres(Path::new(ruta.file_name().unwrap_or_default())), false)?;
+        Ok(Ruta { real, por_enlace: false })
     }
 
     pub fn escribir(&self, base: &Path, ruta: &Path) -> R<Ruta> {

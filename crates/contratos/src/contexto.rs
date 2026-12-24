@@ -1,8 +1,9 @@
-//! Contrato de `contexto`, versión 0.1.0.
+//! Contrato de `contexto`, versión 0.2.0.
 
 use crate::git::EstadoGit;
 use crate::motores::Ia;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 
 /// Algo que toda IA del proyecto debe saber. La escribe la persona.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -22,9 +23,61 @@ pub struct Intervencion {
     pub hizo: Vec<String>,
 }
 
+/// Algo que la persona puso al alcance de las IAs del proyecto.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Adjunto {
+    pub id: i64,
+    pub proyecto: i64,
+    pub nombre: String,
+    pub origen: Origen,
+    /// Viaja completo en cada hilo nuevo. Si no, la IA sabe que existe y lo abre si le hace falta.
+    pub fijado: bool,
+    /// Las IAs que no lo reciben ni ven su nombre.
+    pub apagadas: Vec<Ia>,
+    /// Estimado, si se enviara completo. `None`: no es texto y no se puede saber.
+    pub tokens: Option<u32>,
+    /// Milisegundos Unix.
+    pub creado: i64,
+    /// Ya no está donde se dejó.
+    pub falta: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Origen {
+    /// Una copia que guarda Malacate: el original puede cambiar o borrarse.
+    Archivo,
+    /// Se lee lo que haya en ella cada vez.
+    Carpeta {
+        ruta: PathBuf,
+    },
+    Enlace {
+        url: String,
+    },
+}
+
+/// Un archivo o carpeta elegido, antes de agregarlo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Candidato {
+    pub nombre: String,
+    pub carpeta: bool,
+    pub tokens: Option<u32>,
+    /// Líneas que parecen tener una contraseña o una llave.
+    pub secretos: Vec<u32>,
+    /// Por qué no se puede agregar.
+    pub problema: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Material {
     pub proyecto: i64,
+    /// La que lo recibe: solo ve los adjuntos que no están apagados para ella.
+    pub ia: Option<Ia>,
+    /// Lo que ya sabía, como lo devolvió `Contexto::conoce`.
+    pub sabia: Option<String>,
     /// El primer mensaje de la conversación.
     pub objetivo: Option<String>,
     /// Lo que la IA que entra no vio, por turnos, del más viejo al más nuevo.
@@ -43,6 +96,8 @@ pub struct Paquete {
     pub decisiones: u32,
     /// Archivos cambiados. `None`: sin repositorio o no se pudo leer.
     pub archivos: Option<u32>,
+    /// Los que puede usar, fijados o no.
+    pub adjuntos: u32,
     pub turnos: u32,
     /// Turnos que no cupieron.
     pub omitidos: u32,
@@ -55,6 +110,12 @@ pub enum ErrorContexto {
     TextoVacio,
     /// La decisión pasa del tamaño máximo.
     MuyLargo,
+    /// Lo fijado pasaría del máximo.
+    NoCabe,
+    /// Trae algo que parece una contraseña o una llave, en estas líneas.
+    Secretos(Vec<u32>),
+    /// Eso no se puede adjuntar, y por qué.
+    NoSePuede(String),
     NoExiste,
     Base(String),
 }
@@ -67,4 +128,18 @@ pub trait Contexto: Send + Sync {
     fn guardar_decision(&self, proyecto: i64, texto: &str) -> Result<Decision, ErrorContexto>;
     fn cambiar_decision(&self, id: i64, texto: &str) -> Result<Decision, ErrorContexto>;
     fn quitar_decision(&self, id: i64) -> Result<(), ErrorContexto>;
+    fn adjuntos(&self, proyecto: i64) -> Result<Vec<Adjunto>, ErrorContexto>;
+    /// Mira un archivo o una carpeta sin agregarlo.
+    fn revisar(&self, ruta: &Path) -> Candidato;
+    /// Copia un archivo o vincula una carpeta. Con `tapar`, la copia va sin lo que parezca un secreto; sin él, si lo
+    /// hay, falla con `Secretos`.
+    fn adjuntar(&self, proyecto: i64, ruta: &Path, tapar: bool, apagadas: &[Ia]) -> Result<Adjunto, ErrorContexto>;
+    fn adjuntar_enlace(&self, proyecto: i64, url: &str, apagadas: &[Ia]) -> Result<Adjunto, ErrorContexto>;
+    fn cambiar_adjunto(&self, id: i64, fijado: bool, apagadas: &[Ia]) -> Result<Adjunto, ErrorContexto>;
+    /// Lo saca del proyecto. El archivo de la persona no se toca.
+    fn quitar_adjunto(&self, id: i64) -> Result<(), ErrorContexto>;
+    /// Las carpetas de lo adjunto que esa IA puede leer.
+    fn lecturas(&self, proyecto: i64, ia: Ia) -> Result<Vec<PathBuf>, ErrorContexto>;
+    /// Lo que esa IA sabrá del proyecto al recibir un paquete ahora: decisiones y adjuntos. Solo sirve para comparar.
+    fn conoce(&self, proyecto: i64, ia: Ia) -> Result<String, ErrorContexto>;
 }

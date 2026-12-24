@@ -1,7 +1,7 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
-use contratos::contexto::{Decision, ErrorContexto, Paquete};
+use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::git::{Copia, ErrorGit};
 use contratos::hilos::*;
@@ -190,4 +190,60 @@ pub fn cambiar_decision(taller: State<'_, Taller>, id: i64, texto: String) -> Re
 #[tauri::command(async)]
 pub fn quitar_decision(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorContexto> {
     taller.contexto.quitar_decision(id)
+}
+
+#[tauri::command(async)]
+pub fn adjuntos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
+    taller.contexto.adjuntos(proyecto)
+}
+
+/// Lo elegido en el diálogo del sistema, ya revisado. Vacío: la persona lo cerró.
+#[tauri::command(async)]
+pub fn elegir_para_adjuntar(app: AppHandle, taller: State<'_, Taller>, carpeta: bool) -> Vec<Candidato> {
+    let dialogo = app.dialog().file();
+    let elegidos =
+        if carpeta { dialogo.blocking_pick_folder().map(|c| vec![c]) } else { dialogo.blocking_pick_files() };
+    let rutas: Vec<PathBuf> = elegidos.into_iter().flatten().filter_map(|r| r.into_path().ok()).collect();
+    let candidatos = rutas.iter().map(|r| taller.contexto.revisar(r)).collect();
+    *taller.por_adjuntar.lock().unwrap_or_else(PoisonError::into_inner) = rutas;
+    candidatos
+}
+
+/// `cual` es el lugar que ocupa en lo último que se eligió: la ruta no viene de la pantalla.
+#[tauri::command(async)]
+pub fn adjuntar(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cual: usize,
+    tapar: bool,
+    apagadas: Vec<Ia>,
+) -> Result<Adjunto, ErrorContexto> {
+    let ruta = taller.por_adjuntar.lock().unwrap_or_else(PoisonError::into_inner).get(cual).cloned();
+    let ruta = ruta.ok_or_else(|| ErrorContexto::NoSePuede("Elígelo otra vez.".into()))?;
+    taller.contexto.adjuntar(proyecto, &ruta, tapar, &apagadas)
+}
+
+#[tauri::command(async)]
+pub fn adjuntar_enlace(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    url: String,
+    apagadas: Vec<Ia>,
+) -> Result<Adjunto, ErrorContexto> {
+    taller.contexto.adjuntar_enlace(proyecto, &url, &apagadas)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_adjunto(
+    taller: State<'_, Taller>,
+    id: i64,
+    fijado: bool,
+    apagadas: Vec<Ia>,
+) -> Result<Adjunto, ErrorContexto> {
+    taller.contexto.cambiar_adjunto(id, fijado, &apagadas)
+}
+
+#[tauri::command(async)]
+pub fn quitar_adjunto(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorContexto> {
+    taller.contexto.quitar_adjunto(id)
 }

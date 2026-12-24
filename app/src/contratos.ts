@@ -158,13 +158,51 @@ texto: string, objetivo: string | null, decisiones: number,
 /**
  * Archivos cambiados. `None`: sin repositorio o no se pudo leer.
  */
-archivos: number | null, turnos: number, 
+archivos: number | null, 
+/**
+ * Los que puede usar, fijados o no.
+ */
+adjuntos: number, turnos: number, 
 /**
  * Turnos que no cupieron.
  */
 omitidos: number, };
 
-export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
+export type Origen = { "tipo": "Archivo" } | { "tipo": "Carpeta", "dato": { ruta: string, } } | { "tipo": "Enlace", "dato": { url: string, } };
+
+export type Adjunto = { id: number, proyecto: number, nombre: string, origen: Origen, 
+/**
+ * Viaja completo en cada hilo nuevo. Si no, la IA sabe que existe y lo abre si le hace falta.
+ */
+fijado: boolean, 
+/**
+ * Las IAs que no lo reciben ni ven su nombre.
+ */
+apagadas: Array<Ia>, 
+/**
+ * Estimado, si se enviara completo. `None`: no es texto y no se puede saber.
+ */
+tokens: number | null, 
+/**
+ * Milisegundos Unix.
+ */
+creado: number, 
+/**
+ * Ya no está donde se dejó.
+ */
+falta: boolean, };
+
+export type Candidato = { nombre: string, carpeta: boolean, tokens: number | null, 
+/**
+ * Líneas que parecen tener una contraseña o una llave.
+ */
+secretos: Array<number>, 
+/**
+ * Por qué no se puede agregar.
+ */
+problema: string | null, };
+
+export type ErrorContexto = { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "NoCabe" } | { "tipo": "Secretos", "dato": Array<number> } | { "tipo": "NoSePuede", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "Base", "dato": string };
 
 export type EstadoCopia = { "tipo": "Sana", "dato": { 
 /**

@@ -1,5 +1,5 @@
-use contratos::permisos::{Accion, Modo, Veredicto};
-use permisos::evaluar;
+use contratos::permisos::{Accion, Lugar, Modo, Veredicto};
+use permisos::{evaluar, evaluar_en};
 use std::fs;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
@@ -933,6 +933,60 @@ fn respeta_la_carpeta_de_la_accion() {
     motivo(en("ls", Path::new("..")));
     motivo(en("ls", &e.carpeta.join("noexiste")));
     motivo(en("ls", &e.carpeta.join("a.txt")));
+}
+
+#[test]
+fn rf_54_lo_adjunto_se_lee_y_nada_mas() {
+    let e = escena();
+    fs::write(e.ajena.join(".env"), "x").unwrap();
+    let limpia = e.ajena.join("limpia");
+    fs::create_dir_all(limpia.join("sub")).unwrap();
+    fs::write(limpia.join("sub/guía 1.md"), "x").unwrap();
+    symlink("/etc/passwd", e.ajena.join("salida")).unwrap();
+    symlink(".env", e.ajena.join("inocente")).unwrap();
+    let a = e.ajena.display();
+    let lugar = Lugar { proyecto: 1, carpeta: e.carpeta.clone(), lecturas: vec![e.ajena.clone()] };
+    let ver = |accion: Accion| evaluar_en(Modo::Auto, &accion, &lugar);
+    let corre = |comando: String| ver(Accion::Ejecutar { comando, carpeta: None });
+
+    for bueno in [
+        format!("cat {a}/secreto.txt"),
+        format!("cat '{a}/limpia/sub/guía 1.md' | head -5 | wc -l"),
+        format!("ls {a}"),
+        format!("grep -n x {a}/secreto.txt a.txt"),
+        format!("grep -r x {a}/limpia"),
+        format!("sed -n 1,5p {a}/secreto.txt"),
+        format!("diff {a}/secreto.txt a.txt"),
+    ] {
+        assert_eq!(corre(bueno.clone()), Veredicto::Permitir, "{bueno}");
+        motivo(ejecutar(&e, Modo::Auto, &bueno));
+    }
+    for malo in [
+        format!("cat {a}/.env"),
+        format!("cat {a}/salida"),
+        format!("cat {a}/inocente"),
+        format!("cat {a}/../copia/conf/.env"),
+        format!("cat {a}/no-existe"),
+        format!("cat {a}2/x"),
+        format!("grep -r x {a}"),
+        format!("echo x > {a}/secreto.txt"),
+        format!("sort -o {a}/secreto.txt a.txt"),
+        format!("sed -i s/x/y/ {a}/secreto.txt"),
+        format!("rm {a}/secreto.txt"),
+        format!("cp {a}/secreto.txt b.txt"),
+        format!("cd {a} && ls"),
+        format!("git -C {a} status"),
+        format!("pytest {a}"),
+        format!("make -C {a}"),
+    ] {
+        assert_ne!(corre(malo.clone()), Veredicto::Permitir, "{malo}");
+    }
+    let en = |ruta: &str| vec![e.ajena.join(ruta)];
+    assert_eq!(ver(Accion::Leer { rutas: en("secreto.txt") }), Veredicto::Permitir);
+    motivo(ver(Accion::Leer { rutas: en(".env") }));
+    motivo(ver(Accion::Leer { rutas: en("salida") }));
+    motivo(ver(Accion::Escribir { rutas: en("secreto.txt") }));
+    motivo(ver(Accion::Ejecutar { comando: "ls".into(), carpeta: Some(e.ajena.clone()) }));
 }
 
 // Acciones que no son comandos

@@ -1,7 +1,7 @@
-//! Contrato de `permisos`, versión 0.3.0.
+//! Contrato de `permisos`, versión 0.4.0.
 
 use serde::{Deserialize, Serialize};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -10,6 +10,16 @@ pub enum Modo {
     Preguntar,
     Auto,
     SinFreno,
+}
+
+/// Dónde trabaja el hilo que pide la acción.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Lugar {
+    pub proyecto: i64,
+    /// La copia de trabajo.
+    pub carpeta: PathBuf,
+    /// Carpetas de fuera que esta IA puede leer, nunca cambiar: lo que la persona adjuntó.
+    pub lecturas: Vec<PathBuf>,
 }
 
 /// Lo que una IA quiere hacer, dicho igual para todas.
@@ -79,7 +89,7 @@ pub enum ErrorPermisos {
 }
 
 pub trait Permisos: Send + Sync {
-    fn evaluar(&self, modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto;
+    fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto;
     fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos>;
     /// `None` mientras la persona no decide. Un error nunca es un sí.
     fn respuesta(&self, id: i64) -> Result<Option<Respuesta>, ErrorPermisos>;

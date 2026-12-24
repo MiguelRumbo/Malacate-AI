@@ -3,7 +3,7 @@ import { App, VISTAS } from "./App";
 import { puenteDelEntorno } from "./puente";
 import "./ui/tokens.css";
 
-// `?escena=vacio|permiso|agregar|relevo|espera|motores|memoria|trabajo` elige qué enseña el navegador; dentro de la ventana no hace nada.
+// `?escena=vacio|permiso|agregar|relevo|espera|motores|contexto|trabajo` elige qué enseña el navegador; dentro de la ventana no hace nada.
 const escena = new URLSearchParams(location.search).get("escena");
 const puente = puenteDelEntorno(escena);
 

@@ -1,8 +1,7 @@
 use crate::repositorio;
 use contratos::avisos::Aviso;
-use contratos::permisos::{Accion, ErrorPermisos, Modo, Permisos, Respuesta, Solicitud, Veredicto};
+use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Respuesta, Solicitud, Veredicto};
 use nucleo::{Avisos, Base, ahora};
-use std::path::Path;
 
 pub struct ModuloPermisos {
     base: Base,
@@ -20,8 +19,8 @@ impl ModuloPermisos {
 }
 
 impl Permisos for ModuloPermisos {
-    fn evaluar(&self, modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto {
-        crate::evaluar(modo, accion, carpeta)
+    fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
+        crate::evaluar_en(modo, accion, lugar)
     }
 
     fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos> {

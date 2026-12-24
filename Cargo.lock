@@ -332,6 +332,7 @@ version = "0.1.0"
 dependencies = [
  "contratos",
  "nucleo",
+ "serde",
  "serde_json",
  "tempfile",
 ]

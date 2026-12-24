@@ -2,7 +2,9 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Adjunto,
   Aviso,
+  Candidato,
   Contenido,
   Copia,
   CuotaDeIa,
@@ -52,6 +54,14 @@ export interface Puente {
   guardarDecision(proyecto: number, texto: string): Promise<Decision>;
   cambiarDecision(id: number, texto: string): Promise<Decision>;
   quitarDecision(id: number): Promise<void>;
+  adjuntos(proyecto: number): Promise<Adjunto[]>;
+  /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
+  elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
+  /** `cual` es el lugar en lo último que devolvió `elegirParaAdjuntar`. */
+  adjuntar(proyecto: number, cual: number, tapar: boolean, apagadas: Ia[]): Promise<Adjunto>;
+  adjuntarEnlace(proyecto: number, url: string, apagadas: Ia[]): Promise<Adjunto>;
+  cambiarAdjunto(id: number, fijado: boolean, apagadas: Ia[]): Promise<Adjunto>;
+  quitarAdjunto(id: number): Promise<void>;
   permisosPendientes(): Promise<Solicitud[]>;
   resolverPermiso(id: number, permitir: boolean): Promise<void>;
   /** Devuelve la función que deja de escuchar. */
@@ -85,6 +95,12 @@ export const puenteTauri: Puente = {
   guardarDecision: (proyecto, texto) => pedir("guardar_decision", { proyecto, texto }),
   cambiarDecision: (id, texto) => pedir("cambiar_decision", { id, texto }),
   quitarDecision: (id) => pedir("quitar_decision", { id }),
+  adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
+  elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
+  adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),
+  adjuntarEnlace: (proyecto, url, apagadas) => pedir("adjuntar_enlace", { proyecto, url, apagadas }),
+  cambiarAdjunto: (id, fijado, apagadas) => pedir("cambiar_adjunto", { id, fijado, apagadas }),
+  quitarAdjunto: (id) => pedir("quitar_adjunto", { id }),
   permisosPendientes: () => pedir("permisos_pendientes"),
   resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
   escuchar(cb) {
@@ -154,6 +170,24 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     if (texto.length > 2000) throw { tipo: "MuyLargo" };
     return texto.trim();
   };
+  const adjunto = (proyecto: number, nombre: string, origen: Adjunto["origen"], apagadas: Ia[], tokens: number | null): Adjunto => ({
+    id: ++ultima,
+    proyecto,
+    nombre,
+    origen,
+    fijado: false,
+    apagadas,
+    tokens,
+    creado: Date.now(),
+    falta: false,
+  });
+  let adjuntos: Adjunto[] = [
+    { ...adjunto(1, t.adjuntos.plan, { tipo: "Archivo" }, [], 1_800), fijado: true },
+    adjunto(1, t.adjuntos.carpeta, { tipo: "Carpeta", dato: { ruta: `/ejemplo/${t.adjuntos.carpeta}` } }, [], null),
+    adjunto(1, t.adjuntos.enlace, { tipo: "Enlace", dato: { url: t.adjuntos.enlace } }, ["Antigravity"], null),
+    adjunto(1, t.adjuntos.foto, { tipo: "Archivo" }, [], null),
+  ];
+  let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now() },
@@ -304,7 +338,42 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       avisar({ tipo: "Proyecto", dato: structuredClone(proyecto) });
       return structuredClone(proyecto);
     },
-    paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, archivos: 6, turnos: 2, omitidos: 0 }),
+    adjuntos: async (proyecto) => structuredClone(adjuntos.filter((a) => a.proyecto === proyecto)),
+    async elegirParaAdjuntar(carpeta) {
+      const uno = { carpeta, tokens: null, secretos: [], problema: null };
+      candidatos = carpeta
+        ? [{ ...uno, nombre: t.adjuntos.otraCarpeta }]
+        : [
+            { ...uno, nombre: t.adjuntos.manual, tokens: 4_200 },
+            { ...uno, nombre: t.adjuntos.claves, tokens: 90, secretos: [3] },
+          ];
+      return structuredClone(candidatos);
+    },
+    async adjuntar(proyecto, cual, tapar, apagadas) {
+      const c = candidatos[cual];
+      if (!c) throw { tipo: "NoSePuede", dato: "" };
+      if (c.secretos.length && !tapar) throw { tipo: "Secretos", dato: c.secretos };
+      const origen: Adjunto["origen"] = c.carpeta ? { tipo: "Carpeta", dato: { ruta: `/ejemplo/${c.nombre}` } } : { tipo: "Archivo" };
+      const nuevo = adjunto(proyecto, c.nombre, origen, apagadas, c.tokens);
+      adjuntos.push(nuevo);
+      return structuredClone(nuevo);
+    },
+    async adjuntarEnlace(proyecto, url, apagadas) {
+      if (!/^https?:\/\/\S+$/.test(url.trim())) throw { tipo: "NoSePuede", dato: t.adjuntos.malEnlace };
+      const nuevo = adjunto(proyecto, url.trim(), { tipo: "Enlace", dato: { url: url.trim() } }, apagadas, null);
+      adjuntos.push(nuevo);
+      return structuredClone(nuevo);
+    },
+    async cambiarAdjunto(id, fijado, apagadas) {
+      const uno = adjuntos.find((a) => a.id === id);
+      if (!uno) throw { tipo: "NoExiste" };
+      Object.assign(uno, { fijado, apagadas });
+      return structuredClone(uno);
+    },
+    async quitarAdjunto(id) {
+      adjuntos = adjuntos.filter((a) => a.id !== id);
+    },
+    paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, adjuntos: 4, archivos: 6, turnos: 2, omitidos: 0 }),
     decisiones: async (proyecto) => structuredClone(decisiones.filter((d) => d.proyecto === proyecto)),
     async guardarDecision(proyecto, texto) {
       const nueva = { id: ++ultima, proyecto, texto: conTexto(texto) };

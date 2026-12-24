@@ -34,6 +34,8 @@ pub struct Taller {
     pub avisos: Avisos,
     /// La última carpeta que la persona eligió en el diálogo del sistema.
     pub elegida: Mutex<Option<PathBuf>>,
+    /// Lo último que eligió para adjuntar.
+    pub por_adjuntar: Mutex<Vec<PathBuf>>,
     _candado: Candado,
 }
 
@@ -57,8 +59,9 @@ impl Taller {
             Arc::new(ModuloPermisos::abrir(base.clone(), avisos.clone()).map_err(|e| falla(format!("{e:?}")))?);
         let cuotas = ModuloCuotas::abrir(base.clone(), avisos.clone(), motores.clone());
         let cuotas: Arc<dyn Cuotas> = Arc::new(cuotas.map_err(|e| falla(format!("{e:?}")))?);
-        let contexto: Arc<dyn Contexto> =
-            Arc::new(ModuloContexto::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
+        let contexto: Arc<dyn Contexto> = Arc::new(
+            ModuloContexto::abrir(base.clone(), &datos.join("adjuntos"), casa).map_err(|e| falla(format!("{e:?}")))?,
+        );
         let git: Arc<dyn Git> = Arc::new(ModuloGit);
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -72,9 +75,20 @@ impl Taller {
         };
         let hilos = ModuloHilos::abrir(base, avisos.clone(), servicios);
         let hilos: Arc<dyn Hilos> = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
-        let elegida = Mutex::default();
-        let taller =
-            Self { proyectos, permisos, cuotas, contexto, git, hilos, motores, avisos, elegida, _candado: candado };
+        let (elegida, por_adjuntar) = Default::default();
+        let taller = Self {
+            proyectos,
+            permisos,
+            cuotas,
+            contexto,
+            git,
+            hilos,
+            motores,
+            avisos,
+            elegida,
+            por_adjuntar,
+            _candado: candado,
+        };
         // Sin esperar: cada IA tarda segundos en contestar.
         taller.leer_cuotas();
         Ok(taller)

@@ -14,7 +14,9 @@ fn modulo() -> (tempfile::TempDir, ModuloContexto) {
 }
 
 fn abrir(carpeta: &tempfile::TempDir) -> ModuloContexto {
-    ModuloContexto::abrir(Base::abrir(&carpeta.path().join("datos.db")).unwrap()).unwrap()
+    let (raiz, casa) = (carpeta.path().join("adjuntos"), carpeta.path().join("casa"));
+    std::fs::create_dir_all(&casa).unwrap();
+    ModuloContexto::abrir(Base::abrir(&carpeta.path().join("datos.db")).unwrap(), &raiz, &casa).unwrap()
 }
 
 fn dice(quien: Option<Ia>, dijo: &str) -> Intervencion {
@@ -22,7 +24,7 @@ fn dice(quien: Option<Ia>, dijo: &str) -> Intervencion {
 }
 
 fn material(turnos: Vec<Vec<Intervencion>>) -> Material {
-    Material { proyecto: 1, objetivo: Some("Terminar el carrito".into()), historia: turnos, git: None }
+    Material { proyecto: 1, objetivo: Some("Terminar el carrito".into()), historia: turnos, ..Material::default() }
 }
 
 fn datos(paquete: &Paquete) -> Value {
@@ -196,6 +198,7 @@ fn los_secretos_no_llegan_al_paquete_ni_a_la_base() {
             total: 1,
             commits: vec![format!("quita {secreto}")],
         }),
+        ..Material::default()
     };
     let p = m.armar(&pedido).unwrap();
     assert!(!p.texto.contains("ghp_") && !p.objetivo.as_ref().unwrap().contains("ghp_"), "{}", p.texto);

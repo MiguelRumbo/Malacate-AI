@@ -8,7 +8,7 @@ mod solicitudes;
 
 pub use solicitudes::ModuloPermisos;
 
-use contratos::permisos::{Accion, Modo, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, Veredicto};
 use nucleo::es_credencial;
 use ordenes::Revision;
 use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
@@ -21,13 +21,17 @@ const RUTAS_MAXIMAS: usize = 1000;
 
 /// `carpeta` es la copia de trabajo del hilo.
 pub fn evaluar(modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto {
+    evaluar_en(modo, accion, &Lugar { carpeta: carpeta.into(), ..Lugar::default() })
+}
+
+pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
     if modo == Modo::SinFreno {
         return Veredicto::Permitir;
     }
     if modo == Modo::Plan && matches!(accion, Accion::Escribir { .. }) {
         return Veredicto::Negar { motivo: "En modo Plan no se cambian archivos".into() };
     }
-    match revisar(accion, carpeta) {
+    match revisar(accion, lugar) {
         Ok(alcance)
             if modo == Modo::Auto
                 || alcance == Alcance::Lee
@@ -49,13 +53,14 @@ enum Alcance {
     Cambia,
 }
 
-fn revisar(accion: &Accion, carpeta: &Path) -> Result<Alcance, String> {
-    let carpeta = Carpeta::abrir(carpeta)?;
+fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
+    let mut carpeta = Carpeta::abrir(&lugar.carpeta)?;
+    carpeta.lecturas.clone_from(&lugar.lecturas);
     match accion {
         Accion::Leer { rutas } => {
             let mut presupuesto = 50_000;
             for ruta in revisables(rutas)? {
-                let real = carpeta.leer(&carpeta.real, ruta)?.real;
+                let real = carpeta.leer_adjunto(&carpeta.real, ruta)?.real;
                 sin_credenciales(&real, &Alcanza { ocultos: true, ..Default::default() }, &mut presupuesto)?;
             }
             Ok(Alcance::Lee)

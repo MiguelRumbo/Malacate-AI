@@ -1,7 +1,7 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
 use contratos::consumo::*;
-use contratos::contexto::{self, Contexto, ErrorContexto, Material, Paquete};
+use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
 use contratos::git::*;
 use contratos::hilos::*;
@@ -221,7 +221,7 @@ pub struct PermisosDoble {
 }
 
 impl Permisos for PermisosDoble {
-    fn evaluar(&self, _: Modo, _: &Accion, _: &Path) -> Veredicto {
+    fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         self.veredicto.lock().unwrap().clone()
     }
     fn pedir(&self, hilo: i64, accion: &Accion, motivo: &str) -> Result<Solicitud, ErrorPermisos> {
@@ -325,6 +325,7 @@ impl Reparto for RepartoDoble {
 pub struct ContextoDoble {
     pub armados: Mutex<Vec<Material>>,
     pub decisiones: Mutex<Vec<String>>,
+    pub lecturas: Mutex<Vec<(Ia, PathBuf)>>,
 }
 
 impl Contexto for ContextoDoble {
@@ -334,7 +335,8 @@ impl Contexto for ContextoDoble {
         let id = armados.len() as i64;
         let objetivo = material.objetivo.clone();
         let turnos = material.historia.len() as u32;
-        Ok(Paquete { id, texto: format!("PAQUETE {id}"), objetivo, decisiones: 0, archivos: None, turnos, omitidos: 0 })
+        let texto = format!("PAQUETE {id}");
+        Ok(Paquete { id, texto, objetivo, decisiones: 0, adjuntos: 0, archivos: None, turnos, omitidos: 0 })
     }
     fn paquete(&self, _: i64) -> Result<Paquete, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
@@ -351,6 +353,35 @@ impl Contexto for ContextoDoble {
     }
     fn quitar_decision(&self, _: i64) -> Result<(), ErrorContexto> {
         Err(ErrorContexto::NoExiste)
+    }
+    fn adjuntos(&self, _: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
+        Ok(Vec::new())
+    }
+    fn revisar(&self, _: &Path) -> Candidato {
+        unimplemented!()
+    }
+    fn adjuntar(&self, _: i64, _: &Path, _: bool, _: &[Ia]) -> Result<Adjunto, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn adjuntar_enlace(&self, _: i64, _: &str, _: &[Ia]) -> Result<Adjunto, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn cambiar_adjunto(&self, _: i64, _: bool, _: &[Ia]) -> Result<Adjunto, ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn quitar_adjunto(&self, _: i64) -> Result<(), ErrorContexto> {
+        Err(ErrorContexto::NoExiste)
+    }
+    fn lecturas(&self, _: i64, ia: Ia) -> Result<Vec<PathBuf>, ErrorContexto> {
+        Ok(self.lecturas.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, r)| r.clone()).collect())
+    }
+    fn conoce(&self, _: i64, ia: Ia) -> Result<String, ErrorContexto> {
+        let (decisiones, lecturas) = (self.decisiones.lock().unwrap(), self.lecturas(0, ia)?);
+        Ok(if decisiones.is_empty() && lecturas.is_empty() {
+            "[]".into()
+        } else {
+            format!("{decisiones:?}{lecturas:?}")
+        })
     }
 }
 

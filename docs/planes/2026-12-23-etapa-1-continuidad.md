@@ -327,7 +327,7 @@ Decisiones en el [ADR 0013](../adr/0013-relevo-entre-ias.md). Rama `feat/etapa-1
 Decisiones en el [ADR 0014](../adr/0014-contexto-y-rescate.md). Rama `feat/etapa-1c-contexto-y-rescate`. Rigen las reglas del 1A. Se construye desde la nube, sin las CLIs ni cuentas reales: cada pieza se sube completa, con sus pruebas, para poder retomarla en cualquier momento.
 
 - [x] C1. Copias a medias: lista, estado, hilo propio y pantalla «Trabajo»
-- [ ] C2
+- [x] C2. Archivos, carpetas y enlaces: fijar, elegir qué IA recibe cada uno, contraseñas tapadas y pantalla «Contexto»
 - [ ] C3
 - [ ] C4
 - [ ] C5

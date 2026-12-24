@@ -1,5 +1,5 @@
 use contratos::avisos::Aviso;
-use contratos::permisos::{Accion, ErrorPermisos, Modo, Permisos, Respuesta, Veredicto};
+use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Respuesta, Veredicto};
 use nucleo::{Avisos, Base};
 use permisos::ModuloPermisos;
 use std::path::{Path, PathBuf};
@@ -226,9 +226,10 @@ fn el_aviso_llega_despues_de_guardarse() {
 fn evaluar_usa_el_mismo_freno() {
     let mesa = Mesa::nueva();
     let carpeta: &Path = mesa.carpeta.path();
+    let lugar = Lugar { carpeta: carpeta.into(), ..Lugar::default() };
     for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno] {
         let accion = publicar();
-        assert_eq!(mesa.permisos.evaluar(modo, &accion, carpeta), permisos::evaluar(modo, &accion, carpeta));
+        assert_eq!(mesa.permisos.evaluar(modo, &accion, &lugar), permisos::evaluar(modo, &accion, carpeta));
     }
-    assert!(matches!(mesa.permisos.evaluar(Modo::Auto, &publicar(), carpeta), Veredicto::Preguntar { .. }));
+    assert!(matches!(mesa.permisos.evaluar(Modo::Auto, &publicar(), &lugar), Veredicto::Preguntar { .. }));
 }

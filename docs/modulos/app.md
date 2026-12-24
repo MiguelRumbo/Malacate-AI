@@ -35,7 +35,8 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Conversación | Nudo de relevo con el paquete (se pide al abrirlo), espera de cuota, «Seguir con otra IA», anillo de contexto | `modulos/hilos/`, `ui/Anillo.tsx` |
 | Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad | `modulos/motores/motores.ts`, `Controles.tsx` |
 | Trabajo | Las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo | `modulos/git/Trabajo.tsx` |
-| Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
+| Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
+| Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
 
 ## Límites de la pantalla
 

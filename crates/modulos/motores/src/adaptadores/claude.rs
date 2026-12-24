@@ -537,6 +537,7 @@ mod pruebas {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+            lecturas: Vec::new(),
         }
     }
 

@@ -4,12 +4,11 @@ use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::{Modo, Respuesta, Veredicto};
+use contratos::permisos::{Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
 use nucleo::{ahora, tapar};
 use serde::{Deserialize, Serialize};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, MutexGuard, mpsc};
 use std::thread;
@@ -119,8 +118,8 @@ struct Listo {
     ia: Ia,
     motor: Arc<dyn Motor>,
     pedido: Pedido,
-    /// Las que la IA conocerá al recibir el mensaje.
-    decisiones: String,
+    /// Lo que la IA sabrá del proyecto al recibir el mensaje.
+    conoce: String,
     salida: Salida,
 }
 
@@ -128,7 +127,7 @@ struct Curso<'a> {
     hilo: i64,
     turno: i64,
     ia: Ia,
-    decisiones: String,
+    conoce: String,
     texto: String,
     desde: Instant,
     /// Cuándo llegó lo último.
@@ -429,11 +428,13 @@ impl Interno {
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
-        let (paquete, decisiones) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
+        let (paquete, conoce) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
         let mensaje = match &paquete {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
             None => texto,
         };
+        let lecturas =
+            self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
         let pedido = Pedido {
             carpeta,
             mensaje,
@@ -442,6 +443,7 @@ impl Interno {
             esfuerzo: esfuerzo.clone(),
             sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
+            lecturas,
         };
         let espero = match antes.estado {
             Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
@@ -467,7 +469,7 @@ impl Interno {
             ia,
             motor,
             pedido,
-            decisiones,
+            conoce,
             salida,
         })))
     }
@@ -484,7 +486,12 @@ impl Interno {
         if detenido() {
             return Err(self.por_que_para());
         }
-        let (modo, carpeta) = (listo.pedido.modo, listo.pedido.carpeta.clone());
+        let modo = listo.pedido.modo;
+        let lugar = Lugar {
+            proyecto: listo.proyecto,
+            carpeta: listo.pedido.carpeta.clone(),
+            lecturas: listo.pedido.lecturas.clone(),
+        };
         // Armar el paquete tarda: en ese rato pudieron quitar a esta IA de la lista o cambiar el modo.
         let reglas = self.proyecto(listo.proyecto).map_err(fallo)?.reglas;
         if !reglas.ias.contains(&listo.ia) || reglas.modo != listo.modo {
@@ -495,7 +502,7 @@ impl Interno {
             hilo,
             turno: listo.turno,
             ia: listo.ia,
-            decisiones: listo.decisiones,
+            conoce: listo.conoce,
             texto: String::new(),
             desde: Instant::now(),
             llego: Instant::now(),
@@ -521,7 +528,7 @@ impl Interno {
             match evento {
                 EventoMotor::Permiso(peticion) => {
                     self.volcar(&mut curso)?;
-                    self.decidir(&mut *sesion, peticion, modo, &carpeta, &mut curso)?;
+                    self.decidir(&mut *sesion, peticion, modo, &lugar, &mut curso)?;
                 }
                 EventoMotor::Limite { reinicio, .. } => {
                     self.volcar(&mut curso)?;
@@ -566,8 +573,8 @@ impl Interno {
                 return Ok(());
             }
             EventoMotor::Sesion(id) => {
-                let Curso { hilo, turno, ia, ref decisiones, .. } = *curso;
-                return self.repo.guardar_sesion(hilo, turno, ia, &id, decisiones).map_err(fallo);
+                let Curso { hilo, turno, ia, ref conoce, .. } = *curso;
+                return self.repo.guardar_sesion(hilo, turno, ia, &id, conoce).map_err(fallo);
             }
             EventoMotor::Cuota(ventanas) => {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
@@ -620,11 +627,11 @@ impl Interno {
         &self,
         sesion: &mut dyn Sesion,
         peticion: SolicitudPermiso,
-        modo: contratos::permisos::Modo,
-        carpeta: &Path,
+        modo: Modo,
+        lugar: &Lugar,
         curso: &mut Curso,
     ) -> Result<(), Motivo> {
-        match self.servicios.permisos.evaluar(modo, &peticion.accion, carpeta) {
+        match self.servicios.permisos.evaluar(modo, &peticion.accion, lugar) {
             Veredicto::Permitir => responder(sesion, &peticion.id, Decision::Permitir),
             Veredicto::Negar { motivo } => responder(sesion, &peticion.id, negar(&motivo)),
             Veredicto::Preguntar { motivo } => {

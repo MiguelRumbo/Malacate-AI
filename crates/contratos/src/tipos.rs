@@ -1,6 +1,6 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
-use crate::contexto::{Decision, ErrorContexto, Paquete};
+use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::git::{Copia, ErrorGit, EstadoCopia};
 use crate::reparto::PorQue;
@@ -44,6 +44,9 @@ fn tipos_de_pantalla_al_dia() {
         ErrorCuotas,
         Decision,
         Paquete,
+        Origen,
+        Adjunto,
+        Candidato,
         ErrorContexto,
         EstadoCopia,
         Copia,

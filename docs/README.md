@@ -22,14 +22,14 @@
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | en construcción, corte 1B | 0.2.0 | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | en construcción, corte 1C | 0.3.0 | [modulos/hilos.md](modulos/hilos.md) |
-| motores | en construcción, etapa 0–1 | 0.3.0 | [modulos/motores.md](modulos/motores.md) |
+| motores | en construcción, etapa 0–1 | 0.4.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | en construcción, corte 1B; ayudantes en la etapa 2 | 0.1.0 | [modulos/reparto.md](modulos/reparto.md) |
 | delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |
 | consumo | en construcción, corte 1B, sin pantalla | 0.1.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | planeado, etapa 2 | 0.1.0 borrador | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
-| contexto | en construcción, corte 1B | 0.1.0 | [modulos/contexto.md](modulos/contexto.md) |
-| permisos | en construcción, etapa 0–1 | 0.3.0 | [modulos/permisos.md](modulos/permisos.md) |
+| contexto | en construcción, corte 1C | 0.2.0 | [modulos/contexto.md](modulos/contexto.md) |
+| permisos | en construcción, etapa 0–1 | 0.4.0 | [modulos/permisos.md](modulos/permisos.md) |
 | git | en construcción, corte 1C, leer el estado y las copias | 0.2.0 | [modulos/git.md](modulos/git.md) |
 
 Los módulos de las etapas 3 a 6 tendrán su documento cuando se diseñen.

@@ -40,6 +40,12 @@ fn main() {
             comandos::guardar_decision,
             comandos::cambiar_decision,
             comandos::quitar_decision,
+            comandos::adjuntos,
+            comandos::elegir_para_adjuntar,
+            comandos::adjuntar,
+            comandos::adjuntar_enlace,
+            comandos::cambiar_adjunto,
+            comandos::quitar_adjunto,
         ])
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {

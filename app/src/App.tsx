@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { CuotaDeIa, Estado, Hilo, Ia, Proyecto, Solicitud } from "./contratos";
-import { Memoria } from "./modulos/contexto/Memoria";
+import { Contexto } from "./modulos/contexto/Contexto";
 import { nombreCopia, Trabajo } from "./modulos/git/Trabajo";
 import { Conversacion } from "./modulos/hilos/Conversacion";
 import { Resguardo } from "./modulos/hilos/Resguardo";
@@ -24,10 +24,10 @@ import "./App.css";
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "memoria", "motores"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "motores"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
-const PESTANAS = (["hilo", "trabajo", "memoria"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+const PESTANAS = (["hilo", "trabajo", "contexto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 /** Lo que más urge de varios hilos, para la barra. */
 const URGENCIA: Estado["tipo"][] = ["EsperaPermiso", "Trabajando", "EsperaCuota", "Interrumpido", "Listo"];
@@ -222,11 +222,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <code>{proyecto.carpeta}</code>
       </header>
     );
-    if (vista === "memoria")
+    if (vista === "contexto")
       return (
         <>
           {cabecera}
-          <Memoria key={proyecto.id} puente={puente} proyecto={proyecto} />
+          <Contexto key={proyecto.id} puente={puente} proyecto={proyecto} />
         </>
       );
     if (vista === "trabajo")

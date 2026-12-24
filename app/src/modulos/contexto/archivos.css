@@ -1,0 +1,131 @@
+.contexto-partes {
+  display: flex;
+  justify-content: center;
+  padding: 16px 24px 0;
+}
+
+.archivos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: calc(var(--columna) + 200px);
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.archivos h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.archivos p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.archivos p svg {
+  vertical-align: -2px;
+}
+
+.archivos-acciones,
+.archivos-reciben,
+.archivos-reciben > span,
+.archivos-ias,
+.archivos-ias > span,
+.archivos-seguro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.archivos-reciben,
+.archivos-ias {
+  gap: 4px 12px;
+}
+
+.archivos-ias > span {
+  gap: 2px;
+}
+
+.archivos-nuevos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+}
+
+.archivos-nuevos input {
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+}
+
+.archivos ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.archivos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.archivos li > svg {
+  flex: none;
+  color: var(--tinta3);
+}
+
+.archivos li > div:first-of-type {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.archivos li strong {
+  font-weight: 500;
+}
+
+.archivos small,
+.archivos code,
+.archivos-nota {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.archivos code {
+  font-size: 12px;
+}
+
+.archivos .archivos-grana {
+  padding: 12px;
+  border-radius: var(--radio-boton);
+  background: var(--grana-velo);
+}
+
+.archivos-seguro {
+  flex-basis: 100%;
+}
+
+.archivos .archivos-falta,
+.archivos .archivos-grana strong,
+.archivos-error {
+  color: var(--grana-texto);
+}
