@@ -268,3 +268,25 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Pendientes:**
 - [ ] Un límite real, no anotado a mano.
 - [ ] Probar el diálogo del sistema para elegir carpeta, y la app en Windows y macOS.
+
+## 2026-12-23: Codex pide permiso al escribir
+
+**Contexto:** en el relevo con un límite real, Codex no pudo escribir el archivo que seguía, no pidió permiso y el turno salió como terminado. MiguelRumbo pidió corregirlo desde la nube.
+
+**Causa:** Codex escribió con un comando en vez de su herramienta de archivos. Ese camino no pregunta solo: el encierro lo bloquea y Codex 0.172 ni siquiera lo informa. Además, al retomar una conversación, el aviso de Malacate no le llegaba al modelo.
+
+**Hecho:** el aviso viaja en cada turno y le dice a Codex qué herramienta usar; si aun así choca, Malacate se lo dice a mitad del turno; si termina sin pedir permiso, el hilo queda interrumpido y se ve qué falló.
+
+**Decisiones:**
+- [Claude] No abrir el encierro: escribir sin consultar permitiría también borrar y cambiar automatismos sin preguntar.
+- [Claude→MiguelRumbo] Exigir Codex 0.179 o posterior en Preguntar y Auto. Con una anterior no se puede saber si algo quedó bloqueado.
+- [Claude] Un solo empujón por turno, para no gastar cuota sin fin.
+
+**Comprobado, sin gastar cuota:** Codex 0.180 real, con un modelo falso local y las reglas de permiso de la app, en una conversación nueva y en una retomada: escribe con permiso, se recupera tras el bloqueo, y queda pendiente si se rinde. Con 0.172 se reprodujo el fallo.
+
+**Imprevistos:**
+- Con Codex instalado por npm, el encierro no dejaba leer su propio programa y fallaban todos los comandos. Corregido.
+
+**Pendientes:**
+- [ ] Repetir el relevo real con Codex actualizado. Pide permiso porque gasta cuota.
+- [ ] Ver cómo se nota un bloqueo en macOS y Windows.

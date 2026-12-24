@@ -7,13 +7,15 @@ use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const PROGRAMA: &str = "codex";
 /// Si Malacate corre dentro de otro Codex, estas le harían creer que ya está encerrado.
 const QUITAR: &[&str] = &["CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_THREAD_ID", "CODEX_CI"];
 const LIMITE: Duration = Duration::from_secs(30);
+/// Las anteriores a menudo callan cuando su encierro bloquea un comando.
+const VERSION_MINIMA: (u32, u32) = (0, 179);
 
 pub struct MotorCodex;
 
@@ -58,12 +60,35 @@ impl Motor for MotorCodex {
     }
 
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        if escribe(pedido.modo) {
+            exigir_version(&self.version()?)?;
+        }
         // Codex busca la confianza del proyecto por la ruta real.
         pedido.carpeta =
             pedido.carpeta.canonicalize().map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
         let carpeta = pedido.carpeta.clone();
         Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
     }
+}
+
+/// Los modos en que se espera que cambie el proyecto, y consultando.
+fn escribe(modo: Modo) -> bool {
+    matches!(modo, Modo::Preguntar | Modo::Auto)
+}
+
+/// Una versión que no se entiende se acepta: será más nueva que este código.
+fn exigir_version(version: &str) -> Result<(), ErrorMotor> {
+    let numero = version.split_whitespace().last().unwrap_or_default();
+    let mut partes = numero.split('.').map(str::parse::<u32>);
+    let (Some(Ok(mayor)), Some(Ok(menor))) = (partes.next(), partes.next()) else { return Ok(()) };
+    if (mayor, menor) >= VERSION_MINIMA {
+        return Ok(());
+    }
+    let (a, b) = VERSION_MINIMA;
+    Err(ErrorMotor::Falla(format!(
+        "Actualiza Codex: tienes la {numero} y hace falta la {a}.{b}.0 o una posterior. Las anteriores pueden dejar un \
+         archivo sin escribir y no decirlo. Se actualiza con «codex update»"
+    )))
 }
 
 fn saludo() -> [Value; 2] {
@@ -214,11 +239,36 @@ const NEGADOS: &[&str] = &[
 ];
 
 /// Sin esto cree que lo que no ve no existe, y se rinde en vez de pedir permiso.
-const AVISO: &str = "Tu entorno solo deja leer este proyecto. Para cualquier comando que publique, instale, compile, pruebe, \
-    use la red, escriba archivos o toque algo fuera del proyecto, pide permiso de ejecutarlo fuera del entorno desde el primer \
-    intento. Lo que está fuera del proyecto se ve como si no existiera: si un comando dice que algo no existe o no se encuentra, \
-    no lo creas ni termines ahí; repite ese mismo comando pidiendo permiso. Pedirlo es lo normal en cada turno: nunca digas \
-    que no tienes autorización sin haberlo pedido. Si te lo niegan, no busques otra forma.";
+const AVISO: &str = "Tu entorno solo deja leer este proyecto. Para crear, cambiar o borrar archivos usa siempre \
+    `apply_patch`: pide el permiso por ti. No los escribas con comandos ni con programas, porque el entorno los bloquea. \
+    Para cualquier comando que publique, instale, compile, pruebe, use la red o toque algo fuera del proyecto, pide permiso \
+    de ejecutarlo fuera del entorno desde el primer intento. Lo que está fuera del proyecto se ve como si no existiera: si un \
+    comando dice que algo no existe, no se encuentra o es de solo lectura, no lo creas ni termines ahí; hazlo pidiendo permiso. \
+    Pedirlo es lo normal en cada turno: nunca digas que no puedes o que no tienes autorización sin haberlo pedido. Si te lo \
+    niegan, no busques otra forma.";
+
+/// Se le dice a mitad del turno, una sola vez, cuando el encierro le bloquea algo.
+const EMPUJE: &str = "Aviso de Malacate, no de la persona: tu entorno bloqueó ese comando y no llegaste a pedir permiso. Si el \
+    encargo lo necesita, pídelo ahora: los archivos con `apply_patch`; lo demás, repitiendo el comando con permiso de \
+    ejecutarlo fuera del entorno. No lo repitas si era para leer una contraseña o una llave.";
+
+const SIN_PEDIR: &str = "Codex terminó con algo pendiente: su entorno le bloqueó una acción y no pidió permiso para hacerla. \
+    Es la última que falló aquí arriba. Con «Continuar» lo intenta otra vez";
+
+/// Codex no lo dice aparte: se reconoce por su aviso o por el del sistema. Un comando de varios pasos puede acabar
+/// bien aunque uno se bloqueara; uno que solo lee puede mostrar ese texto sin que nada fallara.
+fn bloqueado(item: &Value, salida: &str) -> bool {
+    let acciones = lista(&item["commandActions"]);
+    let lee = |a: &Value| matches!(a["type"].as_str(), Some("read" | "listFiles" | "search"));
+    item["type"] == "commandExecution"
+        && (acciones.is_empty() || !acciones.iter().all(lee))
+        && (salida == "Command denied by sandbox" || salida.to_lowercase().contains(": read-only file system"))
+}
+
+/// Instalado con npm, lo que se abre es un guion y el programa de verdad está en otro paquete de `@openai`.
+fn instalacion(programa: &Path) -> Option<&Path> {
+    programa.ancestors().find(|a| a.ends_with("node_modules/@openai")).or(programa.parent())
+}
 
 fn archivos_del_perfil() -> String {
     let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
@@ -227,7 +277,7 @@ fn archivos_del_perfil() -> String {
         crate::proceso::buscar(PROGRAMA).and_then(|p| p.canonicalize().map_err(|e| ErrorMotor::Falla(e.to_string())));
     let propia = propia
         .ok()
-        .and_then(|p| Some(format!(r#"{}="read","#, toml(&p.parent()?.to_string_lossy()))))
+        .and_then(|p| Some(format!(r#"{}="read","#, toml(&instalacion(&p)?.to_string_lossy()))))
         .unwrap_or_default();
     format!(r#"{{":minimal"="read",{propia}":project_roots"={{"."="read",{}}}}}"#, negados.join(","))
 }
@@ -277,6 +327,9 @@ struct Traductor {
     /// Rutas de cada cambio de archivos, por hilo e item.
     cambios: HashMap<(String, String), Vec<PathBuf>>,
     iniciadas: HashSet<String>,
+    /// El encierro bloqueó algo y Codex todavía no pide permiso.
+    bloqueo: bool,
+    empujado: bool,
     ventanas: Vec<Ventana>,
     /// Total del hilo antes de este turno, si se conoce.
     base: Option<Uso>,
@@ -300,6 +353,8 @@ impl Traductor {
             permisos: HashMap::new(),
             cambios: HashMap::new(),
             iniciadas: HashSet::new(),
+            bloqueo: false,
+            empujado: false,
             ventanas: Vec::new(),
             total: None,
             suma: [None; 5],
@@ -371,8 +426,8 @@ impl Traductor {
 
     fn respuesta(&mut self, m: &Value) -> Paso {
         if let Some(error) = m.get("error") {
-            // Un fallo al interrumpir no cambia nada: el turno sigue su curso.
-            if m["id"] == 4 {
+            // Un fallo al interrumpir o al empujar no cambia nada: el turno sigue su curso.
+            if m["id"] == 4 || m["id"] == 5 {
                 return Paso::default();
             }
             let limite = es_limite(error["message"].as_str().unwrap_or_default());
@@ -409,11 +464,6 @@ impl Traductor {
             params["model"] = json!(modelo);
         }
         self.encerrar(&mut params, "sandbox", json!("danger-full-access"));
-        if self.frenado() {
-            // Lo que la persona ya le pedía a Codex se conserva.
-            let propias = config["developer_instructions"].as_str().unwrap_or_default();
-            params["developerInstructions"] = json!(format!("{propias}\n\n{AVISO}").trim());
-        }
         if !apagar.is_empty() {
             params["config"] = apagar.into();
         }
@@ -455,6 +505,10 @@ impl Traductor {
             "approvalsReviewer": "user",
         });
         self.encerrar(&mut params, "sandboxPolicy", json!({"type": "dangerFullAccess"}));
+        if self.frenado() {
+            // En cada turno: las instrucciones de la conversación no llegan al modelo cuando se retoma.
+            params["additionalContext"] = json!({"malacate": {"value": AVISO, "kind": "application"}});
+        }
         if let Some(esfuerzo) = &self.pedido.esfuerzo {
             params["effort"] = json!(esfuerzo);
             ajustes["reasoning_effort"] = json!(esfuerzo);
@@ -506,6 +560,9 @@ impl Traductor {
                 return Paso { eventos: Vec::new(), enviar: vec![json!({"id": id, "error": error})] };
             }
         };
+        if self.hilo.as_deref() == p["threadId"].as_str() {
+            self.bloqueo = false;
+        }
         // Se conserva el id tal cual: la respuesta debe llevar el mismo tipo.
         let clave = id.to_string();
         self.permisos.insert(clave.clone(), (id.clone(), respuesta));
@@ -558,15 +615,18 @@ impl Traductor {
                     eventos.push(EventoMotor::AccionInicia { id: id.clone(), que });
                 }
                 let salida = [&item["aggregatedOutput"], &item["error"]["message"]].map(texto_de).concat();
-                let bien = item["status"].as_str().is_none_or(|s| s == "completed");
+                let bloqueado = bloqueado(item, &salida);
+                let bien = !bloqueado && item["status"].as_str().is_none_or(|s| s == "completed");
+                let enviar = if bloqueado { self.anotar_bloqueo() } else { Vec::new() };
                 eventos.push(EventoMotor::AccionTermina { id, bien, salida });
-                return solo(eventos);
+                return Paso { eventos, enviar };
             }
             "model/rerouted" => self.modelo = texto(&p["toModel"]).or(self.modelo.take()),
             "thread/tokenUsage/updated" => return solo(self.uso(p)),
             "error" if p["willRetry"] == false => return self.fallo_de_turno(&p["error"]),
             "turn/completed" => {
                 return match p["turn"]["status"].as_str() {
+                    Some("completed") if self.bloqueo => self.error(SIN_PEDIR),
                     Some("completed") => self.terminar(EventoMotor::Fin),
                     Some("interrupted") => self.error("Interrumpido"),
                     _ => self.fallo_de_turno(&p["turn"]["error"]),
@@ -575,6 +635,18 @@ impl Traductor {
             _ => {}
         }
         Paso::default()
+    }
+
+    /// En Plan no se espera que escriba: ahí un bloqueo no deja nada pendiente.
+    fn anotar_bloqueo(&mut self) -> Vec<Value> {
+        self.bloqueo = escribe(self.pedido.modo);
+        if !self.bloqueo || self.empujado || self.interrumpido {
+            return Vec::new();
+        }
+        self.empujado = true;
+        let input = json!([{"type": "text", "text": EMPUJE}]);
+        let params = json!({"threadId": self.hilo, "expectedTurnId": self.turno, "input": input});
+        vec![json!({"id": 5, "method": "turn/steer", "params": params})]
     }
 
     fn uso(&mut self, p: &Value) -> Vec<EventoMotor> {
@@ -790,13 +862,14 @@ mod pruebas {
             assert_eq!(abrir[1], json!({"method": "initialized"}));
             assert_eq!(abrir[2]["method"], "config/read");
 
-            let paso = t.leer(&json!({"id": 1, "result": {"config": {"developer_instructions": "mías"}}}));
+            let paso = t.leer(&json!({"id": 1, "result": {"config": {}}}));
             let hilo = &paso.enviar[0];
             assert_eq!(hilo["method"], "thread/start");
             assert_eq!(hilo["params"]["cwd"], "/tmp/proyecto");
             assert_eq!(hilo["params"]["model"], "modelo-x");
             assert_eq!(hilo["params"]["permissions"], perfil);
-            assert_eq!(hilo["params"]["developerInstructions"] == format!("mías\n\n{AVISO}"), frenado);
+            // Las de la persona las pone el propio Codex; las de Malacate van en cada turno.
+            assert!(hilo["params"].get("developerInstructions").is_none());
             assert_eq!(hilo["params"]["sandbox"] == "danger-full-access", !frenado);
             assert_eq!(hilo["params"]["approvalPolicy"], aprobacion);
             assert_eq!(hilo["params"]["approvalsReviewer"], "user");
@@ -815,6 +888,7 @@ mod pruebas {
             assert_eq!(p["approvalPolicy"], aprobacion);
             assert_eq!(p["permissions"], perfil);
             assert_eq!(p["sandboxPolicy"]["type"] == "dangerFullAccess", !frenado);
+            assert_eq!(p["additionalContext"]["malacate"]["value"] == AVISO, frenado);
             assert_eq!(p["collaborationMode"]["mode"], colaboracion);
             assert_eq!(p["collaborationMode"]["settings"], json!({"model": "modelo-x", "reasoning_effort": "high"}));
             let abierto = t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
@@ -1095,6 +1169,145 @@ mod pruebas {
         let paso = pide(&mut t, json!(6), "algo/raro", json!({}));
         assert_eq!(paso.enviar[0]["id"], 6);
         assert_eq!(paso.enviar[0]["error"]["code"], -32601);
+    }
+
+    fn bloqueo(t: &mut Traductor, id: &str) -> Paso {
+        // Muestra de Codex 0.180.
+        let item = json!({"type": "commandExecution", "id": id, "status": "failed", "exitCode": 1, "commandActions": [],
+            "command": "/bin/bash -lc 'echo trece > guia/13.md'", "aggregatedOutput": "Command denied by sandbox"});
+        t.leer(&json!({"method": "item/completed", "params": {"threadId": "h1", "turnId": "t1", "item": item}}))
+    }
+
+    #[test]
+    fn un_bloqueo_sin_pedir_permiso_no_es_un_turno_terminado() {
+        for modo in [Modo::Auto, Modo::Preguntar] {
+            let mut t = en_turno(pedido(modo));
+            let paso = bloqueo(&mut t, "c1");
+            assert!(matches!(&paso.eventos[..],
+                [EventoMotor::AccionInicia { que, .. }, EventoMotor::AccionTermina { bien: false, .. }]
+                if que.contains("guia/13.md")));
+            assert_eq!(paso.enviar[0]["method"], "turn/steer");
+            assert_eq!(paso.enviar[0]["params"]["threadId"], "h1");
+            assert_eq!(paso.enviar[0]["params"]["expectedTurnId"], "t1");
+            // Si el turno ya acababa, Codex lo rechaza y no pasa nada.
+            assert_eq!(t.leer(&json!({"id": 5, "error": {"code": -1, "message": "no active turn"}})), Paso::default());
+            // Una sola vez: no puede gastar sin fin.
+            assert!(bloqueo(&mut t, "c2").enviar.is_empty());
+            let fin = fin(&mut t, json!({"id": "t1", "status": "completed"}));
+            assert_eq!(fin, vec![EventoMotor::Error(SIN_PEDIR.into())]);
+        }
+    }
+
+    #[test]
+    fn tras_pedir_permiso_el_turno_termina_bien() {
+        for respuesta in [Decision::Permitir, Decision::Negar { motivo: "no".into() }] {
+            let mut t = en_turno(pedido(Modo::Auto));
+            bloqueo(&mut t, "c1");
+            // El permiso de un subagente no resuelve lo de este hilo.
+            pide(&mut t, json!(1), "item/fileChange/requestApproval", json!({"threadId": "hijo", "itemId": "f"}));
+            assert!(t.bloqueo);
+            pide(&mut t, json!(2), "item/fileChange/requestApproval", json!({"threadId": "h1", "itemId": "f"}));
+            assert_eq!(t.responder("2", &respuesta).len(), 1);
+            assert_eq!(fin(&mut t, json!({"id": "t1", "status": "completed"})), vec![EventoMotor::Fin]);
+        }
+    }
+
+    #[test]
+    fn reconoce_lo_que_bloqueo_el_encierro() {
+        let caso = |acciones: Value, salida: &str| {
+            bloqueado(&json!({"type": "commandExecution", "commandActions": acciones}), salida)
+        };
+        let otro = json!([{"type": "unknown", "command": "x"}]);
+        for salida in [
+            "Command denied by sandbox",
+            "/bin/bash: line 1: guia/13.md: Read-only file system\nlisto\n",
+            "Error: EROFS: read-only file system, open 'guia/13.md'",
+        ] {
+            assert!(caso(otro.clone(), salida) && caso(json!([]), salida), "{salida}");
+        }
+        assert!(!caso(otro, "cat: guia/13.md: No such file or directory"));
+        assert!(!caso(json!([{"type": "read"}, {"type": "search"}]), "notas.md: a: Read-only file system"));
+        // En Plan no tenía que escribir.
+        let mut t = en_turno(pedido(Modo::Plan));
+        assert!(bloqueo(&mut t, "c1").enviar.is_empty());
+        assert_eq!(fin(&mut t, json!({"id": "t1", "status": "completed"})), vec![EventoMotor::Fin]);
+    }
+
+    #[test]
+    fn deja_leer_la_instalacion_de_codex_y_nada_mas() {
+        for (programa, carpeta) in [
+            ("/usr/lib/node_modules/@openai/codex/bin/codex.js", "/usr/lib/node_modules/@openai"),
+            ("/home/ana/.codex/packages/codex", "/home/ana/.codex/packages"),
+        ] {
+            assert_eq!(instalacion(Path::new(programa)), Some(Path::new(carpeta)));
+        }
+    }
+
+    #[test]
+    fn pide_una_version_que_avise_de_los_bloqueos() {
+        for vieja in ["codex-cli 0.172.0", "codex-cli 0.178.3"] {
+            assert!(
+                matches!(exigir_version(vieja), Err(ErrorMotor::Falla(d)) if d.contains("codex update")),
+                "{vieja}"
+            );
+        }
+        for sirve in ["codex-cli 0.179.0", "codex-cli 0.180.0-alpha.2", "codex-cli 1.0.0", "otra cosa", ""] {
+            assert_eq!(exigir_version(sirve), Ok(()), "{sirve}");
+        }
+    }
+
+    /// Un Codex de mentira que escribe por el camino bloqueado. `despues`: qué hace después de que se lo avisan.
+    #[cfg(unix)]
+    fn codex_simulado(despues: &str) -> Vec<EventoMotor> {
+        let abierto = hilo_abierto();
+        let item = json!({"type": "commandExecution", "id": "c1", "status": "failed", "commandActions": [],
+            "command": "echo trece > guia/13.md", "aggregatedOutput": "Command denied by sandbox"});
+        let cambio = json!({"type": "fileChange", "id": "f1", "status": "inProgress",
+            "changes": [{"path": "guia/13.md", "kind": {"type": "add"}, "diff": "trece"}]});
+        let hecho = json!({"type": "fileChange", "id": "f1", "status": "completed", "changes": cambio["changes"]});
+        let de = |metodo: &str, clave: &str, dato: &Value| json!({"method": metodo, "params": {"threadId": "h1", "turnId": "t1", clave: dato}});
+        let guion = format!(
+            r#"d() {{ printf '%s\n' "$1"; }}
+            read a; read b; read c; d '{{"id":1,"result":{{"config":{{}}}}}}'
+            read hilo; d '{abierto}'
+            read turno; d '{{"id":3,"result":{{"turn":{{"id":"t1"}}}}}}'
+            d '{bloqueo}'
+            read empuje; case "$empuje" in *turn/steer*apply_patch*) ;; *) exit 1;; esac
+            if [ {despues} = pide ]; then
+                d '{inicia}'; d '{{"id":8,"method":"item/fileChange/requestApproval","params":{{"threadId":"h1","itemId":"f1"}}}}'
+                read si; case "$si" in *accept*) d '{acaba}';; esac
+            fi
+            d '{fin}'; read nada"#,
+            bloqueo = de("item/completed", "item", &item),
+            inicia = de("item/started", "item", &cambio),
+            acaba = de("item/completed", "item", &hecho),
+            fin = de("turn/completed", "turn", &json!({"id": "t1", "status": "completed"})),
+        );
+        let traductor = Traductor::nuevo(pedido(Modo::Auto));
+        let argumentos = vec!["-c".into(), guion];
+        let mut s = SesionCli::abrir_con("sh", argumentos, Path::new("/"), &[], traductor).unwrap();
+        let mut eventos = Vec::new();
+        while let Ok(Some(evento)) = s.siguiente(Duration::from_secs(10)) {
+            if let EventoMotor::Permiso(p) = &evento {
+                assert_eq!(p.accion, Accion::Escribir { rutas: vec!["guia/13.md".into()] });
+                s.responder(&p.id, Decision::Permitir).unwrap();
+            }
+            eventos.push(evento);
+        }
+        eventos
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn un_codex_simulado_sigue_tras_el_aviso_o_queda_pendiente() {
+        let eventos = codex_simulado("pide");
+        assert!(eventos.iter().any(|e| matches!(e, EventoMotor::Permiso(_))), "{eventos:?}");
+        assert!(eventos.iter().any(|e| matches!(e, EventoMotor::AccionTermina { id, bien: true, .. } if id == "f1")));
+        assert_eq!(eventos.last(), Some(&EventoMotor::Fin));
+
+        let eventos = codex_simulado("se_rinde");
+        assert!(eventos.iter().any(|e| matches!(e, EventoMotor::AccionTermina { bien: false, .. })), "{eventos:?}");
+        assert_eq!(eventos.last(), Some(&EventoMotor::Error(SIN_PEDIR.into())));
     }
 
     #[test]
