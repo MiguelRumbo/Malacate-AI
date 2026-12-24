@@ -18,6 +18,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Trabajando o esperando a la vez, por cada padre.
 const A_LA_VEZ: usize = 3;
 
+/// En total por turno: uno tras otro también gastan cuota y disco sin que nadie lo pida.
+const POR_TURNO: usize = 9;
+
 const GUARDA: &str = "Al terminar, guarda tu trabajo con un commit en la rama de esta carpeta. No lo publiques.";
 
 impl Ayudantes for ModuloHilos {
@@ -126,6 +129,13 @@ impl Interno {
             }
             senal
         };
+        let turno = self.repo.ultimo_turno(padre).map_err(delegando)?.map_or(0, |(turno, ..)| turno);
+        let del_turno = self.repo.eventos_de(turno).map_err(delegando)?;
+        if del_turno.iter().filter(|e| matches!(e.contenido, Contenido::Ayudante { .. })).count() >= POR_TURNO {
+            return Err(ErrorDelegar::Fallo(format!("Ya pediste {POR_TURNO} ayudantes en este turno. Sigue sin más")));
+        }
+        // Lo recibe otra empresa: la IA pudo copiar un secreto que vio en el código.
+        let objetivo = tapar(&encargo.objetivo);
         let (.., del_turno) = self.repo.ultimo_inicio(padre).map_err(delegando)?.ok_or(ErrorDelegar::SinPermiso)?;
         let proyecto = self.proyecto(datos.proyecto).map_err(delegando)?;
         let del_padre = menor(del_turno, proyecto.reglas.modo);
@@ -135,12 +145,12 @@ impl Interno {
 
         let (copia, desde, sin_guardar, texto) = if modo == Modo::Plan {
             let compartida = datos.copia.as_ref().map(|c| c.to_string_lossy().into_owned());
-            (compartida.unwrap_or_default(), None, 0, encargo.objetivo)
+            (compartida.unwrap_or_default(), None, 0, objetivo)
         } else {
             let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
             let creada = self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "ayudante"));
             let creada = creada.map_err(|e| ErrorDelegar::Fallo(e.0))?;
-            let texto = format!("{}\n\n{GUARDA}", encargo.objetivo);
+            let texto = format!("{objetivo}\n\n{GUARDA}");
             (creada.carpeta.to_string_lossy().into_owned(), Some(creada.desde), creada.sin_guardar, texto)
         };
         let id = self.repo.crear_ayudante(&datos, &copia, &titulo, desde.as_deref()).map_err(delegando)?;
@@ -154,7 +164,6 @@ impl Interno {
         let agotada = primera.is_some_and(|ia| matches!(self.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (ia, modelo, por_que) = explicada(eleccion, &proyecto, agotada);
         // Guardar antes de actuar.
-        let turno = self.repo.ultimo_turno(padre).map_err(delegando)?.map_or(0, |(turno, ..)| turno);
         let anotado = Contenido::Ayudante { hilo: id, titulo, tarea: encargo.tarea, por_que: por_que.clone() };
         self.guardar(padre, turno, &[anotado], None).map_err(delegando)?;
 

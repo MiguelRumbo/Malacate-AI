@@ -146,6 +146,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               key={turno}
               eventos={delTurno}
               puente={puente}
+              deOtraIa={i === 0 && !quedan && hilo.padre !== null}
               seguido={
                 turnos[i + 1]?.[1].some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero") ??
                 estado === "EsperaCuota"

@@ -24,7 +24,7 @@ La IA de un hilo necesita una herramienta para pedir ayudantes. Las tres CLIs ac
 
 ## Consecuencias
 
-- La misma IA que recibe la llave puede leer el archivo. No gana nada: es la llave de su propio turno.
-- Otro programa de la misma persona también podría leerlo mientras dura el turno. Es el mismo alcance que ya tiene sobre todos sus archivos.
+- El archivo se borra con el primer mensaje del puente, antes de que la IA empiece a trabajar. Así una prueba o una instalación lanzada por otra IA no encuentra llaves ajenas. Si una CLI abriera el puente dos veces en un turno, la segunda se queda sin ayudantes. Falta comprobarlo con las CLIs reales.
+- Otro programa de la misma persona podría leerlo en ese instante, o durante el turno si la CLI nunca abre el puente. Es el mismo alcance que ya tiene sobre todos sus archivos.
 - Más ayudantes gastan más cuota. Se apagan en Ajustes, y entonces cada hilo trabaja solo.
 - Que las tres IAs reales usen bien la herramienta falta probarlo: gasta cuota y pide permiso.

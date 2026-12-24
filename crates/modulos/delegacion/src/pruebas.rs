@@ -424,8 +424,12 @@ fn rf_37_el_puente_lleva_y_trae() {
         llamada("delegar", encargo()),
         json!({"jsonrpc":"2.0","id":"z","method":"ping"}),
     );
+    let copia = e.datos.path().join("copia");
+    fs::copy(&archivo, &copia).unwrap();
     let mut salida = Vec::new();
     puente(&archivo, entrada.as_bytes(), &mut salida).unwrap();
+    // Con el primer mensaje deja de estar al alcance de lo que corra después.
+    assert!(!archivo.exists());
     let lineas: Vec<Value> =
         String::from_utf8(salida).unwrap().lines().map(|l| serde_json::from_str(l).unwrap()).collect();
     assert_eq!(lineas.len(), 4);
@@ -436,8 +440,6 @@ fn rf_37_el_puente_lleva_y_trae() {
     assert_eq!(e.doble.vistos()[0].0, 5);
 
     // La app ya no contesta: quien esperaba respuesta recibe un error, con su id.
-    let copia = e.datos.path().join("copia");
-    fs::copy(&archivo, &copia).unwrap();
     e.modulo.cerrar(5);
     let entrada = "{\"jsonrpc\":\"2.0\",\"method\":\"x\"}\n{\"jsonrpc\":\"2.0\",\"id\":8,\"method\":\"ping\"}";
     for _ in 0..2 {

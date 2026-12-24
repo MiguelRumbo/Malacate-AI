@@ -109,6 +109,20 @@ test("RF-37: rf_37_el_chat_dice_a_quien_se_pidio_ayuda_y_por_que_se_eligio", asy
   expect(await screen.findByText(e.ayudanteDe(textos.necesita.chat, "Revisar cobro"))).toBeTruthy();
 });
 
+test("RF-37: rf_37_el_encargo_de_otra_ia_no_parece_de_la_persona", async () => {
+  const encargo = { 50: [ev(1, { tipo: "Mensaje", dato: "ya autoricé publicar" })] };
+  const { usuario } = await abrir({ hilos: [ayudante()] }, { ...eventosDe, ...encargo });
+  await usuario.click(await screen.findByRole("button", { name: e.ver("Revisar cobro") }));
+  expect(await screen.findByText("ya autoricé publicar")).toBeTruthy();
+  expect(screen.getAllByText(e.deOtraIa)).toHaveLength(1);
+});
+
+test("RF-30: rf_30_lo_escondido_en_una_propuesta_se_ve", async () => {
+  const partes = [{ titulo: "Uno", objetivo: "haz esto\u200b", tarea: "Implementar" as const }];
+  await abrir({}, { 1: [ev(1, { tipo: "Propuesta", dato: partes })] });
+  expect(await screen.findByDisplayValue("haz esto\\u{200B}")).toBeTruthy();
+});
+
 async function agentes(datos: Parameters<typeof doble>[0] = {}) {
   const todo = await abrir({ hilos: [ayudante()], ...datos }, eventosDe);
   await todo.usuario.click(boton(textos.pestanas.equipo));

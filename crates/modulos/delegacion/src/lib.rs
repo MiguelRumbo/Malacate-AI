@@ -216,6 +216,13 @@ impl Interno {
         self.llaves().iter().find(|(_, v)| igual(&v.llave)).map(|(hilo, v)| (*hilo, v.alcance))
     }
 
+    /// El puente ya lo leyó. Si siguiera ahí, un programa que lance otra IA podría usar esa llave.
+    fn quitar_archivo(&self, hilo: i64) {
+        if let Some(viva) = self.llaves().get(&hilo) {
+            let _ = fs::remove_file(&viva.archivo);
+        }
+    }
+
     /// Una conexión, un mensaje: la llave, el mensaje y, si toca, una línea de respuesta.
     fn atender(&self, conexion: &TcpStream) {
         let mut entrada = BufReader::new(ConPlazo { conexion, hasta: Instant::now() + PLAZO_LLAVE });
@@ -224,6 +231,7 @@ impl Interno {
         let Some(mensaje) = linea(&mut entrada, MAXIMO) else { return };
         // Se mira otra vez: el turno pudo terminar mientras llegaba.
         let Some((hilo, alcance)) = self.dueno(&llave) else { return };
+        self.quitar_archivo(hilo);
         let ayudantes = self.ayudantes.get().and_then(Weak::upgrade);
         let Some(respuesta) = herramientas::contestar(ayudantes.as_deref(), hilo, alcance, &mensaje) else { return };
         let mut salida = ConPlazo { conexion, hasta: Instant::now() + PLAZO };

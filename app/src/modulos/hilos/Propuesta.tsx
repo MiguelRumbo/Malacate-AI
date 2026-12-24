@@ -22,7 +22,9 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
   const enMarcha = useRef(false);
   if (!trato) return null;
   const { puente, hilo, modo, ias, modos, eleccion, alAbiertos } = trato;
-  const lista: Borrador[] = borradores ?? partes.map((p, n) => ({ ...p, n: n + 1, ia: null, modo }));
+  // Lo que la IA esconda con caracteres invisibles se ve, y así se envía.
+  const lista: Borrador[] =
+    borradores ?? partes.map((p, n) => ({ ...p, titulo: visible(p.titulo), objetivo: visible(p.objetivo), n: n + 1, ia: null, modo }));
   const yaAbierta = hecha || abiertas.split(",").includes(String(numero));
   const elecciones = lista.map((p) => eleccion(p.ia, p.modo));
   const listo = lista.length > 0 && !ocupado && lista.every((p, i) => p.titulo.trim() && p.objetivo.trim() && elecciones[i]);
@@ -82,7 +84,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
               </label>
               <label className="campo">
                 <span>{t.objetivo}</span>
-                <textarea rows={3} value={p.objetivo} onChange={(e) => cambiar(p.n, { objetivo: e.target.value })} />
+                <textarea rows={Math.min(16, Math.max(3, Math.ceil(p.objetivo.length / 60) + p.objetivo.split("\n").length - 1))} value={p.objetivo} onChange={(e) => cambiar(p.n, { objetivo: e.target.value })} />
               </label>
               <div className="propuesta-controles">
                 <Menu

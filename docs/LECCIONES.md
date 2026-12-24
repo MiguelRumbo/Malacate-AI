@@ -136,7 +136,7 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 
 ## L-0015 · Al decidir con dos datos que cambian juntos, el orden de lectura importa
 - **Estado:** activa
-- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Fecha:** 2026-12-24 · **Veces:** 2 · **Alcance:** proyecto · **Módulo:** hilos
 - **Qué pasó:** Borrar un hilo podía mover su carpeta justo cuando la IA empezaba a trabajar en ella. Lo delató una prueba que falló una de cada cinco veces.
 - **Causa:** Se leía el estado y después la cola. Si el mensaje salía entre las dos lecturas, ninguna lo mostraba.
 - **Regla:** Lee primero el dato de donde sale algo y después el dato a donde llega, o los dos en la misma transacción. Una prueba que falla a veces se investiga; no se repite hasta que pase.

@@ -195,6 +195,7 @@ export const textos = {
     apagados: "Los ayudantes están apagados: las IAs no pueden pedirlos.",
     encender: "Encender los ayudantes",
     de: (nombre: string) => `Ayudantes de ${nombre}`,
+    deOtraIa: "Lo escribió la IA que pidió este ayudante, no tú.",
     ayudanteDe: (padre: string, titulo: string) => `Ayudante de ${padre}: ${titulo}`,
     trabajo: (tarea: string) => `Trabajo: ${tarea}`,
     esfuerzo: (nombre: string) => `Esfuerzo: ${nombre}`,

@@ -35,6 +35,10 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Permisos | Caracteres invisibles muestran un comando distinto del real | Se guarda exacto y la pantalla los hace visibles | RF-20 |
 | Salida de una CLI | Inunda la app o no termina | Tope por línea y espera limitada en cada lectura | RF-14 |
 | Ayudantes | Un ayudante hace más de lo que podía quien lo pidió, o pide más ayudantes | Sin más permisos que el padre, sin delegar, tres a la vez, nunca dos en la misma copia | RF-37 |
+| Ayudantes | Una IA los pide uno tras otro sin fin y gasta la cuota y el disco | Nueve por turno en total | RF-37 |
+| Ayudantes | El encargo lleva a otra empresa un secreto visto en el código, o se hace pasar por la persona | Se tapa antes de guardarlo y enviarlo; la conversación y el relevo dicen que lo escribió una IA | RF-37 |
+| Servidor de ayudantes | Una prueba o una instalación que lanza una IA usa la llave de otro hilo | El archivo se borra con el primer mensaje, antes de que la IA trabaje | RF-37 |
+| Propuestas de hilos | Un objetivo esconde texto con caracteres invisibles | Se muestran escritos, y así se envían | RF-30 |
 | Servidor de ayudantes | Otro programa u otro equipo pide ayudantes | Solo escucha en este equipo, en un puerto al azar; una llave de 32 bytes por turno, en un archivo privado, que caduca al terminar | RF-37 |
 | Servidor de ayudantes | La llave se ve en la lista de programas, un error o un registro | Nunca va en argumentos, eventos ni mensajes; el nombre del archivo no la dice | RF-37 |
 | Servidor de ayudantes | Una IA dice ser otro hilo para tener más permisos | Quién pide sale de la llave; lo que diga la IA no cuenta | RF-37 |

@@ -182,7 +182,7 @@ fn rf_37_el_cuarto_se_rechaza_con_su_motivo() {
         let pide: Vec<_> = (0..6).map(|_| s.spawn(|| mundo.hilos.delegar(mundo.hilo, encargo("a", true)))).collect();
         pide.into_iter().map(|p| p.join().unwrap()).collect()
     });
-    assert_eq!(salen.iter().filter(|r| r.is_ok()).count(), 3);
+    assert_eq!(salen.iter().filter(|r| r.is_ok()).count(), 3, "{salen:?}");
     assert_eq!(salen.iter().filter(|r| **r == Err(ErrorDelegar::TopeAlcanzado)).count(), 3);
     // Los tres trabajan junto a su padre aunque solo haya un lugar para los hilos.
     esperar("los tres", || mundo.abiertas() == 4);
@@ -191,6 +191,33 @@ fn rf_37_el_cuarto_se_rechaza_con_su_motivo() {
         quieto(&mundo, d.hilo.id);
     }
     assert!(mundo.hilos.delegar(mundo.hilo, encargo("otro", true)).is_ok());
+}
+
+#[test]
+fn rf_37_uno_tras_otro_tambien_tienen_tope() {
+    let mundo = Mundo::nuevo();
+    let llave = padre(&mundo, fin());
+    for _ in 0..9 {
+        quieto(&mundo, delegado(&mundo, encargo("otro", true)).hilo.id);
+    }
+    let de_mas = mundo.hilos.delegar(mundo.hilo, encargo("otro", true));
+    assert!(matches!(de_mas, Err(ErrorDelegar::Fallo(m)) if m.contains("en este turno")));
+    llave.abrir();
+}
+
+#[test]
+fn rf_37_el_encargo_sale_sin_secretos_y_no_se_hace_pasar_por_la_persona() {
+    let mundo = Mundo::nuevo();
+    let _padre = padre(&mundo, fin());
+    mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
+    let limite = EventoMotor::Limite { reinicio: Some(ahora() / 1000 + 3600), detalle: "límite".into() };
+    mundo.claude.guion(vec![sesion("a"), Paso::Emite(limite)]);
+    let secreto = format!("usa ghp_{}", "a1B2".repeat(9));
+    let hijo = delegado(&mundo, Encargo { objetivo: secreto.clone(), ..encargo("uno", true) }).hilo;
+    assert!(pedido(&mundo, 1).mensaje.starts_with("usa ") && !pedido(&mundo, 1).mensaje.contains(&secreto));
+    quieto(&mundo, hijo.id);
+    let relevo = mundo.codex.registro.mensajes().pop().unwrap();
+    assert!(relevo.contains("Lo que pidió la IA que te llamó:") && !relevo.contains(&secreto), "{relevo}");
 }
 
 #[test]
