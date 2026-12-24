@@ -217,7 +217,8 @@ const NEGADOS: &[&str] = &[
 const AVISO: &str = "Tu entorno solo deja leer este proyecto. Para cualquier comando que publique, instale, compile, pruebe, \
     use la red, escriba archivos o toque algo fuera del proyecto, pide permiso de ejecutarlo fuera del entorno desde el primer \
     intento. Lo que está fuera del proyecto se ve como si no existiera: si un comando dice que algo no existe o no se encuentra, \
-    no lo creas ni termines ahí; repite ese mismo comando pidiendo permiso. Si te lo niegan, no busques otra forma.";
+    no lo creas ni termines ahí; repite ese mismo comando pidiendo permiso. Pedirlo es lo normal en cada turno: nunca digas \
+    que no tienes autorización sin haberlo pedido. Si te lo niegan, no busques otra forma.";
 
 fn archivos_del_perfil() -> String {
     let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
