@@ -82,6 +82,80 @@ fn rf_13_el_mensaje_llega_al_disco_antes_que_a_la_ia() {
     mundo.claude.falla_al_iniciar(ErrorMotor::SinSesion);
     mundo.enviar("otra");
     mundo.esperar_estado(Estado::Interrumpido(Motivo::SinSesion));
+    assert_eq!(mundo.claude.registro.mensajes(), ["no me pierdas", "no me pierdas"]);
+    assert_eq!(mundo.cola(), ["otra"]);
+    mundo.enviar("y otra");
+    esperar("todo", || mundo.cola().is_empty() && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes()[2..], ["no me pierdas", "otra", "y otra"]);
+}
+
+#[test]
+fn rf_13_un_mensaje_detenido_no_se_reenvia_solo() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![Paso::Espera(Llave::default())]);
+    mundo.enviar("borra todo");
+    esperar("en marcha", || mundo.abiertas() == 1);
+    // El doble no responde a la interrupción: `detener` agota su espera.
+    mundo.hilos.detener(mundo.hilo).unwrap();
+    mundo.enviar("mejor no");
+    esperar("el nuevo", || mundo.claude.registro.mensajes().len() == 2 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes(), ["borra todo", "mejor no"]);
+}
+
+#[test]
+fn una_sesion_perdida_no_deja_el_hilo_sin_salida() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), fin()]);
+    mundo.enviar("uno");
+    esperar("uno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
+    let perdida = || vec![Paso::Emite(EventoMotor::Error("no existe esa sesión".into()))];
+    mundo.claude.guion(perdida());
+    mundo.enviar("dos");
+    mundo.esperar_estado(Estado::Interrumpido(Motivo::Error("no existe esa sesión".into())));
+    mundo.claude.guion(perdida());
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar(
+        "lo dice",
+        || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(d)) if d.contains("sin recordarla")),
+    );
+    mundo.hilos.continuar(mundo.hilo).unwrap();
+    esperar("sale", || mundo.claude.registro.mensajes().len() == 4 && mundo.estado() == Estado::Listo);
+    let previas: Vec<_> = mundo
+        .claude
+        .registro
+        .recibidos
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|p| (p.mensaje.clone(), p.sesion_previa.is_some()))
+        .collect();
+    let dos = |con| ("dos".to_string(), con);
+    assert_eq!(previas[1..], [dos(true), dos(true), dos(false)]);
+}
+
+#[test]
+fn una_salida_enorme_se_recorta() {
+    let mundo = Mundo::nuevo();
+    let accion = EventoMotor::AccionTermina { id: "a".into(), bien: true, salida: "ñ".repeat(4_000_000) };
+    mundo.claude.guion(vec![Paso::Emite(accion), fin()]);
+    mundo.enviar("ruido");
+    esperar("listo", || mundo.contenidos().last() == Some(&Contenido::Fin));
+    let Contenido::AccionTermina { salida, .. } = &mundo.contenidos()[2] else { panic!() };
+    assert!(salida.len() < 70_000 && salida.ends_with("KB]"));
+}
+
+#[test]
+fn una_carpeta_cambiada_por_un_enlace_no_se_abre() {
+    let mundo = Mundo::nuevo();
+    let (carpeta, otra) = (mundo.carpeta.path().join("p"), mundo.carpeta.path().join("otra"));
+    std::fs::create_dir(&otra).unwrap();
+    std::os::unix::fs::symlink(&otra, &carpeta).unwrap();
+    mundo.proyectos.0.lock().unwrap().carpeta = carpeta;
+    mundo.enviar("hola");
+    esperar("se niega", || matches!(mundo.estado(), Estado::Interrumpido(Motivo::Error(d)) if d.contains("enlace")));
+    assert_eq!(mundo.abiertas(), 0);
+    assert!(mundo.claude.registro.mensajes().is_empty());
+    assert_eq!(mundo.cola(), ["hola"]);
 }
 
 #[test]
@@ -123,7 +197,8 @@ fn enviar_justo_al_interrumpirse_reactiva_la_cola() {
     let mundo = Mundo::nuevo();
     for _ in 0..100 {
         let antes = mundo.claude.registro.mensajes().len();
-        mundo.claude.guion(vec![Paso::Emite(EventoMotor::Error("x".into()))]);
+        let sesion = Paso::Emite(EventoMotor::Sesion("s".into()));
+        mundo.claude.guion(vec![sesion, Paso::Emite(EventoMotor::Error("x".into()))]);
         mundo.enviar("falla");
         interrumpido_error(&mundo);
         mundo.enviar("sigue");
@@ -289,9 +364,12 @@ fn romper(mundo: &Mundo, cuando: &str) {
 fn si_ni_el_cierre_se_puede_guardar_el_hilo_no_queda_atorado() {
     let mundo = Mundo::nuevo();
     let llave = Llave::default();
-    mundo.claude.guion(vec![Paso::Espera(llave.clone()), texto("x"), Paso::Espera(Llave::default())]);
+    let sesion = Paso::Emite(EventoMotor::Sesion("s".into()));
+    mundo.claude.guion(vec![sesion, Paso::Espera(llave.clone()), texto("x"), Paso::Espera(Llave::default())]);
     mundo.enviar("uno");
-    esperar("en marcha", || mundo.abiertas() == 1);
+    esperar("en marcha", || {
+        mundo.base.con(|c| c.query_row("SELECT EXISTS (SELECT 1 FROM sesiones)", [], |f| f.get(0))).unwrap()
+    });
     mundo.base.con(|c| c.execute_batch("ALTER TABLE eventos RENAME TO aparte")).unwrap();
     llave.abrir();
     // La CLI se cierra aunque no se pueda escribir ni el motivo.
@@ -307,7 +385,7 @@ fn si_ni_el_cierre_se_puede_guardar_el_hilo_no_queda_atorado() {
 #[test]
 fn un_panico_no_deja_el_hilo_trabajando() {
     let mundo = Mundo::nuevo();
-    mundo.claude.guion(vec![Paso::Panico]);
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s".into())), Paso::Panico]);
     mundo.enviar("uno");
     interrumpido_error(&mundo);
     esperar("cerrada", || mundo.abiertas() == 0);
@@ -353,7 +431,20 @@ fn rf_24_al_abrir_marca_lo_interrumpido() {
         assert_eq!(hilos.cola(mundo.hilo).unwrap().len(), 1);
         assert!(nuevo.registro.mensajes().is_empty());
         assert_eq!(mundo.permisos.pendientes().unwrap(), []);
+        let vencido = Contenido::PermisoResuelto { solicitud: 1, respuesta: Respuesta::Vencida };
+        assert_eq!(historia.iter().any(|e| e.contenido == vencido), pide);
     }
+}
+
+#[test]
+fn rf_24_un_mensaje_guardado_sin_turno_no_queda_varado() {
+    let mundo = Mundo::nuevo();
+    let envio = serde_json::to_string(&envio("no salí")).unwrap();
+    let sql = "INSERT INTO mensajes (hilo, envio, situacion) VALUES (?1, ?2, 'en_cola')";
+    mundo.base.con(|c| c.execute(sql, (mundo.hilo, envio))).unwrap();
+    let (_base, nuevo, hilos) = reabrir(&mundo);
+    hilos.continuar(mundo.hilo).unwrap();
+    esperar("sale", || nuevo.registro.mensajes() == ["no salí"]);
 }
 
 #[test]
@@ -509,8 +600,8 @@ fn un_limite_deja_la_hora_y_no_pierde_el_mensaje() {
     assert_eq!(mundo.claude.registro.mensajes(), ["uno"]);
 
     mundo.enviar("tres");
-    esperar("la cola", || mundo.claude.registro.mensajes().len() == 3 && mundo.estado() == Estado::Listo);
-    assert_eq!(mundo.claude.registro.mensajes(), ["uno", "dos", "tres"]);
+    esperar("la cola", || mundo.claude.registro.mensajes().len() == 4 && mundo.estado() == Estado::Listo);
+    assert_eq!(mundo.claude.registro.mensajes(), ["uno", "uno", "dos", "tres"]);
 }
 
 #[test]

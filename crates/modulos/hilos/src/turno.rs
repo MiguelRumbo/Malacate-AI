@@ -15,6 +15,8 @@ use std::time::{Duration, Instant};
 const PASO: Duration = Duration::from_millis(100);
 const CADA_CUANTO_SE_GUARDA: Duration = Duration::from_millis(500);
 const PARA_CERRAR: Duration = Duration::from_secs(10);
+/// Una IA en bucle llenaría el disco y congelaría la ventana.
+const TEXTO_MAXIMO: usize = 64 * 1024;
 
 /// Cómo terminó un turno: `motivo` es `None` si la IA acabó.
 struct Cierre {
@@ -61,6 +63,18 @@ fn motivo_motor(error: ErrorMotor) -> Motivo {
         ErrorMotor::SinSesion => Motivo::SinSesion,
         otro => Motivo::Error(otro.to_string()),
     }
+}
+
+const OLVIDO: &str = "\n\nLa IA no pudo abrir su conversación anterior dos veces seguidas. Si continúas, empezará sin recordarla; \
+                      aquí sigue guardada completa.";
+
+fn recortar(mut texto: String) -> String {
+    if texto.len() > TEXTO_MAXIMO {
+        let sobra = texto.len() - TEXTO_MAXIMO;
+        texto.truncate(texto.floor_char_boundary(TEXTO_MAXIMO));
+        texto.push_str(&format!("\n\n[Malacate recortó {} KB]", sobra.div_ceil(1024)));
+    }
+    texto
 }
 
 fn negar(motivo: &str) -> Decision {
@@ -173,6 +187,11 @@ impl Interno {
             },
         };
         let proyecto = self.proyecto(self.repo.hilo(hilo).map_err(fallo)?.proyecto).map_err(fallo)?;
+        // Cambiada por un enlace, la IA trabajaría en una carpeta que nadie aprobó.
+        if proyecto.carpeta.canonicalize().ok().as_ref() != Some(&proyecto.carpeta) {
+            let carpeta = proyecto.carpeta.display();
+            return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));
+        }
         let Envio { texto, modelo, esfuerzo, modo } = mensaje.envio;
         let (ia, motor) = self.elegir(&proyecto, modo).map_err(fallo)?;
         let pedido = Pedido {
@@ -235,8 +254,11 @@ impl Interno {
                     self.volcar(&mut curso)?;
                     return Err(Motivo::SinCuota { reinicio });
                 }
-                EventoMotor::Error(detalle) => {
+                EventoMotor::Error(mut detalle) => {
                     self.volcar(&mut curso)?;
+                    if self.repo.olvidar_sesion(hilo, listo.turno, listo.ia).map_err(fallo)? {
+                        detalle.push_str(OLVIDO);
+                    }
                     return Err(Motivo::Error(detalle));
                 }
                 EventoMotor::Fin => return self.volcar(&mut curso),
@@ -258,8 +280,10 @@ impl Interno {
             EventoMotor::Sesion(id) => {
                 return self.repo.guardar_sesion(curso.hilo, curso.turno, ia, &id).map_err(fallo);
             }
-            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que },
-            EventoMotor::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida },
+            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: recortar(que) },
+            EventoMotor::AccionTermina { id, bien, salida } => {
+                Contenido::AccionTermina { id, bien, salida: recortar(salida) }
+            }
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },
             _ => return Ok(()),
@@ -272,7 +296,7 @@ impl Interno {
         if curso.texto.is_empty() {
             return Ok(());
         }
-        let texto = Contenido::Texto(std::mem::take(&mut curso.texto));
+        let texto = Contenido::Texto(recortar(std::mem::take(&mut curso.texto)));
         self.guardar(curso.hilo, curso.turno, &[texto], None).map_err(fallo)
     }
 

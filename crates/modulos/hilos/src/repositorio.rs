@@ -80,15 +80,20 @@ impl Repositorio {
         .ok_or(ErrorHilos::NoExiste)
     }
 
-    pub fn ocupados(&self) -> Result<Vec<i64>, ErrorHilos> {
-        let todos: Vec<(i64, String)> = self.con(|c| {
-            c.prepare("SELECT id, estado FROM hilos")?.query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?.collect()
+    /// Los que tenían un turno en marcha o un mensaje que no alcanzó a salir.
+    pub fn a_medias(&self) -> Result<Vec<i64>, ErrorHilos> {
+        let todos: Vec<(i64, String, bool)> = self.con(|c| {
+            c.prepare(
+                "SELECT id, estado, EXISTS (SELECT 1 FROM mensajes m WHERE m.hilo = hilos.id AND situacion = 'en_cola')
+                 FROM hilos",
+            )?
+            .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
+            .collect()
         })?;
-        Ok(todos
-            .into_iter()
-            .filter(|(_, estado)| serde_json::from_str(estado).is_ok_and(|e| ocupado(&e)))
-            .map(|(id, _)| id)
-            .collect())
+        let a_medias = |estado: &str, cola: bool| {
+            serde_json::from_str(estado).is_ok_and(|e| ocupado(&e) || cola && e == Estado::Listo)
+        };
+        Ok(todos.into_iter().filter(|(_, estado, cola)| a_medias(estado, *cola)).map(|(id, ..)| id).collect())
     }
 
     /// Devuelve el mensaje y cómo estaba el hilo al guardarlo.
@@ -178,6 +183,20 @@ impl Repositorio {
             c.execute("UPDATE turnos SET recibido = 1 WHERE id = ?1", [turno])?;
             c.execute("INSERT OR REPLACE INTO sesiones VALUES (?1, ?2, ?3)", params![hilo, ia, sesion])?;
             Ok(())
+        })
+    }
+
+    /// Si dos turnos seguidos fallan sin que la IA reciba el mensaje, su conversación guardada ya no sirve.
+    pub fn olvidar_sesion(&self, hilo: i64, turno: i64, ia: Ia) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            let ia = json(serde_json::to_string(&ia))?;
+            let olvidadas = c.execute(
+                "DELETE FROM sesiones WHERE hilo = ?1 AND ia = ?3 AND 2 = (
+                     SELECT COUNT(*) FROM (SELECT ia, recibido FROM turnos WHERE hilo = ?1 AND id <= ?2 ORDER BY id DESC LIMIT 2)
+                     WHERE ia = ?3 AND NOT recibido)",
+                params![hilo, turno, ia],
+            )?;
+            Ok(olvidadas > 0)
         })
     }
 
