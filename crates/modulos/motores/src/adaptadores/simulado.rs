@@ -10,9 +10,15 @@ use std::time::Duration;
 #[derive(Debug, Clone)]
 pub enum Accion {
     Emite(EventoMotor),
-    Escribe { archivo: &'static str, texto: String },
+    Escribe {
+        archivo: &'static str,
+        texto: String,
+    },
     /// Se detiene aquí; lo de `si_permiten` solo ocurre con un sí.
-    Pide { solicitud: SolicitudPermiso, si_permiten: Vec<Accion> },
+    Pide {
+        solicitud: SolicitudPermiso,
+        si_permiten: Vec<Accion>,
+    },
 }
 
 pub struct MotorSimulado {

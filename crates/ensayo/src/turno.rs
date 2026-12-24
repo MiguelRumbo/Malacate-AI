@@ -85,7 +85,8 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
                 Some(EventoMotor::Limite { detalle, .. }) => return Ok(Cierre::Limite(detalle)),
                 Some(EventoMotor::Error(detalle)) => return Ok(Cierre::Error(detalle)),
                 Some(EventoMotor::Fin) => return Ok(Cierre::Termino),
-                Some(EventoMotor::AccionInicia { .. } | EventoMotor::AccionTermina { .. } | EventoMotor::Cuota(_)) | None => {}
+                Some(EventoMotor::AccionInicia { .. } | EventoMotor::AccionTermina { .. } | EventoMotor::Cuota(_))
+                | None => {}
             }
         }
     })()

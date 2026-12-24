@@ -53,7 +53,8 @@ impl Proceso {
         std::os::unix::process::CommandExt::process_group(&mut orden, 0);
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut orden, 0x0800_0000);
-        let mut hijo = orden.spawn().map_err(|e| ErrorMotor::Falla(format!("No pude abrir {}: {e}", arranque.programa)))?;
+        let mut hijo =
+            orden.spawn().map_err(|e| ErrorMotor::Falla(format!("No pude abrir {}: {e}", arranque.programa)))?;
 
         // Un hilo por tubo: si uno se llena sin que nadie lo lea, la CLI se congela.
         let mut tubo = hijo.stdin.take().expect("entrada pedida");
@@ -178,7 +179,8 @@ struct EnMarcha {
 
 #[cfg(unix)]
 fn procesos() -> Vec<EnMarcha> {
-    let salida = Command::new("ps").args(["-A", "-o", "pid=,ppid=,pgid="]).output().map(|s| s.stdout).unwrap_or_default();
+    let salida =
+        Command::new("ps").args(["-A", "-o", "pid=,ppid=,pgid="]).output().map(|s| s.stdout).unwrap_or_default();
     String::from_utf8_lossy(&salida)
         .lines()
         .filter_map(|linea| {

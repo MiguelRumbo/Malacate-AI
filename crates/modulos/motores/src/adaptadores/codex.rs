@@ -24,8 +24,12 @@ impl Motor for MotorCodex {
 
     fn version(&self) -> Result<String, ErrorMotor> {
         let carpeta = std::env::temp_dir();
-        let arranque =
-            Arranque { programa: PROGRAMA, argumentos: vec!["--version".into()], carpeta: &carpeta, quitar_entorno: QUITAR };
+        let arranque = Arranque {
+            programa: PROGRAMA,
+            argumentos: vec!["--version".into()],
+            carpeta: &carpeta,
+            quitar_entorno: QUITAR,
+        };
         Ok(ejecutar(&arranque, LIMITE)?.trim().to_string())
     }
 
@@ -51,10 +55,8 @@ impl Motor for MotorCodex {
 
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         // Codex busca la confianza del proyecto por la ruta real.
-        pedido.carpeta = pedido
-            .carpeta
-            .canonicalize()
-            .map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
+        pedido.carpeta =
+            pedido.carpeta.canonicalize().map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
         let carpeta = pedido.carpeta.clone();
         Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
     }
@@ -69,8 +71,12 @@ fn saludo() -> [Value; 2] {
 /// Una pregunta sin abrir conversaciones.
 fn preguntar<T>(metodo: &str, params: Value, leer: fn(&Value) -> T) -> Result<T, ErrorMotor> {
     let carpeta = std::env::temp_dir();
-    let arranque =
-        Arranque { programa: PROGRAMA, argumentos: vec!["app-server".into()], carpeta: &carpeta, quitar_entorno: QUITAR };
+    let arranque = Arranque {
+        programa: PROGRAMA,
+        argumentos: vec!["app-server".into()],
+        carpeta: &carpeta,
+        quitar_entorno: QUITAR,
+    };
     let [inicio, listo] = saludo();
     let pregunta = json!({"id": 1, "method": metodo, "params": params});
     consultar(&arranque, &[inicio, listo, pregunta], LIMITE, |m| {
@@ -182,9 +188,25 @@ fn que_hace(item: &Value) -> Option<String> {
 /// Solo deja leer el proyecto y el sistema. Todo cambio y toda otra lectura se consultan.
 const PERFIL: &str = "malacate";
 const NEGADOS: &[&str] = &[
-    "**/.env", "**/.env.*", "**/*.env", "**/*.pem", "**/*.key", "**/*.p12", "**/*.pfx", "**/id_rsa*", "**/id_dsa*", "**/id_ecdsa*",
-    "**/id_ed25519*", "**/.npmrc", "**/.netrc", "**/.pypirc", "**/.pgpass", "**/.git-credentials", "**/credentials",
-    "**/credentials.json", "**/terraform.tfstate*",
+    "**/.env",
+    "**/.env.*",
+    "**/*.env",
+    "**/*.pem",
+    "**/*.key",
+    "**/*.p12",
+    "**/*.pfx",
+    "**/id_rsa*",
+    "**/id_dsa*",
+    "**/id_ecdsa*",
+    "**/id_ed25519*",
+    "**/.npmrc",
+    "**/.netrc",
+    "**/.pypirc",
+    "**/.pgpass",
+    "**/.git-credentials",
+    "**/credentials",
+    "**/credentials.json",
+    "**/terraform.tfstate*",
 ];
 
 /// Sin esto cree que lo que no ve no existe, y se rinde en vez de pedir permiso.
@@ -196,8 +218,12 @@ const AVISO: &str = "Tu entorno solo deja leer este proyecto. Para cualquier com
 fn archivos_del_perfil() -> String {
     let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
     // Codex se lanza a sí mismo dentro de su encierro.
-    let propia = crate::proceso::buscar(PROGRAMA).and_then(|p| p.canonicalize().map_err(|e| ErrorMotor::Falla(e.to_string())));
-    let propia = propia.ok().and_then(|p| Some(format!(r#"{}="read","#, toml(&p.parent()?.to_string_lossy())))).unwrap_or_default();
+    let propia =
+        crate::proceso::buscar(PROGRAMA).and_then(|p| p.canonicalize().map_err(|e| ErrorMotor::Falla(e.to_string())));
+    let propia = propia
+        .ok()
+        .and_then(|p| Some(format!(r#"{}="read","#, toml(&p.parent()?.to_string_lossy()))))
+        .unwrap_or_default();
     format!(r#"{{":minimal"="read",{propia}":project_roots"={{"."="read",{}}}}}"#, negados.join(","))
 }
 
@@ -218,10 +244,9 @@ fn accion_de_comando(p: &Value) -> Accion {
     }
     let extra = &p["additionalPermissions"];
     match p["command"].as_str() {
-        Some(comando) if extra.is_null() && p["kind"] != "writeStdin" => Accion::Ejecutar {
-            comando: comando.to_string(),
-            carpeta: p["cwd"].as_str().map(PathBuf::from),
-        },
+        Some(comando) if extra.is_null() && p["kind"] != "writeStdin" => {
+            Accion::Ejecutar { comando: comando.to_string(), carpeta: p["cwd"].as_str().map(PathBuf::from) }
+        }
         comando => Accion::Desconocida {
             que: format!("comando «{}» {} {}", comando.unwrap_or("?"), texto_de(&p["kind"]), texto_de(extra)),
         },
@@ -293,7 +318,9 @@ impl Traductor {
     fn consumo(&self) -> Option<EventoMotor> {
         self.total?;
         let [entrada_nueva, cache_leida, cache_escrita, salida, razonamiento] = match (self.base, self.total) {
-            (Some(base), Some(total)) => std::array::from_fn(|i| total[i].map(|t| t.saturating_sub(base[i].unwrap_or(0)))),
+            (Some(base), Some(total)) => {
+                std::array::from_fn(|i| total[i].map(|t| t.saturating_sub(base[i].unwrap_or(0))))
+            }
             _ => self.suma,
         };
         let modelo = self.modelo.clone();
@@ -442,7 +469,8 @@ impl Traductor {
     }
 
     fn peticion(&mut self, id: &Value, metodo: &str, p: &Value) -> Paso {
-        let contestar = |resultado: Value| Paso { eventos: Vec::new(), enviar: vec![json!({"id": id, "result": resultado})] };
+        let contestar =
+            |resultado: Value| Paso { eventos: Vec::new(), enviar: vec![json!({"id": id, "result": resultado})] };
         let (accion, respuesta) = match metodo {
             "item/commandExecution/requestApproval" => (accion_de_comando(p), Respuesta::Decision),
             "item/fileChange/requestApproval" => {
@@ -916,7 +944,8 @@ mod pruebas {
             p.sesion_previa = Some("h1".into());
             let mut t = en_turno(p);
             if base {
-                let previo = json!({"turnId": "viejo", "tokenUsage": {"total": uso(1000, 0, 0, 50), "last": uso(400, 0, 0, 9)}});
+                let previo =
+                    json!({"turnId": "viejo", "tokenUsage": {"total": uso(1000, 0, 0, 50), "last": uso(400, 0, 0, 9)}});
                 assert!(aviso(&mut t, "thread/tokenUsage/updated", previo).is_empty());
             }
             let dato = json!({"tokenUsage": {"total": uso(1100, 0, 0, 60), "last": uso(100, 0, 0, 10)}});
@@ -956,7 +985,10 @@ mod pruebas {
         let params = json!({"itemId": "c1", "command": "git push", "cwd": "/tmp/proyecto"});
         let paso = pide(&mut t, json!(7), "item/commandExecution/requestApproval", params.clone());
         assert!(paso.enviar.is_empty());
-        assert_eq!(accion(&paso), Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/tmp/proyecto".into()) });
+        assert_eq!(
+            accion(&paso),
+            Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/tmp/proyecto".into()) }
+        );
         assert_eq!(t.responder("7", &Decision::Permitir), vec![json!({"id": 7, "result": {"decision": "accept"}})]);
         assert!(t.responder("7", &Decision::Permitir).is_empty());
 
@@ -996,14 +1028,14 @@ mod pruebas {
         for clase in [json!({"type": "delete"}), json!({"type": "update", "move_path": "/tmp/proyecto/c.rs"})] {
             let cambios = json!([{"path": "/tmp/proyecto/a.rs", "kind": clase, "diff": ""}]);
             aviso(&mut t, "item/fileChange/patchUpdated", json!({"itemId": "f1", "changes": cambios}));
-            let paso = pide(&mut t, json!(2), "item/fileChange/requestApproval", json!({"threadId": "h1", "itemId": "f1"}));
+            let paso =
+                pide(&mut t, json!(2), "item/fileChange/requestApproval", json!({"threadId": "h1", "itemId": "f1"}));
             assert!(matches!(accion(&paso), Accion::Desconocida { .. }), "{paso:?}");
         }
 
-        for params in [
-            json!({"threadId": "h1", "itemId": "nada"}),
-            json!({"threadId": "h1", "itemId": "f1", "grantRoot": "/"}),
-        ] {
+        for params in
+            [json!({"threadId": "h1", "itemId": "nada"}), json!({"threadId": "h1", "itemId": "f1", "grantRoot": "/"})]
+        {
             let paso = pide(&mut t, json!(3), "item/fileChange/requestApproval", params);
             assert!(matches!(accion(&paso), Accion::Desconocida { .. }));
         }
@@ -1013,8 +1045,12 @@ mod pruebas {
     fn otros_permisos_son_desconocidos() {
         let mut t = en_turno(pedido(Modo::Auto));
         let permisos = json!({"network": {"enabled": true}});
-        let paso = pide(&mut t, json!(1), "item/permissions/requestApproval",
-            json!({"itemId": "p", "cwd": "/tmp", "permissions": permisos}));
+        let paso = pide(
+            &mut t,
+            json!(1),
+            "item/permissions/requestApproval",
+            json!({"itemId": "p", "cwd": "/tmp", "permissions": permisos}),
+        );
         assert!(matches!(accion(&paso), Accion::Desconocida { que } if que.contains("network")));
         assert_eq!(
             t.responder("1", &Decision::Permitir),
@@ -1058,7 +1094,8 @@ mod pruebas {
                 "primary": {"usedPercent": usado, "windowDurationMins": 300, "resetsAt": reinicio},
                 "secondary": {"usedPercent": 30, "windowDurationMins": 10080, "resetsAt": 9}}})
         };
-        let eventos = t.leer(&json!({"method": "account/rateLimits/updated", "params": cuota(100, 1_900_000_000)})).eventos;
+        let eventos =
+            t.leer(&json!({"method": "account/rateLimits/updated", "params": cuota(100, 1_900_000_000)})).eventos;
         assert!(matches!(&eventos[..], [EventoMotor::Cuota(v)] if v.len() == 2));
         let error = json!({"message": "You've hit your usage limit.", "codexErrorInfo": "usageLimitExceeded"});
         assert!(aviso(&mut t, "error", json!({"error": error, "willRetry": true})).is_empty());
@@ -1077,7 +1114,10 @@ mod pruebas {
     fn hablar_de_limites_no_es_un_limite() {
         let mut t = en_turno(pedido(Modo::Auto));
         let texto = json!({"type": "agentMessage", "id": "m", "text": "usage limit"});
-        assert_eq!(aviso(&mut t, "item/completed", json!({"item": texto})), vec![EventoMotor::Texto("usage limit".into())]);
+        assert_eq!(
+            aviso(&mut t, "item/completed", json!({"item": texto})),
+            vec![EventoMotor::Texto("usage limit".into())]
+        );
         let otro = json!({"message": "usage limit en el texto", "codexErrorInfo": "serverOverloaded"});
         assert_eq!(
             fin(&mut t, json!({"id": "t1", "status": "failed", "error": otro})),
@@ -1092,7 +1132,10 @@ mod pruebas {
             t.interrumpir(),
             vec![json!({"id": 4, "method": "turn/interrupt", "params": {"threadId": "h1", "turnId": "t1"}})]
         );
-        assert_eq!(fin(&mut t, json!({"id": "t1", "status": "interrupted"})), vec![EventoMotor::Error("Interrumpido".into())]);
+        assert_eq!(
+            fin(&mut t, json!({"id": "t1", "status": "interrupted"})),
+            vec![EventoMotor::Error("Interrumpido".into())]
+        );
 
         let mut t = Traductor::nuevo(pedido(Modo::Auto));
         assert!(t.interrumpir().is_empty());
@@ -1114,14 +1157,26 @@ mod pruebas {
              "supportedReasoningEfforts": [{"reasoningEffort": "low", "description": ""}, {"reasoningEffort": "high", "description": ""}]},
             {"id": "oculto", "model": "oculto", "displayName": "Oculto", "hidden": true, "supportedReasoningEfforts": []}]}));
         assert_eq!(sigue.as_deref(), Some("p2"));
-        assert_eq!(modelos, vec![Modelo { id: "modelo-a".into(), nombre: "Modelo A".into(), esfuerzos: vec!["low".into(), "high".into()] }]);
+        assert_eq!(
+            modelos,
+            vec![Modelo {
+                id: "modelo-a".into(),
+                nombre: "Modelo A".into(),
+                esfuerzos: vec!["low".into(), "high".into()]
+            }]
+        );
 
-        let cubo = |id: &str, usado: u64, minutos: u64| json!({"limitId": id,
-            "primary": {"usedPercent": usado, "windowDurationMins": minutos, "resetsAt": 1_900_000_000}, "secondary": null});
+        let cubo = |id: &str, usado: u64, minutos: u64| {
+            json!({"limitId": id,
+            "primary": {"usedPercent": usado, "windowDurationMins": minutos, "resetsAt": 1_900_000_000}, "secondary": null})
+        };
         let ventanas = leer_cuota(&json!({"rateLimits": cubo("codex", 12, 300),
             "rateLimitsByLimitId": {"codex": cubo("codex", 12, 300), "otro": cubo("otro", 3, 10080)}}));
         let ventana = |grupo: Option<&str>, minutos, usado| Ventana {
-            grupo: grupo.map(str::to_string), minutos: Some(minutos), usado, reinicio: Some(1_900_000_000),
+            grupo: grupo.map(str::to_string),
+            minutos: Some(minutos),
+            usado,
+            reinicio: Some(1_900_000_000),
         };
         assert_eq!(ventanas, vec![ventana(None, 300, 12.0), ventana(Some("otro"), 10080, 3.0)]);
         assert_eq!(leer_cuota(&json!({"rateLimits": cubo("codex", 5, 300)})), vec![ventana(None, 300, 5.0)]);

@@ -38,7 +38,8 @@ pub(crate) fn segundos_unix(fecha: &str) -> Option<i64> {
     let desfase = match zona.as_bytes().first()? {
         b'Z' | b'z' => 0,
         signo @ (b'+' | b'-') => {
-            let minutos = zona.get(1..3)?.parse::<i64>().ok()? * 60 + zona.get(zona.len() - 2..)?.parse::<i64>().ok()?;
+            let minutos =
+                zona.get(1..3)?.parse::<i64>().ok()? * 60 + zona.get(zona.len() - 2..)?.parse::<i64>().ok()?;
             if *signo == b'+' { minutos } else { -minutos }
         }
         _ => return None,

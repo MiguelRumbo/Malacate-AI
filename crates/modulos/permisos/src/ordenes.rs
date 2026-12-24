@@ -1,7 +1,9 @@
 //! Las órdenes que se reconocen como seguras, con sus opciones. Todo lo demás es un error.
 
 use crate::DUDOSO;
-use crate::rutas::{Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, es_credencial, recorrer, sin_credenciales};
+use crate::rutas::{
+    Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, es_credencial, recorrer, sin_credenciales,
+};
 use crate::separador::{Orden, Palabra, Union, separar};
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -13,7 +15,8 @@ const ASIGNACIONES: [&str; 9] =
     ["CI", "RUST_BACKTRACE", "RUST_LOG", "NO_COLOR", "FORCE_COLOR", "CARGO_TERM_COLOR", "NODE_ENV", "LANG", "LC_ALL"];
 /// Programas que admiten comodines, porque sus argumentos sueltos son rutas.
 const CON_COMODIN: [&str; 17] = [
-    "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "diff", "echo", "find", "touch", "mkdir", "cp", "mv", "git",
+    "ls", "cat", "head", "tail", "wc", "grep", "rg", "sort", "uniq", "diff", "echo", "find", "touch", "mkdir", "cp",
+    "mv", "git",
 ];
 const TAREAS: [&str; 4] = ["test", "build", "lint", "typecheck"];
 
@@ -95,7 +98,8 @@ fn exige(condicion: bool) -> R {
 
 /// Las terminaciones de filtros como `*.rs`. Vacío si alguno no es tan simple.
 fn finales<'a>(filtros: &[&'a str]) -> Vec<&'a str> {
-    let simple = |f: &&'a str| f.strip_prefix('*').filter(|f| f.starts_with('.') && f[1..].chars().all(char::is_alphanumeric));
+    let simple =
+        |f: &&'a str| f.strip_prefix('*').filter(|f| f.starts_with('.') && f[1..].chars().all(char::is_alphanumeric));
     filtros.iter().map(simple).collect::<Option<_>>().unwrap_or_default()
 }
 
@@ -106,7 +110,8 @@ fn numero(texto: &str) -> bool {
 /// Un nombre del registro de paquetes, nunca una ruta, dirección o repositorio.
 fn paquete(nombre: &str) -> bool {
     let simple = |t: &str| {
-        t.starts_with(|c: char| c.is_ascii_alphanumeric()) && t.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+        t.starts_with(|c: char| c.is_ascii_alphanumeric())
+            && t.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
     };
     let sin_ambito = match nombre.strip_prefix('@').map(|r| r.split_once('/')) {
         None => nombre,
@@ -429,8 +434,22 @@ impl<'a> Revision<'a> {
 
     fn grep(&mut self, args: &[&str]) -> R {
         let largas = [
-            "include=", "exclude=", "exclude-dir=", "color", "color=", "context=", "max-count=", "regexp=", "recursive", "line-number",
-            "ignore-case", "files-with-matches", "count", "extended-regexp", "fixed-strings", "word-regexp",
+            "include=",
+            "exclude=",
+            "exclude-dir=",
+            "color",
+            "color=",
+            "context=",
+            "max-count=",
+            "regexp=",
+            "recursive",
+            "line-number",
+            "ignore-case",
+            "files-with-matches",
+            "count",
+            "extended-regexp",
+            "fixed-strings",
+            "word-regexp",
         ];
         let a = opciones(args, "rRnilLvwxchHoEFPqsaI", "eABCm", &largas)?;
         let mut rutas = a.sueltos.as_slice();
@@ -446,8 +465,27 @@ impl<'a> Revision<'a> {
 
     fn rg(&mut self, args: &[&str]) -> R {
         let largas = [
-            "files", "type=", "glob=", "hidden", "line-number", "ignore-case", "smart-case", "json", "color=", "heading", "no-heading", "count",
-            "files-with-matches", "fixed-strings", "word-regexp", "max-count=", "context=", "regexp=", "sort=", "stats", "multiline",
+            "files",
+            "type=",
+            "glob=",
+            "hidden",
+            "line-number",
+            "ignore-case",
+            "smart-case",
+            "json",
+            "color=",
+            "heading",
+            "no-heading",
+            "count",
+            "files-with-matches",
+            "fixed-strings",
+            "word-regexp",
+            "max-count=",
+            "context=",
+            "regexp=",
+            "sort=",
+            "stats",
+            "multiline",
         ];
         let a = opciones(args, "niIwvcloFSsUPNHqp", "eABCgtTmMr", &largas)?;
         let mut rutas = a.sueltos.as_slice();
@@ -466,10 +504,12 @@ impl<'a> Revision<'a> {
         let mut resto = args[corte..].iter();
         while let Some(a) = resto.next() {
             match *a {
-                "-name" | "-iname" | "-path" | "-ipath" | "-type" | "-maxdepth" | "-mindepth" | "-size" | "-mtime" | "-mmin" | "-regex" => {
+                "-name" | "-iname" | "-path" | "-ipath" | "-type" | "-maxdepth" | "-mindepth" | "-size" | "-mtime"
+                | "-mmin" | "-regex" => {
                     resto.next().ok_or(DUDOSO)?;
                 }
-                "!" | "(" | ")" | "-not" | "-o" | "-a" | "-or" | "-and" | "-print" | "-print0" | "-prune" | "-empty" => {}
+                "!" | "(" | ")" | "-not" | "-o" | "-a" | "-or" | "-and" | "-print" | "-print0" | "-prune"
+                | "-empty" => {}
                 _ => return Err(DUDOSO),
             }
         }
@@ -556,12 +596,61 @@ impl<'a> Revision<'a> {
         let sueltos = match orden {
             "status" | "diff" | "log" | "show" | "rev-parse" => {
                 let largas = [
-                    "short", "branch", "porcelain", "porcelain=", "untracked-files=", "ignored", "stat", "stat=", "name-only", "name-status", "cached",
-                    "staged", "numstat", "shortstat", "summary", "color", "color=", "no-color", "word-diff", "unified=", "ignore-all-space",
-                    "ignore-space-change", "no-ext-diff", "no-textconv", "merge-base", "diff-filter=", "patch", "no-patch", "minimal", "oneline", "graph",
-                    "all", "decorate", "decorate=", "max-count=", "author=", "since=", "until=", "after=", "before=", "grep=", "format=", "pretty",
-                    "pretty=", "date=", "reverse", "follow", "no-merges", "merges", "first-parent", "abbrev-commit", "show-toplevel", "abbrev-ref",
-                    "verify", "is-inside-work-tree",
+                    "short",
+                    "branch",
+                    "porcelain",
+                    "porcelain=",
+                    "untracked-files=",
+                    "ignored",
+                    "stat",
+                    "stat=",
+                    "name-only",
+                    "name-status",
+                    "cached",
+                    "staged",
+                    "numstat",
+                    "shortstat",
+                    "summary",
+                    "color",
+                    "color=",
+                    "no-color",
+                    "word-diff",
+                    "unified=",
+                    "ignore-all-space",
+                    "ignore-space-change",
+                    "no-ext-diff",
+                    "no-textconv",
+                    "merge-base",
+                    "diff-filter=",
+                    "patch",
+                    "no-patch",
+                    "minimal",
+                    "oneline",
+                    "graph",
+                    "all",
+                    "decorate",
+                    "decorate=",
+                    "max-count=",
+                    "author=",
+                    "since=",
+                    "until=",
+                    "after=",
+                    "before=",
+                    "grep=",
+                    "format=",
+                    "pretty",
+                    "pretty=",
+                    "date=",
+                    "reverse",
+                    "follow",
+                    "no-merges",
+                    "merges",
+                    "first-parent",
+                    "abbrev-commit",
+                    "show-toplevel",
+                    "abbrev-ref",
+                    "verify",
+                    "is-inside-work-tree",
                 ];
                 opciones(resto, "sbvzuoalpwRMCUit0123456789", "nSG", &largas)?.sueltos
             }
@@ -571,13 +660,19 @@ impl<'a> Revision<'a> {
             }
             "commit" => {
                 self.cambia = true;
-                let a = opciones(resto, "aqvs", "m", &["message:", "all", "quiet", "verbose", "signoff", "allow-empty"])?;
+                let a =
+                    opciones(resto, "aqvs", "m", &["message:", "all", "quiet", "verbose", "signoff", "allow-empty"])?;
                 // Sin mensaje abriría un editor.
                 exige(a.tiene(&["m", "message"]))?;
                 a.sueltos
             }
             "branch" => {
-                let a = opciones(resto, "arvl", "", &["all", "remotes", "list", "show-current", "verbose", "sort=", "format="])?;
+                let a = opciones(
+                    resto,
+                    "arvl",
+                    "",
+                    &["all", "remotes", "list", "show-current", "verbose", "sort=", "format="],
+                )?;
                 exige(a.sueltos.is_empty() || a.tiene(&["l", "list"]))?;
                 return Ok(());
             }
@@ -607,15 +702,47 @@ impl<'a> Revision<'a> {
         match (programa, args) {
             ("cargo", ["test" | "build" | "check" | "fmt" | "clippy", resto @ ..]) => {
                 let largas = [
-                    "package:", "workspace", "all", "all-targets", "all-features", "no-default-features", "features:", "release", "quiet", "verbose", "lib",
-                    "bins", "bin:", "test:", "tests", "example:", "offline", "locked", "frozen", "no-run", "no-fail-fast", "message-format=", "jobs:", "doc",
-                    "check", "no-deps",
+                    "package:",
+                    "workspace",
+                    "all",
+                    "all-targets",
+                    "all-features",
+                    "no-default-features",
+                    "features:",
+                    "release",
+                    "quiet",
+                    "verbose",
+                    "lib",
+                    "bins",
+                    "bin:",
+                    "test:",
+                    "tests",
+                    "example:",
+                    "offline",
+                    "locked",
+                    "frozen",
+                    "no-run",
+                    "no-fail-fast",
+                    "message-format=",
+                    "jobs:",
+                    "doc",
+                    "check",
+                    "no-deps",
                 ];
                 let a = opciones(resto, "qvr", "pjF", &largas)?;
                 exige(a.sueltos.is_empty() || args[0] == "test")?;
                 match args[0] {
                     "test" => {
-                        let largas = ["nocapture", "exact", "ignored", "include-ignored", "show-output", "list", "test-threads:", "skip:"];
+                        let largas = [
+                            "nocapture",
+                            "exact",
+                            "ignored",
+                            "include-ignored",
+                            "show-output",
+                            "list",
+                            "test-threads:",
+                            "skip:",
+                        ];
                         opciones(extra, "q", "", &largas).map(drop)
                     }
                     "clippy" => exige(opciones(extra, "", "DWAF", &[])?.sueltos.is_empty()),
@@ -628,15 +755,29 @@ impl<'a> Revision<'a> {
             ("pnpm" | "yarn", [tarea, resto @ ..]) if TAREAS.contains(tarea) => self.tarea(resto, extra),
             ("yarn", []) => exige(extra.is_empty()),
             // En yarn, `ci` e `i` son scripts del proyecto.
-            ("npm" | "pnpm" | "yarn", ["install" | "add", resto @ ..]) | ("npm" | "pnpm", ["i", resto @ ..]) | ("npm", ["ci", resto @ ..]) => {
+            ("npm" | "pnpm" | "yarn", ["install" | "add", resto @ ..])
+            | ("npm" | "pnpm", ["i", resto @ ..])
+            | ("npm", ["ci", resto @ ..]) => {
                 let largas = [
-                    "save-dev", "save", "save-exact", "no-audit", "no-fund", "ignore-scripts", "frozen-lockfile", "immutable", "prefer-offline",
-                    "legacy-peer-deps", "dev", "exact",
+                    "save-dev",
+                    "save",
+                    "save-exact",
+                    "no-audit",
+                    "no-fund",
+                    "ignore-scripts",
+                    "frozen-lockfile",
+                    "immutable",
+                    "prefer-offline",
+                    "legacy-peer-deps",
+                    "dev",
+                    "exact",
                 ];
                 let a = opciones(resto, "DSEP", "", &largas)?;
                 exige(extra.is_empty() && a.sueltos.iter().all(|p| paquete(p)))
             }
-            ("python" | "python3", ["-m", modulo @ ("pip" | "pytest"), resto @ ..]) if extra.is_empty() => self.proyecto(modulo, resto),
+            ("python" | "python3", ["-m", modulo @ ("pip" | "pytest"), resto @ ..]) if extra.is_empty() => {
+                self.proyecto(modulo, resto)
+            }
             ("pip" | "pip3", ["install", resto @ ..]) => {
                 let a = opciones(resto, "q", "r", &["quiet", "requirement:"])?;
                 let listas = a.valores(&["r", "requirement"]);

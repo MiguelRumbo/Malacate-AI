@@ -57,7 +57,8 @@ impl Carpeta {
             return Err(RUTA_DUDOSA);
         }
         let raiz = Path::new("/");
-        let (mut real, resto) = if let Ok(r) = ruta.strip_prefix(&self.dada).or_else(|_| ruta.strip_prefix(&self.real)) {
+        let (mut real, resto) = if let Ok(r) = ruta.strip_prefix(&self.dada).or_else(|_| ruta.strip_prefix(&self.real))
+        {
             (self.real.clone(), r)
         } else if let Ok(r) = ruta.strip_prefix(raiz) {
             (raiz.to_path_buf(), r)
@@ -143,7 +144,9 @@ pub fn es_credencial(nombre: &str) -> bool {
     if n == ".env.example" {
         return false;
     }
-    [".env", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa", "credentials", "terraform.tfstate"].iter().any(|p| n.starts_with(p))
+    [".env", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa", "credentials", "terraform.tfstate"]
+        .iter()
+        .any(|p| n.starts_with(p))
         || [".pem", ".key", ".p12", ".pfx", ".env"].iter().any(|s| n.ends_with(s))
         || [".npmrc", ".netrc", ".pypirc", ".git-credentials", ".ssh", ".aws", ".pgpass"].contains(&n.as_str())
 }
@@ -152,10 +155,36 @@ fn permitida(nombres: &[String], escribe: bool) -> R {
     let pareja = |a: &str, b: &str| nombres.windows(2).any(|p| p[0] == a && p[1] == b);
     if escribe {
         const PROPIOS: &[&str] = &[
-            ".git", ".claude", ".codex", ".agents", ".gemini", ".mcp.json", ".husky", ".githooks", ".gitmodules", ".envrc",
-            ".pre-commit-config.yaml", ".gitlab-ci.yml", ".vscode", ".cursor", ".idea", ".devcontainer", ".circleci", "jenkinsfile",
-            "azure-pipelines.yml", ".cargo", "rust-toolchain", "rust-toolchain.toml", ".yarnrc", ".yarnrc.yml", ".pnpmfile.cjs",
-            "lefthook.yml", "lefthook.yaml", "mise.toml", ".mise.toml", "opencode.json",
+            ".git",
+            ".claude",
+            ".codex",
+            ".agents",
+            ".gemini",
+            ".mcp.json",
+            ".husky",
+            ".githooks",
+            ".gitmodules",
+            ".envrc",
+            ".pre-commit-config.yaml",
+            ".gitlab-ci.yml",
+            ".vscode",
+            ".cursor",
+            ".idea",
+            ".devcontainer",
+            ".circleci",
+            "jenkinsfile",
+            "azure-pipelines.yml",
+            ".cargo",
+            "rust-toolchain",
+            "rust-toolchain.toml",
+            ".yarnrc",
+            ".yarnrc.yml",
+            ".pnpmfile.cjs",
+            "lefthook.yml",
+            "lefthook.yaml",
+            "mise.toml",
+            ".mise.toml",
+            "opencode.json",
         ];
         // Una carpeta con `HEAD` y `config` es un repositorio, y su configuración ejecuta programas.
         if nombres.iter().any(|n| PROPIOS.contains(&n.as_str()))
