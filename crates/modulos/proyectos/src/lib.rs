@@ -71,6 +71,16 @@ impl Proyectos for ModuloProyectos {
             repositorio::guardar_reglas(&self.base, id, &reglas).map_err(de_base)?.ok_or(ErrorProyectos::NoExiste)?;
         self.anunciar(proyecto)
     }
+
+    fn cambiar_reparto(&self, id: i64, cambio: &mut dyn FnMut(&mut Vec<Regla>)) -> Result<(), ErrorProyectos> {
+        let mut revisado = |reparto: &mut Vec<Regla>| {
+            cambio(reparto);
+            revisar_reparto(reparto)
+        };
+        let hecho = repositorio::cambiar_reparto(&self.base, id, &mut revisado).map_err(de_base)?;
+        let cambiado = hecho.ok_or(ErrorProyectos::NoExiste)?.map_err(ErrorProyectos::ReglaInvalida)?;
+        cambiado.map_or(Ok(()), |proyecto| self.anunciar(proyecto).map(|_| ()))
+    }
 }
 
 /// El reparto llega de la pantalla: se revisa entero antes de guardar.

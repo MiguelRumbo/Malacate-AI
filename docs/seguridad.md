@@ -35,6 +35,9 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Permisos | Caracteres invisibles muestran un comando distinto del real | Se guarda exacto y la pantalla los hace visibles | RF-20 |
 | Salida de una CLI | Inunda la app o no termina | Tope por línea y espera limitada en cada lectura | RF-14 |
 | Ayudantes | Un ayudante hace más de lo que podía quien lo pidió, o pide más ayudantes | Sin más permisos que el padre, sin delegar, tres a la vez, nunca dos en la misma copia | RF-37 |
+| Aprendizaje | Repite como elección de la persona algo que no eligió, o deja una regla que no se puede deshacer | Solo cuenta un cambio de IA, modelo o esfuerzo; lo que la persona toca pasa a ser suyo | RF-48, 53 |
+| Aprendizaje | Al escribir una regla devuelve una IA apagada o el modo Auto | Solo cambia el reparto, en una transacción | RF-48 |
+| Exportar consumo | Un nombre de modelo se vuelve fórmula, o un enlace puesto por una IA desvía el archivo | Se neutraliza y se entrecomilla; no se escribe sobre un enlace | RF-62 |
 | Ayudantes | Una IA los pide uno tras otro sin fin y gasta la cuota y el disco | Nueve por turno en total | RF-37 |
 | Ayudantes | El encargo lleva a otra empresa un secreto visto en el código, o se hace pasar por la persona | Se tapa antes de guardarlo y enviarlo; la conversación y el relevo dicen que lo escribió una IA | RF-37 |
 | Servidor de ayudantes | Una prueba o una instalación que lanza una IA usa la llave de otro hilo | El archivo se borra con el primer mensaje, antes de que la IA trabaje | RF-37 |

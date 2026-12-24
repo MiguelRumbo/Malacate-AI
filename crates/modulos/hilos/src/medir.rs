@@ -1,35 +1,39 @@
 //! Deduce el consumo y los tiempos de la conversación guardada.
 
 use crate::Interno;
+use crate::repositorio::SinMedir;
 use contratos::aprendizaje::{Final, Hecho};
 use contratos::avisos::Aviso;
 use contratos::consumo::Medicion;
 use contratos::hilos::{Contenido, Envio, Evento, Motivo};
 use contratos::permisos::{Accion, Modo, Respuesta};
 use contratos::reparto::{Preferencia, Tarea};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
 impl Interno {
     /// Lo que no se pueda medir ahora se intenta al abrir la app.
     pub(crate) fn medir_pendientes(&self) {
-        for (turno, hilo, proyecto, envio) in self.repo.sin_medir().unwrap_or_default() {
+        for SinMedir { turno, hilo, proyecto, envio, eligio } in self.repo.sin_medir().unwrap_or_default() {
             let Ok(eventos) = self.repo.eventos_de(turno) else { continue };
             let Some(medicion) = medir(turno, hilo, proyecto, envio.as_ref().and_then(|e| e.tarea), &eventos) else {
                 continue;
             };
-            // Aprender es aparte: si falla, el turno y su medición siguen igual.
-            if self.servicios.aprendizaje.observar(&hecho(&medicion, envio, &eventos)).is_ok() {
-                self.avisos.publicar(Aviso::Aprendido { proyecto });
+            if self.servicios.consumo.anotar(&medicion).is_err() || self.repo.medido(turno).is_err() {
+                continue;
             }
-            if self.servicios.consumo.anotar(&medicion).is_ok() {
-                let _ = self.repo.medido(turno);
+            // Aprender es aparte: aunque falle o entre en pánico, el turno y su medición ya quedaron.
+            let hecho = hecho(&medicion, envio.filter(|_| eligio), &eventos);
+            let aprende = || self.servicios.aprendizaje.observar(&hecho);
+            if matches!(catch_unwind(AssertUnwindSafe(aprende)), Ok(Ok(()))) {
+                self.avisos.publicar(Aviso::Aprendido { proyecto });
             }
         }
     }
 }
 
-/// Lo que `aprendizaje` puede contar. Nada de esto sale del texto.
-fn hecho(m: &Medicion, envio: Option<Envio>, eventos: &[Evento]) -> Hecho {
+/// Lo que `aprendizaje` puede contar. Nada de esto sale del texto. `elegido`: el envío, si con él la persona eligió.
+fn hecho(m: &Medicion, elegido: Option<Envio>, eventos: &[Evento]) -> Hecho {
     let regla = eventos.iter().find_map(|e| match &e.contenido {
         Contenido::Inicio { regla, .. } => regla.clone(),
         _ => None,
@@ -38,8 +42,11 @@ fn hecho(m: &Medicion, envio: Option<Envio>, eventos: &[Evento]) -> Hecho {
         Contenido::Interrumpido(motivo) => Some(motivo),
         _ => None,
     });
-    let a_mano =
-        envio.filter(|e| e.ia == Some(m.ia)).map(|e| Preferencia { ia: m.ia, modelo: e.modelo, esfuerzo: e.esfuerzo });
+    let a_mano = elegido.filter(|e| e.ia == Some(m.ia)).map(|e| Preferencia {
+        ia: m.ia,
+        modelo: e.modelo,
+        esfuerzo: e.esfuerzo,
+    });
     Hecho {
         turno: m.turno,
         proyecto: m.proyecto,

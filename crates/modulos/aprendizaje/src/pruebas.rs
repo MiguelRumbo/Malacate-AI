@@ -41,13 +41,22 @@ impl Proyectos for Proyectan {
         }
         Ok(self.proyecto())
     }
-    fn cambiar_reglas(&self, _: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos> {
+    fn cambiar_reglas(&self, _: i64, _: Reglas) -> Result<Proyecto, ErrorProyectos> {
+        unimplemented!("aprendizaje solo cambia el reparto")
+    }
+    fn cambiar_reparto(&self, id: i64, cambio: &mut dyn FnMut(&mut Vec<Regla>)) -> Result<(), ErrorProyectos> {
+        let mut reglas = self.obtener(id)?.reglas;
+        let antes = reglas.reparto.clone();
+        cambio(&mut reglas.reparto);
+        if reglas.reparto == antes {
+            return Ok(());
+        }
         assert!(!self.se_corta.swap(false, Ordering::SeqCst), "corte");
         if self.falla.load(Ordering::SeqCst) {
             return Err(ErrorProyectos::Base("lleno".into()));
         }
         *self.reglas.lock().unwrap() = reglas;
-        Ok(self.proyecto())
+        Ok(())
     }
 }
 
@@ -336,7 +345,12 @@ fn rf_53_quitada_o_apagada_a_mano_queda_deshecha_y_editada_es_de_la_persona() {
         m.dias(0, 14);
         let id = m.unico().id;
         m.editar(cambio);
-        let suyas = m.reglas();
+        let mut suyas = m.reglas();
+        // Una aprendida que la persona tocó ya es suya.
+        suyas
+            .reparto
+            .iter_mut()
+            .for_each(|r| r.origen = if r.origen == Origen::Aprendida { Origen::Persona } else { r.origen });
         m.dias(15, 20);
         assert_eq!((m.ajustes(), m.reglas()), (vec![], suyas.clone()));
         assert_eq!(m.modulo.deshacer(id), Err(ErrorAprendizaje::YaResuelto));
@@ -545,4 +559,26 @@ fn recorrido_de_60_dias_inventados() {
     assert_eq!(m.elige(Tarea::Implementar).0, Antigravity);
     let por_saber = m.aprendido().por_saber;
     assert_eq!(por_saber.iter().map(|c| c.casos).collect::<Vec<_>>(), [60, 12, 0]);
+}
+
+#[test]
+fn rf_53_apagar_y_encender_a_mano_no_deja_una_regla_sin_dueno() {
+    let m = mundo();
+    m.dias(0, 14);
+    m.editar(|r| r[0].encendida = false);
+    assert_eq!(m.ajustes(), vec![]);
+    m.editar(|r| r[0].encendida = true);
+    m.dias(15, 20);
+    assert_eq!((m.aprendidas(), m.ajustes()), (vec![], vec![]));
+}
+
+#[test]
+fn rf_49_tres_hilos_que_topan_a_la_vez_son_un_solo_corte() {
+    let m = mundo();
+    for minuto in 0..3 {
+        let mut hecho = m.hecho(0, Claude);
+        (hecho.resultado, hecho.cuando) = (Final::SinCuota, hecho.cuando + minuto * 60_000);
+        m.ve(hecho);
+    }
+    assert_eq!(m.ajustes(), vec![]);
 }

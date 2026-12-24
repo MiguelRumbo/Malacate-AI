@@ -3,7 +3,7 @@
 - Estado: aceptado
 - Fecha: 2026-12-24
 - Decisores: [MiguelRumbo] aprendizaje continuo que ajuste solo donde es seguro ([ADR 0008](0008-aprendizaje-continuo.md)); [Claude→MiguelRumbo] con qué ajustes empezar y la forma del contrato
-- Afecta a: aprendizaje 0.1.0 (nuevo), hilos, reparto, app
+- Afecta a: aprendizaje 0.1.0 (nuevo), proyectos 0.4.0, hilos, reparto, app
 
 ## Contexto y problema
 
@@ -16,6 +16,8 @@ El ADR 0008 decidió contar y no llamar a un modelo. Faltaba decir de dónde sal
 3. **Se empieza con tres ajustes:** documentar con la IA a la que le sobra cuota (solo), dejar puesto lo que la persona siempre elige (solo) y empezar el código con otra IA cuando a una se le acaba la cuota (pregunta).
 4. **Dos vigilancias:** un ajuste que falla tres veces seguidas se apaga, y un modelo nuevo cuenta desde cero.
 5. **Quedan fuera** los ajustes que necesitan saber si las pruebas pasaron o si un cambio sirvió. La app todavía no registra ese hecho, y «la IA terminó» no lo prueba.
+
+6. **Solo cambia el reparto, en una transacción** (`proyectos` 0.4.0, `cambiar_reparto`). Agregado el mismo día tras la auditoría: reescribir las reglas enteras podía devolver una IA quitada o el modo Auto.
 
 ## Consecuencias
 

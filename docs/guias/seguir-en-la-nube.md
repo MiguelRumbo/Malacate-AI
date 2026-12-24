@@ -19,7 +19,7 @@ Al acabar, dime en español sencillo qué quedó hecho, qué comprobaste y qué 
 |---|---|---|---|
 | hecho | Corte 2A, hilos propios | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
 | hecho | Corte 2B, reparto y ayudantes | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, con IAs simuladas |
-| 3 | Corte 2C: construido; faltan su auditoría de seguridad y corregir lo que salga | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, completo |
+| 3 | Corte 2C: construido y auditado; falta medirlo con muchos datos (ver «Estado para retomar») | [etapa 2](../planes/2026-12-24-etapa-2-hilos.md) | sí, completo |
 | 4 | Etapas [3](../planes/2026-12-24-etapa-3-git-y-github.md), [4](../planes/2026-12-24-etapa-4-capacidades.md) y [5](../planes/2026-12-24-etapa-5-pipelines.md) | cada una el suyo | **solo con un sí de MiguelRumbo**: el diseño pide usar antes la etapa anterior |
 | 5 | Etapa [6](../planes/2026-12-24-etapa-6-alcance.md) | solo alcance | no todavía |
 

@@ -283,6 +283,19 @@ fn rf_48_cada_turno_deja_un_hecho_sin_texto() {
 }
 
 #[test]
+fn rf_48_lo_que_sigue_puesto_no_es_elegir_otra_vez() {
+    let mundo = Mundo::nuevo();
+    let elige = |esfuerzo: &str| Envio { ia: Some(Ia::Claude), esfuerzo: Some(esfuerzo.into()), ..envio("sigue") };
+    for (i, esfuerzo) in ["high", "high", "high", "low"].into_iter().enumerate() {
+        mundo.claude.guion(vec![fin()]);
+        mundo.hilos.enviar(mundo.hilo, elige(esfuerzo)).unwrap();
+        esperar("el hecho", || mundo.aprendizaje.0.lock().unwrap().len() == i + 1);
+    }
+    let elegidos: Vec<bool> = mundo.aprendizaje.0.lock().unwrap().iter().map(|h| h.a_mano.is_some()).collect();
+    assert_eq!(elegidos, [true, false, false, true]);
+}
+
+#[test]
 fn rf_14_detener_conserva_lo_hecho() {
     let mundo = Mundo::nuevo();
     assert_eq!(mundo.hilos.detener(mundo.hilo), Err(ErrorHilos::SinTurno));

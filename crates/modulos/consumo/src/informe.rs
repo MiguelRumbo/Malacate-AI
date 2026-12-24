@@ -186,5 +186,9 @@ fn dolares(micro: i64) -> String {
 fn celda(texto: &str) -> String {
     let formula = texto.starts_with(['=', '+', '-', '@', '\t', '\r']);
     let texto = if formula { format!("'{texto}") } else { texto.into() };
-    if texto.contains([',', '"', '\n', '\r']) { format!("\"{}\"", texto.replace('"', "\"\"")) } else { texto }
+    if texto.contains([',', ';', '\t', '"', '\n', '\r']) {
+        format!("\"{}\"", texto.replace('"', "\"\""))
+    } else {
+        texto
+    }
 }

@@ -220,6 +220,13 @@ impl Proyectos for ProyectosDoble {
     fn cambiar_reglas(&self, _: i64, _: Reglas) -> Result<Proyecto, ErrorProyectos> {
         Err(ErrorProyectos::NoExiste)
     }
+    fn cambiar_reparto(
+        &self,
+        _: i64,
+        _: &mut dyn FnMut(&mut Vec<contratos::reparto::Regla>),
+    ) -> Result<(), ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
 }
 
 pub struct PermisosDoble {

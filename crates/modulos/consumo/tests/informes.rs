@@ -191,7 +191,7 @@ fn rf_62_exportar_no_lleva_nombres_ni_rutas() {
     turno.esfuerzo = Some("@SUM".into());
     turno.tarea = Some(Tarea::Documentar);
     modulo.anotar(&turno).unwrap();
-    for (n, esfuerzo) in ["+1", "-1", "\t1", "\r1"].iter().enumerate() {
+    for (n, esfuerzo) in ["+1", "-1", "\t1", "\r1", "x;=1"].iter().enumerate() {
         let mut otro = medicion(2 + n as i64, Ia::Codex, DIC_24 + 1 + n as i64, vec![]);
         otro.esfuerzo = Some((*esfuerzo).into());
         modulo.anotar(&otro).unwrap();
@@ -203,10 +203,10 @@ fn rf_62_exportar_no_lleva_nombres_ni_rutas() {
     assert!(lineas[1].contains(",Claude,\"'=HIPERVINCULO(\"\"a\"\",b)\",'@SUM,Auto,Documentar,5,"), "{csv}");
     assert!(lineas[2].contains(",claude-sonnet-5-6,"), "{csv}");
     assert!(lineas[2].contains(",2.500000,-0.500000,"), "{csv}");
-    for peligro in [",'+1,", ",'-1,", ",'\t1,", ",\"'\r1\","] {
+    for peligro in [",'+1,", ",'-1,", ",\"'\t1\",", ",\"'\r1\",", ",\"x;=1\","] {
         assert!(csv.contains(peligro), "{peligro:?} en {csv}");
     }
-    assert_eq!(lineas.iter().filter(|l| !l.is_empty()).count(), 7, "{csv}");
+    assert_eq!(lineas.iter().filter(|l| !l.is_empty()).count(), 8, "{csv}");
     // Los tiempos van una vez por turno, para poder sumarlos.
     let columnas = lineas[0].split(',').count();
     assert!(lineas[2].ends_with(",,,,") && columnas > 10, "{csv}");

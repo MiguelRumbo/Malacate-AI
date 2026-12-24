@@ -73,6 +73,10 @@ La regla va arriba de la lista, con origen «aprendida». La de `Programa` conse
 
 - Los umbrales no están medidos.
 - Con el aprendizaje en pausa, una regla aprendida que la persona apague no se distingue de la apagada por la pausa: al reanudar se enciende.
-- Si la persona guarda sus reglas en el mismo instante en que el módulo escribe, gana lo último escrito.
+- Si la persona guarda sus reglas mientras el módulo escribe, gana lo último escrito, pero solo en el reparto: nunca toca IAs, modo ni relevo.
+- Una regla aprendida que la persona apaga, enciende o edita pasa a ser suya y el ajuste se da por deshecho.
+- Elegir es cambiar de IA, modelo o esfuerzo. Lo que sigue puesto en el hilo y los reintentos no cuentan.
+- Cortes de una misma IA con menos de una hora entre uno y otro son uno solo.
+- Lee todos los hechos del proyecto en cada turno. No se ha medido con años de uso.
 - Deshacer un `Prefiere` no recupera el anterior.
 - Se leen todos los hechos del proyecto en cada turno.

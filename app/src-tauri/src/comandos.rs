@@ -364,6 +364,10 @@ pub fn exportar_consumo(app: AppHandle, taller: State<'_, Taller>, filtro: Filtr
     };
     let falla = |e: &dyn std::fmt::Display| ErrorConsumo(format!("No se pudo guardar el archivo: {e}"));
     let archivo = archivo.into_path().map_err(|e| falla(&e))?;
+    // Una IA pudo dejar en la carpeta un enlace con ese nombre hacia otro archivo (L-0004).
+    if archivo.is_symlink() {
+        return Err(falla(&"es un enlace a otro archivo. Elige otro nombre"));
+    }
     std::fs::write(archivo, taller.consumo.exportar(filtro)?).map_err(|e| falla(&e))?;
     Ok(true)
 }

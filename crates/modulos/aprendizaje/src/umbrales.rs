@@ -8,6 +8,8 @@ use contratos::reparto::{Origen, Tarea};
 
 const DIA: i64 = 86_400_000;
 const PLAZO: i64 = 14 * DIA;
+/// Varios hilos que topan a la vez con el mismo límite son un solo corte.
+const MISMO_CORTE: i64 = DIA / 24;
 pub const CODIGO: [Tarea; 3] = [Tarea::Implementar, Tarea::Reorganizar, Tarea::Depurar];
 
 /// Lo gastado de su ventana más llena, de 0 a 100; con un límite vigente, 100. `None`: no se sabe.
@@ -59,9 +61,15 @@ pub fn programa(
         .reparto
         .iter()
         .any(|r| r.encendida && r.origen == Origen::Persona && r.tareas.iter().any(|t| CODIGO.contains(t)));
+    let mut ultimo = i64::MIN;
     let cortes = hechos
         .iter()
         .filter(|h| h.ia == cansada && h.resultado == Final::SinCuota && h.cuando > cuando - PLAZO)
+        .filter(|h| {
+            let otro = h.cuando.saturating_sub(ultimo) >= MISMO_CORTE;
+            ultimo = h.cuando;
+            otro
+        })
         .count() as u32;
     if manda_la_persona || cortes < 3 {
         return None;

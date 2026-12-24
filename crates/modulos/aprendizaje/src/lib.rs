@@ -38,15 +38,13 @@ impl ModuloAprendizaje {
         Ok(self.proyectos.obtener(proyecto).map_err(de_proyectos)?.reglas)
     }
 
-    /// Relee justo antes de escribir, para no pisar lo que cambió la persona.
-    fn cambiar(&self, proyecto: i64, cambio: impl FnOnce(&mut Vec<Regla>)) -> Result<(), ErrorAprendizaje> {
-        let mut reglas = self.reglas(proyecto)?;
-        let antes = reglas.reparto.clone();
-        cambio(&mut reglas.reparto);
-        if reglas.reparto != antes {
-            self.proyectos.cambiar_reglas(proyecto, reglas).map_err(de_proyectos)?;
-        }
-        Ok(())
+    fn cambiar(&self, proyecto: i64, mut cambio: impl FnMut(&mut Vec<Regla>)) -> Result<(), ErrorAprendizaje> {
+        self.proyectos.cambiar_reparto(proyecto, &mut cambio).map_err(de_proyectos)
+    }
+
+    fn quitar_regla(&self, fila: &Fila) -> Result<(), ErrorAprendizaje> {
+        let Some(id) = fila.regla else { return Ok(()) };
+        self.cambiar(fila.proyecto, |reparto| reparto.retain(|r| r.id != id || r.origen != Origen::Aprendida))
     }
 
     fn encender(&self, proyecto: i64, ids: &[i64], encendida: bool) -> Result<(), ErrorAprendizaje> {
@@ -83,6 +81,7 @@ impl ModuloAprendizaje {
         let reglas = self.reglas(proyecto)?;
         let pausa = repositorio::en_pausa(&self.base, proyecto).map_err(de_base)?;
         let Some(mut regla) = regla_de(&fila.que, &reglas) else {
+            self.quitar_regla(&fila)?;
             return repositorio::quitar(&self.base, fila.id).map_err(de_base);
         };
         let puesta = reglas
@@ -96,7 +95,7 @@ impl ModuloAprendizaje {
             fila.estado = Estado::Aplicando;
             self.guardar(&mut fila)?;
             // Arriba: entre reglas igual de específicas gana la primera.
-            if let Err(error) = self.cambiar(proyecto, |reparto| reparto.insert(0, regla)) {
+            if let Err(error) = self.cambiar(proyecto, |reparto| reparto.insert(0, regla.clone())) {
                 match antes {
                     Some(estado) => {
                         (fila.estado, fila.regla) = (estado, None);
@@ -122,11 +121,17 @@ impl ModuloAprendizaje {
                     let Some(id) = fila.regla else { continue };
                     let reglas = self.reglas(proyecto)?;
                     let suya = reglas.reparto.iter().find(|r| r.id == id && r.origen == Origen::Aprendida);
-                    let apagada_a_mano = fila.estado == Estado::Activo && !pausa;
+                    let activo = fila.estado == Estado::Activo;
                     match suya {
-                        Some(r) if r.encendida && pausa => self.encender(proyecto, &[id], false)?,
-                        Some(r) if r.encendida || !apagada_a_mano => {}
-                        _ => self.cambia_estado(fila, Estado::Deshecho, ahora())?,
+                        Some(r) if activo && r.encendida && pausa => self.encender(proyecto, &[id], false)?,
+                        Some(r) if r.encendida == (activo && !pausa) => {}
+                        _ => {
+                            // La apagó o la encendió la persona: es suya. Aprendida y sin ajuste no se podría deshacer.
+                            self.cambiar(proyecto, |reparto| {
+                                reparto.iter_mut().filter(|r| r.id == id).for_each(|r| r.origen = Origen::Persona);
+                            })?;
+                            self.cambia_estado(fila, Estado::Deshecho, ahora())?;
+                        }
                     }
                 }
                 _ => {}
@@ -306,9 +311,7 @@ impl Aprendizaje for ModuloAprendizaje {
         if matches!(fila.estado, Estado::Deshecho | Estado::Rechazado) {
             return Err(ErrorAprendizaje::YaResuelto);
         }
-        if let Some(id) = fila.regla {
-            self.cambiar(fila.proyecto, |reparto| reparto.retain(|r| r.id != id || r.origen != Origen::Aprendida))?;
-        }
+        self.quitar_regla(&fila)?;
         self.cambia_estado(fila, Estado::Deshecho, ahora())
     }
 
