@@ -93,6 +93,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Salida de una acción | Llena el disco o congela la ventana | Se recorta a 64 KB por tramo | RF-12 |
 | Texto de la IA en pantalla | Contenido que ejecuta código en la ventana | Mostrar como texto, sin HTML crudo; política de contenido estricta | RNF-03 |
 | Respaldos | Un secreto que esperaba su turno, o algo ya borrado, dura más en la copia | Se tapa en la copia; solo la persona puede leerlos; la pantalla dice que lo borrado sigue ahí y deja borrarlos | RF-83 |
+| Banco de contraseñas | Alguien copia el archivo, la IA la lee de la página, o una página falsa la recibe | Cifrado con la maestra; se escribe, se envía y se tapa; solo en el sitio exacto y si la persona elige cada vez | RF-84 |
 
 ## Riesgos abiertos
 

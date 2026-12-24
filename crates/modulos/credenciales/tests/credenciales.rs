@@ -46,7 +46,7 @@ fn rf_84_se_guarda_se_cierra_y_se_vuelve_a_abrir() {
     assert_eq!(banco.abrir(secreto("caballo grapa pilA")), Err(ErrorCredenciales::NoAbre));
     assert_eq!(banco.estado(), EstadoBanco::Cerrado);
     banco.abrir(secreto(MAESTRA)).unwrap();
-    assert_eq!(banco.lista().unwrap(), [una.clone()]);
+    assert_eq!(banco.lista().unwrap(), std::slice::from_ref(&una));
 
     let sin_clave = |sitio: &str| PorGuardar { id: Some(una.id.clone()), clave: None, ..ficha(sitio, "") };
     assert_eq!(banco.guardar(sin_clave("otro.com")), Err(ErrorCredenciales::FaltaClave), "no se muda sin escribirla");

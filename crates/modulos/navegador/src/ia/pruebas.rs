@@ -1,4 +1,5 @@
 use super::*;
+use contratos::credenciales::{Credencial, Entrada, ErrorCredenciales, PorGuardar};
 
 /// Una página de mentira: contesta lo que se le deja y apunta lo que se le pidió.
 #[derive(Default)]
@@ -7,6 +8,8 @@ struct Falsa {
     elementos: Mutex<Vec<Value>>,
     texto: Mutex<String>,
     hecho: Mutex<Vec<String>>,
+    /// Lo que se ve de su formulario de entrada.
+    entrada: Mutex<Value>,
 }
 
 impl Ventanas for Falsa {
@@ -19,6 +22,13 @@ impl Ventanas for Falsa {
         self.donde.lock().unwrap().clone()
     }
     fn correr(&self, _: i64, guion: &str) -> R<String> {
+        if let Some((_, resto)) = guion.split_once("\n  const d = {") {
+            let datos: Value = serde_json::from_str(&format!("{{{}", resto.split_once(";\n").unwrap().0)).unwrap();
+            if datos["hacer"] == "entrar" {
+                self.hecho.lock().unwrap().push(format!("entrar {datos}"));
+            }
+            return Ok(self.entrada.lock().unwrap().to_string());
+        }
         let (_, fin) = guion.rsplit_once("HACER[\"").unwrap();
         let (que, resto) = fin.split_once("\"](").unwrap();
         let datos: Value = serde_json::from_str(resto.split_once("));").unwrap().0).unwrap();
@@ -229,4 +239,127 @@ fn rf_70_una_pagina_larga_llega_por_partes() {
     let accion = de_ia.preparar(1, "navegador_leer", &datos).unwrap();
     let resto = de_ia.usar(1, "navegador_leer", &datos, &accion).unwrap();
     assert!(resto.ends_with(&"ñ".repeat(10)) && !resto.contains("Sigue:"));
+}
+
+/// Un banco con una sola contraseña, que solo la da si la persona eligió.
+#[derive(Default)]
+struct BancoFalso(Mutex<Option<&'static str>>);
+
+const CLAVE: &str = "Muy Secreta/93 &";
+
+type C<T> = Result<T, ErrorCredenciales>;
+
+impl Credenciales for BancoFalso {
+    fn estado(&self) -> EstadoBanco {
+        EstadoBanco::Cerrado
+    }
+    fn crear(&self, _: Secreto) -> C<()> {
+        unreachable!()
+    }
+    fn abrir(&self, _: Secreto) -> C<()> {
+        unreachable!()
+    }
+    fn cerrar(&self) {}
+    fn cambiar_maestra(&self, _: Secreto, _: Secreto) -> C<()> {
+        unreachable!()
+    }
+    fn lista(&self) -> C<Vec<Credencial>> {
+        unreachable!()
+    }
+    fn guardar(&self, _: PorGuardar) -> C<Credencial> {
+        unreachable!()
+    }
+    fn borrar(&self, _: &str) -> C<()> {
+        unreachable!()
+    }
+    fn borrar_todo(&self) -> C<()> {
+        unreachable!()
+    }
+    fn es_de_dinero(&self, sitio: &str) -> bool {
+        sitio == "banco.com"
+    }
+    fn elegir(&self, _: i64, _: &str, _: &str) -> C<()> {
+        unreachable!()
+    }
+    fn olvidar_eleccion(&self, _: i64) {}
+    fn tomar(&self, _: i64, sitio: &str) -> Option<Entrada> {
+        self.0.lock().unwrap().take().filter(|s| *s == sitio)?;
+        Some(Entrada { usuario: "yo".into(), clave: Secreto::nuevo(CLAVE.into()) })
+    }
+}
+
+#[test]
+fn rf_84_entra_con_lo_que_eligio_la_persona_y_la_ia_no_lo_ve() {
+    let (de_ia, falsa) = con_pagina();
+    let banco = Arc::new(BancoFalso::default());
+    de_ia.con_banco(banco.clone());
+    assert!(de_ia.empezar(1).iter().any(|o| o.clave == "navegador_entrar"));
+    abrir(&de_ia, "http://localhost:3000/entrar").unwrap();
+    *falsa.entrada.lock().unwrap() = json!({"usuario": "Correo", "clave": true});
+
+    let pide = de_ia.preparar(1, "navegador_entrar", "{}").unwrap();
+    let Accion::Navegar { paso, sitio, que, .. } = &pide else { panic!() };
+    assert_eq!(
+        (*paso, sitio.as_str(), que.as_str()),
+        (PasoWeb::Entrar, "localhost:3000", "Usuario, en «Correo»\nContraseña")
+    );
+    falsa.hecho.lock().unwrap().clear();
+    assert!(de_ia.usar(1, "navegador_entrar", "{}", &pide).unwrap_err().contains("no eligió"), "permitir no basta");
+    assert!(falsa.hecho.lock().unwrap().is_empty());
+
+    *banco.0.lock().unwrap() = Some("localhost:3000");
+    // La página repite la contraseña de todas las formas que se le ocurren.
+    *falsa.texto.lock().unwrap() =
+        "Tu clave: Muy Secreta/93 & o Muy%20Secreta%2F93%20%26 o Muy+Secreta%2F93+%26. Hola yo".into();
+    *falsa.donde.lock().unwrap() = Some("http://localhost:3000/a?c=Muy+Secreta%2F93+%26".into());
+    let dice = de_ia.usar(1, "navegador_entrar", "{}", &pide).unwrap();
+    assert!(dice.contains("Hola yo") && dice.contains("[contraseña]"));
+    let hecho = falsa.hecho.lock().unwrap().join("\n");
+    assert!(hecho.contains(r#""origen":"http://localhost:3000""#) && hecho.contains(CLAVE) && hecho.contains("vaciar"));
+    for lugar in [&dice, &de_ia.pagina(1).unwrap().direccion, &de_ia.pagina(1).unwrap().ultimo.unwrap()] {
+        assert!(!lugar.contains("Secreta"), "{lugar}");
+    }
+    assert!(!format!("{:?}", de_ia.preparar(1, "navegador_leer", "{}").unwrap()).contains("Secreta"));
+    // Con la ventana se va también la copia que servía para taparla.
+    de_ia.cerrar(1);
+    assert!(de_ia.hojas().values().all(|h| h.escritas.is_empty()));
+}
+
+#[test]
+fn rf_84_no_entra_donde_no_debe() {
+    let (de_ia, falsa) = con_pagina();
+    let banco = Arc::new(BancoFalso::default());
+    de_ia.con_banco(banco.clone());
+    abrir(&de_ia, "https://banco.com/").unwrap();
+    assert!(de_ia.preparar(1, "navegador_entrar", "{}").unwrap_err().contains("sitios de dinero"));
+    abrir(&de_ia, "https://ejemplo.com/").unwrap();
+    *falsa.entrada.lock().unwrap() = json!({"por": "Ese formulario se envía a otro sitio."});
+    assert!(de_ia.preparar(1, "navegador_entrar", "{}").unwrap_err().contains("otro sitio"));
+    // Solo pide el usuario: la contraseña no llega a la página.
+    *falsa.entrada.lock().unwrap() = json!({"usuario": "Correo", "clave": false});
+    let pide = de_ia.preparar(1, "navegador_entrar", "{}").unwrap();
+    *banco.0.lock().unwrap() = Some("ejemplo.com");
+    de_ia.usar(1, "navegador_entrar", "{}", &pide).unwrap();
+    assert!(!falsa.hecho.lock().unwrap().join("").contains(CLAVE));
+    // La página cambió de sitio mientras la persona decidía.
+    *banco.0.lock().unwrap() = Some("ejemplo.com");
+    *falsa.donde.lock().unwrap() = Some("http://localhost:3000/".into());
+    assert!(de_ia.usar(1, "navegador_entrar", "{}", &pide).unwrap_err().contains("cambió"));
+    assert!(banco.0.lock().unwrap().is_some(), "no se gastó en otro sitio");
+}
+
+#[test]
+fn rf_84_como_se_llama_un_sitio() {
+    for (escrito, es) in [
+        ("https://Ejemplo.com/entrar?x=1", Some("ejemplo.com")),
+        (" cuenta.ejemplo.com ", Some("cuenta.ejemplo.com")),
+        ("localhost:3000", Some("localhost:3000")),
+        ("http://ejemplo.com", None),
+        ("mi contraseña", None),
+        ("ejemplo.com@malo.com", None),
+        ("192.168.1.1", None),
+        ("", None),
+    ] {
+        assert_eq!(sitio(escrito).as_deref(), es, "{escrito}");
+    }
 }

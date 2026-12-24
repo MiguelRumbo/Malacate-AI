@@ -61,9 +61,11 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
 fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
     match (paso, propio) {
         (PasoWeb::Ver, _) => Veredicto::Permitir,
-        (PasoWeb::Pulsar | PasoWeb::Escribir, _) if modo == Modo::Plan => {
+        (PasoWeb::Pulsar | PasoWeb::Escribir | PasoWeb::Entrar, _) if modo == Modo::Plan => {
             Veredicto::Negar { motivo: "En modo Plan solo se miran páginas".into() }
         }
+        // También en este equipo y en Sin freno: la persona elige con cuál.
+        (PasoWeb::Entrar, _) => pregunta("Usa una de tus contraseñas guardadas. La IA no la ve"),
         (PasoWeb::Abrir, true) if modo != Modo::Preguntar => Veredicto::Permitir,
         (_, true) if modo != Modo::Preguntar => Veredicto::Permitir,
         (_, true) => pregunta(POR_MODO),

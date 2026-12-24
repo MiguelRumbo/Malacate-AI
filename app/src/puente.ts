@@ -19,6 +19,7 @@ import type {
   Contenido,
   Copia,
   Corrida,
+  Credencial,
   CuotaDeIa,
   Decision,
   Desglose,
@@ -31,6 +32,7 @@ import type {
   Envio,
   Equipo,
   Estado,
+  EstadoBanco,
   Evento,
   Ficha,
   FichaConector,
@@ -56,6 +58,7 @@ import type {
   Pipeline,
   Periodo,
   Por,
+  PorGuardar,
   Programa,
   Proyecto,
   Prueba,
@@ -286,6 +289,19 @@ export interface Puente {
   quitarRegla(id: number): Promise<void>;
   ajustes(): Promise<Ajustes>;
   cambiarAjustes(ajustes: Ajustes): Promise<void>;
+  /** Mirarlo no cuenta como usarlo. */
+  banco(): Promise<EstadoBanco>;
+  crearBanco(maestra: string): Promise<void>;
+  abrirBanco(maestra: string): Promise<void>;
+  cerrarBanco(): Promise<void>;
+  cambiarMaestra(vieja: string, nueva: string): Promise<void>;
+  borrarBanco(): Promise<void>;
+  /** Nunca traen la contraseña. */
+  credenciales(): Promise<Credencial[]>;
+  guardarCredencial(una: PorGuardar): Promise<Credencial>;
+  borrarCredencial(id: string): Promise<void>;
+  /** Permite esa solicitud de entrar, con esa credencial. */
+  entrarCon(solicitud: number, credencial: string): Promise<void>;
   /** Del más nuevo al más viejo. */
   respaldos(): Promise<Respaldo[]>;
   respaldar(): Promise<Respaldo>;
@@ -457,6 +473,16 @@ export const puenteTauri: Puente = {
   quitarRegla: (id) => pedir("quitar_regla", { id }),
   ajustes: () => pedir("ajustes"),
   cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
+  banco: () => pedir("banco"),
+  crearBanco: (maestra) => pedir("crear_banco", { maestra }),
+  abrirBanco: (maestra) => pedir("abrir_banco", { maestra }),
+  cerrarBanco: () => pedir("cerrar_banco"),
+  cambiarMaestra: (vieja, nueva) => pedir("cambiar_maestra", { vieja, nueva }),
+  borrarBanco: () => pedir("borrar_banco"),
+  credenciales: () => pedir("credenciales"),
+  guardarCredencial: (una) => pedir("guardar_credencial", { una }),
+  borrarCredencial: (id) => pedir("borrar_credencial", { id }),
+  entrarCon: (solicitud, credencial) => pedir("entrar_con", { solicitud, credencial }),
   respaldos: () => pedir("respaldos"),
   respaldar: () => pedir("respaldar"),
   borrarRespaldo: (nombre) => pedir("borrar_respaldo", { nombre }),
@@ -583,6 +609,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
+  let banco: EstadoBanco = "SinCrear";
+  let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
   let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true };
   const resolver = (id: number, permitir: boolean) => {
@@ -946,6 +974,30 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async cambiarAjustes(nuevos) {
       ajustes = { ...nuevos };
     },
+    banco: async () => banco,
+    async crearBanco() {
+      banco = "Abierto";
+    },
+    async abrirBanco() {
+      banco = "Abierto";
+    },
+    async cerrarBanco() {
+      banco = "Cerrado";
+    },
+    cambiarMaestra: async () => undefined,
+    async borrarBanco() {
+      [banco, credenciales] = ["SinCrear", []];
+    },
+    credenciales: async () => [...credenciales],
+    async guardarCredencial({ id, sitio, usuario, nota }) {
+      const una: Credencial = { id: id ?? String(Date.now()), sitio, usuario, nota, cambiada: Date.now() };
+      credenciales = [...credenciales.filter((c) => c.id !== id), una];
+      return una;
+    },
+    async borrarCredencial(id) {
+      credenciales = credenciales.filter((c) => c.id !== id);
+    },
+    entrarCon: async (solicitud) => resolver(solicitud, true),
     respaldos: async () => [...respaldos],
     async respaldar() {
       const nuevo: Respaldo = { nombre: `${Date.now()}-pedido.sqlite`, cuando: Date.now(), clase: "Pedido", tamano: 4_300_000 };

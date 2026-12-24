@@ -13,6 +13,7 @@ use crate::capacidades::{
 use crate::comparaciones::*;
 use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Prueba, Recuerdo};
+use crate::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::equipo::{Equipo, Uso};
 use crate::git::*;
@@ -188,6 +189,11 @@ fn tipos_de_pantalla_al_dia() {
         Uso,
         Equipo,
         Respaldo,
+        Credencial,
+        ErrorCredenciales,
+        EstadoBanco,
+        PorGuardar,
+        Secreto,
         ClaseRespaldo,
         ErrorRespaldos,
         Tamano,

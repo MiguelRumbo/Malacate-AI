@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { Respuesta as Resuelta, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
@@ -13,9 +13,15 @@ const t = textos.permiso;
 /** Una lista, si lo que se resuelve es una pregunta. */
 type Respuesta = "si" | "no" | "siempre" | string[][];
 
-type Props = { puente: Puente; solicitudes: Solicitud[]; releer: () => Promise<void> };
+type Props = {
+  puente: Puente;
+  solicitudes: Solicitud[];
+  releer: () => Promise<void>;
+  /** Cómo se elige con qué contraseña entrar. */
+  entrar: (solicitud: Solicitud, dato: { sitio: string; propio: boolean; que: string }, alNegar: () => void) => ReactNode;
+};
 
-export function Permisos({ puente, solicitudes, releer }: Props) {
+export function Permisos({ puente, solicitudes, releer, entrar }: Props) {
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Devuelve si la solicitud ya quedó fuera de las manos de la persona. */
@@ -40,9 +46,13 @@ export function Permisos({ puente, solicitudes, releer }: Props) {
   return (
     <>
       {/* La llave por solicitud evita que el foco de un botón pase a la siguiente. */}
-      {solicitudes.map((s) => (
-        <Pendiente key={s.id} solicitud={s} resolver={resolver} />
-      ))}
+      {solicitudes.map((s) =>
+        s.accion.tipo === "Navegar" && s.accion.dato.paso === "Entrar" ? (
+          <Fragment key={s.id}>{entrar(s, s.accion.dato, () => void resolver(s.id, "no"))}</Fragment>
+        ) : (
+          <Pendiente key={s.id} solicitud={s} resolver={resolver} />
+        ),
+      )}
       {aviso && (
         <p className="permiso-aviso" role="alert">
           {aviso}

@@ -9,7 +9,7 @@
   border: 0;
 }
 
-.campo input[type="text"] {
+.campo input:is([type="text"], [type="password"]) {
   width: 100%;
   min-height: var(--alto-boton);
   padding: 0 10px;

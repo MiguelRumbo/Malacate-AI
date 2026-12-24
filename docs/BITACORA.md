@@ -718,3 +718,12 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Corregido en las pruebas:** tres esperaban la señal equivocada y fallaban con la máquina muy cargada.
 **Comprobado:** en la ventana de Linux, volver a un respaldo y abrir con la base dañada.
 **Sin comprobar:** Windows y macOS, y volver a un respaldo con datos reales.
+
+## 2026-12-24: Banco de contraseñas
+
+- [MiguelRumbo] «sigue con todo lo pendiente»: construir el banco, con las dos librerías que ya había aprobado.
+- [Claude→MiguelRumbo] Todo cifrado en un solo bloque, y la clave se tapa si la página la repite → [ADR 0032](adr/0032-banco-de-credenciales.md).
+
+**Hecho:** módulo `credenciales`, la parte «Contraseñas» de Ajustes y la herramienta `navegador_entrar`.
+**Comprobado:** en la ventana de Linux, con páginas y claves de mentira: entrar en uno y en dos pasos, una página que repite la clave en el texto y en la dirección, un «mostrar contraseña», un formulario que la manda a otro sitio, un registro, y un formulario que la pondría en la dirección. Después se buscó la clave en la base, los registros y los datos: no está.
+**Sin comprobar:** un sitio de internet, Windows, macOS e IAs reales. Nadie más ha revisado el cifrado.

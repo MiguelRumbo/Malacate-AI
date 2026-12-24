@@ -14,6 +14,7 @@ use contratos::capacidades::Capacidades;
 use contratos::comparaciones::Comparaciones;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
+use contratos::credenciales::{Credenciales, ErrorCredenciales};
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::Git;
@@ -21,11 +22,12 @@ use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
-use contratos::permisos::Permisos;
+use contratos::permisos::{Accion, PasoWeb, Permisos};
 use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
 use contratos::respaldos::{ClaseRespaldo, Respaldo};
 use contratos::terminal::Terminales;
+use credenciales::ModuloCredenciales;
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
 use git::ModuloGit;
@@ -89,6 +91,7 @@ pub struct Taller {
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
     pub navegador: Arc<dyn Navegador>,
+    pub credenciales: Arc<dyn Credenciales>,
     pub comparaciones: Arc<dyn Comparaciones>,
     pub terminal: Arc<dyn Terminales>,
     pub pipelines: Arc<dyn Pipelines>,
@@ -204,6 +207,8 @@ impl Taller {
         let capacidades = ModuloCapacidades::abrir(base.clone(), permisos.clone(), datos, lugares);
         let capacidades: Arc<dyn Capacidades> = Arc::new(capacidades.map_err(|e| falla(format!("{e:?}")))?);
         let navegador: Arc<dyn Navegador> = Arc::new(ModuloNavegador::default());
+        let credenciales: Arc<dyn Credenciales> = Arc::new(ModuloCredenciales::nuevo(datos));
+        navegador.con_banco(credenciales.clone());
         let servicios = Servicios {
             capacidades: capacidades.clone(),
             navegador: navegador.clone(),
@@ -261,6 +266,7 @@ impl Taller {
             git,
             github,
             navegador,
+            credenciales,
             comparaciones,
             terminal,
             pipelines,
@@ -297,6 +303,21 @@ impl Taller {
         self.terminal.cerrar_todas();
         self.pipelines.cerrar();
         self.hilos.cerrar();
+        self.credenciales.cerrar();
+    }
+
+    pub fn entrar_con(&self, solicitud: i64, credencial: &str) -> Result<(), ErrorCredenciales> {
+        let pendientes = self.permisos.pendientes().map_err(|e| ErrorCredenciales::Banco(format!("{e:?}")))?;
+        let suya = pendientes.into_iter().find(|s| s.id == solicitud);
+        let Some((hilo, Accion::Navegar { paso: PasoWeb::Entrar, sitio, .. })) = suya.map(|s| (s.hilo, s.accion))
+        else {
+            return Err(ErrorCredenciales::YaNoEspera);
+        };
+        self.credenciales.elegir(hilo, &sitio, credencial)?;
+        self.permisos.resolver(solicitud, true).map_err(|_| {
+            self.credenciales.olvidar_eleccion(hilo);
+            ErrorCredenciales::YaNoEspera
+        })
     }
 
     pub fn estados(&self) -> Vec<Estado> {
@@ -314,6 +335,7 @@ mod pruebas {
     use contratos::capacidades::FichaConector;
     use contratos::comparaciones::*;
     use contratos::consumo::{Filtro, Por};
+    use contratos::credenciales::{EstadoBanco, PorGuardar, Secreto};
     use contratos::hilos::*;
     use contratos::motores::Ia;
     use contratos::permisos::{Accion, Modo, Respuesta};
@@ -429,6 +451,38 @@ mod pruebas {
         let uno = taller.respaldos.hacer(ClaseRespaldo::Diario).unwrap();
         assert!(!tiene(&taller.respaldos.ruta(&uno.nombre).unwrap()));
         taller.cerrar();
+    }
+
+    #[test]
+    fn rf_84_entra_solo_con_lo_que_se_pidio_y_a_ese_sitio() {
+        let raiz = tempfile::tempdir().unwrap();
+        let datos = raiz.path().join("datos");
+        let taller = Taller::abrir(&datos, raiz.path(), demo::motores(), Registros::default(), lugares(raiz.path()));
+        let taller = taller.unwrap();
+        let banco = &taller.credenciales;
+        banco.crear(Secreto::nuevo("caballo grapa pila".into())).unwrap();
+        let clave = Some(Secreto::nuevo("Clave-De-Mentira-93".into()));
+        let una = PorGuardar { id: None, sitio: "ejemplo.com".into(), usuario: "yo".into(), nota: "".into(), clave };
+        let id = banco.guardar(una).unwrap().id;
+        let pedir = |paso, sitio: &str| {
+            let accion = Accion::Navegar { paso, sitio: sitio.into(), propio: false, que: "x".into() };
+            taller.permisos.pedir(1, 1, &accion, "", false).unwrap().id
+        };
+        let (pulsar, otro, bien) = (
+            pedir(PasoWeb::Pulsar, "ejemplo.com"),
+            pedir(PasoWeb::Entrar, "malo.com"),
+            pedir(PasoWeb::Entrar, "ejemplo.com"),
+        );
+        assert_eq!(taller.entrar_con(pulsar, &id), Err(ErrorCredenciales::YaNoEspera));
+        assert_eq!(taller.entrar_con(99, &id), Err(ErrorCredenciales::YaNoEspera));
+        assert_eq!(taller.entrar_con(otro, &id), Err(ErrorCredenciales::OtroSitio));
+        assert_eq!(taller.permisos.respuesta(otro).unwrap(), None, "sin elegir bien no se permite nada");
+        taller.entrar_con(bien, &id).unwrap();
+        assert_eq!(taller.permisos.respuesta(bien).unwrap(), Some(Respuesta::Permitida));
+        assert!(taller.credenciales.tomar(1, "ejemplo.com").is_some());
+        assert_eq!(taller.entrar_con(bien, &id), Err(ErrorCredenciales::YaNoEspera), "vale una vez");
+        taller.cerrar();
+        assert_eq!(taller.credenciales.estado(), EstadoBanco::Cerrado);
     }
 
     #[test]

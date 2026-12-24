@@ -14,6 +14,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | El chat, los hilos, la cola de mensajes o los resúmenes | [`hilos`](modulos/hilos.md) |
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
 | Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
+| Contraseñas guardadas, su cifrado o quién las usa | [`credenciales`](modulos/credenciales.md) |
 | Cuánta cuota queda y cuándo vuelve | [`cuotas`](modulos/cuotas.md) |
 | Cuántos tokens y cuánto tiempo se usaron, y su equivalente por API | [`consumo`](modulos/consumo.md) |
 | Cómo una IA pide ayudantes | [`delegacion`](modulos/delegacion.md) |
@@ -71,6 +72,7 @@ malacate-ai/
 │       ├── hilos/
 │       ├── motores/
 │       │   └── src/adaptadores/   claude, codex, antigravity, simulado
+│       ├── credenciales/
 │       ├── cuotas/
 │       ├── reparto/
 │       ├── delegacion/
@@ -115,6 +117,7 @@ flowchart LR
   hilos --> proyectos
   hilos --> reparto
   hilos --> cuotas
+  navegador --> credenciales
   hilos --> contexto
   hilos --> permisos
   hilos --> git
@@ -149,6 +152,7 @@ Las líneas punteadas son etapas posteriores.
 | `permisos` | decidir si una acción procede | nada | no | 0–1 |
 | `contexto` | paquete de contexto y memoria | nada | no | 1 |
 | `git` | worktrees, cambios y rescate | nada | no | 1 |
+| `credenciales` | contraseñas que la IA no ve | nada | sí, no existe hasta crearlo | 6 |
 | `cuotas` | cuánto queda | `motores` | no | 1 |
 | `reparto` | quién trabaja y por qué | `cuotas`, `motores` | no; el relevo automático sí | 1–2 |
 | `hilos` | conversación, turnos, hilos y ayudantes | los anteriores | no | 1–2 |

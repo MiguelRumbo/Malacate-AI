@@ -270,9 +270,12 @@ fn rf_70_fuera_de_este_equipo_siempre_se_pregunta() {
     assert_eq!(fila(Modo::Auto, true), ["si", "si", "si", "si"]);
     assert_eq!(fila(Modo::Preguntar, true), ["si", "pregunta", "pregunta", "pregunta"]);
     assert_eq!(fila(Modo::Plan, true), ["si", "si", "no", "no"]);
+    assert_eq!([ver(Modo::Plan, Entrar, true), ver(Modo::Plan, Entrar, false)], ["no", "no"]);
     assert_eq!(fila(Modo::Plan, false), ["si", "pregunta y recuerda", "no", "no"]);
     for modo in [Modo::Auto, Modo::Preguntar, Modo::SinFreno] {
         assert_eq!(fila(modo, false), ["si", "pregunta y recuerda", "pregunta", "pregunta"], "{modo:?}");
+        // Usar una contraseña guardada se pregunta siempre, también en este equipo, y no se puede recordar.
+        assert_eq!([ver(modo, Entrar, true), ver(modo, Entrar, false)], ["pregunta", "pregunta"], "{modo:?}");
     }
 }
 

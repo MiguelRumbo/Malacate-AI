@@ -5,6 +5,8 @@ import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
+import { Credenciales } from "./modulos/credenciales/Credenciales";
+import { Entrar } from "./modulos/credenciales/Entrar";
 import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Ensayar } from "./modulos/comparaciones/Ensayar";
 import { Contexto } from "./modulos/contexto/Contexto";
@@ -281,10 +283,18 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     return textos.equipo.ayudanteDe(padre ? nombreDe(padre) : textos.necesita.chat, nombreHilo(h));
   };
   const deHilo = (id: number) => pendientes.filter((s) => s.hilo === id);
+  const pedir = (solicitudes: Solicitud[]) => (
+    <Permisos
+      puente={puente}
+      solicitudes={solicitudes}
+      releer={releerPendientes}
+      entrar={(s, dato, alNegar) => <Entrar puente={puente} solicitud={s} {...dato} alNegar={alNegar} releer={releerPendientes} />}
+    />
+  );
   const esperan = (datos?.proyectos ?? []).flatMap((p) =>
     hilosDe(p)
       .filter((h) => deHilo(h.id).length > 0 || (detenido(h) && (esPrincipal(h) || h.situacion === "Abierto")))
-      .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, permisos: <Permisos puente={puente} solicitudes={deHilo(h.id)} releer={releerPendientes} /> })),
+      .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, permisos: pedir(deHilo(h.id)) })),
   );
   const enLista = comparaciones.map((c) => {
     const piden = pendientes.filter((s) => c.piden.some((p) => p.id === s.id));
@@ -296,7 +306,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       deProyecto: c.proyecto,
       proyecto: datos?.proyectos.find((p) => p.id === c.proyecto)?.nombre ?? "",
       piden: piden.length,
-      permisos: <Permisos puente={puente} solicitudes={piden} releer={releerPendientes} />,
+      permisos: pedir(piden),
       marca: piden.length ? ("teNecesita" as const) : c.en_marcha ? ("trabajando" as const) : ("sinVer" as const),
       texto: piden.length ? textos.comparar.pide : c.en_marcha ? textos.estados.trabajando : textos.comparar.lista,
       alAbrir: () => verComparacion(c.proyecto, c.id),
@@ -507,6 +517,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           puente={puente}
           alVolver={alHilo}
           alCambiar={alAjustar}
+          contrasenas={<Credenciales puente={puente} />}
           permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
         />
       );
@@ -770,7 +781,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             ahora={ahora}
             encendido={conPipelines}
             abierta={corridaAbierta}
-            permisos={(id) => <Permisos puente={puente} solicitudes={deHilo(id)} releer={releerPendientes} />}
+            permisos={(id) => pedir(deHilo(id))}
             alVerHilo={verHiloDe}
             alVerCambios={(id) => {
               verHiloDe(id);
@@ -887,7 +898,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               permisos={
                 <>
                   <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
-                  <Permisos puente={puente} solicitudes={delHilo} releer={releerPendientes} />
+                  {pedir(delHilo)}
                 </>
               }
               hayPermiso={delHilo.length > 0}

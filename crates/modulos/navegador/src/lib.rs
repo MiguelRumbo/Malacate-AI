@@ -6,6 +6,7 @@ mod ia;
 pub use ia::AVISOS;
 
 use contratos::capacidades::Ofrecida;
+use contratos::credenciales::Credenciales;
 use contratos::navegador::*;
 use contratos::permisos::Accion;
 use serde_json::Value;
@@ -73,6 +74,12 @@ impl Navegador for ModuloNavegador {
 
     fn conectar(&self, ventanas: Arc<dyn Ventanas>) {
         self.0.conectar(ventanas);
+    }
+    fn con_banco(&self, banco: Arc<dyn Credenciales>) {
+        self.0.con_banco(banco);
+    }
+    fn sitio(&self, texto: &str) -> Option<String> {
+        ia::sitio(texto)
     }
     fn empezar(&self, hilo: i64) -> Vec<Ofrecida> {
         self.0.empezar(hilo)

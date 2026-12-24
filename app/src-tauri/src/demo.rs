@@ -291,6 +291,10 @@ fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
     let mut pedidos = vec![("navegador_abrir", json!({"direccion": direccion}))];
     while let Some(que) = palabras.next() {
         let elemento = palabras.peek().and_then(|n| n.parse::<u64>().ok());
+        if que == "entra" {
+            pedidos.push(("navegador_entrar", json!({})));
+            continue;
+        }
         match (que, elemento) {
             ("pulsa", Some(n)) => pedidos.push(("navegador_pulsar", json!({"elemento": n}))),
             ("escribe", Some(n)) => {

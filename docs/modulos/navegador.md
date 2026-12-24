@@ -1,7 +1,7 @@
 # Módulo `navegador`
 
 - Estado: en curso (cortes 3D y 6A). Comprobado en Linux, con IAs simuladas
-- Contrato: `crates/contratos/src/navegador.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/navegador.rs` · versión 0.3.0
 - Código: `crates/modulos/navegador/` · ventana: `app/src-tauri/src/vista.rs` · pantalla: `app/src/modulos/navegador/`
 
 ## Propósito
@@ -30,6 +30,8 @@ Para la IA de un hilo:
 | `usar(…, permitida)` | Lo hace, si la página sigue diciendo lo mismo, y devuelve cómo quedó |
 | `terminar(hilo)` | Acabó el turno: la ventana se queda y la IA ya no la toca |
 | `tomar(hilo, si)` · `de_ia(hilo)` · `cerrar(hilo)` | Lo que usa la pantalla |
+| `con_banco(banco)` | De dónde salen las contraseñas. Si la persona ya creó su banco, se ofrece también `navegador_entrar`: `src/entrar.js` busca el formulario, y con lo que eligió la persona lo llena, lo envía y lo vacía ([ADR 0032](../adr/0032-banco-de-credenciales.md)) |
+| `sitio(texto)` | Cómo se llama ese sitio, para guardar una contraseña |
 | `deja_ir(hilo, direccion)` | Si esa ventana puede ir ahí. La llama la ventana en cada salto |
 
 Una lectura trae hasta 20,000 letras y 400 elementos; tras cada paso, 5,000. `src/pagina.js` es lo que se ejecuta en la página.

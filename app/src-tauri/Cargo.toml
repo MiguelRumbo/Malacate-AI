@@ -20,6 +20,7 @@ aprendizaje.workspace = true
 consumo.workspace = true
 contexto.workspace = true
 contratos.workspace = true
+credenciales.workspace = true
 cuotas.workspace = true
 delegacion.workspace = true
 git.workspace = true

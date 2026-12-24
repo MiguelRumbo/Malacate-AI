@@ -484,6 +484,10 @@ pub struct NavegadorDoble {
 }
 
 impl Navegador for NavegadorDoble {
+    fn con_banco(&self, _: Arc<dyn contratos::credenciales::Credenciales>) {}
+    fn sitio(&self, _: &str) -> Option<String> {
+        None
+    }
     fn servidores(&self) -> Vec<u16> {
         Vec::new()
     }

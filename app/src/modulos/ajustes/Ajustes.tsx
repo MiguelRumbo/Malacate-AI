@@ -9,7 +9,7 @@ import { Respaldos } from "./Respaldos";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "hilos", "github", "apariencia", "datos"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "hilos", "github", "apariencia", "contrasenas", "datos"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
@@ -22,9 +22,10 @@ type Props = {
   alCambiar: (ajustes: Valores) => void;
   /** Los permisos del proyecto elegido. */
   permisos: ReactNode;
+  contrasenas: ReactNode;
 };
 
-export function Ajustes({ puente, alVolver, alCambiar, permisos }: Props) {
+export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas }: Props) {
   const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>("permisos");
   return (
     <div className="ajustes">
@@ -34,8 +35,9 @@ export function Ajustes({ puente, alVolver, alCambiar, permisos }: Props) {
       <h1>{t.titulo}</h1>
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
       {parte === "permisos" && (permisos ?? <p>{t.sinProyecto}</p>)}
+      {parte === "contrasenas" && contrasenas}
       {parte === "datos" && <Respaldos puente={puente} />}
-      {parte !== "permisos" && parte !== "datos" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
+      {parte !== "permisos" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
     </div>
   );
 }

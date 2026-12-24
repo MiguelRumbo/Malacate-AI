@@ -2,6 +2,7 @@
 
 use crate::local;
 use contratos::capacidades::Ofrecida;
+use contratos::credenciales::{Credenciales, EstadoBanco, Secreto};
 use contratos::delegacion::ESPERA_MAXIMA;
 use contratos::navegador::{PaginaDeIa, Ventanas};
 use contratos::permisos::{Accion, PasoWeb};
@@ -14,6 +15,7 @@ use std::time::{Duration, Instant};
 /// Va en cada página antes que lo suyo.
 pub const AVISOS: &str = include_str!("avisos.js");
 const PAGINA: &str = include_str!("pagina.js");
+const ENTRAR: &str = include_str!("entrar.js");
 const CONECTOR: &str = "Navegador de Malacate";
 const PREFIJO: &str = "navegador_";
 /// Páginas abiertas a la vez en toda la app.
@@ -44,11 +46,14 @@ struct Hoja {
     ultimo: Option<String>,
     /// A dónde quiso ir la página y no se le dejó.
     detenida: Option<String>,
+    /// Las contraseñas que Malacate escribió aquí: se tapan en todo lo que diga la página. Se van con la ventana.
+    escritas: Vec<Secreto>,
 }
 
 #[derive(Default)]
 pub struct DeIa {
     ventanas: OnceLock<Arc<dyn Ventanas>>,
+    banco: OnceLock<Arc<dyn Credenciales>>,
     hojas: Mutex<HashMap<i64, Hoja>>,
     cambio: Condvar,
 }
@@ -58,6 +63,8 @@ pub struct DeIa {
 struct Destino {
     sitio: String,
     propio: bool,
+    /// Como lo dice la propia página: `https://ejemplo.com`.
+    origen: String,
     direccion: String,
 }
 
@@ -65,7 +72,8 @@ struct Destino {
 fn destino(texto: &str) -> R<Destino> {
     if let Ok(direccion) = local(texto) {
         let sitio = direccion.split('/').nth(2).unwrap_or_default().to_string();
-        return Ok(Destino { sitio, propio: true, direccion });
+        let origen = direccion.splitn(4, '/').take(3).collect::<Vec<_>>().join("/");
+        return Ok(Destino { sitio, propio: true, origen, direccion });
     }
     let mal = || "Solo se abren páginas de este equipo o direcciones https:// de internet.".to_string();
     let texto = texto.trim();
@@ -87,7 +95,49 @@ fn destino(texto: &str) -> R<Destino> {
         return Err(mal());
     }
     let barra = if ruta.starts_with('/') { "" } else { "/" };
-    Ok(Destino { sitio: nombre.into(), propio: false, direccion: format!("https://{nombre}{barra}{ruta}") })
+    let origen = format!("https://{nombre}");
+    Ok(Destino { sitio: nombre.into(), propio: false, direccion: format!("{origen}{barra}{ruta}"), origen })
+}
+
+/// Como lo escribe una persona: con o sin `https://`.
+pub fn sitio(texto: &str) -> Option<String> {
+    let texto = texto.trim();
+    destino(texto).or_else(|_| destino(&format!("https://{texto}"))).ok().map(|d| d.sitio)
+}
+
+/// Como viaja en una dirección.
+fn en_direccion(texto: &str, seguras: &[u8]) -> String {
+    let letra = |b: u8| match b {
+        b if b.is_ascii_alphanumeric() || seguras.contains(&b) => char::from(b).to_string(),
+        b => format!("%{b:02X}"),
+    };
+    texto.bytes().map(letra).collect()
+}
+
+/// Quita del texto cada contraseña, también como queda en una dirección o con los espacios juntos.
+fn sin_claves(texto: &str, claves: &[Secreto]) -> String {
+    let mut texto = texto.to_string();
+    for clave in claves.iter().map(Secreto::leer) {
+        let formas = [
+            clave.to_string(),
+            una_linea(clave),
+            en_direccion(clave, b"-_.!~*'()"),
+            en_direccion(clave, b"-_.*").replace("%20", "+"),
+        ];
+        for forma in formas.iter().filter(|f| !f.is_empty()) {
+            texto = texto.replace(forma, "[contraseña]");
+        }
+    }
+    texto
+}
+
+fn tapar_en(dato: &mut Value, claves: &[Secreto]) {
+    match dato {
+        Value::String(t) => *t = sin_claves(t, claves),
+        Value::Array(l) => l.iter_mut().for_each(|d| tapar_en(d, claves)),
+        Value::Object(o) => o.values_mut().for_each(|d| tapar_en(d, claves)),
+        _ => {}
+    }
 }
 
 /// `ejemplo.com` y `www.ejemplo.com` son el mismo sitio.
@@ -140,6 +190,14 @@ impl DeIa {
         let _ = self.ventanas.set(ventanas);
     }
 
+    pub fn con_banco(&self, banco: Arc<dyn Credenciales>) {
+        let _ = self.banco.set(banco);
+    }
+
+    fn tapado(&self, hilo: i64, texto: &str) -> String {
+        self.hojas().get(&hilo).map_or_else(|| texto.into(), |h| sin_claves(texto, &h.escritas))
+    }
+
     fn hojas(&self) -> MutexGuard<'_, HashMap<i64, Hoja>> {
         self.hojas.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -168,7 +226,7 @@ impl DeIa {
         let campo = json!({"type": "object", "required": ["elemento", "texto"], "properties": {
             "elemento": entero("El número entre corchetes"), "texto": texto("Lo que debe quedar escrito"),
         }});
-        vec![
+        let mut todas = vec![
             herramienta(
                 "abrir",
                 "Abre una página en una ventana que la persona ve, sin sus sesiones ni sus contraseñas. Las de este \
@@ -190,7 +248,7 @@ impl DeIa {
             herramienta(
                 "escribir",
                 "Escribe en uno o varios campos de la última lectura, o elige en una lista. Llénalos todos en una \
-                 llamada. Nunca contraseñas, códigos ni tarjetas: eso lo escribe la persona.",
+                 llamada. Nunca contraseñas, códigos ni tarjetas: eso lo escribe la persona, o «entrar» si la tienes.",
                 objeto(
                     json!({
                         "campos": {"type": "array", "minItems": 1, "maxItems": CAMPOS, "items": campo},
@@ -199,7 +257,17 @@ impl DeIa {
                     &["campos"],
                 ),
             ),
-        ]
+        ];
+        if self.banco.get().is_some_and(|b| b.estado() != EstadoBanco::SinCrear) {
+            todas.push(herramienta(
+                "entrar",
+                "Inicia sesión en la página abierta con una contraseña que la persona tiene guardada. Ella elige con \
+                 cuál y Malacate la escribe y la envía: tú nunca la ves. Si la página pide primero el usuario y luego \
+                 la contraseña, úsala una vez en cada paso.",
+                objeto(json!({}), &[]),
+            ));
+        }
+        todas
     }
 
     /// Espera a que la persona devuelva el control. Si el turno termina, ya no toca nada.
@@ -224,14 +292,22 @@ impl DeIa {
         // Los datos van al final: lo que traigan no puede cambiar el resto del guion.
         let guion = PAGINA.replacen("QUE", que, 1);
         let (antes, despues) = guion.rsplit_once("DATOS").ok_or("Guion roto")?;
-        let dice = self.ventanas()?.correr(hilo, &format!("{antes}{datos}{despues}"))?;
+        self.contesta(hilo, &format!("{antes}{datos}{despues}"))
+    }
+
+    fn contesta(&self, hilo: i64, guion: &str) -> R<Value> {
+        let dice = self.ventanas()?.correr(hilo, guion)?;
         let leer = |t: &str| serde_json::from_str::<Value>(t).ok();
         // Según el sistema, el texto llega tal cual o entre comillas.
         let dato = match leer(&dice) {
             Some(Value::String(dentro)) => leer(&dentro),
             otro => otro,
         };
-        let dato = dato.filter(Value::is_object).ok_or("La página no contestó.")?;
+        let mut dato = dato.filter(Value::is_object).ok_or("La página no contestó.")?;
+        // Todo lo que sale de la página pasa por aquí.
+        if let Some(hoja) = self.hojas().get(&hilo) {
+            tapar_en(&mut dato, &hoja.escritas);
+        }
         match dato["fallo"].as_str() {
             Some(fallo) => Err(format!("La página falló: {}", una_linea(fallo))),
             None if dato["cambio"] == true => {
@@ -244,10 +320,12 @@ impl DeIa {
     /// La página de ahora, si es una donde la IA puede estar.
     fn aqui(&self, hilo: i64) -> R<Destino> {
         let direccion = self.ventanas()?.donde(hilo).ok_or("No hay ninguna página abierta. Abre una primero.")?;
-        let aqui = destino(&direccion).map_err(|_| "No hay ninguna página abierta. Abre una primero.")?;
+        let mut aqui = destino(&direccion).map_err(|_| "No hay ninguna página abierta. Abre una primero.")?;
         if !self.abierto(hilo, &aqui) {
             return Err("Esa página no se abrió con permiso. Pide abrirla.".into());
         }
+        // Se guarda y se le dice a la IA.
+        aqui.direccion = self.tapado(hilo, &aqui.direccion);
         Ok(aqui)
     }
 
@@ -319,8 +397,52 @@ impl DeIa {
                 }
                 Ok(hacia(PasoWeb::Escribir, aqui, que.join("\n")))
             }
+            "entrar" => {
+                let aqui = self.aqui(hilo)?;
+                if self.banco.get().is_none_or(|b| b.es_de_dinero(&aqui.sitio)) {
+                    return Err("En sitios de dinero entra la persona: pídele que tome el control de la página.".into());
+                }
+                let visto = self.entrada(hilo, &aqui, json!({"hacer": "buscar"}))?;
+                let usuario = visto["usuario"].as_str().map(|n| format!("Usuario, en «{}»", una_linea(n)));
+                let clave = (visto["clave"] == true).then(|| "Contraseña".to_string());
+                let que: Vec<String> = usuario.into_iter().chain(clave).collect();
+                Ok(hacia(PasoWeb::Entrar, aqui, que.join("\n")))
+            }
             _ => Err("No existe esa herramienta".into()),
         }
+    }
+
+    /// El origen lo comprueba la propia página antes de tocar nada: pudo irse a otra entre una cosa y otra.
+    fn entrada(&self, hilo: i64, aqui: &Destino, mut datos: Value) -> R<Value> {
+        datos["origen"] = aqui.origen.clone().into();
+        let (antes, despues) = ENTRAR.split_once("DATOS").ok_or("Guion roto")?;
+        // El guion y los datos llevan la contraseña: se borran al acabar, haya salido bien o no.
+        let guion = Secreto::nuevo(format!("{antes}{datos}{despues}"));
+        if let Value::String(clave) = datos["clave"].take() {
+            drop(Secreto::nuevo(clave));
+        }
+        let dice = self.contesta(hilo, guion.leer())?;
+        dice["por"].as_str().map_or(Ok(dice.clone()), |por| Err(una_linea(por)))
+    }
+
+    fn entrar(&self, hilo: i64, sitio: &str) -> R<()> {
+        let aqui = self.aqui(hilo)?;
+        let visto = self.entrada(hilo, &aqui, json!({"hacer": "buscar"}))?;
+        let entrada = self.banco.get().and_then(|b| b.tomar(hilo, sitio));
+        let entrada = entrada.ok_or("La persona no eligió con qué entrar. Pregúntale antes de volver a intentarlo.")?;
+        self.anotar(hilo, format!("Malacate entró a {sitio}"));
+        let mut datos = json!({"hacer": "entrar", "visto": visto, "usuario": entrada.usuario});
+        // La que no hace falta en este paso no se le da a la página.
+        if visto["clave"] == true {
+            datos["clave"] = entrada.clave.leer().into();
+            // Antes de escribirla: desde ese momento la página ya la puede repetir.
+            self.hojas().entry(hilo).or_default().escritas.push(entrada.clave);
+        }
+        self.entrada(hilo, &aqui, datos)?;
+        self.calma(hilo);
+        // Si la página ya es otra, no hay nada que vaciar.
+        let _ = self.correr(hilo, "vaciar", &Value::Null);
+        Ok(())
     }
 
     pub fn usar(&self, hilo: i64, clave: &str, datos: &str, permitida: &Accion) -> R<String> {
@@ -351,6 +473,11 @@ impl DeIa {
                 let esperado = self.elementos(hilo, &[n])?.remove(0);
                 self.anotar(hilo, format!("Pulsó {que}"));
                 self.correr(hilo, "pulsar", &json!({"numero": n, "esperado": esperado}))?;
+            }
+            "entrar" => {
+                self.entrar(hilo, sitio)?;
+                let leido = self.leer(hilo, 0, CORTO)?;
+                return Ok(format!("Malacate escribió lo que eligió la persona y lo envió. Mira si entró.\n\n{leido}"));
             }
             _ => {
                 let campos = campos(&datos)?;
@@ -419,7 +546,8 @@ impl DeIa {
             salida
                 .push_str(&format!("\n(Sigue: van {hasta} de {todo} letras. Usa «leer» con «desde»: {}.)", hasta + 1));
         }
-        Ok(salida)
+        // La dirección a la que quiso ir no pasó por la página.
+        Ok(self.tapado(hilo, &salida))
     }
 
     fn anotar(&self, hilo: i64, que: String) {
@@ -450,7 +578,7 @@ impl DeIa {
     }
 
     pub fn pagina(&self, hilo: i64) -> Option<PaginaDeIa> {
-        let direccion = self.ventanas.get()?.donde(hilo)?;
+        let direccion = self.tapado(hilo, &self.ventanas.get()?.donde(hilo)?);
         let hojas = self.hojas();
         let hoja = hojas.get(&hilo)?;
         Some(PaginaDeIa { direccion, tomada: hoja.tomada, ultimo: hoja.ultimo.clone() })
@@ -467,7 +595,7 @@ impl DeIa {
     /// Con la ventana se van sus sesiones y los sitios que se dejaron abrir.
     pub fn cerrar(&self, hilo: i64) {
         if let Some(hoja) = self.hojas().get_mut(&hilo) {
-            (hoja.sitios, hoja.ultimo, hoja.tomada, hoja.detenida) = Default::default();
+            (hoja.sitios, hoja.ultimo, hoja.tomada, hoja.detenida, hoja.escritas) = Default::default();
         }
         self.cambio.notify_all();
         if let Ok(ventanas) = self.ventanas() {

@@ -1,7 +1,8 @@
-//! Contrato de `navegador`, versión 0.2.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
+//! Contrato de `navegador`, versión 0.3.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
 //! (ADR 0031).
 
 use crate::capacidades::Ofrecida;
+use crate::credenciales::Credenciales;
 use crate::permisos::Accion;
 use serde::Serialize;
 use std::sync::Arc;
@@ -82,6 +83,10 @@ pub trait Navegador: Send + Sync {
 
     /// Quién tiene las ventanas. Se llama una vez, al arrancar.
     fn conectar(&self, ventanas: Arc<dyn Ventanas>);
+    /// De dónde salen las contraseñas. Se llama una vez, al arrancar.
+    fn con_banco(&self, banco: Arc<dyn Credenciales>);
+    /// Cómo se llama ese sitio: `ejemplo.com` o `localhost:3000`. `None`: ahí no puede ir una IA.
+    fn sitio(&self, texto: &str) -> Option<String>;
     /// Lo que se le ofrece a una IA al empezar su turno.
     fn empezar(&self, hilo: i64) -> Vec<Ofrecida>;
     /// Qué quiere hacer de verdad, para decidir si se puede. Espera si la persona tiene el control.

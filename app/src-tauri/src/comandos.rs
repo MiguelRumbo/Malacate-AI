@@ -9,6 +9,7 @@ use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, 
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
+use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
@@ -596,6 +597,58 @@ pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajust
     nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
     app.set_theme(tema(&ajustes));
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn banco(taller: State<'_, Taller>) -> EstadoBanco {
+    taller.credenciales.estado()
+}
+
+#[tauri::command(async)]
+pub fn crear_banco(taller: State<'_, Taller>, maestra: Secreto) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.crear(maestra)
+}
+
+#[tauri::command(async)]
+pub fn abrir_banco(taller: State<'_, Taller>, maestra: Secreto) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.abrir(maestra)
+}
+
+#[tauri::command(async)]
+pub fn cerrar_banco(taller: State<'_, Taller>) {
+    taller.credenciales.cerrar();
+}
+
+#[tauri::command(async)]
+pub fn cambiar_maestra(taller: State<'_, Taller>, vieja: Secreto, nueva: Secreto) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.cambiar_maestra(vieja, nueva)
+}
+
+#[tauri::command(async)]
+pub fn borrar_banco(taller: State<'_, Taller>) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.borrar_todo()
+}
+
+#[tauri::command(async)]
+pub fn credenciales(taller: State<'_, Taller>) -> Result<Vec<Credencial>, ErrorCredenciales> {
+    taller.credenciales.lista()
+}
+
+#[tauri::command(async)]
+pub fn guardar_credencial(taller: State<'_, Taller>, una: PorGuardar) -> Result<Credencial, ErrorCredenciales> {
+    let sitio = taller.navegador.sitio(&una.sitio).ok_or(ErrorCredenciales::SitioInvalido)?;
+    taller.credenciales.guardar(PorGuardar { sitio, ..una })
+}
+
+#[tauri::command(async)]
+pub fn borrar_credencial(taller: State<'_, Taller>, id: String) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.borrar(&id)
+}
+
+/// Permite entrar con esa. El sitio lo dice la solicitud, no la pantalla.
+#[tauri::command(async)]
+pub fn entrar_con(taller: State<'_, Taller>, solicitud: i64, credencial: String) -> Result<(), ErrorCredenciales> {
+    taller.entrar_con(solicitud, &credencial)
 }
 
 fn no_respaldo(e: impl std::fmt::Display) -> ErrorRespaldos {

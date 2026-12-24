@@ -1,5 +1,6 @@
 (() => {
   // La página puede ver y cambiar todo esto: lo que se lee de aquí es dato.
+  const v = (window.__malacateIa ??= { elementos: [], avisos: [] });
   const LARGO = 60000;
   const TOPE = 400;
   const llano = (t, n = 160) => String(t ?? "").replace(/\s+/g, " ").trim().slice(0, n);
@@ -39,8 +40,7 @@
       return null;
     }
   };
-  const datos = (el) => ({ clase: claseDe(el) ?? "elemento", nombre: nombreDe(el), destino: destinoDe(el), secreto: el.localName === "input" && (el.type === "password" || /one-time-code|cc-(number|csc|exp)/.test(el.autocomplete)) });
-  const v = (window.__malacateIa ??= { elementos: [], avisos: [] });
+  const datos = (el) => ({ clase: claseDe(el) ?? "elemento", nombre: nombreDe(el), destino: destinoDe(el), secreto: !!v.claves?.includes(el) || (el.localName === "input" && (el.type === "password" || /one-time-code|cc-(number|csc|exp)/.test(el.autocomplete))) });
 
   const leer = () => {
     v.elementos = [];
@@ -128,6 +128,11 @@
       el.scrollIntoView({ block: "center" });
       el.focus?.();
       el.click();
+      return {};
+    },
+    // La que escribió Malacate no se queda puesta: ahí la podría enseñar un «mostrar contraseña».
+    vaciar: () => {
+      for (const c of v.claves ?? []) if (c.isConnected && c.value) poner(c, "");
       return {};
     },
     escribir: ({ campos, enviar }) => {

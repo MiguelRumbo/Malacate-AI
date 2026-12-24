@@ -96,7 +96,7 @@ navegador: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
-export type PasoWeb = "Ver" | "Abrir" | "Pulsar" | "Escribir";
+export type PasoWeb = "Ver" | "Abrir" | "Pulsar" | "Escribir" | "Entrar";
 
 export type Pregunta = { titulo: string, texto: string, opciones: Array<Opcion>, 
 /**
@@ -1142,6 +1142,32 @@ nombre: string, cuando: number, clase: ClaseRespaldo,
  * En bytes.
  */
 tamano: number, };
+
+export type Credencial = { id: string, 
+/**
+ * `ejemplo.com` o `localhost:3000`. Vale solo para ese sitio exacto.
+ */
+sitio: string, usuario: string, nota: string, 
+/**
+ * Milisegundos Unix.
+ */
+cambiada: number, };
+
+export type ErrorCredenciales = { "tipo": "SinCrear" } | { "tipo": "YaExiste" } | { "tipo": "BancoCerrado" } | { "tipo": "NoAbre" } | { "tipo": "MaestraDebil" } | { "tipo": "BancoDanado" } | { "tipo": "SitioInvalido" } | { "tipo": "SitioDeDinero" } | { "tipo": "OtroSitio" } | { "tipo": "FaltaClave" } | { "tipo": "CampoLargo" } | { "tipo": "NoEsta" } | { "tipo": "YaNoEspera" } | { "tipo": "Banco", "dato": string };
+
+export type EstadoBanco = "SinCrear" | "Cerrado" | "Abierto";
+
+export type PorGuardar = { 
+/**
+ * `None`: es nueva.
+ */
+id: string | null, sitio: string, usuario: string, nota: string, 
+/**
+ * `None` al editar: se queda la que tenía.
+ */
+clave: Secreto | null, };
+
+export type Secreto = string;
 
 export type ClaseRespaldo = "Diario" | "Actualizar" | "Volver" | "Pedido";
 

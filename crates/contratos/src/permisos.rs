@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.8.0.
+//! Contrato de `permisos`, versión 0.9.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -97,6 +97,8 @@ pub enum PasoWeb {
     Abrir,
     Pulsar,
     Escribir,
+    /// Malacate escribe el usuario y la contraseña que elija la persona. La IA no los ve.
+    Entrar,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
