@@ -5,10 +5,11 @@ import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Pestanas } from "../../ui/Pestanas";
+import { Respaldos } from "./Respaldos";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "hilos", "github", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "hilos", "github", "apariencia", "datos"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
@@ -32,7 +33,9 @@ export function Ajustes({ puente, alVolver, alCambiar, permisos }: Props) {
       </div>
       <h1>{t.titulo}</h1>
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
-      {parte === "permisos" ? (permisos ?? <p>{t.sinProyecto}</p>) : <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
+      {parte === "permisos" && (permisos ?? <p>{t.sinProyecto}</p>)}
+      {parte === "datos" && <Respaldos puente={puente} />}
+      {parte !== "permisos" && parte !== "datos" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
     </div>
   );
 }

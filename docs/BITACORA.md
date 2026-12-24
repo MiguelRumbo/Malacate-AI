@@ -709,3 +709,12 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Hecho:** clics y datos al azar, ataques desde la pantalla, mensajes rotos de las CLI, base dañada, disco lleno y revisión de 19 vistas. [Qué se intentó y qué se corrigió](investigacion/2026-12-24-pruebas-para-tronarla.md).
 **Sin comprobar:** Windows, macOS y un lector de pantalla.
+
+## 2026-12-24: Rendimiento y respaldos
+
+- [Claude→MiguelRumbo] Primero respaldos y decidir qué viajaría; los identificadores únicos y el rastro de lo borrado esperan a que se elija la nube → [ADR 0034](adr/0034-respaldos-y-que-viajaria.md).
+
+**Hecho:** el mapa de «Trabajo» pasó de 5.9 a 1.4 segundos con 93 hilos ([medidas](investigacion/2026-12-24-rendimiento.md)); un respaldo al día y otro antes de actualizar, volver a uno desde Ajustes o cuando la base no abre, y cada tabla con su decisión de si viajaría.
+**Corregido en las pruebas:** tres esperaban la señal equivocada y fallaban con la máquina muy cargada.
+**Comprobado:** en la ventana de Linux, volver a un respaldo y abrir con la base dañada.
+**Sin comprobar:** Windows y macOS, y volver a un respaldo con datos reales.

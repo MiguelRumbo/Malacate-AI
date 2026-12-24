@@ -92,6 +92,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Carpeta registrada | Se cambia por un enlace a otro lugar | Se comprueba al abrir cada turno | RF-10 |
 | Salida de una acción | Llena el disco o congela la ventana | Se recorta a 64 KB por tramo | RF-12 |
 | Texto de la IA en pantalla | Contenido que ejecuta código en la ventana | Mostrar como texto, sin HTML crudo; política de contenido estricta | RNF-03 |
+| Respaldos | Un secreto que esperaba su turno, o algo ya borrado, dura más en la copia | Se tapa en la copia; solo la persona puede leerlos; la pantalla dice que lo borrado sigue ahí y deja borrarlos | RF-83 |
 
 ## Riesgos abiertos
 

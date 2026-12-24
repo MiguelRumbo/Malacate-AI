@@ -5,8 +5,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+type Antes = Box<dyn FnOnce(&Connection) -> Result<(), ErrorBase> + Send>;
+
 #[derive(Clone)]
-pub struct Base(Arc<Mutex<Connection>>);
+pub struct Base(Arc<Mutex<Connection>>, Arc<Mutex<Option<Antes>>>);
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ErrorBase {
@@ -50,7 +52,12 @@ impl Base {
         conexion.pragma_update(None, "synchronous", "FULL")?;
         // Lo borrado o tapado no queda en el archivo; del `-wal` lo quita `limpiar`.
         conexion.pragma_update(None, "secure_delete", "ON")?;
-        Ok(Base(Arc::new(Mutex::new(conexion))))
+        Ok(Base(Arc::new(Mutex::new(conexion)), Arc::default()))
+    }
+
+    /// Se corre una vez, justo antes del primer paso que cambie datos que ya existían. Si falla, no se cambia nada.
+    pub fn antes_de_cambiar(&self, hacer: impl FnOnce(&Connection) -> Result<(), ErrorBase> + Send + 'static) {
+        *bloquear(&self.1) = Some(Box::new(hacer));
     }
 
     /// Aplica los pasos que falten. La posición de cada paso es su versión: solo se agregan al final.
@@ -64,6 +71,11 @@ impl Base {
         let version = version as usize;
         if version > pasos.len() {
             return Err(ErrorBase::MasNueva { modulo: modulo.into() });
+        }
+        if (1..pasos.len()).contains(&version)
+            && let Some(antes) = bloquear(&self.1).take()
+        {
+            antes(&conexion)?;
         }
         for (indice, paso) in pasos.iter().enumerate().skip(version) {
             let cambio = conexion.transaction()?;

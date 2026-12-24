@@ -32,6 +32,7 @@ use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
 use lugares::Lugares;
 use nucleo::{Avisos, Base};
+pub use repositorio::tapar_pendientes;
 use repositorio::{Repositorio, en_marcha, espera_sola, estado_tapado, sin_carpeta};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

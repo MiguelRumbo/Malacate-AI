@@ -21,6 +21,7 @@ pub mod permisos;
 pub mod pipelines;
 pub mod proyectos;
 pub mod reparto;
+pub mod respaldos;
 pub mod terminal;
 
 #[cfg(test)]

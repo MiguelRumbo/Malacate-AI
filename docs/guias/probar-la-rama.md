@@ -65,6 +65,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 11. **Revisión:** en un hilo con cambios, panel derecho, Cambios, «Pedir una revisión».
 12. **Terminal:** en un hilo, panel derecho, Terminal, «Abrir terminal aquí». **Esta sí es de verdad**, también con las IAs simuladas: lo que escribas se ejecuta en la carpeta del hilo.
 13. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
+14. **Respaldos:** Ajustes, Tus datos, «Respaldar ahora». Escribe algo en un hilo, vuelve ahí y toca «Volver a este»: Malacate se reabre como estaba, y arriba queda «Antes de volver a otro» para regresar.
 
 ## Qué mirar
 

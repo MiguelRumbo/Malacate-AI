@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.16.0.
+//! Contrato de `hilos`, versión 0.17.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor};

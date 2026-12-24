@@ -6,7 +6,7 @@ use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
-use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
+use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
 use std::collections::HashMap;
 
@@ -1121,6 +1121,31 @@ pub fn estado_tapado(estado: &Estado) -> Estado {
         Estado::Interrumpido(Motivo::Error(detalle)) => Estado::Interrumpido(Motivo::Error(tapar(&detalle))),
         otro => otro,
     }
+}
+
+/// Para los respaldos: un mensaje que aún no se envía guarda su texto intacto, y un respaldo dura más que él.
+pub fn tapar_pendientes(c: &Connection) -> rusqlite::Result<()> {
+    let hay: bool =
+        c.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'mensajes')", [], |f| f.get(0))?;
+    if !hay {
+        return Ok(());
+    }
+    // Los demás se taparon al llegar a la IA. Una base de antes puede no tener `recibido`: ahí se revisan todos.
+    let sin_llegar = "SELECT id, envio FROM mensajes
+         WHERE situacion = 'en_cola' OR id IN (SELECT mensaje FROM turnos WHERE recibido = 0)";
+    let mut suyos = c.prepare(sin_llegar).or_else(|_| c.prepare("SELECT id, envio FROM mensajes"))?;
+    let suyos = suyos.query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?.collect::<Result<Vec<(i64, String)>, _>>()?;
+    for (id, envio) in suyos {
+        // De una versión anterior puede venir con otra forma: se tapa el texto tal cual viene.
+        let mut dato: serde_json::Value = serde_json::from_str(&envio).unwrap_or(envio.into());
+        let texto = if dato.is_string() { Some(&mut dato) } else { dato.get_mut("texto") };
+        let Some((texto, tapado)) = texto.and_then(|t| t.as_str().map(tapar).map(|n| (t, n))) else { continue };
+        if texto.as_str() != Some(&tapado) {
+            *texto = tapado.into();
+            c.execute("UPDATE mensajes SET envio = ?1 WHERE id = ?2", params![dato.to_string(), id])?;
+        }
+    }
+    Ok(())
 }
 
 fn tapar_mensaje(c: &Transaction, id: i64) -> rusqlite::Result<()> {

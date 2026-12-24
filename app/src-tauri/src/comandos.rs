@@ -19,6 +19,7 @@ use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use contratos::reparto::{Eleccion, Tarea};
+use contratos::respaldos::{ClaseRespaldo, ErrorRespaldos, Respaldo};
 use contratos::terminal::{ErrorTerminal, Tamano, Tramo};
 use serde::Serialize;
 use std::path::PathBuf;
@@ -595,6 +596,52 @@ pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajust
     nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
     app.set_theme(tema(&ajustes));
     Ok(())
+}
+
+fn no_respaldo(e: impl std::fmt::Display) -> ErrorRespaldos {
+    ErrorRespaldos::Respaldo(e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn respaldos(taller: State<'_, Taller>) -> Vec<Respaldo> {
+    taller.respaldos.listar()
+}
+
+#[tauri::command(async)]
+pub fn respaldar(taller: State<'_, Taller>) -> Result<Respaldo, ErrorRespaldos> {
+    taller.respaldos.hacer(ClaseRespaldo::Pedido).map_err(no_respaldo)
+}
+
+#[tauri::command(async)]
+pub fn borrar_respaldo(taller: State<'_, Taller>, nombre: String) -> Result<(), ErrorRespaldos> {
+    taller.respaldos.borrar(&nombre).map_err(no_respaldo)
+}
+
+/// La persona elige dónde. `false`: cerró el diálogo.
+#[tauri::command(async)]
+pub fn guardar_respaldo_en(app: AppHandle, taller: State<'_, Taller>, nombre: String) -> Result<bool, ErrorRespaldos> {
+    let ruta = taller.respaldos.ruta(&nombre).map_err(no_respaldo)?;
+    let Some(archivo) = app.dialog().file().set_file_name("respaldo-malacate.sqlite").blocking_save_file() else {
+        return Ok(false);
+    };
+    let archivo = archivo.into_path().map_err(no_respaldo)?;
+    // Una IA pudo dejar en la carpeta un enlace con ese nombre hacia otro archivo (L-0004).
+    if archivo.is_symlink() {
+        return Err(ErrorRespaldos::EsEnlace);
+    }
+    std::fs::copy(ruta, archivo).map_err(no_respaldo)?;
+    Ok(true)
+}
+
+/// Cierra y vuelve a abrir: el cambio se hace antes de que nadie use la base.
+#[tauri::command(async)]
+pub fn volver_a_respaldo(app: AppHandle, taller: State<'_, Taller>, nombre: String) -> Result<(), ErrorRespaldos> {
+    if taller.estados().iter().any(|e| matches!(e, Estado::Trabajando | Estado::EsperaPermiso)) {
+        return Err(ErrorRespaldos::Ocupada);
+    }
+    taller.respaldos.pedir_volver(&nombre).map_err(no_respaldo)?;
+    taller.cerrar();
+    app.restart()
 }
 
 /// Tarda la primera vez: hace falta comparar dos lecturas.

@@ -9,6 +9,7 @@ mod taller;
 mod vista;
 
 use contratos::hilos::Estado;
+use contratos::respaldos::Respaldo;
 use std::error::Error;
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -145,6 +146,11 @@ fn main() -> ExitCode {
             comandos::quitar_regla,
             comandos::ajustes,
             comandos::cambiar_ajustes,
+            comandos::respaldos,
+            comandos::respaldar,
+            comandos::borrar_respaldo,
+            comandos::guardar_respaldo_en,
+            comandos::volver_a_respaldo,
             comandos::equipo,
             comandos::abrir_terminal,
             comandos::leer_terminal,
@@ -189,6 +195,12 @@ fn main() -> ExitCode {
         ]))
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
+                if let Some(falla) = error.downcast_ref::<taller::NoAbre>().cloned()
+                    && let Some((respaldos, uno)) = falla.para_volver()
+                {
+                    ofrecer_respaldo(app.handle(), &falla.texto, respaldos, uno);
+                    return Ok(());
+                }
                 let salida = app.handle().clone();
                 app.dialog()
                     .message(error.to_string())
@@ -223,6 +235,28 @@ fn carpeta_de_datos<E: Error + 'static>(
     Ok(pedida)
 }
 
+/// Los datos no abren, pero hay una copia que sí. Lo que no abrió se aparta, no se borra.
+fn ofrecer_respaldo(app: &AppHandle, por_que: &str, respaldos: nucleo::Respaldos, uno: Respaldo) {
+    let salida = app.clone();
+    let horas = (nucleo::ahora() - uno.cuando) / (60 * 60 * 1000);
+    let hace = match horas {
+        ..1 => "menos de una hora".to_string(),
+        1 => "1 hora".into(),
+        2..48 => format!("{horas} horas"),
+        _ => format!("{} días", horas / 24),
+    };
+    app.dialog()
+        .message(format!(
+            "{por_que}\n\nHay un respaldo de hace {hace}. Lo de ahora no se borra: queda guardado aparte."
+        ))
+        .title("Malacate no se pudo abrir")
+        .kind(MessageDialogKind::Error)
+        .buttons(MessageDialogButtons::OkCancelCustom("Volver al respaldo".into(), "Cerrar".into()))
+        .show(
+            move |si| if si && respaldos.pedir_volver(&uno.nombre).is_ok() { salida.restart() } else { salida.exit(1) },
+        );
+}
+
 fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let simulado = std::env::var_os("MALACATE_SIMULADO").is_some_and(|v| v == "1");
     let datos = carpeta_de_datos(std::env::var_os("MALACATE_DATOS"), || app.path().app_data_dir())?;
@@ -243,6 +277,14 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     // Antes de abrir la ventana: así no nace con otros colores.
     app.set_theme(comandos::tema(&nucleo::leer_ajustes(&taller.base)?));
     let avisos = taller.avisos.escuchar();
+    let respaldos = taller.respaldos.clone();
+    std::thread::spawn(move || {
+        loop {
+            // Si no se pudo, se intenta en la siguiente vuelta; Ajustes dice de cuándo es el último.
+            let _ = respaldos.diario();
+            std::thread::sleep(std::time::Duration::from_secs(60 * 60));
+        }
+    });
     app.manage(taller);
     app.manage(vista::Detenida::default());
     app.state::<Taller>().navegador.conectar(std::sync::Arc::new(vista::DeIas::nuevas(app)));

@@ -24,6 +24,7 @@ use contratos::navegador::Navegador;
 use contratos::permisos::Permisos;
 use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
+use contratos::respaldos::{ClaseRespaldo, Respaldo};
 use contratos::terminal::Terminales;
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
@@ -32,7 +33,7 @@ use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use navegador::ModuloNavegador;
-use nucleo::{Avisos, Base, Candado, ErrorCandado, candado};
+use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, candado};
 use permisos::ModuloPermisos;
 use pipelines::ModuloPipelines;
 use proyectos::ModuloProyectos;
@@ -43,6 +44,38 @@ use std::thread::JoinHandle;
 use terminal::ModuloTerminal;
 
 pub type Motores = Vec<Arc<dyn Motor>>;
+
+/// Por qué no abrió, en palabras para la persona.
+#[derive(Clone)]
+pub struct NoAbre {
+    pub texto: String,
+    /// Si el problema son los datos, de dónde se puede volver a unos que sí abren.
+    pub respaldos: Option<Respaldos>,
+}
+
+impl NoAbre {
+    /// El último, sin contar lo que se apartó por fallar. Si los datos son de una versión más nueva, no están mal: falta
+    /// actualizar la app.
+    pub fn para_volver(&self) -> Option<(Respaldos, Respaldo)> {
+        let respaldos = self.respaldos.clone().filter(|_| !self.texto.contains("versión más nueva"))?;
+        let uno = respaldos.listar().into_iter().find(|r| r.clase != ClaseRespaldo::Volver)?;
+        Some((respaldos, uno))
+    }
+}
+
+impl std::fmt::Display for NoAbre {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.texto)
+    }
+}
+
+impl std::fmt::Debug for NoAbre {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.texto)
+    }
+}
+
+impl std::error::Error for NoAbre {}
 
 pub struct Taller {
     pub proyectos: Arc<dyn Proyectos>,
@@ -73,6 +106,7 @@ pub struct Taller {
     pub papelera: PathBuf,
     /// Donde guarda sus datos la app.
     pub datos: PathBuf,
+    pub respaldos: Respaldos,
     _candado: Candado,
 }
 
@@ -120,13 +154,25 @@ impl Taller {
         motores: Motores,
         registros: Registros,
         lugares: Lugares,
-    ) -> Result<Self, String> {
-        let falla = |que: String| format!("No pude abrir tus datos. No se cambió nada. Detalle: {que}");
+    ) -> Result<Self, NoAbre> {
+        let respaldos = Respaldos::de(datos, hilos::tapar_pendientes);
+        let falla = |que: String| NoAbre {
+            texto: format!("No pude abrir tus datos. No se cambió nada. Detalle: {que}"),
+            respaldos: Some(respaldos.clone()),
+        };
         let candado = candado(datos).map_err(|e| match e {
-            ErrorCandado::YaAbierta => "Malacate ya está abierta en otra ventana.".to_string(),
+            ErrorCandado::YaAbierta => {
+                NoAbre { texto: "Malacate ya está abierta en otra ventana.".into(), respaldos: None }
+            }
             otro => falla(otro.to_string()),
         })?;
-        let base = Base::abrir(&datos.join("malacate.sqlite")).map_err(|e| falla(e.to_string()))?;
+        respaldos.volver_si_se_pidio().map_err(|e| falla(format!("no se pudo volver al respaldo: {e}")))?;
+        let base = Base::abrir(&respaldos.base()).map_err(|e| falla(e.to_string()))?;
+        let antes = respaldos.clone();
+        base.antes_de_cambiar(move |c| match antes.copiar(c, ClaseRespaldo::Actualizar) {
+            Err(e) => Err(ErrorBase::Archivo(format!("hacía falta un respaldo antes de actualizar tus datos: {e}"))),
+            Ok(_) => Ok(()),
+        });
         let avisos = Avisos::default();
         let proyectos: Arc<dyn Proyectos> =
             Arc::new(ModuloProyectos::abrir(base.clone(), avisos.clone(), casa).map_err(|e| falla(format!("{e:?}")))?);
@@ -227,6 +273,7 @@ impl Taller {
             por_adjuntar,
             papelera,
             datos: datos.into(),
+            respaldos,
             _candado: candado,
         };
         // Sin esperar: cada IA tarda segundos en contestar.
@@ -272,6 +319,7 @@ mod pruebas {
     use contratos::permisos::{Accion, Modo, Respuesta};
     use contratos::pipelines::*;
     use contratos::reparto::{Preferencia, Tarea};
+    use contratos::respaldos::ClaseRespaldo;
     use std::time::{Duration, Instant};
 
     fn esperar<T>(que: &str, mut listo: impl FnMut() -> Option<T>) -> T {
@@ -299,6 +347,90 @@ mod pruebas {
         }
     }
 
+    /// Al agregar una tabla hay que decidir si iría a otra computadora (ADR 0034).
+    #[test]
+    fn rnf_12_cada_tabla_dice_si_viajaria_a_otra_computadora() {
+        const VIAJA: &[&str] = &[
+            "agentes",
+            "aprendizaje_ajustes",
+            "aprendizaje_comparado",
+            "aprendizaje_hechos",
+            "citas",
+            "comparaciones",
+            "comparaciones_partes",
+            "consumo_anterior",
+            "consumo_tokens",
+            "consumo_turnos",
+            "decisiones",
+            "eventos",
+            "hilos",
+            "imagenes",
+            "mensajes",
+            "notas",
+            "pipelines",
+            "propuestas",
+            "proyectos",
+            "recuerdos",
+            "turnos",
+            "agentes_de_fabrica",
+            "aprendizaje_pausas",
+            "consumo_borrados",
+            "consumo_pausas",
+            "corridas",
+            "pipelines_de_fabrica",
+        ];
+        /// Lo que solo vale aquí: permisos dados en este equipo, programas instalados, sesiones de cada CLI y cuotas leídas.
+        const SE_QUEDA: &[&str] = &[
+            "adjuntos",
+            "ajustes",
+            "capacidades_en_uso",
+            "citas_veces",
+            "conectores",
+            "lecturas",
+            "migraciones",
+            "paquetes",
+            "proyectos_repositorios",
+            "reglas_de_permiso",
+            "sesiones",
+            "skills",
+            "solicitudes",
+            "ventanas",
+        ];
+        let raiz = tempfile::tempdir().unwrap();
+        let datos = raiz.path().join("datos");
+        let taller = Taller::abrir(&datos, raiz.path(), demo::motores(), Registros::default(), lugares(raiz.path()));
+        let taller = taller.unwrap();
+        nucleo::leer_ajustes(&taller.base).unwrap();
+        let hay = "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name";
+        let hay: Vec<String> = taller.base.con(|c| c.prepare(hay)?.query_map([], |f| f.get(0))?.collect()).unwrap();
+        let sin_decidir: Vec<_> =
+            hay.iter().filter(|t| !VIAJA.contains(&t.as_str()) && !SE_QUEDA.contains(&t.as_str())).collect();
+        assert!(sin_decidir.is_empty(), "decide si viajan: {sin_decidir:?}");
+        let de_mas: Vec<_> = VIAJA.iter().chain(SE_QUEDA).filter(|t| !hay.iter().any(|h| h == *t)).collect();
+        assert!(de_mas.is_empty(), "ya no existen: {de_mas:?}");
+    }
+
+    #[test]
+    fn rf_83_un_respaldo_no_se_lleva_el_secreto_de_un_mensaje_en_cola() {
+        const LLAVE: &str = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+        let raiz = tempfile::tempdir().unwrap();
+        let (datos, casa) = (raiz.path().join("datos"), raiz.path().join("casa"));
+        let carpeta = raiz.path().join("tienda");
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
+        let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Codex).unwrap();
+        let hilo = taller.hilos.principal(proyecto.id).unwrap().id;
+        taller.hilos.enviar(hilo, envio("cuéntame algo largo")).unwrap();
+        taller.hilos.enviar(hilo, envio(&format!("usa {LLAVE} para entrar"))).unwrap();
+        let tiene =
+            |ruta: &Path| std::fs::read(ruta).unwrap().windows(LLAVE.len()).any(|parte| parte == LLAVE.as_bytes());
+        assert!(tiene(&datos.join("malacate.sqlite-wal")), "en cola sigue intacto: hace falta para enviarlo");
+        let uno = taller.respaldos.hacer(ClaseRespaldo::Diario).unwrap();
+        assert!(!tiene(&taller.respaldos.ruta(&uno.nombre).unwrap()));
+        taller.cerrar();
+    }
+
     #[test]
     fn un_mensaje_recorre_todos_los_modulos() {
         let raiz = tempfile::tempdir().unwrap();
@@ -309,7 +441,7 @@ mod pruebas {
         let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         assert!(
             Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa))
-                .is_err_and(|e| e.contains("ya está abierta"))
+                .is_err_and(|e| e.texto.contains("ya está abierta") && e.respaldos.is_none())
         );
 
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Codex).unwrap();

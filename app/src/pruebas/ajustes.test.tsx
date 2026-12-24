@@ -99,3 +99,25 @@ test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async 
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(boton("Oscuros").getAttribute("aria-current")).toBe("page");
 });
+
+test("RF-83: volver a un respaldo se pregunta antes, y uno viejo se avisa", async () => {
+  const viejo = { nombre: "1-diario.sqlite", cuando: Date.now() - 4 * 86_400_000, clase: "Diario" as const, tamano: 4_200_000 };
+  const { usuario, puente } = await abrir({ respaldos: [viejo] });
+  const r = textos.respaldos;
+  await usuario.click(boton(textos.ajustes.partes.datos));
+  expect(await screen.findByText(r.viejo(4))).toBeTruthy();
+  await usuario.click(boton(new RegExp(`^${r.volver}`)));
+  expect(puente.volverARespaldo).not.toHaveBeenCalled();
+  await usuario.click(boton(r.no));
+  await usuario.click(boton(new RegExp(`^${r.volver}`)));
+  puente.volverARespaldo.mockRejectedValueOnce({ tipo: "Ocupada" });
+  await usuario.click(boton(r.si));
+  expect(puente.volverARespaldo).toHaveBeenCalledWith("1-diario.sqlite");
+  expect((await screen.findByRole("alert")).textContent).toBe(textos.errores.Ocupada);
+  await usuario.click(boton(new RegExp(`^${r.borrar}:`)));
+  expect(puente.borrarRespaldo).not.toHaveBeenCalled();
+  await usuario.click(boton(r.borrarSi));
+  expect(puente.borrarRespaldo).toHaveBeenCalledWith("1-diario.sqlite");
+  await usuario.click(boton(r.ahora));
+  expect(puente.respaldar).toHaveBeenCalled();
+});

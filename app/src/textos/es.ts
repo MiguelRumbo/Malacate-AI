@@ -988,7 +988,7 @@ export const textos = {
   },
   ajustes: {
     titulo: "Ajustes",
-    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia" },
+    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia", datos: "Tus datos" },
     navegador: "Dejar que las IAs usen un navegador",
     navegadorDetalle: "Cada hilo tiene su ventana, que empieza vacía y sin tus sesiones. Las páginas de este equipo se abren solas; las de internet te las pregunta, y también cada vez que quiera pulsar o escribir ahí.",
     vistaTitulo: "Vista previa",
@@ -1017,6 +1017,29 @@ export const textos = {
     fondos: { Tejido: "Tejido", Liso: "Liso" },
     apariencias: { Sistema: "Los del equipo", Clara: "Claros", Oscura: "Oscuros" },
     sinProyecto: "Los permisos son de cada proyecto. Agrega uno primero.",
+  },
+  respaldos: {
+    titulo: "Respaldos",
+    detalle: "Todo se guarda en este equipo. Malacate hace un respaldo al día y otro antes de actualizar tus datos, y conserva los siete más recientes.",
+    nota: "Lo que borres en Malacate sigue en los respaldos que ya tenías; bórralos si no quieres conservarlo. No incluyen las carpetas de tus proyectos ni los archivos adjuntos.",
+    ahora: "Respaldar ahora",
+    haciendo: "Respaldando…",
+    vacio: "Todavía no hay ninguno. El primero se hace solo al abrir Malacate.",
+    viejo: (dias: number) => `El último es de hace ${dias} días. Revisa que haya espacio en el disco y toca «Respaldar ahora».`,
+    clases: { Diario: "Diario", Actualizar: "Antes de actualizar", Volver: "Antes de volver a otro", Pedido: "Lo pediste tú" },
+    mb: (mb: string) => `${mb} MB`,
+    volver: "Volver a este",
+    guardar: "Guardar en otro lugar",
+    guardado: "Guardado.",
+    borrar: "Borrar",
+    de: (accion: string, cuando: string) => `${accion}: ${cuando}`,
+    pregunta: (cuando: string) => `¿Volver a como estaba todo el ${cuando}?`,
+    preguntaDetalle: "Malacate se cierra y se abre de nuevo. Lo de ahora también se guarda, así que puedes regresar. Los archivos de tus proyectos no cambian.",
+    si: "Volver y reabrir",
+    no: "Dejarlo como está",
+    preguntaBorrar: (cuando: string) => `¿Borrar el respaldo del ${cuando}?`,
+    borrarDetalle: "No se puede recuperar.",
+    borrarSi: "Borrar respaldo",
   },
   reglas: {
     detalle: (proyecto: string) => `Qué pueden hacer las IAs sin preguntarte en ${proyecto}. Vale igual para Claude, Codex y Antigravity.`,
@@ -1066,6 +1089,9 @@ export const textos = {
     },
   },
   errores: {
+    Ocupada: "Una IA sigue trabajando. Detenla o espera a que termine.",
+    EsEnlace: "Eso es un enlace a otro archivo. Elige otro nombre.",
+    Respaldo: (por: string) => `No se pudo. No se cambió nada. Detalle: ${por}`,
     NoExiste: "Eso ya no existe.",
     NombreVacio: "Escribe un nombre para el proyecto.",
     TextoVacio: "El mensaje está vacío.",
@@ -1744,7 +1770,7 @@ export function explicar(error: unknown): string {
   const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
   const t = textos.errores;
   if (tipo === "CarpetaEnUso") return t.CarpetaEnUso((dato as { proyecto: string }).proyecto);
-  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "ImagenInvalida" || tipo === "Git") return t[tipo](String(dato));
+  if (tipo === "CarpetaInvalida" || tipo === "ReglaInvalida" || tipo === "CopiaInvalida" || tipo === "ImagenInvalida" || tipo === "Git" || tipo === "Respaldo") return t[tipo](String(dato));
   if (tipo === "Hilo") return explicar(dato);
   const fijo = t[tipo as keyof typeof t];
   return typeof fijo === "string" ? fijo : t.otro;

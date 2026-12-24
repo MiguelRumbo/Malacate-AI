@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, CuotaDeIa, Decision, EnTuEquipo, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Resultado, Salida, Skill, Solicitud } from "../contratos";
+import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, CuotaDeIa, Decision, EnTuEquipo, Entorno, Estado, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -164,7 +164,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -308,6 +308,11 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),
     quitarRegla: vi.fn<Puente["quitarRegla"]>(async () => {}),
+    respaldos: vi.fn<Puente["respaldos"]>(async () => datos.respaldos ?? []),
+    respaldar: vi.fn<Puente["respaldar"]>(async () => ({ nombre: "9-pedido.sqlite", cuando: Date.now(), clase: "Pedido", tamano: 2_000_000 })),
+    borrarRespaldo: vi.fn<Puente["borrarRespaldo"]>(async () => undefined),
+    guardarRespaldoEn: vi.fn<Puente["guardarRespaldoEn"]>(async () => true),
+    volverARespaldo: vi.fn<Puente["volverARespaldo"]>(async () => undefined),
     ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true }),
     cambiarAjustes: vi.fn<Puente["cambiarAjustes"]>(async () => {}),
     consumo: vi.fn<Puente["consumo"]>(async (filtro, por) => datos.informes?.(filtro, por) ?? informe()),

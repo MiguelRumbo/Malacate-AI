@@ -1133,6 +1133,20 @@ cpu: number | null, memoria: Uso | null,
  */
 disco: Uso | null, };
 
+export type Respaldo = { 
+/**
+ * Con este nombre se pide volver a él.
+ */
+nombre: string, cuando: number, clase: ClaseRespaldo, 
+/**
+ * En bytes.
+ */
+tamano: number, };
+
+export type ClaseRespaldo = "Diario" | "Actualizar" | "Volver" | "Pedido";
+
+export type ErrorRespaldos = { "tipo": "Ocupada" } | { "tipo": "EsEnlace" } | { "tipo": "Respaldo", "dato": string };
+
 export type Tamano = { columnas: number, filas: number, };
 
 export type Tramo = { texto: string, 

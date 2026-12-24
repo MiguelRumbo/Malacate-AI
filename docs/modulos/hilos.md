@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.16.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.17.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -26,7 +26,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `restaurar(hilo)` | Lo deja abierto, con su carpeta en su lugar | `Git`, `CopiaInvalida`, `NoExiste` si ya se vació |
 | `vaciar(hilo)` | Borra su carpeta para siempre. Quedan la rama y la conversación | `FueraDePapelera`, `Git` |
 | `todos(proyecto)` | El principal, si ya existe, y los demás, menos los vaciados | |
-| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `EnPapelera` |
+| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `MuyLargo` (más de 512 KB), `ModeloInvalido`, `IaNoPermitida`, `ModoNoDisponible`, `EnPapelera` |
 | `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
 | `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |

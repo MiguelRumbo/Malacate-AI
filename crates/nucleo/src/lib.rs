@@ -10,6 +10,7 @@ mod carpetas;
 mod equipo;
 mod nombres;
 mod procesos;
+mod respaldos;
 mod secretos;
 
 pub use a_la_vez::a_la_vez;
@@ -22,6 +23,7 @@ pub use carpetas::carpeta_de_trabajo;
 pub use equipo::leer_equipo;
 pub use nombres::{es_credencial, es_protegida};
 pub use procesos::{colgar, cortar, cortar_grupo, en_su_grupo};
+pub use respaldos::{Limpieza, Respaldos};
 pub use rusqlite;
 pub use secretos::tapar;
 

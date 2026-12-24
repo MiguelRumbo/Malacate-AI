@@ -1,6 +1,6 @@
 # Calificación de lo que hay
 
-- Fecha: 2026-12-24, sobre la rama `feat/etapas-3-en-adelante` (`46f9b06`)
+- Fecha: 2026-12-24, sobre la rama `feat/etapas-3-en-adelante`. Primera vuelta en `46f9b06`; esta es la segunda, con lo que se hizo después
 - La puso Claude leyendo el código, las pruebas y la [bitácora](BITACORA.md). Falta la opinión de quien la usa.
 
 **Cómo se califica:** del 0 al 10, según lo que ya se vio funcionar.
@@ -20,8 +20,10 @@
 | Permisos | 7 | Negar frenó pruebas y publicaciones reales | Una IA que no pida permiso sigue siendo un riesgo: medir cuáles acciones no avisa cada una |
 | Cambios y copias de Git | 7 | Se prueba con Git de verdad, también con repositorios hostiles | Un proyecto grande suyo y Windows |
 | Terminal | 7 | Una de verdad por hilo, vista en la ventana | Windows y macOS |
-| Datos guardados | 7 | Todo queda en una base local, se guarda antes de actuar y sobrevive a un cierre a la fuerza | Copia de respaldo que se haga y se restaure desde la app; no va cifrada |
-| Vista previa con notas | 6 | Señalar elementos, juntar notas y enviarlas funciona en Linux | Imagen del elemento y ver el cambio al momento |
+| Datos guardados | 7 | Se guarda antes de actuar, sobrevive a un cierre a la fuerza y se vuelve a un respaldo, también con la base dañada | Windows, y una semana de uso real; no va cifrada |
+| Vista previa con notas | 6 | Señalar, juntar notas o pedir el cambio en el momento, y la página se recarga al terminar la IA | Imagen del elemento |
+| Navegador que la IA controla | 5 | Abre, lee, pulsa y escribe en su ventana vacía; en internet pregunta cada paso y se puede tomar el control. Resistió una página hostil | Un sitio de internet de verdad, IAs reales y sitios que rechazan ventanas incrustadas |
+| Lo que ofrecen las CLI | 5 | Preguntas con botones, texto en vivo, imágenes, formato fijo, seguir por otro camino y sus revisores, con IAs simuladas | Que las reales contesten como dice su documentación |
 | Agenda | 5 | Dos trabajos empezaron solos a su hora | IAs reales y computadora dormida; no funciona con la app cerrada |
 | Hilos en paralelo | 5 | Es lo más probado (145 pruebas), pero con IAs simuladas | Varios hilos reales a la vez |
 | Reparto y ayudantes | 5 | Se ve quién y por qué; cada uno queda limitado | Que las IAs reales sepan pedirlos y no de más |
@@ -33,39 +35,29 @@
 | GitHub | 5 | Completo con respuestas guardadas | Un repositorio de prueba |
 | Conectores y skills | 5 | De punta a punta con un conector de mentira | Uno real. Solo abre programas de este equipo, no conectores por internet |
 | Aprendizaje | 4 | Solo cuenta hechos, y todo se deshace | Sus umbrales no están medidos con uso real |
-| Facilidad de uso | 4 | Se revisó pantalla por pantalla, nunca buscando romperla | Prueba completa de usabilidad; `App.tsx` y la pantalla de GitHub ya son grandes |
+| Facilidad de uso | 5 | Se intentó tronar en 19 vistas con clics y datos al azar, y se corrigió lo que salió ([pruebas](investigacion/2026-12-24-pruebas-para-tronarla.md)) | Que la use una persona varios días; un lector de pantalla |
+| Rapidez | 6 | Con 93 hilos casi todo contesta en 40 ms; el mapa, en 1.4 s ([medidas](investigacion/2026-12-24-rendimiento.md)) | Medirla en su PC con sus proyectos |
 | Windows y macOS | 2 | El código encaja en Windows; nadie la ha abierto | Abrirla ahí |
 
-Promedio: 5.4. Casi todo se queda en 5 por la misma razón: falta usarlo con IAs reales.
+Promedio: 5.4, con 23 funciones. La primera vuelta dio 5.4 con 20. Casi todo se queda en 5 por la misma razón: falta usarlo con IAs reales.
 
 ## Lo que no existe
 
 | Función | Qué hay hoy |
 |---|---|
-| Una IA que controle el navegador | Nada. La vista previa solo la usa la persona y solo abre páginas de este equipo |
-| Banco de credenciales | Nada. Los conectores guardan el nombre de la variable, nunca la clave |
+| Banco de credenciales | Los riesgos y la decisión ([ADR 0032](adr/0032-banco-de-credenciales.md)). Los conectores guardan el nombre de la variable, nunca la clave |
 | Sesiones de nube, escritorio y teléfono | Solo el [alcance](planes/2026-12-24-etapa-6-alcance.md) |
-| Sincronizar con una nube | Nada, y la base no está lista (abajo) |
+| Sincronizar con una nube | Decidido qué viajaría y qué no ([ADR 0034](adr/0034-respaldos-y-que-viajaria.md)); falta elegir la nube |
 
 ## Qué tan lista está la base para una nube
 
-**A favor:** un solo archivo SQLite, cada módulo con sus tablas y migraciones, y la conversación como lista de hechos que solo crece ([ADR 0004](adr/0004-registro-de-eventos.md)).
+**Ya está:** un solo archivo, cada módulo con sus tablas y migraciones, la conversación como lista de hechos que solo crece ([ADR 0004](adr/0004-registro-de-eventos.md)), respaldos, y cada tabla con su decisión de si viaja.
 
-**Falta:**
-- **Identificadores únicos.** Casi todo se numera 1, 2, 3 en cada equipo: dos computadoras chocarían.
-- **Saber qué cambió y qué se borró.** Lo borrado desaparece sin dejar rastro, así que otro equipo lo devolvería.
-- **Separar lo que es de un equipo.** Rutas, sesiones de las CLIs y permisos no deben viajar.
-- **Cifrar antes de enviar,** y dejar elegir qué proyectos nunca salen.
+**Falta, y se hace al elegir la nube:** identificadores únicos entre equipos, rastro de lo borrado, cifrar antes de enviar y elegir qué proyectos nunca salen. Dejarlo para entonces no pierde datos.
 
 ## Lo que sigue, en orden
 
-1. **Navegador que la IA controla** (6A). En la ventana de páginas que Malacate ya tiene, con perfil vacío: la IA abre, lee, pulsa y escribe, y «Tomar el control» la detiene. No pide librerías ni instalar un navegador. Límite conocido: algunos sitios, como el acceso de Google, no aceptan navegadores incrustados; manejar el Chrome instalado queda como segundo paso, porque en la nube no hay uno con qué probarlo.
-2. **Notas sobre los elementos:** con imagen del elemento, y ver el cambio en cuanto la IA lo guarda.
-3. **Banco de credenciales:** primero los riesgos y su ADR. La IA pide «entra a este sitio», la persona aprueba y Malacate escribe la clave; la IA nunca la ve.
-4. **Tronar la app:** usabilidad y seguridad en la ventana real, y arreglar lo que salga.
-5. **Rendimiento,** medido antes y después.
-6. **Base lista para sincronizar,** sin conectar ninguna nube.
-7. **Con la persona:** validar en su PC, y después pull request, IAs reales y GitHub real. Es lo que más sube la calificación.
-8. **Al final:** nube, escritorio y teléfono.
-
-**Librerías que pediría el banco:** `argon2`, para convertir la contraseña maestra en una llave, y `chacha20poly1305`, para cifrar. Escribir cifrado propio no es opción. Pide el sí de MiguelRumbo.
+1. **Banco de credenciales,** con `argon2` y `chacha20poly1305`, ya aprobadas.
+2. **Imagen del elemento** en las notas. Pide usar directamente la pieza web de cada sistema, que sería una dependencia nueva.
+3. **Con la persona:** validar en su PC, y después pull request, IAs reales y GitHub real. Es lo que más sube la calificación.
+4. **Al final:** nube, escritorio y teléfono.

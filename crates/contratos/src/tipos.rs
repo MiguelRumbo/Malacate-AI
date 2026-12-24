@@ -23,6 +23,7 @@ use crate::pipelines::{
     Falta as FaltaEnCorrida, Hecho as PasoHecho, Parada, Paso as PasoDePipeline, Pipeline, Receta,
 };
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
+use crate::respaldos::{ClaseRespaldo, ErrorRespaldos, Respaldo};
 use crate::terminal::{ErrorTerminal, Tamano, Tramo};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
@@ -186,6 +187,9 @@ fn tipos_de_pantalla_al_dia() {
         ErrorNavegador,
         Uso,
         Equipo,
+        Respaldo,
+        ClaseRespaldo,
+        ErrorRespaldos,
         Tamano,
         Tramo,
         ErrorTerminal,

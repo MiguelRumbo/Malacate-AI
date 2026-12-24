@@ -64,6 +64,7 @@ import type {
   Regla,
   ReglaDeReparto,
   Reglas,
+  Respaldo,
   Repositorio,
   Resultado,
   Salida,
@@ -285,6 +286,14 @@ export interface Puente {
   quitarRegla(id: number): Promise<void>;
   ajustes(): Promise<Ajustes>;
   cambiarAjustes(ajustes: Ajustes): Promise<void>;
+  /** Del más nuevo al más viejo. */
+  respaldos(): Promise<Respaldo[]>;
+  respaldar(): Promise<Respaldo>;
+  borrarRespaldo(nombre: string): Promise<void>;
+  /** `false`: la persona cerró el diálogo. */
+  guardarRespaldoEn(nombre: string): Promise<boolean>;
+  /** Cierra Malacate y la vuelve a abrir. */
+  volverARespaldo(nombre: string): Promise<void>;
   consumo(filtro: Filtro, por: Por): Promise<Informe>;
   /** `false`: la persona cerró el diálogo. */
   exportarConsumo(filtro: Filtro): Promise<boolean>;
@@ -448,6 +457,11 @@ export const puenteTauri: Puente = {
   quitarRegla: (id) => pedir("quitar_regla", { id }),
   ajustes: () => pedir("ajustes"),
   cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
+  respaldos: () => pedir("respaldos"),
+  respaldar: () => pedir("respaldar"),
+  borrarRespaldo: (nombre) => pedir("borrar_respaldo", { nombre }),
+  guardarRespaldoEn: (nombre) => pedir("guardar_respaldo_en", { nombre }),
+  volverARespaldo: (nombre) => pedir("volver_a_respaldo", { nombre }),
   consumo: (filtro, por) => pedir("consumo", { filtro, por }),
   exportarConsumo: (filtro) => pedir("exportar_consumo", { filtro }),
   buscarConsumoAnterior: (proyecto) => pedir("buscar_consumo_anterior", { proyecto }),
@@ -569,6 +583,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
+  let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
   let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
@@ -931,6 +946,17 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async cambiarAjustes(nuevos) {
       ajustes = { ...nuevos };
     },
+    respaldos: async () => [...respaldos],
+    async respaldar() {
+      const nuevo: Respaldo = { nombre: `${Date.now()}-pedido.sqlite`, cuando: Date.now(), clase: "Pedido", tamano: 4_300_000 };
+      respaldos = [nuevo, ...respaldos];
+      return nuevo;
+    },
+    async borrarRespaldo(nombre) {
+      respaldos = respaldos.filter((r) => r.nombre !== nombre);
+    },
+    guardarRespaldoEn: async () => true,
+    volverARespaldo: async () => undefined,
     escuchar(cb) {
       oyentes.add(cb);
       return () => void oyentes.delete(cb);
