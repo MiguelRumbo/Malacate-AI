@@ -1,5 +1,6 @@
 //! Guarda la conversación y dirige cada turno.
 
+mod ayudantes;
 mod espacio;
 mod lugares;
 mod medir;
@@ -13,12 +14,13 @@ use contratos::avisos::Aviso;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
+use contratos::delegacion::Delegacion;
 use contratos::git::Git;
 use contratos::hilos::*;
-use contratos::motores::{Ia, Motor};
+use contratos::motores::{Ia, Modelo, Motor};
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
-use contratos::reparto::{Caso, Eleccion, Reparto};
+use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
 use lugares::Lugares;
 use nucleo::{Avisos, Base};
 use repositorio::{Repositorio, en_marcha, espera_sola, estado_tapado, sin_carpeta};
@@ -26,6 +28,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
 use turno::Salida;
 
 /// Lo que `hilos` pide a los demás módulos.
@@ -38,6 +41,7 @@ pub struct Servicios {
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub consumo: Arc<dyn Consumos>,
+    pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
     pub copias: PathBuf,
@@ -49,6 +53,9 @@ pub fn papelera(copias: &Path) -> PathBuf {
 }
 
 pub struct ModuloHilos(Arc<Interno>);
+
+/// Un hilo que espera cuota elige cada segundo: a una CLI que falló no se le pregunta cada vez.
+const OTRO_INTENTO: Duration = Duration::from_secs(300);
 
 /// Por hilo con un turno en marcha, su señal de detenerse.
 type Activos = HashMap<i64, Arc<AtomicBool>>;
@@ -63,6 +70,9 @@ struct Interno {
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
     lugares: Mutex<Lugares>,
+    /// Lo que informó cada CLI la primera vez que contestó.
+    /// Lo que contestó cada CLI y cuándo; vacío si no pudo.
+    modelos: Mutex<HashMap<Ia, (Instant, Vec<Modelo>)>>,
 }
 
 impl ModuloHilos {
@@ -76,6 +86,7 @@ impl ModuloHilos {
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
             lugares: Mutex::default(),
+            modelos: Mutex::default(),
         });
         let a_medias = interno.repo.a_medias()?;
         for (hilo, estado) in &a_medias {
@@ -85,9 +96,17 @@ impl ModuloHilos {
                 let _ = interno.servicios.permisos.vencer(Some(*hilo));
             }
         }
+        interno.repo.recuperar_propuestas()?;
         interno.medir_pendientes();
         let mut esperan = Vec::new();
         for (hilo, estado) in a_medias.into_iter().filter(|(_, e)| espera_sola(e)) {
+            // Un ayudante no sigue solo si quien lo pidió se detuvo.
+            if let Some(padre) = interno.repo.hilo(hilo)?.padre
+                && matches!(interno.repo.hilo(padre)?.estado, Estado::Interrumpido(_))
+            {
+                interno.interrumpir(hilo, Motivo::AppCerrada)?;
+                continue;
+            }
             esperan.push((interno.repo.espera(hilo)?, hilo, estado));
         }
         // El número del mensaje dice quién llegó primero.
@@ -221,40 +240,115 @@ impl Interno {
         if envio.modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
             envio.modo = proyecto.reglas.modo;
         }
+        // Nunca con más libertad que quien lo pidió, también si ese bajó de modo después.
+        if let Some(padre) = hilo.padre {
+            let del_padre = self.repo.ultimo_inicio(padre)?.map_or(Modo::Plan, |(.., modo)| modo);
+            envio.modo = menor(menor(envio.modo, proyecto.reglas.modo), del_padre);
+            // En la carpeta del padre solo se mira.
+            if self.comparte_carpeta(&hilo)? {
+                envio.modo = Modo::Plan;
+            }
+        }
         // Sale sin la persona delante: vale lo más estricto entre lo que pidió y lo que dice hoy el proyecto.
         if salida.sola || salida.tarde || espera_sola(&hilo.estado) {
-            let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];
-            let (pedido, de_hoy) = (envio.modo, proyecto.reglas.modo);
-            envio.modo = orden.into_iter().find(|m| *m == pedido || *m == de_hoy).unwrap_or(pedido);
+            envio.modo = menor(envio.modo, proyecto.reglas.modo);
         }
         Ok(Some((hilo, proyecto, envio)))
     }
 
     /// Las cuotas se leen aquí, cada vez.
     fn elegir(&self, hilo: i64, proyecto: &Proyecto, envio: &Envio, salida: &Salida) -> Result<Eleccion, ErrorHilos> {
-        let actual = self.repo.ultima_ia(hilo)?;
-        let pedida = if salida.sola {
-            None
-        } else if self.repo.recibido(salida.mensaje, None)? {
-            actual
-        } else {
-            envio.ia
-        };
+        // Solo cuenta lo que la persona eligió de verdad: lo que pide quita el modelo de las reglas.
+        let recibido = self.repo.recibido(salida.mensaje, None)?;
+        let pedida = salida.forzada.or(envio.ia.filter(|_| !salida.sola && !recibido));
+        let mut caso = self.caso(proyecto, envio.modo, envio.tarea);
+        // A mitad de un mensaje que una IA ya tiene no se vuelve a la primera.
+        caso.relevo.volver &= salida.sola || !recibido;
+        caso.agotadas.retain(|(ia, _)| salida.forzada != Some(*ia));
+        caso.intentadas.clone_from(&salida.intentadas);
+        caso.actual = self.repo.ultima_ia(hilo)?;
+        caso.pedida = pedida;
+        if envio.tarea == Some(Tarea::Revisar)
+            && let Some(padre) = self.repo.hilo(hilo)?.padre
+        {
+            let inicio = self.repo.ultimo_inicio(padre)?;
+            caso.construyo = inicio.map(|(ia, modelo, _)| Empresa::de(ia, modelo.as_deref()));
+        }
+        Ok(self.servicios.reparto.elegir(&caso))
+    }
+
+    /// Lo que se sabe para una conversación que todavía no tiene historia.
+    fn caso(&self, proyecto: &Proyecto, modo: Modo, tarea: Option<Tarea>) -> Caso {
         let permitidas = proyecto.reglas.ias.clone();
-        let agotadas = permitidas
+        let agotadas =
+            permitidas.iter().filter_map(|ia| Some((*ia, self.servicios.cuotas.agotada(*ia).ok()??))).collect();
+        // Sin cuotas que leer, reparto sigue el orden del proyecto.
+        let gastado = self.servicios.cuotas.todas().unwrap_or_default().into_iter().filter_map(|c| {
+            let lleno = c.ventanas.iter().map(|v| v.usado).reduce(f64::max)?;
+            Some((c.ia, lleno.round().clamp(0.0, 100.0) as u8))
+        });
+        let reglas = proyecto.reglas.reparto.clone();
+        let piden_modelo = reglas
             .iter()
-            .filter(|ia| salida.forzada != Some(**ia))
-            .filter_map(|ia| Some((*ia, self.servicios.cuotas.agotada(*ia).ok()??)))
-            .collect();
-        Ok(self.servicios.reparto.elegir(&Caso {
-            permitidas,
-            disponibles: self.disponibles(envio.modo),
+            .filter(|r| r.encendida && tarea.is_some_and(|t| r.tareas.contains(&t)))
+            .flat_map(|r| &r.usa)
+            .filter(|p| p.modelo.is_some() && permitidas.contains(&p.ia));
+        let modelos = self.modelos(piden_modelo.map(|p| p.ia).collect());
+        Caso {
+            disponibles: self.disponibles(modo),
             agotadas,
-            intentadas: salida.intentadas.clone(),
-            actual,
-            pedida: salida.forzada.or(pedida),
+            intentadas: Vec::new(),
+            actual: None,
+            pedida: None,
             relevo: proyecto.reglas.relevo,
-        }))
+            tarea,
+            construyo: None,
+            reglas,
+            modelos,
+            gastado: gastado.collect(),
+            permitidas,
+        }
+    }
+
+    /// Preguntar a una CLI tarda: se guarda lo que contesta. Si falla, el turno sigue con su modelo de fábrica.
+    fn modelos(&self, ias: Vec<Ia>) -> Vec<(Ia, Vec<Modelo>)> {
+        let guardados = || self.modelos.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut salida: Vec<(Ia, Vec<Modelo>)> = Vec::new();
+        for ia in ias {
+            if salida.iter().any(|(de, _)| *de == ia) {
+                continue;
+            }
+            let sirve =
+                |(cuando, lista): &&(Instant, Vec<Modelo>)| !lista.is_empty() || cuando.elapsed() < OTRO_INTENTO;
+            let guardada = guardados().get(&ia).filter(sirve).map(|(_, lista)| lista.clone());
+            let lista = guardada.unwrap_or_else(|| {
+                let motor = self.servicios.motores.iter().find(|m| m.ia() == ia);
+                let lista = motor.and_then(|m| m.modelos().ok()).unwrap_or_default();
+                guardados().insert(ia, (Instant::now(), lista.clone()));
+                lista
+            });
+            salida.push((ia, lista));
+        }
+        salida
+    }
+}
+
+/// El que deja menos libertad.
+fn menor(a: Modo, b: Modo) -> Modo {
+    let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];
+    orden.into_iter().find(|m| *m == a || *m == b).unwrap_or(Modo::Plan)
+}
+
+impl ModuloHilos {
+    /// `propuesta`: el evento del que salió.
+    fn abrir_parte(&self, proyecto: i64, nuevo: Nuevo, propuesta: Option<i64>) -> Result<Abierto, ErrorHilos> {
+        let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
+        if let Some(propuesta) = propuesta {
+            self.0.repo.salio_de(hilo, propuesta)?;
+        }
+        self.enviar(hilo, nuevo.envio)?;
+        let hilo = self.0.repo.hilo(hilo)?;
+        Ok(Abierto { hilo, sin_guardar: creada.sin_guardar, con_lfs: creada.con_lfs })
     }
 }
 
@@ -271,7 +365,12 @@ impl Hilos for ModuloHilos {
         }
         self.0.copia_valida(&proyecto, copia).map_err(ErrorHilos::CopiaInvalida)?;
         let ilegible = || ErrorHilos::CopiaInvalida("El nombre de esa carpeta no se puede guardar".into());
-        let hilo = self.0.repo.abrir_hilo(proyecto.id, copia.to_str().ok_or_else(ilegible)?)?;
+        let ruta = copia.to_str().ok_or_else(ilegible)?;
+        // Un segundo hilo ahí escribiría donde ya escribe el ayudante.
+        if self.0.repo.de_ayudante(proyecto.id, ruta)? {
+            return Err(ErrorHilos::EsAyudante);
+        }
+        let hilo = self.0.repo.abrir_hilo(proyecto.id, ruta)?;
         match hilo.situacion {
             // Hay otra carpeta donde estaba la suya.
             Situacion::EnPapelera => Err(ErrorHilos::EnPapelera),
@@ -281,10 +380,42 @@ impl Hilos for ModuloHilos {
     }
 
     fn abrir(&self, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
-        let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
-        self.enviar(hilo, nuevo.envio)?;
-        let hilo = self.0.repo.hilo(hilo)?;
-        Ok(Abierto { hilo, sin_guardar: creada.sin_guardar, con_lfs: creada.con_lfs })
+        self.abrir_parte(proyecto, nuevo, None)
+    }
+
+    fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos> {
+        let interno = &self.0;
+        let proyecto = interno.repo.hilo(hilo)?.proyecto;
+        if !interno.repo.es_propuesta(hilo, propuesta)? {
+            return Err(ErrorHilos::NoExiste);
+        }
+        if partes.is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        if !interno.repo.reclamar(propuesta)? {
+            return Err(ErrorHilos::YaAbierta);
+        }
+        let (mut abiertos, mut fallas) = (Vec::new(), Vec::new());
+        for parte in partes {
+            let titulo = parte.titulo.clone();
+            match self.abrir_parte(proyecto, parte, Some(propuesta)) {
+                Ok(abierto) => abiertos.push(abierto),
+                Err(error) => fallas.push((titulo, error)),
+            }
+        }
+        if abiertos.is_empty() {
+            interno.repo.soltar_propuesta(propuesta)?;
+        } else {
+            let turno = interno.repo.ultimo_turno(hilo)?.map_or(0, |(turno, ..)| turno);
+            interno.guardar(hilo, turno, &[Contenido::PropuestaAbierta { propuesta }], None)?;
+        }
+        Ok(Apertura { abiertos, fallas })
+    }
+
+    fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos> {
+        let proyecto = self.0.proyecto(proyecto)?;
+        let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea));
+        Ok(self.0.servicios.reparto.elegir(&caso))
     }
 
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {
@@ -363,15 +494,19 @@ impl Hilos for ModuloHilos {
         let interno = &self.0;
         interno.repo.hilo(hilo)?;
         let activos = interno.activos();
-        let Some(parar) = activos.get(&hilo).cloned() else {
+        let mut paran = interno.parar_ayudantes(&activos, hilo);
+        if let Some(parar) = activos.get(&hilo) {
+            parar.store(true, Ordering::SeqCst);
+            paran.push((hilo, parar.clone()));
+        } else {
             interno.reparar(&activos, hilo)?;
-            return Err(ErrorHilos::SinTurno);
-        };
-        parar.store(true, Ordering::SeqCst);
-        let _libre = interno
-            .termino
-            .wait_while(activos, |a| a.get(&hilo).is_some_and(|otro| Arc::ptr_eq(otro, &parar)))
-            .unwrap_or_else(PoisonError::into_inner);
+            if paran.is_empty() {
+                return Err(ErrorHilos::SinTurno);
+            }
+        }
+        let sigue =
+            |a: &mut Activos| paran.iter().any(|(id, parar)| a.get(id).is_some_and(|otro| Arc::ptr_eq(otro, parar)));
+        let _libre = interno.termino.wait_while(activos, sigue).unwrap_or_else(PoisonError::into_inner);
         Ok(())
     }
 

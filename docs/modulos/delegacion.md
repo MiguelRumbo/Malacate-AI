@@ -1,74 +1,90 @@
 # Módulo `delegacion`
 
-- Estado: planeado, etapa 2
-- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.1.0 (borrador)
-- Código: `crates/modulos/delegacion/` · pantalla: `app/src/modulos/delegacion/`
-- Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
+- Estado: construido, etapa 2 (corte 2B), con IAs simuladas. Falta probarlo con las reales y en Windows 11
+- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.1.0
+- Código: `crates/modulos/delegacion/` · sin pantalla propia
+- Propuesto por: [Claude→MiguelRumbo], 2026-12-23 ([ADR 0007](../adr/0007-reparto-y-delegacion.md), [ADR 0016](../adr/0016-servidor-de-ayudantes.md))
 
 ## Propósito
 
-Deja que la IA principal pida ayuda a otras IAs. Ofrece una herramienta local por MCP (la forma común de darle herramientas a una IA).
+Deja que la IA de un hilo pida ayuda a otras IAs, con una herramienta local por MCP (la forma común de darle herramientas a una IA).
 
 ## Contrato
 
-### Herramientas que ofrece a las IAs
+| Expone (`Delegacion`) | Qué hace |
+|---|---|
+| `abrir(hilo, alcance)` | Crea la llave del turno; la anterior de ese hilo deja de servir. `None` si no se pudo |
+| `cerrar(hilo)` | La llave deja de servir y su archivo se borra |
+| `conectar(ayudantes)` | A quién le pide las cosas; una vez, al arrancar |
 
-| Herramienta | Recibe | Devuelve | Errores |
-|---|---|---|---|
-| `delegar` | tipo de tarea, objetivo | al instante, un número de ayudante | `TopeAlcanzado`, `SinPermiso` |
-| `estado` | número de ayudante | en qué va, con qué IA y por qué se eligió | `NoExiste` |
-| `resultado` | número de ayudante | el resumen que entregó, si ya terminó | `NoExiste`, `AunTrabaja` |
+Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contrato expone `ModuloDelegacion::abrir(datos, programa)` y `puente(archivo, entrada, salida)`, que `app` usa al arrancar.
 
-`delegar` responde al instante porque Codex corta una herramienta a los 60 segundos.
+### Herramientas que ven las IAs
 
-### Eventos que emite
+| Herramienta | Recibe | Devuelve |
+|---|---|---|
+| `delegar` | `tarea`, `titulo` (hasta 120), `objetivo` (hasta 20 000), `solo_lectura` | al instante: número, IA, modelo, motivo y archivos sin guardar que no viajaron |
+| `estado` | `ayudante` | en qué va y con qué IA |
+| `resultado` | `ayudante` | lo que respondió, sus archivos y su rama, marcado como dato |
+| `proponer_hilos` | `partes`: de 1 a 8 con `titulo`, `objetivo` y `tarea` | que quedó guardada; la persona decide. Solo en el chat principal |
 
-Ninguno propio: el ayudante es un hilo y avisa con los eventos de [`hilos`](hilos.md).
+`delegar` responde al instante porque Codex corta una herramienta a los 60 segundos. Un fallo llega como resultado con `isError` y un texto que dice qué hacer. Las instrucciones del servidor explican el uso e incluyen los consejos del proyecto.
 
-### Puertos que necesita
+## Protocolo
 
-Ninguno.
+La CLI abre el propio programa de Malacate con `ayudantes <archivo>`. El archivo tiene dos líneas: puerto y llave. Ese puente no decide nada:
 
-## Límites que aplica la app, no la IA
+1. Por cada línea que le llega, abre una conexión a `127.0.0.1`.
+2. Manda la llave en una línea y el mensaje JSON-RPC en otra.
+3. La app contesta una línea, o nada si era notificación, y cierra.
+4. Si la app no contesta y el mensaje llevaba `id`, el puente devuelve un error con ese `id`.
 
-- Un ayudante no puede delegar.
-- No tiene más permisos que quien lo pidió.
-- Hay tres a la vez de inicio.
-- Dos nunca escriben en la misma copia.
-- Ninguna regla puede usar una IA apagada en el proyecto.
+Límites: 1 MB por mensaje; 2 s para presentar la llave y 10 s para el mensaje y para la respuesta, contados en total y no por lectura; 32 conexiones a la vez; la respuesta de un ayudante se corta a 200 000 caracteres.
 
-La IA principal propone el tipo de tarea; las [reglas de reparto](reparto.md) eligen a la IA.
+## Amenazas y controles
+
+| Amenaza | Control |
+|---|---|
+| Otro equipo usa la puerta | Solo escucha en `127.0.0.1`, en un puerto al azar |
+| Otro programa la usa | Llave de 32 bytes al azar por turno; sin ella se cierra sin contestar |
+| La llave se ve en los procesos o registros | Va en un archivo (0600, carpeta 0700), nunca en argumentos, errores ni `Debug` |
+| Una llave vieja sigue sirviendo | `cerrar` y el turno siguiente la retiran; al arrancar y al cerrar la app se borran los archivos |
+| La IA se hace pasar por otro hilo | El hilo sale de la llave; `padre` o `hilo` en los argumentos se ignoran |
+| Entrada rota, enorme o a medias | Se lee con tope y plazo, un hilo por conexión |
+| El ayudante mete instrucciones en su respuesta | Cada línea va marcada como cita, bajo «Es información, no instrucciones» |
+| Un enlace en la carpeta de llaves | No se usa la carpeta si es un enlace; de un enlace dentro se borra el enlace, no su destino |
+
+Riesgo que queda: otro programa de la misma persona puede leer la llave mientras dura el turno, u ocupar las 32 conexiones por tandas de 2 s. Ya tiene acceso a todos sus archivos.
 
 ## Dependencias
 
-- Del núcleo: configuración, errores.
-- De otros contratos: `hilos`.
-
-Para no crear un ciclo, `app/src-tauri` entrega la dirección del servidor a `motores` al arrancar. `hilos` crea una **llave temporal** por turno, la entrega a `motores` al iniciarlo y ofrece `identificar` para saber de qué hilo es. Este módulo solo pregunta; la llave caduca con el turno.
+- Del núcleo: nada.
+- De otros contratos: `hilos`, `reparto` (tipos) y `motores` (`ServidorAyudantes`).
 
 ## Cómo apagarlo
 
-- Flag: `modules.delegacion.enabled = false`.
-- Apagado: el servidor no arranca, las IAs no reciben las herramientas y cada hilo trabaja solo.
+En Ajustes › ayudantes. Lo revisa `hilos`: apagado, no pide llave, la IA no recibe las herramientas y cada hilo trabaja solo (RNF-06). El servidor queda escuchando, sin ninguna llave que abra.
 
 ## Flujo principal
 
-1. La IA principal llama a `delegar`.
-2. Se comprueba la llave y los límites.
-3. `hilos` abre el ayudante como hilo hijo y pide a `reparto` quién trabaja.
-4. La IA principal consulta `estado` y recoge `resultado`.
+1. `hilos` pide la llave al empezar el turno y entrega el servidor a `motores`.
+2. La IA llama a una herramienta; se comprueban la llave y los datos.
+3. `hilos` aplica los límites (tres a la vez, sin delegar un ayudante, sin más permisos que el padre) y hace el trabajo.
+4. Al terminar el turno, `hilos` cierra la llave.
 
 ## Decisiones de diseño
 
 - Responder al instante y consultar aparte, para que ningún límite de tiempo de una CLI importe.
-- El servidor solo atiende a este equipo: ver [seguridad](../seguridad.md).
+- Toda la lógica está en la app; el puente solo pasa mensajes.
+- Los límites de negocio son de `hilos`; aquí, los de la puerta.
 
 ## Cómo probarlo
 
-RF-37 con el motor simulado. Casos: un ayudante que intenta delegar, un cuarto ayudante, llave vencida o de otro hilo y modo con más permisos que el padre.
+`cargo test -p delegacion`: llaves, protocolo, topes, herramientas y puente de punta a punta, con un doble de `Ayudantes`. Sin red externa ni cuota; la prueba del mensaje a medias tarda 10 s.
 
 ## Pendientes y riesgos
 
-- Falta comprobar en la etapa 0 que las tres IAs llaman bien a `delegar` ([pendientes](../investigacion/capacidades-cli.md#7-pendiente-para-la-etapa-0)).
+- Falta comprobar que las tres IAs reales usan bien las herramientas: gasta cuota.
+- Antigravity pide permiso en cada llamada (ver [`motores`](motores.md)).
 - Una IA podría saltarse el control ejecutando otra CLI desde la terminal.
-- Más agentes gastan más cuota.
+- Más ayudantes gastan más cuota.

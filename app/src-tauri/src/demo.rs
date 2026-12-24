@@ -3,6 +3,7 @@
 use crate::taller::Motores;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
+use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::sync::Arc;
 use std::thread::sleep;
@@ -77,6 +78,53 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
     }
 }
 
+/// Pide como lo haría una CLI: por el puente y con la llave del turno.
+fn pedir(servidor: &ServidorAyudantes, herramienta: &str, argumentos: Value) -> [EventoMotor; 2] {
+    let pedido = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": herramienta, "arguments": argumentos}});
+    let mut salida = Vec::new();
+    let llego = servidor
+        .llave
+        .as_ref()
+        .is_some_and(|llave| delegacion::puente(llave, format!("{pedido}\n").as_bytes(), &mut salida).is_ok());
+    let respuesta: Value = serde_json::from_slice(&salida).unwrap_or_default();
+    let resultado = &respuesta["result"];
+    let id = format!("{herramienta} {argumentos}");
+    [
+        EventoMotor::AccionInicia { id: id.clone(), que: format!("malacate/{herramienta}") },
+        EventoMotor::AccionTermina {
+            id,
+            bien: llego && resultado["isError"] != true && !resultado.is_null(),
+            salida: resultado["content"][0]["text"].as_str().unwrap_or("Sin respuesta").into(),
+        },
+    ]
+}
+
+fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
+    let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
+    if mensaje.contains("ayuda") {
+        let revisar = json!({"tarea": "revisar", "titulo": "Revisar el pago", "solo_lectura": true,
+            "objetivo": "Busca errores en el pago, en un texto largo."});
+        let hacer = json!({"tarea": "implementar", "titulo": "Total en el botón", "solo_lectura": false,
+            "objetivo": "Muestra el total en el botón de pago."});
+        let mut pasos = vec![texto("Esto se puede repartir. Pido dos ayudantes.\n\n")];
+        pasos.extend(pedir(servidor, "delegar", revisar));
+        pasos.extend(pedir(servidor, "delegar", hacer));
+        pasos.push(texto("Quedaron trabajando. Te aviso cuando terminen.\n"));
+        Some(pasos)
+    } else if mensaje.contains("divide") {
+        let partes = json!({"partes": [
+            {"titulo": "Pago con tarjeta", "objetivo": "Agrega el pago con tarjeta.", "tarea": "implementar"},
+            {"titulo": "Pantalla de recibo", "objetivo": "Diseña el recibo.", "tarea": "diseno"},
+        ]});
+        let mut pasos = vec![texto("Son dos partes que no se estorban.\n\n")];
+        pasos.extend(pedir(servidor, "proponer_hilos", partes));
+        Some(pasos)
+    } else {
+        None
+    }
+}
+
 impl Motor for Simulada {
     fn ia(&self) -> Ia {
         self.0
@@ -122,7 +170,8 @@ impl Motor for Simulada {
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
-        pasos.extend(guion(&pedido.mensaje));
+        let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
+        pasos.extend(repartido.unwrap_or_else(|| guion(&pedido.mensaje)));
         Ok(Box::new(Turno { pasos, espera: None }))
     }
 }

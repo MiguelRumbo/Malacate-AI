@@ -7,12 +7,22 @@ mod taller;
 
 use contratos::hilos::Estado;
 use std::error::Error;
+use std::process::ExitCode;
 use taller::Taller;
 use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-fn main() {
+fn main() -> ExitCode {
+    // Así lo abre la CLI de una IA para pedir ayudantes: sin ventana, solo pasa mensajes a la app (ADR 0016).
+    let mut argumentos = std::env::args_os().skip(1);
+    if argumentos.next().is_some_and(|a| a == "ayudantes") {
+        let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
+        return match delegacion::puente(llave.as_ref(), std::io::stdin().lock(), std::io::stdout().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(_) => ExitCode::FAILURE,
+        };
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
@@ -25,6 +35,8 @@ fn main() {
             comandos::copias,
             comandos::retomar_copia,
             comandos::abrir_hilo,
+            comandos::abrir_propuesta,
+            comandos::ensayar_reparto,
             comandos::terminar_hilo,
             comandos::archivar_hilo,
             comandos::borrar_hilo,
@@ -83,6 +95,7 @@ fn main() {
                 taller.hilos.cerrar();
             }
         });
+    ExitCode::SUCCESS
 }
 
 fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
@@ -110,6 +123,8 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         // Un enlace en la respuesta de una IA no puede llevarse la ventana a otra página.
         .on_navigation(|url| url.scheme() == "tauri" || cfg!(windows) && url.host_str() == Some("tauri.localhost"))
         .on_new_window(|_, _| NewWindowResponse::Deny)
+        // En Windows se queda con el arrastre y no deja ordenar las reglas.
+        .disable_drag_drop_handler()
         .build()?;
     let app = app.clone();
     ventana.on_window_event(move |evento| {

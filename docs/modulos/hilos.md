@@ -1,13 +1,13 @@
 # Módulo `hilos`
 
-- Estado: construido hasta el corte 1C; del 2A, hilos propios con tope, entrega y papelera, con pantalla
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.6.0
+- Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.7.0 (además cumple `delegacion::Ayudantes`, 0.1.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
 ## Propósito
 
-Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Cada proyecto tiene su chat principal y los hilos que la persona abre o retoma, cada uno en su copia. Los **ayudantes** llegan después.
+Es el corazón: guarda la conversación, dirige cada turno y, si una IA se queda sin cuota, hace que otra siga o que el hilo espere. Cada proyecto tiene su chat principal, los hilos que la persona abre o retoma, cada uno en su copia, y los **ayudantes** que pide una IA.
 
 ## Contrato
 
@@ -18,6 +18,8 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
 | `de_copia(proyecto, copia)` | El hilo que trabaja en esa copia del repositorio; lo crea si falta | `CopiaInvalida`, `NoExiste` |
 | `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
+| `abrir_propuesta(hilo, propuesta, partes)` | Abre las partes como las dejó la persona, una sola vez | `NoExiste`, `TextoVacio`, `YaAbierta`; las de cada parte van en `fallas` |
+| `ensayar(proyecto, tarea)` | Quién haría esa tarea ahora. No guarda ni envía nada | `NoExiste` |
 | `terminar(hilo)` | Deja su entrega en el principal. Si ya no estaba abierto, no hace nada | `NadaQueEntregar`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `archivar(hilo)` | Lo saca de la vista; no toca su carpeta | `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `borrar(hilo)` | Mueve su carpeta a la papelera | los de `archivar`, `Git`, `CopiaInvalida` |
@@ -40,12 +42,12 @@ Todos pueden dar `Base`.
 
 Avisos que publica, siempre después de guardar: `Hilo` (uno nuevo, o cambió su situación), `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
 
-Previsto para el corte 2B, todavía fuera del contrato: hilos hijos.
+Errores nuevos: `EsAyudante` (terminar un ayudante, borrar uno que comparte carpeta, o retomar la copia de uno) y `YaAbierta`. Quien arma la app llama a `delegacion.conectar` con un `Weak` de `ModuloHilos`.
 
 ## Dependencias
 
 - Del núcleo: base de datos, avisos, reloj.
-- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git` y `consumo`.
+- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo` y `delegacion`.
 - Del núcleo también `tapar`, que quita los secretos.
 
 ## Cómo apagarlo
@@ -103,6 +105,30 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 - **Borrar** anota primero y mueve después. La carpeta queda en `~/Malacate/.papelera/<número del hilo>`: como el lugar se deduce, un cierre a la mitad no la pierde, y `restaurar` y `vaciar` la encuentran en cualquiera de los dos sitios.
 - **Con un turno en marcha, una espera o un mensaje por salir**, terminar, archivar y borrar responden `Ocupado`.
 
+## Ayudantes (`ayudantes.rs`)
+
+Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes.md)). En cada turno de un hilo que no es ayudante, y con Ajustes › ayudantes encendido, se abre una llave (`delegacion.abrir`; solo el principal puede además proponer) que se cierra al salir del turno por cualquier vía.
+
+- **Delegar** exige que el padre tenga un turno en marcha. Se cuenta y se crea con el candado `mudanza`: nunca pasan de tres trabajando o esperando por padre. Guarda el hilo, su mensaje y el evento `Ayudante` del padre, y contesta sin esperar.
+- **Modo:** en cada turno suyo, el más estricto entre el de su envío, el del proyecto hoy y el del último turno del padre.
+- **Carpeta:** en Plan, la del padre, y ahí nunca deja de estar en Plan. Si no, una copia propia creada desde la carpeta del padre, con el pedido de guardar su trabajo en un commit sin publicarlo.
+- **Lugares:** no toman ni esperan.
+- **Detener:** `detener` al padre los detiene y espera a que cierren, también si el padre ya estaba quieto. Si el padre queda interrumpido por error o sin cuota, se detienen. Si acaba bien, siguen.
+- Al reabrir la app, uno que esperaba cuota o lugar no sigue solo si su padre está interrumpido.
+- No se archiva, borra ni vacía un padre con ayudantes trabajando (`Ocupado`). `terminar` al padre sí se permite.
+- `resultado` es su última respuesta, con sus archivos y rama; avisa si quedaron cambios sin commit.
+
+## Propuestas
+
+`proponer` guarda las partes en el chat principal y no abre nada. `abrir_propuesta` la reclama en la tabla `propuestas` (clave única) antes de crear nada. Si no se abrió ninguna parte, la suelta. Si la app muere a medias, al abrirla: con algún hilo que ya tenga mensaje queda abierta (las partes que faltaban hay que pedirlas otra vez, mejor que repetirlas a ciegas); sin ninguno, se puede volver a abrir. Puede quedar una copia vacía en «Trabajo».
+
+## Reparto
+
+Cada turno pasa a `reparto` la tarea del envío, las reglas del proyecto, lo gastado de la ventana más llena de cada IA y, para un ayudante que revisa, la empresa que construyó. La lista de modelos solo se pregunta si una regla aplicable pide modelo, y se recuerda.
+
+- `pedida` es solo lo que la persona eligió (o forzó): lo que pide quita el modelo de las reglas. A mitad de un mensaje que una IA ya recibió, sigue la misma y no se vuelve a la primera.
+- El modelo y esfuerzo de la regla valen solo si la persona no eligió los suyos para esa IA. `Inicio.regla` guarda el texto de la regla.
+
 ## Varios a la vez
 
 `lugares.rs` (RF-32). Trabajan a la vez los que diga `Ajustes.hilos_a_la_vez` (de 1 a 8, inicial 3), en toda la app. Los demás quedan en `EsperaLugar`, con su mensaje en disco, y salen en orden de llegada; al reabrir la app conservan el orden.
@@ -141,11 +167,11 @@ Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelve
 - Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 
-Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos`, `mensajes`, `turnos`, `sesiones`, `eventos`.
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `ayudantes.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos` (con `padre` y `propuesta`; la copia solo es única sin padre), `mensajes`, `turnos`, `sesiones`, `eventos`, `propuestas`.
 
 ## Cómo probarlo
 
-`cargo test -p hilos`: RF-11 a RF-16, RF-18, RF-20, RF-22, RF-24, RF-25, RF-28 y RF-57, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de los demás módulos en `tests/comun/`. Las del relevo están en `tests/relevo/` y las de RF-31, 33, 34, 36 y 43 en `tests/vida/`. Con Git real: `cargo test -p malacate`. Sin red ni cuota.
+`cargo test -p hilos`: RF-11 a RF-16, RF-18, RF-20, RF-22, RF-24, RF-25, RF-28 y RF-57, dos permisos a la vez, fallos de la base, pánico y cierre, con dobles de los demás módulos en `tests/comun/`. Las del relevo están en `tests/relevo/` las de RF-31, 33, 34, 36 y 43 en `tests/vida/` y las de RF-30, 37, 38 y 39 en `tests/ayudantes/`. Con Git real: `cargo test -p malacate`. Sin red ni cuota.
 
 ## Pendientes y riesgos
 
@@ -158,4 +184,6 @@ Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `pa
 - Un archivo que la IA renombra aparece como nuevo. Un turno anota hasta 100.
 - Una acción que `permisos` permite sin preguntar no deja un evento de decisión propio.
 - Detener puede tardar unos 13 segundos si la IA no responde; la pantalla no lo explica.
-- Definir cómo propone hilos el chat principal con cada IA.
+- Falta probar con IAs y Git reales, incluida una copia creada desde otra copia.
+- Si falla la base justo después de crear un ayudante, queda con su mensaje en cola hasta reabrir la app.
+- Si la IA no informa la lista de modelos, se le vuelve a preguntar en cada intento que la necesite.

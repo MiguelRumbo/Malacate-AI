@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
-- Estado: construido hasta el corte 1B, con pantalla
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.2.0
+- Estado: construido hasta el corte 1B con pantalla; las reglas de reparto (2B) se guardan y validan
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.3.0
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
@@ -24,7 +24,7 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 
 Todos pueden devolver `Base`. Un dato guardado que no se puede leer es `Base`, nunca un valor por defecto.
 
-Llegan en un corte o etapa posterior: `agregar_repositorio` (`Proyecto` con varias carpetas), `archivar` (`HilosActivos`) y en `Reglas` las de reparto y el tope de hilos.
+Llegan en un corte o etapa posterior: `agregar_repositorio` (`Proyecto` con varias carpetas), `archivar` (`HilosActivos`) y en `Reglas` el tope de hilos.
 
 ### Avisos que publica
 
@@ -51,6 +51,8 @@ No se apaga: es parte del corazón de la app.
 
 `cambiar_reglas` rechaza una lista de IAs vacía y una IA repetida.
 
+`Reglas.reparto` guarda las [reglas de reparto](reparto.md) en su orden. Un proyecto nuevo, o uno guardado antes del corte 2B, tiene las de fábrica. Antes de guardar se rechaza, con el motivo en `ReglaInvalida`: más de 50 reglas; números repetidos; texto vacío o de más de 300 caracteres; en `usa`, la misma IA con el mismo modelo dos veces, o un modelo o esfuerzo vacío o de más de 60 caracteres; y una regla con tareas que no tenga `usa` ni «otra empresa».
+
 ## Decisiones de diseño
 
 - Un proyecto puede tener varios repositorios; cada carpeta pertenece a un solo proyecto.
@@ -61,7 +63,7 @@ No se apaga: es parte del corazón de la app.
 
 ## Cómo probarlo
 
-`cargo test -p proyectos`, con bases temporales y sin cuota. Cubre RF-10: la misma carpeta (también por enlace simbólico), una dentro de otra, la carpeta personal y el disco, dos registros a la vez, las reglas y la reapertura de la base.
+`cargo test -p proyectos`, con bases temporales y sin cuota. Cubre RF-10: la misma carpeta (también por enlace simbólico), una dentro de otra, la carpeta personal y el disco, dos registros a la vez, las reglas, el reparto (cada rechazo, orden y apagado) y la reapertura de la base.
 
 ## Pendientes y riesgos
 

@@ -2,6 +2,7 @@ use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
 use contratos::proyectos::{ErrorProyectos, Proyectos, Reglas, Relevo};
+use contratos::reparto::{Origen, Preferencia, Regla, Tarea, de_fabrica};
 use nucleo::{Avisos, Base};
 use proyectos::ModuloProyectos;
 use std::fs;
@@ -64,7 +65,10 @@ fn empieza_con_una_ia_y_en_auto() {
 
     assert_eq!(proyecto.nombre, "Mi web");
     assert_eq!(proyecto.carpeta, carpeta);
-    assert_eq!(proyecto.reglas, Reglas { ias: vec![Ia::Codex], modo: Modo::Auto, relevo: Relevo::default() });
+    assert_eq!(
+        proyecto.reglas,
+        Reglas { ias: vec![Ia::Codex], modo: Modo::Auto, relevo: Relevo::default(), reparto: de_fabrica() }
+    );
     assert_eq!(mesa.modulo.obtener(proyecto.id), Ok(proyecto.clone()));
     assert_eq!(mesa.modulo.listar(), Ok(vec![proyecto.clone()]));
     assert_eq!(avisos.try_recv(), Ok(Aviso::Proyecto(proyecto)));
@@ -170,7 +174,12 @@ fn cambiar_reglas_guarda_y_avisa() {
     let mesa = Mesa::nueva();
     let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
     let avisos = mesa.avisos.escuchar();
-    let reglas = Reglas { ias: vec![Ia::Antigravity, Ia::Claude], modo: Modo::Plan, relevo: Relevo::default() };
+    let reglas = Reglas {
+        ias: vec![Ia::Antigravity, Ia::Claude],
+        modo: Modo::Plan,
+        relevo: Relevo::default(),
+        reparto: de_fabrica(),
+    };
 
     let proyecto = mesa.modulo.cambiar_reglas(id, reglas.clone()).unwrap();
 
@@ -187,8 +196,13 @@ fn cambiar_reglas_rechaza_vacia_y_repetida() {
     let avisos = mesa.avisos.escuchar();
 
     for reglas in [
-        Reglas { ias: vec![], modo: Modo::Auto, relevo: Relevo::default() },
-        Reglas { ias: vec![Ia::Claude, Ia::Codex, Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
+        Reglas { ias: vec![], modo: Modo::Auto, relevo: Relevo::default(), reparto: de_fabrica() },
+        Reglas {
+            ias: vec![Ia::Claude, Ia::Codex, Ia::Claude],
+            modo: Modo::Auto,
+            relevo: Relevo::default(),
+            reparto: de_fabrica(),
+        },
     ] {
         let resultado = mesa.modulo.cambiar_reglas(id, reglas);
         assert!(matches!(resultado, Err(ErrorProyectos::ReglaInvalida(_))), "{resultado:?}");
@@ -201,7 +215,8 @@ fn cambiar_reglas_rechaza_vacia_y_repetida() {
 fn rf_29_sin_freno_se_guarda_por_proyecto() {
     let mesa = Mesa::nueva();
     let [uno, otro] = ["casa/web", "casa/api"].map(|c| mesa.registrar(&mesa.carpeta(c)).unwrap());
-    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno, relevo: Relevo::default() };
+    let reglas =
+        Reglas { ias: vec![Ia::Claude], modo: Modo::SinFreno, relevo: Relevo::default(), reparto: de_fabrica() };
     mesa.modulo.cambiar_reglas(uno, reglas).unwrap();
     assert_eq!(mesa.modulo.obtener(uno).unwrap().reglas.modo, Modo::SinFreno);
     assert_eq!(mesa.modulo.obtener(otro).unwrap().reglas.modo, Modo::Auto);
@@ -210,7 +225,7 @@ fn rf_29_sin_freno_se_guarda_por_proyecto() {
 #[test]
 fn cambiar_reglas_de_un_proyecto_que_no_existe() {
     let mesa = Mesa::nueva();
-    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() };
+    let reglas = Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default(), reparto: de_fabrica() };
     assert_eq!(mesa.modulo.cambiar_reglas(7, reglas), Err(ErrorProyectos::NoExiste));
     assert_eq!(mesa.modulo.obtener(7), Err(ErrorProyectos::NoExiste));
 }
@@ -229,7 +244,12 @@ fn unas_reglas_ilegibles_son_un_error() {
 fn todo_sigue_al_reabrir_la_base() {
     let mesa = Mesa::nueva();
     let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
-    let reglas = Reglas { ias: vec![Ia::Codex, Ia::Claude], modo: Modo::Preguntar, relevo: Relevo::default() };
+    let reglas = Reglas {
+        ias: vec![Ia::Codex, Ia::Claude],
+        modo: Modo::Preguntar,
+        relevo: Relevo::default(),
+        reparto: de_fabrica(),
+    };
     let guardado = mesa.modulo.cambiar_reglas(id, reglas).unwrap();
     let Mesa { dir, modulo, .. } = mesa;
     drop(modulo);
@@ -273,6 +293,85 @@ fn rnf_12_un_proyecto_anterior_recibe_el_relevo_de_fabrica() {
     let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
     let anterior = r#"{"ias":["Codex"],"modo":"Plan"}"#;
     base(mesa.dir.path()).con(|c| c.execute("UPDATE proyectos SET reglas = ?1", [anterior])).unwrap();
-    let reglas = Reglas { ias: vec![Ia::Codex], modo: Modo::Plan, relevo: Relevo::default() };
+    let reglas = Reglas { ias: vec![Ia::Codex], modo: Modo::Plan, relevo: Relevo::default(), reparto: de_fabrica() };
     assert_eq!(mesa.modulo.obtener(id).unwrap().reglas, reglas);
+}
+
+fn con_reparto(reparto: Vec<Regla>) -> Reglas {
+    Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default(), reparto }
+}
+
+fn regla(id: i64) -> Regla {
+    let usa = vec![Preferencia { ia: Ia::Claude, modelo: Some("opus".into()), esfuerzo: None }];
+    let (texto, tareas) = ("Lo hace Claude".into(), vec![Tarea::Otra]);
+    Regla { id, texto, encendida: true, tareas, usa, otra_empresa: false, origen: Origen::Persona }
+}
+
+#[test]
+fn rf_38_una_regla_mala_no_se_guarda_y_dice_por_que() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let antes = mesa.modulo.obtener(id).unwrap();
+    let avisos = mesa.avisos.escuchar();
+    let cambiada = |cambio: fn(&mut Regla)| {
+        let mut mala = regla(1);
+        cambio(&mut mala);
+        vec![mala]
+    };
+    let casos = [
+        ("mismo número", vec![regla(1), regla(1)]),
+        ("texto", cambiada(|r| r.texto = "  ".into())),
+        ("300", cambiada(|r| r.texto = "á".repeat(301))),
+        ("50", (0..51).map(regla).collect()),
+        ("repite", cambiada(|r| r.usa.push(Preferencia { modelo: Some("Opus".into()), ..r.usa[0].clone() }))),
+        ("modelo", cambiada(|r| r.usa[0].modelo = Some(" ".into()))),
+        ("modelo", cambiada(|r| r.usa[0].modelo = Some("m".repeat(61)))),
+        ("esfuerzo", cambiada(|r| r.usa[0].esfuerzo = Some(String::new()))),
+        ("esfuerzo", cambiada(|r| r.usa[0].esfuerzo = Some("e".repeat(61)))),
+        ("ninguna IA", cambiada(|r| r.usa.clear())),
+    ];
+    for (palabra, reparto) in casos {
+        match mesa.modulo.cambiar_reglas(id, con_reparto(reparto)) {
+            Err(ErrorProyectos::ReglaInvalida(motivo)) => assert!(motivo.contains(palabra), "{palabra}: {motivo}"),
+            otro => panic!("{palabra}: {otro:?}"),
+        }
+    }
+    assert_eq!(mesa.modulo.obtener(id), Ok(antes));
+    assert!(avisos.try_recv().is_err());
+}
+
+#[test]
+fn rf_38_los_limites_justos_si_se_guardan() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let mut reparto: Vec<Regla> = (0..50).map(regla).collect();
+    reparto[0].texto = "á".repeat(300);
+    reparto[0].usa[0].esfuerzo = Some("e".repeat(60));
+    reparto[0].usa.push(Preferencia { ia: Ia::Claude, modelo: None, esfuerzo: None });
+    reparto[1] = Regla { usa: vec![], otra_empresa: true, ..regla(1) };
+    reparto[2] = Regla { tareas: vec![], usa: vec![], ..regla(2) };
+    mesa.modulo.cambiar_reglas(id, con_reparto(reparto)).unwrap();
+}
+
+#[test]
+fn rf_38_ordenar_y_apagar_sobrevive_a_reabrir() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let mut reparto = de_fabrica();
+    reparto.reverse();
+    reparto[0].encendida = false;
+    mesa.modulo.cambiar_reglas(id, con_reparto(reparto.clone())).unwrap();
+    let Mesa { dir, modulo, .. } = mesa;
+    drop(modulo);
+
+    assert_eq!(abrir(dir.path(), Avisos::default()).obtener(id).unwrap().reglas.reparto, reparto);
+}
+
+#[test]
+fn rf_38_un_proyecto_sin_reparto_recibe_las_reglas_de_fabrica() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    let anterior = r#"{"ias":["Claude"],"modo":"Auto","relevo":{"solo":true,"volver":false,"esperar":true}}"#;
+    base(mesa.dir.path()).con(|c| c.execute("UPDATE proyectos SET reglas = ?1", [anterior])).unwrap();
+    assert_eq!(mesa.modulo.obtener(id).unwrap().reglas.reparto, de_fabrica());
 }

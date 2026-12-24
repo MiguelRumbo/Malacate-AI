@@ -117,13 +117,17 @@ El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la
 
 # Corte 2B: reparto y ayudantes
 
-Rama `feat/etapa-2b-ayudantes`, desde la 2A. Primero el **ADR 0016: servidor de ayudantes**:
+Rama `feat/etapa-2b-ayudantes`, desde la 2A. Decisiones en el [ADR 0016](../adr/0016-servidor-de-ayudantes.md). Los contratos se escribieron primero y en un solo cambio, para que las piezas se construyan a la vez.
 
-1. **El servidor es el mismo programa de Malacate** con el argumento `ayudantes`. La CLI lo abre por entrada y salida estándar, que las tres aceptan, y él habla con la app por `127.0.0.1` en un puerto al azar.
-2. **La llave** nace con cada turno (32 bytes del sistema) y caduca con él. Va en una variable de entorno del servidor, nunca en sus argumentos, que otros programas pueden ver. `ServidorAyudantes` gana `entorno`.
-3. **Proponer hilos usa el mismo servidor:** la herramienta `proponer_hilos` solo se ofrece al chat principal, y solo guarda una propuesta. Abrir los hilos siempre lo hace la persona.
-4. **Un ayudante en Plan** trabaja en la carpeta de quien lo pidió, porque no escribe. Los demás reciben su propia copia, desde el último commit del padre.
-5. **Unir el trabajo de un ayudante** es de la IA que lo pidió, con Git y con el mismo freno. Malacate no une solo.
+| Ronda | Agente (Sonnet) | Piezas | Archivos que son suyos |
+|---|---|---|---|
+| 1 | Reparto | 1 | `crates/modulos/reparto`, `crates/modulos/proyectos` |
+| 1 | Servidor | 2 y la parte de 4 que atiende a la IA | `crates/modulos/delegacion`, `crates/modulos/motores` |
+| 1 | Hilos | 3 y la parte de 4 que guarda y abre | `crates/modulos/hilos` |
+| 1 | Pantallas | 5 | `app/src` |
+| 2 | Auditoría de seguridad | 6 | solo lee |
+
+Integra, prueba y hace los commits la sesión principal, que también une todo en `app/src-tauri`.
 
 | Orden | Pieza | Módulos | Puntaje | Se comprueba con |
 |---|---|---|---|---|

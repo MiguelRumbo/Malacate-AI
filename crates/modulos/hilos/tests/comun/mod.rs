@@ -3,18 +3,19 @@
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
+use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::*;
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::*;
 use contratos::proyectos::*;
-use contratos::reparto::*;
+use contratos::reparto::{Caso, Eleccion, PorQue, Reparto, de_fabrica};
 use hilos::{ModuloHilos, Servicios};
 use nucleo::{Avisos, Base, ahora};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -54,6 +55,9 @@ pub struct Registro {
     pub respuestas: Mutex<Vec<(String, Decision)>>,
     pub abiertas: AtomicUsize,
     pub lecturas: AtomicUsize,
+    pub modelos: AtomicUsize,
+    /// La CLI no informa sus modelos.
+    pub sin_modelos: AtomicBool,
 }
 
 impl Registro {
@@ -91,7 +95,11 @@ impl Motor for MotorDoble {
         Ok("doble".into())
     }
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor> {
-        Ok(Vec::new())
+        self.registro.modelos.fetch_add(1, Ordering::SeqCst);
+        if self.registro.sin_modelos.load(Ordering::SeqCst) {
+            return Err(ErrorMotor::Falla("sin lista".into()));
+        }
+        Ok(vec![Modelo { id: "opus-9".into(), nombre: "Opus".into(), esfuerzos: Vec::new() }])
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Ok(Vec::new())
@@ -283,7 +291,9 @@ pub struct CuotasDoble(pub Mutex<HashMap<Ia, i64>>, pub AtomicBool);
 
 impl Cuotas for CuotasDoble {
     fn todas(&self) -> Result<Vec<CuotaDeIa>, ErrorCuotas> {
-        Ok(Vec::new())
+        let ventana = |usado| Ventana { grupo: None, minutos: None, usado, reinicio: None };
+        let ventanas = vec![ventana(10.0), ventana(70.4)];
+        Ok(vec![CuotaDeIa { ia: Ia::Claude, ventanas, leida: None, limite: None, problema: None }])
     }
     fn actualizar(&self, _: Ia) -> Result<(), ErrorCuotas> {
         Ok(())
@@ -310,11 +320,14 @@ impl Cuotas for CuotasDoble {
 }
 
 /// La pedida, la actual o la primera de la lista que tenga cuota.
-struct RepartoDoble;
+#[derive(Default)]
+pub struct RepartoDoble(pub Mutex<Vec<Caso>>);
 
 impl Reparto for RepartoDoble {
     fn elegir(&self, caso: &Caso) -> Eleccion {
-        let orden: Vec<Ia> = [caso.pedida, caso.actual]
+        self.0.lock().unwrap().push(caso.clone());
+        let sigue = caso.actual.filter(|_| !caso.relevo.volver);
+        let orden: Vec<Ia> = [caso.pedida, sigue]
             .into_iter()
             .flatten()
             .filter(|ia| caso.permitidas.contains(ia))
@@ -329,7 +342,15 @@ impl Reparto for RepartoDoble {
                 if de != *ia && por_que == PorQue::SinCuota && !caso.relevo.solo {
                     return Eleccion::Pregunta;
                 }
-                Eleccion::Trabaja { ia: *ia, releva: (de != *ia).then_some((de, por_que)) }
+                let aplica = caso.reglas.iter().find(|r| caso.tarea.is_some_and(|t| r.tareas.contains(&t)));
+                let preferida = aplica.and_then(|r| r.usa.iter().find(|p| p.ia == *ia));
+                Eleccion::Trabaja {
+                    ia: *ia,
+                    modelo: preferida.and_then(|p| p.modelo.clone()),
+                    esfuerzo: preferida.and_then(|p| p.esfuerzo.clone()),
+                    regla: aplica.map(|r| r.texto.clone()),
+                    releva: (de != *ia).then_some((de, por_que)),
+                }
             }
             None => match caso.agotadas.iter().min_by_key(|(_, hasta)| *hasta) {
                 Some((ia, hasta)) if caso.relevo.esperar => Eleccion::Espera { ia: *ia, hasta: *hasta },
@@ -337,6 +358,29 @@ impl Reparto for RepartoDoble {
             },
         }
     }
+}
+
+/// Las llaves abiertas ahora y lo que se pidió. Con `apagada`, no da ninguna.
+#[derive(Default)]
+pub struct DelegacionDoble {
+    pub abiertas: Mutex<HashMap<i64, Alcance>>,
+    pub pedidas: Mutex<Vec<(i64, Alcance)>>,
+    pub apagada: AtomicBool,
+}
+
+impl Delegacion for DelegacionDoble {
+    fn abrir(&self, hilo: i64, alcance: Alcance) -> Option<ServidorAyudantes> {
+        self.pedidas.lock().unwrap().push((hilo, alcance));
+        if self.apagada.load(Ordering::SeqCst) {
+            return None;
+        }
+        self.abiertas.lock().unwrap().insert(hilo, alcance);
+        Some(ServidorAyudantes { nombre: "malacate".into(), programa: "m".into(), argumentos: Vec::new(), llave: None })
+    }
+    fn cerrar(&self, hilo: i64) {
+        self.abiertas.lock().unwrap().remove(&hilo);
+    }
+    fn conectar(&self, _: Weak<dyn Ayudantes>) {}
 }
 
 #[derive(Default)]
@@ -406,11 +450,21 @@ impl Contexto for ContextoDoble {
 /// Git no contesta su estado. Mientras tanto puede pasar algo. Lo segundo son las copias que reconoce: carpetas
 /// corrientes, que sí se crean y se mueven.
 #[derive(Default)]
-pub struct GitRoto(pub Mutex<Option<Box<dyn FnOnce() + Send>>>, pub Mutex<Vec<PathBuf>>);
+pub struct GitRoto(
+    pub Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub Mutex<Vec<PathBuf>>,
+    /// Desde qué carpeta se creó cada copia.
+    pub Mutex<Vec<PathBuf>>,
+    /// Si hay, lo que contesta de su estado.
+    pub Mutex<Option<EstadoGit>>,
+);
 
 impl Git for GitRoto {
     fn estado(&self, _: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
         self.0.lock().unwrap().take().into_iter().for_each(|pasa| pasa());
+        if let Some(estado) = self.3.lock().unwrap().clone() {
+            return Ok(Some(estado));
+        }
         Err(ErrorGit("no contesta".into()))
     }
     /// Lo que hay en la carpeta, sin bajar a otras.
@@ -425,8 +479,15 @@ impl Git for GitRoto {
     fn reconoce(&self, _: &Path, copia: &Path) -> bool {
         self.1.lock().unwrap().iter().any(|c| c == copia)
     }
-    fn crear(&self, _: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
-        let carpeta = lugar.join(nombre);
+    fn crear(&self, desde: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
+        self.2.lock().unwrap().push(desde.into());
+        let mut carpeta = lugar.join(nombre);
+        for n in 2.. {
+            if !carpeta.exists() {
+                break;
+            }
+            carpeta = lugar.join(format!("{nombre}-{n}"));
+        }
         std::fs::create_dir_all(&carpeta).map_err(|e| ErrorGit(e.to_string()))?;
         self.1.lock().unwrap().push(carpeta.clone());
         Ok(Creada { carpeta, rama: format!("hilo/{nombre}"), desde: "c0".into(), sin_guardar: 2, con_lfs: false })
@@ -475,6 +536,8 @@ pub struct Mundo {
     pub contexto: Arc<ContextoDoble>,
     pub consumo: Arc<ConsumosDoble>,
     pub git: Arc<GitRoto>,
+    pub reparto: Arc<RepartoDoble>,
+    pub delegacion: Arc<DelegacionDoble>,
     pub servicios: Servicios,
     pub hilos: Arc<ModuloHilos>,
     pub hilo: i64,
@@ -501,7 +564,12 @@ impl Mundo {
             id: 1,
             nombre: "prueba".into(),
             carpeta: carpeta.path().into(),
-            reglas: Reglas { ias: vec![Ia::Claude], modo: Modo::Auto, relevo: Relevo::default() },
+            reglas: Reglas {
+                ias: vec![Ia::Claude],
+                modo: Modo::Auto,
+                relevo: Relevo::default(),
+                reparto: de_fabrica(),
+            },
         })));
         let permisos = Arc::new(PermisosDoble {
             veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }),
@@ -511,11 +579,13 @@ impl Mundo {
         });
         let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
         let git = Arc::new(GitRoto::default());
+        let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
             cuotas: cuotas.clone(),
-            reparto: Arc::new(RepartoDoble),
+            reparto: reparto.clone(),
+            delegacion: delegacion.clone(),
             contexto: contexto.clone(),
             git: git.clone(),
             consumo: consumo.clone(),
@@ -536,6 +606,8 @@ impl Mundo {
             contexto,
             consumo,
             git,
+            reparto,
+            delegacion,
             servicios,
             hilos,
             hilo,
@@ -589,6 +661,7 @@ pub fn envio(texto: &str) -> Envio {
         modelo: Some("m1".into()),
         esfuerzo: Some("alto".into()),
         modo: Modo::Auto,
+        tarea: None,
     }
 }
 

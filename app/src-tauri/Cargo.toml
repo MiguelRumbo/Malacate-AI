@@ -20,6 +20,7 @@ consumo.workspace = true
 contexto.workspace = true
 contratos.workspace = true
 cuotas.workspace = true
+delegacion.workspace = true
 git.workspace = true
 hilos.workspace = true
 motores.workspace = true
@@ -28,6 +29,7 @@ permisos.workspace = true
 proyectos.workspace = true
 reparto.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 tauri = "2.13"
 tauri-plugin-dialog = "2.9"
 

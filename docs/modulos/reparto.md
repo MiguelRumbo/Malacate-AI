@@ -1,7 +1,7 @@
 # Módulo `reparto`
 
-- Estado: relevo construido en el corte 1B; los ayudantes y las reglas de fábrica llegan en la etapa 2
-- Contrato: `crates/contratos/src/reparto.rs` · versión 0.1.0
+- Estado: relevo (corte 1B) y reglas de reparto (corte 2B) construidos; falta que `hilos` y la pantalla los usen y probarlo con IAs reales
+- Contrato: `crates/contratos/src/reparto.rs` · versión 0.2.0
 - Código: `crates/modulos/reparto/` · pantalla: el menú de IAs, en `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
 
@@ -15,11 +15,9 @@ Es la única puerta que decide quién trabaja: al empezar, al delegar y al relev
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona y las reglas de relevo | `Eleccion`: trabaja una IA (y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
+| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona, las reglas de relevo, el tipo de tarea, la empresa que construyó, las reglas de reparto, los modelos de cada IA y lo gastado | `Eleccion`: trabaja una IA (con modelo, esfuerzo, texto de la regla que decidió, y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
 
 Es una **función sin efectos**: recibe todo como dato, incluidas las cuotas, y las mismas entradas dan la misma respuesta.
-
-En la etapa 2 se agregan tipo de tarea, modelo, esfuerzo y regla aplicada.
 
 ### Eventos que emite
 
@@ -40,34 +38,45 @@ Ninguna: `hilos` le pasa todo.
 
 ## Flujo principal
 
-1. Solo cuentan las IAs permitidas que ofrecen el modo.
-2. El orden es: la que pidió la persona, la que venía trabajando y la lista del proyecto. Con «volver a la primera» encendido, la que venía trabajando no tiene ventaja.
-3. Trabaja la primera con cuota que no se haya intentado ya con este mensaje.
-4. Si hay que cambiar de IA por falta de cuota y el proyecto no releva solo, pregunta.
-5. Si no queda ninguna, espera a la que vuelva antes; sin hora conocida, o si el proyecto no espera, se detiene.
+1. Solo cuentan las IAs permitidas que ofrecen el modo. Una regla nunca hace trabajar a otra.
+2. Con tipo de tarea, vale **una** regla: la encendida que la incluya. Gana la que tiene menos tareas en su lista; si empatan, la de más arriba.
+3. El orden es: la que pidió la persona, la que venía trabajando (salvo «volver a la primera»), las de `usa` de la regla y la lista del proyecto.
+4. Sin IA pedida ni IA que viniera trabajando, las que no vienen de la regla se ordenan por menos gastado. Si a alguna con cuota le falta el dato, manda el orden del proyecto.
+5. Con «otra empresa» y sabiendo quién construyó, se quita a esa empresa. Se mira el modelo ya resuelto: el Claude de Antigravity es de Anthropic; sin modelo, Antigravity cuenta como Google. Lo que pide la persona no se quita.
+6. Trabaja la primera con cuota que no se haya intentado ya con este mensaje. Si no queda ninguna, espera a la que vuelva antes; si no puede y fue «otra empresa» quien quitó a alguna, pregunta; si no, se detiene.
+7. Si hay que cambiar de IA por falta de cuota y el proyecto no releva solo, pregunta.
 
-En la etapa 2 las reglas se aplican entre los pasos 2 y 3. Si dos chocan, **gana la más específica**; si empatan, la que esté más arriba.
+**Modelo y esfuerzo.** La regla pide una familia (`opus`): primero el id igual, después el primer id o nombre que la contenga, sin distinguir mayúsculas. Si no está, va el modelo de fábrica y el turno sigue. El esfuerzo solo va si el modelo hallado lo ofrece (sin familia, va tal cual). Si la persona pidió la IA, no van modelo, esfuerzo ni regla.
+
+**Motivo y relevo.** El texto de la regla solo sale si la IA elegida vino de su `usa`. Sin tipo de tarea todo se comporta como en el corte 1B. Con tipo de tarea, el primer turno no cuenta como relevo (ni pregunta), salvo que la persona hubiera pedido una IA sin cuota.
 
 Al relevar, la IA que entra recibe el paquete de [`contexto`](contexto.md), que **no depende de un resumen de la IA agotada**.
 
 ## Reglas de fábrica
 
-Resumen de las [reglas propuestas en la investigación](../investigacion/virtudes-ia.md#reglas-de-fábrica-propuestas). Se pueden editar, ordenar o apagar. Se comparan **empresas del modelo**, no programas, porque Antigravity también ofrece Claude. «Sin calificar» quiere decir que el informe no le puso nivel de confianza.
+Las que trae `de_fabrica()`. Se siembran en cada proyecto y se pueden editar, ordenar o apagar.
 
-| # | Regla | Confianza |
-|---|---|---|
-| 1 | Por defecto trabaja una sola IA; ayudantes solo para partes independientes u otra opinión | Sin calificar |
-| 2 | Quien construye no se aprueba: revisa un modelo de otra empresa, igual de capaz, nunca uno ligero | Media (revisar código) |
-| 3 | Antes de pedir opiniones, correr las pruebas o compilar | Sin calificar |
-| 4 | El código que va a la rama principal lo escribe Claude (Opus lo difícil, Sonnet lo acotado); sin cuota, Codex | Media |
-| 5 | Diseño visual y frontend van a Codex (Astra); sin cuota, Claude Opus | Media-alta |
-| 6 | Resumir, buscar y clasificar van a un modelo barato (Luna, Haiku o Hydrogen) | Media en cuota, baja en calidad |
-| 7 | Haiku no automatiza la terminal | Sin calificar |
-| 8 | El modelo más caro solo si el normal ya falló o el error saldría caro; si cuesta dinero aparte, preguntar | Sin calificar |
-| 9 | Esfuerzo medio por defecto; subirlo tras un fallo | Sin calificar |
-| 10 | No cambiar de IA a media tarea salvo falta de cuota o dos fallos seguidos; viaja el paquete, no un resumen | Sin calificar |
-| 11 | Si solo quedan modelos débiles para algo delicado, esperar el reinicio o preguntar | Sin calificar |
-| 12 | Máximo tres ayudantes a la vez y nunca dos escribiendo en la misma copia | Sin calificar; el tres es prudencia |
+| Id | Regla | Tareas | En orden |
+|---|---|---|---|
+| 1 | El código lo escribe Claude; sin cuota, Codex | implementar, reorganizar, depurar | Claude `opus`, Codex `astra` |
+| 2 | El diseño visual lo hace Codex; sin cuota, Claude | diseño | Codex `astra`, Claude `opus` |
+| 3 | Revisa un modelo de otra empresa, no quien lo construyó | revisar | Codex, Claude `opus`, Antigravity `gemini` |
+| 4 | Lo sencillo va a un modelo barato | sencilla | Codex `luna`, Claude `haiku`, Antigravity `hydrogen` |
+| 5 | Consejo: una sola IA; ayudantes solo para partes independientes u otra opinión | ninguna | no elige |
+| 6 | Consejo: antes de pedir revisión, correr las pruebas o compilar | ninguna | no elige |
+| 7 | Consejo: no cambiar de IA a media tarea salvo falta de cuota o dos fallos seguidos | ninguna | no elige |
+
+Los consejos (sin tareas) son texto que recibe la IA principal. Planear, terminal, investigar, documentar, pruebas y otra no tienen regla: manda el orden del proyecto o la cuota.
+
+De las [doce reglas propuestas](../investigacion/virtudes-ia.md#reglas-de-fábrica-propuestas), estas no son reglas de reparto en este corte:
+
+| Propuesta | Por qué no |
+|---|---|
+| 7. Haiku no automatiza la terminal | Ninguna regla de fábrica lleva Haiku a la terminal; una regla dice a quién usar, no a quién prohibir |
+| 8. El modelo más caro solo tras un fallo; preguntar si cuesta aparte | `Caso` no dice si algo falló ni qué cuesta dinero |
+| 9. Esfuerzo medio; subirlo tras un fallo | `Caso` no cuenta fallos; las de fábrica dejan el esfuerzo de cada CLI |
+| 11. Con solo modelos débiles para algo delicado, esperar o preguntar | No hay dato de qué modelo es débil ni qué tarea es delicada |
+| 12. Tres ayudantes y nunca dos en la misma copia | Es un límite que aplica la app ([`delegacion`](delegacion.md)), no una elección |
 
 La investigación la hizo un modelo de Anthropic: otra IA debe revisar las reglas donde gana Claude.
 
@@ -90,8 +99,9 @@ Malacate avisa cuando sus resultados contradigan una regla. No se concluye nada 
 
 ## Cómo probarlo
 
-`cargo test -p reparto`: una tabla de casos, sin cuota. Cubre ninguna permitida, todas agotadas, reinicio desconocido, la IA pedida y los tres interruptores. Para la etapa 2 (RF-38) faltan dos reglas que chocan y revisor de la misma empresa.
+`cargo test -p reparto`: tablas de casos, sin cuota. Cubre ninguna permitida, todas agotadas, reinicio desconocido, la IA pedida, los tres interruptores y, de RF-38, reglas que chocan, revisor de la misma empresa, modelo que ya no existe, empate por cuota y las reglas de fábrica en cada tarea.
 
 ## Pendientes y riesgos
 
 - Las virtudes de cada IA cambian con cada versión.
+- Con tipo de tarea, `hilos` debe pasar en `actual` la IA que acaba de fallar en el mismo turno; sin ella el cambio no deja nudo ni pregunta.

@@ -908,6 +908,7 @@ mod pruebas {
             nombre: "malacate".into(),
             programa: "/opt/mi app/ensayo".into(),
             argumentos: vec!["ayudante".into(), "con \"comillas\"\u{7f}".into()],
+            llave: None,
         });
         let mut t = Traductor::nuevo(p);
         let args = t.argumentos();

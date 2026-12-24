@@ -46,7 +46,10 @@ pub struct Ventana {
 pub struct ServidorAyudantes {
     pub nombre: String,
     pub programa: PathBuf,
+    /// Los ve cualquier programa del equipo: aquí no va la llave.
     pub argumentos: Vec<String>,
+    /// El archivo con la llave del turno. Una IA encerrada también tiene que poder leerlo.
+    pub llave: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

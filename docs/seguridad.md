@@ -35,7 +35,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Permisos | Caracteres invisibles muestran un comando distinto del real | Se guarda exacto y la pantalla los hace visibles | RF-20 |
 | Salida de una CLI | Inunda la app o no termina | Tope por línea y espera limitada en cada lectura | RF-14 |
 | Ayudantes | Un ayudante hace más de lo que podía quien lo pidió, o pide más ayudantes | Sin más permisos que el padre, sin delegar, tres a la vez, nunca dos en la misma copia | RF-37 |
-| Servidor MCP local | Otro programa u otro equipo pide ayudantes | Solo atiende a este equipo; una llave por hilo que caduca con el turno | RF-37 |
+| Servidor de ayudantes | Otro programa u otro equipo pide ayudantes | Solo escucha en este equipo, en un puerto al azar; una llave de 32 bytes por turno, en un archivo privado, que caduca al terminar | RF-37 |
+| Servidor de ayudantes | La llave se ve en la lista de programas, un error o un registro | Nunca va en argumentos, eventos ni mensajes; el nombre del archivo no la dice | RF-37 |
+| Servidor de ayudantes | Una IA dice ser otro hilo para tener más permisos | Quién pide sale de la llave; lo que diga la IA no cuenta | RF-37 |
+| Servidor de ayudantes | Un mensaje enorme o a medias congela la app | Topes de tamaño, de tiempo y de conexiones a la vez | RF-37 |
+| Respuesta de un ayudante | Lo que escribió una IA da órdenes a otra | Se entrega delimitada como información | RF-37 |
+| Propuesta de hilos | La IA abre trabajo sin permiso o lo abre dos veces | Solo guarda una propuesta; la abre la persona, una sola vez | RF-30 |
 | Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
 | Consumo y horarios | Revelan cuándo y cuánto trabaja la persona | Solo números, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
 | Importar registros de una CLI | Se leen conversaciones de otros proyectos | Opcional y por proyecto; lista fija de campos numéricos | RF-65 |

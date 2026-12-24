@@ -53,6 +53,9 @@ const CONSULTAR: &[&str] = &[
     "mcp__*",
 ];
 
+/// Las del servidor de ayudantes (`delegacion`). Sus límites los pone la app: consultarlas sería pedir un sí por llamada.
+const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos"];
+
 pub struct MotorClaude;
 
 impl Motor for MotorClaude {
@@ -232,9 +235,22 @@ impl Traductor {
             paso.enviar.push(respuesta(id, json!({"behavior":"deny","message":motivo})));
             return;
         }
+        if self.es_de_ayudantes(herramienta) {
+            paso.enviar.push(respuesta(id, json!({"behavior":"allow","updatedInput":pide["input"]})));
+            return;
+        }
         let accion = self.accion(herramienta, &pide["input"]);
         self.pendientes.insert(id.to_string(), pide["input"].clone());
         paso.eventos.push(EventoMotor::Permiso(SolicitudPermiso { id: id.to_string(), accion }));
+    }
+
+    /// Nombre exacto y solo si el servidor se entregó en este turno. Con `--strict-mcp-config` no hay otro que pueda
+    /// llamarse igual.
+    fn es_de_ayudantes(&self, herramienta: &str) -> bool {
+        self.pedido.ayudantes.as_ref().is_some_and(|a| {
+            let propia = herramienta.strip_prefix("mcp__").and_then(|r| r.strip_prefix(a.nombre.as_str()));
+            propia.and_then(|r| r.strip_prefix("__")).is_some_and(|h| DE_AYUDANTES.contains(&h))
+        })
     }
 
     fn accion(&self, herramienta: &str, entrada: &Value) -> Accion {
@@ -564,6 +580,46 @@ mod pruebas {
     }
 
     #[test]
+    fn rf_37_las_herramientas_de_ayudantes_no_piden_permiso() {
+        let con_ayudantes = |modo| {
+            let mut p = pedido(modo);
+            p.ayudantes = Some(ServidorAyudantes {
+                nombre: "malacate".into(),
+                programa: "/bin/malacate".into(),
+                argumentos: vec!["ayudantes".into()],
+                llave: None,
+            });
+            Traductor::nuevo(p)
+        };
+        let entrada = json!({"ayudante": 3});
+        for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto] {
+            for herramienta in ["delegar", "estado", "resultado", "proponer_hilos"] {
+                let mut t = con_ayudantes(modo);
+                let paso = t.leer(&pide("r1", &format!("mcp__malacate__{herramienta}"), entrada.clone()));
+                assert!(paso.eventos.is_empty(), "{herramienta}");
+                assert_eq!(paso.enviar, [respuesta("r1", json!({"behavior":"allow","updatedInput":entrada}))]);
+            }
+        }
+        // Nada que solo se parezca.
+        for herramienta in [
+            "mcp__malacate__borrar",
+            "mcp__malacate__delegar2",
+            "mcp__malacate__delegar__x",
+            "mcp__malacate2__delegar",
+            "mcp__otro__delegar",
+            "mcp__malacate_delegar",
+            "mcp__plugin_x_malacate__delegar",
+            "delegar",
+        ] {
+            let paso = con_ayudantes(Modo::Auto).leer(&pide("r1", herramienta, entrada.clone()));
+            assert!(paso.enviar.is_empty() && matches!(paso.eventos[..], [EventoMotor::Permiso(_)]), "{herramienta}");
+        }
+        // Sin servidor entregado en este turno, ese nombre no es el nuestro.
+        let paso = traductor(Modo::Auto).leer(&pide("r1", "mcp__malacate__delegar", entrada));
+        assert!(paso.enviar.is_empty() && matches!(paso.eventos[..], [EventoMotor::Permiso(_)]));
+    }
+
+    #[test]
     fn arranca_en_los_cuatro_modos() {
         for (modo, bandera) in [
             (Modo::Plan, "plan"),
@@ -613,6 +669,7 @@ mod pruebas {
             nombre: "malacate".into(),
             programa: "/bin/ensayo".into(),
             argumentos: vec!["ayudante".into()],
+            llave: None,
         });
         let a = Traductor::nuevo(p).argumentos();
         assert_eq!(tras(&a, "--model"), Some("opus"));

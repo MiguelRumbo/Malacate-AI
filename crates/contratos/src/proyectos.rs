@@ -1,7 +1,8 @@
-//! Contrato de `proyectos`, versión 0.2.0.
+//! Contrato de `proyectos`, versión 0.3.0.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
+use crate::reparto::{Regla, de_fabrica};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -13,6 +14,9 @@ pub struct Reglas {
     pub modo: Modo,
     #[serde(default)]
     pub relevo: Relevo,
+    /// Quién hace cada tipo de tarea, de arriba abajo. Un proyecto de antes recibe las de fábrica.
+    #[serde(default = "de_fabrica")]
+    pub reparto: Vec<Regla>,
 }
 
 /// Qué hacer cuando una IA se queda sin cuota.

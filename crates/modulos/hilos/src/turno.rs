@@ -4,6 +4,7 @@ use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
+use contratos::delegacion::{Alcance, Delegacion};
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::{Lugar, Modo, Respuesta, Veredicto};
@@ -127,6 +128,17 @@ struct Listo {
     /// Lo que la IA sabrá al recibir el mensaje.
     sabe: Sabe,
     salida: Salida,
+    /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante.
+    alcance: Option<Alcance>,
+}
+
+/// La llave de un turno: se cierra al salir de él por la vía que sea, también con un pánico.
+struct Llave(Arc<dyn Delegacion>, i64);
+
+impl Drop for Llave {
+    fn drop(&mut self) {
+        self.0.cerrar(self.1);
+    }
 }
 
 struct Curso<'a> {
@@ -214,6 +226,11 @@ impl Interno {
 
     /// Ya no hay trabajo en el hilo.
     pub(crate) fn soltar(&self, mut activos: MutexGuard<'_, Activos>, hilo: i64) {
+        // Si se detuvo sin terminar, sus ayudantes también. Al cerrar la app ya paran todos.
+        let detenido = || self.repo.hilo(hilo).is_ok_and(|h| matches!(h.estado, Estado::Interrumpido(_)));
+        if !self.cerrado.load(Ordering::SeqCst) && detenido() {
+            self.parar_ayudantes(&activos, hilo);
+        }
         self.dejar_lugar(hilo);
         activos.remove(&hilo);
         self.termino.notify_all();
@@ -438,8 +455,8 @@ impl Interno {
         if salida.sola && son_demasiados(&salida.intentos, ahora()) {
             return sin_cuota(vuelve(actual), salida);
         }
-        let (ia, releva) = match self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)? {
-            Eleccion::Trabaja { ia, releva } => (ia, releva),
+        let (ia, releva, sugerido, regla) = match self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)? {
+            Eleccion::Trabaja { ia, releva, modelo, esfuerzo, regla } => (ia, releva, (modelo, esfuerzo), regla),
             Eleccion::Espera { ia, hasta } => return Ok(Preparado::Otra(Vuelta::Espera { ia, hasta, salida })),
             Eleccion::SinCuota { reinicio } => return sin_cuota(reinicio, salida),
             Eleccion::Pregunta => return sin_cuota(vuelve(actual.or(envio.ia)), salida),
@@ -447,13 +464,14 @@ impl Interno {
             Eleccion::SinPermitidas => return Err(fallo(ErrorHilos::IaNoPermitida)),
         };
         // En el principal está la persona: no espera a nadie.
-        if antes.copia.is_some() && !self.tomar_lugar(hilo).map_err(fallo)? {
+        // Un ayudante tampoco: su padre podría estar esperándolo con el último lugar.
+        if antes.copia.is_some() && antes.padre.is_none() && !self.tomar_lugar(hilo).map_err(fallo)? {
             return Ok(Preparado::Otra(Vuelta::SinLugar(salida)));
         }
         let motor = self.servicios.motores.iter().find(|m| m.ia() == ia).cloned();
         let motor = motor.ok_or_else(|| fallo(ErrorHilos::ModoNoDisponible))?;
 
-        let Envio { texto, ia: para, modelo, esfuerzo, modo } = envio;
+        let Envio { texto, ia: para, modelo, esfuerzo, modo, .. } = envio;
         let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
         let (dicho, texto) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
@@ -468,7 +486,8 @@ impl Interno {
         };
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
-        let (modelo, esfuerzo) = if para == Some(ia) { (modelo, esfuerzo) } else { (None, None) };
+        let eligio = para == Some(ia) && (modelo.is_some() || esfuerzo.is_some());
+        let (modelo, esfuerzo) = if eligio { (modelo, esfuerzo) } else { sugerido };
         let (paquete, sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
         let mensaje = match &paquete {
             Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
@@ -494,7 +513,7 @@ impl Interno {
             espero,
             (!salida.sola).then_some(Contenido::Mensaje(dicho)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),
-            Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id) }),
+            Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id), regla }),
         ]
         .into_iter()
         .flatten()
@@ -512,6 +531,11 @@ impl Interno {
             pedido,
             sabe,
             salida,
+            alcance: match (antes.padre, antes.copia) {
+                (Some(_), _) => None,
+                (None, None) => Some(Alcance::DelegarYProponer),
+                (None, Some(_)) => Some(Alcance::Delegar),
+            },
         })))
     }
 
@@ -538,7 +562,15 @@ impl Interno {
         if !reglas.ias.contains(&listo.ia) || reglas.modo != listo.modo {
             return Err(Motivo::Error("Las reglas del proyecto cambiaron justo antes de empezar".into()));
         }
-        let mut sesion = listo.motor.iniciar(listo.pedido).map_err(motivo_motor)?;
+        let mut pedido = listo.pedido;
+        // Antes que la sesión: se suelta después de ella.
+        let mut _llave = None;
+        if let Some(alcance) = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes)) {
+            let delegacion = self.servicios.delegacion.clone();
+            _llave = Some(Llave(delegacion.clone(), hilo));
+            pedido.ayudantes = delegacion.abrir(hilo, alcance);
+        }
+        let mut sesion = listo.motor.iniciar(pedido).map_err(motivo_motor)?;
         let mut curso = Curso {
             hilo,
             turno: listo.turno,
