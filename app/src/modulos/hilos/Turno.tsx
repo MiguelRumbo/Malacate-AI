@@ -9,13 +9,17 @@ import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
 import { visible } from "../../ui/BloqueGrana";
 import { esHoy, hora } from "../../ui/hora";
+import { LineaAyudante } from "./LineaAyudante";
 import { Nudo } from "./Nudo";
+import { Propuesta } from "./Propuesta";
 
 export type Props = {
   eventos: Evento[];
   puente: Puente;
   /** Otra IA siguió, o el hilo está esperando: quedarse sin cuota no es un fallo. */
   seguido: boolean;
+  /** Su mensaje lo escribió la IA que pidió este ayudante. */
+  deOtraIa: boolean;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
   LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso }>;
 };
@@ -28,7 +32,7 @@ export const iaDe = (eventos: Evento[]) => {
   return null;
 };
 
-function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props) {
+function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso }: Props) {
   const inicio = eventos.find((e) => e.contenido.tipo === "Inicio")?.contenido;
   const paquete = inicio?.tipo === "Inicio" ? inicio.dato.paquete : null;
   const hayRelevo = eventos.some((e) => e.contenido.tipo === "Relevo");
@@ -56,7 +60,7 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
 
   for (const { numero, contenido: c } of eventos) {
     // Lo que no se pinta tampoco parte la respuesta en dos.
-    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto") continue;
+    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "PropuestaAbierta") continue;
     if (c.tipo === "Texto") {
       tramo = { numero: tramo?.numero ?? numero, texto: (tramo?.texto ?? "") + c.dato };
       continue;
@@ -78,10 +82,16 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
       continue;
     }
     cerrar();
-    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} />);
+    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
     else if (c.tipo === "Inicio") {
       if (paquete !== null && !hayRelevo) salida.push(<Nudo key={`p${numero}`} puente={puente} titulo={textos.nudo.soloPaquete} paquete={paquete} />);
       salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);
+      if (c.dato.regla)
+        salida.push(
+          <small key={`r${numero}`} className="hilo-motivo">
+            {textos.equipo.regla(visible(c.dato.regla))}
+          </small>,
+        );
     } else if (c.tipo === "Relevo") {
       const { de, a, por_que } = c.dato;
       const cuando = eventos.find((e) => e.numero === numero)!.cuando / 1000;
@@ -143,6 +153,8 @@ function piezas({ eventos, puente, seguido, nombreModelo, LineaPermiso }: Props)
           )}
         </section>,
       );
+    else if (c.tipo === "Propuesta") salida.push(<Propuesta key={numero} numero={numero} partes={c.dato} />);
+    else if (c.tipo === "Ayudante") salida.push(<LineaAyudante key={numero} {...c.dato} />);
     else if (c.tipo === "AccionInicia") accion(numero, c.dato.id, c.dato.que);
     else if (!(seguido && c.dato.tipo === "SinCuota"))
       salida.push(

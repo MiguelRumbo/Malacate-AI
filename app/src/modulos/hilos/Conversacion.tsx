@@ -11,6 +11,7 @@ import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
 import { Ocupado } from "./Ocupado";
 import { EsperaCuota, EsperaLugar, Interrumpido } from "./Interrumpido";
+import { Abiertas } from "./trato";
 import { iaDe, Turno, type Props as PropsTurno } from "./Turno";
 import { useHilo } from "./useHilo";
 import "./hilos.css";
@@ -44,6 +45,7 @@ function porTurnos(eventos: Evento[]) {
 export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, ...props }: Props) {
   const { eventos, cola, cargado, error, reintentar, quedan, falloAnteriores, cargarAnteriores, releerCola } = useHilo(puente, hilo.id);
   const turnos = useMemo(() => porTurnos(eventos), [eventos]);
+  const abiertas = eventos.flatMap(({ contenido: c }) => (c.tipo === "PropuestaAbierta" ? [c.dato.propuesta] : [])).join(",");
   const [fallo, setFallo] = useState<string | null>(null);
   const [lejos, setLejos] = useState(false);
   const vista = useRef<HTMLDivElement>(null);
@@ -138,11 +140,13 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
             </p>
           )}
           {quedan && <Boton onClick={() => void cargarAnteriores()}>{t.anteriores}</Boton>}
+          <Abiertas.Provider value={abiertas}>
           {turnos.map(([turno, delTurno], i) => (
             <Turno
               key={turno}
               eventos={delTurno}
               puente={puente}
+              deOtraIa={i === 0 && !quedan && hilo.padre !== null}
               seguido={
                 turnos[i + 1]?.[1].some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero") ??
                 estado === "EsperaCuota"
@@ -151,6 +155,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               LineaPermiso={props.LineaPermiso}
             />
           ))}
+          </Abiertas.Provider>
           {/* Siempre montado: el aviso de un permiso no se pierde aunque no quede nada que enseñar. */}
           <Riel ia={iaDe(turnos.at(-1)?.[1] ?? [])} trabajando={estado === "Trabajando"}>
             {permisos}

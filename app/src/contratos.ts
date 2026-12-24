@@ -38,7 +38,11 @@ export type Ajustes = { apariencia: Apariencia,
 /**
  * Cuántos trabajan al mismo tiempo en toda la app, de 1 a 8. Los chats principales no cuentan.
  */
-hilos_a_la_vez: number, };
+hilos_a_la_vez: number, 
+/**
+ * Las IAs pueden pedir ayudantes y proponer hilos.
+ */
+ayudantes: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso";
 
@@ -66,7 +70,11 @@ export type Reglas = {
 /**
  * En orden de preferencia. Una IA que no está aquí nunca recibe nada.
  */
-ias: Array<Ia>, modo: Modo, relevo: Relevo, };
+ias: Array<Ia>, modo: Modo, relevo: Relevo, 
+/**
+ * Quién hace cada tipo de tarea, de arriba abajo. Un proyecto de antes recibe las de fábrica.
+ */
+reparto: Array<ReglaDeReparto>, };
 
 export type Proyecto = { id: number, nombre: string, 
 /**
@@ -77,6 +85,48 @@ carpeta: string, reglas: Reglas, };
 export type ErrorProyectos = { "tipo": "CarpetaEnUso", "dato": { proyecto: string, } } | { "tipo": "CarpetaInvalida", "dato": string } | { "tipo": "NombreVacio" } | { "tipo": "NoExiste" } | { "tipo": "ReglaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type PorQue = "SinCuota" | "APeticion" | "Reglas";
+
+export type Tarea = "Planear" | "Implementar" | "Reorganizar" | "Depurar" | "Revisar" | "Diseno" | "Terminal" | "Investigar" | "Documentar" | "Pruebas" | "Sencilla" | "Otra";
+
+export type OrigenDeRegla = "Fabrica" | "Persona" | "Aprendida";
+
+export type Preferencia = { ia: Ia, 
+/**
+ * Una familia, como `opus`: se busca en lo que informa la CLI. Si no está, va el modelo de fábrica.
+ */
+modelo: string | null, esfuerzo: string | null, };
+
+export type ReglaDeReparto = { 
+/**
+ * Única en el proyecto.
+ */
+id: number, texto: string, encendida: boolean, 
+/**
+ * Para qué tareas vale. Vacía: es un consejo que se le da a la IA principal, no elige a nadie.
+ */
+tareas: Array<Tarea>, 
+/**
+ * En orden. Solo cuentan las IAs del proyecto.
+ */
+usa: Array<Preferencia>, 
+/**
+ * Quien construyó no revisa.
+ */
+otra_empresa: boolean, origen: OrigenDeRegla, };
+
+export type Eleccion = { "tipo": "Trabaja", "dato": { ia: Ia, 
+/**
+ * Id exacto de la CLI. `None`: el de fábrica, o la regla pide uno que ya no existe.
+ */
+modelo: string | null, esfuerzo: string | null, 
+/**
+ * El texto de la regla que decidió. `None`: la eligió la persona, el orden del proyecto o la cuota.
+ */
+regla: string | null, 
+/**
+ * A quién releva y por qué. `None` si sigue la misma o es la primera.
+ */
+releva: [Ia, PorQue] | null, } } | { "tipo": "Espera", "dato": { ia: Ia, hasta: number, } } | { "tipo": "Pregunta" } | { "tipo": "SinCuota", "dato": { reinicio: number | null, } } | { "tipo": "SinModo" } | { "tipo": "SinPermitidas" };
 
 export type Motivo = { "tipo": "AppCerrada" } | { "tipo": "Detenido" } | { "tipo": "SinCuota", "dato": { 
 /**
@@ -103,6 +153,10 @@ export type Hilo = { id: number, proyecto: number,
  */
 copia: string | null, 
 /**
+ * El hilo cuya IA lo pidió: es su ayudante. En Plan trabaja en la carpeta de él, y `copia` es la suya.
+ */
+padre: number | null, 
+/**
  * El que puso la persona al abrirlo. `None`: el principal o una copia retomada.
  */
 titulo: string | null, 
@@ -126,6 +180,14 @@ sin_guardar: number,
  * Hay archivos grandes que quedaron como referencias.
  */
 con_lfs: boolean, };
+
+export type Parte = { titulo: string, objetivo: string, tarea: Tarea, };
+
+export type Apertura = { abiertos: Array<Abierto>, 
+/**
+ * El título de cada una que no se abrió, y por qué.
+ */
+fallas: Array<[string, ErrorHilos]>, };
 
 export type Entrega = { hilo: number, titulo: string, 
 /**
@@ -153,7 +215,11 @@ ia: Ia | null,
 /**
  * Solo vale para `ia`; si trabaja otra, va con el suyo. `None`: lo que la CLI use por defecto.
  */
-modelo: string | null, esfuerzo: string | null, modo: Modo, };
+modelo: string | null, esfuerzo: string | null, modo: Modo, 
+/**
+ * Con ella deciden las reglas de reparto. `None`: sigue la que venía o la primera del proyecto.
+ */
+tarea?: Tarea, };
 
 export type EnCola = { id: number, envio: Envio, };
 
@@ -201,11 +267,15 @@ export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Inici
 /**
  * El de `contexto` que recibió antes del mensaje.
  */
-paquete: number | null, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
+paquete: number | null, 
+/**
+ * El texto de la regla de reparto que la eligió.
+ */
+regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -217,7 +287,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "YaAbierta" } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**

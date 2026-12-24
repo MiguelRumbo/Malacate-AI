@@ -1,0 +1,220 @@
+//! Los hilos que pide una IA y las partes que propone. Ver el ADR 0016.
+
+use crate::repositorio::en_marcha;
+use crate::turno::Salida;
+use crate::vida::{ARCHIVOS, LARGO_TITULO, corto, resumen};
+use crate::{Activos, Interno, ModuloHilos, menor};
+use contratos::avisos::Aviso;
+use contratos::delegacion::*;
+use contratos::hilos::*;
+use contratos::motores::Ia;
+use contratos::permisos::Modo;
+use contratos::proyectos::Proyecto;
+use contratos::reparto::Eleccion;
+use nucleo::tapar;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Trabajando o esperando a la vez, por cada padre.
+const A_LA_VEZ: usize = 3;
+
+/// En total por turno: uno tras otro también gastan cuota y disco sin que nadie lo pida.
+const POR_TURNO: usize = 9;
+
+const GUARDA: &str = "Al terminar, guarda tu trabajo con un commit en la rama de esta carpeta. No lo publiques.";
+
+impl Ayudantes for ModuloHilos {
+    fn delegar(&self, padre: i64, encargo: Encargo) -> Result<Delegado, ErrorDelegar> {
+        self.0.delegar(padre, encargo)
+    }
+
+    fn estado(&self, padre: i64, ayudante: i64) -> Result<Hilo, ErrorDelegar> {
+        self.0.ayudante(padre, ayudante)
+    }
+
+    fn resultado(&self, padre: i64, ayudante: i64) -> Result<Resumen, ErrorDelegar> {
+        self.0.resultado(padre, ayudante)
+    }
+
+    fn consejos(&self, padre: i64) -> Vec<String> {
+        let proyecto = self.0.repo.hilo(padre).and_then(|h| self.0.proyecto(h.proyecto));
+        let reglas = proyecto.map(|p| p.reglas.reparto).unwrap_or_default();
+        reglas.into_iter().filter(|r| r.encendida && r.tareas.is_empty()).map(|r| r.texto).collect()
+    }
+
+    fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar> {
+        let interno = &self.0;
+        let datos = interno.repo.hilo(hilo).map_err(delegando)?;
+        if datos.padre.is_some() || datos.copia.is_some() || !interno.repo.ajustes().map_err(delegando)?.ayudantes {
+            return Err(ErrorDelegar::SinPermiso);
+        }
+        let vacia = |p: &Parte| p.titulo.trim().is_empty() || p.objetivo.trim().is_empty();
+        if partes.is_empty() || partes.iter().any(vacia) {
+            return Err(ErrorDelegar::Invalido("Cada parte lleva un título y un objetivo".into()));
+        }
+        let turno = interno.repo.ultimo_turno(hilo).map_err(delegando)?.map_or(0, |(turno, ..)| turno);
+        interno.guardar(hilo, turno, &[Contenido::Propuesta(partes)], None).map_err(delegando)
+    }
+}
+
+fn delegando(error: ErrorHilos) -> ErrorDelegar {
+    match error {
+        ErrorHilos::NoExiste => ErrorDelegar::NoExiste,
+        ErrorHilos::Base(causa) => ErrorDelegar::Fallo(format!("No se pudo guardar: {causa}")),
+        otro => ErrorDelegar::Fallo(format!("{otro:?}")),
+    }
+}
+
+fn en_palabras(motivo: Motivo) -> String {
+    match motivo {
+        Motivo::AppCerrada => "La app se cerró".into(),
+        Motivo::Detenido => "Lo detuvieron".into(),
+        Motivo::SinCuota { .. } => "Se quedó sin cuota".into(),
+        Motivo::SinSesion => "Falta iniciar sesión en esa IA".into(),
+        Motivo::Error(detalle) => detalle,
+    }
+}
+
+/// Quién lo hará, con qué modelo y por qué.
+fn explicada(eleccion: Eleccion, proyecto: &Proyecto, agotada: bool) -> (Option<Ia>, Option<String>, String) {
+    let Eleccion::Trabaja { ia, modelo, regla, .. } = eleccion else {
+        return (None, None, "Ninguna puede empezar todavía".into());
+    };
+    let frase = if proyecto.reglas.ias.first() == Some(&ia) {
+        "Es la primera del proyecto"
+    } else if agotada {
+        "La primera no tiene cuota"
+    } else {
+        "Tiene más cuota libre"
+    };
+    (Some(ia), modelo, regla.unwrap_or_else(|| frase.into()))
+}
+
+impl Interno {
+    /// La señal de su turno en marcha y si de verdad sigue: detenido o fallado ya no pide nada.
+    fn pidiendo(&self, activos: &Activos, padre: i64) -> Option<Arc<AtomicBool>> {
+        let senal = activos.get(&padre).filter(|p| !p.load(Ordering::SeqCst))?;
+        let estado = self.repo.hilo(padre).ok()?.estado;
+        let sigue = !self.cerrado.load(Ordering::SeqCst) && !matches!(estado, Estado::Interrumpido(_));
+        sigue.then(|| senal.clone())
+    }
+
+    /// Les pide detenerse, sin esperarlos. Devuelve a quiénes.
+    pub(crate) fn parar_ayudantes(&self, activos: &Activos, padre: i64) -> Vec<(i64, Arc<AtomicBool>)> {
+        let ayudantes = self.repo.ayudantes(padre).unwrap_or_default();
+        let en_marcha = ayudantes.into_iter().filter_map(|h| Some((h.id, activos.get(&h.id)?.clone())));
+        en_marcha.inspect(|(_, parar)| parar.store(true, Ordering::SeqCst)).collect()
+    }
+
+    fn delegar(self: &Arc<Self>, padre: i64, encargo: Encargo) -> Result<Delegado, ErrorDelegar> {
+        // Con este candado se cuenta y se crea: dos pedidos a la vez no pasan del tope, ni se mueve la carpeta.
+        let _mudanza = self.mudanza();
+        let datos = self.repo.hilo(padre).map_err(delegando)?;
+        if datos.padre.is_some() || !self.repo.ajustes().map_err(delegando)?.ayudantes {
+            return Err(ErrorDelegar::SinPermiso);
+        }
+        let titulo: String = encargo.titulo.trim().chars().take(LARGO_TITULO).collect();
+        if titulo.is_empty() || encargo.objetivo.trim().is_empty() {
+            return Err(ErrorDelegar::Invalido("Falta el título o el objetivo".into()));
+        }
+        let senal = {
+            let activos = self.activos();
+            let senal = self.pidiendo(&activos, padre).ok_or(ErrorDelegar::SinPermiso)?;
+            let mut ocupados = 0;
+            for ayudante in self.repo.ayudantes(padre).map_err(delegando)? {
+                ocupados += usize::from(self.ocupado(&activos, &ayudante).map_err(delegando)?);
+            }
+            if ocupados >= A_LA_VEZ {
+                return Err(ErrorDelegar::TopeAlcanzado);
+            }
+            senal
+        };
+        let turno = self.repo.ultimo_turno(padre).map_err(delegando)?.map_or(0, |(turno, ..)| turno);
+        let del_turno = self.repo.eventos_de(turno).map_err(delegando)?;
+        if del_turno.iter().filter(|e| matches!(e.contenido, Contenido::Ayudante { .. })).count() >= POR_TURNO {
+            return Err(ErrorDelegar::Fallo(format!("Ya pediste {POR_TURNO} ayudantes en este turno. Sigue sin más")));
+        }
+        // Lo recibe otra empresa: la IA pudo copiar un secreto que vio en el código.
+        let objetivo = tapar(&encargo.objetivo);
+        let (.., del_turno) = self.repo.ultimo_inicio(padre).map_err(delegando)?.ok_or(ErrorDelegar::SinPermiso)?;
+        let proyecto = self.proyecto(datos.proyecto).map_err(delegando)?;
+        let del_padre = menor(del_turno, proyecto.reglas.modo);
+        let modo = if encargo.solo_lectura { Modo::Plan } else { del_padre };
+        self.comprobar(&proyecto, modo, None).map_err(delegando)?;
+        let carpeta = self.carpeta(&datos, &proyecto).map_err(|m| ErrorDelegar::Fallo(en_palabras(m)))?;
+
+        let (copia, desde, sin_guardar, texto) = if modo == Modo::Plan {
+            let compartida = datos.copia.as_ref().map(|c| c.to_string_lossy().into_owned());
+            (compartida.unwrap_or_default(), None, 0, objetivo)
+        } else {
+            let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
+            let creada = self.servicios.git.crear(&carpeta, &lugar, &corto(&titulo, "ayudante"));
+            let creada = creada.map_err(|e| ErrorDelegar::Fallo(e.0))?;
+            let texto = format!("{objetivo}\n\n{GUARDA}");
+            (creada.carpeta.to_string_lossy().into_owned(), Some(creada.desde), creada.sin_guardar, texto)
+        };
+        let id = self.repo.crear_ayudante(&datos, &copia, &titulo, desde.as_deref()).map_err(delegando)?;
+        let envio = Envio { texto, ia: None, modelo: None, esfuerzo: None, modo, tarea: Some(encargo.tarea) };
+        let (mensaje, hilo) = self.repo.encolar(id, &envio, false).map_err(delegando)?;
+        self.avisos.publicar(Aviso::Hilo(hilo));
+        self.avisos.publicar(Aviso::HiloCola { hilo: id });
+
+        let eleccion = self.elegir(id, &proyecto, &envio, &Salida::nueva(mensaje)).map_err(delegando)?;
+        let primera = proyecto.reglas.ias.first().copied();
+        let agotada = primera.is_some_and(|ia| matches!(self.servicios.cuotas.agotada(ia), Ok(Some(_))));
+        let (ia, modelo, por_que) = explicada(eleccion, &proyecto, agotada);
+        // Guardar antes de actuar.
+        let anotado = Contenido::Ayudante { hilo: id, titulo, tarea: encargo.tarea, por_que: por_que.clone() };
+        self.guardar(padre, turno, &[anotado], None).map_err(delegando)?;
+
+        {
+            let mut activos = self.activos();
+            // Lo detuvieron mientras se creaba. Si en ese rato terminó bien, el ayudante sigue.
+            let estado = self.repo.hilo(padre).map_err(delegando)?.estado;
+            let parado = senal.load(Ordering::SeqCst) || self.cerrado.load(Ordering::SeqCst);
+            if parado || !(en_marcha(&estado) || estado == Estado::Listo) {
+                self.interrumpir(id, Motivo::Detenido).map_err(delegando)?;
+                return Err(ErrorDelegar::Fallo("Se detuvo el hilo que lo pidió".into()));
+            }
+            self.lanzar(&mut activos, id, None);
+        }
+        let hilo = self.repo.hilo(id).map_err(delegando)?;
+        Ok(Delegado { hilo, ia, modelo, por_que, sin_guardar })
+    }
+
+    fn ayudante(&self, padre: i64, ayudante: i64) -> Result<Hilo, ErrorDelegar> {
+        let hilo = self.repo.hilo(ayudante).map_err(delegando)?;
+        if hilo.padre == Some(padre) { Ok(hilo) } else { Err(ErrorDelegar::NoExiste) }
+    }
+
+    fn resultado(&self, padre: i64, ayudante: i64) -> Result<Resumen, ErrorDelegar> {
+        let hilo = {
+            let activos = self.activos();
+            let hilo = self.ayudante(padre, ayudante)?;
+            if self.ocupado(&activos, &hilo).map_err(delegando)? {
+                return Err(ErrorDelegar::AunTrabaja);
+            }
+            hilo
+        };
+        if let Estado::Interrumpido(motivo) = hilo.estado {
+            return Err(ErrorDelegar::Detenido(en_palabras(motivo)));
+        }
+        let mut texto = resumen(&self.repo.historia(ayudante, None, 500).map_err(delegando)?);
+        let (mut archivos, mut rama) = (Vec::new(), None);
+        if !self.comparte_carpeta(&hilo).map_err(delegando)?
+            && let Some(copia) = &hilo.copia
+        {
+            if let Some(desde) = self.repo.desde(ayudante).map_err(delegando)? {
+                archivos = self.servicios.git.cambiados(copia, &desde).unwrap_or_default();
+                archivos.truncate(ARCHIVOS);
+            }
+            if let Ok(Some(estado)) = self.servicios.git.estado(copia) {
+                rama = estado.rama.as_deref().map(tapar);
+                if estado.total > 0 {
+                    texto.push_str(&format!("\n\nQuedaron {} cambios sin commit en su carpeta.", estado.total));
+                }
+            }
+        }
+        Ok(Resumen { texto, archivos: archivos.iter().map(|a| tapar(a)).collect(), rama })
+    }
+}

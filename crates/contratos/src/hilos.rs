@@ -1,8 +1,8 @@
-//! Contrato de `hilos`, versión 0.6.0.
+//! Contrato de `hilos`, versión 0.7.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::{Modo, Respuesta, Solicitud};
-use crate::reparto::PorQue;
+use crate::reparto::{Eleccion, PorQue, Tarea};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -50,6 +50,8 @@ pub struct Hilo {
     /// La copia de trabajo (worktree) en que trabaja. `None`: el chat principal, en la carpeta del proyecto. En la
     /// papelera, dice a dónde volvería.
     pub copia: Option<PathBuf>,
+    /// El hilo cuya IA lo pidió: es su ayudante. En Plan trabaja en la carpeta de él, y `copia` es la suya.
+    pub padre: Option<i64>,
     /// El que puso la persona al abrirlo. `None`: el principal o una copia retomada.
     pub titulo: Option<String>,
     /// La que hizo su último turno.
@@ -102,6 +104,10 @@ pub struct Envio {
     pub modelo: Option<String>,
     pub esfuerzo: Option<String>,
     pub modo: Modo,
+    /// Con ella deciden las reglas de reparto. `None`: sigue la que venía o la primera del proyecto.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub tarea: Option<Tarea>,
 }
 
 /// Mensaje guardado que todavía no recibe la IA.
@@ -124,6 +130,10 @@ pub enum Contenido {
         modo: Modo,
         /// El de `contexto` que recibió antes del mensaje.
         paquete: Option<i64>,
+        /// El texto de la regla de reparto que la eligió.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        regla: Option<String>,
     },
     /// El nudo: cambió la IA.
     Relevo {
@@ -166,7 +176,38 @@ pub enum Contenido {
     },
     /// En el principal: lo que dejó un hilo al terminar.
     Entrega(Entrega),
+    /// En el principal: partes que la IA propone. La persona decide cuáles se abren.
+    Propuesta(Vec<Parte>),
+    /// Ya se abrió la propuesta de ese número de evento.
+    PropuestaAbierta {
+        propuesta: i64,
+    },
+    /// Pidió un ayudante.
+    Ayudante {
+        hilo: i64,
+        titulo: String,
+        tarea: Tarea,
+        por_que: String,
+    },
     Fin,
+}
+
+/// Un hilo que la IA propone abrir.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Parte {
+    pub titulo: String,
+    pub objetivo: String,
+    pub tarea: Tarea,
+}
+
+/// Lo que pasó al abrir una propuesta. Que falle una parte no impide las demás.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Apertura {
+    pub abiertos: Vec<Abierto>,
+    /// El título de cada una que no se abrió, y por qué.
+    pub fallas: Vec<(String, ErrorHilos)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -284,6 +325,10 @@ pub enum ErrorHilos {
     EnPapelera,
     /// Solo se borra para siempre lo que está en la papelera.
     FueraDePapelera,
+    /// Eso no se hace con un ayudante.
+    EsAyudante,
+    /// Esa propuesta ya se abrió.
+    YaAbierta,
     Base(String),
 }
 
@@ -294,6 +339,11 @@ pub trait Hilos: Send + Sync {
     fn de_copia(&self, proyecto: i64, copia: &Path) -> Result<Hilo, ErrorHilos>;
     /// Crea la copia y el hilo, y le envía su objetivo.
     fn abrir(&self, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos>;
+    /// Abre las partes de una propuesta, como las dejó la persona. Una propuesta se abre una sola vez; si no se abrió
+    /// ninguna parte, se puede volver a intentar.
+    fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos>;
+    /// Quién haría esa tarea ahora, según las reglas del proyecto. No envía nada.
+    fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos>;
     /// Entrega su resumen al chat principal. Si ya no estaba abierto, no hace nada.
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Lo saca de la vista. No toca su carpeta.

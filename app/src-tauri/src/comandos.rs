@@ -9,6 +9,7 @@ use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
+use contratos::reparto::{Eleccion, Tarea};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::PoisonError;
@@ -110,6 +111,21 @@ pub fn retomar_copia(taller: State<'_, Taller>, proyecto: i64, copia: PathBuf) -
 #[tauri::command(async)]
 pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
     taller.hilos.abrir(proyecto, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn abrir_propuesta(
+    taller: State<'_, Taller>,
+    hilo: i64,
+    propuesta: i64,
+    partes: Vec<Nuevo>,
+) -> Result<Apertura, ErrorHilos> {
+    taller.hilos.abrir_propuesta(hilo, propuesta, partes)
+}
+
+#[tauri::command(async)]
+pub fn ensayar_reparto(taller: State<'_, Taller>, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos> {
+    taller.hilos.ensayar(proyecto, tarea)
 }
 
 #[tauri::command(async)]

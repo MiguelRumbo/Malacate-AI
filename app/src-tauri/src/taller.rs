@@ -4,12 +4,14 @@ use consumo::ModuloConsumo;
 use contexto::ModuloContexto;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
+use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::Git;
 use contratos::hilos::{Estado, Hilos};
-use contratos::motores::Motor;
+use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::permisos::Permisos;
 use contratos::proyectos::Proyectos;
 use cuotas::ModuloCuotas;
+use delegacion::ModuloDelegacion;
 use git::ModuloGit;
 use hilos::{ModuloHilos, Servicios};
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
@@ -18,7 +20,7 @@ use permisos::ModuloPermisos;
 use proyectos::ModuloProyectos;
 use reparto::ModuloReparto;
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread::JoinHandle;
 
 pub type Motores = Vec<Arc<dyn Motor>>;
@@ -41,6 +43,16 @@ pub struct Taller {
     /// Donde quedan las carpetas de los hilos borrados.
     pub papelera: PathBuf,
     _candado: Candado,
+}
+
+struct SinAyudantes;
+
+impl Delegacion for SinAyudantes {
+    fn abrir(&self, _: i64, _: Alcance) -> Option<ServidorAyudantes> {
+        None
+    }
+    fn cerrar(&self, _: i64) {}
+    fn conectar(&self, _: Weak<dyn Ayudantes>) {}
 }
 
 pub fn motores(datos: &Path) -> Motores {
@@ -70,6 +82,12 @@ impl Taller {
         // Si la carpeta personal es un enlace, las copias van en la de verdad.
         let copias = casa.canonicalize().unwrap_or(casa.into()).join("Malacate");
         let papelera = hilos::papelera(&copias);
+        let programa = std::env::current_exe().map_err(|e| falla(e.to_string()))?;
+        // Es opcional: si no puede escuchar, cada hilo trabaja solo.
+        let delegacion: Arc<dyn Delegacion> = match ModuloDelegacion::abrir(datos, programa) {
+            Ok(modulo) => Arc::new(modulo),
+            Err(_) => Arc::new(SinAyudantes),
+        };
         let servicios = Servicios {
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
@@ -77,12 +95,16 @@ impl Taller {
             reparto: Arc::new(ModuloReparto),
             contexto: contexto.clone(),
             git: git.clone(),
+            delegacion: delegacion.clone(),
             consumo: Arc::new(ModuloConsumo::abrir(base.clone()).map_err(|e| falla(e.to_string()))?),
             motores: motores.clone(),
             copias,
         };
         let hilos = ModuloHilos::abrir(base.clone(), avisos.clone(), servicios);
-        let hilos: Arc<dyn Hilos> = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
+        let hilos = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
+        let ayudantes: Arc<dyn Ayudantes> = hilos.clone();
+        delegacion.conectar(Arc::downgrade(&ayudantes));
+        let hilos: Arc<dyn Hilos> = hilos;
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
             proyectos,
@@ -141,7 +163,7 @@ mod pruebas {
     }
 
     fn envio(texto: &str) -> Envio {
-        Envio { texto: texto.into(), ia: None, modelo: None, esfuerzo: None, modo: Modo::Auto }
+        Envio { texto: texto.into(), ia: None, modelo: None, esfuerzo: None, modo: Modo::Auto, tarea: None }
     }
 
     #[test]
@@ -192,6 +214,58 @@ mod pruebas {
             .unwrap();
         assert!(salida.status.success(), "{argumentos:?}: {}", String::from_utf8_lossy(&salida.stderr));
         String::from_utf8(salida.stdout).unwrap()
+    }
+
+    /// Con el servidor, el puente, las reglas y Git de verdad; solo las IAs son simuladas.
+    #[test]
+    fn rf_37_una_ia_pide_ayudantes_y_propone_hilos() {
+        let raiz = tempfile::tempdir().unwrap();
+        let base = raiz.path().canonicalize().unwrap();
+        let (carpeta, casa, datos) = (base.join("tienda"), base.join("casa"), base.join("datos"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        git(&carpeta, &["init", "-q"]);
+        std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
+        git(&carpeta, &["add", "-A"]);
+        git(&carpeta, &["commit", "-qm", "uno"]);
+        let taller = Taller::abrir(&datos, &casa, demo::motores()).unwrap();
+        let mut proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        proyecto.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
+        taller.proyectos.cambiar_reglas(proyecto.id, proyecto.reglas.clone()).unwrap();
+        let principal = taller.hilos.principal(proyecto.id).unwrap().id;
+        let todos = || taller.hilos.todos(proyecto.id).unwrap();
+        let quietos = || todos().iter().all(|h| h.estado == Estado::Listo).then_some(());
+
+        taller.hilos.enviar(principal, envio("pide ayuda")).unwrap();
+        let hijos = esperar("los ayudantes", || {
+            let hijos: Vec<Hilo> = todos().into_iter().filter(|h| h.padre == Some(principal)).collect();
+            (hijos.len() == 2 && quietos().is_some()).then_some(hijos)
+        });
+        // Quien construyó es Claude: revisa otra empresa. El código lo escribe Claude.
+        assert_eq!(hijos.iter().map(|h| h.ia).collect::<Vec<_>>(), [Some(Ia::Codex), Some(Ia::Claude)]);
+        assert_eq!(hijos[0].copia, None);
+        assert!(hijos[1].copia.as_ref().unwrap().starts_with(casa.join("Malacate/tienda")));
+        assert_eq!(std::fs::read_dir(datos.join("llaves")).unwrap().count(), 0);
+
+        taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
+        let historia = || taller.hilos.historia(principal, None, 200).unwrap();
+        let (numero, partes) = esperar("la propuesta", || {
+            historia().into_iter().find_map(|e| match e.contenido {
+                Contenido::Propuesta(partes) => Some((e.numero, partes)),
+                _ => None,
+            })
+        });
+        esperar("el fin", quietos);
+        assert_eq!(todos().len(), 3);
+        let nuevos: Vec<Nuevo> = partes
+            .into_iter()
+            .map(|p| Nuevo { titulo: p.titulo, envio: Envio { tarea: Some(p.tarea), ..envio(&p.objetivo) } })
+            .collect();
+        let apertura = taller.hilos.abrir_propuesta(principal, numero, nuevos.clone()).unwrap();
+        assert_eq!((apertura.abiertos.len(), apertura.fallas.len()), (2, 0));
+        assert_eq!(taller.hilos.abrir_propuesta(principal, numero, nuevos).unwrap_err(), ErrorHilos::YaAbierta);
+        esperar("los hilos", quietos);
+        taller.hilos.cerrar();
     }
 
     #[test]

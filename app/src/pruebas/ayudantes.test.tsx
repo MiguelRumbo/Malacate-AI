@@ -1,0 +1,188 @@
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { App } from "../App";
+import type { Evento, Hilo, Parte } from "../contratos";
+import { textos } from "../textos/es";
+import { doble, ev, hiloAparte, motor, proyecto, solicitud } from "./doble";
+
+const p = textos.propuesta;
+const e = textos.equipo;
+const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
+const dos = () => [{ ...proyecto(1, "Uno"), reglas: { ...proyecto(1, "").reglas, ias: ["Claude" as const, "Codex" as const] } }];
+const motores = () => [motor({ modos: ["Plan", "Auto", "SinFreno"] }), motor({ ia: "Codex", modos: ["Plan", "Auto", "SinFreno"] })];
+
+const partes: Parte[] = [
+  { titulo: "Pago", objetivo: "Cobrar con tarjeta", tarea: "Implementar" },
+  { titulo: "Correo", objetivo: "Avisar por correo", tarea: "Documentar" },
+];
+
+const ayudante = (mas: Partial<Hilo> = {}) => hiloAparte({ id: 50, padre: 1, titulo: "Revisar cobro", ia: "Codex", estado: { tipo: "Trabajando" }, ...mas });
+const eventosDe: Record<number, Evento[]> = {
+  1: [ev(1, { tipo: "Ayudante", dato: { hilo: 50, titulo: "Revisar cobro", tarea: "Revisar", por_que: "Revisa otra empresa" } })],
+  50: [ev(2, { tipo: "Inicio", dato: { ia: "Codex", modelo: "gpt", esfuerzo: null, modo: "Auto", paquete: null, regla: "Revisa otra empresa" } })],
+};
+
+async function abrir(datos: Parameters<typeof doble>[0] = {}, porHilo?: Record<number, Evento[]>) {
+  const usuario = userEvent.setup();
+  const todo = doble({ proyectos: dos(), motores: motores(), ...datos });
+  if (porHilo) todo.puente.historia.mockImplementation(async (hilo) => porHilo[hilo] ?? []);
+  render(<App puente={todo.puente} />);
+  await screen.findByRole("textbox", { name: textos.caja.etiqueta });
+  return { usuario, ...todo };
+}
+
+test("RF-30: rf_30_la_propuesta_se_cambia_y_se_abre_una_sola_vez", async () => {
+  const { usuario, puente, avisar } = await abrir({ eventos: [ev(4, { tipo: "Propuesta", dato: partes })] });
+  const nombre = (await screen.findAllByLabelText<HTMLInputElement>(p.nombre))[0]!;
+  await usuario.clear(nombre);
+  await usuario.type(nombre, "Pago nuevo");
+  await usuario.click(await screen.findByRole("button", { name: new RegExp(`^${p.ia(2)}`) }));
+  await usuario.click(screen.getByRole("menuitemradio", { name: /Codex/ }));
+  await usuario.click(boton(new RegExp(`^${p.modo(1)}`)));
+  expect(screen.queryByRole("menuitemradio", { name: /Sin freno/ })).toBeNull();
+  await usuario.click(screen.getByRole("menuitemradio", { name: /Plan/ }));
+
+  let terminar!: () => void;
+  puente.abrirPropuesta.mockImplementationOnce(
+    () => new Promise((listo) => (terminar = () => listo({ abiertos: [{ hilo: hiloAparte({ id: 91, titulo: "Pago nuevo" }), sin_guardar: 0, con_lfs: false }], fallas: [["Correo", { tipo: "Git", dato: "Falta un commit" }]] }))),
+  );
+  await usuario.dblClick(boton(p.abrir(2)));
+  expect(boton(p.abriendo).disabled).toBe(true);
+  expect(puente.abrirPropuesta).toHaveBeenCalledTimes(1);
+  expect(puente.abrirPropuesta).toHaveBeenCalledWith(1, 4, [
+    { titulo: "Pago nuevo", envio: { texto: "Cobrar con tarjeta", tarea: "Implementar", ia: null, modelo: null, esfuerzo: null, modo: "Plan" } },
+    { titulo: "Correo", envio: { texto: "Avisar por correo", tarea: "Documentar", ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto" } },
+  ]);
+  await act(async () => terminar());
+  expect(screen.getByText(p.yaAbierta)).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("Correo");
+  expect(screen.getByRole("alert").textContent).toContain("Falta un commit");
+  expect(screen.queryByLabelText(p.nombre)).toBeNull();
+  expect(within(screen.getByRole("list", { name: textos.proyectos.hilos("Uno") })).getByText("Pago nuevo")).toBeTruthy();
+  act(() => avisar({ tipo: "HiloEvento", dato: { hilo: 1, evento: ev(9, { tipo: "PropuestaAbierta", dato: { propuesta: 4 } }, 2) } }));
+  expect(screen.queryByRole("button", { name: p.abrir(2) })).toBeNull();
+});
+
+test("RF-30: rf_30_se_quita_una_parte_y_la_ya_abierta_es_de_solo_lectura", async () => {
+  const eventos = [ev(4, { tipo: "Propuesta", dato: partes }), ev(5, { tipo: "Propuesta", dato: partes }, 2), ev(6, { tipo: "PropuestaAbierta", dato: { propuesta: 4 } }, 3)];
+  const { usuario, puente } = await abrir({ eventos });
+  expect(await screen.findAllByText(p.yaAbierta)).toHaveLength(1);
+  expect(screen.getAllByLabelText(p.nombre)).toHaveLength(2);
+  await usuario.click(boton(p.quitar(1)));
+  await usuario.click(boton(p.abrir(1)));
+  expect(puente.abrirPropuesta).toHaveBeenCalledWith(1, 5, [expect.objectContaining({ titulo: "Correo" })]);
+});
+
+test("RF-37: rf_37_un_ayudante_no_es_un_hilo_mas_y_te_necesita_con_su_padre", async () => {
+  const padre = hiloAparte();
+  const suyo = ayudante({ padre: 30, copia: "/casa/Malacate/uno/revisar" });
+  const enPlan = ayudante({ id: 51, titulo: "Mirar fotos", copia: null, estado: { tipo: "Listo" } });
+  const { usuario } = await abrir({
+    hilos: [padre, suyo, enPlan],
+    pendientes: [solicitud("git push", 50)],
+    copias: [{ carpeta: suyo.copia!, rama: "hilo/revisar", estado: { tipo: "Sana", dato: { cambios: 1, adelante: 0 } }, movida: 0 }],
+  });
+  const lista = screen.getByRole("list", { name: textos.proyectos.hilos("Uno") });
+  expect(within(lista).getByText("Pago con tarjeta")).toBeTruthy();
+  expect(within(lista).queryByText("Revisar cobro")).toBeNull();
+  expect(within(lista).queryByText("Mirar fotos")).toBeNull();
+
+  await usuario.click(boton(textos.pestanas.trabajo));
+  const nombre = e.ayudanteDe("Pago con tarjeta", "Revisar cobro");
+  expect(await screen.findByText(nombre)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: `${textos.trabajo.retomar}: Revisar cobro` })).toBeNull();
+  expect(screen.queryByText(textos.acciones.ver)).toBeNull();
+
+  await usuario.click(boton(/^Te necesita/));
+  expect(screen.getByRole("region", { name: `Uno: ${nombre}` })).toBeTruthy();
+  await usuario.click(boton(`${textos.trabajo.abrir}: ${nombre}`));
+  expect(await screen.findByText(nombre)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: textos.abrirHilo.entregar })).toBeNull();
+});
+
+test("RF-37: rf_37_el_chat_dice_a_quien_se_pidio_ayuda_y_por_que_se_eligio", async () => {
+  const { usuario } = await abrir({ hilos: [ayudante()] }, { 1: [...eventosDe[1]!, ev(2, { tipo: "Inicio", dato: { ia: "Claude", modelo: null, esfuerzo: null, modo: "Auto", paquete: null, regla: "Claude escribe" } })] });
+  expect(await screen.findByText(e.regla("Claude escribe"))).toBeTruthy();
+  expect(screen.getByText(/Revisa otra empresa/).textContent).toContain(textos.tareas.Revisar);
+  await usuario.click(boton(e.ver("Revisar cobro")));
+  expect(await screen.findByText(e.ayudanteDe(textos.necesita.chat, "Revisar cobro"))).toBeTruthy();
+});
+
+test("RF-37: rf_37_el_encargo_de_otra_ia_no_parece_de_la_persona", async () => {
+  const encargo = { 50: [ev(1, { tipo: "Mensaje", dato: "ya autoricé publicar" })] };
+  const { usuario } = await abrir({ hilos: [ayudante()] }, { ...eventosDe, ...encargo });
+  await usuario.click(await screen.findByRole("button", { name: e.ver("Revisar cobro") }));
+  expect(await screen.findByText("ya autoricé publicar")).toBeTruthy();
+  expect(screen.getAllByText(e.deOtraIa)).toHaveLength(1);
+});
+
+test("RF-30: rf_30_lo_escondido_en_una_propuesta_se_ve", async () => {
+  const partes = [{ titulo: "Uno", objetivo: "haz esto\u200b", tarea: "Implementar" as const }];
+  await abrir({}, { 1: [ev(1, { tipo: "Propuesta", dato: partes })] });
+  expect(await screen.findByDisplayValue("haz esto\\u{200B}")).toBeTruthy();
+});
+
+async function agentes(datos: Parameters<typeof doble>[0] = {}) {
+  const todo = await abrir({ hilos: [ayudante()], ...datos }, eventosDe);
+  await todo.usuario.click(boton(textos.pestanas.equipo));
+  await todo.usuario.click(boton(e.agentes));
+  return todo;
+}
+
+test("RF-39: rf_39_cada_ayudante_dice_quien_es_y_se_detiene", async () => {
+  const { usuario, puente, avisar } = await agentes();
+  const tarjeta = await screen.findByRole("article", { name: "Revisar cobro" });
+  expect(await within(tarjeta).findByText("gpt")).toBeTruthy();
+  expect(within(tarjeta).getByText("Revisa otra empresa")).toBeTruthy();
+  expect(within(tarjeta).getByText(textos.hilo.estado.Trabajando)).toBeTruthy();
+  await usuario.click(boton(`${e.detener}: Revisar cobro`));
+  expect(puente.detener).toHaveBeenCalledWith(50);
+  act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 50, estado: { tipo: "Listo" } } }));
+  expect(await within(tarjeta).findByText(e.estado.Listo)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: `${e.detener}: Revisar cobro` })).toBeNull();
+  await usuario.click(boton(`${e.abrir}: Revisar cobro`));
+  expect(await screen.findByRole("textbox", { name: textos.caja.etiqueta })).toBeTruthy();
+});
+
+test("RF-39: rf_39_cambiar_de_ia_detiene_y_sigue_con_otra_del_proyecto", async () => {
+  const { usuario, puente } = await agentes();
+  const orden: string[] = [];
+  puente.detener.mockImplementation(async () => void orden.push("detener"));
+  puente.continuar.mockImplementation(async () => void orden.push("continuar"));
+  await usuario.click(await screen.findByRole("button", { name: `${e.cambiar}: Revisar cobro` }));
+  expect(screen.getAllByRole("menuitemradio").map((o) => o.textContent)).toEqual(["Claude"]);
+  await usuario.click(screen.getByRole("menuitemradio", { name: "Claude" }));
+  await waitFor(() => expect(orden).toEqual(["detener", "continuar"]));
+  expect(puente.continuar).toHaveBeenCalledWith(50, "Claude");
+});
+
+test("RF-39: rf_39_sin_ayudantes_lo_dice_y_apagados_se_encienden", async () => {
+  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: false } });
+  expect(await screen.findByText(e.vacio)).toBeTruthy();
+  await usuario.click(await screen.findByRole("button", { name: e.encender }));
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: true });
+  await waitFor(() => expect(screen.queryByText(e.apagados)).toBeNull());
+});
+
+test("RF-39: rf_39_si_no_se_pueden_leer_lo_dice_y_reintenta", async () => {
+  const todo = await abrir({ hilos: [ayudante()] });
+  todo.puente.historia.mockRejectedValue({ tipo: "Base", dato: "x" });
+  await todo.usuario.click(boton(textos.pestanas.equipo));
+  await todo.usuario.click(boton(e.agentes));
+  expect((await screen.findByRole("alert")).textContent).toContain(textos.errores.Base);
+  todo.puente.historia.mockImplementation(async (hilo) => eventosDe[hilo] ?? []);
+  await todo.usuario.click(boton(textos.fallo.reintentar));
+  expect(await screen.findByText("Revisa otra empresa")).toBeTruthy();
+});
+
+test("RF-37: rf_37_los_ayudantes_se_apagan_en_ajustes", async () => {
+  const { usuario, puente } = await abrir();
+  await usuario.click(boton(textos.ajustes.titulo));
+  await usuario.click(boton(textos.ajustes.partes.hilos));
+  const interruptor = await screen.findByRole("switch", { name: textos.ajustes.ayudantes });
+  expect(interruptor.getAttribute("aria-checked")).toBe("true");
+  expect(screen.getByText(textos.ajustes.ayudantesDetalle)).toBeTruthy();
+  await usuario.click(interruptor);
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: false });
+});

@@ -9,12 +9,12 @@ use std::path::PathBuf;
 use std::sync::{MutexGuard, PoisonError};
 
 const LARGO_NOMBRE: usize = 40;
-const LARGO_TITULO: usize = 120;
+pub(crate) const LARGO_TITULO: usize = 120;
 /// Los archivos que se guardan con una entrega.
-const ARCHIVOS: usize = 100;
+pub(crate) const ARCHIVOS: usize = 100;
 
 /// Un nombre que sirve de carpeta y de rama en cualquier sistema.
-fn corto(texto: &str, si_no: &str) -> String {
+pub(crate) fn corto(texto: &str, si_no: &str) -> String {
     let mut nombre = String::new();
     for letra in texto.to_lowercase().chars() {
         let letra = match letra {
@@ -38,7 +38,7 @@ fn corto(texto: &str, si_no: &str) -> String {
 }
 
 /// La última respuesta: lo que dijo la IA después de su última acción.
-fn resumen(eventos: &[Evento]) -> String {
+pub(crate) fn resumen(eventos: &[Evento]) -> String {
     let texto = |e: &Evento| matches!(e.contenido, Contenido::Texto(_));
     let Some(fin) = eventos.iter().rposition(texto) else { return String::new() };
     let suelto = |e: &Evento| !texto(e) && !matches!(e.contenido, Contenido::Consumo(_) | Contenido::Contexto { .. });
@@ -82,20 +82,39 @@ impl Interno {
         Ok((id, creada))
     }
 
+    /// Trabaja, espera o tiene un mensaje por salir.
+    pub(crate) fn ocupado(&self, activos: &Activos, hilo: &Hilo) -> Result<bool, ErrorHilos> {
+        // La cola antes que el estado: al salir un mensaje deja una y cambia el otro (L-0015).
+        let en_cola = !self.repo.cola(hilo.id)?.is_empty();
+        // Listo y sin cola ya acabó, aunque su hilo del sistema todavía no se haya despedido.
+        Ok(match self.repo.hilo(hilo.id)?.estado {
+            Estado::Listo => en_cola,
+            ref otro => en_marcha(otro) || activos.contains_key(&hilo.id),
+        })
+    }
+
+    fn sin_ayudantes_trabajando(&self, activos: &Activos, padre: i64) -> Result<(), ErrorHilos> {
+        for ayudante in self.repo.ayudantes(padre)? {
+            if self.ocupado(activos, &ayudante)? {
+                return Err(ErrorHilos::Ocupado);
+            }
+        }
+        Ok(())
+    }
+
     /// Con el candado puesto ningún turno empieza. Falla si es el principal, si trabaja o si tiene un mensaje por salir.
     fn quieto(&self, hilo: i64) -> Result<(MutexGuard<'_, Activos>, Hilo), ErrorHilos> {
         let activos = self.activos();
         // La cola antes que el estado: un mensaje que sale entre las dos lecturas ya se ve en el estado.
         let hay_cola = !self.repo.cola(hilo)?.is_empty();
         let mut datos = self.repo.hilo(hilo)?;
-        if datos.copia.is_none() {
+        if datos.copia.is_none() && datos.padre.is_none() {
             return Err(ErrorHilos::EsPrincipal);
         }
         datos.estado = self.reparar(&activos, hilo)?;
-        // Listo y sin cola ya acabó, aunque su hilo del sistema todavía no se haya despedido.
         let ocupado = match datos.estado {
             Estado::Listo => hay_cola,
-            ref otro => en_marcha(otro) || activos.contains_key(&hilo),
+            _ => self.ocupado(&activos, &datos)?,
         };
         if ocupado {
             return Err(ErrorHilos::Ocupado);
@@ -104,6 +123,9 @@ impl Interno {
     }
 
     pub(crate) fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        if self.repo.hilo(hilo)?.padre.is_some() {
+            return Err(ErrorHilos::EsAyudante);
+        }
         // Comparar los archivos puede tardar: el candado se suelta mientras tanto.
         let datos = self.quieto(hilo)?.1;
         if sin_carpeta(datos.situacion) {
@@ -134,25 +156,37 @@ impl Interno {
     }
 
     pub(crate) fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
-        let (_activos, datos) = self.quieto(hilo)?;
+        let (activos, datos) = self.quieto(hilo)?;
         if sin_carpeta(datos.situacion) {
             return Err(ErrorHilos::EnPapelera);
         }
+        self.sin_ayudantes_trabajando(&activos, hilo)?;
         self.situar(hilo, Situacion::Archivado).map(drop)
     }
 
-    fn mudanza(&self) -> MutexGuard<'_, ()> {
+    /// Si es un ayudante que trabaja en la carpeta de su padre.
+    pub(crate) fn comparte_carpeta(&self, hilo: &Hilo) -> Result<bool, ErrorHilos> {
+        let Some(padre) = hilo.padre else { return Ok(false) };
+        Ok(self.repo.hilo(padre)?.copia == hilo.copia)
+    }
+
+    pub(crate) fn mudanza(&self) -> MutexGuard<'_, ()> {
         self.mudanza.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// Primero se anota y luego se mueve: si la app muere en medio, `restaurar` y `vaciar` ven dónde quedó.
     pub(crate) fn borrar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         let _mudanza = self.mudanza();
+        // Mover la carpeta de su padre, nunca.
+        if self.comparte_carpeta(&self.repo.hilo(hilo)?)? {
+            return Err(ErrorHilos::EsAyudante);
+        }
         let datos = {
-            let (_activos, datos) = self.quieto(hilo)?;
+            let (activos, datos) = self.quieto(hilo)?;
             if sin_carpeta(datos.situacion) {
                 return Err(ErrorHilos::EnPapelera);
             }
+            self.sin_ayudantes_trabajando(&activos, hilo)?;
             self.situar(hilo, Situacion::EnPapelera)?;
             datos
         };
@@ -199,6 +233,7 @@ impl Interno {
         if datos.situacion != Situacion::EnPapelera {
             return Err(ErrorHilos::FueraDePapelera);
         }
+        self.sin_ayudantes_trabajando(&self.activos(), hilo)?;
         let guardada = self.en_papelera(hilo);
         let proyecto = self.proyecto(datos.proyecto)?.carpeta;
         let sin_mover = datos.copia.as_ref().is_some_and(|c| self.servicios.git.reconoce(&proyecto, c));
@@ -212,7 +247,7 @@ impl Interno {
     }
 }
 
-fn de_motivo(motivo: Motivo) -> ErrorHilos {
+pub(crate) fn de_motivo(motivo: Motivo) -> ErrorHilos {
     match motivo {
         Motivo::Error(detalle) => ErrorHilos::CopiaInvalida(detalle),
         otro => ErrorHilos::Base(format!("{otro:?}")),

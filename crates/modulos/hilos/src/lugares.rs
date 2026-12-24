@@ -33,7 +33,9 @@ impl Interno {
         if !lugares.fila.contains(&hilo) {
             lugares.fila.push_back(hilo);
         }
-        if lugares.fila.front() != Some(&hilo) || lugares.ocupados.len() >= self.repo.tope()? {
+        if lugares.fila.front() != Some(&hilo)
+            || lugares.ocupados.len() >= usize::from(self.repo.ajustes()?.hilos_a_la_vez)
+        {
             return Ok(false);
         }
         lugares.fila.pop_front();

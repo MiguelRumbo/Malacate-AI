@@ -75,6 +75,7 @@ impl Motor for MotorAntigravity {
         let casa = std::env::home_dir().ok_or_else(|| ErrorMotor::Falla("No encuentro la carpeta personal".into()))?;
         let (carpeta, escribe) = (pedido.carpeta.clone(), pedido.modo != Modo::Plan);
         let lecturas = pedido.lecturas.clone();
+        let ayudantes = pedido.ayudantes.clone();
         let traductor = Traductor::nuevo(pedido);
         let mut encierro = encerrar(&encierro::Pedido {
             programa: PROGRAMA,
@@ -87,6 +88,7 @@ impl Motor for MotorAntigravity {
             guarda: &self.guarda(&carpeta),
             propias_fijas: PROPIAS_FIJAS,
             clave: CLAVE,
+            ayudantes: ayudantes.as_ref(),
         })?;
         let argumentos = std::mem::take(&mut encierro.argumentos);
         let sesion = SesionCli::abrir_con(encierro::BWRAP, argumentos, &carpeta, &[], traductor)?;
@@ -771,6 +773,7 @@ mod pruebas {
             nombre: "malacate".into(),
             programa: "/bin/ensayo".into(),
             argumentos: vec!["ayudante".into()],
+            llave: None,
         });
         let mut t = Traductor::nuevo(p);
         t.abrir();
@@ -1131,6 +1134,7 @@ mod pruebas {
             guarda: datos.path(),
             propias_fijas: PROPIAS_FIJAS,
             clave: CLAVE,
+            ayudantes: None,
         };
         let encierro = encerrar(&pedido).unwrap();
         let arranque = Arranque {

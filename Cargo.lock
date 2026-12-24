@@ -524,6 +524,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "delegacion"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "getrandom 0.3.4",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "deranged"
 version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1723,6 +1733,7 @@ dependencies = [
  "contexto",
  "contratos",
  "cuotas",
+ "delegacion",
  "git",
  "hilos",
  "motores",
@@ -1731,6 +1742,7 @@ dependencies = [
  "proyectos",
  "reparto",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

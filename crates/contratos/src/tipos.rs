@@ -4,7 +4,7 @@ use crate::ajustes::{Ajustes, Apariencia};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::git::{Copia, ErrorGit, EstadoCopia};
-use crate::reparto::PorQue;
+use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
 use ts_rs::{Config, TS};
@@ -36,12 +36,19 @@ fn tipos_de_pantalla_al_dia() {
         Proyecto,
         ErrorProyectos,
         PorQue,
+        Tarea,
+        OrigenDeRegla,
+        Preferencia,
+        ReglaDeReparto,
+        Eleccion,
         Motivo,
         Estado,
         Situacion,
         Hilo,
         Nuevo,
         Abierto,
+        Parte,
+        Apertura,
         Entrega,
         Envio,
         EnCola,

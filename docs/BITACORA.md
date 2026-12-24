@@ -384,3 +384,40 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] Probar el 1C y el 2A con IAs reales. Gasta cuota: pide permiso. El PR 7 se unió a `main` desde la cuenta de MiguelRumbo antes de esa prueba.
 - [ ] MiguelRumbo confirma si `~/Malacate` le parece bien para las copias.
 - [ ] Windows 11 y macOS, igual que el 1C.
+
+## 2026-12-24: Corte 2B, reparto y ayudantes
+
+**Contexto:** MiguelRumbo pidió planear, repartir entre agentes y seguir hasta agotar el límite de 5 horas. Él mismo arrancará la sesión de la nube con Claude Duet.
+
+**Hecho:**
+- Una IA puede pedir hasta tres ayudantes de otras IAs, consultar en qué van y recoger su respuesta.
+- El chat del proyecto puede proponer hilos. La persona ajusta cada parte y decide cuáles se abren.
+- Equipo › Reparto: reglas de quién hace qué, que se editan, ordenan y apagan, con «Probar con un ejemplo». Equipo › Agentes: cada ayudante con su IA y su motivo, Detener y Cambiar de IA.
+- Los contratos y el [ADR 0016](adr/0016-servidor-de-ayudantes.md) se escribieron primero. Después, cuatro agentes Sonnet construyeron a la vez reparto, servidor, hilos y pantallas, cada uno en sus archivos.
+
+**Decisiones:**
+- [MiguelRumbo] La nube la arranca él con Claude Duet; aquí no se programa nada.
+- [Claude→MiguelRumbo] La llave de los ayudantes va en un archivo privado y no en una variable de entorno: dos de las CLIs la mostrarían en la lista de programas.
+- [Claude→MiguelRumbo] Antigravity pregunta cada vez que usa la herramienta de ayudantes. No hay forma segura de distinguir el servidor de Malacate de otro con el mismo nombre.
+- [Claude→MiguelRumbo] De fábrica, los ayudantes vienen encendidos. Se apagan en Ajustes › Hilos.
+- [Claude] Las reglas de fábrica quedaron en siete: cuatro eligen IA y tres son consejos. Las demás de la investigación son límites que ya aplica la app o no tienen todavía cómo medirse.
+
+**Imprevistos:**
+- Un hilo que esperaba cuota le preguntaba sus modelos cada segundo a una CLI que no contestaba. Corregido: espera cinco minutos.
+
+**Comprobado:** todas las pruebas de Rust y las 107 de pantalla. Una prueba recorre servidor, puente, llave, reglas y Git de verdad con IAs simuladas. El encierro de Antigravity se probó con `bwrap` real. Las pantallas se vieron en el navegador, en claro, oscuro y angosto; en la ventana de Linux, no.
+
+**Auditoría de seguridad** (otro agente, solo lectura): cinco hallazgos, todos corregidos con su prueba.
+- Alta: una IA podía pedir ayudantes uno tras otro sin fin. Ahora son nueve por turno.
+- Media: la llave quedaba en disco todo el turno y otra IA podía usarla. Ahora se borra con el primer mensaje.
+- Media: el encargo viajaba a otra empresa sin tapar secretos.
+- Baja: el encargo parecía escrito por la persona. Ahora dice que lo escribió una IA.
+- Baja: una propuesta podía esconder texto con caracteres invisibles.
+
+**Imprevisto:** una prueba falló una vez de cada muchas y destapó una carrera real: a veces cabía un cuarto ayudante. Es la misma causa de L-0015, en otra función. Corregida.
+
+**Pendientes:**
+- [ ] Con 16 copias de las pruebas a la vez fallan a veces `rf_16`, `rf_18` y `rf_28`, por tiempos de la prueba. Con una sola, no.
+- [ ] Probar con las tres IAs reales que llaman bien a `delegar`. Previsto: 12 mensajes; pide permiso.
+- [ ] Otra IA debe revisar las reglas de fábrica donde gana Claude.
+- [ ] Al empaquetar como AppImage, comprobar que Antigravity encerrada puede abrir el puente.

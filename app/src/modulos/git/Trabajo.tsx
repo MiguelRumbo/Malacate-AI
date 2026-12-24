@@ -9,6 +9,8 @@ import "./git.css";
 
 const t = textos.trabajo;
 
+export const esPrincipal = (h: Hilo) => h.copia === null && h.padre === null;
+
 export const nombreHilo = (h: Hilo) => visible(h.titulo ?? nombreCopia({ carpeta: h.copia ?? "" }));
 
 /** Trabajo que se perdería o se olvidaría: archivos sin guardar o commits que el proyecto no tiene. */
@@ -30,12 +32,15 @@ type Props = {
   hilos: Hilo[];
   alAbrir: (hilo: Hilo, nuevo: boolean) => void;
   alCrear: () => void;
+  /** El de un ayudante dice de quién es. */
+  nombreDe: (hilo: Hilo) => string;
+  alVer: (hilo: Hilo) => void;
   /** Lo que se puede hacer con un hilo. `alHecho`: algo cambió. */
   acciones: (hilo: Hilo, nombre: string, alHecho: () => void) => ReactNode;
 };
 
 /** Se usa con `key` del proyecto. */
-export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, acciones }: Props) {
+export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, alVer, acciones }: Props) {
   const [copias, setCopias] = useState<Copia[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -78,8 +83,11 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, acciones }:
       {orden?.length === 0 && <p>{t.vacio}</p>}
       <ul>
         {orden?.map((copia) => {
-          const hilo = hilos.find((h) => h.copia === copia.carpeta);
-          const nombre = hilo ? nombreHilo({ ...hilo, titulo: hilo.titulo ?? nombreCopia(copia) }) : visible(nombreCopia(copia));
+          // Un ayudante en Plan comparte la carpeta de quien lo pidió: esa copia es de él.
+          const suyos = hilos.filter((h) => h.copia === copia.carpeta);
+          const hilo = suyos.find((h) => h.padre === null);
+          const ayudante = hilo ? undefined : suyos[0];
+          const nombre = ayudante ? nombreDe(ayudante) : hilo ? nombreHilo({ ...hilo, titulo: hilo.titulo ?? nombreCopia(copia) }) : visible(nombreCopia(copia));
           return (
             <li key={copia.carpeta}>
               <div>
@@ -97,7 +105,11 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, acciones }:
                   </details>
                 )}
               </div>
-              {copia.estado.tipo === "Sana" && (
+              {ayudante ? (
+                <Boton aria-label={`${t.abrir}: ${nombre}`} onClick={() => alVer(ayudante)}>
+                  {t.abrir}
+                </Boton>
+              ) : copia.estado.tipo === "Sana" && (
                 <Boton
                   variante={aMedias(copia) ? "principal" : "secundario"}
                   aria-label={`${hilo ? t.abrir : t.retomar}: ${nombre}`}
@@ -120,8 +132,8 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, acciones }:
             {papelera.map((h) => (
               <li key={h.id}>
                 <div>
-                  <strong>{nombreHilo(h)}</strong>
-                  {acciones(h, nombreHilo(h), leer)}
+                  <strong>{nombreDe(h)}</strong>
+                  {acciones(h, nombreDe(h), leer)}
                 </div>
               </li>
             ))}

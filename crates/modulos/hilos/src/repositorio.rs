@@ -1,9 +1,11 @@
 //! Todo el SQL del módulo.
 
 use crate::turno::Salida;
+use contratos::ajustes::Ajustes;
 use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::Ia;
+use contratos::permisos::Modo;
 use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
 
@@ -72,6 +74,32 @@ ALTER TABLE hilos ADD COLUMN situacion TEXT NOT NULL DEFAULT '"Abierto"';
 ALTER TABLE sesiones ADD COLUMN entregas INTEGER NOT NULL DEFAULT 0;
 "#;
 
+/// Un ayudante comparte la carpeta de su padre en Plan: la copia solo es única entre los demás. `propuesta` es el
+/// número del evento del que salió un hilo, y `propuestas` las que ya se reclamaron.
+const AYUDANTES: &str = r#"
+CREATE TABLE hilos_antes AS SELECT * FROM hilos;
+PRAGMA defer_foreign_keys = ON;
+DROP TABLE hilos;
+CREATE TABLE hilos (
+    id INTEGER PRIMARY KEY,
+    proyecto INTEGER NOT NULL,
+    copia TEXT NOT NULL DEFAULT '',
+    estado TEXT NOT NULL,
+    espera TEXT,
+    titulo TEXT,
+    desde TEXT,
+    situacion TEXT NOT NULL DEFAULT '"Abierto"',
+    padre INTEGER REFERENCES hilos (id),
+    propuesta INTEGER
+);
+INSERT INTO hilos (id, proyecto, copia, estado, espera, titulo, desde, situacion)
+    SELECT id, proyecto, copia, estado, espera, titulo, desde, situacion FROM hilos_antes;
+DROP TABLE hilos_antes;
+CREATE UNIQUE INDEX hilos_por_copia ON hilos (proyecto, copia) WHERE padre IS NULL;
+CREATE INDEX ayudantes_de_un_hilo ON hilos (padre) WHERE padre IS NOT NULL;
+CREATE TABLE propuestas (evento INTEGER PRIMARY KEY);
+"#;
+
 /// Lo que una sesión ya recibió, además de la conversación.
 #[derive(Clone)]
 pub(crate) struct Sabe {
@@ -99,7 +127,7 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS])
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES])
             .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
@@ -124,10 +152,114 @@ impl Repositorio {
                 params![proyecto, copia, listo],
             )?;
             c.query_row(
-                &format!("SELECT {HILO} FROM hilos WHERE proyecto = ?1 AND copia = ?2"),
+                &format!("SELECT {HILO} FROM hilos WHERE proyecto = ?1 AND copia = ?2 AND padre IS NULL"),
                 params![proyecto, copia],
                 leer_hilo,
             )
+        })
+    }
+
+    pub fn crear_ayudante(
+        &self,
+        padre: &Hilo,
+        copia: &str,
+        titulo: &str,
+        desde: Option<&str>,
+    ) -> Result<i64, ErrorHilos> {
+        self.con(|c| {
+            let listo = json(serde_json::to_string(&Estado::Listo))?;
+            c.execute(
+                "INSERT INTO hilos (proyecto, padre, copia, estado, titulo, desde) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![padre.proyecto, padre.id, copia, listo, tapar(titulo), desde],
+            )?;
+            Ok(c.last_insert_rowid())
+        })
+    }
+
+    pub fn ayudantes(&self, padre: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(&format!("SELECT {HILO} FROM hilos WHERE padre = ?1 ORDER BY id"))?
+                .query_map([padre], leer_hilo)?
+                .collect()
+        })
+    }
+
+    /// Si esa carpeta es la copia propia de un ayudante.
+    pub fn de_ayudante(&self, proyecto: i64, copia: &str) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM hilos h JOIN hilos p ON p.id = h.padre
+                 WHERE h.proyecto = ?1 AND h.copia = ?2 AND p.copia <> h.copia AND h.situacion <> ?3)",
+                params![proyecto, copia, json(serde_json::to_string(&Situacion::Vaciado))?],
+                |f| f.get(0),
+            )
+        })
+    }
+
+    /// Con qué se abrió su último turno.
+    pub fn ultimo_inicio(&self, hilo: i64) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
+        let contenido: Option<Evento> = self.con(|c| {
+            c.query_row(
+                "SELECT numero, turno, cuando, contenido FROM eventos
+                 WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"Inicio\"%' ORDER BY numero DESC LIMIT 1",
+                [hilo],
+                evento,
+            )
+            .optional()
+        })?;
+        Ok(contenido.and_then(|e| match e.contenido {
+            Contenido::Inicio { ia, modelo, modo, .. } => Some((ia, modelo, modo)),
+            _ => None,
+        }))
+    }
+
+    /// Las partes propuestas en ese evento de ese hilo.
+    pub fn es_propuesta(&self, hilo: i64, numero: i64) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM eventos WHERE hilo = ?1 AND numero = ?2
+                 AND contenido LIKE '{\"tipo\":\"Propuesta\",%')",
+                [hilo, numero],
+                |f| f.get(0),
+            )
+        })
+    }
+
+    /// `false`: ya la había reclamado otro.
+    pub fn reclamar(&self, propuesta: i64) -> Result<bool, ErrorHilos> {
+        self.con(|c| Ok(c.execute("INSERT OR IGNORE INTO propuestas (evento) VALUES (?1)", [propuesta])? == 1))
+    }
+
+    pub fn soltar_propuesta(&self, propuesta: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("DELETE FROM propuestas WHERE evento = ?1", [propuesta]).map(drop))
+    }
+
+    pub fn salio_de(&self, hilo: i64, propuesta: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET propuesta = ?2 WHERE id = ?1", [hilo, propuesta]).map(drop))
+    }
+
+    /// Las que la app no alcanzó a cerrar. Si algún hilo suyo llegó a tener mensaje, queda abierta, aunque falten
+    /// partes: repetirlas a ciegas es peor que pedirlas otra vez. Si no, se puede volver a abrir.
+    pub fn recuperar_propuestas(&self) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let dicha = "SELECT 1 FROM eventos e WHERE e.contenido =
+                         json_object('tipo', 'PropuestaAbierta', 'dato', json_object('propuesta', p.evento))";
+            let a_medias: Vec<(i64, i64, i64, bool)> = c
+                .prepare(&format!(
+                    "SELECT p.evento, e.hilo, e.turno, EXISTS (SELECT 1 FROM hilos h JOIN mensajes m ON m.hilo = h.id
+                                                               WHERE h.propuesta = p.evento)
+                     FROM propuestas p JOIN eventos e ON e.numero = p.evento WHERE NOT EXISTS ({dicha})"
+                ))?
+                .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?)))?
+                .collect::<rusqlite::Result<_>>()?;
+            for (propuesta, hilo, turno, empezada) in a_medias {
+                if empezada {
+                    agregar(c, hilo, turno, &[Contenido::PropuestaAbierta { propuesta }], None)?;
+                } else {
+                    c.execute("DELETE FROM propuestas WHERE evento = ?1", [propuesta])?;
+                }
+            }
+            Ok(())
         })
     }
 
@@ -413,9 +545,8 @@ impl Repositorio {
         .map(|m| m.map(|m| m.envio))
     }
 
-    pub fn tope(&self) -> Result<usize, ErrorHilos> {
-        let ajustes = nucleo::leer_ajustes(&self.0).map_err(|e| ErrorHilos::Base(e.to_string()))?;
-        Ok(ajustes.hilos_a_la_vez.into())
+    pub fn ajustes(&self) -> Result<Ajustes, ErrorHilos> {
+        nucleo::leer_ajustes(&self.0).map_err(|e| ErrorHilos::Base(e.to_string()))
     }
 
     /// Lo que quedó sin salir por falta de cuota o de lugar.
@@ -572,7 +703,7 @@ fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<
 }
 
 const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
-    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1)";
+    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1), padre";
 
 fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
     let copia: String = fila.get(2)?;
@@ -581,6 +712,7 @@ fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
         proyecto: fila.get(1)?,
         copia: (!copia.is_empty()).then(|| copia.into()),
         estado: json(serde_json::from_str(&fila.get::<_, String>(3)?))?,
+        padre: fila.get(7)?,
         titulo: fila.get(4)?,
         situacion: json(serde_json::from_str(&fila.get::<_, String>(5)?))?,
         ia: fila.get::<_, Option<String>>(6)?.map(|ia| json(serde_json::from_str(&ia))).transpose()?,
@@ -612,6 +744,18 @@ fn tapado(contenido: &Contenido) -> Contenido {
             rama: e.rama.as_deref().map(tapar),
             ..e
         }),
+        Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla } => {
+            Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla: regla.as_deref().map(tapar) }
+        }
+        Contenido::Ayudante { hilo, titulo, tarea, por_que } => {
+            Contenido::Ayudante { hilo, titulo: tapar(&titulo), tarea, por_que: tapar(&por_que) }
+        }
+        Contenido::Propuesta(partes) => Contenido::Propuesta(
+            partes
+                .into_iter()
+                .map(|p| Parte { titulo: tapar(&p.titulo), objetivo: tapar(&p.objetivo), tarea: p.tarea })
+                .collect(),
+        ),
         otro => otro,
     }
 }
@@ -697,6 +841,45 @@ mod pruebas {
             desde = Some(primero.numero);
         }
         assert_eq!(vistos, TOTAL);
+    }
+
+    #[test]
+    fn rnf_12_abre_una_base_del_corte_2a() {
+        let t = tempfile::tempdir().unwrap();
+        let base = Base::abrir(&t.path().join("a.db")).unwrap();
+        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS]).unwrap();
+        base.con(|c| {
+            c.execute_batch(
+                r#"INSERT INTO hilos (id, proyecto, copia, estado, espera, titulo, desde, situacion) VALUES
+                       (3, 1, '', '{"tipo":"Listo"}', NULL, NULL, NULL, '"Abierto"'),
+                       (4, 1, '/copia', '{"tipo":"EsperaLugar"}', '{"m":1}', 'Pago', 'c0', '"Archivado"');
+                   INSERT INTO mensajes (id, hilo, envio, situacion) VALUES
+                       (9, 4, '{"texto":"hola","ia":null,"modelo":null,"esfuerzo":null,"modo":"Auto"}', 'enviado');
+                   INSERT INTO turnos (id, hilo, mensaje, ia, recibido) VALUES (5, 4, 9, '"Claude"', 1);
+                   INSERT INTO sesiones (hilo, ia, sesion, entregas) VALUES (4, '"Claude"', 's1', 7);"#,
+            )
+        })
+        .unwrap();
+
+        let repo = Repositorio::nuevo(base.clone()).unwrap();
+        let hilo = repo.hilo(4).unwrap();
+        assert_eq!((hilo.titulo.as_deref(), hilo.padre, hilo.ia), (Some("Pago"), None, Some(Ia::Claude)));
+        assert_eq!((hilo.situacion, hilo.estado), (Situacion::Archivado, Estado::EsperaLugar));
+        assert_eq!(
+            (repo.desde(4).unwrap().as_deref(), repo.sesion(4, Ia::Claude).unwrap().unwrap().1.entregas),
+            (Some("c0"), 7)
+        );
+        assert_eq!(repo.envio(9, false).unwrap().unwrap().tarea, None);
+        // La copia sigue siendo única entre los hilos; un ayudante la comparte sin ser el que se encuentra por ella.
+        assert_eq!(repo.abrir_hilo(1, "/copia").unwrap().id, 4);
+        let ayudante = repo.crear_ayudante(&repo.hilo(4).unwrap(), "/copia", "mira", None).unwrap();
+        assert_ne!(ayudante, 4);
+        assert_eq!(repo.abrir_hilo(1, "/copia").unwrap().id, 4);
+        let repetida = "INSERT INTO hilos (proyecto, copia, estado) VALUES (1, '/copia', '')";
+        assert!(base.con(|c| c.execute(repetida, [])).is_err());
+        let sueltas: i64 =
+            base.con(|c| c.query_row("SELECT COUNT(*) FROM pragma_foreign_key_check", [], |f| f.get(0))).unwrap();
+        assert_eq!(sueltas, 0);
     }
 
     #[test]

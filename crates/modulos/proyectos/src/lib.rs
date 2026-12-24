@@ -6,6 +6,7 @@ use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos, Reglas, Relevo};
+use contratos::reparto::{Regla, de_fabrica};
 use nucleo::{Avisos, Base, ErrorBase, carpeta_de_trabajo};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,7 +43,7 @@ impl Proyectos for ModuloProyectos {
             return Err(ErrorProyectos::NombreVacio);
         }
         let carpeta = self.carpeta_valida(carpeta)?;
-        let reglas = Reglas { ias: vec![ia], modo: Modo::Auto, relevo: Relevo::default() };
+        let reglas = Reglas { ias: vec![ia], modo: Modo::Auto, relevo: Relevo::default(), reparto: de_fabrica() };
         let proyecto = repositorio::insertar(&self.base, nombre, &carpeta, &reglas)
             .map_err(de_base)?
             .map_err(|proyecto| ErrorProyectos::CarpetaEnUso { proyecto })?;
@@ -65,10 +66,44 @@ impl Proyectos for ModuloProyectos {
         if reglas.ias.iter().enumerate().any(|(i, ia)| reglas.ias[..i].contains(ia)) {
             return regla("Hay una IA repetida en la lista.");
         }
+        revisar_reparto(&reglas.reparto).map_err(ErrorProyectos::ReglaInvalida)?;
         let proyecto =
             repositorio::guardar_reglas(&self.base, id, &reglas).map_err(de_base)?.ok_or(ErrorProyectos::NoExiste)?;
         self.anunciar(proyecto)
     }
+}
+
+/// El reparto llega de la pantalla: se revisa entero antes de guardar.
+fn revisar_reparto(reparto: &[Regla]) -> Result<(), String> {
+    if reparto.len() > 50 {
+        return Err("Son demasiadas reglas de reparto: el tope es 50.".into());
+    }
+    let corto = |valor: &Option<String>| valor.as_ref().is_none_or(|v| !v.trim().is_empty() && v.chars().count() <= 60);
+    for (i, regla) in reparto.iter().enumerate() {
+        if reparto[..i].iter().any(|otra| otra.id == regla.id) {
+            return Err("Hay dos reglas con el mismo número.".into());
+        }
+        if regla.texto.trim().is_empty() || regla.texto.chars().count() > 300 {
+            return Err("El texto de cada regla debe tener entre 1 y 300 caracteres.".into());
+        }
+        if !regla.tareas.is_empty() && regla.usa.is_empty() && !regla.otra_empresa {
+            return Err(format!("La regla «{}» no dice a quién usar: no elige ninguna IA.", regla.texto));
+        }
+        for (j, preferencia) in regla.usa.iter().enumerate() {
+            if !corto(&preferencia.modelo) {
+                return Err("El nombre del modelo debe tener entre 1 y 60 caracteres, o quedar sin poner.".into());
+            }
+            if !corto(&preferencia.esfuerzo) {
+                return Err("El esfuerzo debe tener entre 1 y 60 caracteres, o quedar sin poner.".into());
+            }
+            let modelo = |p: &Option<String>| p.as_deref().map(str::to_lowercase);
+            if regla.usa[..j].iter().any(|p| p.ia == preferencia.ia && modelo(&p.modelo) == modelo(&preferencia.modelo))
+            {
+                return Err(format!("La regla «{}» repite una IA con el mismo modelo.", regla.texto));
+            }
+        }
+    }
+    Ok(())
 }
 
 fn invalida(motivo: impl Into<String>) -> ErrorProyectos {

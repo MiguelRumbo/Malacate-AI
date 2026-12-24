@@ -3,6 +3,7 @@ import type { Ajustes as Valores } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
+import { Interruptor } from "../../ui/Interruptor";
 import { Pestanas } from "../../ui/Pestanas";
 import "./ajustes.css";
 
@@ -67,6 +68,15 @@ function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "aparie
       <p>{parte === "hilos" ? t.aLaVezDetalle : t.coloresDetalle}</p>
       {valor && parte === "hilos" && (
         <Pestanas juntas etiqueta={t.aLaVez} opciones={A_LA_VEZ} valor={String(valor.hilos_a_la_vez)} alElegir={(n) => void guardar({ hilos_a_la_vez: Number(n) })} />
+      )}
+      {valor && parte === "hilos" && (
+        <>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.ayudantes} encendido={valor.ayudantes} alCambiar={() => void guardar({ ayudantes: !valor.ayudantes })} />
+            <span>{t.ayudantes}</span>
+          </div>
+          <p>{t.ayudantesDetalle}</p>
+        </>
       )}
       {valor && parte === "apariencia" && (
         <Pestanas juntas etiqueta={t.colores} opciones={APARIENCIAS} valor={valor.apariencia} alElegir={(apariencia) => void guardar({ apariencia })} />

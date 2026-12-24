@@ -11,41 +11,120 @@ impl Reparto for ModuloReparto {
             return Eleccion::SinPermitidas;
         }
         let sirven: Vec<Ia> = caso.permitidas.iter().copied().filter(|ia| caso.disponibles.contains(ia)).collect();
-        let sigue = caso.actual.filter(|_| !caso.relevo.volver);
-        let orden = || {
-            let antes = [caso.pedida, sigue].into_iter().flatten().filter(|ia| sirven.contains(ia));
-            antes.chain(sirven.iter().copied())
-        };
-        let Some(esperada) = orden().next() else { return Eleccion::SinModo };
+        if sirven.is_empty() {
+            return Eleccion::SinModo;
+        }
         let hasta = |ia| caso.agotadas.iter().find(|(agotada, _)| *agotada == ia).map(|(_, hasta)| *hasta);
         let sin_cuota = |ia| hasta(ia).is_some() || caso.intentadas.contains(&ia);
+        let pedida = caso.pedida.filter(|ia| sirven.contains(ia));
+        let (candidatas, estorbo) = candidatas(caso, &sirven, &sin_cuota);
 
-        let Some(ia) = orden().find(|ia| !sin_cuota(*ia)) else {
-            let vuelve = sirven.iter().filter_map(|ia| Some((hasta(*ia)?, *ia))).min_by_key(|(hasta, _)| *hasta);
+        let Some(elegida) = candidatas.iter().find(|c| !sin_cuota(c.ia)) else {
+            let quedan = sirven.iter().filter(|ia| candidatas.iter().any(|c| c.ia == **ia));
+            let vuelve = quedan.filter_map(|ia| Some((hasta(*ia)?, *ia))).min_by_key(|(hasta, _)| *hasta);
             return match vuelve {
                 Some((hasta, ia)) if caso.relevo.esperar => Eleccion::Espera { ia, hasta },
+                _ if estorbo => Eleccion::Pregunta,
                 otra => Eleccion::SinCuota { reinicio: otra.map(|(hasta, _)| hasta) },
             };
         };
-        let de = caso.actual.unwrap_or(esperada);
-        let por_que = if caso.pedida == Some(ia) {
-            PorQue::APeticion
-        } else if sin_cuota(de) {
-            PorQue::SinCuota
-        } else {
-            PorQue::Reglas
-        };
-        if ia != de && por_que == PorQue::SinCuota && !caso.relevo.solo {
+        let ia = elegida.ia;
+        // Con una tarea, en el primer turno no hay a quién relevar, salvo a la que pidió la persona.
+        let primera = candidatas.first().map(|c| c.ia).filter(|_| caso.tarea.is_none());
+        let releva = caso.actual.or(pedida).or(primera).filter(|de| *de != ia).map(|de| {
+            let por_que = if pedida == Some(ia) {
+                PorQue::APeticion
+            } else if sin_cuota(de) {
+                PorQue::SinCuota
+            } else {
+                PorQue::Reglas
+            };
+            (de, por_que)
+        });
+        if matches!(releva, Some((_, PorQue::SinCuota))) && !caso.relevo.solo {
             return Eleccion::Pregunta;
         }
-        Eleccion::Trabaja { ia, releva: (ia != de).then_some((de, por_que)) }
+        let Candidata { modelo, esfuerzo, regla, .. } = elegida.clone();
+        Eleccion::Trabaja { ia, modelo, esfuerzo, regla, releva }
     }
+}
+
+/// Una forma de hacer el turno. La misma IA puede salir varias veces, con distinto modelo.
+#[derive(Clone)]
+struct Candidata {
+    ia: Ia,
+    modelo: Option<String>,
+    esfuerzo: Option<String>,
+    regla: Option<String>,
+}
+
+fn sin_preferencia(ia: Ia) -> Candidata {
+    Candidata { ia, modelo: None, esfuerzo: None, regla: None }
+}
+
+/// En orden de prioridad. El `bool` dice si «otra empresa» quitó alguna.
+fn candidatas(caso: &Caso, sirven: &[Ia], sin_cuota: &dyn Fn(Ia) -> bool) -> (Vec<Candidata>, bool) {
+    // La más específica; `min_by_key` se queda con la de más arriba si empatan.
+    let regla = caso.tarea.and_then(|tarea| {
+        let valen = caso.reglas.iter().filter(|r| r.encendida && r.tareas.contains(&tarea));
+        valen.min_by_key(|r| r.tareas.len())
+    });
+    let vetada = caso.construyo.filter(|_| regla.is_some_and(|r| r.otra_empresa));
+    let permitida = |c: &Candidata| vetada != Some(Empresa::de(c.ia, c.modelo.as_deref()));
+    let usa: Vec<Candidata> = regla
+        .into_iter()
+        .flat_map(|r| r.usa.iter().map(|p| preferida(caso, &r.texto, p)))
+        .filter(|c| sirven.contains(&c.ia))
+        .collect();
+
+    let pedida = caso.pedida.filter(|ia| sirven.contains(ia));
+    let sigue = caso.actual.filter(|ia| !caso.relevo.volver && sirven.contains(ia));
+    let sigue = sigue.into_iter().flat_map(|ia| {
+        let suyas = usa.iter().filter(move |c| c.ia == ia).map(|c| Candidata { regla: None, ..c.clone() });
+        suyas.chain([sin_preferencia(ia)])
+    });
+
+    let mut demas: Vec<Candidata> = sirven.iter().copied().map(sin_preferencia).collect();
+    if caso.tarea.is_some() && caso.actual.is_none() && caso.pedida.is_none() {
+        let gastado = |ia| caso.gastado.iter().find(|(de, _)| *de == ia).map(|(_, gastado)| *gastado);
+        if demas.iter().filter(|c| permitida(c) && !sin_cuota(c.ia)).all(|c| gastado(c.ia).is_some()) {
+            demas.sort_by_key(|c| gastado(c.ia));
+        }
+    }
+
+    let resto: Vec<Candidata> = sigue.chain(usa.iter().cloned()).chain(demas).collect();
+    let estorbo = !resto.iter().all(permitida);
+    // Lo que pide la persona va primero y ninguna regla lo quita.
+    let antes = pedida.map(sin_preferencia);
+    (antes.into_iter().chain(resto.into_iter().filter(permitida)).collect(), estorbo)
+}
+
+/// La preferencia de una regla, con el modelo que la CLI informa hoy.
+fn preferida(caso: &Caso, texto: &str, preferencia: &Preferencia) -> Candidata {
+    let Preferencia { ia, modelo, esfuerzo } = preferencia;
+    let mut candidata = Candidata { regla: Some(texto.to_string()), ..sin_preferencia(*ia) };
+    let Some(familia) = modelo.as_deref().map(str::to_lowercase) else {
+        candidata.esfuerzo.clone_from(esfuerzo);
+        return candidata;
+    };
+    let lista = caso.modelos.iter().find(|(de, _)| de == ia).map_or(&[][..], |(_, lista)| lista);
+    let contiene = |texto: &str| texto.to_lowercase().contains(&familia);
+    let hallado = lista
+        .iter()
+        .find(|m| m.id.to_lowercase() == familia)
+        .or_else(|| lista.iter().find(|m| contiene(&m.id) || contiene(&m.nombre)));
+    if let Some(hallado) = hallado {
+        candidata.modelo = Some(hallado.id.clone());
+        candidata.esfuerzo = esfuerzo.clone().filter(|e| hallado.esfuerzos.contains(e));
+    }
+    candidata
 }
 
 #[cfg(test)]
 mod pruebas {
     use super::*;
     use Ia::*;
+    use contratos::motores::Modelo;
     use contratos::proyectos::Relevo;
 
     fn caso() -> Caso {
@@ -57,15 +136,20 @@ mod pruebas {
             actual: Some(Claude),
             pedida: None,
             relevo: Relevo::default(),
+            tarea: None,
+            construyo: None,
+            reglas: vec![],
+            modelos: vec![],
+            gastado: vec![],
         }
     }
 
     fn trabaja(ia: Ia) -> Eleccion {
-        Eleccion::Trabaja { ia, releva: None }
+        Eleccion::Trabaja { ia, modelo: None, esfuerzo: None, regla: None, releva: None }
     }
 
     fn releva(ia: Ia, de: Ia, por_que: PorQue) -> Eleccion {
-        Eleccion::Trabaja { ia, releva: Some((de, por_que)) }
+        Eleccion::Trabaja { ia, modelo: None, esfuerzo: None, regla: None, releva: Some((de, por_que)) }
     }
 
     #[test]
@@ -154,6 +238,225 @@ mod pruebas {
         ];
         for (nombre, caso, esperado) in casos {
             assert_eq!(ModuloReparto.elegir(&caso), esperado, "{nombre}");
+        }
+    }
+
+    fn modelo(id: &str, nombre: &str, esfuerzos: &[&str]) -> Modelo {
+        Modelo { id: id.into(), nombre: nombre.into(), esfuerzos: esfuerzos.iter().map(|e| e.to_string()).collect() }
+    }
+
+    fn modelos() -> Vec<(Ia, Vec<Modelo>)> {
+        vec![
+            (
+                Claude,
+                vec![modelo("claude-haiku-9", "Haiku", &[]), modelo("claude-opus-9", "Opus", &["medium", "high"])],
+            ),
+            (Codex, vec![modelo("gpt-astra", "Astra", &["medium"]), modelo("gpt-luna", "Luna", &[])]),
+            (Antigravity, vec![modelo("claude-opus", "Claude Opus", &[]), modelo("g-3", "Gemini 3 Pro", &[])]),
+        ]
+    }
+
+    fn pref(ia: Ia, modelo: Option<&str>) -> Preferencia {
+        Preferencia { ia, modelo: modelo.map(Into::into), esfuerzo: None }
+    }
+
+    fn regla(texto: &str, tareas: &[Tarea], usa: Vec<Preferencia>) -> Regla {
+        let (texto, tareas) = (texto.into(), tareas.to_vec());
+        Regla { id: 1, texto, encendida: true, tareas, usa, otra_empresa: false, origen: Origen::Persona }
+    }
+
+    /// Primer turno de una tarea, con las reglas dadas.
+    fn tarea(tarea: Tarea, reglas: Vec<Regla>) -> Caso {
+        Caso { actual: None, tarea: Some(tarea), reglas, modelos: modelos(), ..caso() }
+    }
+
+    fn por_regla(ia: Ia, modelo: Option<&str>, regla: &str) -> Eleccion {
+        let (modelo, regla) = (modelo.map(Into::into), Some(regla.into()));
+        Eleccion::Trabaja { ia, modelo, esfuerzo: None, regla, releva: None }
+    }
+
+    fn elegir(caso: &Caso) -> Eleccion {
+        ModuloReparto.elegir(caso)
+    }
+
+    #[test]
+    fn rf_38_cambiar_una_regla_cambia_la_siguiente_eleccion() {
+        let antes = regla("a Codex", &[Tarea::Diseno], vec![pref(Codex, Some("astra"))]);
+        let despues = regla("a Claude", &[Tarea::Diseno], vec![pref(Claude, Some("OPUS"))]);
+        assert_eq!(elegir(&tarea(Tarea::Diseno, vec![antes])), por_regla(Codex, Some("gpt-astra"), "a Codex"));
+        let nueva = por_regla(Claude, Some("claude-opus-9"), "a Claude");
+        assert_eq!(elegir(&tarea(Tarea::Diseno, vec![despues])), nueva);
+    }
+
+    #[test]
+    fn rf_38_gana_la_mas_especifica_y_si_empatan_la_de_arriba() {
+        let ancha = regla("ancha", &[Tarea::Depurar, Tarea::Pruebas], vec![pref(Claude, None)]);
+        let arriba = regla("arriba", &[Tarea::Depurar], vec![pref(Codex, None)]);
+        let abajo = regla("abajo", &[Tarea::Depurar], vec![pref(Antigravity, None)]);
+        let caso = tarea(Tarea::Depurar, vec![ancha, arriba, abajo]);
+        assert_eq!(elegir(&caso), por_regla(Codex, None, "arriba"));
+    }
+
+    #[test]
+    fn una_regla_apagada_o_un_consejo_no_eligen() {
+        let apagada = Regla { encendida: false, ..regla("apagada", &[Tarea::Otra], vec![pref(Codex, None)]) };
+        let consejo = regla("consejo", &[], vec![pref(Codex, None)]);
+        assert_eq!(elegir(&tarea(Tarea::Otra, vec![apagada, consejo])), trabaja(Claude));
+    }
+
+    #[test]
+    fn rf_11_ninguna_regla_usa_una_ia_apagada() {
+        let a_codex = regla("a Codex", &[Tarea::Otra], vec![pref(Codex, None)]);
+        for caso in [
+            Caso { permitidas: vec![Claude], ..tarea(Tarea::Otra, vec![a_codex.clone()]) },
+            Caso { disponibles: vec![Claude], ..tarea(Tarea::Otra, vec![a_codex]) },
+        ] {
+            assert_eq!(elegir(&caso), trabaja(Claude));
+        }
+    }
+
+    #[test]
+    fn lo_que_la_persona_elige_a_mano_gana() {
+        let mut r = regla("a Codex", &[Tarea::Revisar], vec![pref(Codex, Some("astra")), pref(Claude, Some("opus"))]);
+        r.otra_empresa = true;
+        let caso = Caso { pedida: Some(Claude), construyo: Some(Empresa::Anthropic), ..tarea(Tarea::Revisar, vec![r]) };
+        assert_eq!(elegir(&caso), trabaja(Claude));
+    }
+
+    #[test]
+    fn la_que_venia_trabajando_sigue_con_el_modelo_de_la_regla() {
+        let r = regla("código", &[Tarea::Otra], vec![pref(Claude, Some("opus")), pref(Codex, None)]);
+        let sigue = Caso { actual: Some(Claude), ..tarea(Tarea::Otra, vec![r.clone()]) };
+        let con_opus = Eleccion::Trabaja {
+            ia: Claude,
+            modelo: Some("claude-opus-9".into()),
+            esfuerzo: None,
+            regla: None,
+            releva: None,
+        };
+        assert_eq!(elegir(&sigue), con_opus);
+
+        let sin_cuota = Caso { agotadas: vec![(Claude, 90)], ..sigue };
+        let relevo = Eleccion::Trabaja {
+            ia: Codex,
+            modelo: None,
+            esfuerzo: None,
+            regla: Some("código".into()),
+            releva: Some((Claude, PorQue::SinCuota)),
+        };
+        assert_eq!(elegir(&sin_cuota), relevo);
+        let pregunta = Caso { relevo: Relevo { solo: false, ..Relevo::default() }, ..sin_cuota };
+        assert_eq!(elegir(&pregunta), Eleccion::Pregunta);
+    }
+
+    #[test]
+    fn en_el_primer_turno_la_regla_no_releva_a_nadie() {
+        let r = regla("a Claude", &[Tarea::Otra], vec![pref(Claude, None), pref(Codex, None)]);
+        let caso = Caso {
+            agotadas: vec![(Claude, 90)],
+            relevo: Relevo { solo: false, ..Relevo::default() },
+            ..tarea(Tarea::Otra, vec![r])
+        };
+        assert_eq!(elegir(&caso), por_regla(Codex, None, "a Claude"));
+    }
+
+    #[test]
+    fn en_un_empate_va_la_que_tenga_mas_cuota() {
+        let gastado = vec![(Claude, 80), (Codex, 10), (Antigravity, 10)];
+        let caso = Caso { gastado, ..tarea(Tarea::Otra, vec![]) };
+        assert_eq!(elegir(&caso), trabaja(Codex));
+        // La que no tiene cuota no estorba aunque falte su dato.
+        let agotada =
+            Caso { agotadas: vec![(Claude, 90)], gastado: vec![(Codex, 50), (Antigravity, 5)], ..caso.clone() };
+        assert_eq!(elegir(&agotada), trabaja(Antigravity));
+        let sin_dato = Caso { gastado: vec![(Claude, 80), (Codex, 10)], ..caso.clone() };
+        assert_eq!(elegir(&sin_dato), trabaja(Claude));
+        let venia = Caso { actual: Some(Claude), ..caso };
+        assert_eq!(elegir(&venia), trabaja(Claude));
+    }
+
+    #[test]
+    fn un_modelo_que_ya_no_existe_no_detiene_el_turno() {
+        let con = |modelo: &str, esfuerzo: &str| {
+            let usa = vec![Preferencia { esfuerzo: Some(esfuerzo.into()), ..pref(Claude, Some(modelo)) }];
+            elegir(&tarea(Tarea::Otra, vec![regla("r", &[Tarea::Otra], usa)]))
+        };
+        let trabaja_con = |modelo: Option<&str>, esfuerzo: Option<&str>| Eleccion::Trabaja {
+            ia: Claude,
+            modelo: modelo.map(Into::into),
+            esfuerzo: esfuerzo.map(Into::into),
+            regla: Some("r".into()),
+            releva: None,
+        };
+        assert_eq!(con("fable", "high"), trabaja_con(None, None));
+        assert_eq!(con("opus", "high"), trabaja_con(Some("claude-opus-9"), Some("high")));
+        assert_eq!(con("haiku", "high"), trabaja_con(Some("claude-haiku-9"), None));
+
+        // El id igual gana a uno que solo lo contiene, y sin familia el esfuerzo va tal cual.
+        let lista = vec![(Claude, vec![modelo("opus-mini", "Mini", &[]), modelo("Opus", "Opus", &[])])];
+        let exacto = regla("r", &[Tarea::Otra], vec![pref(Claude, Some("opus"))]);
+        let caso = Caso { modelos: lista, ..tarea(Tarea::Otra, vec![exacto]) };
+        assert_eq!(elegir(&caso), trabaja_con(Some("Opus"), None));
+        let usa = vec![Preferencia { esfuerzo: Some("high".into()), ..pref(Claude, None) }];
+        let caso = tarea(Tarea::Otra, vec![regla("r", &[Tarea::Otra], usa)]);
+        assert_eq!(elegir(&caso), trabaja_con(None, Some("high")));
+    }
+
+    #[test]
+    fn rf_38_revisa_otra_empresa() {
+        let usa =
+            vec![pref(Claude, Some("opus")), pref(Antigravity, Some("claude")), pref(Antigravity, Some("gemini"))];
+        let r = Regla { otra_empresa: true, ..regla("otra", &[Tarea::Revisar], usa) };
+        let revisar = Caso { construyo: Some(Empresa::Anthropic), ..tarea(Tarea::Revisar, vec![r.clone()]) };
+        // Ni Claude ni el Claude de Antigravity: su Gemini.
+        assert_eq!(elegir(&revisar), por_regla(Antigravity, Some("g-3"), "otra"));
+        // Fuera de la regla también se quita a la empresa que construyó.
+        let sin_agy = Caso { permitidas: vec![Claude, Codex], actual: Some(Claude), ..revisar.clone() };
+        let relevo = Eleccion::Trabaja {
+            ia: Codex,
+            modelo: None,
+            esfuerzo: None,
+            regla: None,
+            releva: Some((Claude, PorQue::Reglas)),
+        };
+        assert_eq!(elegir(&sin_agy), relevo);
+
+        let solo_claude = Caso { permitidas: vec![Claude], ..revisar.clone() };
+        assert_eq!(elegir(&solo_claude), Eleccion::Pregunta);
+        let otras_agotadas = Caso { agotadas: vec![(Codex, 90), (Antigravity, 70)], ..revisar.clone() };
+        assert_eq!(elegir(&otras_agotadas), Eleccion::Espera { ia: Antigravity, hasta: 70 });
+        let sin_esperar = Caso { relevo: Relevo { esperar: false, ..Relevo::default() }, ..otras_agotadas };
+        assert_eq!(elegir(&sin_esperar), Eleccion::Pregunta);
+
+        let nadie = Caso { construyo: None, ..revisar };
+        assert_eq!(elegir(&nadie), por_regla(Claude, Some("claude-opus-9"), "otra"));
+    }
+
+    #[test]
+    fn las_reglas_de_fabrica_eligen_en_cada_tarea() {
+        use Tarea::*;
+        let tabla = [
+            (Implementar, Claude, Some("claude-opus-9")),
+            (Reorganizar, Claude, Some("claude-opus-9")),
+            (Depurar, Claude, Some("claude-opus-9")),
+            (Diseno, Codex, Some("gpt-astra")),
+            (Revisar, Codex, None),
+            (Sencilla, Codex, Some("gpt-luna")),
+            (Planear, Claude, None),
+            (Terminal, Claude, None),
+            (Investigar, Claude, None),
+            (Documentar, Claude, None),
+            (Pruebas, Claude, None),
+            (Otra, Claude, None),
+        ];
+        for (cual, ia, modelo) in tabla {
+            let eleccion = elegir(&tarea(cual, de_fabrica()));
+            let Eleccion::Trabaja { ia: elegida, modelo: con, regla, releva: None, .. } = eleccion else {
+                panic!("{cual:?}: {eleccion:?}");
+            };
+            assert_eq!((elegida, con.as_deref()), (ia, modelo), "{cual:?}");
+            let decide = de_fabrica().into_iter().find(|r| r.tareas.contains(&cual)).map(|r| r.texto);
+            assert_eq!(regla, decide, "{cual:?}");
         }
     }
 }

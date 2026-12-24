@@ -117,13 +117,17 @@ El hilo recibe objetivo, decisiones, archivos fijados y estado de Git; **no** la
 
 # Corte 2B: reparto y ayudantes
 
-Rama `feat/etapa-2b-ayudantes`, desde la 2A. Primero el **ADR 0016: servidor de ayudantes**:
+Rama `feat/etapa-2b-ayudantes`, desde la 2A. Decisiones en el [ADR 0016](../adr/0016-servidor-de-ayudantes.md). Los contratos se escribieron primero y en un solo cambio, para que las piezas se construyan a la vez.
 
-1. **El servidor es el mismo programa de Malacate** con el argumento `ayudantes`. La CLI lo abre por entrada y salida estándar, que las tres aceptan, y él habla con la app por `127.0.0.1` en un puerto al azar.
-2. **La llave** nace con cada turno (32 bytes del sistema) y caduca con él. Va en una variable de entorno del servidor, nunca en sus argumentos, que otros programas pueden ver. `ServidorAyudantes` gana `entorno`.
-3. **Proponer hilos usa el mismo servidor:** la herramienta `proponer_hilos` solo se ofrece al chat principal, y solo guarda una propuesta. Abrir los hilos siempre lo hace la persona.
-4. **Un ayudante en Plan** trabaja en la carpeta de quien lo pidió, porque no escribe. Los demás reciben su propia copia, desde el último commit del padre.
-5. **Unir el trabajo de un ayudante** es de la IA que lo pidió, con Git y con el mismo freno. Malacate no une solo.
+| Ronda | Agente (Sonnet) | Piezas | Archivos que son suyos |
+|---|---|---|---|
+| 1 | Reparto | 1 | `crates/modulos/reparto`, `crates/modulos/proyectos` |
+| 1 | Servidor | 2 y la parte de 4 que atiende a la IA | `crates/modulos/delegacion`, `crates/modulos/motores` |
+| 1 | Hilos | 3 y la parte de 4 que guarda y abre | `crates/modulos/hilos` |
+| 1 | Pantallas | 5 | `app/src` |
+| 2 | Auditoría de seguridad | 6 | solo lee |
+
+Integra, prueba y hace los commits la sesión principal, que también une todo en `app/src-tauri`.
 
 | Orden | Pieza | Módulos | Puntaje | Se comprueba con |
 |---|---|---|---|---|
@@ -146,41 +150,41 @@ pub struct Preferencia { pub ia: Ia, pub modelo: Option<String>, pub esfuerzo: O
 
 `Caso` gana `tarea`, `construyo` (empresa del modelo) y `reglas`. `Trabaja` gana `modelo`, `esfuerzo` y `regla` con su texto. `modelo` es una familia (`opus`, `astra`): se busca en la lista que informa la CLI. Las doce [reglas de fábrica](../modulos/reparto.md#reglas-de-fábrica) se siembran por proyecto. Las que no eligen IA (1, 3, 7, 9 y 12) son texto que recibe la IA principal o límites de `delegacion`; se dice cuál es cuál.
 
-- [ ] `rf_38_cambiar_una_regla_cambia_la_siguiente_eleccion`, con el motivo a la vista.
-- [ ] `rf_38_gana_la_mas_especifica_y_si_empatan_la_de_arriba`
-- [ ] `rf_38_revisa_otra_empresa`: el Claude de Antigravity cuenta como Anthropic; si no hay otra empresa con cuota, pregunta.
-- [ ] `rf_11_ninguna_regla_usa_una_ia_apagada`
-- [ ] `en_un_empate_va_la_que_tenga_mas_cuota`, y sin dato de cuota, el orden del proyecto.
-- [ ] `un_modelo_que_ya_no_existe_no_detiene_el_turno`
-- [ ] Lo que la persona elige a mano gana siempre.
+- [x] `rf_38_cambiar_una_regla_cambia_la_siguiente_eleccion`, con el motivo a la vista.
+- [x] `rf_38_gana_la_mas_especifica_y_si_empatan_la_de_arriba`
+- [x] `rf_38_revisa_otra_empresa`: el Claude de Antigravity cuenta como Anthropic; si no hay otra empresa con cuota, pregunta.
+- [x] `rf_11_ninguna_regla_usa_una_ia_apagada`
+- [x] `en_un_empate_va_la_que_tenga_mas_cuota`, y sin dato de cuota, el orden del proyecto.
+- [x] `un_modelo_que_ya_no_existe_no_detiene_el_turno`
+- [x] Lo que la persona elige a mano gana siempre.
 
 ### 2B-2. Servidor
 
-- [ ] `rf_37_sin_llave_o_vencida_no_hace_nada`, con la llave de otro hilo y después de terminar el turno.
-- [ ] `rf_37_solo_escucha_en_este_equipo`
-- [ ] `rf_37_la_llave_no_sale_en_eventos_errores_ni_argumentos`
-- [ ] `rf_37_un_mensaje_enorme_o_a_medias_no_tumba_la_app`: tope de 1 MB y 10 s.
-- [ ] `rnf_06_apagado_no_arranca_nada`: sin herramientas, los hilos siguen igual.
-- [ ] En el encierro de Antigravity se ve el programa y se llega al puerto; se prueba con `bwrap` de verdad.
+- [x] `rf_37_sin_llave_o_vencida_no_hace_nada`, con la llave de otro hilo y después de terminar el turno.
+- [x] `rf_37_solo_escucha_en_este_equipo`
+- [x] `rf_37_la_llave_no_sale_en_errores_ni_argumentos`
+- [x] `rf_37_un_mensaje_enorme_o_a_medias_no_tumba_la_app`: tope de 1 MB y 10 s.
+- [x] `rnf_06_apagado_no_arranca_nada`: sin herramientas, los hilos siguen igual.
+- [x] En el encierro de Antigravity se ve el programa y se llega al puerto; se prueba con `bwrap` de verdad.
 
 ### 2B-3. Ayudantes
 
 `delegar(tarea, objetivo)` guarda el hilo hijo y contesta al instante con número, IA, motivo y cuántos archivos del padre no viajan. `estado` y `resultado` como en [`delegacion`](../modulos/delegacion.md).
 
-- [ ] `rf_37_un_ayudante_no_puede_delegar`: no recibe la herramienta, y si la llama se niega.
-- [ ] `rf_37_no_tiene_mas_libertad_que_el_padre`, también si el padre baja de modo a la mitad.
-- [ ] `rf_37_el_cuarto_se_rechaza_con_su_motivo`; no gasta lugar de los hilos.
-- [ ] `rf_37_dos_nunca_escriben_en_la_misma_copia`
-- [ ] `rf_39_detenerlo_no_deja_procesos` y `rf_39_cambiar_su_ia_deja_un_nudo`
-- [ ] `detener_al_padre_detiene_a_sus_ayudantes`
-- [ ] El permiso que pide un ayudante aparece en «Te necesita» con el nombre del padre.
+- [x] `rf_37_un_ayudante_no_puede_delegar`: no recibe la herramienta, y si la llama se niega.
+- [x] `rf_37_no_tiene_mas_libertad_que_el_padre`, también si el padre baja de modo a la mitad.
+- [x] `rf_37_el_cuarto_se_rechaza_con_su_motivo`; no gasta lugar de los hilos.
+- [x] `rf_37_dos_nunca_escriben_en_la_misma_copia`
+- [x] `rf_39_detenerlo_no_deja_procesos` y `rf_39_cambiar_su_ia_deja_un_nudo`
+- [x] `detener_al_padre_detiene_a_sus_ayudantes`
+- [x] El permiso que pide un ayudante aparece en «Te necesita» con el nombre del padre.
 
 ### 2B-4 y 2B-5. Propuesta y pantallas
 
-- [ ] `rf_30_proponer_no_abre_nada`; la persona cambia título, objetivo, IA y modo, quita partes y abre las que quiera.
-- [ ] `rf_30_una_propuesta_se_abre_una_sola_vez`, aunque se haga doble clic o se cierre la app.
-- [ ] Equipo › Reparto (pantalla 14): editar, ordenar con ratón y teclado, apagar y «Probar con un ejemplo», que solo llama a `reparto`.
-- [ ] Equipo › Agentes (pantalla 15): cada ayudante con IA, modelo, motivo, Detener y Cambiar de IA.
+- [x] `rf_30_proponer_no_abre_nada`; la persona cambia título, objetivo, IA y modo, quita partes y abre las que quiera.
+- [x] `rf_30_una_propuesta_se_abre_una_sola_vez`, aunque se haga doble clic o se cierre la app.
+- [x] Equipo › Reparto (pantalla 14): editar, ordenar con ratón y teclado, apagar y «Probar con un ejemplo», que solo llama a `reparto`.
+- [x] Equipo › Agentes (pantalla 15): cada ayudante con IA, modelo, motivo, Detener y Cambiar de IA.
 
 ---
 
@@ -233,5 +237,7 @@ Empieza con seis ajustes de la [versión mínima](../investigacion/aprendizaje-c
 
 ## Estado para retomar
 
-- Hechas: todo el corte 2A, en la rama `feat/etapa-2a-hilos`, con su pull request en borrador hacia `main`. Probado con IAs simuladas y Git real; con IAs reales, no.
-- Siguiente paso exacto: rama `feat/etapa-2b-ayudantes` desde `feat/etapa-2a-hilos`, y el ADR 0016.
+- Hechas: el corte 2A (rama `feat/etapa-2a-hilos`, [PR 8](https://github.com/MiguelRumbo/Malacate-AI/pull/8), en borrador) y el corte 2B (rama `feat/etapa-2b-ayudantes`, que nace de la 2A). Probados con IAs simuladas y Git real; con IAs reales, no.
+- La auditoría de seguridad del 2B está hecha y sus cinco hallazgos, corregidos.
+- Siguiente paso exacto: rama `feat/etapa-2c-consumo-y-aprendizaje` desde `feat/etapa-2b-ayudantes`, y la pieza 2C-1. Antes de escribir código, los contratos de `consumo` y `aprendizaje` en un solo cambio.
+- No unir ningún pull request sin el sí de MiguelRumbo.

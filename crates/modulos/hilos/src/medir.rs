@@ -88,7 +88,7 @@ mod pruebas {
     }
 
     fn inicio() -> Contenido {
-        Contenido::Inicio { ia: Ia::Claude, modelo: None, esfuerzo: None, modo: Modo::Auto, paquete: None }
+        Contenido::Inicio { ia: Ia::Claude, modelo: None, esfuerzo: None, modo: Modo::Auto, paquete: None, regla: None }
     }
 
     #[test]

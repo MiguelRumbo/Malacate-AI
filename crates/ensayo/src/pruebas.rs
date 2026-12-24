@@ -165,6 +165,7 @@ pub fn ayudante(motor: &dyn Motor, opciones: &Opciones, carpeta: &Path, programa
         nombre: "malacate".into(),
         programa: programa.to_path_buf(),
         argumentos: vec!["ayudante".into(), senal.clone()],
+        llave: None,
     });
     let turno = correr(motor, pedido, opciones.limite);
     let bien = match turno.cierre {

@@ -1,7 +1,7 @@
 //! Encierra una CLI que actúa sin consultar: solo ve sus herramientas y solo escribe en su copia (ADR 0012).
 
 use crate::proceso::buscar;
-use contratos::motores::{Decision, ErrorMotor, EventoMotor, Sesion};
+use contratos::motores::{Decision, ErrorMotor, EventoMotor, ServidorAyudantes, Sesion};
 use nucleo::{es_credencial, es_protegida};
 use std::collections::{BTreeSet, VecDeque};
 use std::env;
@@ -56,6 +56,8 @@ pub struct Pedido<'a> {
     pub propias_fijas: &'a [&'a str],
     /// Cómo se busca su sesión en el llavero.
     pub clave: &'a [(&'a str, &'a str)],
+    /// El puente y su llave: de los datos de Malacate es lo único que entra, y solo para leer.
+    pub ayudantes: Option<&'a ServidorAyudantes>,
 }
 
 /// Mantiene abierto el llavero filtrado mientras vive la CLI.
@@ -215,6 +217,10 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
             m.poner(&[&"--ro-bind", &copia, &config]);
         }
     }
+
+    // Al final: nada de lo anterior los tapa ni deja escribirlos.
+    let ayudantes = pedido.ayudantes.iter().flat_map(|a| [Some(&a.programa), a.llave.as_ref()]);
+    ayudantes.flatten().for_each(|ruta| m.leer(ruta));
 
     let llavero = match buscar_clave(pedido.clave) {
         Some(clave) => abrir_llavero(&clave)?,
@@ -539,6 +545,7 @@ mod pruebas {
             guarda: &e.guarda,
             propias_fijas: &[".ia/config", ".ia/ajustes.json", ".ia/bin"],
             clave: &[],
+            ayudantes: None,
         }
     }
 
@@ -817,6 +824,58 @@ mod pruebas {
         let que_leen: Vec<_> = reglas.iter().filter(|r| r.contains("GetSecret") || r.contains("--talk")).collect();
         let unica = "--call=org.freedesktop.secrets=org.freedesktop.Secret.Item.GetSecret@/org/freedesktop/secrets/collection/login/7";
         assert_eq!(que_leen, [unica]);
+    }
+
+    #[test]
+    fn rf_37_encerrada_llega_a_los_ayudantes_y_a_nada_mas_de_malacate() {
+        use std::io::Read;
+        use std::os::unix::fs::PermissionsExt;
+        if !disponible() {
+            return;
+        }
+        let e = escena();
+        let datos = e.casa.join(".local/share/malacate");
+        let llaves = datos.join("llaves");
+        fs::create_dir_all(&llaves).unwrap();
+        fs::create_dir_all(e.casa.join("programas")).unwrap();
+        let programa = e.casa.join("programas/malacate");
+        fs::write(&programa, "#!/bin/sh\necho puente; cat \"$2\"\n").unwrap();
+        fs::set_permissions(&programa, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::write(e.casa.join("programas/vecino"), "secreto").unwrap();
+        fs::write(datos.join("malacate.db"), "secreto").unwrap();
+        fs::write(llaves.join("2-1"), "secreto").unwrap();
+        let llave = llaves.join("1-0");
+        fs::write(&llave, "propia\n").unwrap();
+        let servidor = ServidorAyudantes {
+            nombre: "malacate".into(),
+            programa: programa.clone(),
+            argumentos: vec!["ayudantes".into(), llave.display().to_string()],
+            llave: Some(llave.clone()),
+        };
+        let escucha = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let puerto = escucha.local_addr().unwrap().port();
+        let (p, l, d) = (programa.display(), llave.display(), datos.display());
+        let guion = format!(
+            "{p} ayudantes {l}; echo x > {l}; echo x > {p}; rm -f {l} {p}; cat {d}/malacate.db {d}/llaves/2-1 {p}/../vecino; \
+             ls -A {d} {d}/llaves; bash -c 'echo llego > /dev/tcp/127.0.0.1/{puerto}'"
+        );
+        let pedido = Pedido { ayudantes: Some(&servidor), ..pedido(&e, &e.carpeta, true, &guion) };
+        let encierro = encerrar(&pedido).unwrap();
+        let salida = Command::new(BWRAP).args(&encierro.argumentos).output().unwrap();
+        let salida = format!("{}{}", String::from_utf8_lossy(&salida.stdout), String::from_utf8_lossy(&salida.stderr));
+        assert!(salida.starts_with("puente\npropia\n"), "{salida}");
+        for oculto in ["secreto", "2-1\n", "malacate.db\n"] {
+            assert!(
+                !salida.lines().filter(|l| !l.contains("cat:")).any(|l| format!("{l}\n").contains(oculto)),
+                "{salida}"
+            );
+        }
+        assert_eq!(fs::read_to_string(&llave).unwrap(), "propia\n");
+        assert!(fs::read_to_string(&programa).unwrap().starts_with("#!"));
+        escucha.set_nonblocking(true).unwrap();
+        let mut llegada = String::new();
+        escucha.accept().expect(&salida).0.read_to_string(&mut llegada).unwrap();
+        assert_eq!(llegada, "llego\n");
     }
 
     #[test]
