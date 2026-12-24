@@ -71,6 +71,12 @@ type Olvidado = (String, Option<Vec<String>>);
 struct Olvidos(Mutex<Vec<Olvidado>>);
 
 impl Permisos for Olvidos {
+    fn contestar(&self, _: i64, _: &[Vec<String>]) -> Result<(), ErrorPermisos> {
+        unimplemented!()
+    }
+    fn contestado(&self, _: i64) -> Result<Vec<Vec<String>>, ErrorPermisos> {
+        unimplemented!()
+    }
     fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         unreachable!()
     }

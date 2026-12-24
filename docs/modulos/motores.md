@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.5.0
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -86,6 +86,15 @@ Con cualquier modo que no sea Sin freno, y solo durante el turno:
 - **Antigravity:** nada. No se encontró cómo ignorar sus permisos guardados en una ejecución.
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
+
+## Preguntas y texto en vivo
+
+| | Claude | Codex | Antigravity |
+|---|---|---|---|
+| Pregunta | `AskUserQuestion`; la respuesta va en su entrada | `item/tool/requestUserInput`; una secreta se niega | llega como permiso |
+| Texto a pedazos | `--include-partial-messages` | `item/agentMessage/delta` | `agent_message_chunk` |
+
+Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba ([ADR 0033](../adr/0033-lo-que-ya-ofrecen-las-cli.md)).
 
 ## Servidor de ayudantes
 

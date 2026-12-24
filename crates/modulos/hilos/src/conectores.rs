@@ -129,7 +129,7 @@ impl Interno {
         drop(consultas);
         // Un poco más que el turno: así es él quien da por vencida la pregunta.
         match respuesta.recv_timeout(PLAZO + Duration::from_secs(30)) {
-            Ok(Decision::Permitir) => {}
+            Ok(Decision::Permitir | Decision::Contestar(_)) => {}
             Ok(Decision::Negar { motivo }) => return Err(motivo),
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Err(YA_NO.into()),
         }

@@ -5,11 +5,13 @@ import { explicar, textos } from "../../textos/es";
 import { BloqueGrana, visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { valorDe } from "./accion";
+import { Preguntas } from "./Preguntas";
 import "./permisos.css";
 
 const t = textos.permiso;
 
-type Respuesta = "si" | "no" | "siempre";
+/** Una lista, si lo que se resuelve es una pregunta. */
+type Respuesta = "si" | "no" | "siempre" | string[][];
 
 type Props = { puente: Puente; solicitudes: Solicitud[]; releer: () => Promise<void> };
 
@@ -20,7 +22,8 @@ export function Permisos({ puente, solicitudes, releer }: Props) {
   async function resolver(id: number, como: Respuesta) {
     setAviso(null);
     try {
-      if (como === "siempre") await puente.permitirSiempre(id);
+      if (Array.isArray(como)) await puente.contestarPregunta(id, como);
+      else if (como === "siempre") await puente.permitirSiempre(id);
       else await puente.resolverPermiso(id, como === "si");
     } catch (error) {
       const tipo = (error as { tipo?: string }).tipo;
@@ -56,6 +59,7 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
     if (!(await resolver(solicitud.id, como))) setOcupado(false);
   }
   const { accion } = solicitud;
+  if (accion.tipo === "Preguntar") return <Preguntas preguntas={accion.dato.preguntas} ocupado={ocupado} alContestar={(r) => void responder(r ?? "no")} />;
   const siempre = t.siempre[accion.tipo === "Conector" || accion.tipo === "Navegar" ? accion.tipo : "Ejecutar"];
   return (
     <BloqueGrana
@@ -84,7 +88,18 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
 }
 
 /** Lo que queda en la conversación cuando ya se respondió. */
-export function LineaPermiso({ solicitud, respuesta }: { solicitud: Solicitud; respuesta: Resuelta }) {
+export function LineaPermiso({ solicitud, respuesta, contestado }: { solicitud: Solicitud; respuesta: Resuelta; contestado?: string[][] }) {
+  if (solicitud.accion.tipo === "Preguntar")
+    return (
+      <div className="permiso-linea">
+        <span>{contestado ? t.preguntas.contestaste : t.preguntas.sinContestar}</span>
+        {solicitud.accion.dato.preguntas.map((p, i) => (
+          <p key={i}>
+            {visible(p.texto)} {contestado && <strong>{visible(contestado[i]?.join(", ") ?? "")}</strong>}
+          </p>
+        ))}
+      </div>
+    );
   return (
     <div className="permiso-linea">
       <span>{t.respuesta[respuesta]}</span>

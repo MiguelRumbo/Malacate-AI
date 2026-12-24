@@ -30,6 +30,9 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
     if let Accion::Navegar { paso, propio, .. } = accion {
         return navegar(modo, *paso, *propio);
     }
+    if matches!(accion, Accion::Preguntar { .. }) {
+        return pregunta("La IA espera tu respuesta para seguir");
+    }
     if modo == Modo::SinFreno {
         return Veredicto::Permitir;
     }
@@ -136,7 +139,7 @@ fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
         {
             Ok(Alcance::Cambia)
         }
-        Accion::Conector { .. } | Accion::Navegar { .. } => Err(DE_CONECTOR.into()),
+        Accion::Conector { .. } | Accion::Navegar { .. } | Accion::Preguntar { .. } => Err(DE_CONECTOR.into()),
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
         Accion::Red { .. } => Err("Se conecta a internet".into()),
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),

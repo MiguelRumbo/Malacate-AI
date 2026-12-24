@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.13.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.14.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 

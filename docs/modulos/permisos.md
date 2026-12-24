@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.7.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.8.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -33,6 +33,10 @@ No admite «recordar»:
 - Cambiar sus propios permisos.
 
 Si una CLI no permite interceptar una de estas acciones, la app lo dice y no ofrece Auto con ese motor hasta resolverlo.
+
+## Preguntas de la IA
+
+Una IA puede preguntar algo con opciones (`Accion::Preguntar`). Espera a la persona **en todos los modos**. `contestar` guarda la respuesta y `contestado` la entrega una sola vez; aprobar sin contestar devuelve `FaltaContestar`. No crea reglas ni admite «recordar».
 
 ## El freno construido
 

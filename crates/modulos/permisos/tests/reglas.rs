@@ -275,3 +275,35 @@ fn rf_70_fuera_de_este_equipo_siempre_se_pregunta() {
         assert_eq!(fila(modo, false), ["si", "pregunta y recuerda", "pregunta", "pregunta"], "{modo:?}");
     }
 }
+
+#[test]
+fn rf_77_una_pregunta_se_contesta_completa_y_se_entrega_una_vez() {
+    use contratos::permisos::{Opcion, Pregunta};
+    let mesa = Mesa::nueva();
+    let una = Pregunta {
+        titulo: "Color".into(),
+        texto: "¿Cuál?".into(),
+        opciones: vec![Opcion { nombre: "Rojo".into(), detalle: String::new() }],
+        varias: false,
+    };
+    let accion = Accion::Preguntar { preguntas: vec![una.clone(), una] };
+    for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno] {
+        let veredicto = mesa.permisos.evaluar(modo, &accion, &mesa.lugar);
+        assert!(matches!(veredicto, Veredicto::Preguntar { recordable: false, .. }), "{modo:?}");
+    }
+    let id = mesa.permisos.pedir(7, 1, &accion, "x", false).unwrap().id;
+    let falta = Err(ErrorPermisos::FaltaContestar);
+    assert_eq!(mesa.permisos.resolver(id, true), falta);
+    let dicho = |a: &str, b: &str| vec![vec![a.to_string()], vec![b.to_string()]];
+    for mala in [vec![], dicho("Rojo", " "), vec![vec!["Rojo".into()]], vec![vec![], vec!["a".into()]]] {
+        assert_eq!(mesa.permisos.contestar(id, &mala), falta);
+    }
+    assert_eq!(mesa.permisos.contestar(id, &dicho("a", &"x".repeat(4001))), Err(ErrorPermisos::MuyLargo));
+    assert_eq!(mesa.permisos.respuesta(id), Ok(None));
+    mesa.permisos.contestar(id, &dicho("Rojo", "otro")).unwrap();
+    assert_eq!(mesa.permisos.contestar(id, &dicho("Azul", "otro")), Err(ErrorPermisos::YaResuelta));
+    assert_eq!(mesa.permisos.contestado(id), Ok(dicho("Rojo", "otro")));
+    assert_eq!(mesa.permisos.contestado(id), Ok(vec![]));
+    let comando = mesa.permisos.pedir(7, 1, &ejecutar("ls"), "x", false).unwrap().id;
+    assert_eq!(mesa.permisos.contestar(comando, &dicho("a", "b")), Err(ErrorPermisos::NoExiste));
+}

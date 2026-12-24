@@ -696,3 +696,11 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Sin comprobar:** un sitio de internet cargado de verdad (la nube no tiene salida desde la ventana), Windows, macOS e IAs reales.
 
 **Después:** en la vista previa, una nota se puede pedir en el momento y la página se recarga sola al terminar la IA. Falta mandar la imagen del elemento.
+
+## 2026-12-24: Lo que ya ofrecen las CLI
+
+- [Claude→MiguelRumbo] Una pregunta de la IA es una solicitud más y se hace en todos los modos → [ADR 0033](adr/0033-lo-que-ya-ofrecen-las-cli.md).
+
+**Hecho:** preguntas con botones y texto en vivo con las tres IAs.
+**Comprobado:** las preguntas en la ventana de Linux, con una IA simulada; los mensajes de cada CLI, con muestras de su documentación.
+**Sin comprobar:** con las IAs reales.

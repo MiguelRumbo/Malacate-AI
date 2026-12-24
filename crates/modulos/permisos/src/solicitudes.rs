@@ -3,6 +3,9 @@ use contratos::avisos::Aviso;
 use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Regla, Respuesta, Solicitud, Veredicto};
 use nucleo::{Avisos, Base, ahora};
 
+/// Letras de cada respuesta.
+const CONTESTACION: usize = 4_000;
+
 pub struct ModuloPermisos {
     base: Base,
     avisos: Avisos,
@@ -51,10 +54,33 @@ impl Permisos for ModuloPermisos {
     }
 
     fn resolver(&self, id: i64, permitir: bool) -> Result<(), ErrorPermisos> {
+        if permitir && matches!(repositorio::accion(&self.base, id)?, Some(Accion::Preguntar { .. })) {
+            return Err(ErrorPermisos::FaltaContestar);
+        }
         let respuesta = if permitir { Respuesta::Permitida } else { Respuesta::Negada };
         repositorio::resolver(&self.base, id, respuesta, ahora())?;
         self.avisos.publicar(Aviso::PermisoResuelto { id, respuesta });
         Ok(())
+    }
+
+    fn contestar(&self, id: i64, respuestas: &[Vec<String>]) -> Result<(), ErrorPermisos> {
+        let Some(Accion::Preguntar { preguntas }) = repositorio::accion(&self.base, id)? else {
+            return Err(ErrorPermisos::NoExiste);
+        };
+        let completa = |r: &Vec<String>| !r.is_empty() && r.iter().all(|t| !t.trim().is_empty());
+        if respuestas.len() != preguntas.len() || !respuestas.iter().all(completa) {
+            return Err(ErrorPermisos::FaltaContestar);
+        }
+        if respuestas.iter().flatten().any(|t| t.chars().count() > CONTESTACION) {
+            return Err(ErrorPermisos::MuyLargo);
+        }
+        repositorio::contestar_pregunta(&self.base, id, respuestas, ahora())?;
+        self.avisos.publicar(Aviso::PermisoResuelto { id, respuesta: Respuesta::Permitida });
+        Ok(())
+    }
+
+    fn contestado(&self, id: i64) -> Result<Vec<Vec<String>>, ErrorPermisos> {
+        repositorio::contestado(&self.base, id)
     }
 
     fn permitir_siempre(&self, id: i64) -> Result<Regla, ErrorPermisos> {

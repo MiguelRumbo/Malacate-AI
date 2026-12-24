@@ -134,6 +134,7 @@ fn main() -> ExitCode {
             comandos::liberar,
             comandos::permisos_pendientes,
             comandos::resolver_permiso,
+            comandos::contestar_pregunta,
             comandos::cambiar_reglas,
             comandos::permitir_siempre,
             comandos::reglas_de_permiso,

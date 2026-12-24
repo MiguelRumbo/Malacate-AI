@@ -26,6 +26,7 @@ CREATE TABLE reglas_de_permiso (
     creada INTEGER NOT NULL,
     UNIQUE (proyecto, freno, texto)
 )",
+    "ALTER TABLE solicitudes ADD COLUMN contestado TEXT",
 ];
 
 type R<T> = Result<T, ErrorPermisos>;
@@ -61,6 +62,43 @@ pub fn resolver(base: &Base, id: i64, respuesta: Respuesta, cuando: i64) -> R<()
         })
         .map_err(fallo)?;
     previa.map_or(Ok(()), |previa| Err(ya_no(previa)?))
+}
+
+pub fn accion(base: &Base, id: i64) -> R<Option<Accion>> {
+    let leer = |c: &mut Connection| {
+        c.query_row("SELECT accion FROM solicitudes WHERE id = ?1", [id], |f| f.get::<_, String>(0)).optional()
+    };
+    Ok(base.con(leer).map_err(fallo)?.and_then(|a| serde_json::from_str(&a).ok()))
+}
+
+/// Guarda lo que contestó y da la solicitud por resuelta, las dos cosas o ninguna.
+pub fn contestar_pregunta(base: &Base, id: i64, respuestas: &[Vec<String>], cuando: i64) -> R<()> {
+    let todo = serde_json::to_string(respuestas).map_err(|e| ErrorPermisos::Base(e.to_string()))?;
+    base.con(|c| {
+        let cambio = c.transaction()?;
+        if !contestar(&cambio, id, Respuesta::Permitida, cuando)? {
+            return Ok(ya_no(leer(&cambio, id)?).and_then(Err));
+        }
+        cambio.execute("UPDATE solicitudes SET contestado = ?2 WHERE id = ?1", (id, todo))?;
+        cambio.commit()?;
+        Ok(Ok(()))
+    })
+    .map_err(fallo)?
+}
+
+/// Puede llevar algo privado: al entregarlo se borra.
+pub fn contestado(base: &Base, id: i64) -> R<Vec<Vec<String>>> {
+    let todo: Option<String> = base
+        .con(|c| {
+            let cambio = c.transaction()?;
+            let hay = cambio.query_row("SELECT contestado FROM solicitudes WHERE id = ?1", [id], |f| f.get(0));
+            let hay = hay.optional()?.flatten();
+            cambio.execute("UPDATE solicitudes SET contestado = NULL WHERE id = ?1", [id])?;
+            cambio.commit()?;
+            Ok(hay)
+        })
+        .map_err(fallo)?;
+    serde_json::from_str(todo.as_deref().unwrap_or("[]")).map_err(|e| ErrorPermisos::Base(e.to_string()))
 }
 
 /// `false`: ya no esperaba respuesta.

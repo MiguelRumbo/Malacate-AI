@@ -3,7 +3,7 @@
 use crate::taller::Motores;
 use consumo::Registros;
 use contratos::motores::*;
-use contratos::permisos::{Accion, Modo};
+use contratos::permisos::{Accion, Modo, Opcion, Pregunta};
 use contratos::proyectos::Proyecto;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
@@ -115,6 +115,30 @@ fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
         // Uno que el freno no conoce: se puede permitir siempre.
         let accion = Accion::Ejecutar { comando: "python3 precios.py".into(), carpeta: None };
         vec![texto("Reviso los precios.\n\n"), EventoMotor::Permiso(SolicitudPermiso { id: "p1".into(), accion })]
+    } else if mensaje.contains("pregunta") {
+        let opcion = |nombre: &str, detalle: &str| Opcion { nombre: nombre.into(), detalle: detalle.into() };
+        let preguntas = vec![
+            Pregunta {
+                titulo: "Pago".into(),
+                texto: "¿Qué formas de pago pongo?".into(),
+                opciones: vec![
+                    opcion("Tarjeta", "La más usada; cobra comisión"),
+                    opcion("Transferencia", "Sin comisión, y tarda un día"),
+                    opcion("Efectivo", "Solo al recoger"),
+                ],
+                varias: true,
+            },
+            Pregunta {
+                titulo: "Botón".into(),
+                texto: "¿Qué dice el botón?".into(),
+                opciones: vec![opcion("Pagar", ""), opcion("Comprar ahora", "")],
+                varias: false,
+            },
+        ];
+        // «pregunta algo corto»: una sola, que se contesta con un botón.
+        let preguntas = if mensaje.contains("corto") { preguntas[1..].to_vec() } else { preguntas };
+        let accion = Accion::Preguntar { preguntas };
+        vec![texto("Me falta saber algo.\n\n"), EventoMotor::Permiso(SolicitudPermiso { id: "p1".into(), accion })]
     } else if mensaje.contains("largo") {
         (1..=40)
             .map(|n| texto(&format!("{n}. Una línea más de una respuesta larga, para probar **Detener**.\n")))
@@ -396,11 +420,14 @@ impl Sesion for Turno {
     }
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
         self.espera.take_if(|e| e == permiso).ok_or(ErrorMotor::PermisoVencido)?;
-        self.pasos.push_back(texto(if decision == Decision::Permitir {
-            "Listo, quedó hecho (de mentira).\n"
-        } else {
-            "De acuerdo, no hice nada.\n"
-        }));
+        self.pasos.push_back(match decision {
+            Decision::Permitir => texto("Listo, quedó hecho (de mentira).\n"),
+            Decision::Contestar(r) => {
+                let dichas: Vec<String> = r.iter().map(|una| una.join(" y ")).collect();
+                texto(&format!("Va con: {}.\n", dichas.join("; ")))
+            }
+            Decision::Negar { .. } => texto("De acuerdo, no hice nada.\n"),
+        });
         Ok(())
     }
     fn interrumpir(&mut self) -> Result<(), ErrorMotor> {

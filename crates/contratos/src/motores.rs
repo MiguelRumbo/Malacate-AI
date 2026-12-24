@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.4.0.
+//! Contrato de `motores`, versión 0.5.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -125,7 +125,11 @@ impl EventoMotor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     Permitir,
-    Negar { motivo: String },
+    /// Solo para `Accion::Preguntar`: una lista por pregunta.
+    Contestar(Vec<Vec<String>>),
+    Negar {
+        motivo: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

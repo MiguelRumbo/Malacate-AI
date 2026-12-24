@@ -271,6 +271,8 @@ export interface Puente {
   quitarAdjunto(id: number): Promise<void>;
   permisosPendientes(): Promise<Solicitud[]>;
   resolverPermiso(id: number, permitir: boolean): Promise<void>;
+  /** Una lista por pregunta: lo elegido o lo escrito. */
+  contestarPregunta(id: number, respuestas: string[][]): Promise<void>;
   /** Lo permite y guarda la regla para el proyecto. */
   permitirSiempre(id: number): Promise<Regla>;
   reglasDePermiso(proyecto: number): Promise<Regla[]>;
@@ -431,6 +433,7 @@ export const puenteTauri: Puente = {
   quitarAdjunto: (id) => pedir("quitar_adjunto", { id }),
   permisosPendientes: () => pedir("permisos_pendientes"),
   resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
+  contestarPregunta: (id, respuestas) => pedir("contestar_pregunta", { id, respuestas }),
   permitirSiempre: (id) => pedir("permitir_siempre", { id }),
   reglasDePermiso: (proyecto) => pedir("reglas_de_permiso", { proyecto }),
   agregarFreno: (proyecto, texto) => pedir("agregar_freno", { proyecto, texto }),
@@ -890,6 +893,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),
+    contestarPregunta: async (id) => resolver(id, true),
     async permitirSiempre(id) {
       const accion = pendientes.find((s) => s.id === id)?.accion;
       resolver(id, true);

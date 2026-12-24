@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.7.0.
+//! Contrato de `permisos`, versión 0.8.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -61,10 +61,32 @@ pub enum Accion {
         /// La dirección, el elemento o lo que se escribe, tal cual.
         que: String,
     },
+    /// No pide hacer nada: espera lo que la persona conteste.
+    Preguntar {
+        preguntas: Vec<Pregunta>,
+    },
     /// El adaptador no supo traducirla. Nunca procede sola.
     Desconocida {
         que: String,
     },
+}
+
+/// La escribe la IA: es dato. La persona siempre puede contestar con sus palabras.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Pregunta {
+    pub titulo: String,
+    pub texto: String,
+    pub opciones: Vec<Opcion>,
+    /// Se puede elegir más de una.
+    pub varias: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Opcion {
+    pub nombre: String,
+    pub detalle: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,6 +175,8 @@ pub enum ErrorPermisos {
     YaEsta,
     /// El texto parece llevar una contraseña o una llave.
     ConSecreto,
+    /// Una pregunta no se permite: se contesta, y completa.
+    FaltaContestar,
     Base(String),
 }
 
@@ -169,6 +193,10 @@ pub trait Permisos: Send + Sync {
     /// `None` mientras la persona no decide. Un error nunca es un sí.
     fn respuesta(&self, id: i64) -> Result<Option<Respuesta>, ErrorPermisos>;
     fn resolver(&self, id: i64, permitir: bool) -> Result<(), ErrorPermisos>;
+    /// Una lista por pregunta: lo que eligió o lo que escribió.
+    fn contestar(&self, id: i64, respuestas: &[Vec<String>]) -> Result<(), ErrorPermisos>;
+    /// Lo que contestó. Se entrega una vez y se borra de aquí.
+    fn contestado(&self, id: i64) -> Result<Vec<Vec<String>>, ErrorPermisos>;
     /// Permite lo que se pide y guarda la regla para ese proyecto.
     fn permitir_siempre(&self, id: i64) -> Result<Regla, ErrorPermisos>;
     fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos>;

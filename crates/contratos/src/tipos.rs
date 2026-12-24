@@ -51,6 +51,8 @@ fn tipos_de_pantalla_al_dia() {
         Ajustes,
         ClaseRegla,
         PasoWeb,
+        Pregunta,
+        Opcion,
         Regla,
         Relevo,
         Reglas,

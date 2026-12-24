@@ -313,6 +313,15 @@ pub fn resolver_permiso(taller: State<'_, Taller>, id: i64, permitir: bool) -> R
 }
 
 #[tauri::command(async)]
+pub fn contestar_pregunta(
+    taller: State<'_, Taller>,
+    id: i64,
+    respuestas: Vec<Vec<String>>,
+) -> Result<(), ErrorPermisos> {
+    taller.permisos.contestar(id, &respuestas)
+}
+
+#[tauri::command(async)]
 pub fn cambiar_reglas(taller: State<'_, Taller>, proyecto: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos> {
     taller.proyectos.cambiar_reglas(proyecto, reglas)
 }

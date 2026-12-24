@@ -32,7 +32,7 @@ propio: boolean,
 /**
  * La dirección, el elemento o lo que se escribe, tal cual.
  */
-que: string, } } | { "tipo": "Desconocida", "dato": { que: string, } };
+que: string, } } | { "tipo": "Preguntar", "dato": { preguntas: Array<Pregunta>, } } | { "tipo": "Desconocida", "dato": { que: string, } };
 
 export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: string, 
 /**
@@ -46,7 +46,7 @@ recordable: boolean, };
 
 export type Respuesta = "Permitida" | "Negada" | "Vencida";
 
-export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "NoRecordable" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
+export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | { "tipo": "NoExiste" } | { "tipo": "NoRecordable" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "FaltaContestar" } | { "tipo": "Base", "dato": string };
 
 export type Apariencia = "Sistema" | "Clara" | "Oscura";
 
@@ -97,6 +97,14 @@ navegador: boolean, };
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
 export type PasoWeb = "Ver" | "Abrir" | "Pulsar" | "Escribir";
+
+export type Pregunta = { titulo: string, texto: string, opciones: Array<Opcion>, 
+/**
+ * Se puede elegir más de una.
+ */
+varias: boolean, };
+
+export type Opcion = { nombre: string, detalle: string, };
 
 export type Regla = { id: number, proyecto: number, clase: ClaseRegla, texto: string, 
 /**
@@ -359,7 +367,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**

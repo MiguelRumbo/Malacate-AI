@@ -1,6 +1,6 @@
 //! Codex: `codex app-server`, JSON-RPC por líneas.
 
-use crate::adaptadores::{es_limite, texto_de};
+use crate::adaptadores::{EnVivo, es_limite, texto_de};
 use crate::proceso::{Arranque, consultar, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as _};
 use contratos::motores::*;
@@ -316,6 +316,8 @@ enum Respuesta {
     Decision,
     Perfil(Value),
     Antigua,
+    /// Los ids de las preguntas, en orden.
+    Preguntas(Vec<String>),
 }
 
 struct Traductor {
@@ -327,6 +329,8 @@ struct Traductor {
     falta_sesion: bool,
     terminado: bool,
     permisos: HashMap<String, (Value, Respuesta)>,
+    /// Lo que ya se dijo de cada mensaje sin terminar.
+    en_vivo: HashMap<String, EnVivo>,
     /// Rutas de cada cambio de archivos, por hilo e item.
     cambios: HashMap<(String, String), Vec<PathBuf>>,
     iniciadas: HashSet<String>,
@@ -354,6 +358,7 @@ impl Traductor {
             falta_sesion: false,
             terminado: false,
             permisos: HashMap::new(),
+            en_vivo: HashMap::new(),
             cambios: HashMap::new(),
             iniciadas: HashSet::new(),
             bloqueo: false,
@@ -555,7 +560,16 @@ impl Traductor {
             "applyPatchApproval" | "execCommandApproval" => {
                 (Accion::Desconocida { que: format!("{metodo}: {p}") }, Respuesta::Antigua)
             }
-            "item/tool/requestUserInput" => return contestar(json!({"answers": {}})),
+            "item/tool/requestUserInput" => {
+                // Una contraseña no se pide por aquí: quedaría en la conversación.
+                let secreta = p["questions"].as_array().is_some_and(|l| l.iter().any(|q| q["isSecret"] == true));
+                let preguntas = super::preguntas(&p["questions"], |_| false).filter(|_| !secreta);
+                let ids = p["questions"].as_array().into_iter().flatten().map(|q| texto_de(&q["id"])).collect();
+                match preguntas {
+                    Some(preguntas) => (Accion::Preguntar { preguntas }, Respuesta::Preguntas(ids)),
+                    None => return contestar(json!({"answers": {}})),
+                }
+            }
             "mcpServer/elicitation/request" => return contestar(json!({"action": "decline"})),
             "item/tool/call" => return contestar(json!({"success": false, "contentItems": []})),
             _ => {
@@ -607,10 +621,15 @@ impl Traductor {
                     return solo(vec![EventoMotor::AccionInicia { id, que }]);
                 }
             }
+            "item/agentMessage/delta" => {
+                let vivo = self.en_vivo.entry(texto_de(&p["itemId"])).or_default();
+                return solo(vivo.pedazo(&texto_de(&p["delta"])).into_iter().collect());
+            }
             "item/completed" => {
                 if matches!(item["type"].as_str(), Some("agentMessage" | "plan")) {
-                    let dicho = texto(&item["text"]).filter(|t| !t.trim().is_empty());
-                    return solo(dicho.map(EventoMotor::Texto).into_iter().collect());
+                    // El plan no llega a pedazos.
+                    let mut vivo = self.en_vivo.remove(&id).unwrap_or_default();
+                    return solo(vivo.entero(&texto_de(&item["text"])).into_iter().collect());
                 }
                 let Some(que) = que_hace(item) else { return Paso::default() };
                 let mut eventos = Vec::new();
@@ -750,7 +769,13 @@ impl crate::sesion::Traductor for Traductor {
             Respuesta::Antigua => match decision {
                 Decision::Permitir => json!({"decision": "approved"}),
                 Decision::Negar { motivo } => json!({"decision": {"denied": {"rejection": motivo}}}),
+                Decision::Contestar(_) => json!({"decision": "denied"}),
             },
+            Respuesta::Preguntas(ids) => {
+                let dadas = if let Decision::Contestar(r) = decision { r.as_slice() } else { &[] };
+                let pares = ids.into_iter().zip(dadas).map(|(id, r)| (id, json!({"answers": r})));
+                json!({"answers": pares.collect::<serde_json::Map<_, _>>()})
+            }
         };
         vec![json!({"id": id, "result": resultado})]
     }
@@ -961,7 +986,8 @@ mod pruebas {
     #[test]
     fn un_turno_con_texto_accion_consumo_y_fin() {
         let mut t = en_turno(pedido(Modo::Auto));
-        assert!(aviso(&mut t, "item/agentMessage/delta", json!({"itemId": "m", "delta": "Lis"})).is_empty());
+        let pedazo = json!({"itemId": "m", "delta": "Lis"});
+        assert_eq!(aviso(&mut t, "item/agentMessage/delta", pedazo), vec![EventoMotor::Texto("Lis".into())]);
         assert!(aviso(&mut t, "algo/nuevo", json!({})).is_empty());
         let comando = json!({"type": "commandExecution", "id": "c1", "command": "npm test", "status": "inProgress"});
         assert_eq!(
@@ -986,7 +1012,7 @@ mod pruebas {
             ]
         );
         let texto = json!({"type": "agentMessage", "id": "m", "text": "Listo"});
-        assert_eq!(aviso(&mut t, "item/completed", json!({"item": texto})), vec![EventoMotor::Texto("Listo".into())]);
+        assert_eq!(aviso(&mut t, "item/completed", json!({"item": texto})), vec![EventoMotor::Texto("to".into())]);
         assert_eq!(fin(&mut t, json!({"id": "t1", "status": "completed"})), vec![EventoMotor::Fin]);
     }
 
@@ -1157,6 +1183,27 @@ mod pruebas {
             t.responder("3", &no),
             vec![json!({"id": 3, "result": {"decision": {"denied": {"rejection": "no"}}}})]
         );
+    }
+
+    #[test]
+    fn rf_77_una_pregunta_vuelve_con_lo_que_se_contesto() {
+        let mut t = en_turno(pedido(Modo::Auto));
+        let pregunta = |id: &str, secreta: bool| {
+            json!({"id": id, "header": "Color", "question": "¿Cuál?", "isOther": true, "isSecret": secreta,
+                "options": [{"label": "Rojo", "description": ""}]})
+        };
+        let metodo = "item/tool/requestUserInput";
+        let paso = pide(&mut t, json!(8), metodo, json!({"questions": [pregunta("a", false), pregunta("b", false)]}));
+        assert!(paso.enviar.is_empty() && matches!(&paso.eventos[..], [EventoMotor::Permiso(_)]), "{paso:?}");
+        let dicho = Decision::Contestar(vec![vec!["Rojo".into()], vec!["Otro".into()]]);
+        let answers = json!({"a": {"answers": ["Rojo"]}, "b": {"answers": ["Otro"]}});
+        assert_eq!(t.responder("8", &dicho), vec![json!({"id": 8, "result": {"answers": answers}})]);
+        // Sin contestar, y una que pide una contraseña.
+        pide(&mut t, json!(9), metodo, json!({"questions": [pregunta("a", false)]}));
+        let no = Decision::Negar { motivo: "no".into() };
+        assert_eq!(t.responder("9", &no), vec![json!({"id": 9, "result": {"answers": {}}})]);
+        let paso = pide(&mut t, json!(10), metodo, json!({"questions": [pregunta("a", true)]}));
+        assert!(paso.eventos.is_empty() && paso.enviar == vec![json!({"id": 10, "result": {"answers": {}}})]);
     }
 
     #[test]

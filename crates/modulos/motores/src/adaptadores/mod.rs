@@ -5,6 +5,8 @@ pub mod claude;
 pub mod codex;
 pub mod simulado;
 
+use contratos::motores::EventoMotor;
+use contratos::permisos::{Opcion, Pregunta};
 use serde_json::Value;
 
 /// Señales de cuota agotada. Solo se busca en mensajes de error de la CLI.
@@ -27,6 +29,52 @@ pub(crate) fn texto_de(valor: &Value) -> String {
             .join("\n"),
         otro => otro.to_string(),
     }
+}
+
+/// La CLI manda el texto a pedazos y después entero: se entrega una sola vez.
+#[derive(Default)]
+pub(crate) struct EnVivo(String);
+
+impl EnVivo {
+    pub fn pedazo(&mut self, texto: &str) -> Option<EventoMotor> {
+        self.0.push_str(texto);
+        (!texto.is_empty()).then(|| EventoMotor::Texto(texto.into()))
+    }
+
+    /// Lo que faltaba. Si no coincide con lo que ya se vio, vale el entero: repetir es mejor que perder.
+    pub fn entero(&mut self, texto: &str) -> Option<EventoMotor> {
+        if texto.is_empty() {
+            return None;
+        }
+        let dicho = std::mem::take(&mut self.0);
+        if let Some(resto) = dicho.strip_prefix(texto) {
+            self.0 = resto.into();
+            return None;
+        }
+        let falta = texto.strip_prefix(dicho.as_str()).unwrap_or(texto);
+        (!falta.trim().is_empty()).then(|| EventoMotor::Texto(falta.into()))
+    }
+}
+
+/// Las que la IA hace a la persona. `None` si no se entienden todas: contestar a medias la confundiría.
+pub(crate) fn preguntas(lista: &Value, varias: impl Fn(&Value) -> bool) -> Option<Vec<Pregunta>> {
+    let corto = |v: &Value, tope: usize| v.as_str().unwrap_or_default().chars().take(tope).collect::<String>();
+    let lista = lista.as_array().filter(|l| (1..=6).contains(&l.len()))?;
+    lista
+        .iter()
+        .map(|p| {
+            // El texto y los nombres vuelven a la CLI tal cual: si no caben, no se recortan.
+            let texto = p["question"].as_str().filter(|t| !t.trim().is_empty() && t.len() <= 4_000)?;
+            let opciones = p["options"].as_array().into_iter().flatten();
+            let opciones = opciones.map(|o| {
+                let nombre = o["label"].as_str().filter(|n| !n.trim().is_empty() && n.len() <= 400)?;
+                Some(Opcion { nombre: nombre.into(), detalle: corto(&o["description"], 600) })
+            });
+            let opciones: Vec<Opcion> = opciones.collect::<Option<_>>()?;
+            let bien = opciones.len() <= 12;
+            bien.then(|| Pregunta { titulo: corto(&p["header"], 80), texto: texto.into(), opciones, varias: varias(p) })
+        })
+        .collect()
 }
 
 /// `2030-01-01T10:00:00Z` o con desfase, a segundos Unix.
@@ -61,6 +109,23 @@ mod pruebas {
         assert_eq!(segundos_unix("2030-01-01T04:00:00.123456-06:00"), Some(1_893_492_000));
         assert_eq!(segundos_unix("2024-02-29T00:00:00+00:00"), Some(1_709_164_800));
         assert_eq!(segundos_unix("mañana"), None);
+    }
+
+    #[test]
+    fn rf_78_lo_que_llego_a_pedazos_no_se_repite() {
+        let texto = |t: &str| Some(EventoMotor::Texto(t.into()));
+        let mut vivo = EnVivo::default();
+        assert_eq!((vivo.pedazo("Ho"), vivo.pedazo("la"), vivo.pedazo("")), (texto("Ho"), texto("la"), None));
+        assert_eq!(vivo.entero("Hola"), None);
+        // Sin pedazos, o si faltó el último.
+        assert_eq!(vivo.entero("Listo"), texto("Listo"));
+        vivo.pedazo("Lis");
+        assert_eq!(vivo.entero("Listo"), texto("to"));
+        // Dos bloques seguidos, y después cada uno.
+        vivo.pedazo("AB");
+        assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
+        vivo.pedazo("otra cosa");
+        assert_eq!(vivo.entero("Esto"), texto("Esto"));
     }
 
     #[test]

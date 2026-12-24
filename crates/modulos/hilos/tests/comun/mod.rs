@@ -239,6 +239,7 @@ impl Proyectos for ProyectosDoble {
 }
 
 pub struct PermisosDoble {
+    pub contestado: Mutex<HashMap<i64, Vec<Vec<String>>>>,
     pub veredicto: Mutex<Veredicto>,
     pub solicitudes: Mutex<Vec<(Solicitud, Option<Respuesta>)>>,
     pub falla_pedir: AtomicBool,
@@ -270,6 +271,13 @@ impl Permisos for PermisosDoble {
             return Err(ErrorPermisos::Base("sin disco".into()));
         }
         Ok(self.solicitudes.lock().unwrap()[id as usize - 1].1)
+    }
+    fn contestar(&self, id: i64, respuestas: &[Vec<String>]) -> Result<(), ErrorPermisos> {
+        self.contestado.lock().unwrap().insert(id, respuestas.to_vec());
+        self.resolver(id, true)
+    }
+    fn contestado(&self, id: i64) -> Result<Vec<Vec<String>>, ErrorPermisos> {
+        Ok(self.contestado.lock().unwrap().remove(&id).unwrap_or_default())
     }
     fn resolver(&self, id: i64, permitir: bool) -> Result<(), ErrorPermisos> {
         let respuesta = if permitir { Respuesta::Permitida } else { Respuesta::Negada };
@@ -880,6 +888,7 @@ impl Mundo {
             },
         })));
         let permisos = Arc::new(PermisosDoble {
+            contestado: Mutex::default(),
             veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }),
             solicitudes: Mutex::default(),
             falla_pedir: AtomicBool::new(false),

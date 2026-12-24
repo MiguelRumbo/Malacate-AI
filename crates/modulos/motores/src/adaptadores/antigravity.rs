@@ -167,7 +167,6 @@ struct Traductor {
     modos: Value,
     modo_actual: Option<String>,
     modelo_actual: Option<String>,
-    texto: String,
     llamadas: HashMap<String, Map<String, Value>>,
     /// Id que ve la app, id JSON-RPC y opciones ofrecidas.
     permisos: Vec<(String, Value, Value)>,
@@ -199,7 +198,6 @@ impl Traductor {
             modos: Value::Null,
             modo_actual: None,
             modelo_actual: None,
-            texto: String::new(),
             llamadas: HashMap::new(),
             permisos: Vec::new(),
             consumo: None,
@@ -395,11 +393,6 @@ impl Traductor {
         Paso { eventos: self.terminar(evento), enviar: Vec::new() }
     }
 
-    fn soltar_texto(&mut self) -> Option<EventoMotor> {
-        let texto = std::mem::take(&mut self.texto);
-        (!texto.trim().is_empty()).then_some(EventoMotor::Texto(texto))
-    }
-
     fn terminar(&mut self, evento: EventoMotor) -> Vec<EventoMotor> {
         self.estado = Estado::Fin;
         self.permisos.clear();
@@ -433,7 +426,10 @@ impl Traductor {
         let mut eventos = Vec::new();
         let mut enviar = Vec::new();
         match dato["sessionUpdate"].as_str() {
-            Some("agent_message_chunk") => self.texto.push_str(dato["content"]["text"].as_str().unwrap_or_default()),
+            Some("agent_message_chunk") => {
+                let texto = dato["content"]["text"].as_str().filter(|t| !t.is_empty());
+                eventos.extend(texto.map(|t| EventoMotor::Texto(t.into())));
+            }
             Some("tool_call" | "tool_call_update") => eventos = self.accion(dato),
             Some("usage_update") => {
                 self.anotar_consumo(&dato["_meta"]["antigravity"]["turnUsage"]);
@@ -481,7 +477,7 @@ impl Traductor {
         }
         let nueva = !antes.is_some_and(|l| l.contains_key("sessionUpdate"));
         let Some((id, llamada)) = self.recordar(dato) else { return Vec::new() };
-        let mut eventos: Vec<EventoMotor> = self.soltar_texto().into_iter().collect();
+        let mut eventos = Vec::new();
         if nueva {
             let que = llamada.get("title").or_else(|| llamada.get("kind")).and_then(Value::as_str).unwrap_or("acción");
             eventos.push(EventoMotor::AccionInicia { id: id.clone(), que: que.to_string() });
@@ -523,9 +519,8 @@ impl Traductor {
         let llamada = recordada.map(|(_, l)| Value::Object(l)).unwrap_or_else(|| llamada.clone());
         let clave = id.to_string();
         self.permisos.push((clave.clone(), id.clone(), parametros["options"].clone()));
-        let mut eventos: Vec<EventoMotor> = self.soltar_texto().into_iter().collect();
-        eventos.push(EventoMotor::Permiso(SolicitudPermiso { id: clave, accion: traducir(&llamada) }));
-        Paso { eventos, enviar: Vec::new() }
+        let permiso = EventoMotor::Permiso(SolicitudPermiso { id: clave, accion: traducir(&llamada) });
+        Paso { eventos: vec![permiso], enviar: Vec::new() }
     }
 }
 
@@ -649,7 +644,7 @@ impl Formato for Traductor {
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         let consumo = self.consumo.take().map(EventoMotor::Consumo);
-        self.soltar_texto().into_iter().chain(consumo).collect()
+        consumo.into_iter().collect()
     }
 }
 
@@ -854,22 +849,20 @@ mod pruebas {
     #[test]
     fn un_turno_con_texto_accion_contexto_consumo_y_fin() {
         let mut t = en_turno(pedido(Modo::Auto));
-        assert_eq!(t.leer(&pedazo("Ho")), Paso::default());
-        assert_eq!(t.leer(&pedazo("la")), Paso::default());
+        assert_eq!(t.leer(&pedazo("Ho")).eventos, vec![E::Texto("Ho".into())]);
+        assert_eq!(t.leer(&pedazo("la")).eventos, vec![E::Texto("la".into())]);
         t.leer(&nuevo(json!({"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"mmm"}})));
         assert_eq!(t.leer(&nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","title":"Editar a.txt","kind":"edit","status":"pending"}))).eventos,
-            vec![E::Texto("Hola".into()), E::AccionInicia { id: "a".into(), que: "Editar a.txt".into() }]);
+            vec![E::AccionInicia { id: "a".into(), que: "Editar a.txt".into() }]);
         let listo = nuevo(json!({"sessionUpdate":"tool_call_update","toolCallId":"a","status":"completed",
             "content":[{"type":"content","content":{"type":"text","text":"ok"}}]}));
         assert_eq!(t.leer(&listo).eventos, vec![E::AccionTermina { id: "a".into(), bien: true, salida: "ok".into() }]);
         assert_eq!(t.leer(&nuevo(json!({"sessionUpdate":"usage_update","used":1200,"size":1000000,
             "_meta":{"antigravity":{"turnUsage":{"inputTokens":100,"outputTokens":20,"thoughtTokens":5,"cachedReadTokens":900,"totalTokens":120}}}}))).eventos,
             vec![E::Contexto { usados: 1200, ventana: Some(1_000_000) }]);
-        t.leer(&pedazo("Listo"));
         assert_eq!(
             t.leer(&fin("end_turn")).eventos,
             vec![
-                E::Texto("Listo".into()),
                 E::Consumo(Consumo {
                     modelo: Some("modelo-a-high".into()),
                     entrada_nueva: Some(100),
@@ -891,18 +884,14 @@ mod pruebas {
             json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push","Cwd":"/proyecto"}});
         for (decision, opcion) in [(Decision::Permitir, "si"), (Decision::Negar { motivo: "no".into() }, "no")] {
             let mut t = en_turno(pedido(Modo::Auto));
-            t.leer(&pedazo("Voy"));
             let paso = t.leer(&solicitud(llamada.clone()));
             assert!(paso.enviar.is_empty());
             assert_eq!(
                 paso.eventos,
-                vec![
-                    E::Texto("Voy".into()),
-                    E::Permiso(SolicitudPermiso {
-                        id: "7".into(),
-                        accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/proyecto".into()) },
-                    })
-                ]
+                vec![E::Permiso(SolicitudPermiso {
+                    id: "7".into(),
+                    accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/proyecto".into()) },
+                })]
             );
             assert_eq!(
                 t.responder("7", &decision),
@@ -1059,15 +1048,13 @@ mod pruebas {
     fn el_limite_solo_sale_de_un_error() {
         let mut t = en_turno(pedido(Modo::Auto));
         t.leer(&pedazo("usage limit"));
-        assert_eq!(t.leer(&fin("end_turn")).eventos, vec![E::Texto("usage limit".into()), E::Fin]);
+        assert_eq!(t.leer(&fin("end_turn")).eventos, vec![E::Fin]);
         let mut t = en_turno(pedido(Modo::Auto));
-        t.leer(&pedazo("Voy a"));
         let eventos = t
             .leer(&json!({"id":3,"error":{"code":-32603,"message":"Internal error",
             "data":"You have exhausted your quota on this model."}}))
             .eventos;
-        assert_eq!(eventos[0], E::Texto("Voy a".into()));
-        assert!(matches!(&eventos[1], E::Limite { reinicio: None, detalle } if detalle.contains("quota")));
+        assert!(matches!(&eventos[0], E::Limite { reinicio: None, detalle } if detalle.contains("quota")));
         for motivo in ["refusal", "max_tokens", "nuevo"] {
             assert!(matches!(en_turno(pedido(Modo::Auto)).leer(&fin(motivo)).eventos[..], [E::Error(_)]));
         }

@@ -115,6 +115,8 @@ struct Pendiente {
     quien: Quien,
     motivo: String,
     desde: Instant,
+    /// La IA no pide permiso: espera una respuesta.
+    pregunta: bool,
 }
 
 /// Lo que ya se guardó y todavía no recibe la IA.
@@ -201,6 +203,8 @@ fn a_medio_secreto(texto: &str) -> bool {
         .iter()
         .any(|sonda| !tapar(&format!("{texto}{sonda}")).ends_with(sonda))
 }
+
+const SIN_CONTESTAR: &str = "La persona no contestó. Decide tú con lo que sabes, dilo en tu respuesta y sigue.";
 
 fn negar(motivo: &str) -> Decision {
     Decision::Negar { motivo: format!("No autorizado: {motivo}. No busques otra forma de hacerlo.") }
@@ -769,7 +773,9 @@ impl Interno {
                 let Ok(solicitud) = pedida else {
                     return responder(sesion, quien, negar(&motivo));
                 };
-                curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde: Instant::now() });
+                let pregunta = matches!(accion, Accion::Preguntar { .. });
+                let desde = Instant::now();
+                curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde, pregunta });
                 let contenido = Contenido::Permiso(solicitud);
                 self.guardar(curso.hilo, curso.turno, &[contenido], Some(Estado::EsperaPermiso)).map_err(fallo)
             }
@@ -796,12 +802,26 @@ impl Interno {
             self.volcar(curso)?;
             let solicitud = curso.pendientes[indice].solicitud;
             let estado = (curso.pendientes.len() == 1).then_some(Estado::Trabajando);
-            let contenido = Contenido::PermisoResuelto { solicitud, respuesta };
-            self.guardar(curso.hilo, curso.turno, &[contenido], estado).map_err(fallo)?;
+            let mut dicho = None;
+            if curso.pendientes[indice].pregunta && respuesta == Respuesta::Permitida {
+                let leido = self.servicios.permisos.contestado(solicitud);
+                dicho = Some(leido.map_err(|e| Motivo::Error(format!("No pude leer tu respuesta: {e:?}")))?);
+            }
+            // En la conversación, sin secretos; a la IA que preguntó, como lo escribió.
+            let guardar = |r: &Vec<String>| r.iter().map(|t| guardable(t)).collect();
+            let contestado = dicho.as_ref().map(|dicho: &Vec<Vec<String>>| Contenido::Contestado {
+                solicitud,
+                respuestas: dicho.iter().map(guardar).collect(),
+            });
+            let resuelto = Contenido::PermisoResuelto { solicitud, respuesta };
+            let contenidos: Vec<Contenido> = contestado.into_iter().chain([resuelto]).collect();
+            self.guardar(curso.hilo, curso.turno, &contenidos, estado).map_err(fallo)?;
             let pendiente = curso.pendientes.remove(indice);
-            let decision = match respuesta {
-                Respuesta::Permitida => Decision::Permitir,
-                Respuesta::Negada | Respuesta::Vencida => negar(&pendiente.motivo),
+            let decision = match (respuesta, dicho) {
+                (Respuesta::Permitida, Some(dicho)) => Decision::Contestar(dicho),
+                (Respuesta::Permitida, None) => Decision::Permitir,
+                _ if pendiente.pregunta => Decision::Negar { motivo: SIN_CONTESTAR.into() },
+                (Respuesta::Negada | Respuesta::Vencida, _) => negar(&pendiente.motivo),
             };
             responder(sesion, pendiente.quien, decision)?;
         }

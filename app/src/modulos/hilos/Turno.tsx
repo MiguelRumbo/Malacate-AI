@@ -25,7 +25,7 @@ export type Props = {
   /** Su mensaje lo escribió la IA que pidió este ayudante. */
   deOtraIa: boolean;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
-  LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso }>;
+  LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso; contestado?: string[][] }>;
 };
 
 export const iaDe = (eventos: Evento[]) => {
@@ -55,9 +55,11 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
   const fines = new Map<string, { bien: boolean; salida: string }>();
   const iniciadas = new Set<string>();
   const respuestas = new Map<number, RespuestaPermiso>();
+  const contestado = new Map<number, string[][]>();
   for (const { contenido: c } of eventos) {
     if (c.tipo === "AccionTermina") fines.set(c.dato.id, c.dato);
     if (c.tipo === "AccionInicia") iniciadas.add(c.dato.id);
+    if (c.tipo === "Contestado") contestado.set(c.dato.solicitud, c.dato.respuestas);
     if (c.tipo === "PermisoResuelto") respuestas.set(c.dato.solicitud, c.dato.respuesta);
   }
 
@@ -79,7 +81,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
 
   for (const { numero, contenido: c } of eventos) {
     // Lo que no se pinta tampoco parte la respuesta en dos.
-    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "PropuestaAbierta") continue;
+    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta") continue;
     if (c.tipo === "Texto") {
       tramo = { numero: tramo?.numero ?? numero, texto: (tramo?.texto ?? "") + c.dato };
       continue;
@@ -97,7 +99,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
       // Mientras espera, el bloque va al final de la conversación.
       if (!respuesta) continue;
       cerrar();
-      salida.push(<LineaPermiso key={numero} solicitud={c.dato} respuesta={respuesta} />);
+      salida.push(<LineaPermiso key={numero} solicitud={c.dato} respuesta={respuesta} contestado={contestado.get(c.dato.id)} />);
       continue;
     }
     cerrar();

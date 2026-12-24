@@ -1,0 +1,27 @@
+# 0033: Aprovechar lo que ya ofrecen las CLI
+
+- Estado: aceptado, en construcción
+- Fecha: 2026-12-24
+- Decisores: [MiguelRumbo] seis mejoras y su orden; [Claude→MiguelRumbo] cómo
+- Afecta a: motores 0.5.0, permisos 0.8.0, hilos 0.14.0, app
+
+## Contexto y problema
+
+Las tres CLI saben hacer cosas que Malacate ignoraba: preguntar con opciones, contar su respuesta mientras la escriben, ver imágenes, responder con una forma fija, bifurcar una conversación y revisar cambios. Cada una las ofrece a su manera, o no las ofrece.
+
+## Decisión
+
+Todo entra por el contrato común. Lo que una CLI no tiene se dice o no se ofrece; no se finge.
+
+1. **Preguntas con botones (RF-77).** Una pregunta es una solicitud más de `permisos`, así que aparece en «Te necesita» y vence igual que las otras. Se pregunta en todos los modos, también en Sin freno: no pide permiso, pide información. «Que decida la IA» la deja seguir sin respuesta. Si la pregunta es secreta, como una contraseña, se niega.
+2. **Texto en vivo (RF-78).** Cada adaptador entrega los pedazos y nunca repite el mensaje entero que llega después. `hilos` los junta y guarda como mucho dos veces por segundo, sin partir una palabra ni un secreto: un registro por pedazo llenaría la base.
+
+## Opciones consideradas
+
+- **Un evento aparte para el texto a medias, sin guardarlo:** al cerrar la app se perdería lo ya leído, y habría dos caminos para lo mismo.
+- **Contestar las preguntas en el cuadro de mensaje:** la IA está esperando en ese turno; un mensaje nuevo iría a la cola.
+
+## Consecuencias
+
+- Las formas exactas salen de la documentación de cada CLI. Falta comprobarlas con las reales.
+- Antigravity manda sus opciones como un permiso común: ahí no hay botones propios.

@@ -6,6 +6,7 @@ use crate::turno::fallo;
 use contratos::contexto::{Intervencion, Material, Paquete};
 use contratos::hilos::{Contenido, Entrega, Evento, Hilo, Motivo};
 use contratos::motores::Ia;
+use contratos::permisos::{Accion, Solicitud};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -96,8 +97,21 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
             _ => None,
         })
         .collect();
+    let mut preguntadas = HashMap::new();
     for evento in eventos {
         match evento.contenido {
+            Contenido::Permiso(Solicitud { id, accion: Accion::Preguntar { preguntas }, .. }) => {
+                preguntadas.insert(id, preguntas);
+            }
+            // Sin esto, la que entra volvería a preguntar lo mismo.
+            Contenido::Contestado { solicitud, respuestas } => {
+                let preguntas = preguntadas.remove(&solicitud).unwrap_or_default();
+                let dichas = preguntas
+                    .iter()
+                    .zip(&respuestas)
+                    .map(|(p, r)| format!("Preguntó «{}» y la persona contestó: {}", p.texto, r.join(", ")));
+                salida.iter_mut().last().into_iter().for_each(|i| i.hizo.extend(dichas.clone()));
+            }
             Contenido::Mensaje(dijo) => salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() }),
             Contenido::Inicio { ia, .. } => {
                 salida.push(Intervencion { quien: Some(ia), dijo: String::new(), hizo: Vec::new() });

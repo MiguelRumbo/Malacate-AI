@@ -299,6 +299,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     cambiarAdjunto: vi.fn<Puente["cambiarAdjunto"]>(async (id, fijado, apagadas) => ({ ...datos.adjuntos!.find((a) => a.id === id)!, fijado, apagadas })),
     quitarAdjunto: vi.fn<Puente["quitarAdjunto"]>(async () => {}),
     permisosPendientes: vi.fn<Puente["permisosPendientes"]>(async () => datos.pendientes ?? []),
+    contestarPregunta: vi.fn<Puente["contestarPregunta"]>(async () => {}),
     resolverPermiso: vi.fn<Puente["resolverPermiso"]>(async () => {}),
     permitirSiempre: vi.fn<Puente["permitirSiempre"]>(async (id) => ({ id: 80, proyecto: 1, clase: "Permiso", texto: `de ${id}`, creada: 0 })),
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),

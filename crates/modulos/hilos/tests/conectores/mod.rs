@@ -187,3 +187,35 @@ fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
     assert!(mundo.hilos.ofrecidas(hilo).is_empty());
     llave.abrir();
 }
+
+#[test]
+fn rf_77_lo_contestado_llega_a_la_ia_y_queda_sin_secretos() {
+    use contratos::permisos::Pregunta;
+    let mundo = Mundo::nuevo();
+    let pregunta = Pregunta { titulo: "Color".into(), texto: "¿Cuál?".into(), opciones: Vec::new(), varias: false };
+    let pide = |id: &str| {
+        let accion = Accion::Preguntar { preguntas: vec![pregunta.clone()] };
+        Paso::Emite(EventoMotor::Permiso(SolicitudPermiso { id: id.into(), accion }))
+    };
+    let llave = Llave::default();
+    mundo.claude.guion(vec![pide("a"), pide("b"), Paso::Espera(llave.clone()), Paso::Emite(EventoMotor::Fin)]);
+    mundo.enviar("hazlo");
+    esperar("las preguntas", || mundo.permisos.pendientes().unwrap().len() == 2);
+    let ids: Vec<i64> = mundo.permisos.pendientes().unwrap().iter().map(|s| s.id).collect();
+    let dicho = vec![vec!["con ghp_aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1vW3xY5".to_string()]];
+    mundo.permisos.contestar(ids[0], &dicho).unwrap();
+    mundo.permisos.resolver(ids[1], false).unwrap();
+    esperar("las respuestas", || mundo.claude.registro.respuestas.lock().unwrap().len() == 2);
+    let respuestas = mundo.claude.registro.respuestas.lock().unwrap().clone();
+    assert!(respuestas.contains(&("a".into(), Decision::Contestar(dicho))));
+    assert!(
+        respuestas.iter().any(|(id, d)| id == "b"
+            && matches!(d, Decision::Negar { motivo } if motivo.starts_with("La persona no contestó")))
+    );
+    let guardado = mundo.hilos.historia(mundo.hilo, None, 100).unwrap().into_iter().find_map(|e| match e.contenido {
+        Contenido::Contestado { respuestas, .. } => Some(respuestas),
+        _ => None,
+    });
+    assert_eq!(guardado, Some(vec![vec!["con [secreto tapado]".to_string()]]));
+    llave.abrir();
+}

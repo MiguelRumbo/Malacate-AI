@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.13.0.
+//! Contrato de `hilos`, versión 0.14.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
 use crate::motores::{Consumo, Ia};
@@ -181,6 +181,11 @@ pub enum Contenido {
         salida: String,
     },
     Permiso(Solicitud),
+    /// Lo que la persona contestó a las preguntas de la IA, una lista por pregunta.
+    Contestado {
+        solicitud: i64,
+        respuestas: Vec<Vec<String>>,
+    },
     PermisoResuelto {
         solicitud: i64,
         respuesta: Respuesta,
