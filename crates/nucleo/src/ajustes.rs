@@ -11,6 +11,7 @@ const AYUDANTES: &str = "ayudantes";
 const GITHUB: &str = "github";
 const COMPARAR: &str = "comparar";
 const PIPELINES: &str = "pipelines";
+const CAPACIDADES: &str = "capacidades";
 const VISTA: &str = "vista";
 const HILOS_MAXIMOS: u8 = 8;
 
@@ -42,6 +43,7 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
         vista: leer(VISTA)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.vista),
         comparar: leer(COMPARAR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.comparar),
         pipelines: leer(PIPELINES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.pipelines),
+        capacidades: leer(CAPACIDADES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.capacidades),
     })
 }
 
@@ -58,6 +60,7 @@ pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> 
         (VISTA, ajustes.vista.to_string()),
         (COMPARAR, ajustes.comparar.to_string()),
         (PIPELINES, ajustes.pipelines.to_string()),
+        (CAPACIDADES, ajustes.capacidades.to_string()),
     ];
     base.con(|c| {
         let mut guardar = c.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?1, ?2)")?;

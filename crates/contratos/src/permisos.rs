@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.5.0.
+//! Contrato de `permisos`, versión 0.6.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -43,6 +43,13 @@ pub enum Accion {
     /// Una herramienta MCP, como `malacate/delegar`.
     Herramienta {
         nombre: String,
+    },
+    /// Una herramienta de un conector de la persona. La pregunta la hace la app, no la CLI.
+    Conector {
+        conector: String,
+        herramienta: String,
+        /// Lo que se le manda, en JSON.
+        datos: String,
     },
     /// El adaptador no supo traducirla. Nunca procede sola.
     Desconocida {
@@ -97,6 +104,8 @@ pub enum ClaseRegla {
     Freno,
     /// Permite ese comando exacto, en Auto y desde la carpeta del hilo.
     Permiso,
+    /// Permite esa herramienta de un conector en Auto, escrita `conector/herramienta`.
+    Herramienta,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -146,4 +155,8 @@ pub trait Permisos: Send + Sync {
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos>;
     /// Vence lo pendiente de un hilo, o todo con `None`.
     fn vencer(&self, hilo: Option<i64>) -> Result<(), ErrorPermisos>;
+    /// Vence una sola. Si ya se respondió, no cambia nada.
+    fn vencer_una(&self, id: i64) -> Result<(), ErrorPermisos>;
+    /// Olvida en todos los proyectos los permisos de un conector, o solo los de esas herramientas.
+    fn olvidar(&self, conector: &str, herramientas: Option<&[String]>) -> Result<(), ErrorPermisos>;
 }

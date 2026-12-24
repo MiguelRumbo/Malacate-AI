@@ -1,5 +1,6 @@
 //! El único lugar con SQL de este módulo.
 
+use crate::reglas::permiso_de;
 use contratos::permisos::{Accion, ClaseRegla, ErrorPermisos, Regla, Respuesta, Solicitud};
 use nucleo::rusqlite::{self, Connection, OptionalExtension, Row};
 use nucleo::{Base, ErrorBase};
@@ -90,7 +91,8 @@ pub fn permitir_siempre(base: &Base, id: i64, cuando: i64) -> R<Regla> {
             })
             .optional()?;
         let Some((proyecto, accion, recordable)) = fila else { return Ok(Err(ErrorPermisos::NoExiste)) };
-        let Ok(Accion::Ejecutar { comando, .. }) = serde_json::from_str(&accion) else {
+        let accion = serde_json::from_str::<Accion>(&accion).ok();
+        let Some((clase, texto)) = accion.as_ref().and_then(permiso_de) else {
             return Ok(Err(ErrorPermisos::NoRecordable));
         };
         if !recordable {
@@ -100,12 +102,12 @@ pub fn permitir_siempre(base: &Base, id: i64, cuando: i64) -> R<Regla> {
             return Ok(ya_no(leer(&cambio, id)?).and_then(Err));
         }
         cambio.execute(
-            "INSERT OR IGNORE INTO reglas_de_permiso (proyecto, freno, texto, creada) VALUES (?1, 0, ?2, ?3)",
-            (proyecto, &comando, cuando),
+            "INSERT OR IGNORE INTO reglas_de_permiso (proyecto, freno, texto, creada) VALUES (?1, ?2, ?3, ?4)",
+            (proyecto, numero(clase), &texto, cuando),
         )?;
         let regla = cambio.query_row(
-            &format!("SELECT {REGLA} FROM reglas_de_permiso WHERE proyecto = ?1 AND NOT freno AND texto = ?2"),
-            (proyecto, &comando),
+            &format!("SELECT {REGLA} FROM reglas_de_permiso WHERE proyecto = ?1 AND freno = ?2 AND texto = ?3"),
+            (proyecto, numero(clase), &texto),
             leer_regla,
         )?;
         cambio.commit()?;
@@ -116,8 +118,22 @@ pub fn permitir_siempre(base: &Base, id: i64, cuando: i64) -> R<Regla> {
 
 const REGLA: &str = "id, proyecto, freno, texto, creada";
 
+/// Lo que se guarda en la columna `freno`.
+fn numero(clase: ClaseRegla) -> i64 {
+    match clase {
+        ClaseRegla::Permiso => 0,
+        ClaseRegla::Freno => 1,
+        ClaseRegla::Herramienta => 2,
+    }
+}
+
 fn leer_regla(f: &Row) -> rusqlite::Result<Regla> {
-    let clase = if f.get(2)? { ClaseRegla::Freno } else { ClaseRegla::Permiso };
+    let clase = match f.get(2)? {
+        0 => ClaseRegla::Permiso,
+        2 => ClaseRegla::Herramienta,
+        // Ante la duda, frena.
+        _ => ClaseRegla::Freno,
+    };
     Ok(Regla { id: f.get(0)?, proyecto: f.get(1)?, clase, texto: f.get(3)?, creada: f.get(4)? })
 }
 
@@ -149,6 +165,28 @@ pub fn agregar_freno(base: &Base, proyecto: i64, texto: &str, cuando: i64) -> R<
 /// `false` si no había tal regla.
 pub fn quitar_regla(base: &Base, id: i64) -> R<bool> {
     base.con(|c| Ok(c.execute("DELETE FROM reglas_de_permiso WHERE id = ?1", [id])? > 0)).map_err(fallo)
+}
+
+pub fn olvidar(base: &Base, conector: &str, herramientas: Option<&[String]>) -> R<()> {
+    base.con(|c| {
+        let cambio = c.transaction()?;
+        match herramientas {
+            Some(cuales) => {
+                let mut borrar = cambio.prepare("DELETE FROM reglas_de_permiso WHERE freno = 2 AND texto = ?1")?;
+                cuales.iter().try_for_each(|h| borrar.execute([format!("{conector}/{h}")]).map(drop))?;
+            }
+            // Sin comodines: un nombre puede llevar `%` o `_`.
+            None => {
+                let suyo = format!("{conector}/");
+                cambio.execute(
+                    "DELETE FROM reglas_de_permiso WHERE freno = 2 AND substr(texto, 1, length(?1)) = ?1",
+                    [suyo],
+                )?;
+            }
+        }
+        cambio.commit()
+    })
+    .map_err(fallo)
 }
 
 pub fn pendientes(base: &Base) -> R<Vec<Solicitud>> {

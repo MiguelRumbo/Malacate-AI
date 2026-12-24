@@ -1,5 +1,7 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
+use crate::conectores::presentar;
+use crate::conectores::{Consulta, PLAZO, Quien};
 use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
@@ -7,7 +9,7 @@ use contratos::avisos::Aviso;
 use contratos::delegacion::{Alcance, Delegacion};
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::{Lugar, Modo, Respuesta, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
 use nucleo::{ahora, tapar};
 use serde::{Deserialize, Serialize};
@@ -111,9 +113,9 @@ struct Cierre {
 
 struct Pendiente {
     solicitud: i64,
-    /// Id con que la pidió la IA.
-    peticion: String,
+    quien: Quien,
     motivo: String,
+    desde: Instant,
 }
 
 /// Lo que ya se guardó y todavía no recibe la IA.
@@ -130,6 +132,8 @@ struct Listo {
     salida: Salida,
     /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante o trabaja a ciegas.
     alcance: Option<Alcance>,
+    /// Trabaja a ciegas: sin conectores, para que las dos partes tengan lo mismo.
+    ciego: bool,
 }
 
 /// La llave de un turno: se cierra al salir de él por la vía que sea, también con un pánico.
@@ -151,6 +155,8 @@ struct Curso<'a> {
     /// Cuándo llegó lo último.
     llego: Instant,
     pendientes: &'a mut Vec<Pendiente>,
+    /// Las herramientas de conectores que se le dieron, como las nombra su CLI.
+    de_conectores: Vec<String>,
 }
 
 pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
@@ -201,8 +207,16 @@ fn negar(motivo: &str) -> Decision {
     Decision::Negar { motivo: format!("No autorizado: {motivo}. No busques otra forma de hacerlo.") }
 }
 
-fn responder(sesion: &mut dyn Sesion, peticion: &str, decision: Decision) -> Result<(), Motivo> {
-    match sesion.responder(peticion, decision) {
+fn responder(sesion: &mut dyn Sesion, quien: Quien, decision: Decision) -> Result<(), Motivo> {
+    let peticion = match quien {
+        Quien::Ia(peticion) => peticion,
+        // Si ya nadie espera, el turno sigue igual.
+        Quien::Conector(contesta) => {
+            let _ = contesta.send(decision);
+            return Ok(());
+        }
+    };
+    match sesion.responder(&peticion, decision) {
         Ok(()) | Err(ErrorMotor::PermisoVencido) => Ok(()),
         Err(error) => Err(motivo_motor(error)),
     }
@@ -498,18 +512,26 @@ impl Interno {
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let eligio = para == Some(ia) && (modelo.is_some() || esfuerzo.is_some());
         let (modelo, esfuerzo) = if eligio { (modelo, esfuerzo) } else { sugerido };
-        let (paquete, sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
-        let mensaje = match &paquete {
-            Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
-            None => texto,
+        let (paquete, mut sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
+        let ciego = self.es_ciego(hilo);
+        let skills = if ciego { Vec::new() } else { self.skills(antes.proyecto, ia) };
+        let sabia = sesion.as_ref().map(|(_, sabe)| sabe.skills.as_str());
+        let (nuevas, conoce) = presentar(&skills, sabia);
+        sabe.skills = conoce;
+        let antes_del_mensaje: Vec<&str> = paquete.iter().map(|p| p.texto.as_str()).chain(nuevas.as_deref()).collect();
+        let mensaje = if antes_del_mensaje.is_empty() {
+            texto
+        } else {
+            format!("{}\n\nMensaje actual:\n{texto}", antes_del_mensaje.join("\n\n"))
         };
         // Al empezar conversación, también si la sigue otra IA: así el papel no depende de quién lo haga.
         let mensaje = match self.papel(&antes).filter(|_| sesion.is_none()) {
             Some(papel) => format!("{papel}\n\n{mensaje}"),
             None => mensaje,
         };
-        let lecturas =
+        let mut lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
+        lecturas.extend(skills.into_iter().map(|s| s.carpeta));
         let pedido = Pedido {
             carpeta,
             mensaje,
@@ -548,10 +570,11 @@ impl Interno {
             salida,
             alcance: match (antes.padre, antes.copia) {
                 (Some(_), _) => None,
-                _ if self.es_ciego(hilo) => None,
+                _ if ciego => None,
                 (None, None) => Some(Alcance::DelegarYProponer),
                 (None, Some(_)) => Some(Alcance::Delegar),
             },
+            ciego,
         })))
     }
 
@@ -579,9 +602,12 @@ impl Interno {
             return Err(Motivo::Error("Las reglas del proyecto cambiaron justo antes de empezar".into()));
         }
         let mut pedido = listo.pedido;
-        // Antes que la sesión: se suelta después de ella.
+        // Antes que la sesión: se sueltan después de ella.
+        let abierta = self.abrir_ventanilla(hilo, listo.proyecto, listo.ia, listo.ciego);
+        let de_conectores = abierta.claves();
         let mut _llave = None;
-        if let Some(alcance) = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes)) {
+        let propio = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes));
+        if let Some(alcance) = propio.or((!de_conectores.is_empty()).then_some(Alcance::Nada)) {
             let delegacion = self.servicios.delegacion.clone();
             _llave = Some(Llave(delegacion.clone(), hilo));
             pedido.ayudantes = delegacion.abrir(hilo, alcance);
@@ -596,13 +622,19 @@ impl Interno {
             desde: Instant::now(),
             llego: Instant::now(),
             pendientes,
+            de_conectores,
         };
         loop {
             if detenido() {
+                self.servicios.capacidades.terminar(hilo);
                 self.parar_sesion(&mut *sesion, &mut curso)?;
                 return Err(self.por_que_para());
             }
             self.contestar(&mut *sesion, &mut curso)?;
+            while let Some(Consulta { accion, contesta }) = abierta.siguiente() {
+                self.volcar(&mut curso)?;
+                self.decidir(&mut *sesion, &accion, Quien::Conector(contesta), modo, &lugar, &mut curso)?;
+            }
             if curso.desde.elapsed() >= CADA_CUANTO_SE_GUARDA {
                 self.volcar_parte(&mut curso)?;
             }
@@ -617,7 +649,8 @@ impl Interno {
             match evento {
                 EventoMotor::Permiso(peticion) => {
                     self.volcar(&mut curso)?;
-                    self.decidir(&mut *sesion, peticion, modo, &lugar, &mut curso)?;
+                    let quien = Quien::Ia(peticion.id);
+                    self.decidir(&mut *sesion, &peticion.accion, quien, modo, &lugar, &mut curso)?;
                 }
                 EventoMotor::Limite { reinicio, .. } => {
                     self.volcar(&mut curso)?;
@@ -715,21 +748,26 @@ impl Interno {
     fn decidir(
         &self,
         sesion: &mut dyn Sesion,
-        peticion: SolicitudPermiso,
+        accion: &Accion,
+        quien: Quien,
         modo: Modo,
         lugar: &Lugar,
         curso: &mut Curso,
     ) -> Result<(), Motivo> {
-        match self.servicios.permisos.evaluar(modo, &peticion.accion, lugar) {
-            Veredicto::Permitir => responder(sesion, &peticion.id, Decision::Permitir),
-            Veredicto::Negar { motivo } => responder(sesion, &peticion.id, negar(&motivo)),
+        // De un conector se pregunta al usarlo, con lo que se le manda a la vista; no dos veces.
+        if matches!(accion, Accion::Herramienta { nombre } if curso.de_conectores.contains(nombre)) {
+            return responder(sesion, quien, Decision::Permitir);
+        }
+        match self.servicios.permisos.evaluar(modo, accion, lugar) {
+            Veredicto::Permitir => responder(sesion, quien, Decision::Permitir),
+            Veredicto::Negar { motivo } => responder(sesion, quien, negar(&motivo)),
             Veredicto::Preguntar { motivo, recordable } => {
                 let permisos = &self.servicios.permisos;
-                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, &peticion.accion, &motivo, recordable);
+                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, accion, &motivo, recordable);
                 let Ok(solicitud) = pedida else {
-                    return responder(sesion, &peticion.id, negar(&motivo));
+                    return responder(sesion, quien, negar(&motivo));
                 };
-                curso.pendientes.push(Pendiente { solicitud: solicitud.id, peticion: peticion.id, motivo });
+                curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde: Instant::now() });
                 let contenido = Contenido::Permiso(solicitud);
                 self.guardar(curso.hilo, curso.turno, &[contenido], Some(Estado::EsperaPermiso)).map_err(fallo)
             }
@@ -740,6 +778,11 @@ impl Interno {
     fn contestar(&self, sesion: &mut dyn Sesion, curso: &mut Curso) -> Result<(), Motivo> {
         let mut indice = 0;
         while indice < curso.pendientes.len() {
+            let Pendiente { solicitud, quien, desde, .. } = &curso.pendientes[indice];
+            // La CLI deja de esperar a su herramienta: un sí más tarde ya no haría nada.
+            if matches!(quien, Quien::Conector(_)) && desde.elapsed() > PLAZO {
+                let _ = self.servicios.permisos.vencer_una(*solicitud);
+            }
             let respuesta = match self.servicios.permisos.respuesta(curso.pendientes[indice].solicitud) {
                 Ok(None) => {
                     indice += 1;
@@ -758,7 +801,7 @@ impl Interno {
                 Respuesta::Permitida => Decision::Permitir,
                 Respuesta::Negada | Respuesta::Vencida => negar(&pendiente.motivo),
             };
-            responder(sesion, &pendiente.peticion, decision)?;
+            responder(sesion, pendiente.quien, decision)?;
         }
         Ok(())
     }

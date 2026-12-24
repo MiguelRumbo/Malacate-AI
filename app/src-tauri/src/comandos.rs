@@ -4,6 +4,7 @@ use crate::taller::Taller;
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
+use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Recuerdo};
@@ -742,6 +743,85 @@ pub fn encender_agente(taller: State<'_, Taller>, id: i64, encendido: bool) -> R
 #[tauri::command(async)]
 pub fn quitar_agente(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgentes> {
     taller.agentes.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn conectores(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Conector>, ErrorCapacidades> {
+    taller.capacidades.conectores(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn crear_conector(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ficha: FichaConector,
+    ias: Vec<Ia>,
+) -> Result<i64, ErrorCapacidades> {
+    taller.capacidades.crear(proyecto, &ficha, &ias)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_conector(taller: State<'_, Taller>, id: i64, ficha: FichaConector) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.cambiar(id, &ficha)
+}
+
+/// `visto` es la ficha que la persona tenía delante al aprobar.
+#[tauri::command(async)]
+pub fn encender_conector(taller: State<'_, Taller>, id: i64, visto: FichaConector) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.encender(id, &visto)
+}
+
+#[tauri::command(async)]
+pub fn apagar_conector(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.apagar(id)
+}
+
+#[tauri::command(async)]
+pub fn skills(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Skill>, ErrorCapacidades> {
+    taller.capacidades.skills(proyecto)
+}
+
+/// La carpeta no viene de la pantalla: es la que la persona elige en el diálogo del sistema. `None`: no eligió.
+#[tauri::command(async)]
+pub fn elegir_skill(
+    app: AppHandle,
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ias: Vec<Ia>,
+) -> Result<Option<i64>, ErrorCapacidades> {
+    let elegida = app.dialog().file().blocking_pick_folder().and_then(|c| c.into_path().ok());
+    elegida.map(|carpeta| taller.capacidades.sumar_skill(proyecto, &carpeta, &ias)).transpose()
+}
+
+#[tauri::command(async)]
+pub fn sumar_hallada(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ia: Ia,
+    nombre: String,
+    ias: Vec<Ia>,
+) -> Result<i64, ErrorCapacidades> {
+    taller.capacidades.sumar_hallada(proyecto, ia, &nombre, &ias)
+}
+
+#[tauri::command(async)]
+pub fn quitar_capacidad(taller: State<'_, Taller>, cual: Capacidad) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.quitar(cual)
+}
+
+#[tauri::command(async)]
+pub fn repartir_capacidad(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cual: Capacidad,
+    ias: Vec<Ia>,
+) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.repartir(proyecto, cual, &ias)
+}
+
+#[tauri::command(async)]
+pub fn en_tu_equipo(taller: State<'_, Taller>) -> Vec<EnTuEquipo> {
+    taller.capacidades.en_tu_equipo()
 }
 
 #[tauri::command(async)]

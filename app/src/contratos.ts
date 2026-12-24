@@ -16,7 +16,11 @@ razonamiento: number | null, };
 
 export type Modo = "Plan" | "Preguntar" | "Auto" | "SinFreno";
 
-export type Accion = { "tipo": "Leer", "dato": { rutas: Array<string>, } } | { "tipo": "Escribir", "dato": { rutas: Array<string>, } } | { "tipo": "Ejecutar", "dato": { comando: string, carpeta: string | null, } } | { "tipo": "Red", "dato": { destino: string, } } | { "tipo": "Herramienta", "dato": { nombre: string, } } | { "tipo": "Desconocida", "dato": { que: string, } };
+export type Accion = { "tipo": "Leer", "dato": { rutas: Array<string>, } } | { "tipo": "Escribir", "dato": { rutas: Array<string>, } } | { "tipo": "Ejecutar", "dato": { comando: string, carpeta: string | null, } } | { "tipo": "Red", "dato": { destino: string, } } | { "tipo": "Herramienta", "dato": { nombre: string, } } | { "tipo": "Conector", "dato": { conector: string, herramienta: string, 
+/**
+ * Lo que se le manda, en JSON.
+ */
+datos: string, } } | { "tipo": "Desconocida", "dato": { que: string, } };
 
 export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: string, 
 /**
@@ -60,9 +64,13 @@ comparar: boolean,
 /**
  * Correr pasos en orden, con paradas. Apagado no se inicia ninguno; los que ya van siguen.
  */
-pipelines: boolean, };
+pipelines: boolean, 
+/**
+ * Los conectores y las skills. Apagado, ninguna IA los recibe.
+ */
+capacidades: boolean, };
 
-export type ClaseRegla = "Freno" | "Permiso";
+export type ClaseRegla = "Freno" | "Permiso" | "Herramienta";
 
 export type Regla = { id: number, proyecto: number, clase: ClaseRegla, texto: string, 
 /**
@@ -708,6 +716,48 @@ export type Agente = { id: number, proyecto: number, ficha: Ficha,
 encendido: boolean, };
 
 export type ErrorAgentes = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
+
+export type FichaConector = { 
+/**
+ * Único en la app, sin distinguir mayúsculas ni signos.
+ */
+nombre: string, para_que: string, 
+/**
+ * Un nombre que se busca en el `PATH`, o una ruta completa.
+ */
+programa: string, argumentos: Array<string>, 
+/**
+ * Nombres de variables de entorno. Su valor se lee al abrirlo y no se guarda.
+ */
+variables: Array<string>, };
+
+export type EstadoConector = { "tipo": "Apagado" } | { "tipo": "FaltanVariables", "dato": Array<string> } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "Listo" };
+
+export type Herramienta = { nombre: string, detalle: string, };
+
+export type Conector = { id: number, ficha: FichaConector, estado: EstadoConector, herramientas: Array<Herramienta>, 
+/**
+ * Quiénes lo usan en el proyecto que se consulta.
+ */
+ias: Array<Ia>, };
+
+export type Skill = { id: number, nombre: string, detalle: string, 
+/**
+ * Trae programas que una IA podría querer correr. Correrlos pide permiso.
+ */
+programas: boolean, ias: Array<Ia>, };
+
+export type Capacidad = { "tipo": "Conector", "dato": number } | { "tipo": "Skill", "dato": number };
+
+export type ClaseDeHallazgo = "Conector" | "Skill" | "Plugin";
+
+export type EnTuEquipo = { ia: Ia, clase: ClaseDeHallazgo, nombre: string, 
+/**
+ * Para configurarlo aquí sin escribirlo otra vez. `None` si no se entendió o llevaba una clave.
+ */
+ficha: FichaConector | null, };
+
+export type ErrorCapacidades = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "NombreInvalido" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "ProgramaInvalido" } | { "tipo": "VariableInvalida", "dato": string } | { "tipo": "Cambio" } | { "tipo": "NoEsSkill" } | { "tipo": "ConEnlaces", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type PasoDePipeline = { "tipo": "Ia", "dato": { titulo: string, instrucciones: string, 
 /**

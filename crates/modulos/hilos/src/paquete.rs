@@ -28,7 +28,8 @@ impl Interno {
         let no_vistos = self.repo.no_vistos(hilo.id, ia, sesion.is_some()).map_err(fallo)?;
         let (conoce, recibidas) = sesion.map_or(("[]", 0), |(_, sabe)| (&sabe.proyecto, sabe.entregas));
         let entregas = self.repo.entregas(hilo.id, recibidas).map_err(fallo)?;
-        let sabra = Sabe { proyecto: conocera, entregas: entregas.last().map_or(recibidas, |e| e.numero) };
+        let entregadas = entregas.last().map_or(recibidas, |e| e.numero);
+        let sabra = Sabe { proyecto: conocera, entregas: entregadas, skills: String::new() };
         // En una copia a medias, hasta la primera IA necesita saber cómo quedó. Una nueva no trae nada que contar.
         let rescata = hilo.copia.is_some() && hilo.titulo.is_none() && sesion.is_none();
         if no_vistos.is_empty() && entregas.is_empty() && !rescata && conoce == sabra.proyecto {

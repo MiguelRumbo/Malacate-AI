@@ -2,6 +2,7 @@
 
 use contratos::agentes::*;
 use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
+use contratos::capacidades::*;
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
@@ -290,6 +291,12 @@ impl Permisos for PermisosDoble {
         let todas = self.solicitudes.lock().unwrap();
         Ok(todas.iter().filter(|s| s.1.is_none()).map(|s| s.0.clone()).collect())
     }
+    fn vencer_una(&self, _: i64) -> Result<(), ErrorPermisos> {
+        Ok(())
+    }
+    fn olvidar(&self, _: &str, _: Option<&[String]>) -> Result<(), ErrorPermisos> {
+        Ok(())
+    }
     fn vencer(&self, hilo: Option<i64>) -> Result<(), ErrorPermisos> {
         for (solicitud, respuesta) in self.solicitudes.lock().unwrap().iter_mut() {
             if respuesta.is_none() && hilo.is_none_or(|h| h == solicitud.hilo) {
@@ -398,6 +405,65 @@ impl Delegacion for DelegacionDoble {
         self.abiertas.lock().unwrap().remove(&hilo);
     }
     fn conectar(&self, _: Weak<dyn Ayudantes>) {}
+}
+
+/// Lo que se ofrece a cada IA, los turnos abiertos y lo que se usó.
+#[derive(Default)]
+pub struct CapacidadesDoble {
+    pub ofrece: Mutex<Vec<(Ia, Ofrecida)>>,
+    pub skills: Mutex<Vec<SkillDada>>,
+    pub abiertos: Mutex<Vec<i64>>,
+    pub usadas: Mutex<Vec<(i64, String, String)>>,
+}
+
+impl Capacidades for CapacidadesDoble {
+    fn conectores(&self, _: i64) -> Result<Vec<Conector>, ErrorCapacidades> {
+        Ok(Vec::new())
+    }
+    fn crear(&self, _: i64, _: &FichaConector, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn cambiar(&self, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn encender(&self, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn apagar(&self, _: i64) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn skills(&self, _: i64) -> Result<Vec<Skill>, ErrorCapacidades> {
+        Ok(Vec::new())
+    }
+    fn sumar_skill(&self, _: i64, _: &Path, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
+        Err(ErrorCapacidades::NoEsSkill)
+    }
+    fn quitar(&self, _: Capacidad) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn repartir(&self, _: i64, _: Capacidad, _: &[Ia]) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn en_tu_equipo(&self) -> Vec<EnTuEquipo> {
+        Vec::new()
+    }
+    fn sumar_hallada(&self, _: i64, _: Ia, _: &str, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn empezar(&self, hilo: i64, _: i64, ia: Ia) -> Vec<Ofrecida> {
+        self.abiertos.lock().unwrap().push(hilo);
+        self.ofrece.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, o)| o.clone()).collect()
+    }
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, FalloAlUsar> {
+        self.usadas.lock().unwrap().push((hilo, clave.into(), datos.into()));
+        Ok("3 pedidos".into())
+    }
+    fn terminar(&self, hilo: i64) {
+        self.abiertos.lock().unwrap().retain(|h| *h != hilo);
+    }
+    fn skills_de(&self, _: i64, _: Ia) -> Vec<SkillDada> {
+        self.skills.lock().unwrap().clone()
+    }
 }
 
 #[derive(Default)]
@@ -693,6 +759,7 @@ pub struct Mundo {
     pub consumo: Arc<ConsumosDoble>,
     pub aprendizaje: Arc<AprendizajeDoble>,
     pub agentes: Arc<AgentesDoble>,
+    pub capacidades: Arc<CapacidadesDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -740,6 +807,7 @@ impl Mundo {
         let aprendizaje = Arc::new(AprendizajeDoble::default());
         let agentes = Arc::new(AgentesDoble::default());
         let git = Arc::new(GitRoto::default());
+        let capacidades = Arc::new(CapacidadesDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -752,6 +820,7 @@ impl Mundo {
             consumo: consumo.clone(),
             aprendizaje: aprendizaje.clone(),
             agentes: agentes.clone(),
+            capacidades: capacidades.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
         };
@@ -770,6 +839,7 @@ impl Mundo {
             consumo,
             aprendizaje,
             agentes,
+            capacidades,
             git,
             reparto,
             delegacion,

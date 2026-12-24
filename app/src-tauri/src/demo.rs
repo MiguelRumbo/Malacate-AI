@@ -7,8 +7,10 @@ use contratos::permisos::{Accion, Modo};
 use contratos::proyectos::Proyecto;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+use std::io::{Read, Write};
 use std::path::Path;
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -17,6 +19,8 @@ struct Simulada(Ia);
 struct Turno {
     pasos: VecDeque<EventoMotor>,
     espera: Option<String>,
+    /// Lo que todavía se está pidiendo a la app.
+    vienen: Option<Receiver<Vec<EventoMotor>>>,
 }
 
 pub fn motores() -> Motores {
@@ -193,6 +197,43 @@ fn pedir(servidor: &ServidorAyudantes, pedidos: Vec<(&str, Value)>) -> Vec<Event
     eventos.collect()
 }
 
+/// «conector»: usa la primera herramienta de un conector que le hayan dado.
+fn con_conector(servidor: Option<&ServidorAyudantes>) -> Vec<EventoMotor> {
+    const NINGUNO: &str = "No tengo ningún conector. Enciende uno en **Equipo**, **Integraciones**, y dámelo.\n";
+    let hablar = |mensaje: Value| -> Option<Value> {
+        // La llave se lee una vez: con el primer mensaje, su archivo desaparece.
+        static LEIDA: std::sync::Mutex<Option<(std::path::PathBuf, String)>> = std::sync::Mutex::new(None);
+        let archivo = servidor?.llave.as_ref()?;
+        let mut leida = LEIDA.lock().ok()?;
+        if leida.as_ref().is_none_or(|(de, _)| de != archivo) {
+            *leida = Some((archivo.clone(), std::fs::read_to_string(archivo).ok()?));
+        }
+        let secreto = leida.as_ref()?.1.clone();
+        drop(leida);
+        let (puerto, llave) = secreto.split_once('\n')?;
+        let mut conexion = std::net::TcpStream::connect(("127.0.0.1", puerto.parse().ok()?)).ok()?;
+        conexion.write_all(format!("{llave}{mensaje}\n").as_bytes()).ok()?;
+        let mut respuesta = String::new();
+        conexion.read_to_string(&mut respuesta).ok()?;
+        serde_json::from_str(&respuesta).ok()
+    };
+    let lista = hablar(json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).unwrap_or_default();
+    let nombre = |h: &Value| h["name"].as_str().filter(|n| n.contains("__")).map(String::from);
+    let Some(nombre) = lista["result"]["tools"].as_array().into_iter().flatten().find_map(nombre) else {
+        return vec![texto(NINGUNO)];
+    };
+    let parametros = json!({"name": nombre, "arguments": {"texto": "ayer"}});
+    let llamada = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": parametros});
+    let resultado = hablar(llamada).unwrap_or_default()["result"].take();
+    let salida = resultado["content"][0]["text"].as_str().unwrap_or("Sin respuesta").to_string();
+    let bien = resultado["isError"] == false;
+    vec![
+        EventoMotor::AccionInicia { id: "c1".into(), que: format!("malacate/{nombre}") },
+        EventoMotor::AccionTermina { id: "c1".into(), bien, salida },
+        texto(if bien { "Listo, eso dice el conector.\n" } else { "No lo pude usar. Sigo sin él.\n" }),
+    ]
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -267,11 +308,18 @@ impl Motor for Simulada {
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         cambiar(self.0, &pedido);
+        if pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase().contains("conector") {
+            // Aparte: la respuesta espera a la persona, y a ella se le pregunta desde el turno.
+            let (enviar, vienen) = mpsc::channel();
+            std::thread::spawn(move || enviar.send(con_conector(pedido.ayudantes.as_ref())));
+            let pasos = [EventoMotor::Sesion("simulada".into()), texto("Busco en tus conectores.\n\n")];
+            return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
+        }
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
         let pasos_de = || veredicto(&pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
         pasos.extend(repartido.unwrap_or_else(pasos_de));
-        Ok(Box::new(Turno { pasos, espera: None }))
+        Ok(Box::new(Turno { pasos, espera: None, vienen: None }))
     }
 }
 
@@ -280,6 +328,15 @@ impl Sesion for Turno {
         sleep(espera.min(Duration::from_millis(250)));
         if self.espera.is_some() {
             return Ok(None);
+        }
+        if self.pasos.is_empty()
+            && let Some(vienen) = &self.vienen
+        {
+            match vienen.try_recv() {
+                Ok(pasos) => self.pasos.extend(pasos),
+                Err(TryRecvError::Empty) => return Ok(None),
+                Err(TryRecvError::Disconnected) => self.vienen = None,
+            }
         }
         let paso = self.pasos.pop_front().unwrap_or(EventoMotor::Fin);
         if let EventoMotor::Permiso(solicitud) = &paso {
@@ -299,6 +356,7 @@ impl Sesion for Turno {
     fn interrumpir(&mut self) -> Result<(), ErrorMotor> {
         self.espera = None;
         self.pasos.clear();
+        self.vienen = None;
         Ok(())
     }
 }

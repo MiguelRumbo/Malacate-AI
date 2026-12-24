@@ -2,6 +2,7 @@
 
 mod ayudantes;
 mod cambios;
+mod conectores;
 mod espacio;
 mod lugares;
 mod medir;
@@ -11,9 +12,11 @@ mod resultados;
 mod turno;
 mod vida;
 
+use conectores::Ventanilla;
 use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
+use contratos::capacidades::Capacidades;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
@@ -46,6 +49,7 @@ pub struct Servicios {
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
     pub agentes: Arc<dyn Agentes>,
+    pub capacidades: Arc<dyn Capacidades>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
@@ -77,6 +81,8 @@ struct Interno {
     lugares: Mutex<Lugares>,
     /// El proyecto de cada hilo ciego.
     ciegos: Mutex<HashMap<i64, i64>>,
+    /// Lo que cada turno en marcha puede usar de los conectores.
+    ventanillas: Mutex<HashMap<i64, Ventanilla>>,
     /// Lo que informó cada CLI la primera vez que contestó.
     /// Lo que contestó cada CLI y cuándo; vacío si no pudo.
     modelos: Mutex<HashMap<Ia, (Instant, Vec<Modelo>)>>,
@@ -95,6 +101,7 @@ impl ModuloHilos {
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
             lugares: Mutex::default(),
+            ventanillas: Mutex::default(),
             modelos: Mutex::default(),
         });
         let a_medias = interno.repo.a_medias()?;

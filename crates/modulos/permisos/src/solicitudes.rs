@@ -86,4 +86,17 @@ impl Permisos for ModuloPermisos {
         }
         Ok(())
     }
+
+    fn vencer_una(&self, id: i64) -> Result<(), ErrorPermisos> {
+        match repositorio::resolver(&self.base, id, Respuesta::Vencida, ahora()) {
+            Ok(()) => self.avisos.publicar(Aviso::PermisoResuelto { id, respuesta: Respuesta::Vencida }),
+            Err(ErrorPermisos::YaResuelta | ErrorPermisos::Vencida) => {}
+            Err(error) => return Err(error),
+        }
+        Ok(())
+    }
+
+    fn olvidar(&self, conector: &str, herramientas: Option<&[String]>) -> Result<(), ErrorPermisos> {
+        repositorio::olvidar(&self.base, conector, herramientas)
+    }
 }

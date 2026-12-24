@@ -1,7 +1,7 @@
 //! Corre el comando que escribió la persona, con hora límite, y corta todo lo que abrió.
 
 use contratos::pipelines::Causa;
-use nucleo::tapar;
+use nucleo::{cortar, en_su_grupo, tapar};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
@@ -39,7 +39,7 @@ fn correr_hasta(orden: &str, carpeta: &Path, corta: &AtomicBool, limite: Duratio
         }
     };
     // También lo que dejó abierto un comando que ya acabó.
-    matar(&mut hijo);
+    cortar(&mut hijo);
     if fin? { Ok(()) } else { Err(Causa::Comando { salida: salida.cola() }) }
 }
 
@@ -48,18 +48,16 @@ fn abrir(orden: &str, carpeta: &Path, salida: &File) -> std::io::Result<Child> {
     let mut programa = {
         let mut programa = Command::new("/bin/sh");
         programa.args(["-c", orden]);
-        // En su propio grupo, para poder cortar también lo que abra.
-        std::os::unix::process::CommandExt::process_group(&mut programa, 0);
         programa
     };
     #[cfg(windows)]
     let mut programa = {
         use std::os::windows::process::CommandExt;
         let mut programa = Command::new("cmd");
-        programa.raw_arg("/D /S /C ").raw_arg(format!("\"{orden}\"")).creation_flags(0x0800_0000);
+        programa.raw_arg("/D /S /C ").raw_arg(format!("\"{orden}\""));
         programa
     };
-    programa
+    en_su_grupo(&mut programa)
         .current_dir(carpeta)
         // Casi todas las herramientas dejan de preguntar y de dibujar con esto.
         .env("CI", "1")
@@ -68,17 +66,6 @@ fn abrir(orden: &str, carpeta: &Path, salida: &File) -> std::io::Result<Child> {
         .stdout(salida.try_clone()?)
         .stderr(salida.try_clone()?)
         .spawn()
-}
-
-fn matar(hijo: &mut Child) {
-    let id = hijo.id().to_string();
-    #[cfg(unix)]
-    let (programa, argumentos) = ("kill", ["-KILL".to_string(), "--".into(), format!("-{id}")]);
-    #[cfg(windows)]
-    let (programa, argumentos) = ("taskkill", ["/T".to_string(), "/F".into(), "/PID".into(), id]);
-    let _ = Command::new(programa).args(argumentos).stdout(Stdio::null()).stderr(Stdio::null()).status();
-    let _ = hijo.kill();
-    let _ = hijo.wait();
 }
 
 /// Un archivo pasajero: así un tubo lleno no congela el comando.

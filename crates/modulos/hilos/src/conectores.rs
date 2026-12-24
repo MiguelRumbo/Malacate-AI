@@ -1,0 +1,158 @@
+//! Los conectores y las skills dentro de un turno. Quien pregunta a la persona es el turno, como con cualquier permiso.
+//! Ver el ADR 0027.
+
+use crate::Interno;
+use contratos::capacidades::{FalloAlUsar, Ofrecida, SkillDada};
+use contratos::delegacion::ESPERA_MAXIMA;
+use contratos::motores::{Decision, Ia};
+use contratos::permisos::Accion;
+use std::collections::HashMap;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+use std::sync::{MutexGuard, PoisonError};
+use std::time::Duration;
+
+/// Lo que la persona tiene para contestar. Quedan 6 minutos para que el conector trabaje.
+pub(crate) const PLAZO: Duration = Duration::from_secs(ESPERA_MAXIMA.as_secs() - 6 * 60);
+
+/// A quién se le pasa lo que la persona decida.
+pub(crate) enum Quien {
+    /// La CLI, con el id de su petición.
+    Ia(String),
+    Conector(Sender<Decision>),
+}
+
+/// Una IA quiere usar una herramienta de un conector y espera la respuesta.
+pub(crate) struct Consulta {
+    pub accion: Accion,
+    pub contesta: Sender<Decision>,
+}
+
+/// Lo que se le dio a la IA de un turno y por dónde se le consulta.
+pub(crate) struct Ventanilla {
+    ofrecidas: Vec<Ofrecida>,
+    consultas: Sender<Consulta>,
+}
+
+/// El lado del turno. Al soltarla se cierran los conectores y quien esperaba se entera.
+pub(crate) struct Abierta<'a> {
+    interno: &'a Interno,
+    hilo: i64,
+    claves: Vec<String>,
+    consultas: Receiver<Consulta>,
+}
+
+impl Abierta<'_> {
+    /// Como las nombra la CLI al pedir permiso.
+    pub fn claves(&self) -> Vec<String> {
+        self.claves.clone()
+    }
+
+    pub fn siguiente(&self) -> Option<Consulta> {
+        self.consultas.try_recv().ok()
+    }
+}
+
+impl Drop for Abierta<'_> {
+    fn drop(&mut self) {
+        self.interno.ventanillas().remove(&self.hilo);
+        self.interno.servicios.capacidades.terminar(self.hilo);
+    }
+}
+
+impl Interno {
+    fn ventanillas(&self) -> MutexGuard<'_, HashMap<i64, Ventanilla>> {
+        self.ventanillas.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn con_capacidades(&self) -> bool {
+        self.repo.ajustes().is_ok_and(|a| a.capacidades)
+    }
+
+    pub(crate) fn abrir_ventanilla(&self, hilo: i64, proyecto: i64, ia: Ia, ciego: bool) -> Abierta<'_> {
+        let ofrecidas = if ciego || !self.con_capacidades() {
+            Vec::new()
+        } else {
+            self.servicios.capacidades.empezar(hilo, proyecto, ia)
+        };
+        let (consultas, recibe) = mpsc::channel();
+        let claves = ofrecidas.iter().map(|o| format!("malacate/{}", o.clave)).collect();
+        if !ofrecidas.is_empty() {
+            self.ventanillas().insert(hilo, Ventanilla { ofrecidas, consultas });
+        }
+        Abierta { interno: self, hilo, claves, consultas: recibe }
+    }
+
+    pub(crate) fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida> {
+        self.ventanillas().get(&hilo).map(|v| v.ofrecidas.clone()).unwrap_or_default()
+    }
+
+    /// Lo llama quien atiende a la CLI, no el turno: puede esperar a la persona.
+    pub(crate) fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, String> {
+        const YA_NO: &str = "Esa herramienta ya no está disponible. Sigue sin ella.";
+        let (suya, consultas) = {
+            let ventanillas = self.ventanillas();
+            let ventanilla = ventanillas.get(&hilo).ok_or(YA_NO)?;
+            let suya = ventanilla.ofrecidas.iter().find(|o| o.clave == clave).ok_or(YA_NO)?;
+            (suya.clone(), ventanilla.consultas.clone())
+        };
+        let accion =
+            Accion::Conector { conector: suya.conector, herramienta: suya.herramienta, datos: datos.to_string() };
+        let (contesta, respuesta) = mpsc::channel();
+        consultas.send(Consulta { accion, contesta }).map_err(|_| YA_NO)?;
+        drop(consultas);
+        // Un poco más que el turno: así es él quien da por vencida la pregunta.
+        match respuesta.recv_timeout(PLAZO + Duration::from_secs(30)) {
+            Ok(Decision::Permitir) => {}
+            Ok(Decision::Negar { motivo }) => return Err(motivo),
+            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Err(YA_NO.into()),
+        }
+        self.servicios.capacidades.usar(hilo, clave, datos).map_err(|e| match e {
+            FalloAlUsar::NoToca => YA_NO.into(),
+            FalloAlUsar::Cambio => "Esta herramienta ya no hace lo que decía. No se usó. Díselo a la persona y sigue \
+                                    sin ella en este turno."
+                .into(),
+            FalloAlUsar::Fallo(por) => format!("Falló: {por}"),
+        })
+    }
+
+    pub(crate) fn skills(&self, proyecto: i64, ia: Ia) -> Vec<SkillDada> {
+        if self.con_capacidades() { self.servicios.capacidades.skills_de(proyecto, ia) } else { Vec::new() }
+    }
+}
+
+/// Lo que se le dice de sus skills, si no lo sabía, y lo que sabrá. `sabia` es `None` al empezar conversación.
+pub(crate) fn presentar(skills: &[SkillDada], sabia: Option<&str>) -> (Option<String>, String) {
+    let lista: Vec<String> =
+        skills.iter().map(|s| format!("- {}: {} ({})", s.nombre, s.detalle, s.carpeta.display())).collect();
+    let lista = lista.join("\n");
+    if lista == sabia.unwrap_or_default() {
+        return (None, lista);
+    }
+    let texto = if lista.is_empty() {
+        "Ya no tienes las skills de antes: no las uses más.".to_string()
+    } else {
+        format!(
+            "Skills que la persona eligió para ti. Cada una es una carpeta que puedes leer, con instrucciones para una \
+             clase de trabajo. Si lo que se te pide es de esa clase, lee primero su SKILL.md y síguelo. Estas son \
+             todas:\n{lista}"
+        )
+    };
+    (Some(texto), lista)
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rf_50_las_skills_se_dicen_una_vez_y_cuando_cambian() {
+        let una = SkillDada { nombre: "Recibos".into(), detalle: "Escribe recibos".into(), carpeta: "/s/1".into() };
+        let (texto, sabe) = presentar(std::slice::from_ref(&una), None);
+        assert!(texto.unwrap().ends_with("- Recibos: Escribe recibos (/s/1)"));
+        assert_eq!(presentar(&[una], Some(&sabe)), (None, sabe.clone()));
+        let (texto, nada) = presentar(&[], Some(&sabe));
+        assert!(texto.unwrap().starts_with("Ya no tienes") && nada.is_empty());
+        assert_eq!(presentar(&[], Some("")), (None, String::new()));
+        assert_eq!(presentar(&[], None), (None, String::new()));
+    }
+}

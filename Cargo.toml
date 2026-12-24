@@ -22,6 +22,7 @@ hilos = { path = "crates/modulos/hilos" }
 motores = { path = "crates/modulos/motores" }
 agentes = { path = "crates/modulos/agentes" }
 pipelines = { path = "crates/modulos/pipelines" }
+capacidades = { path = "crates/modulos/capacidades" }
 comparaciones = { path = "crates/modulos/comparaciones" }
 navegador = { path = "crates/modulos/navegador" }
 nucleo = { path = "crates/nucleo" }

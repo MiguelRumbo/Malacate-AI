@@ -16,6 +16,7 @@ use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
 use std::path::{Path, PathBuf};
 
 const DUDOSO: &str = "No se pudo comprobar qué hace este comando";
+const DE_CONECTOR: &str = "Un conector puede leer y cambiar datos fuera de tu equipo";
 const POR_MODO: &str = "En este modo se pregunta antes de actuar";
 const COMANDO_MAXIMO: usize = 16 * 1024;
 const RUTAS_MAXIMAS: usize = 1000;
@@ -45,6 +46,7 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
         Err(motivo) if motivo == DUDOSO => {
             Veredicto::Preguntar { motivo, recordable: reglas::recordable(accion, lugar) }
         }
+        Err(motivo) if motivo == DE_CONECTOR => Veredicto::Preguntar { motivo, recordable: true },
         Err(motivo) => pregunta(motivo),
     }
 }
@@ -113,6 +115,7 @@ fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
         {
             Ok(Alcance::Cambia)
         }
+        Accion::Conector { .. } => Err(DE_CONECTOR.into()),
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
         Accion::Red { .. } => Err("Se conecta a internet".into()),
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),

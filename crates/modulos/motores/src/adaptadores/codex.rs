@@ -711,7 +711,8 @@ impl crate::sesion::Traductor for Traductor {
             ajustes.extend([
                 format!("{clave}.command={}", toml(&a.programa.to_string_lossy())),
                 format!("{clave}.args=[{}]", lista.join(",")),
-                format!("{clave}.tool_timeout_sec=600"),
+                // Una herramienta de un conector espera a que la persona la permita.
+                format!("{clave}.tool_timeout_sec={}", contratos::delegacion::ESPERA_MAXIMA.as_secs() + 60),
                 // Es el servidor de Malacate: delegar no necesita otra pregunta.
                 format!(r#"{clave}.default_tools_approval_mode="approve""#),
             ]);
@@ -915,7 +916,7 @@ mod pruebas {
         for esperado in [
             r#"mcp_servers.malacate.command="/opt/mi app/ensayo""#,
             r#"mcp_servers.malacate.args=["ayudante","con \"comillas\"\u007f"]"#,
-            "mcp_servers.malacate.tool_timeout_sec=600",
+            "mcp_servers.malacate.tool_timeout_sec=1740",
             r#"mcp_servers.malacate.default_tools_approval_mode="approve""#,
         ] {
             assert!(args.iter().any(|a| a == esperado), "{esperado} en {args:?}");

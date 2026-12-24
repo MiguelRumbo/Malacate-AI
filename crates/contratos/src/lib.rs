@@ -4,6 +4,7 @@ pub mod agentes;
 pub mod ajustes;
 pub mod aprendizaje;
 pub mod avisos;
+pub mod capacidades;
 pub mod comparaciones;
 pub mod consumo;
 pub mod contexto;

@@ -6,6 +6,7 @@ use crate::vida::{ARCHIVOS, LARGO_TITULO, corto, resumen};
 use crate::{Activos, Interno, ModuloHilos, menor};
 use contratos::agentes::{Agente, Ficha};
 use contratos::avisos::Aviso;
+use contratos::capacidades::Ofrecida;
 use contratos::contexto::ErrorContexto;
 use contratos::delegacion::*;
 use contratos::hilos::*;
@@ -49,6 +50,14 @@ impl Ayudantes for ModuloHilos {
         let proyecto = self.0.repo.hilo(padre).and_then(|h| self.0.proyecto(h.proyecto));
         let reglas = proyecto.map(|p| p.reglas.reparto).unwrap_or_default();
         reglas.into_iter().filter(|r| r.encendida && r.tareas.is_empty()).map(|r| r.texto).collect()
+    }
+
+    fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida> {
+        self.0.ofrecidas(hilo)
+    }
+
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, String> {
+        self.0.usar(hilo, clave, datos)
     }
 
     fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar> {

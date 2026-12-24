@@ -236,6 +236,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "capacidades"
+version = "0.1.0"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "permisos",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1775,6 +1787,7 @@ version = "0.1.0"
 dependencies = [
  "agentes",
  "aprendizaje",
+ "capacidades",
  "comparaciones",
  "consumo",
  "contexto",

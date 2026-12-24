@@ -50,6 +50,9 @@ fn nombres(accion: &Accion, lugar: &Lugar) -> Vec<String> {
         }
         Accion::Red { destino } => vec![llano(destino)],
         Accion::Herramienta { nombre } => vec![llano(nombre)],
+        Accion::Conector { conector, herramienta, datos } => {
+            vec![llano(&format!("{conector}/{herramienta}")), llano(datos)]
+        }
         Accion::Desconocida { que } => vec![llano(que)],
     }
 }
@@ -72,14 +75,22 @@ pub fn aplicar(modo: Modo, accion: &Accion, lugar: &Lugar, reglas: &[Regla], ver
         };
         return Veredicto::Preguntar { motivo, recordable: false };
     }
-    let permitido = |comando: &str| reglas.iter().any(|r| r.clase == ClaseRegla::Permiso && r.texto == comando);
-    match (&veredicto, accion) {
-        (Veredicto::Preguntar { recordable: true, .. }, Accion::Ejecutar { comando, .. })
-            if modo == Modo::Auto && permitido(comando) =>
-        {
-            Veredicto::Permitir
-        }
+    let permitido =
+        permiso_de(accion).is_some_and(|(clase, texto)| reglas.iter().any(|r| r.clase == clase && r.texto == texto));
+    match veredicto {
+        Veredicto::Preguntar { recordable: true, .. } if modo == Modo::Auto && permitido => Veredicto::Permitir,
         _ => veredicto,
+    }
+}
+
+/// Cómo se guarda el permiso de una acción que se puede recordar.
+pub fn permiso_de(accion: &Accion) -> Option<(ClaseRegla, String)> {
+    match accion {
+        Accion::Ejecutar { comando, .. } => Some((ClaseRegla::Permiso, comando.clone())),
+        Accion::Conector { conector, herramienta, .. } => {
+            Some((ClaseRegla::Herramienta, format!("{conector}/{herramienta}")))
+        }
+        _ => None,
     }
 }
 

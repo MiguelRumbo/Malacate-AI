@@ -3,6 +3,7 @@
 
 mod comandos;
 mod demo;
+mod demo_conector;
 mod demo_github;
 mod taller;
 mod vista;
@@ -19,9 +20,14 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 fn main() -> ExitCode {
     // Así lo abre la CLI de una IA para pedir ayudantes: sin ventana, solo pasa mensajes a la app (ADR 0016).
     let mut argumentos = std::env::args_os().skip(1);
-    if argumentos.next().is_some_and(|a| a == "ayudantes") {
+    let primero = argumentos.next();
+    if primero.as_ref().is_some_and(|a| a == demo_conector::ARGUMENTO) {
+        demo_conector::atender();
+        return ExitCode::SUCCESS;
+    }
+    if primero.is_some_and(|a| a == "ayudantes") {
         let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
-        return match delegacion::puente(llave.as_ref(), std::io::stdin().lock(), std::io::stdout().lock()) {
+        return match delegacion::puente(llave.as_ref(), std::io::stdin().lock(), std::io::stdout()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(_) => ExitCode::FAILURE,
         };
@@ -73,6 +79,17 @@ fn main() -> ExitCode {
             comandos::cambiar_agente,
             comandos::encender_agente,
             comandos::quitar_agente,
+            comandos::conectores,
+            comandos::crear_conector,
+            comandos::cambiar_conector,
+            comandos::encender_conector,
+            comandos::apagar_conector,
+            comandos::skills,
+            comandos::elegir_skill,
+            comandos::sumar_hallada,
+            comandos::quitar_capacidad,
+            comandos::repartir_capacidad,
+            comandos::en_tu_equipo,
             comandos::pipelines,
             comandos::crear_pipeline,
             comandos::cambiar_pipeline,
@@ -175,13 +192,14 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let datos = app.path().app_data_dir()?;
     let datos = if simulado { datos.join("simulado") } else { datos };
     let casa = app.path().home_dir()?;
-    let (motores, registros) = if simulado {
-        (demo::motores(), demo::registros(&datos))
+    let (motores, registros, lugares) = if simulado {
+        (demo::motores(), demo::registros(&datos), taller::lugares(&demo_conector::casa(&datos)))
     } else {
-        (taller::motores(&datos), taller::registros(&casa))
+        (taller::motores(&datos), taller::registros(&casa), taller::lugares(&casa))
     };
-    let mut taller = Taller::abrir(&datos, &casa, motores, registros)?;
+    let mut taller = Taller::abrir(&datos, &casa, motores, registros, lugares)?;
     if simulado {
+        demo_conector::poner(&*taller.capacidades);
         taller.github = Arc::new(demo_github::GitHubDemo::nuevo(taller.git.clone()));
         demo::inventar_registros(&datos, &taller.proyectos.listar().unwrap_or_default());
     }

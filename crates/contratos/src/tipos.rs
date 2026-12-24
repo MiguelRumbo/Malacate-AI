@@ -5,6 +5,10 @@ use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
+use crate::capacidades::{
+    Capacidad, ClaseDeHallazgo, Conector, EnTuEquipo, ErrorCapacidades, EstadoConector, FichaConector, Herramienta,
+    Skill,
+};
 use crate::comparaciones::*;
 use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Recuerdo};
@@ -118,6 +122,15 @@ fn tipos_de_pantalla_al_dia() {
         Ficha,
         Agente,
         ErrorAgentes,
+        FichaConector,
+        EstadoConector,
+        Herramienta,
+        Conector,
+        Skill,
+        Capacidad,
+        ClaseDeHallazgo,
+        EnTuEquipo,
+        ErrorCapacidades,
         PasoDePipeline,
         Receta,
         Pipeline,

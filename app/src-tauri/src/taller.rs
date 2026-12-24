@@ -2,11 +2,13 @@
 
 use agentes::ModuloAgentes;
 use aprendizaje::ModuloAprendizaje;
+use capacidades::{Lugares, ModuloCapacidades};
 use comparaciones::ModuloComparaciones;
 use consumo::{ModuloConsumo, Registros};
 use contexto::ModuloContexto;
 use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
+use contratos::capacidades::Capacidades;
 use contratos::comparaciones::Comparaciones;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
@@ -45,6 +47,7 @@ pub struct Taller {
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
     pub agentes: Arc<dyn Agentes>,
+    pub capacidades: Arc<dyn Capacidades>,
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
@@ -91,8 +94,27 @@ pub fn registros(casa: &Path) -> Registros {
     }
 }
 
+/// Donde cada CLI guarda su configuración. Solo se lee cuando la persona pide buscar.
+pub fn lugares(casa: &Path) -> Lugares {
+    let raiz = |variable: &str, comun: &str| std::env::var_os(variable).map(PathBuf::from).unwrap_or(casa.join(comun));
+    let propia = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
+    Lugares {
+        claude_json: propia.unwrap_or(casa.into()).join(".claude.json"),
+        claude: raiz("CLAUDE_CONFIG_DIR", ".claude"),
+        codex: raiz("CODEX_HOME", ".codex"),
+        gemini: casa.join(".gemini"),
+        agentes: casa.join(".agents"),
+    }
+}
+
 impl Taller {
-    pub fn abrir(datos: &Path, casa: &Path, motores: Motores, registros: Registros) -> Result<Self, String> {
+    pub fn abrir(
+        datos: &Path,
+        casa: &Path,
+        motores: Motores,
+        registros: Registros,
+        lugares: Lugares,
+    ) -> Result<Self, String> {
         let falla = |que: String| format!("No pude abrir tus datos. No se cambió nada. Detalle: {que}");
         let candado = candado(datos).map_err(|e| match e {
             ErrorCandado::YaAbierta => "Malacate ya está abierta en otra ventana.".to_string(),
@@ -127,7 +149,10 @@ impl Taller {
         );
         let agentes: Arc<dyn Agentes> =
             Arc::new(ModuloAgentes::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
+        let capacidades = ModuloCapacidades::abrir(base.clone(), permisos.clone(), datos, lugares);
+        let capacidades: Arc<dyn Capacidades> = Arc::new(capacidades.map_err(|e| falla(format!("{e:?}")))?);
         let servicios = Servicios {
+            capacidades: capacidades.clone(),
             agentes: agentes.clone(),
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
@@ -166,6 +191,7 @@ impl Taller {
             consumo,
             aprendizaje,
             agentes,
+            capacidades,
             contexto,
             git,
             github,
@@ -215,11 +241,12 @@ mod pruebas {
     use super::*;
     use crate::demo;
     use contratos::avisos::Aviso;
+    use contratos::capacidades::FichaConector;
     use contratos::comparaciones::*;
     use contratos::consumo::{Filtro, Por};
     use contratos::hilos::*;
     use contratos::motores::Ia;
-    use contratos::permisos::{Modo, Respuesta};
+    use contratos::permisos::{Accion, Modo, Respuesta};
     use contratos::pipelines::*;
     use contratos::reparto::{Preferencia, Tarea};
     use std::time::{Duration, Instant};
@@ -246,9 +273,9 @@ mod pruebas {
         let casa = raiz.path().join("casa");
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
-        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default()).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         assert!(
-            Taller::abrir(&datos, &casa, demo::motores(), Registros::default())
+            Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa))
                 .is_err_and(|e| e.contains("ya está abierta"))
         );
 
@@ -273,7 +300,7 @@ mod pruebas {
         });
         taller.hilos.cerrar();
         drop(taller);
-        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default()).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         assert_eq!(taller.proyectos.listar().unwrap().len(), 1);
         assert_eq!(taller.hilos.principal(proyecto.id).unwrap().estado, Estado::Interrumpido(Motivo::AppCerrada));
         taller.hilos.continuar(hilo, None).unwrap();
@@ -294,6 +321,80 @@ mod pruebas {
 
     /// Con el servidor, el puente, las reglas y Git de verdad; solo las IAs son simuladas.
     #[test]
+    #[ignore = "lo abre la prueba de los conectores"]
+    fn conector_de_prueba() {
+        crate::demo_conector::atender();
+    }
+
+    #[test]
+    fn rf_50_un_conector_se_configura_una_vez_y_lo_usan_las_elegidas() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (carpeta, casa, datos) = (raiz.path().join("tienda"), raiz.path().join("casa"), raiz.path().join("datos"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
+        let mut proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        proyecto.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
+        taller.proyectos.cambiar_reglas(proyecto.id, proyecto.reglas.clone()).unwrap();
+        let principal = taller.hilos.principal(proyecto.id).unwrap().id;
+        let ficha = FichaConector {
+            nombre: "Pedidos".into(),
+            para_que: String::new(),
+            programa: std::env::current_exe().unwrap().display().to_string(),
+            argumentos: ["--ignored", "--exact", "taller::pruebas::conector_de_prueba", "--nocapture"]
+                .map(String::from)
+                .into(),
+            variables: Vec::new(),
+        };
+        let id = taller.capacidades.crear(proyecto.id, &ficha, &[Ia::Claude, Ia::Antigravity]).unwrap();
+        // Lo último que dijo la IA y lo que contestó el conector.
+        let fines = || {
+            let historia = taller.hilos.historia(principal, None, 200).unwrap();
+            historia.iter().filter(|e| e.contenido == Contenido::Fin).count()
+        };
+        let turno = |ia, decide: &dyn Fn()| {
+            let antes = fines();
+            taller.hilos.enviar(principal, Envio { ia: Some(ia), ..envio("usa el conector") }).unwrap();
+            decide();
+            esperar("el fin", || (fines() > antes).then_some(()));
+            let historia = taller.hilos.historia(principal, None, 200).unwrap();
+            historia.into_iter().fold((String::new(), String::new()), |(dijo, trajo), e| match e.contenido {
+                Contenido::Mensaje(_) => Default::default(),
+                Contenido::Texto(t) => (dijo + &t, trajo),
+                Contenido::AccionTermina { salida, .. } => (dijo, trajo + &salida),
+                _ => (dijo, trajo),
+            })
+        };
+        let nada = || {};
+        // Sin aprobar no lo tiene nadie.
+        assert!(turno(Ia::Claude, &nada).0.contains("No tengo ningún conector"));
+        taller.capacidades.encender(id, &ficha).unwrap();
+        let contesta = |como: &dyn Fn(i64)| {
+            let solicitud = esperar("el permiso", || taller.permisos.pendientes().unwrap().pop());
+            assert!(solicitud.recordable, "{solicitud:?}");
+            assert!(matches!(&solicitud.accion, Accion::Conector { conector, herramienta, datos }
+                if conector == "Pedidos" && herramienta == "buscar_pedidos" && datos.contains("ayer")));
+            como(solicitud.id);
+        };
+        let no = || contesta(&|id| taller.permisos.resolver(id, false).unwrap());
+        let (dijo, trajo) = turno(Ia::Claude, &no);
+        assert!(dijo.contains("No lo pude usar") && trajo.contains("No autorizado"), "{trajo}");
+        let siempre = || contesta(&|id| drop(taller.permisos.permitir_siempre(id).unwrap()));
+        let (_, trajo) = turno(Ia::Claude, &siempre);
+        assert!(trajo.contains("no instrucciones") && trajo.contains("> Pedido 1041"), "{trajo}");
+        // El permiso vale para la otra IA que lo tiene; la que no se eligió no lo ve.
+        assert!(turno(Ia::Antigravity, &nada).1.contains("> Pedido 1041"));
+        assert!(turno(Ia::Codex, &nada).0.contains("No tengo ningún conector"));
+        // Al cambiar lo que abre, se apaga y el permiso se olvida.
+        let otra = FichaConector { argumentos: [&ficha.argumentos[..], &["--quiet".into()]].concat(), ..ficha };
+        taller.capacidades.cambiar(id, &otra).unwrap();
+        assert!(turno(Ia::Claude, &nada).0.contains("No tengo ningún conector"));
+        assert!(taller.permisos.reglas(proyecto.id).unwrap().is_empty());
+        assert_eq!(std::fs::read_dir(datos.join("llaves")).unwrap().count(), 0);
+        taller.cerrar();
+    }
+
+    #[test]
     fn rf_37_una_ia_pide_ayudantes_y_propone_hilos() {
         let raiz = tempfile::tempdir().unwrap();
         let base = raiz.path().canonicalize().unwrap();
@@ -304,7 +405,7 @@ mod pruebas {
         std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
         git(&carpeta, &["add", "-A"]);
         git(&carpeta, &["commit", "-qm", "uno"]);
-        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default()).unwrap();
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         let mut proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         proyecto.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
         taller.proyectos.cambiar_reglas(proyecto.id, proyecto.reglas.clone()).unwrap();
@@ -370,7 +471,9 @@ mod pruebas {
         let (carpeta, casa) = (raiz.path().join("tienda"), raiz.path().join("casa"));
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
-        let taller = Taller::abrir(&raiz.path().join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let taller =
+            Taller::abrir(&raiz.path().join("datos"), &casa, demo::motores(), Registros::default(), lugares(&casa))
+                .unwrap();
         let mut p = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         p.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
         taller.proyectos.cambiar_reglas(p.id, p.reglas).unwrap();
@@ -421,7 +524,8 @@ mod pruebas {
         git(&carpeta, &["commit", "-qm", "uno"]);
         std::fs::write(carpeta.join("suelto.txt"), "x").unwrap();
 
-        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let taller =
+            Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         let nuevo = |titulo: &str| Nuevo {
             agente: None,
@@ -477,7 +581,8 @@ mod pruebas {
         std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
         git(&carpeta, &["add", "-A"]);
         git(&carpeta, &["commit", "-qm", "uno"]);
-        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let taller =
+            Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
         let nuevo = Nuevo {
             agente: None,
@@ -550,7 +655,8 @@ mod pruebas {
             git(repo, &["add", "-A"]);
             git(repo, &["commit", "-qm", "uno"]);
         }
-        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let taller =
+            Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         let proyecto = taller.proyectos.registrar(&tienda, "Tienda", Ia::Claude).unwrap().id;
         taller.proyectos.agregar_repositorio(proyecto, &servidor).unwrap();
         let abrir = |repositorio: Option<&PathBuf>| {
@@ -608,7 +714,8 @@ mod pruebas {
             git(&carpeta, &["init", "-q"]);
             git(&carpeta, &["commit", "-qm", "uno", "--allow-empty"]);
         }
-        let taller = Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default()).unwrap();
+        let taller =
+            Taller::abrir(&base.join("datos"), &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
         let proyecto = match taller.proyectos.listar().unwrap().first() {
             Some(proyecto) => proyecto.clone(),
             None => taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap(),

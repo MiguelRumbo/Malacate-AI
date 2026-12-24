@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.8.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.9.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -19,6 +19,8 @@ pub struct Ajustes {
     pub comparar: bool,
     /// Correr pasos en orden, con paradas. Apagado no se inicia ninguno; los que ya van siguen.
     pub pipelines: bool,
+    /// Los conectores y las skills. Apagado, ninguna IA los recibe.
+    pub capacidades: bool,
 }
 
 impl Default for Ajustes {
@@ -32,6 +34,7 @@ impl Default for Ajustes {
             vista: true,
             comparar: true,
             pipelines: true,
+            capacidades: true,
         }
     }
 }
