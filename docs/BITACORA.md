@@ -321,3 +321,19 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [ ] En la ventana: elegir archivos y carpetas con el diálogo del sistema.
 - [ ] Windows 11: compilar, pruebas, freno con PowerShell y `cmd`, y abrir la ventana.
 - [ ] MiguelRumbo decide si acepta los límites nuevos de [permisos](modulos/permisos.md) y de los adjuntos.
+
+## 2026-12-24: Prueba real de Codex al escribir
+
+**Contexto:** MiguelRumbo aprobó hasta 5 mensajes para comprobar el PR 6 antes de unirlo, con su Codex ya en 0.180. Se usaron los 5: 1 de Claude y 4 de Codex, en un proyecto desechable y con la rama del 1C, que incluye el PR 6.
+
+**Comprobado, en la ventana real de Linux:**
+- Claude escribió los capítulos 02 y 03 de seis y la app se terminó de golpe a la mitad. Al continuar, con el límite de Claude anotado a mano, Codex conservó esos dos y escribió del 04 al 07.
+- En una conversación retomada, Codex sigue el aviso: usa `apply_patch` aunque se le pida un comando de terminal. Si la persona le prohíbe esa herramienta, dice que no lo hizo.
+- Todas las pruebas de Rust y de pantalla, en esta PC.
+
+**Imprevistos:**
+- Los capítulos 02 y 03 no salen en «Archivos que hicieron las IAs». Lo creado se anota al terminar el turno, y ese turno murió con la app.
+
+**Pendientes:**
+- [ ] Anotar lo creado también cuando la app muere de golpe a la mitad; con un cierre normal sí se anota, según el código.
+- [ ] El empujón a mitad del turno no se vio con la IA real: Codex nunca chocó con el encierro. Queda comprobado solo con un modelo falso.
