@@ -18,10 +18,11 @@
 
 | Módulo | Estado | Contrato | Doc |
 |---|---|---|---|
-| nucleo | planeado, etapa 1 | sin contrato | [arquitectura.md](arquitectura.md) |
+| app | en construcción, corte 1A | no ofrece | [modulos/app.md](modulos/app.md) |
+| nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | en construcción, corte 1A | 0.1.0 | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | en construcción, corte 1A | 0.1.0 | [modulos/hilos.md](modulos/hilos.md) |
-| motores | en construcción, etapa 0 | 0.3.0 | [modulos/motores.md](modulos/motores.md) |
+| motores | en construcción, etapa 0–1 | 0.3.0 | [modulos/motores.md](modulos/motores.md) |
 | cuotas | planeado, etapa 1 | 0.1.0 borrador | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | planeado, etapa 1–2 | 0.1.0 borrador | [modulos/reparto.md](modulos/reparto.md) |
 | delegacion | planeado, etapa 2 | 0.1.0 borrador | [modulos/delegacion.md](modulos/delegacion.md) |

@@ -213,12 +213,12 @@ Archivos: `app/src-tauri/{Cargo.toml,tauri.conf.json,capabilities/principal.json
 
 Comandos: `proyectos`, `elegir_carpeta`, `registrar_proyecto`, `motores` (IA, versión o motivo de que falte, modelos y modos), `hilo_principal`, `historia`, `cola`, `enviar`, `retirar`, `detener`, `continuar`, `permisos_pendientes`, `resolver_permiso`. Cada uno llama a un solo servicio. Los `Aviso` llegan a la pantalla por un único evento, `aviso`.
 
-- [ ] Datos en la carpeta de datos del sistema, identificador `ai.malacate.app`.
-- [ ] `registrar_proyecto` solo acepta la carpeta que devolvió el diálogo, no una ruta escrita por la pantalla.
-- [ ] Política de contenido sin orígenes externos ni código en línea; sin permisos de archivos ni de terminal para la pantalla.
+- [x] Datos en la carpeta de datos del sistema, identificador `ai.malacate.app`.
+- [x] `registrar_proyecto` solo acepta la carpeta que devolvió el diálogo, no una ruta escrita por la pantalla.
+- [x] Política de contenido sin orígenes externos ni código en línea; sin permisos de archivos ni de terminal para la pantalla.
 - [ ] Al cerrar la ventana con un turno en marcha: preguntar, y `Hilos::cerrar` antes de salir.
-- [ ] `MALACATE_SIMULADO=1` arma motores simulados con una base aparte, para probar sin gastar cuota.
-- [ ] Prueba: enviar, aprobar y leer la historia por los comandos, con motor simulado.
+- [x] `MALACATE_SIMULADO=1` arma motores simulados con una base aparte, para probar sin gastar cuota.
+- [x] Prueba: enviar, aprobar y leer la historia por los comandos, con motor simulado.
 
 ### A8. Piezas visuales
 

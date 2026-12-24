@@ -1,0 +1,107 @@
+//! Arma los módulos, abre la ventana y le pasa los avisos. Sin lógica de negocio.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod comandos;
+mod demo;
+mod taller;
+
+use contratos::hilos::Estado;
+use std::error::Error;
+use taller::Taller;
+use tauri::webview::NewWindowResponse;
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            comandos::proyectos,
+            comandos::elegir_carpeta,
+            comandos::registrar_proyecto,
+            comandos::motores,
+            comandos::hilo_principal,
+            comandos::historia,
+            comandos::cola,
+            comandos::enviar,
+            comandos::retirar,
+            comandos::detener,
+            comandos::continuar,
+            comandos::permisos_pendientes,
+            comandos::resolver_permiso,
+        ])
+        .setup(|app| {
+            if let Err(error) = preparar(app.handle()) {
+                let salida = app.handle().clone();
+                app.dialog()
+                    .message(error.to_string())
+                    .title("Malacate no se pudo abrir")
+                    .kind(MessageDialogKind::Error)
+                    .show(move |_| salida.exit(1));
+            }
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("la configuración de la ventana es válida")
+        .run(|app, evento| {
+            if let RunEvent::Exit = evento
+                && let Some(taller) = app.try_state::<Taller>()
+            {
+                taller.hilos.cerrar();
+            }
+        });
+}
+
+fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
+    let simulado = std::env::var_os("MALACATE_SIMULADO").is_some_and(|v| v == "1");
+    let datos = app.path().app_data_dir()?;
+    let datos = if simulado { datos.join("simulado") } else { datos };
+    let motores = if simulado { demo::motores() } else { taller::motores() };
+    let taller = Taller::abrir(&datos, &app.path().home_dir()?, motores)?;
+
+    let avisos = taller.avisos.escuchar();
+    app.manage(taller);
+    let pantalla = app.clone();
+    std::thread::spawn(move || {
+        for aviso in avisos {
+            let _ = pantalla.emit("aviso", aviso);
+        }
+    });
+
+    let ventana = WebviewWindowBuilder::new(app, "principal", WebviewUrl::default())
+        .title(if simulado { "Malacate (simulado)" } else { "Malacate" })
+        .inner_size(1440.0, 900.0)
+        .min_inner_size(960.0, 600.0)
+        // Un enlace en la respuesta de una IA no puede llevarse la ventana a otra página.
+        .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
+        .on_new_window(|_, _| NewWindowResponse::Deny)
+        .build()?;
+    let app = app.clone();
+    ventana.on_window_event(move |evento| {
+        if let WindowEvent::CloseRequested { api, .. } = evento {
+            api.prevent_close();
+            cerrar(&app);
+        }
+    });
+    Ok(())
+}
+
+/// Fuera del hilo de la ventana: cerrar espera a que cada IA termine.
+fn cerrar(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let ocupada =
+            app.state::<Taller>().estados().iter().any(|e| !matches!(e, Estado::Listo | Estado::Interrumpido(_)));
+        let seguro = !ocupada
+            || app
+                .dialog()
+                .message("Una IA sigue trabajando. Si cierras, se detiene: lo hecho queda guardado y podrás continuar.")
+                .title("¿Cerrar Malacate?")
+                .buttons(MessageDialogButtons::OkCancelCustom("Cerrar".into(), "Seguir aquí".into()))
+                .blocking_show();
+        if seguro {
+            app.state::<Taller>().hilos.cerrar();
+            app.exit(0);
+        }
+    });
+}

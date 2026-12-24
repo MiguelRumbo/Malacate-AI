@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principal",
+  "description": "La pantalla solo escucha avisos y llama a los comandos de comandos.rs",
+  "windows": ["principal"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

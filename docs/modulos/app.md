@@ -1,0 +1,47 @@
+# `app`: la ventana
+
+- Estado: en construcción, corte 1A
+- Contrato: no ofrece ninguno; consume los de `proyectos`, `hilos`, `motores` y `permisos`
+- Decisiones: [ADR 0002](../adr/0002-rust-tauri-react.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md)
+
+## Propósito
+
+Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada comando llama a un solo servicio.
+
+## Dónde está cada cosa
+
+| Parte | Archivo |
+|---|---|
+| Unir los módulos concretos | `app/src-tauri/src/taller.rs` |
+| Lo que la pantalla puede pedir | `app/src-tauri/src/comandos.rs` |
+| Ventana, avisos y cierre | `app/src-tauri/src/main.rs` |
+| IAs simuladas | `app/src-tauri/src/demo.rs` |
+| Hablar con el motor desde la pantalla | `app/src/puente.ts`, el único que importa Tauri |
+| Piezas, pantallas y textos | `app/src/ui/`, `app/src/modulos/`, `app/src/textos/es.ts` |
+
+## Cómo funciona
+
+1. Toma el candado de la carpeta de datos antes de abrir la base: una segunda app vencería los permisos de la primera.
+2. Abre los módulos. Si algo falla, lo dice en un diálogo y se cierra sin cambiar nada.
+3. Pasa cada `Aviso` a la pantalla por un único evento, `aviso`.
+4. Al cerrar con una IA trabajando, pregunta. Si la persona acepta, detiene los turnos y espera a que terminen sus procesos.
+
+## Límites de la pantalla
+
+- Solo puede escuchar avisos y llamar a los comandos de la lista. No tiene permisos de archivos, terminal ni diálogos.
+- `registrar_proyecto` no recibe una ruta: usa la carpeta que la persona eligió en el diálogo del sistema.
+- La política de contenido no admite nada de internet ni código en línea. La ventana no navega a otra página ni abre otras.
+
+## Cómo probarlo
+
+```bash
+npm --prefix app ci --ignore-scripts && npm --prefix app run build
+MALACATE_SIMULADO=1 cargo run -p malacate
+```
+
+Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «publica» pide permiso; con «largo», «cuota» o «falla» se prueban Detener, el límite y el error.
+
+## Pendientes y riesgos
+
+- Comprobada solo en Linux.
+- El instalador `.deb` está configurado, pero no se ha probado.
