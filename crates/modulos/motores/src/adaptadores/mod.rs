@@ -123,51 +123,6 @@ pub(crate) fn segundos_unix(fecha: &str) -> Option<i64> {
     Some(dias * 86_400 + hora * 3_600 + (minuto - desfase) * 60 + segundo)
 }
 
-#[cfg(test)]
-mod pruebas {
-    use super::*;
-
-    #[test]
-    fn convierte_fechas() {
-        assert_eq!(segundos_unix("1970-01-01T00:00:00Z"), Some(0));
-        assert_eq!(segundos_unix("2030-01-01T10:00:00Z"), Some(1_893_492_000));
-        assert_eq!(segundos_unix("2030-01-01T04:00:00.123456-06:00"), Some(1_893_492_000));
-        assert_eq!(segundos_unix("2024-02-29T00:00:00+00:00"), Some(1_709_164_800));
-        assert_eq!(segundos_unix("mañana"), None);
-    }
-
-    #[test]
-    fn rf_78_lo_que_llego_a_pedazos_no_se_repite() {
-        let texto = |t: &str| Some(EventoMotor::Texto(t.into()));
-        let mut vivo = EnVivo::default();
-        assert_eq!((vivo.pedazo("Ho"), vivo.pedazo("la"), vivo.pedazo("")), (texto("Ho"), texto("la"), None));
-        assert_eq!(vivo.entero("Hola"), None);
-        // Sin pedazos, o si faltó el último.
-        assert_eq!(vivo.entero("Listo"), texto("Listo"));
-        vivo.pedazo("Lis");
-        assert_eq!(vivo.entero("Listo"), texto("to"));
-        // Dos bloques seguidos, y después cada uno.
-        vivo.pedazo("AB");
-        assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
-        vivo.pedazo("otra cosa");
-        assert_eq!(vivo.entero("Esto"), texto("Esto"));
-    }
-
-    #[test]
-    fn base64_como_todos() {
-        let casos = [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")];
-        casos.iter().for_each(|(dato, sale)| assert_eq!(base64(dato.as_bytes()), *sale));
-        assert_eq!(base64(&[0xFB, 0xFF, 0xBF]), "+/+/");
-    }
-
-    #[test]
-    fn reconoce_un_limite() {
-        assert!(es_limite("You've hit your session limit"));
-        assert!(es_limite("You have exhausted your quota on this model."));
-        assert!(!es_limite("Not logged in"));
-    }
-}
-
 /// Mensajes rotos, repetidos y en desorden: ninguno debe tumbar el turno. Siempre los mismos, para poder repetir un
 /// fallo.
 #[cfg(test)]
@@ -238,5 +193,50 @@ pub(crate) fn tortura<T: crate::sesion::Traductor>(nuevo: impl Fn() -> T, muestr
             }
         }
         t.al_cerrar();
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn convierte_fechas() {
+        assert_eq!(segundos_unix("1970-01-01T00:00:00Z"), Some(0));
+        assert_eq!(segundos_unix("2030-01-01T10:00:00Z"), Some(1_893_492_000));
+        assert_eq!(segundos_unix("2030-01-01T04:00:00.123456-06:00"), Some(1_893_492_000));
+        assert_eq!(segundos_unix("2024-02-29T00:00:00+00:00"), Some(1_709_164_800));
+        assert_eq!(segundos_unix("mañana"), None);
+    }
+
+    #[test]
+    fn rf_78_lo_que_llego_a_pedazos_no_se_repite() {
+        let texto = |t: &str| Some(EventoMotor::Texto(t.into()));
+        let mut vivo = EnVivo::default();
+        assert_eq!((vivo.pedazo("Ho"), vivo.pedazo("la"), vivo.pedazo("")), (texto("Ho"), texto("la"), None));
+        assert_eq!(vivo.entero("Hola"), None);
+        // Sin pedazos, o si faltó el último.
+        assert_eq!(vivo.entero("Listo"), texto("Listo"));
+        vivo.pedazo("Lis");
+        assert_eq!(vivo.entero("Listo"), texto("to"));
+        // Dos bloques seguidos, y después cada uno.
+        vivo.pedazo("AB");
+        assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
+        vivo.pedazo("otra cosa");
+        assert_eq!(vivo.entero("Esto"), texto("Esto"));
+    }
+
+    #[test]
+    fn base64_como_todos() {
+        let casos = [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")];
+        casos.iter().for_each(|(dato, sale)| assert_eq!(base64(dato.as_bytes()), *sale));
+        assert_eq!(base64(&[0xFB, 0xFF, 0xBF]), "+/+/");
+    }
+
+    #[test]
+    fn reconoce_un_limite() {
+        assert!(es_limite("You've hit your session limit"));
+        assert!(es_limite("You have exhausted your quota on this model."));
+        assert!(!es_limite("Not logged in"));
     }
 }
