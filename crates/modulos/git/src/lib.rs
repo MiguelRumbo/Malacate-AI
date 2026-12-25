@@ -187,7 +187,8 @@ fn registradas(comun: &Path) -> Vec<(PathBuf, PathBuf)> {
             let copia = punto.parent()?;
             let relativa = copia.components().any(|c| c == std::path::Component::ParentDir);
             let copia = if relativa { nucleo::ruta_real(copia).unwrap_or(copia.into()) } else { copia.into() };
-            Some((e.path(), copia))
+            // Git anota `C:/…` en Windows y la pantalla compara letra por letra: se escribe como en el sistema.
+            Some((e.path(), copia.components().collect()))
         })
         .collect()
 }
