@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.10.0.
+//! Contrato de `permisos`, versión 0.12.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -63,6 +63,14 @@ pub enum Accion {
         /// La dirección, el elemento o lo que se escribe, tal cual.
         que: String,
     },
+    /// Con algo que la persona prestó desde una extensión. La pregunta la hace la app.
+    Extension {
+        paso: PasoExtension,
+        /// «Docker: tienda-web».
+        donde: String,
+        /// La orden o la consulta, tal cual.
+        que: String,
+    },
     /// No pide hacer nada: espera lo que la persona conteste.
     Preguntar {
         preguntas: Vec<Pregunta>,
@@ -101,6 +109,17 @@ pub enum PasoWeb {
     Escribir,
     /// Malacate escribe el usuario y la contraseña que elija la persona. La IA no los ve.
     Entrar,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum PasoExtension {
+    /// Qué le prestó la persona y cómo está.
+    Ver,
+    /// Registros o filas: su contenido le llega a la IA.
+    Leer,
+    /// Puede cambiar o borrar algo.
+    Cambiar,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
