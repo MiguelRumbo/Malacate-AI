@@ -1,7 +1,7 @@
 # Módulo `github`
 
 - Estado: en curso (corte 3B). Sin comprobar con GitHub de verdad
-- Contrato: `crates/contratos/src/github.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/github.rs` · versión 0.3.0
 - Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
 
 ## Propósito
@@ -22,6 +22,8 @@ Ver pull requests e issues, saber si se puede unir o qué falta, publicar el tra
 | `publicar(copia, commit, nuevo)` | Sube ese commit y, si se pide, abre su pull request. Si ya hay uno, lo actualiza |
 | `comentar`, `pedir_revision` | Escriben en GitHub al instante |
 | `unir(numero, commit)` | Une ese commit, como el repositorio lo permita, o nada |
+| `ultima_version()` | El `latest.json` de la última versión de Malacate. `None`: no hay, o no lo trae. Sin acceso al repositorio, `SinPermiso` |
+| `bajar_de_version(version, archivo)` | Baja ese archivo, hasta 200 MB y 10 minutos. No comprueba la firma |
 
 `VeredictoPull` dice si se puede unir y los motivos, del más importante al menos. `Omitidas` y `SinComprobaciones` no detienen, pero se dicen.
 

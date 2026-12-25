@@ -28,6 +28,17 @@ pub fn json(gh: &Path, argumentos: &[&str]) -> Result<Value, ErrorGitHub> {
 }
 
 pub fn correr(gh: &Path, argumentos: &[&str], entrada: &str) -> Result<Vec<u8>, ErrorGitHub> {
+    correr_hasta(gh, argumentos, entrada, LIMITE, TOPE)
+}
+
+/// Como `correr`, para lo que tarda o pesa más.
+pub fn correr_hasta(
+    gh: &Path,
+    argumentos: &[&str],
+    entrada: &str,
+    limite: Duration,
+    tope: u64,
+) -> Result<Vec<u8>, ErrorGitHub> {
     let mut orden = Command::new(gh);
     orden
         .args(argumentos)
@@ -51,18 +62,18 @@ pub fn correr(gh: &Path, argumentos: &[&str], entrada: &str) -> Result<Vec<u8>, 
     let mut tubo = hijo.stdin.take();
     // Al soltarlo se cierra: `gh` no se queda esperando más.
     thread::spawn(move || tubo.take().map(|mut t| t.write_all(entrada.as_bytes())));
-    let leer = |tubo: Option<Box<dyn Read + Send>>| {
+    let leer = move |tubo: Option<Box<dyn Read + Send>>| {
         let (enviar, recibir) = mpsc::channel();
         thread::spawn(move || {
             let mut todo = Vec::new();
-            let _ = tubo.map(|t| t.take(TOPE + 1).read_to_end(&mut todo));
+            let _ = tubo.map(|t| t.take(tope + 1).read_to_end(&mut todo));
             let _ = enviar.send(todo);
         });
         recibir
     };
     let salida = leer(hijo.stdout.take().map(|t| Box::new(t) as _));
     let errores = leer(hijo.stderr.take().map(|t| Box::new(t) as _));
-    let hasta = Instant::now() + LIMITE;
+    let hasta = Instant::now() + limite;
     let queda = || hasta.saturating_duration_since(Instant::now());
     let todo = salida.recv_timeout(queda()).ok().and_then(|s| Some((s, errores.recv_timeout(queda()).ok()?)));
     let codigo = todo.is_some().then(|| esperar(&mut hijo, hasta)).flatten();
@@ -71,7 +82,7 @@ pub fn correr(gh: &Path, argumentos: &[&str], entrada: &str) -> Result<Vec<u8>, 
         let _ = hijo.wait();
         return Err(ErrorGitHub::Tarde);
     };
-    if salida.len() as u64 > TOPE {
+    if salida.len() as u64 > tope {
         return Err(ErrorGitHub::Fallo("GitHub contestó demasiado.".into()));
     }
     if codigo == 0 { Ok(salida) } else { Err(entender(codigo, &String::from_utf8_lossy(&errores))) }

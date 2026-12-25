@@ -349,3 +349,37 @@ fn rf_41_sin_gh_o_sin_sesion_se_dice() {
     *m.git.remoto.lock().unwrap() = None;
     assert_eq!(m.github.repositorio(&m.copia()), Err(ErrorGitHub::SinRemoto));
 }
+
+#[test]
+fn rf_85_hay_una_version_y_se_baja() {
+    let m = Mundo::nuevo();
+    m.contesta("release-download.json", r#"{"version":"9.9.9","notes":"Más rápida"}"#);
+    assert_eq!(m.github.ultima_version().unwrap().as_deref(), Some(r#"{"version":"9.9.9","notes":"Más rápida"}"#));
+    assert!(!m.github.bajar_de_version("9.9.9", "Malacate_9.9.9_amd64.deb").unwrap().is_empty());
+    let pedidos = m.lee("pedidos.txt");
+    assert!(pedidos.contains("release download --repo MiguelRumbo/Malacate-AI --pattern latest.json --output -"));
+    assert!(pedidos.contains(
+        "release download v9.9.9 --repo MiguelRumbo/Malacate-AI --pattern Malacate_9.9.9_amd64.deb --output -"
+    ));
+}
+
+#[test]
+fn rf_85_sin_version_sin_sesion_o_sin_permiso() {
+    let m = Mundo::nuevo();
+    m.contesta("release-download.falla", "no assets match the file pattern");
+    assert_eq!(m.github.ultima_version(), Ok(None));
+    m.contesta("release-download.falla", "release not found");
+    assert_eq!(m.github.ultima_version(), Ok(None));
+    m.contesta("api.falla", "gh: Not Found (HTTP 404)");
+    assert_eq!(m.github.ultima_version(), Err(ErrorGitHub::SinPermiso));
+    m.contesta("release-download.falla", "HTTP 401: Bad credentials");
+    assert_eq!(m.github.ultima_version(), Err(ErrorGitHub::SinSesion));
+}
+
+#[test]
+fn rf_85_un_nombre_raro_no_llega_a_gh() {
+    let m = Mundo::nuevo();
+    assert_eq!(m.github.bajar_de_version("-R", "a.exe"), Err(ErrorGitHub::NoExiste));
+    assert_eq!(m.github.bajar_de_version("9.9.9", "*"), Err(ErrorGitHub::NoExiste));
+    assert_eq!(m.lee("pedidos.txt"), "");
+}

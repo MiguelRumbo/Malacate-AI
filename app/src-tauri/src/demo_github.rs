@@ -5,6 +5,22 @@ use contratos::github::*;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
+const ULTIMA: &str = r#"{
+  "version": "9.9.9",
+  "notes": "Versión inventada para probar el aviso.\n\n- Malacate abre más rápido.\n- Se corrigen detalles de la ventana.",
+  "pub_date": "2026-12-25T12:00:00Z",
+  "platforms": {
+    "windows-x86_64": {
+      "url": "https://github.com/MiguelRumbo/Malacate-AI/releases/download/v9.9.9/Malacate_9.9.9_x64-setup.exe",
+      "signature": "firma-de-mentira"
+    },
+    "linux-x86_64": {
+      "url": "https://github.com/MiguelRumbo/Malacate-AI/releases/download/v9.9.9/Malacate_9.9.9_amd64.deb",
+      "signature": "firma-de-mentira"
+    }
+  }
+}"#;
+
 pub struct GitHubDemo {
     git: Arc<dyn Git>,
     pulls: Mutex<Vec<PullDetalle>>,
@@ -214,5 +230,13 @@ impl GitHub for GitHubDemo {
             p.pull.movido = nucleo::ahora();
             Ok(())
         })?
+    }
+    /// Una versión inventada, para ver el aviso.
+    fn ultima_version(&self) -> Result<Option<String>, ErrorGitHub> {
+        Ok(Some(ULTIMA.into()))
+    }
+    /// No es un instalador: la firma no pasa.
+    fn bajar_de_version(&self, _: &str, _: &str) -> Result<Vec<u8>, ErrorGitHub> {
+        Ok(b"esto no es un instalador".to_vec())
     }
 }
