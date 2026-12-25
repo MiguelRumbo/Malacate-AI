@@ -97,11 +97,13 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Texto de la IA en pantalla | Contenido que ejecuta código en la ventana | Mostrar como texto, sin HTML crudo; política de contenido estricta | RNF-03 |
 | Respaldos | Un secreto que esperaba su turno, o algo ya borrado, dura más en la copia | Se tapa en la copia; solo la persona puede leerlos; la pantalla dice que lo borrado sigue ahí y deja borrarlos | RF-83 |
 | Banco de contraseñas | Alguien copia el archivo, la IA la lee de la página, o una página falsa la recibe | Cifrado con la maestra; se escribe, se envía y se tapa; solo en el sitio exacto y si la persona elige cada vez | RF-84 |
+| Versión nueva de Malacate | Alguien cambia el instalador, o hace pasar uno viejo por nuevo | Va firmado junto con su número; la app comprueba las dos cosas antes de instalar y nunca vuelve a una anterior. La llave vive solo en GitHub y en la copia de MiguelRumbo; los pull requests ensayan con otra de un solo uso | RF-85 |
 
 ## Riesgos abiertos
 
 Nadie los ha aceptado todavía; los decide MiguelRumbo.
 
+- La llave que firma las versiones es un secreto del repositorio: quien pueda subir una rama, también una IA con esa sesión, podría subir un flujo que la lea. Hay que revisar todo cambio en `.github/`.
 - La base local no va cifrada. Quien entre a la sesión del equipo puede leerla.
 - La detección de secretos nunca es completa: uno sin forma conocida puede pasar, como `curl -u usuario:clave` o una contraseña con espacios. Las solicitudes de permiso se guardan exactas, porque es lo que se aprueba.
 - Cada paquete deja otra copia de parte de la conversación en la base. Las conversaciones del corte 1A no se tapan hacia atrás, aunque sí al viajar.

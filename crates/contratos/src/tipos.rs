@@ -1,5 +1,6 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
+use crate::actualizaciones::{ErrorActualizar, VersionNueva};
 use crate::agenda::*;
 use crate::agentes::*;
 use crate::ajustes::{Ajustes, Apariencia, Fondo};
@@ -41,6 +42,8 @@ macro_rules! declarar {
 #[test]
 fn tipos_de_pantalla_al_dia() {
     let tipos = declarar![
+        VersionNueva,
+        ErrorActualizar,
         ErrorNube,
         Mandado,
         PorEncargar,
