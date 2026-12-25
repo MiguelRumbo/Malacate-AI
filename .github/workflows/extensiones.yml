@@ -1,0 +1,60 @@
+name: Extensiones
+
+# Docker y las bases con servidores de verdad, y lo mismo sin ellos en Windows. Solo cuando algo de eso cambia.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/extensiones.yml
+      - .github/bases-de-prueba.sh
+      - crates/contratos/src/bases.rs
+      - crates/contratos/src/docker.rs
+      - crates/contratos/src/extensiones.rs
+      - crates/modulos/bases/**
+      - crates/modulos/docker/**
+      - crates/modulos/extensiones/**
+      - crates/nucleo/**
+      - Cargo.lock
+
+permissions:
+  contents: read
+
+concurrency:
+  group: extensiones-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servidores:
+    name: Con servidores (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: bash .github/bases-de-prueba.sh
+      - run: aws --version
+      # Claves inventadas: esa DynamoDB acepta cualquiera.
+      - run: cargo test -p bases -p docker --locked -- --include-ignored
+        env:
+          AWS_ACCESS_KEY_ID: local
+          AWS_SECRET_ACCESS_KEY: local
+          AWS_DEFAULT_REGION: us-east-1
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo test -p extensiones -p docker -p bases --locked
+      - run: cargo test -p nucleo --locked programas
