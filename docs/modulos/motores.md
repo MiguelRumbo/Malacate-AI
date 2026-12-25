@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.7.0 (`sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.8.0 ([ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); `sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -55,13 +55,14 @@ Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 
 1. Comprueba que la CLI existe, su versión y su sesión, sin leer credenciales.
 2. La ejecuta en la carpeta del hilo.
-3. Traduce cada línea a `EventoMotor`: texto, acción, permiso, límite, uso de contexto, consumo del turno, error o fin. El consumo sale ya en la [forma común](consumo.md#la-medición).
+3. Traduce cada línea a `EventoMotor`: texto, acción, permiso, límite, uso de contexto, consumo del turno, qué usó, error o fin. El consumo sale ya en la [forma común](consumo.md#la-medición).
 4. Al terminar o detener, cierra el proceso y todos sus hijos.
 
 ## Modelos, esfuerzo y modo
 
 - Las listas de modelos y esfuerzos las informa cada CLI; no se fijan en el código.
 - Se pueden elegir en cada turno.
+- `Uso` dice cada skill, plugin, conector y subagente del turno, con los tokens de las respuestas en que intervino. Lo lleva `adaptadores/usos.rs`, igual para las tres; cada adaptador solo le avisa qué empezó, qué terminó y cuándo llegó una respuesta.
 - El **uso de contexto** (cuánto de la memoria de la conversación va lleno) es distinto de la cuota.
 
 ### Traducción de modos
@@ -147,6 +148,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 
 ## Pendientes y riesgos
 
+- `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
 - **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.
 - **Antigravity trabaja encerrada** (`encierro.rs`, solo Linux): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).

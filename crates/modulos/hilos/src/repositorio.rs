@@ -4,7 +4,7 @@ use crate::turno::Salida;
 use contratos::ajustes::Ajustes;
 use contratos::git::Inventario;
 use contratos::hilos::*;
-use contratos::motores::Ia;
+use contratos::motores::{Ia, UsoAnotado};
 use contratos::permisos::Modo;
 use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
@@ -1093,6 +1093,11 @@ fn tapado(contenido: &Contenido) -> Contenido {
         }
         Contenido::AccionInicia { id, que } => Contenido::AccionInicia { id, que: tapar(&que) },
         Contenido::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida: tapar(&salida) },
+        Contenido::Uso(u) => Contenido::Uso(UsoAnotado {
+            nombre: tapar(&u.nombre),
+            herramientas: u.herramientas.iter().map(|(h, veces)| (tapar(h), *veces)).collect(),
+            ..u
+        }),
         Contenido::Interrumpido(Motivo::Error(detalle)) => Contenido::Interrumpido(Motivo::Error(tapar(&detalle))),
         Contenido::Creados(rutas) => Contenido::Creados(rutas.iter().map(|r| tapar(r)).collect()),
         Contenido::Entrega(e) => Contenido::Entrega(Entrega {
@@ -1166,6 +1171,7 @@ fn viaja(contenido: &Contenido) -> bool {
     !matches!(
         contenido,
         Contenido::Consumo(_)
+            | Contenido::Uso(_)
             | Contenido::Contexto { .. }
             | Contenido::Propuesta(_)
             | Contenido::PropuestaAbierta { .. }

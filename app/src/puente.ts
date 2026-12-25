@@ -18,6 +18,7 @@ import type {
   Capacidad,
   Conector,
   Cita,
+  ClaseDeUso,
   Comparacion,
   Contenido,
   Copia,
@@ -44,6 +45,7 @@ import type {
   Hilo,
   Ia,
   Informe,
+  InformeDeUsos,
   Letra,
   Quedo,
   Receta,
@@ -80,6 +82,7 @@ import type {
   Skill,
   Solicitud,
   Suma,
+  SumaDeUso,
   Tarea,
   Tamano,
   Tramo,
@@ -348,6 +351,7 @@ export interface Puente {
   /** Cierra Malacate y la vuelve a abrir. */
   volverARespaldo(nombre: string): Promise<void>;
   consumo(filtro: Filtro, por: Por): Promise<Informe>;
+  usos(filtro: Filtro): Promise<InformeDeUsos>;
   /** `false`: la persona cerró el diálogo. */
   exportarConsumo(filtro: Filtro): Promise<boolean>;
   /** Lee los números de los registros de las IAs. No guarda nada. */
@@ -545,6 +549,7 @@ export const puenteTauri: Puente = {
   guardarRespaldoEn: (nombre) => pedir("guardar_respaldo_en", { nombre }),
   volverARespaldo: (nombre) => pedir("volver_a_respaldo", { nombre }),
   consumo: (filtro, por) => pedir("consumo", { filtro, por }),
+  usos: (filtro) => pedir("usos", { filtro }),
   exportarConsumo: (filtro) => pedir("exportar_consumo", { filtro }),
   buscarConsumoAnterior: (proyecto) => pedir("buscar_consumo_anterior", { proyecto }),
   sumarConsumoAnterior: (proyecto) => pedir("sumar_consumo_anterior", { proyecto }),
@@ -1218,6 +1223,33 @@ function consumoSimulado(vacio: boolean) {
         filas: [...grupos].sort(([a], [b]) => a.localeCompare(b)).map(([clave, suyos]) => ({ clave, suma: sumar(suyos) })),
         precios: lista.some((t) => t.precio) ? "2026-12-23" : null,
       };
+    },
+    async usos(filtro: Filtro): Promise<InformeDeUsos> {
+      const lista = dentro(filtro);
+      // Qué se usó, en uno de cada cuántos turnos, y qué parte de sus tokens le toca.
+      const cosas: { clase: ClaseDeUso; nombre: string; plugin: string | null; cada: number; parte: number; subagente?: string; herramientas?: [string, number][] }[] = [
+        { clase: "Skill", nombre: textos.simulado.nombreSkill, plugin: null, cada: 2, parte: 0.6 },
+        { clase: "Skill", nombre: "facturas", plugin: "tienda", cada: 3, parte: 0.3 },
+        { clase: "Plugin", nombre: "tienda", plugin: null, cada: 3, parte: 0.4 },
+        { clase: "Conector", nombre: "Inventario", plugin: null, cada: 3, parte: 0.2, herramientas: [["buscar_pedidos", 31], ["crear_pedido", 9]] },
+        { clase: "Conector", nombre: "Malacate", plugin: null, cada: 7, parte: 0.1, herramientas: [["delegar", 13]] },
+        { clase: "Subagente", nombre: "Explore", plugin: null, cada: 4, parte: 0.2, subagente: "Explore" },
+      ];
+      const medir = (suyos: Turno[], parte: number): SumaDeUso => {
+        const con = suyos.filter((t) => t.ia !== "Antigravity");
+        const s = sumar(con);
+        const de = (n: number | null) => (con.length && n !== null ? Math.round(n * parte) : null);
+        return { veces: suyos.reduce((n, t) => n + Math.ceil(t.peso / 2), 0), fallas: 0, turnos: suyos.length, sin_tokens: suyos.length - con.length, sin_salida: 0, entrada_nueva: de(s.entrada_nueva), cache_leida: de(s.cache_leida), cache_escrita: de(s.cache_escrita), salida: de(s.salida), equivalente: Math.round(s.equivalente * parte), sin_precio: 0, estimado: s.estimado };
+      };
+      const filas = cosas.flatMap(({ clase, nombre, plugin, cada, parte, subagente = null, herramientas = [] }) => {
+        const suyos = lista.filter((t, i) => i % cada === 0 && (clase !== "Subagente" || t.ia === "Claude"));
+        if (!suyos.length) return [];
+        const quienes = new Map<string, Turno[]>();
+        for (const t of suyos) quienes.set(`${t.hilo} ${t.ia}`, [...(quienes.get(`${t.hilo} ${t.ia}`) ?? []), t]);
+        const partes = [...quienes.values()].map((de) => ({ proyecto: de[0]!.proyecto, hilo: de[0]!.hilo, ia: de[0]!.ia, subagente, suma: medir(de, parte) }));
+        return [{ clase, nombre, plugin, suma: medir(suyos, parte), partes, herramientas }];
+      });
+      return { turnos: lista.length, sin_anotar: lista.length ? 4 : 0, filas, precios: lista.some((t) => t.precio) ? "2026-12-23" : null };
     },
     exportarConsumo: async (_filtro: Filtro) => true,
     buscarConsumoAnterior: async () => ({ ...anterior, sumados: sumado }),

@@ -585,7 +585,7 @@ impl Interno {
         };
         let mut lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
-        lecturas.extend(skills.into_iter().map(|s| s.carpeta));
+        lecturas.extend(skills.iter().map(|s| s.carpeta.clone()));
         // Lo que otro hilo entregó se puede leer donde está. Quien compara a ciegas no ve a nadie.
         if !ciego {
             let vecinos = self.repo.todos(antes.proyecto).map_err(fallo)?;
@@ -603,6 +603,8 @@ impl Interno {
             esfuerzo: esfuerzo.clone(),
             sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
+            skills,
+            ofrecidas: Vec::new(),
             lecturas,
             imagenes: imagenes.iter().map(|id| self.ruta_de_imagen(*id)).collect::<Result<_, _>>().map_err(fallo)?,
             formato: formato.map(|f| esquema(f).to_string()),
@@ -679,6 +681,7 @@ impl Interno {
             let delegacion = self.servicios.delegacion.clone();
             _llave = Some(Llave(delegacion.clone(), hilo));
             pedido.ayudantes = delegacion.abrir(hilo, alcance);
+            pedido.ofrecidas = self.ofrecidas(hilo);
         }
         let aparte = pedido.revisor.is_some();
         let mut sesion = listo.motor.iniciar(pedido).map_err(motivo_motor)?;
@@ -786,6 +789,7 @@ impl Interno {
             EventoMotor::ConFormato(dicho) => con_formato(&dicho),
             EventoMotor::ImagenesSinVer => Contenido::ImagenesSinVer,
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
+            EventoMotor::Uso(uso) => Contenido::Uso(uso),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },
             _ => return Ok(()),
         };

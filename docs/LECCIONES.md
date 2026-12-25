@@ -205,3 +205,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Una imagen llega a la pantalla como bytes, por un comando, y se dibuja con `ui/Imagen`.
 - **Cómo detectarlo:** Verla en la ventana de verdad.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0023 · Un aviso llega después de lo que anuncia
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Qué pasó:** `rf_12_guarda_la_respuesta_conforme_llega` falló en GitHub tras un cambio de documentos: faltaba el aviso de `Fin`.
+- **Causa:** La app guarda y luego avisa. La prueba esperaba a ver «Listo» en la base y vaciaba los avisos en ese hueco.
+- **Regla:** Una prueba que revisa avisos espera a que llegue el último, no a que cambie el estado guardado.
+- **Cómo detectarlo:** Una pausa de 20 ms antes de `publicar` la hace fallar siempre.
+- **Origen:** pull request 17 (2026-12-25) · [Claude]

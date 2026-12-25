@@ -246,3 +246,28 @@ fn rf_77_lo_contestado_llega_a_la_ia_y_queda_sin_secretos() {
     assert_eq!(guardado, Some(vec![vec!["con [secreto tapado]".to_string()]]));
     llave.abrir();
 }
+
+#[test]
+fn rf_88_la_ia_recibe_los_nombres_y_lo_que_uso_llega_al_consumo() {
+    let mundo = Mundo::nuevo();
+    ofrecer(&mundo, Ia::Claude);
+    let skill = SkillDada { nombre: "Recibos".into(), detalle: "x".into(), carpeta: "/s/1".into() };
+    mundo.capacidades.skills.lock().unwrap().push(skill.clone());
+    let uso = UsoAnotado {
+        clase: ClaseDeUso::Conector,
+        nombre: "Tienda".into(),
+        plugin: None,
+        subagente: None,
+        veces: 1,
+        fallas: 0,
+        herramientas: vec![("buscar".into(), 1)],
+        tokens: None,
+    };
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Uso(uso.clone())), Paso::Emite(EventoMotor::Fin)]);
+    mundo.enviar("busca");
+    esperar("la medición", || !mundo.consumo.0.lock().unwrap().is_empty());
+    assert_eq!(mundo.consumo.0.lock().unwrap()[0].usos, Some(vec![uso]));
+    let pedido = mundo.claude.registro.recibidos.lock().unwrap()[0].clone();
+    assert_eq!(pedido.skills, [skill]);
+    assert_eq!(pedido.ofrecidas.iter().map(|o| o.clave.as_str()).collect::<Vec<_>>(), [CLAVE]);
+}

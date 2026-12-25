@@ -1,6 +1,6 @@
 import { Lock } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Filtro, Hilo, Informe, Por, Proyecto } from "../../contratos";
+import type { Agente, Filtro, Hilo, Informe, InformeDeUsos, Por, Proyecto } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -12,10 +12,11 @@ import { Anterior } from "./Anterior";
 import { Detalle, type Grupo } from "./Detalle";
 import { Resumen } from "./Resumen";
 import { Tiempo } from "./Tiempo";
+import { Usos } from "./Usos";
 import "./consumo.css";
 
 const t = textos.consumo;
-const VISTAS = (["resumen", "tiempo", "detalle"] as const).map((id) => ({ id, nombre: t.vistas[id] }));
+const VISTAS = (["resumen", "tiempo", "detalle", "usos"] as const).map((id) => ({ id, nombre: t.vistas[id] }));
 /** Cuántos días antes de hoy empieza cada periodo. */
 const DIAS = { hoy: 0, semana: 6, mes: 29, todo: null };
 const PERIODOS = (["hoy", "semana", "mes", "todo"] as const).map((id) => ({ id, nombre: t.periodos[id] }));
@@ -56,17 +57,27 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
   const por = grupo === "Proyecto" && alcance.proyecto !== null ? "Modelo" : grupo;
   const filtro: Filtro = { ...alcance, desde: desde(DIAS[periodo]), hasta: null };
   const pedidos: Por[] = vista === "resumen" ? ["Ia", "Dia"] : vista === "tiempo" ? ["Ia", "Hora"] : [por];
-  const clave = JSON.stringify([filtro, pedidos, version]);
-  const [leido, setLeido] = useState<{ clave: string; informes?: Informe[]; error?: string } | null>(null);
+  const clave = JSON.stringify([filtro, pedidos, vista === "usos", version]);
+  const [leido, setLeido] = useState<{ clave: string; informes?: Informe[]; usos?: InformeDeUsos | null; error?: string } | null>(null);
 
   useEffect(() => {
     let vivo = true;
-    Promise.all(pedidos.map((p) => puente.consumo(filtro, p))).then(
-      (informes) => vivo && setLeido({ clave, informes }),
+    Promise.all([Promise.all(pedidos.map((p) => puente.consumo(filtro, p))), vista === "usos" ? puente.usos(filtro) : null]).then(
+      ([informes, usos]) => vivo && setLeido({ clave, informes, usos }),
       (e) => vivo && setLeido({ clave, error: motivo(e) }),
     );
     return () => void (vivo = false);
   }, [puente, clave]);
+
+  const conAgente = [...new Set(hilos.filter((h) => h.agente !== null).map((h) => h.proyecto))];
+  const [agentes, setAgentes] = useState<Agente[]>([]);
+  useEffect(() => {
+    if (vista !== "usos") return;
+    let vivo = true;
+    // Sin sus nombres el desglose sirve igual: dice la IA y el hilo.
+    Promise.all(conAgente.map((p) => puente.agentes(p).catch(() => []))).then((todos) => vivo && setAgentes(todos.flat()));
+    return () => void (vivo = false);
+  }, [puente, vista, conAgente.join()]);
 
   // Lo leído con otro filtro no se enseña.
   const actual = leido?.clave === clave ? leido : null;
@@ -75,13 +86,17 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
   const elegido = proyectos.find((p) => p.id === alcance.proyecto);
   const suyos = hilos.filter((h) => h.proyecto === alcance.proyecto && h.situacion !== "Vaciado");
 
+  const nombreProyecto = (id: number) => proyectos.find((p) => p.id === id)?.nombre ?? t.numerado(t.proyecto, String(id));
+  function nombreHilo(id: number) {
+    const uno = hilos.find((h) => h.id === id);
+    return uno ? visible(nombreDe(uno)) : t.numerado(t.hilo, String(id));
+  }
+
   function nombre(clave: string) {
     if (por === "Modelo") return visible(nombreModelo(clave));
     if (por === "Esfuerzo") return (textos.esfuerzos.nombres as Record<string, string>)[clave] ?? visible(clave);
     if (por === "Tarea") return (textos.tareas as Record<string, string>)[clave] ?? visible(clave);
-    if (por === "Proyecto") return proyectos.find((p) => String(p.id) === clave)?.nombre ?? t.numerado(t.proyecto, clave);
-    const uno = hilos.find((h) => String(h.id) === clave);
-    return uno ? visible(nombreDe(uno)) : t.numerado(t.hilo, clave);
+    return por === "Proyecto" ? nombreProyecto(Number(clave)) : nombreHilo(Number(clave));
   }
 
   async function exportar() {
@@ -130,6 +145,16 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
     }
     if (vista === "resumen") return <Resumen ia={informes[0]!} dia={informes[1]!} />;
     if (vista === "tiempo") return <Tiempo ia={informes[0]!} hora={informes[1]!} />;
+    if (actual.usos)
+      return (
+        <Usos
+          informe={actual.usos}
+          varios={alcance.proyecto === null}
+          proyecto={nombreProyecto}
+          hilo={nombreHilo}
+          agente={(id) => agentes.find((a) => a.id === hilos.find((h) => h.id === id)?.agente)?.ficha.nombre ?? null}
+        />
+      );
     return (
       <Detalle
         informe={informes[0]!}

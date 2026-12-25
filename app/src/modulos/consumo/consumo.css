@@ -136,6 +136,52 @@
   text-align: left;
 }
 
+/* Las cuatro tablas alinean sus columnas entre sí. */
+.consumo-usos {
+  min-width: 640px;
+  table-layout: fixed;
+}
+
+.consumo-usos > thead th:first-child {
+  width: 40%;
+}
+
+.consumo-usos th button svg {
+  vertical-align: middle;
+}
+
+.consumo th.consumo-izquierda,
+.consumo td.consumo-izquierda {
+  text-align: left;
+}
+
+.consumo-quien > td {
+  padding: 8px 8px 16px 24px;
+  background: var(--hundido);
+}
+
+.consumo-quien caption {
+  padding-bottom: 4px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.consumo-quien p {
+  padding-top: 8px;
+  text-align: left;
+  white-space: normal;
+}
+
+.consumo-que-dice {
+  margin: 8px 0;
+}
+
+.consumo-que-dice :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+}
+
 .consumo tfoot th,
 .consumo tfoot td {
   font-weight: 700;

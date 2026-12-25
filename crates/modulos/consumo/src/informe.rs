@@ -27,6 +27,13 @@ fn linea<'a>(turno: &'a Turno, consumo: Option<&'a Consumo>) -> Linea<'a> {
     Linea { modelo, consumo, valor }
 }
 
+/// Vacío no es cero: lo que nadie informó sigue sin dato.
+pub fn sumar_tokens(van: [&mut Option<u64>; 4], c: &Consumo) {
+    for (van, mas) in van.into_iter().zip([c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida]) {
+        *van = mas.map(|n| n.saturating_add(van.unwrap_or(0))).or(*van);
+    }
+}
+
 #[derive(Default)]
 struct Grupo {
     suma: Suma,
@@ -47,14 +54,7 @@ impl Grupo {
         s.espera_cuota = s.espera_cuota.saturating_add(m.espera_cuota);
         for linea in lineas {
             if let Some(c) = linea.consumo {
-                for (van, mas) in [
-                    (&mut s.entrada_nueva, c.entrada_nueva),
-                    (&mut s.cache_leida, c.cache_leida),
-                    (&mut s.cache_escrita, c.cache_escrita),
-                    (&mut s.salida, c.salida),
-                ] {
-                    *van = mas.map(|n| n.saturating_add(van.unwrap_or(0))).or(*van);
-                }
+                sumar_tokens([&mut s.entrada_nueva, &mut s.cache_leida, &mut s.cache_escrita, &mut s.salida], c);
             }
             s.equivalente = s.equivalente.saturating_add(linea.valor.equivalente);
             s.ahorro_cache = s.ahorro_cache.saturating_add(linea.valor.ahorro_cache);

@@ -65,6 +65,15 @@ E = exacto · ~ = estimado o calculado · — = no disponible
 - **Por ACP** (la conexión recomendada): `/usage` devuelve contexto de la sesión y tokens acumulados sin llamar al modelo (comprobado aquí en el registro de cambios). Si `session/prompt` trae el uso por turno: **sin confirmar**.
 - **En disco** (comprobado aquí): `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` trae `model`, `input_tokens`, `cache_read_tokens`, `output_tokens`, `created_at`, solo en parte de las líneas. Hay además `transcript_full.jsonl` (contar **uno** de los dos) y bases SQLite con datos binarios sin formato publicado.
 
+### 2.4 Qué skill, plugin o MCP lo gastó
+
+Consultado el 2026-12-25 en documentación oficial; sin comprobar con mensajes reales.
+
+- **Claude** ([costos](https://code.claude.com/docs/en/costs), [SDK](https://code.claude.com/docs/en/agent-sdk/cost-tracking)): cada respuesta trae `message.id` y `usage`. Una skill llega como la herramienta `Skill`; un MCP, como `mcp__servidor__herramienta` o `mcp__plugin_<plugin>_<servidor>__herramienta`; un subagente, como `Agent` o `Task`, y lo suyo lleva `parent_tool_use_id`. La salida de cada respuesta es provisional: la buena viene en `message_delta`, que no llega para los subagentes.
+- **Codex** ([app-server](https://learn.chatgpt.com/docs/app-server)): `mcpToolCall` trae `server`, `tool` y `pluginId`. No avisa de las skills: se ven cuando un comando lee `skills/<nombre>/SKILL.md`. Los tokens de una respuesta son la diferencia entre dos `thread/tokenUsage/updated`.
+- **Antigravity** (ACP): la llamada trae el servidor y la herramienta, y se ve qué archivos lee. Los tokens solo vienen por turno: no se pueden repartir.
+- **Ninguna** dice por turno cuánto ocupan las skills y los MCP solo por estar instalados.
+
 ## 3. Una forma común de turno
 
 Una fila por **turno, IA y modelo** (un turno con subagentes en otro modelo genera varias filas).

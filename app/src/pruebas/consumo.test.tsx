@@ -2,7 +2,7 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
-import type { Informe } from "../contratos";
+import type { Agente, FilaDeUso, Informe, InformeDeUsos, SumaDeUso } from "../contratos";
 import { crearPuenteSimulado } from "../puente";
 import { textos } from "../textos/es";
 import { doble, informe, proyecto, suma } from "./doble";
@@ -236,4 +236,64 @@ test("rf_65_nada_se_lee_hasta_pedirlo_y_se_ve_que_falta_antes_de_sumar", async (
   expect(texto()).toContain(a.enInforme(9));
   await usuario.click(boton(a.quitar));
   expect(puente.quitarConsumoAnterior).toHaveBeenCalledWith(1);
+});
+
+const sumaDeUso = (mas: Partial<SumaDeUso> = {}): SumaDeUso => ({ veces: 2, fallas: 0, turnos: 2, sin_tokens: 0, sin_salida: 0, entrada_nueva: 1000, cache_leida: 8000, cache_escrita: null, salida: 500, equivalente: 1_500_000, sin_precio: 0, estimado: false, ...mas });
+const sinTokens = sumaDeUso({ sin_tokens: 2, entrada_nueva: null, cache_leida: null, salida: null, equivalente: 0 });
+const filaDeUso = (mas: Partial<FilaDeUso>): FilaDeUso => ({ clase: "Skill", nombre: "recibos", plugin: null, suma: sumaDeUso(), partes: [], herramientas: [], ...mas });
+const usos = (filas: FilaDeUso[], mas: Partial<InformeDeUsos> = {}): InformeDeUsos => ({ turnos: 4, sin_anotar: 0, filas, precios: "2026-12-23", ...mas });
+const seccion = (clase: keyof typeof t.usos.clases) => within(screen.getByRole("region", { name: t.usos.clases[clase].titulo }));
+
+test("rf_88_cada_skill_dice_cuanto_en_que_proyecto_y_quien_la_uso", async () => {
+  const hilo = { id: 30, proyecto: 2, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: 7 };
+  const revisor = { id: 7, proyecto: 2, ficha: { nombre: "Rita", figura: "Circulo", instrucciones: "", tarea: "Revisar", modo: "Plan", ia: null }, encendido: true } as unknown as Agente;
+  const partes = [
+    { proyecto: 2, hilo: 30, ia: "Claude" as const, subagente: "lector", suma: sumaDeUso() },
+    { proyecto: 1, hilo: 1, ia: "Antigravity" as const, subagente: null, suma: sinTokens },
+  ];
+  const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], hilos: [hilo], agentes: [revisor], usos: usos([filaDeUso({ plugin: "tienda", suma: sumaDeUso({ turnos: 4, sin_tokens: 2 }), partes })]) });
+  await usuario.click(await screen.findByRole("button", { name: t.vistas.usos }));
+  await usuario.click(boton(new RegExp(`^${t.proyecto}:`)));
+  await usuario.click(screen.getByRole("menuitemradio", { name: t.todosProyectos }));
+  const skill = await screen.findByRole("button", { name: "recibos" });
+  expect(puente.usos.mock.lastCall![0]).toMatchObject({ proyecto: null, hilo: null, desde: medianoche(29) });
+  expect(seccion("Skill").getByText(t.usos.en(["Dos", "Uno"]))).toBeTruthy();
+  expect(seccion("Skill").getByText(t.usos.dePlugin("tienda"))).toBeTruthy();
+  expect(seccion("Skill").getByText(t.faltanTokens(2))).toBeTruthy();
+  await usuario.click(skill);
+  const quien = within(screen.getByRole("table", { name: t.usos.quien("recibos") }));
+  expect(await quien.findByText(`Pago · ${t.usos.agente("Rita")} · ${t.usos.subagente("lector")}`)).toBeTruthy();
+  const antigravity = quien.getByRole("row", { name: /^Uno/ });
+  expect(within(antigravity).getAllByText(t.sinDato).length).toBe(2);
+});
+
+test("rf_88_plugins_conectores_y_subagentes_van_aparte_y_dicen_que_no_suman", async () => {
+  const filas = [filaDeUso({ clase: "Conector", nombre: "tienda", suma: sumaDeUso({ fallas: 1 }), herramientas: [["buscar", 2]] }), filaDeUso({ clase: "Subagente", nombre: "", suma: sinTokens })];
+  const { usuario } = await abrir({ usos: usos(filas, { sin_anotar: 3 }) });
+  await usuario.click(await screen.findByRole("button", { name: t.vistas.usos }));
+  expect(await screen.findByText(t.usos.noSuman)).toBeTruthy();
+  expect(screen.getByText(t.usos.noPagaste)).toBeTruthy();
+  expect(screen.getByText(t.usos.sinAnotar(3))).toBeTruthy();
+  expect(screen.getByText(t.usos.sinTokens)).toBeTruthy();
+  expect(seccion("Skill").getByText(t.usos.clases.Skill.vacio)).toBeTruthy();
+  expect(seccion("Plugin").getByText(t.usos.clases.Plugin.vacio)).toBeTruthy();
+  expect(seccion("Conector").getByText(t.usos.fallas(1))).toBeTruthy();
+  expect(seccion("Subagente").getByRole("heading", { name: t.usos.clases.Subagente.lider(t.usos.sinNombre, false) })).toBeTruthy();
+  await usuario.click(boton("tienda"));
+  expect(screen.getByText(t.usos.herramientas("buscar (2)"))).toBeTruthy();
+});
+
+test("rf_88_solo_la_pestana_del_desglose_lo_pide_y_el_simulado_lo_trae", async () => {
+  const { usuario, puente } = await abrir();
+  await screen.findByText(t.noPagaste);
+  expect(puente.usos).not.toHaveBeenCalled();
+  await usuario.click(boton(t.vistas.usos));
+  expect(await screen.findByText(t.usos.noSuman)).toBeTruthy();
+  const simulado = crearPuenteSimulado();
+  const todo = { proyecto: null, hilo: null, desde: null, hasta: null };
+  const { filas } = await simulado.usos(todo);
+  expect(new Set(filas.map((f) => f.clase)).size).toBe(4);
+  for (const f of filas) expect(f.partes.reduce((n, p) => n + p.suma.turnos, 0)).toBe(f.suma.turnos);
+  await simulado.borrarConsumo(null);
+  expect((await simulado.usos(todo)).filas).toEqual([]);
 });

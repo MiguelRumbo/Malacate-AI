@@ -58,6 +58,31 @@ export type Consumo = { modelo: string | null, entrada_nueva: number | null, cac
  */
 razonamiento: number | null, };
 
+export type ClaseDeUso = "Skill" | "Plugin" | "Conector" | "Subagente";
+
+export type UsoAnotado = { clase: ClaseDeUso, nombre: string, 
+/**
+ * El que lo trae, si la CLI lo dice.
+ */
+plugin: string | null, 
+/**
+ * El subagente que lo usó. `None`: la conversación principal.
+ */
+subagente: string | null, 
+/**
+ * Cero si solo lo heredó de quien lo abrió.
+ */
+veces: number, fallas: number, 
+/**
+ * De un conector: cada herramienta y cuántas veces.
+ */
+herramientas: Array<[string, number]>, 
+/**
+ * Los de las respuestas en que intervino, uno por modelo. Una respuesta puede contar en varias filas. `None`: la IA
+ * no informa los de cada respuesta.
+ */
+tokens: Array<Consumo> | null, };
+
 export type Modo = "Plan" | "Preguntar" | "Auto" | "SinFreno";
 
 export type Accion = { "tipo": "Leer", "dato": { rutas: Array<string>, } } | { "tipo": "Escribir", "dato": { rutas: Array<string>, } } | { "tipo": "Ejecutar", "dato": { comando: string, carpeta: string | null, } } | { "tipo": "Red", "dato": { destino: string, } } | { "tipo": "Herramienta", "dato": { nombre: string, } } | { "tipo": "Conector", "dato": { conector: string, herramienta: string, 
@@ -461,7 +486,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -822,6 +847,54 @@ clave: string | null, suma: Suma, };
 export type Informe = { total: Suma, filas: Array<Fila>, 
 /**
  * De cuándo es el precio más viejo que se usó, `2026-12-23`. `None`: ningún turno tuvo precio.
+ */
+precios: string | null, };
+
+export type SumaDeUso = { veces: number, fallas: number, turnos: number, 
+/**
+ * De esos, en cuántos la IA no dijo los tokens de cada respuesta: no son cero.
+ */
+sin_tokens: number, 
+/**
+ * De esos, en cuántos no dijo todo lo que escribió: la salida queda corta.
+ */
+sin_salida: number, 
+/**
+ * Los de las respuestas en que intervino. `None` si ningún turno informó ese tipo.
+ */
+entrada_nueva: number | null, cache_leida: number | null, cache_escrita: number | null, salida: number | null, 
+/**
+ * Como en `Suma`.
+ */
+equivalente: number, sin_precio: number, estimado: boolean, };
+
+export type ParteDeUso = { proyecto: number, hilo: number, ia: Ia, 
+/**
+ * `None`: la conversación principal del hilo.
+ */
+subagente: string | null, suma: SumaDeUso, };
+
+export type FilaDeUso = { clase: ClaseDeUso, nombre: string, plugin: string | null, suma: SumaDeUso, 
+/**
+ * Quién y en qué proyecto. Suman la fila.
+ */
+partes: Array<ParteDeUso>, 
+/**
+ * De un conector, de la más usada a la menos.
+ */
+herramientas: Array<[string, number]>, };
+
+export type InformeDeUsos = { turnos: number, 
+/**
+ * De esos, en cuántos no se anotó qué se usó: son de antes de que se midiera, o la app se cerró a la mitad.
+ */
+sin_anotar: number, 
+/**
+ * Dentro de cada clase, de más tokens a menos; las que no los informan, al final.
+ */
+filas: Array<FilaDeUso>, 
+/**
+ * Como en `Informe`.
  */
 precios: string | null, };
 

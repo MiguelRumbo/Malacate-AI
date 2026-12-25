@@ -354,6 +354,52 @@ fn con_escritorio(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &
     avisar(vec![texto("Listo, ya hice eso en la ventana.\n")]);
 }
 
+/// «usa tus skills»: como si hubiera usado una skill suelta, una de un plugin y un conector. Antigravity no dice los
+/// tokens de cada respuesta.
+fn con_skills(ia: Ia, pedido: &Pedido) -> Vec<EventoMotor> {
+    let consumo = |entrada_nueva, cache_leida, salida| Consumo {
+        modelo: Some("grande".into()),
+        entrada_nueva: Some(entrada_nueva),
+        cache_leida: Some(cache_leida),
+        salida,
+        ..Consumo::default()
+    };
+    let uso = |clase, nombre: &str, tokens| UsoAnotado {
+        clase,
+        nombre: nombre.into(),
+        plugin: None,
+        subagente: None,
+        veces: 1,
+        fallas: 0,
+        herramientas: Vec::new(),
+        tokens: (ia != Ia::Antigravity).then(|| vec![tokens]),
+    };
+    let suya = pedido.skills.first().map_or("recibos", |s| &s.nombre);
+    let mut usos = vec![
+        uso(ClaseDeUso::Skill, suya, consumo(9_000, 180_000, Some(4_000))),
+        UsoAnotado {
+            plugin: Some("tienda".into()),
+            ..uso(ClaseDeUso::Skill, "facturas", consumo(3_000, 60_000, Some(1_500)))
+        },
+        uso(ClaseDeUso::Plugin, "tienda", consumo(3_000, 60_000, Some(1_500))),
+        UsoAnotado {
+            veces: 3,
+            fallas: 1,
+            herramientas: vec![("buscar".into(), 2), ("apartar".into(), 1)],
+            ..uso(ClaseDeUso::Conector, "Inventario", consumo(2_000, 40_000, Some(700)))
+        },
+    ];
+    if ia == Ia::Claude {
+        usos.push(uso(ClaseDeUso::Subagente, "lector", consumo(5_000, 20_000, None)));
+        let heredada = uso(ClaseDeUso::Skill, suya, consumo(5_000, 20_000, None));
+        usos.push(UsoAnotado { subagente: Some("lector".into()), veces: 0, ..heredada });
+    }
+    let mut pasos = vec![texto("Uso una skill, un plugin y un conector, de mentira.\n")];
+    pasos.push(EventoMotor::Consumo(consumo(21_000, 320_000, Some(8_000))));
+    pasos.extend(usos.into_iter().map(EventoMotor::Uso));
+    pasos
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -462,6 +508,10 @@ impl Motor for Simulada {
             pasos.push_back(texto(&format!(
                 "Imágenes que recibí: {varias} ({pesan} bytes). De mentira, no las veo.\n\n"
             )));
+        }
+        if mensaje.to_lowercase().contains("skill") {
+            pasos.extend(con_skills(self.0, &pedido));
+            return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
         }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
         let pasos_de = || veredicto(self.0, &pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));

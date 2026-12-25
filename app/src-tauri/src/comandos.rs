@@ -7,7 +7,7 @@ use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
-use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
+use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, InformeDeUsos, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
 use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
@@ -755,6 +755,11 @@ pub fn equipo(taller: State<'_, Taller>) -> Equipo {
 #[tauri::command(async)]
 pub fn consumo(taller: State<'_, Taller>, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo> {
     taller.consumo.informe(filtro, por)
+}
+
+#[tauri::command(async)]
+pub fn usos(taller: State<'_, Taller>, filtro: Filtro) -> Result<InformeDeUsos, ErrorConsumo> {
+    taller.consumo.usos(filtro)
 }
 
 /// La persona elige dónde. `false`: cerró el diálogo.

@@ -900,6 +900,9 @@ impl Consumos for ConsumosDoble {
     fn informe(&self, _: Filtro, _: Por) -> Result<Informe, ErrorConsumo> {
         unimplemented!("los hilos no piden informes")
     }
+    fn usos(&self, _: Filtro) -> Result<InformeDeUsos, ErrorConsumo> {
+        unimplemented!("los hilos no piden informes")
+    }
     fn exportar(&self, _: Filtro) -> Result<String, ErrorConsumo> {
         unimplemented!("los hilos no exportan")
     }

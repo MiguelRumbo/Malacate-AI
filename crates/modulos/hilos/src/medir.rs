@@ -102,6 +102,8 @@ fn medir(turno: i64, hilo: i64, proyecto: i64, dicha: Option<Tarea>, eventos: &[
                 espera_permiso: 0,
                 espera_cuota: espero,
                 tokens: Vec::new(),
+                // La IA los dice al terminar: si la app se cerró antes, no se sabe.
+                usos: (eventos[cierre].contenido != Contenido::Interrumpido(Motivo::AppCerrada)).then(Vec::new),
             });
         }
         let Some(medicion) = &mut medicion else { continue };
@@ -110,6 +112,7 @@ fn medir(turno: i64, hilo: i64, proyecto: i64, dicha: Option<Tarea>, eventos: &[
                 medicion.primer_texto = Some(evento.cuando - medicion.inicio);
             }
             Contenido::Consumo(consumo) => medicion.tokens.push(consumo.clone()),
+            Contenido::Uso(uso) => medicion.usos.get_or_insert_default().push(uso.clone()),
             Contenido::Permiso(solicitud) => {
                 if abiertos.is_empty() {
                     espera_desde = evento.cuando;
@@ -156,7 +159,7 @@ fn por_archivos(eventos: &[Evento]) -> Option<Tarea> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use contratos::motores::{Consumo, Ia};
+    use contratos::motores::{ClaseDeUso, Consumo, Ia, UsoAnotado};
     use contratos::permisos::Solicitud;
 
     fn eventos(lista: Vec<(i64, Contenido)>) -> Vec<Evento> {
@@ -187,6 +190,16 @@ mod pruebas {
         };
         let resuelto = |solicitud| Contenido::PermisoResuelto { solicitud, respuesta: Respuesta::Permitida };
         let consumo = Consumo { salida: Some(7), ..Consumo::default() };
+        let uso = UsoAnotado {
+            clase: ClaseDeUso::Skill,
+            nombre: "recibos".into(),
+            plugin: None,
+            subagente: None,
+            veces: 1,
+            fallas: 0,
+            herramientas: Vec::new(),
+            tokens: None,
+        };
         let turno = eventos(vec![
             (1_000, Contenido::Espero { desde: 400 }),
             (1_000, inicio()),
@@ -197,13 +210,14 @@ mod pruebas {
             (4_000, resuelto(2)),
             (4_500, Contenido::Texto("b".into())),
             (4_800, Contenido::Consumo(consumo.clone())),
+            (4_800, Contenido::Uso(uso.clone())),
             (5_000, Contenido::Fin),
         ]);
         let m = medir(1, 1, 1, None, &turno).unwrap();
         assert_eq!((m.inicio, m.fin, m.primer_texto), (1_000, 5_000, Some(200)));
         assert_eq!((m.espera_cuota, m.espera_permiso, m.trabajo()), (600, 2_000, 2_000));
-        assert_eq!(m.tokens, [consumo]);
-        assert_eq!(medir(1, 1, 1, None, &turno[..9]), None);
+        assert_eq!((m.tokens, m.usos), (vec![consumo], Some(vec![uso])));
+        assert_eq!(medir(1, 1, 1, None, &turno[..10]), None);
     }
 
     #[test]
@@ -213,7 +227,8 @@ mod pruebas {
             (1_500, Contenido::Texto("a".into())),
             (900_000, Contenido::Interrumpido(Motivo::AppCerrada)),
         ]);
-        assert_eq!(medir(1, 1, 1, None, &turno).unwrap().fin, 1_500);
+        let medicion = medir(1, 1, 1, None, &turno).unwrap();
+        assert_eq!((medicion.fin, medicion.usos), (1_500, None));
     }
 
     #[test]
