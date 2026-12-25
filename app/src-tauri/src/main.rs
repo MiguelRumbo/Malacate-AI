@@ -1,6 +1,7 @@
 //! Arma los módulos, abre la ventana y le pasa los avisos. Sin lógica de negocio.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod actualizar;
 mod comandos;
 mod demo;
 mod demo_conector;
@@ -43,7 +44,11 @@ fn main() -> ExitCode {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(vista::solo_principal(tauri::generate_handler![
+            actualizar::version_instalada,
+            actualizar::buscar_version,
+            actualizar::actualizar,
             comandos::proyectos,
             comandos::elegir_carpeta,
             comandos::registrar_proyecto,
@@ -343,21 +348,26 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+/// Si ninguna IA trabaja, o la persona acepta detenerla. Espera la respuesta: nunca desde el hilo de la ventana.
+fn se_puede_detener(app: &AppHandle, aviso: &str, titulo: &str, boton: &str) -> bool {
+    // Un hilo que espera cuota no pregunta: al volver a abrir sigue esperando.
+    let ocupada =
+        app.state::<Taller>().estados().iter().any(|e| matches!(e, Estado::Trabajando | Estado::EsperaPermiso));
+    !ocupada
+        || app
+            .dialog()
+            .message(aviso)
+            .title(titulo)
+            .buttons(MessageDialogButtons::OkCancelCustom(boton.into(), "Seguir aquí".into()))
+            .blocking_show()
+}
+
 /// Fuera del hilo de la ventana: cerrar espera a que cada IA termine.
 fn cerrar(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
-        // Un hilo que espera cuota no pregunta: al volver a abrir sigue esperando.
-        let ocupada =
-            app.state::<Taller>().estados().iter().any(|e| matches!(e, Estado::Trabajando | Estado::EsperaPermiso));
-        let seguro = !ocupada
-            || app
-                .dialog()
-                .message("Una IA sigue trabajando. Si cierras, se detiene: lo hecho queda guardado y podrás continuar.")
-                .title("¿Cerrar Malacate?")
-                .buttons(MessageDialogButtons::OkCancelCustom("Cerrar".into(), "Seguir aquí".into()))
-                .blocking_show();
-        if seguro {
+        let aviso = "Una IA sigue trabajando. Si cierras, se detiene: lo hecho queda guardado y podrás continuar.";
+        if se_puede_detener(&app, aviso, "¿Cerrar Malacate?", "Cerrar") {
             app.state::<Taller>().cerrar();
             app.exit(0);
         }

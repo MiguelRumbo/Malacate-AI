@@ -7,6 +7,8 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - .github/latest.mjs
+      - app/package-lock.json
       - app/src-tauri/tauri.conf.json
       - app/src-tauri/Cargo.toml
       - Cargo.toml
@@ -41,6 +43,10 @@ jobs:
       - name: La etiqueta es la versión del código
         if: github.event_name == 'push'
         run: test "$GITHUB_REF_NAME" = "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+      - name: Están las notas de la versión
+        run: |
+          notas="docs/versiones/v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1).md"
+          test -s "$notas" || { echo "::error::Falta $notas"; exit 1; }
       - if: matrix.sistema == 'Linux'
         run: |
           sudo apt-get update
@@ -69,6 +75,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: instalador-*
@@ -81,6 +90,20 @@ jobs:
           path: version
           if-no-files-found: error
           retention-days: 7
+      # Ensayo de la firma con una llave de un solo uso: aquí no llega la de verdad.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: github.event_name == 'pull_request'
+        with:
+          node-version: 24
+      - name: Firmar y armar latest.json de prueba
+        if: github.event_name == 'pull_request'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: |
+          npm --prefix app ci --ignore-scripts
+          app/node_modules/.bin/tauri signer generate --ci -w "$RUNNER_TEMP/prueba.key"
+          TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/prueba.key")" node .github/latest.mjs version "$RUNNER_TEMP/prueba.key.pub"
+          jq -e '.platforms | length == 2 and all(.[]; .signature != "")' version/latest.json
 
   publicar:
     name: Publicar
@@ -98,6 +121,18 @@ jobs:
         with:
           name: version
           path: version
-      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Malacate $GITHUB_REF_NAME" --notes-file "docs/versiones/$GITHUB_REF_NAME.md" version/*
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm --prefix app ci --ignore-scripts
+      - name: Firmar y armar latest.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          test -n "$TAURI_SIGNING_PRIVATE_KEY_PASSWORD" || { echo "::error::Falta el secreto TAURI_SIGNING_PRIVATE_KEY_PASSWORD (docs/guias/publicar-una-version.md)."; exit 1; }
+          node .github/latest.mjs version
+      # Con archivos, `gh` crea un borrador, los sube y solo entonces lo publica.
+      - run: gh release create "$GITHUB_REF_NAME" --verify-tag --title "Malacate $GITHUB_REF_NAME" --notes-file "docs/versiones/$GITHUB_REF_NAME.md" version/*.deb version/*.exe version/SHA256SUMS.txt version/latest.json
         env:
           GH_TOKEN: ${{ github.token }}

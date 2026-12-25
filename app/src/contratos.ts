@@ -1,5 +1,17 @@
 // Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.
 
+export type VersionNueva = { 
+/**
+ * Sin la `v`, como `0.1.2`.
+ */
+version: string, 
+/**
+ * Las novedades. Se muestran como texto.
+ */
+notas: string, };
+
+export type ErrorActualizar = { "tipo": "GitHub", "dato": ErrorGitHub } | { "tipo": "SinInstalador" } | { "tipo": "Falsa" } | { "tipo": "AlDia" } | { "tipo": "Fallo", "dato": string };
+
 export type ErrorNube = { "tipo": "Apagada" } | { "tipo": "SinPermiso", "dato": Ia } | { "tipo": "NoRecibe", "dato": Ia } | { "tipo": "NoInstalada", "dato": Ia } | { "tipo": "SinPublicar" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "Cambio" } | { "tipo": "Ocupada" } | { "tipo": "NoExiste" } | { "tipo": "Fallo", "dato": string };
 
 export type Mandado = { id: number, hilo: number, ia: Ia, encargo: string, rama: string, 
@@ -132,7 +144,11 @@ navegador: boolean,
 /**
  * Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
  */
-nube: boolean, };
+nube: boolean, 
+/**
+ * Preguntar a GitHub si hay una versión nueva de Malacate. Instalarla siempre lo decide la persona.
+ */
+buscar_versiones: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 

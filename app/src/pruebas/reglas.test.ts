@@ -6,7 +6,7 @@ import { expect, test } from "vitest";
 const src = join(import.meta.dirname, "..");
 const leer = (ruta: string) => readFileSync(join(src, ruta), "utf8");
 const archivos = readdirSync(src, { recursive: true, encoding: "utf8" })
-  .map((ruta) => relative(src, join(src, ruta)))
+  .map((ruta) => relative(src, join(src, ruta)).replaceAll("\\", "/"))
   .filter((ruta) => /\.(ts|tsx|css)$/.test(ruta) && !ruta.startsWith("pruebas"));
 
 test("solo_el_puente_habla_con_tauri", () => {
@@ -18,7 +18,7 @@ test("un módulo de pantalla no importa de otro", () => {
   const deModulos = archivos.filter((ruta) => ruta.startsWith("modulos/"));
   const culpables = deModulos.flatMap((ruta) =>
     [...leer(ruta).matchAll(/(?:from|import)\s*\(?\s*["'](\.[^"']+)["']/g)]
-      .map((m) => join(ruta, "..", m[1]!))
+      .map((m) => join(ruta, "..", m[1]!).replaceAll("\\", "/"))
       .filter((destino) => destino.startsWith("modulos/") && destino.split("/")[1] !== ruta.split("/")[1])
       .map((destino) => `${ruta} -> ${destino}`),
   );
@@ -28,7 +28,7 @@ test("un módulo de pantalla no importa de otro", () => {
 
 test("no_hay_colores_sueltos", () => {
   const color = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|oklch|oklab)\(|:\s*(white|black|red|blue|green|gr[ae]y)\b/i;
-  const culpables = archivos.filter((ruta) => ruta !== join("ui", "tokens.css") && color.test(leer(ruta)));
+  const culpables = archivos.filter((ruta) => ruta !== "ui/tokens.css" && color.test(leer(ruta)));
   expect(archivos.length).toBeGreaterThan(5);
   expect(culpables).toEqual([]);
 });

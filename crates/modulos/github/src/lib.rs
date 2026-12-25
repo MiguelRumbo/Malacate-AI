@@ -9,7 +9,13 @@ use nucleo::Base;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
+/// De donde salen las versiones de la propia app.
+const MALACATE: &str = "MiguelRumbo/Malacate-AI";
+/// Un instalador en una conexión lenta.
+const LIMITE_BAJADA: Duration = Duration::from_secs(10 * 60);
+const TOPE_BAJADA: u64 = 200 * 1024 * 1024;
 const ABIERTOS: &str = "100";
 const CERRADOS: &str = "15";
 const TEXTO: usize = 64 * 1024;
@@ -41,6 +47,36 @@ fn nombre_de(url: &str) -> Option<String> {
         !t.is_empty() && !t.starts_with(['-', '.']) && t.chars().all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c))
     };
     (valido(dueno) && valido(repo)).then(|| nombre.to_string())
+}
+
+/// Nada de esto puede volverse una opción de `gh` ni un patrón.
+fn version_valida(version: &str) -> bool {
+    version.starts_with(|c: char| c.is_ascii_digit())
+        && version.chars().all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c))
+}
+
+fn archivo_valido(archivo: &str) -> bool {
+    !archivo.is_empty()
+        && !archivo.starts_with(['-', '.'])
+        && archivo.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c))
+}
+
+/// `None`: no hay versión o no trae ese archivo. `gh` dice «release not found» también
+/// cuando la cuenta no ve el repositorio: `acceso` lo distingue.
+fn de_version(
+    bajado: Result<Vec<u8>, ErrorGitHub>,
+    acceso: impl FnOnce() -> Result<(), ErrorGitHub>,
+) -> Result<Option<Vec<u8>>, ErrorGitHub> {
+    match bajado {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(ErrorGitHub::Fallo(t)) if t.starts_with("no assets ") => Ok(None),
+        Err(ErrorGitHub::Fallo(t)) if t == "release not found" => match acceso() {
+            Ok(()) => Ok(None),
+            Err(ErrorGitHub::NoExiste) => Err(ErrorGitHub::SinPermiso),
+            Err(error) => Err(error),
+        },
+        Err(error) => Err(error),
+    }
 }
 
 fn texto(dato: &Value) -> String {
@@ -155,6 +191,17 @@ impl ModuloGitHub {
 
     fn json(&self, argumentos: &[&str]) -> Result<Value, ErrorGitHub> {
         programa::json(&self.gh()?, argumentos)
+    }
+
+    /// Un archivo de una versión de Malacate. `etiqueta` `None`: la última.
+    fn publicado_de_malacate(&self, etiqueta: Option<&str>, archivo: &str) -> Result<Option<Vec<u8>>, ErrorGitHub> {
+        let gh = self.gh()?;
+        let mut orden = vec!["release", "download"];
+        orden.extend(etiqueta);
+        orden.extend(["--repo", MALACATE, "--pattern", archivo, "--output", "-"]);
+        let bajado = programa::correr_hasta(&gh, &orden, "", LIMITE_BAJADA, TOPE_BAJADA);
+        let repo = format!("repos/{MALACATE}");
+        de_version(bajado, || programa::correr(&gh, &["api", &repo, "--silent"], "").map(drop))
     }
 
     /// Las líneas que se agregaron y tienen forma de contraseña, desde donde se separó la copia.
@@ -410,6 +457,19 @@ impl GitHub for ModuloGitHub {
         let orden = ["pr", "merge", &numero, "--repo", &repo, modo, "--match-head-commit", commit];
         programa::correr(&gh, &orden, "").map(drop)
     }
+
+    fn ultima_version(&self) -> Result<Option<String>, ErrorGitHub> {
+        let Some(bytes) = self.publicado_de_malacate(None, "latest.json")? else { return Ok(None) };
+        let ilegible = |_| ErrorGitHub::Fallo("GitHub contestó algo que no se entiende.".into());
+        String::from_utf8(bytes).map(Some).map_err(ilegible)
+    }
+
+    fn bajar_de_version(&self, version: &str, archivo: &str) -> Result<Vec<u8>, ErrorGitHub> {
+        if !version_valida(version) || !archivo_valido(archivo) {
+            return Err(ErrorGitHub::NoExiste);
+        }
+        self.publicado_de_malacate(Some(&format!("v{version}")), archivo)?.ok_or(ErrorGitHub::NoExiste)
+    }
 }
 
 #[cfg(test)]
@@ -435,6 +495,38 @@ mod pruebas {
         ] {
             assert_eq!(nombre_de(url), None, "{url}");
         }
+    }
+
+    #[test]
+    fn rf_85_una_version_o_un_archivo_raros_no_llegan_a_gh() {
+        for version in ["0.1.1", "1.0.0-beta.2+7"] {
+            assert!(version_valida(version), "{version}");
+        }
+        for version in ["", "-R", "v1.0.0", "1.0 0", "1/..", "1.*"] {
+            assert!(!version_valida(version), "{version}");
+        }
+        assert!(archivo_valido("Malacate_0.1.1_x64-setup.exe"));
+        for archivo in ["", "-x", ".env", "..", "a/b", "a\\b", "*", "a?", "[a]", "a b"] {
+            assert!(!archivo_valido(archivo), "{archivo}");
+        }
+    }
+
+    #[test]
+    fn rf_85_sin_version_no_es_lo_mismo_que_sin_permiso() {
+        use ErrorGitHub::*;
+        let dijo = |t: &str| Err(Fallo(t.into()));
+        let ve = || Ok(());
+        assert_eq!(de_version(Ok(vec![1]), ve), Ok(Some(vec![1])));
+        assert_eq!(de_version(dijo("no assets match the file pattern"), ve), Ok(None));
+        assert_eq!(de_version(dijo("no assets to download"), ve), Ok(None));
+        assert_eq!(de_version(dijo("release not found"), ve), Ok(None));
+        assert_eq!(de_version(dijo("release not found"), || Err(NoExiste)), Err(SinPermiso));
+        assert_eq!(de_version(dijo("release not found"), || Err(Tarde)), Err(Tarde));
+        assert_eq!(de_version(Err(SinSesion), ve), Err(SinSesion));
+        assert_eq!(
+            de_version(dijo("error connecting to api.github.com"), ve),
+            Err(Fallo("error connecting to api.github.com".into()))
+        );
     }
 
     #[test]

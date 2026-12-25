@@ -1,6 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
+import { Actualizacion } from "./modulos/ajustes/Actualizacion";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
@@ -51,7 +52,7 @@ import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -150,6 +151,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   // El hilo con el que se abre Consumo; sin él, el proyecto elegido entero.
   const [consumoHilo, setConsumoHilo] = useState<number | null>(null);
   const borradores = useRef(new Map<number, string>());
+  const [buscaSola, setBuscaSola] = useState(false);
+  const [versionNueva, setVersionNueva] = useState<VersionNueva | null>(null);
+  const [viendoVersion, setViendoVersion] = useState(false);
 
   const releerPendientes = useCallback(async () => {
     const antes = new Set(conocidos.current.map((s) => s.id));
@@ -175,7 +179,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConTerminal(a.terminal);
     setConNube(a.nube);
     setConAgenda(a.agenda);
+    setBuscaSola(a.buscar_versiones && a.github);
   }, []);
+
+  // Sin red o sin sesión no se molesta: eso solo lo cuenta «Buscar ahora».
+  useEffect(() => {
+    if (!buscaSola) return;
+    let vivo = true;
+    const buscar = () => void puente.buscarVersion().then((v) => vivo && setVersionNueva(v), () => {});
+    buscar();
+    const reloj = setInterval(buscar, 6 * 3_600_000);
+    return () => {
+      vivo = false;
+      clearInterval(reloj);
+    };
+  }, [puente, buscaSola]);
 
   const releerComparaciones = useCallback(
     async (proyecto: number) => {
@@ -541,6 +559,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           puente={puente}
           alVolver={alHilo}
           alCambiar={alAjustar}
+          alEncontrar={setVersionNueva}
+          alVerVersion={() => setViendoVersion(true)}
           contrasenas={<Credenciales puente={puente} />}
           permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
         />
@@ -1089,6 +1109,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }}
         />
         <ListaMotores motores={motores} cuotas={cuotas} alAbrir={() => setVista("motores")} />
+        {versionNueva && (
+          <button type="button" className="app-ajustes app-version" aria-haspopup="dialog" onClick={() => setViendoVersion(true)}>
+            <Download size={16} aria-hidden="true" />
+            {textos.actualizaciones.aviso} <small>{versionNueva.version}</small>
+          </button>
+        )}
         <button
           type="button"
           className="app-ajustes app-consumo"
@@ -1108,6 +1134,17 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         </button>
       </aside>
       <main className="app-hoja">{principal()}</main>
+      {viendoVersion && versionNueva && (
+        <Actualizacion
+          puente={puente}
+          version={versionNueva}
+          alCerrar={() => setViendoVersion(false)}
+          alInstalar={() => {
+            setViendoVersion(false);
+            setVersionNueva(null);
+          }}
+        />
+      )}
       {hiloListo && !(vista === "hilo" && hilo?.id === listo) && (
         <AvisoListo
           key={hiloListo.id}

@@ -1037,9 +1037,35 @@ export const textos = {
     noSeGuardo: "No se pudo guardar tu respuesta. Inténtalo de nuevo.",
     respuesta: { Permitida: "Permitiste", Negada: "No permitiste", Vencida: "Venció sin respuesta" },
   },
+  actualizaciones: {
+    aviso: "Actualización disponible",
+    titulo: (version: string) => `Malacate ${version} está disponible`,
+    nueva: (version: string) => `Hay una versión nueva: ${version}.`,
+    instalada: (version: string) => `Versión instalada: ${version}`,
+    ver: "Ver las novedades",
+    actualizar: "Actualizar",
+    ahoraNo: "Ahora no",
+    bajando: "Bajando y comprobando…",
+    buscar: "Buscar ahora",
+    buscando: "Buscando…",
+    alDia: "Tienes la última versión.",
+    sola: "Buscar versiones nuevas sola",
+    solaDetalle: "Al abrir y cada seis horas le pregunta a GitHub. Nada se instala sin que pulses «Actualizar».",
+    sinGitHub: "Para buscar versiones hace falta GitHub. Enciéndelo en «GitHub y vista previa».",
+    errores: {
+      SinPrograma: "Para buscar versiones hace falta gh, el programa oficial de GitHub. Instálalo desde https://cli.github.com.",
+      SinSesion: "Para buscar versiones, inicia sesión en GitHub: abre una terminal y escribe gh auth login",
+      NoExiste: "Tu cuenta de GitHub no tiene acceso al repositorio de Malacate.",
+      SinPermiso: "Tu cuenta de GitHub no tiene acceso al repositorio de Malacate.",
+      SinInstalador: "Esta copia no se instaló con el instalador, así que no puede actualizarse sola.",
+      Falsa: "Lo que se bajó no está firmado por quien publica Malacate. No se instaló nada.",
+      AlDia: "Ya tienes la última versión. No se instaló nada.",
+      Fallo: (motivo: string) => `No se pudo actualizar. No se instaló nada. ${motivo}`,
+    },
+  },
   ajustes: {
     titulo: "Ajustes",
-    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia", datos: "Tus datos", contrasenas: "Contraseñas" },
+    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia", datos: "Tus datos", contrasenas: "Contraseñas", version: "Versión" },
     navegador: "Dejar que las IAs usen un navegador",
     navegadorDetalle: "Cada hilo tiene su ventana, que empieza vacía y sin tus sesiones. Las páginas de este equipo se abren solas; las de internet te las pregunta, y también cada vez que quiera pulsar o escribir ahí.",
     vistaTitulo: "Vista previa",
@@ -1718,6 +1744,7 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    novedades: "- Malacate avisa cuando hay una versión nueva.\n- Se corrigieron fallos en Windows.",
     skill: "Reglas para escribir recibos",
     nombreSkill: "Recibos",
     herramientas: [
@@ -1926,6 +1953,16 @@ export const textos = {
     },
   },
 } as const;
+
+/** Lo mismo para `ErrorActualizar`: los de GitHub se cuentan pensando en las versiones. */
+export function explicarActualizar(error: unknown): string {
+  const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
+  const suyos: Record<string, string | ((motivo: string) => string) | undefined> = textos.actualizaciones.errores;
+  const github = tipo === "GitHub" ? (dato as { tipo: string; dato?: unknown }) : null;
+  const texto = github ? (suyos[github.tipo] ?? (textos.github.errores as typeof suyos)[github.tipo]) : suyos[tipo ?? ""];
+  if (typeof texto === "function") return texto(String(github ? github.dato : dato));
+  return texto ?? explicar(error);
+}
 
 /** Traduce el error de un contrato a algo que se entienda. */
 export function explicar(error: unknown): string {

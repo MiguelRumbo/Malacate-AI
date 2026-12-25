@@ -1,15 +1,16 @@
 import { useEffect, useState, type ReactNode } from "react";
-import type { Ajustes as Valores } from "../../contratos";
+import type { Ajustes as Valores, VersionNueva } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Pestanas } from "../../ui/Pestanas";
 import { Respaldos } from "./Respaldos";
+import { Version } from "./Version";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "hilos", "github", "apariencia", "contrasenas", "datos"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "hilos", "github", "apariencia", "contrasenas", "datos", "version"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
@@ -23,9 +24,12 @@ type Props = {
   /** Los permisos del proyecto elegido. */
   permisos: ReactNode;
   contrasenas: ReactNode;
+  /** Lo que dio «Buscar ahora». */
+  alEncontrar: (version: VersionNueva | null) => void;
+  alVerVersion: () => void;
 };
 
-export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas }: Props) {
+export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas, alEncontrar, alVerVersion }: Props) {
   const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>("permisos");
   return (
     <div className="ajustes">
@@ -37,13 +41,19 @@ export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas }: 
       {parte === "permisos" && (permisos ?? <p>{t.sinProyecto}</p>)}
       {parte === "contrasenas" && contrasenas}
       {parte === "datos" && <Respaldos puente={puente} />}
-      {parte !== "permisos" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
+      {parte !== "permisos" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} alEncontrar={alEncontrar} alVerVersion={alVerVersion} />}
     </div>
   );
 }
 
 /** Lo que vale para toda la app. */
-function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos" | "github" | "apariencia"; alCambiar: (ajustes: Valores) => void }) {
+function Generales({
+  puente,
+  parte,
+  alCambiar,
+  alEncontrar,
+  alVerVersion,
+}: Pick<Props, "puente" | "alCambiar" | "alEncontrar" | "alVerVersion"> & { parte: "hilos" | "github" | "apariencia" | "version" }) {
   const [valor, setValor] = useState<Valores | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,8 +83,18 @@ function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos
 
   return (
     <section>
-      <h2>{{ hilos: t.aLaVez, github: "GitHub", apariencia: t.colores }[parte]}</h2>
-      <p>{{ hilos: t.aLaVezDetalle, github: t.githubDetalle, apariencia: t.coloresDetalle }[parte]}</p>
+      <h2>{{ hilos: t.aLaVez, github: "GitHub", apariencia: t.colores, version: t.partes.version }[parte]}</h2>
+      {parte !== "version" && <p>{{ hilos: t.aLaVezDetalle, github: t.githubDetalle, apariencia: t.coloresDetalle }[parte]}</p>}
+      {valor && parte === "version" && (
+        <>
+          <Version puente={puente} github={valor.github} alEncontrar={alEncontrar} alVer={alVerVersion} />
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={textos.actualizaciones.sola} encendido={valor.buscar_versiones} alCambiar={() => void guardar({ buscar_versiones: !valor.buscar_versiones })} />
+            <span>{textos.actualizaciones.sola}</span>
+          </div>
+          <p>{textos.actualizaciones.solaDetalle}</p>
+        </>
+      )}
       {valor && parte === "github" && (
         <>
           <div className="ajustes-interruptor">

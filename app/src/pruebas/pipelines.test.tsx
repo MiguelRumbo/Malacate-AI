@@ -111,7 +111,7 @@ test("RF-60: rf_60_se_arma_uno_nuevo_con_teclado", async () => {
 });
 
 test("RF-60: rf_60_apagado_no_se_inicia_pero_lo_que_va_se_ve", async () => {
-  const ajustes = { apariencia: "Sistema" as const, fondo: "Tejido" as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: false, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false };
+  const ajustes = { apariencia: "Sistema" as const, fondo: "Tejido" as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: false, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true };
   await abrir({ ajustes, corridas: [espera()] });
   await waitFor(() => expect(screen.queryByRole("button", { name: t.iniciar })).toBeNull());
   expect(await screen.findByRole("region", { name: t.espera.VistoBueno("Pago") })).toBeTruthy();
