@@ -2,6 +2,8 @@ name: Extensiones
 
 # Docker y las bases con servidores de verdad, y lo mismo sin ellos en Windows. Solo cuando algo de eso cambia.
 on:
+  push:
+    branches: ["prueba/**"]
   pull_request:
     paths:
       - .github/workflows/extensiones.yml
