@@ -827,3 +827,15 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado en la ventana, con Claude de verdad:** abrir el hilo, trabajar en Auto sin preguntar por lo propio, cerrar la app a media espera, continuar sin perder ni repetir nada, y juntar con el proyecto → [reporte](investigacion/2026-12-25-prueba-windows-banco-simulado.md).
 **Sin comprobar:** cerrar la app mientras la IA escribe un archivo, y las pruebas en Linux.
 **Pendiente:** Codex y la terminal en Windows, y que la app ayude a poner el nombre y el correo de Git.
+
+## 2026-12-25: Malacate sabe actualizarse
+
+- [MiguelRumbo] Que la app avise, baje la versión nueva de GitHub y se actualice, con las versiones en el repositorio privado, y construirlo con agentes en paralelo.
+- [Claude→MiguelRumbo] `gh` la baja y el actualizador oficial de Tauri comprueba la firma e instala → [ADR 0038](adr/0038-malacate-se-actualiza.md).
+- [Claude→MiguelRumbo] El archivo se queda en memoria hasta comprobarlo, en vez de en una carpeta temporal: nadie puede cambiarlo entre una cosa y la otra.
+
+**Hecho:** «Actualización disponible» sobre «Consumo», las novedades, la parte «Versión» en Ajustes, la firma al publicar y la [guía](guias/publicar-una-version.md) (RF-85).
+**Comprobado en Windows:** 253 pruebas de la pantalla; se rechaza un archivo cambiado, una firma ajena, la de otra versión y una versión anterior. En la ventana, con un GitHub inventado, el aviso, las novedades, un error y «Buscar ahora».
+**Sin comprobar:** instalar de verdad una versión sobre otra, en Windows y en Ubuntu; la firma en GitHub; y las pruebas de `gh` simulado, que solo corren en Linux.
+**Pendiente:** la llave de firma la crea MiguelRumbo. Mientras `pubkey` esté vacía, no se instala ni se publica nada. Falta el dibujo en `diseno/`.
+**Se vio de paso:** `rf_83_se_vuelve_a_un_respaldo…` ya fallaba en Windows, porque la prueba deja la base abierta a propósito.
