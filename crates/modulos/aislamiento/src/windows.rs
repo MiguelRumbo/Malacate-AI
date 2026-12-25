@@ -15,15 +15,19 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::io::{Read, Write};
+use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::ExitCode;
+use std::process::{Command, ExitCode};
 use std::sync::OnceLock;
 use std::{env, fs, io, thread};
 
 /// Con esto Malacate sabe que lo abrieron para encerrar a otro programa.
 pub const ARGUMENTO: &str = "encerrar";
+/// Y con esto, que ya está adentro.
+pub const DENTRO: &str = "encerrado";
 /// Con esto el puente de ayudantes sabe que tiene que salir por el proxy.
 const SALIDA: &str = "MALACATE_SALIDA";
+const LOCAL: &str = "AppData\\Local";
 /// Lo único del entorno que entra: el resto puede llevar llaves.
 const ENTORNO: &[&str] = &[
     "SystemRoot",
@@ -160,6 +164,7 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     }
     let dichas = HERRAMIENTAS.iter().filter_map(env::var_os).filter_map(|d| nucleo::ruta_real(Path::new(&d)).ok());
     reglas.lee.extend(dichas.filter(|d| d.is_dir() && !abre_de_mas(d)));
+    reglas.lee.push(env::current_exe().and_then(nucleo::ruta_real).unwrap_or_default());
     for herramienta in &reglas.lee {
         let suyos = fs::read_dir(herramienta).into_iter().flatten().flatten();
         reglas
@@ -201,7 +206,7 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         ("USERPROFILE".into(), propia.clone()),
         ("HOME".into(), propia),
         ("APPDATA".into(), pedido.casa_propia.join("AppData\\Roaming").into()),
-        ("LOCALAPPDATA".into(), pedido.casa_propia.join("AppData\\Local").into()),
+        ("LOCALAPPDATA".into(), pedido.casa_propia.join(LOCAL).into()),
         ("TEMP".into(), temporal.clone().into()),
         ("TMP".into(), temporal.into()),
         ("RUSTUP_HOME".into(), rustup.into()),
@@ -215,7 +220,7 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     entorno.extend(env::vars_os().filter(|(nombre, _)| deja(nombre)));
     entorno.extend(certificados);
     entorno.extend(pedido.entorno);
-    for carpeta in ["AppData\\Roaming", "AppData\\Local"] {
+    for carpeta in ["AppData\\Roaming", LOCAL] {
         fs::create_dir_all(pedido.casa_propia.join(carpeta)).map_err(|e| e.to_string())?;
     }
 
@@ -282,13 +287,39 @@ fn citar(argumento: &str) -> String {
     citado
 }
 
-/// `cmd /S /C "…"` lee lo que sigue tal cual.
-fn linea(partes: &[String]) -> String {
-    let es_cmd = partes.first().is_some_and(|p| p.to_lowercase().ends_with("cmd.exe"));
-    let corte = partes.iter().position(|p| es_cmd && p.eq_ignore_ascii_case("/C"));
-    let Some(corte) = corte else { return partes.iter().map(|p| citar(p)).collect::<Vec<_>>().join(" ") };
-    let antes: Vec<String> = partes[..=corte].iter().map(|p| citar(p)).collect();
-    format!("{} \"{}\"", antes.join(" "), partes[corte + 1..].join(" "))
+/// Lo que sigue al programa. `cmd /S /C "…"` lee lo suyo tal cual.
+fn linea(programa: &str, argumentos: &[String]) -> String {
+    let es_cmd = programa.to_lowercase().ends_with("cmd.exe");
+    let corte = argumentos.iter().position(|a| es_cmd && a.eq_ignore_ascii_case("/C"));
+    let citados = |a: &[String]| a.iter().map(|a| citar(a)).collect::<Vec<_>>().join(" ");
+    match corte {
+        Some(corte) => format!("{} \"{}\"", citados(&argumentos[..=corte]), argumentos[corte + 1..].join(" ")),
+        None => citados(argumentos),
+    }
+}
+
+/// Un fallo no se vuelve un cero al recortarlo.
+fn salida(codigo: i32) -> ExitCode {
+    ExitCode::from(if codigo != 0 && codigo as u8 == 0 { 1 } else { codigo as u8 })
+}
+
+/// `<programa> <su línea>`, ya adentro. Windows cambia la carpeta de paso y la de datos por unas que no existen: se le
+/// devuelven las suyas, que además se conservan entre turnos.
+pub fn dentro(mut argumentos: impl Iterator<Item = OsString>) -> ExitCode {
+    let (Some(programa), Some(linea), Some(casa)) = (argumentos.next(), argumentos.next(), env::var_os("USERPROFILE"))
+    else {
+        return ExitCode::from(2);
+    };
+    let (casa, mut orden) = (PathBuf::from(casa), Command::new(&programa));
+    orden.raw_arg(linea).env("LOCALAPPDATA", casa.join(LOCAL));
+    orden.env("TEMP", casa.join("tmp")).env("TMP", casa.join("tmp"));
+    match nucleo::en_su_grupo(&mut orden).status() {
+        Ok(termino) => salida(termino.code().unwrap_or(1)),
+        Err(error) => {
+            eprintln!("No se pudo abrir «{}»: {error}", programa.display());
+            ExitCode::from(127)
+        }
+    }
 }
 
 /// `<reglas> <programa> <argumentos…>`, con el entorno que recibió. Termina como termine el programa.
@@ -297,7 +328,7 @@ pub fn correr(mut argumentos: impl Iterator<Item = OsString>) -> ExitCode {
     let partes: Vec<String> = argumentos.map(|a| a.to_string_lossy().into_owned()).collect();
     let Some(reglas) = reglas.filter(|_| !partes.is_empty()) else { return ExitCode::from(2) };
     match abrir(reglas, &partes) {
-        Ok(codigo) => ExitCode::from(codigo as u8),
+        Ok(codigo) => salida(codigo),
         Err(error) => {
             eprintln!("Windows no dejó encerrarlo: {error}");
             ExitCode::from(125)
@@ -320,6 +351,9 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
         let unicas: BTreeSet<String> = rutas.iter().map(|r| r.to_string_lossy().into_owned()).collect();
         unicas.into_iter().collect::<Vec<_>>()
     };
+    let yo = env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
+    let suya = linea(&partes[0], &partes[1..]);
+    let completa = [&yo, DENTRO, &partes[0], &suya].map(citar).join(" ");
     let pedido = ContainerRequest {
         filesystem: Some(FilesystemPolicy {
             readwrite_paths: texto(reglas.escribe),
@@ -342,7 +376,7 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
         ui: Some(UiPolicy { disable: false, ..Default::default() }),
         working_directory: Some(reglas.carpeta.to_string_lossy().into_owned()),
         environment: Some(env::vars().collect()),
-        ..ContainerRequest::new(linea(partes))
+        ..ContainerRequest::new(completa)
     };
     // Con las suyas, Windows le abriría una consola a la vista: Malacate las lleva y trae.
     let mut proceso = v1::spawn(pedido, SpawnOptions::default()).map_err(|e| e.to_string())?;
@@ -369,13 +403,12 @@ mod pruebas {
 
     #[test]
     fn rf_90_cada_argumento_llega_igual() {
-        let caso = |partes: &[&str]| linea(&partes.iter().map(|p| p.to_string()).collect::<Vec<_>>());
-        assert_eq!(caso(&["a.exe", "-p", ""]), "a.exe -p \"\"");
-        assert_eq!(caso(&["a.exe", r#"{"a":"b c"}"#]), r#"a.exe "{\"a\":\"b c\"}""#);
-        assert_eq!(caso(&["a.exe", r"C:\x y\", r#"\""#]), r#"a.exe "C:\x y\\" "\\\"""#);
-        assert_eq!(
-            caso(&[r"C:\w\cmd.exe", "/D", "/S", "/C", "echo \"a\" & dir"]),
-            "C:\\w\\cmd.exe /D /S /C \"echo \"a\" & dir\""
-        );
+        let caso = |programa: &str, partes: &[&str]| {
+            linea(programa, &partes.iter().map(|p| p.to_string()).collect::<Vec<_>>())
+        };
+        assert_eq!(caso("a.exe", &["-p", ""]), "-p \"\"");
+        assert_eq!(caso("a.exe", &[r#"{"a":"b c"}"#]), r#""{\"a\":\"b c\"}""#);
+        assert_eq!(caso("a.exe", &[r"C:\x y\", r#"\""#]), r#""C:\x y\\" "\\\"""#);
+        assert_eq!(caso(r"C:\w\cmd.exe", &["/D", "/S", "/C", "echo \"a\" & dir"]), "/D /S /C \"echo \"a\" & dir\"");
     }
 }

@@ -142,6 +142,10 @@ fn rf_90_conversa_y_los_guiones_de_npm_abren_con_sus_argumentos() {
     let raro = r#"a "b" \ c%PATH%&|"#;
     let dicho = dice(&e, por_abrir(&e, "node", &["-e", "console.log(process.argv[1])", raro]));
     assert_eq!(dicho.trim(), raro);
+    // Windows cambia estas carpetas por unas que no existen, y sin ellas no abren los programas que usan SQLite.
+    let guion = "[IO.Path]::GetTempFileName(); Test-Path $env:LOCALAPPDATA; $env:LOCALAPPDATA";
+    let dicho = corre(&e, guion);
+    assert!(dicho.contains(r"casa\tmp\") && dicho.contains("True") && !dicho.contains("Packages"), "{dicho}");
     let salida = e.modulo.encerrar(por_abrir(&e, "node", &["-e", "process.exit(7)"])).unwrap().unwrap();
     assert_eq!(orden(&salida).status().unwrap().code(), Some(7));
 }

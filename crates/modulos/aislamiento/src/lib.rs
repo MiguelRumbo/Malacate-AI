@@ -36,6 +36,8 @@ pub fn atender(mut argumentos: impl Iterator<Item = OsString>) -> Option<ExitCod
         adentro::ARGUMENTO => Some(adentro::correr(argumentos)),
         #[cfg(windows)]
         windows::ARGUMENTO => Some(windows::correr(argumentos)),
+        #[cfg(windows)]
+        windows::DENTRO => Some(windows::dentro(argumentos)),
         trucos::ARGUMENTO => Some(trucos::correr(argumentos)),
         _ => None,
     }

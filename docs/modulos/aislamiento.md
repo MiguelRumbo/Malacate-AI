@@ -47,7 +47,7 @@ Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../a
 | `.git` | se guardan commits; ganchos y configuración, no | solo lectura |
 | Lo propio de la IA | se monta en su sitio | se copia a su carpeta, y la sesión renovada vuelve a la de verdad |
 
-Malacate se abre a sí misma para esto (`atender`): `adentro`, `encerrar` y `probar-encierro`. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
+Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
 
 Cada proyecto y cada IA tienen su carpeta personal en `encierros/` de los datos de la app.
 
