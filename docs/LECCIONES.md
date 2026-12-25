@@ -169,3 +169,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Pegar, arrastrar, elegir archivos y abrir ventanas se ven en la ventana de verdad antes de darse por hechos.
 - **Cómo detectarlo:** Copiar una imagen de verdad y pegarla en la caja, en cada sistema.
 - **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0019 · Lo que solo corre al publicar falla al publicar
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app, CI
+- **Qué pasó:** La etiqueta `v0.1.0` hizo los dos instaladores y no publicó nada: el paso de las huellas encontró carpetas donde esperaba archivos.
+- **Causa:** Al guardar con dos rutas, GitHub conserva las carpetas `deb/` y `nsis/`. Ese paso solo corría con una etiqueta, así que el pull request pasó en verde sin probarlo.
+- **Regla:** En un flujo que publica, todo menos el último comando corre también en el pull request.
+- **Cómo detectarlo:** El trabajo «Reunir» de `release.yml` debe listar un `.deb` y un `.exe` con su huella en el pull request.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
