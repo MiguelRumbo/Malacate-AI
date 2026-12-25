@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.10.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.12.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -37,6 +37,10 @@ Si una CLI no permite interceptar una de estas acciones, la app lo dice y no ofr
 ## Preguntas de la IA
 
 Una IA puede preguntar algo con opciones (`Accion::Preguntar`). Espera a la persona **en todos los modos**. `contestar` guarda la respuesta y `contestado` la entrega una sola vez; aprobar sin contestar devuelve `FaltaContestar`. No crea reglas ni admite «recordar».
+
+## Extensiones
+
+`Accion::Extension` dice el paso, dónde y qué. **Ver** qué se prestó siempre procede. **Leer** pregunta solo en Preguntar. **Cambiar** pregunta en todos los modos, también en Sin freno, no admite «recordar» y en Plan se niega ([ADR 0043](../adr/0043-extensiones-y-docker.md)).
 
 ## El freno construido
 

@@ -55,7 +55,7 @@ Errores nuevos: `EsAyudante` (terminar un ayudante, borrar uno que comparte carp
 ## Dependencias
 
 - Del núcleo: base de datos, avisos, reloj.
-- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo`, `delegacion` y `capacidades`.
+- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo`, `delegacion`, `capacidades` y `extensiones`.
 - Del núcleo también `tapar`, que quita los secretos.
 
 ## Cómo apagarlo

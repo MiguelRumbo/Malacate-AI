@@ -32,6 +32,9 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
 | Trabajo que empieza solo a su hora | [`agenda`](modulos/agenda.md) |
 | Una terminal para la persona | [`terminal`](modulos/terminal.md) |
+| Qué extensiones hay y cómo agregar una | [`extensiones`](modulos/extensiones.md) |
+| Contenedores | [`docker`](modulos/docker.md) |
+| Conexiones y consultas a bases de datos | [`bases`](modulos/bases.md) |
 | Nube o escritorio | `nube`, `escritorio` (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
@@ -86,6 +89,9 @@ malacate-ai/
 │       ├── github/
 │       ├── navegador/
 │       ├── nube/
+│       ├── extensiones/
+│       ├── docker/
+│       ├── bases/
 │       ├── terminal/
 │       ├── agenda/
 │       ├── agentes/
@@ -144,6 +150,9 @@ flowchart LR
   hilos --> capacidades
   hilos --> navegador
   capacidades --> permisos
+  hilos --> extensiones
+  extensiones --> docker
+  extensiones --> bases
 ```
 
 Las líneas punteadas son etapas posteriores.
@@ -174,6 +183,9 @@ Las líneas punteadas son etapas posteriores.
 | `agenda` | trabajo programado, por día y hora | `hilos`, `pipelines` | sí | 5 |
 | `terminal` | una terminal para la persona en cada hilo | nada | sí | 3 |
 | `nube` | mandar un encargo a la nube de una IA | `git`, `github`, `terminal` | sí, viene apagado | 6 |
+| `extensiones` | prender y apagar módulos, y prestarlos a las IAs | nada; cada una se le entrega al armar la app | vienen apagadas | 6 |
+| `docker` | contenedores e imágenes | nada | sí, viene apagado | 6 |
+| `bases` | conexiones y consultas | nada | sí, viene apagado | 6 |
 | `escritorio` | por definir | por definir | sí | 6 |
 
 ## Contratos
