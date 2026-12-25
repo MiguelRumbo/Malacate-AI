@@ -1,6 +1,6 @@
 # Módulo `escritorio`
 
-- Estado: construido (corte 6C), viene apagado. Comprobado en Linux con X11 y Blender, con una IA simulada
+- Estado: construido (corte 6C), viene apagado. Comprobado en Linux con X11 y Blender, con una IA simulada; en Windows, en la máquina de GitHub y con una ventana de prueba
 - Contrato: `crates/contratos/src/escritorio.rs` · versión 0.1.0
 - Código: `crates/modulos/escritorio/` · pantalla: `app/src/modulos/escritorio/`
 

@@ -24,7 +24,7 @@
 | Vista previa con notas | 6 | Señalar, juntar notas o pedir el cambio en el momento, y la página se recarga al terminar la IA. En Linux la nota lleva cómo se ve | Que una IA real la aproveche; la imagen en Windows y macOS |
 | Navegador que la IA controla | 5 | Abre, lee, pulsa y escribe en su ventana vacía; en internet pregunta cada paso y se puede tomar el control. Resistió una página hostil | Un sitio de internet de verdad, IAs reales y sitios que rechazan ventanas incrustadas |
 | Banco de contraseñas | 5 | La IA pide entrar y Malacate escribe la clave; se buscó en la conversación, la base y los registros y no está. Con páginas y claves de mentira | Un sitio de verdad, y que otra persona revise el cifrado |
-| Usar otras apps | 5 | En Blender de verdad hizo y guardó una casa con ratón y teclado, y un faro por su conector. Quien daba los pasos era Claude al construirlo o una IA simulada, en Linux con X11 | Las tres IAs desde Malacate, su Windows y leer los botones |
+| Usar otras apps | 5 | En Blender de verdad hizo y guardó una casa con ratón y teclado, y un faro por su conector. Quien daba los pasos era Claude al construirlo o una IA simulada, en Linux con X11. En Windows, solo una ventana de prueba | Las tres IAs desde Malacate, su Windows y leer los botones |
 | Lo que ofrecen las CLI | 5 | Preguntas con botones, texto en vivo, imágenes, formato fijo, seguir por otro camino y sus revisores, con IAs simuladas | Que las reales contesten como dice su documentación |
 | Agenda | 5 | Dos trabajos empezaron solos a su hora | IAs reales y computadora dormida; no funciona con la app cerrada |
 | Hilos en paralelo | 5 | Es lo más probado (145 pruebas), pero con IAs simuladas | Varios hilos reales a la vez |

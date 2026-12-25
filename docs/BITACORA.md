@@ -857,6 +857,7 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Hecho:** módulo [`escritorio`](modulos/escritorio.md) (RF-72), imágenes en lo que devuelve un conector, la ficha de Blender y la [guía](guias/usar-otras-apps.md).
 **Comprobado en Linux con Blender 4.0 de verdad:** con ratón y teclado, una casa con techo y color, guardada con ñ en el nombre; por el conector, un faro de 43 objetos y su imagen de vuelta. Los pasos los dio Claude al construirlo, no una IA desde Malacate. En la ventana, con IA simulada: prestar, ver, la pregunta antes de borrar, negarla y quitar el permiso.
+**Comprobado en Windows,** en la máquina de GitHub: clic, arrastre, rueda, teclas y escribir con ñ, € y ✓ en una ventana de prueba.
 **Sin comprobar:** IAs reales, su PC, varias pantallas, imagen ampliada, GNOME, KDE y Wayland, donde no se puede.
 **Pendiente:** leer los botones por accesibilidad, para no depender de lo que diga la IA.
 **Se aprendió:** [L-0021](LECCIONES.md) y [L-0022](LECCIONES.md).
