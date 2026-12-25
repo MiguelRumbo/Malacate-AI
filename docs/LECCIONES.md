@@ -187,3 +187,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Toda ruta se resuelve con `nucleo::ruta_real`. La que escribe otro programa, como Git con `C:/…`, se reescribe con el separador del sistema antes de darla a la pantalla.
 - **Cómo detectarlo:** `clippy.toml` rechaza `canonicalize`. Correr `cargo test -p hilos` en Windows antes de publicar.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0021 · Un aviso llega después de lo que anuncia
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Qué pasó:** `rf_12_guarda_la_respuesta_conforme_llega` falló en GitHub tras un cambio de documentos: faltaba el aviso de `Fin`.
+- **Causa:** La app guarda y luego avisa. La prueba esperaba a ver «Listo» en la base y vaciaba los avisos en ese hueco.
+- **Regla:** Una prueba que revisa avisos espera a que llegue el último, no a que cambie el estado guardado.
+- **Cómo detectarlo:** Una pausa de 20 ms antes de `publicar` la hace fallar siempre.
+- **Origen:** pull request 17 (2026-12-25) · [Claude]
