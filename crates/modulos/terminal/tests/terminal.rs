@@ -23,7 +23,7 @@ fn mundo() -> Mundo {
     let raiz = tempfile::tempdir().unwrap();
     let base = Base::abrir(&raiz.path().join("datos.db")).unwrap();
     let avisos = Avisos::default();
-    let carpeta = raiz.path().canonicalize().unwrap().join("tienda");
+    let carpeta = nucleo::ruta_real(raiz.path()).unwrap().join("tienda");
     std::fs::create_dir(&carpeta).unwrap();
     let donde = move |hilo| if hilo < 9 { Ok(carpeta.clone()) } else { Err("Está en la papelera".to_string()) };
     let modulo = ModuloTerminal::abrir(base.clone(), &avisos, Box::new(donde));
@@ -152,7 +152,7 @@ fn hilo(id: i64, situacion: Situacion) -> Hilo {
 #[test]
 fn rf_71_corre_un_programa_a_la_vista_sin_que_una_consola_lo_interprete() {
     let m = mundo();
-    let carpeta = m.raiz.path().canonicalize().unwrap();
+    let carpeta = nucleo::ruta_real(m.raiz.path()).unwrap();
     let orden = |guion: &str| Orden {
         programa: "/bin/sh".into(),
         argumentos: vec!["-c".into(), guion.into(), "x".into(), "$(touch corrio); a b".into()],

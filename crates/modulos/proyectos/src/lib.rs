@@ -8,7 +8,6 @@ use contratos::permisos::Modo;
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos, Reglas, Relevo};
 use contratos::reparto::{Regla, de_fabrica};
 use nucleo::{Avisos, Base, ErrorBase, carpeta_de_trabajo};
-use std::fs;
 use std::path::{Path, PathBuf};
 
 pub struct ModuloProyectos {
@@ -20,7 +19,8 @@ pub struct ModuloProyectos {
 impl ModuloProyectos {
     /// `casa` es la carpeta personal: ni ella ni una que la contenga puede ser proyecto.
     pub fn abrir(base: Base, avisos: Avisos, casa: &Path) -> Result<Self, ErrorProyectos> {
-        let casa = fs::canonicalize(casa).map_err(|e| invalida(format!("No pude revisar tu carpeta personal: {e}")))?;
+        let casa =
+            nucleo::ruta_real(casa).map_err(|e| invalida(format!("No pude revisar tu carpeta personal: {e}")))?;
         repositorio::migrar(&base).map_err(de_base)?;
         Ok(Self { base, avisos, casa })
     }

@@ -593,7 +593,7 @@ impl Interno {
                 h.id != hilo && matches!(h.situacion, Situacion::Abierto | Situacion::Terminado) && !self.es_ciego(h.id)
             };
             let copias = vecinos.into_iter().filter(visibles).filter_map(|h| h.copia);
-            lecturas.extend(copias.filter_map(|c| std::path::Path::new(&c).canonicalize().ok()));
+            lecturas.extend(copias.filter_map(|c| nucleo::ruta_real(std::path::Path::new(&c)).ok()));
         }
         let pedido = Pedido {
             carpeta,

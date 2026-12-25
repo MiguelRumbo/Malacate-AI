@@ -151,7 +151,7 @@ fn rf_40_cinco_mil_archivos_solo_nombres_y_numeros() {
 #[test]
 fn rf_40_no_lee_fuera_de_la_copia() {
     let t = tempdir().unwrap();
-    let (r, fuera) = (t.path().canonicalize().unwrap().join("tienda"), t.path().join("fuera.txt"));
+    let (r, fuera) = (nucleo::ruta_real(t.path()).unwrap().join("tienda"), t.path().join("fuera.txt"));
     repo(&r);
     escribir(&r, "a.txt", "a\n");
     guardar(&r, "uno");
@@ -169,7 +169,7 @@ fn rf_40_no_lee_fuera_de_la_copia() {
 #[test]
 fn rf_40_un_enlace_se_nombra_y_no_se_sigue() {
     let t = tempdir().unwrap();
-    let r = t.path().canonicalize().unwrap().join("tienda");
+    let r = nucleo::ruta_real(t.path()).unwrap().join("tienda");
     repo(&r);
     guardar(&r, "uno");
     let fuera = r.parent().unwrap().join("fuera");

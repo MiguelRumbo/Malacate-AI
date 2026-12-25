@@ -11,7 +11,7 @@ fn con_nombre(r: &Path) {
 #[test]
 fn rf_41_guardar_no_corre_nada_y_dice_que_saldria() {
     let t = tempdir().unwrap();
-    let r = t.path().canonicalize().unwrap().join("tienda");
+    let r = nucleo::ruta_real(t.path()).unwrap().join("tienda");
     repo(&r);
     con_nombre(&r);
     escribir(&r, "a.txt", "uno\n");
@@ -36,7 +36,7 @@ fn rf_41_guardar_no_corre_nada_y_dice_que_saldria() {
 #[test]
 fn rf_41_no_guarda_a_medias_lo_que_pasa_por_un_filtro() {
     let t = tempdir().unwrap();
-    let r = t.path().canonicalize().unwrap().join("tienda");
+    let r = nucleo::ruta_real(t.path()).unwrap().join("tienda");
     repo(&r);
     con_nombre(&r);
     escribir(&r, ".gitattributes", "*.psd filter=lfs\n");
@@ -50,7 +50,7 @@ fn rf_41_no_guarda_a_medias_lo_que_pasa_por_un_filtro() {
 #[test]
 fn rf_41_el_remoto_es_el_que_esta_escrito() {
     let t = tempdir().unwrap();
-    let r = t.path().canonicalize().unwrap().join("tienda");
+    let r = nucleo::ruta_real(t.path()).unwrap().join("tienda");
     repo(&r);
     assert_eq!(ModuloGit.remoto(&r).unwrap(), None);
     git(&r, &["remote", "add", "origin", "git@github.com:persona/tienda.git"]);
@@ -61,7 +61,7 @@ fn rf_41_el_remoto_es_el_que_esta_escrito() {
 #[test]
 fn rf_40_juntar_lleva_todo_o_nada() {
     let t = tempdir().unwrap();
-    let base = t.path().canonicalize().unwrap();
+    let base = nucleo::ruta_real(t.path()).unwrap();
     let r = base.join("tienda");
     repo(&r);
     con_nombre(&r);

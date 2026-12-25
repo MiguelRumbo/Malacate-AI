@@ -18,7 +18,7 @@ struct Escena {
 
 fn escena() -> Escena {
     let temporal = tempfile::tempdir().unwrap();
-    let base = temporal.path().canonicalize().unwrap();
+    let base = nucleo::ruta_real(temporal.path()).unwrap();
     let (carpeta, ajena) = (base.join("copia"), base.join("ajena"));
     for sub in ["src/interno", "docs", "tests", ".git/hooks", "plantilla/.claude", "flujos/workflows", "conf"] {
         fs::create_dir_all(carpeta.join(sub)).unwrap();
@@ -50,6 +50,7 @@ fn ejecutar(e: &Escena, modo: Modo, comando: &str) -> Veredicto {
     evaluar(modo, &Accion::Ejecutar { comando: comando.into(), carpeta: None }, &e.carpeta)
 }
 
+#[track_caller]
 fn motivo(v: Veredicto) -> String {
     match v {
         Veredicto::Preguntar { motivo, .. } => motivo,
@@ -1295,4 +1296,23 @@ fn protege_lo_que_lanza_programas_y_mas_credenciales() {
     ] {
         assert!(matches!(auto(Accion::Leer { rutas: vec![ruta.into()] }), Veredicto::Preguntar { .. }), "{ruta}");
     }
+}
+
+#[test]
+#[cfg(windows)]
+fn rnf_08_en_windows_lo_propio_procede_y_los_otros_nombres_de_una_llave_no() {
+    let e = escena();
+    let leer = |ruta: &str| evaluar(Modo::Auto, &Accion::Leer { rutas: vec![ruta.into()] }, &e.carpeta);
+    let entera = e.carpeta.join("src/lib.rs");
+    assert_eq!(leer(entera.to_str().unwrap()), Veredicto::Permitir);
+    assert_eq!(leer(&entera.to_str().unwrap().replace('\\', "/")), Veredicto::Permitir);
+    for mala in ["conf/.env", r"conf\.ENV", "conf/.env.", "conf/.env::$DATA", "conf/x.pem.", r"\\?\C:\x"] {
+        assert!(matches!(leer(mala), Veredicto::Preguntar { .. }), "{mala}");
+    }
+    fs::write(e.carpeta.join("conf/ENV~1"), "x").unwrap();
+    assert!(matches!(leer("conf/ENV~1"), Veredicto::Preguntar { .. }));
+    assert_eq!(
+        motivo(leer(e.ajena.join("secreto.txt").to_str().unwrap())),
+        "Toca archivos fuera de la carpeta del hilo"
+    );
 }

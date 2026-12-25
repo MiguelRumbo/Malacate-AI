@@ -118,7 +118,7 @@ fn de_copia(carpeta: &Path, copia: &Path) -> Result<Repo, ErrorGit> {
 
 /// Crea la carpeta si falta. Con un enlace en el camino, se escribiría en otro lugar (L-0004).
 fn carpeta_propia(carpeta: &Path) -> Result<(), ErrorGit> {
-    let real = |c: &Path| fs::canonicalize(c).is_ok_and(|r| r == c);
+    let real = |c: &Path| nucleo::ruta_real(c).is_ok_and(|r| r == c);
     let existe = carpeta.ancestors().find(|c| fs::symlink_metadata(c).is_ok());
     if !carpeta.is_absolute() || !existe.is_some_and(real) {
         return Err(error("El lugar de las copias pasa por un enlace a otra carpeta."));

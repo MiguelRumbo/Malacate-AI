@@ -73,7 +73,7 @@ impl Git for ModuloGit {
         let registradas: Vec<_> = registradas(&comun)
             .into_iter()
             .take(COPIAS_MAXIMAS)
-            .filter(|(gitdir, _)| fs::canonicalize(carpeta.join(".git")).ok().as_ref() != Some(gitdir))
+            .filter(|(gitdir, _)| nucleo::ruta_real(carpeta.join(".git")).ok().as_ref() != Some(gitdir))
             .filter(|(_, copia)| *copia != carpeta && copia.to_str().is_some())
             .collect();
         let mut copias =
@@ -171,7 +171,7 @@ fn raiz(carpeta: &Path) -> Option<(PathBuf, PathBuf)> {
         return None;
     }
     let punto = carpeta.join(".git");
-    let comun = if punto.is_dir() { fs::canonicalize(punto).ok()? } else { es_worktree(&carpeta, &punto)? };
+    let comun = if punto.is_dir() { nucleo::ruta_real(punto).ok()? } else { es_worktree(&carpeta, &punto)? };
     Some((carpeta, comun))
 }
 
@@ -186,7 +186,7 @@ fn registradas(comun: &Path) -> Vec<(PathBuf, PathBuf)> {
             // Con rutas relativas quedan `..`: se resuelve la carpeta si todavía existe.
             let copia = punto.parent()?;
             let relativa = copia.components().any(|c| c == std::path::Component::ParentDir);
-            let copia = if relativa { fs::canonicalize(copia).unwrap_or(copia.into()) } else { copia.into() };
+            let copia = if relativa { nucleo::ruta_real(copia).unwrap_or(copia.into()) } else { copia.into() };
             Some((e.path(), copia))
         })
         .collect()
@@ -195,10 +195,10 @@ fn registradas(comun: &Path) -> Vec<(PathBuf, PathBuf)> {
 /// La carpeta y Git se reconocen el uno al otro, sin enlaces de por medio.
 fn es_copia(gitdir: &Path, copia: &Path) -> bool {
     let punto = copia.join(".git");
-    let suya = || fs::canonicalize(copia.join(ruta_en(&punto, "gitdir: ")?)).ok();
-    fs::canonicalize(copia).is_ok_and(|real| real == copia)
+    let suya = || nucleo::ruta_real(copia.join(ruta_en(&punto, "gitdir: ")?)).ok();
+    nucleo::ruta_real(copia).is_ok_and(|real| real == copia)
         && es_worktree(copia, &punto).is_some()
-        && suya() == fs::canonicalize(gitdir).ok()
+        && suya() == nucleo::ruta_real(gitdir).ok()
 }
 
 fn describir(gitdir: &Path, carpeta: PathBuf, base: Option<&str>, hasta: Instant) -> Copia {
@@ -276,12 +276,12 @@ fn es_raiz(carpeta: &Path) -> bool {
 
 /// La carpeta de Git que comparte con su repositorio, si este lo reconoce.
 fn es_worktree(carpeta: &Path, punto: &Path) -> Option<PathBuf> {
-    let gitdir = fs::canonicalize(carpeta.join(ruta_en(punto, "gitdir: ")?)).ok()?;
+    let gitdir = nucleo::ruta_real(carpeta.join(ruta_en(punto, "gitdir: ")?)).ok()?;
     let vuelta = gitdir.join(ruta_en(&gitdir.join("gitdir"), "")?);
-    let comun = fs::canonicalize(gitdir.join(ruta_en(&gitdir.join("commondir"), "")?)).ok()?;
+    let comun = nucleo::ruta_real(gitdir.join(ruta_en(&gitdir.join("commondir"), "")?)).ok()?;
     // Sin lo segundo, una carpeta fabricada se reconocería sola y señalaría el historial de otro.
-    let reconoce =
-        fs::canonicalize(vuelta).ok()? == fs::canonicalize(punto).ok()? && gitdir.parent()? == comun.join("worktrees");
+    let reconoce = nucleo::ruta_real(vuelta).ok()? == nucleo::ruta_real(punto).ok()?
+        && gitdir.parent()? == comun.join("worktrees");
     (reconoce && sin_enlaces(&gitdir) && sin_enlaces(&comun)).then_some(comun)
 }
 

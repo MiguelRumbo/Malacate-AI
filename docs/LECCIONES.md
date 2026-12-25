@@ -178,3 +178,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** En un flujo que publica, todo menos el último comando corre también en el pull request.
 - **Cómo detectarlo:** El trabajo «Reunir» de `release.yml` debe listar un `.deb` y un `.exe` con su huella en el pull request.
 - **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0020 · Una ruta se resuelve en un solo lugar
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** nucleo, git, permisos
+- **Qué pasó:** En Windows no funcionaba Git en ningún proyecto y Auto pedía permiso para cada archivo propio. Las pruebas estaban en verde: solo corrían en Linux.
+- **Causa:** `canonicalize` devuelve ahí `\\?\C:\…`, que Git no abre y no es igual a `C:\…`. Se llamaba suelta en más de 30 lugares.
+- **Regla:** Toda ruta se resuelve con `nucleo::ruta_real`. La que escribe otro programa, como Git con `C:/…`, se reescribe con el separador del sistema antes de darla a la pantalla.
+- **Cómo detectarlo:** `clippy.toml` rechaza `canonicalize`. Correr `cargo test -p hilos` en Windows antes de publicar.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]

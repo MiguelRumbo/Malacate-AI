@@ -45,7 +45,7 @@ No se apaga: es parte del corazón de la app.
 ## Flujo principal
 
 1. La persona elige una carpeta y un nombre (se le quitan los espacios de los lados).
-2. Se resuelve su ruta real, sin enlaces simbólicos.
+2. Se resuelve su ruta real, sin enlaces simbólicos (`nucleo::ruta_real`). Las que la 0.1.0 guardó en Windows con `\\?\` se corrigen al abrir la base.
 3. Se rechaza si no existe, es un archivo, es la raíz del disco, es la carpeta personal o la contiene, o su ruta no es texto válido. El motivo va escrito en el error.
 4. Se rechaza si es la carpeta de otro proyecto o repositorio, está dentro de una o contiene una. Se compara por partes de la ruta: `a/bc` no está dentro de `a/b`.
 5. Se guarda con solo una IA permitida y modo Auto. La comprobación del paso 4 y el guardado van en una misma transacción `IMMEDIATE`.

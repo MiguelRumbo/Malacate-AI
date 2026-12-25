@@ -127,11 +127,11 @@ fn rf_54_carpetas_y_enlaces_se_vinculan() {
     let mesa = Mesa::nueva();
     let carpeta = mesa.raiz.path().join("casa/docs");
     let a = mesa.m.adjuntar(1, &carpeta, false, &[Ia::Antigravity]).unwrap();
-    assert_eq!(a.origen, Origen::Carpeta { ruta: carpeta.canonicalize().unwrap() });
+    assert_eq!(a.origen, Origen::Carpeta { ruta: nucleo::ruta_real(&carpeta).unwrap() });
     let url = " https://docs.ejemplo.com/pagos?a=1#b ";
     let enlace = mesa.m.adjuntar_enlace(1, url, &[]).unwrap();
     assert_eq!(enlace.nombre, url.trim());
-    assert_eq!(mesa.m.lecturas(1, Ia::Codex).unwrap(), [carpeta.canonicalize().unwrap()]);
+    assert_eq!(mesa.m.lecturas(1, Ia::Codex).unwrap(), [nucleo::ruta_real(&carpeta).unwrap()]);
     let texto = mesa.paquete(Ia::Antigravity, None).texto;
     assert!(texto.contains("docs.ejemplo.com") && !texto.contains(carpeta.to_str().unwrap()), "{texto}");
     for no_texto in [a.id, enlace.id] {

@@ -319,7 +319,7 @@ fn leer_no_ejecuta_nada_del_repositorio() {
 
 /// Un repositorio con un commit y una copia por cada nombre.
 fn con_copias(t: &Path, nombres: &[&str]) -> std::path::PathBuf {
-    let r = t.canonicalize().unwrap().join("repo");
+    let r = nucleo::ruta_real(t).unwrap().join("repo");
     repo(&r);
     escribir(&r, "a.txt", "a\n");
     guardar(&r, "uno");

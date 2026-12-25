@@ -160,7 +160,7 @@ fn dentro(copia: &Path, ruta: &str) -> Result<PathBuf, ErrorGit> {
     }
     let archivo = copia.join(relativa);
     let carpeta = archivo.parent().ok_or_else(mala)?;
-    match fs::canonicalize(carpeta) {
+    match nucleo::ruta_real(carpeta) {
         Ok(real) if real == carpeta => Ok(archivo),
         _ => Err(mala()),
     }

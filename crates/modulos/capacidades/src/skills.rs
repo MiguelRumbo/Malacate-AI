@@ -29,7 +29,7 @@ fn de_disco(error: std::io::Error) -> ErrorCapacidades {
 
 /// La mira completa antes de copiar nada.
 pub fn leer(carpeta: &Path) -> Result<Leida, ErrorCapacidades> {
-    let raiz = carpeta.canonicalize().map_err(|_| ErrorCapacidades::NoEsSkill)?;
+    let raiz = nucleo::ruta_real(carpeta).map_err(|_| ErrorCapacidades::NoEsSkill)?;
     let (nombre, detalle) = presentacion(&raiz).ok_or(ErrorCapacidades::NoEsSkill)?;
     let (mut archivos, mut peso, mut programas) = (Vec::new(), 0, false);
     let mut pendientes = vec![PathBuf::new()];

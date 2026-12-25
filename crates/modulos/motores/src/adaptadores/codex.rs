@@ -68,8 +68,8 @@ impl Motor for MotorCodex {
             exigir_version(&self.version()?)?;
         }
         // Codex busca la confianza del proyecto por la ruta real.
-        pedido.carpeta =
-            pedido.carpeta.canonicalize().map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
+        pedido.carpeta = nucleo::ruta_real(&pedido.carpeta)
+            .map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
         let carpeta = pedido.carpeta.clone();
         Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
     }
@@ -277,8 +277,8 @@ fn instalacion(programa: &Path) -> Option<&Path> {
 fn archivos_del_perfil(lecturas: &[PathBuf]) -> String {
     let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
     // Codex se lanza a sí mismo dentro de su encierro.
-    let propia =
-        crate::proceso::buscar(PROGRAMA).and_then(|p| p.canonicalize().map_err(|e| ErrorMotor::Falla(e.to_string())));
+    let propia = crate::proceso::buscar(PROGRAMA)
+        .and_then(|p| nucleo::ruta_real(&p).map_err(|e| ErrorMotor::Falla(e.to_string())));
     let propia = propia
         .ok()
         .and_then(|p| Some(format!(r#"{}="read","#, toml(&instalacion(&p)?.to_string_lossy()))))

@@ -28,7 +28,7 @@ impl Mesa {
     fn carpeta(&self, ruta: &str) -> PathBuf {
         let carpeta = self.dir.path().join(ruta);
         fs::create_dir_all(&carpeta).unwrap();
-        fs::canonicalize(carpeta).unwrap()
+        nucleo::ruta_real(carpeta).unwrap()
     }
 
     fn registrar(&self, carpeta: &Path) -> Result<i64, ErrorProyectos> {
@@ -440,4 +440,17 @@ fn rnf_12_un_proyecto_anterior_tiene_un_solo_repositorio() {
     assert!(proyecto.otros.is_empty());
     assert_eq!(proyecto.repositorios().count(), 1);
     assert_eq!(modulo.agregar_repositorio(id, &mesa.carpeta("casa/api")).unwrap().otros.len(), 1);
+}
+
+#[test]
+fn rnf_12_la_carpeta_que_guardo_la_0_1_0_en_windows_se_escribe_como_en_git() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/tienda")).unwrap();
+    let vieja = r"UPDATE proyectos SET carpeta = '\\?\C:\casa\tienda';
+        INSERT INTO proyectos_repositorios VALUES ('\\?\UNC\servidor\api', 1);
+        UPDATE migraciones SET version = 2 WHERE modulo = 'proyectos';";
+    base(mesa.dir.path()).con(|c| c.execute_batch(vieja)).unwrap();
+    let proyecto = abrir(mesa.dir.path(), Avisos::default()).obtener(id).unwrap();
+    let carpetas: Vec<_> = proyecto.repositorios().collect();
+    assert_eq!(carpetas, [Path::new(r"C:\casa\tienda"), Path::new(r"\\servidor\api")]);
 }

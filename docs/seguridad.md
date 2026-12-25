@@ -84,6 +84,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Terminal | Una IA o una página escribe en ella, o lee lo que sale | Solo la abre y la usa la ventana principal; lo que pasa ahí no va a ninguna IA ni se guarda. Se puede apagar | RF-75 |
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Ganchos, monitores, filtros y firmas anulados; se probó con repos hostiles | RF-23 |
 | Leer un repo ajeno | Una carpeta `.git` fabricada muestra el historial de otro repo | Se rechazan las que apuntan fuera, las que tienen enlaces por dentro y las que toman objetos de otro repo | RF-23 |
+| Llaves en Windows | `.env.`, `.env::$DATA` o `ENV~1` abren `.env` sin llamarse igual | Una ruta con esos nombres se pregunta siempre | RF-20 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |
 | Abrir un repo ajeno | Sus ganchos o MCP corren sin aviso | Pedir confianza la primera vez | RF-20 |
 | Conversación guardada | Un secreto queda escrito en el historial | Se tapan las formas conocidas al guardar y otra vez al armar el paquete; no se guarda un texto a medio secreto; lo borrado se sobrescribe en la base | RNF-02 |

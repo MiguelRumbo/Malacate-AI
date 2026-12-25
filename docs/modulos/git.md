@@ -90,7 +90,7 @@ No se apaga. En una carpeta sin Git no aporta nada.
 ## Pendientes y riesgos
 
 - Una marca no guarda archivos nuevos de más de 5 MB: en «Último turno» salen como nuevos.
-- Sin probar en Windows ni macOS.
+- Sin probar en macOS. En Windows, sus pruebas esperan finales de línea de Linux y nombres que ahí no existen: cinco fallan por eso con `core.autocrlf` encendido.
 - Los ganchos declarados en la configuración (`hook.<nombre>.command`, git 2.54) no se han probado; `post-index-change` no debería dispararse porque no se escribe el índice.
 - Un repositorio hecho con `git clone --shared` o `--reference` queda sin estado de Git en el paquete.
 - Un corte a mitad de `eliminar` puede dejar la copia borrada a medias; ya estaba en la papelera.

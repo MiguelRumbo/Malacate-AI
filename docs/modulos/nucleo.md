@@ -28,6 +28,7 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
 | función | `leer_equipo` | carpeta de datos | CPU, memoria y disco (`contratos::equipo` 0.1.0). En Linux, de `/proc` y `df`; en Windows y macOS, con `sysinfo` ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)). Lo que falte es `None` | |
 | función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
+| función | `ruta_real` | ruta | la ruta sin enlaces ni `..`, escrita como la escriben Git y las IAs. Es la única que resuelve rutas: `clippy.toml` no deja usar `canonicalize` | `io::Error` |
 | función | `a_la_vez` | lista y función | los resultados en el mismo orden, hasta ocho a la vez | |
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 
@@ -67,6 +68,8 @@ No se apaga.
 - WAL, claves foráneas, `synchronous=FULL` y 5 s de espera si está ocupada. (2026-12-23, [Claude])
 - En Linux y macOS, lo que se crea es solo de la persona: carpeta `0700`, archivos `0600` desde que nacen (también `-wal` y `-shm`). No se cambian los permisos de lo que ya existía. (2026-12-23, [Claude])
 - Si un hilo falla mientras usa la base, los demás siguen. (2026-12-23, [Claude])
+
+- En Windows, `ruta_real` quita el prefijo `\\?\` que pone el sistema: Git no abre esas rutas y no son iguales a las de las IAs. Una ruta de 260 letras o más lo conserva, porque sin él no se abre. (2026-12-25, [Claude])
 
 ## Cómo probarlo
 

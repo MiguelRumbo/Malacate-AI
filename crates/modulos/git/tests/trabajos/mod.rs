@@ -11,7 +11,7 @@ fn cabeza(carpeta: &Path) -> String {
 #[test]
 fn rf_42_lo_publicado_es_lo_del_servidor_si_se_conoce() {
     let t = tempdir().unwrap();
-    let base = t.path().canonicalize().unwrap();
+    let base = nucleo::ruta_real(t.path()).unwrap();
     let r = base.join("tienda");
     repo(&r);
     assert_eq!(ModuloGit.publicado(&r).unwrap(), None);

@@ -14,7 +14,7 @@ struct Mesa {
 impl Mesa {
     fn nueva() -> Self {
         let raiz = tempfile::tempdir().unwrap();
-        let carpeta = raiz.path().canonicalize().unwrap().join("tienda");
+        let carpeta = nucleo::ruta_real(raiz.path()).unwrap().join("tienda");
         fs::create_dir_all(carpeta.join("precios")).unwrap();
         fs::write(carpeta.join("precios/lista.csv"), "x").unwrap();
         fs::write(carpeta.join("a.txt"), "x").unwrap();
