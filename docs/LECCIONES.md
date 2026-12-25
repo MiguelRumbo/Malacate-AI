@@ -160,3 +160,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Lo que decide dónde se guardan los datos lo lee Malacate, y si no lo entiende no abre.
 - **Cómo detectarlo:** `rnf_04_unos_datos_aparte_nunca_abren_los_de_siempre`, y leer de dónde saca cada sistema la carpeta.
 - **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0018 · Lo que da el sistema se prueba con el sistema
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** Pegar una captura no hacía nada en Linux, con sus pruebas en verde.
+- **Causa:** La prueba inventaba un aviso de pegado completo; el de la ventana de Linux llega vacío.
+- **Regla:** Pegar, arrastrar, elegir archivos y abrir ventanas se ven en la ventana de verdad antes de darse por hechos.
+- **Cómo detectarlo:** Copiar una imagen de verdad y pegarla en la caja, en cada sistema.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]

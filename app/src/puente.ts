@@ -135,6 +135,8 @@ export interface Puente {
   /** PNG, JPEG o WebP, hasta 5 MB. */
   guardarImagen(proyecto: number, datos: Uint8Array): Promise<number>;
   imagen(id: number): Promise<ArrayBuffer>;
+  /** La copiada en el sistema. Vacía: no hay. */
+  imagenCopiada(): Promise<ArrayBuffer>;
   retirar(mensaje: number): Promise<void>;
   detener(hilo: number): Promise<void>;
   /** Con `ia`, continúa esa; `null`, la que toque. */
@@ -382,6 +384,7 @@ export const puenteTauri: Puente = {
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
   guardarImagen: (proyecto, datos) => invoke("guardar_imagen", datos, { headers: { proyecto: String(proyecto) } }),
   imagen: (id) => pedir("imagen", { id }),
+  imagenCopiada: () => pedir("imagen_copiada"),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
@@ -838,6 +841,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     enviar,
     guardarImagen: async (_proyecto, datos) => imagenes.push(datos),
     imagen: async (id) => imagenes[id - 1]!.slice().buffer,
+    imagenCopiada: async () => new ArrayBuffer(0),
     equipo: async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 12 + Math.random() * 20, memoria: { usado: 14 * 1024 ** 3, total: 32 * 1024 ** 3 }, disco: { usado: 1.44 * 1024 ** 4, total: 1.9 * 1024 ** 4 } }),
     async visto(id) {
       const hilo = hiloDe(id);

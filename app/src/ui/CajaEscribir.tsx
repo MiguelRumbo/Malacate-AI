@@ -20,6 +20,7 @@ type Props = {
   adjuntos?: ReactNode;
   /** Con algo adjunto se puede enviar sin escribir. */
   sinTexto?: boolean;
+  /** Vacío: se pegó algo que la ventana no supo entregar. */
   alPegarArchivos?: (archivos: File[]) => void;
 };
 
@@ -70,6 +71,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
           onKeyDown={tecla}
           onPaste={(e) => {
             const archivos = [...e.clipboardData.files];
+            if (!e.clipboardData.types.length) return alPegarArchivos?.([]);
             // Copiar de una hoja de cálculo trae texto y su imagen: manda el texto.
             if (!alPegarArchivos || !archivos.length || e.clipboardData.getData("text/plain")) return;
             e.preventDefault();

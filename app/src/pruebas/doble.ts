@@ -255,6 +255,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     cola: vi.fn<Puente["cola"]>(async () => []),
     guardarImagen: vi.fn<Puente["guardarImagen"]>(async () => 31),
     imagen: vi.fn<Puente["imagen"]>(async () => new ArrayBuffer(4)),
+    imagenCopiada: vi.fn<Puente["imagenCopiada"]>(async () => new ArrayBuffer(0)),
     enviar: vi.fn<Puente["enviar"]>(async (_hilo, envio) => ({ id: 100, envio })),
     retirar: vi.fn<Puente["retirar"]>(async () => {}),
     detener: vi.fn<Puente["detener"]>(async () => {}),

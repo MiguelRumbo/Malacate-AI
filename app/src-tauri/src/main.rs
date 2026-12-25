@@ -6,6 +6,7 @@ mod demo;
 mod demo_conector;
 mod demo_github;
 mod demo_nube;
+mod portapapeles;
 mod taller;
 mod vista;
 
@@ -204,6 +205,7 @@ fn main() -> ExitCode {
             comandos::adjuntar_enlace,
             comandos::cambiar_adjunto,
             comandos::quitar_adjunto,
+            portapapeles::imagen_copiada,
             vista::vista_servidores,
             vista::vista_abrir,
             vista::vista_senalar,

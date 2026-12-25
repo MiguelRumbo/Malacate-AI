@@ -164,7 +164,7 @@ fn la_nube(
 ) -> Result<Arc<dyn Nube>, String> {
     let donde = move |proyecto, hilo| {
         let suyo = hilos.todos(proyecto).ok()?.into_iter().find(|h| h.id == hilo)?;
-        suyo.copia.map(PathBuf::from)
+        suyo.copia
     };
     let programa = Box::new(crate::demo_nube::programa);
     let piezas = Piezas { git, github, terminal, donde: Box::new(donde), programa };

@@ -44,6 +44,12 @@ export function useImagenes(puente: Puente, proyecto: number) {
     }
   }
 
+  /** La que el sistema tiene copiada, si es una imagen. */
+  async function ponerCopiada() {
+    const datos = await puente.imagenCopiada().catch(() => null);
+    if (datos?.byteLength) await poner([new File([datos], "copiada.png", { type: "image/png" })]);
+  }
+
   const boton = (
     <>
       <Boton className="imagen-boton" aria-label={t.poner} title={t.poner} onClick={() => elegir.current?.click()}>
@@ -80,5 +86,5 @@ export function useImagenes(puente: Puente, proyecto: number) {
       {error && <p role="alert">{error}</p>}
     </div>
   );
-  return { puestas, cargando: cargando > 0, poner, boton, bandeja, quitar: (ids: number[]) => setPuestas((p) => p.filter((x) => !ids.includes(x))) };
+  return { puestas, cargando: cargando > 0, poner, ponerCopiada, boton, bandeja, quitar: (ids: number[]) => setPuestas((p) => p.filter((x) => !ids.includes(x))) };
 }

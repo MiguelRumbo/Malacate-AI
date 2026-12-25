@@ -754,3 +754,10 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Corregido:** la terminal de un hilo salía angosta, sin usar el ancho del panel.
 **Comprobado:** en la ventana de Linux, con una nube simulada: encenderla, permitir, mandar un encargo con símbolos de consola y ver su enlace.
 **Sin comprobar:** una sesión real, Windows y macOS. Escritorio queda pendiente: falta un ejemplo real de para qué se quiere.
+
+## 2026-12-24: Pegar una captura no funcionaba en Linux
+
+**Qué pasaba:** al pegar una imagen copiada, la ventana de Linux avisa pero no la entrega, y no aparecía nada. Las pruebas de la pantalla la inventaban completa, así que pasaban.
+**Hecho:** si la ventana avisa sin entregar nada, la app se la pide al sistema. Solo cuando la persona pega, y solo si es una imagen.
+**Comprobado:** en la ventana de Linux, copiar una captura, pegarla, verla y mandarla.
+**Sin comprobar:** Windows, macOS y Wayland.

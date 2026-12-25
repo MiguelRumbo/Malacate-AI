@@ -270,7 +270,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
             alDetener={detener}
             adjuntos={imagenes.bandeja}
             sinTexto={imagenes.puestas.length > 0}
-            alPegarArchivos={(archivos) => void imagenes.poner(archivos)}
+            alPegarArchivos={(archivos) => void (archivos.length ? imagenes.poner(archivos) : imagenes.ponerCopiada())}
             controles={
               <>
                 {imagenes.boton}
