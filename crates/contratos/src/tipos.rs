@@ -3,6 +3,7 @@
 use crate::actualizaciones::{ErrorActualizar, VersionNueva};
 use crate::agenda::*;
 use crate::agentes::*;
+use crate::aislamiento::{Comprobado, ErrorAislamiento, Intento, Nivel, Proteccion, Restricciones, Soporte, Truco};
 use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
@@ -204,6 +205,14 @@ fn tipos_de_pantalla_al_dia() {
         PorGuardar,
         Secreto,
         ClaseRespaldo,
+        Nivel,
+        Restricciones,
+        Soporte,
+        Intento,
+        Proteccion,
+        Truco,
+        Comprobado,
+        ErrorAislamiento,
         ErrorRespaldos,
         Tamano,
         Tramo,

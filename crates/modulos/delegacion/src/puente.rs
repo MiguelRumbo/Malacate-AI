@@ -75,9 +75,29 @@ fn saltar_linea(entrada: &mut impl BufRead) -> io::Result<()> {
     Ok(())
 }
 
+/// Encerrada en Windows, la IA solo alcanza la salida de Malacate: por ahí se llega a la app (ADR 0042).
+pub(crate) fn conectar(app: &SocketAddr, salida: Option<SocketAddr>) -> Option<TcpStream> {
+    const LIMITE: Duration = Duration::from_secs(10);
+    let Some(salida) = salida else {
+        return TcpStream::connect_timeout(app, LIMITE).ok();
+    };
+    let mut conexion = TcpStream::connect_timeout(&salida, LIMITE).ok()?;
+    conexion.set_read_timeout(Some(LIMITE)).ok()?;
+    write!(conexion, "CONNECT {app} HTTP/1.1\r\n\r\n").ok()?;
+    let (mut dicho, mut letra) = (Vec::new(), [0; 1]);
+    while !dicho.ends_with(b"\r\n\r\n") {
+        if dicho.len() > 1024 || conexion.read(&mut letra).ok()? == 0 {
+            return None;
+        }
+        dicho.push(letra[0]);
+    }
+    dicho.starts_with(b"HTTP/1.1 200").then_some(conexion)
+}
+
 /// `None`: no contestó, sea porque era una notificación o porque no se pudo.
 fn enviar(app: &SocketAddr, llave: &str, mensaje: &[u8], espera: Duration) -> Option<String> {
-    let mut conexion = TcpStream::connect_timeout(app, Duration::from_secs(10)).ok()?;
+    let salida = std::env::var("MALACATE_SALIDA").ok().and_then(|s| s.parse().ok());
+    let mut conexion = conectar(app, salida)?;
     conexion.set_read_timeout(Some(espera)).ok()?;
     conexion.set_write_timeout(Some(ESPERA)).ok()?;
     conexion.write_all(&[llave.as_bytes(), b"\n", mensaje, b"\n"].concat()).ok()?;

@@ -1,13 +1,16 @@
 //! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
 
 use super::{EnVivo, imagenes, segundos_unix, texto_de};
+use crate::encerrada::{self, por_abrir};
 use crate::proceso::{self, Arranque};
-use crate::sesion::{Paso, SesionCli};
+use crate::sesion::{Paso, Traductor as _};
+use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo, Pregunta};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 const PROGRAMA: &str = "claude";
@@ -56,7 +59,9 @@ const CONSULTAR: &[&str] = &[
 /// Las del servidor de ayudantes (`delegacion`). Sus límites los pone la app: consultarlas sería pedir un sí por llamada.
 const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"];
 
-pub struct MotorClaude;
+pub struct MotorClaude {
+    pub aislamiento: Arc<dyn Aislamiento>,
+}
 
 impl Motor for MotorClaude {
     fn ia(&self) -> Ia {
@@ -82,13 +87,23 @@ impl Motor for MotorClaude {
     }
 
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
-        let carpeta = pedido.carpeta.clone();
-        Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
+        let mut que = por_abrir(Ia::Claude, PROGRAMA, &pedido);
+        let traductor = Traductor::nuevo(pedido);
+        que.argumentos = traductor.argumentos();
+        encerrada::abrir(&*self.aislamiento, que, QUITAR, traductor, |encerrado, traductor| {
+            let nota = encerrado.nota.clone();
+            if cfg!(windows) {
+                // La consola de Git no abre ahí adentro (ADR 0042): que no lo intente.
+                encerrado.argumentos.extend(["--disallowedTools".into(), "Bash".into()]);
+            }
+            encerrado.argumentos.extend(["--append-system-prompt".into(), nota]);
+            traductor
+        })
     }
 }
 
 fn arranque(argumentos: Vec<String>, carpeta: &std::path::Path) -> Arranque<'_> {
-    Arranque { programa: PROGRAMA, argumentos, carpeta, quitar_entorno: QUITAR }
+    Arranque { programa: PROGRAMA, argumentos, carpeta, quitar_entorno: QUITAR, entorno: None }
 }
 
 fn base() -> Vec<String> {
@@ -604,13 +619,14 @@ impl crate::sesion::Traductor for Traductor {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use crate::sesion::Traductor as _;
     use contratos::permisos::{Accion, Modo};
     use serde_json::{Value, json};
     use std::path::PathBuf;
+    use std::sync::Arc;
 
     fn pedido(modo: Modo) -> Pedido {
         Pedido {
+            proyecto: None,
             carpeta: PathBuf::from("/proyecto"),
             mensaje: "arregla la suma".into(),
             modo,
@@ -1102,8 +1118,9 @@ mod pruebas {
     #[test]
     #[ignore = "usa la CLI instalada, sin enviar mensajes"]
     fn consulta_la_cli_instalada() {
-        println!("{}", MotorClaude.version().unwrap());
-        assert!(!MotorClaude.modelos().unwrap().is_empty());
-        println!("{:?}", MotorClaude.cuota().unwrap());
+        let motor = MotorClaude { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        println!("{}", motor.version().unwrap());
+        assert!(!motor.modelos().unwrap().is_empty());
+        println!("{:?}", motor.cuota().unwrap());
     }
 }

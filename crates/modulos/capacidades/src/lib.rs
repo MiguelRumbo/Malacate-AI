@@ -8,7 +8,8 @@ mod web;
 
 pub use equipo::Lugares;
 
-use cliente::Cliente;
+use cliente::{Cliente, Encierro};
+use contratos::aislamiento::Aislamiento;
 use contratos::capacidades::*;
 use contratos::motores::Ia;
 use contratos::permisos::Permisos;
@@ -61,6 +62,7 @@ impl Lugar {
 /// Lo que se le dio a una IA. Dura lo que su turno.
 #[derive(Default)]
 struct Turno {
+    proyecto: i64,
     ofrecidas: HashMap<String, (i64, Definicion)>,
     lugares: HashMap<i64, Arc<Lugar>>,
 }
@@ -68,6 +70,7 @@ struct Turno {
 pub struct ModuloCapacidades {
     base: Base,
     permisos: Arc<dyn Permisos>,
+    aislamiento: Arc<dyn Aislamiento>,
     datos: PathBuf,
     lugares: Lugares,
     turnos: Mutex<HashMap<i64, Turno>>,
@@ -183,11 +186,12 @@ impl ModuloCapacidades {
     pub fn abrir(
         base: Base,
         permisos: Arc<dyn Permisos>,
+        aislamiento: Arc<dyn Aislamiento>,
         datos: &Path,
         lugares: Lugares,
     ) -> Result<Self, ErrorCapacidades> {
         repositorio::migrar(&base).map_err(de_base)?;
-        Ok(Self { base, permisos, datos: datos.into(), lugares, turnos: Mutex::default() })
+        Ok(Self { base, permisos, aislamiento, datos: datos.into(), lugares, turnos: Mutex::default() })
     }
 
     fn fila(&self, id: i64) -> Result<Fila, ErrorCapacidades> {
@@ -243,7 +247,7 @@ impl ModuloCapacidades {
     }
 
     /// El programa de ese conector para ese turno, ya presentado.
-    fn abierto(&self, fila: &Fila, lugar: &Lugar) -> Result<Arc<Cliente>, FalloAlUsar> {
+    fn abierto(&self, proyecto: i64, fila: &Fila, lugar: &Lugar) -> Result<Arc<Cliente>, FalloAlUsar> {
         let mut listo = candado(&lugar.listo);
         if let Some(cliente) = candado(&lugar.cliente).clone().filter(|c| *listo && c.vive()) {
             return Ok(cliente);
@@ -253,7 +257,8 @@ impl ModuloCapacidades {
         if !faltan.is_empty() {
             return Err(FalloAlUsar::Fallo(format!("Le falta a la persona poner {}", faltan.join(", "))));
         }
-        let cliente = Cliente::lanzar(&fila.ficha, &self.carpeta_de(fila.id));
+        let encierro = Encierro { aislamiento: &*self.aislamiento, proyecto, conector: fila.id };
+        let cliente = Cliente::lanzar(&fila.ficha, &self.carpeta_de(fila.id), &encierro);
         let cliente = Arc::new(cliente.map_err(|e| FalloAlUsar::Fallo(self.no_abrio(fila.id, e)))?);
         // Se guarda antes de saludar: si el turno termina mientras abre, alguien lo corta.
         *candado(&lugar.cliente) = Some(cliente.clone());
@@ -318,14 +323,14 @@ impl Capacidades for ModuloCapacidades {
         Ok(())
     }
 
-    fn encender(&self, id: i64, visto: &FichaConector) -> Result<(), ErrorCapacidades> {
+    fn encender(&self, proyecto: i64, id: i64, visto: &FichaConector) -> Result<(), ErrorCapacidades> {
         let fila = self.fila(id)?;
         if fila.ficha != *visto {
             return Err(ErrorCapacidades::Cambio);
         }
         repositorio::aprobar(&self.base, id, Some(&lo_que_abre(visto))).map_err(de_base)?;
         // El motivo queda en su estado: encenderlo sí se pudo.
-        match self.abierto(&fila, &Lugar::default()) {
+        match self.abierto(proyecto, &fila, &Lugar::default()) {
             Err(FalloAlUsar::Fallo(_)) | Ok(_) => Ok(()),
             Err(_) => Err(ErrorCapacidades::Cambio),
         }
@@ -407,7 +412,7 @@ impl Capacidades for ModuloCapacidades {
         self.terminar(hilo);
         let usan = repositorio::en_uso(&self.base, proyecto, false).unwrap_or_default();
         let filas = repositorio::conectores(&self.base).unwrap_or_default();
-        let (mut turno, mut dadas) = (Turno::default(), Vec::new());
+        let (mut turno, mut dadas) = (Turno { proyecto, ..Turno::default() }, Vec::new());
         for fila in filas.into_iter().filter(|f| Self::encendido(f) && usan.contains(&(f.id, ia))) {
             if !cliente::faltan(&fila.ficha).is_empty() {
                 continue;
@@ -441,16 +446,16 @@ impl Capacidades for ModuloCapacidades {
     }
 
     fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, FalloAlUsar> {
-        let (id, dada, lugar) = {
+        let (proyecto, id, dada, lugar) = {
             let turnos = candado(&self.turnos);
             let turno = turnos.get(&hilo).ok_or(FalloAlUsar::NoToca)?;
             let (id, dada) = turno.ofrecidas.get(clave).ok_or(FalloAlUsar::NoToca)?;
-            (*id, dada.clone(), turno.lugares.get(id).ok_or(FalloAlUsar::NoToca)?.clone())
+            (turno.proyecto, *id, dada.clone(), turno.lugares.get(id).ok_or(FalloAlUsar::NoToca)?.clone())
         };
         let datos: Value = serde_json::from_str(datos).map_err(|_| FalloAlUsar::Fallo("Datos ilegibles".into()))?;
         // La persona pudo apagarlo a mitad del turno.
         let fila = self.fila(id).ok().filter(Self::encendido).ok_or(FalloAlUsar::NoToca)?;
-        let cliente = self.abierto(&fila, &lugar)?;
+        let cliente = self.abierto(proyecto, &fila, &lugar)?;
         let hoy = self.fila(id).map_err(|_| FalloAlUsar::NoToca)?;
         if !hoy.herramientas.contains(&dada) {
             return Err(FalloAlUsar::Cambio);

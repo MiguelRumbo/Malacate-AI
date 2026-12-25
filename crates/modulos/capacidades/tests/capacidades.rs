@@ -1,4 +1,5 @@
 use capacidades::{Lugares, ModuloCapacidades};
+use contratos::aislamiento::*;
 use contratos::capacidades::*;
 use contratos::motores::Ia;
 use contratos::permisos::*;
@@ -120,6 +121,33 @@ impl Permisos for Olvidos {
     }
 }
 
+struct Nada;
+
+impl Aislamiento for Nada {
+    fn puede(&self, _: Ia) -> Result<(), String> {
+        unreachable!()
+    }
+    fn leer(&self, _: i64) -> Result<Proteccion, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn cambiar(&self, _: i64, _: Restricciones) -> Result<Proteccion, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn encerrar(&self, que: PorAbrir) -> Result<Option<Encerrado>, ErrorAislamiento> {
+        assert!(matches!(que.quien, Quien::Conector(_)) && que.proyecto.is_some());
+        Ok(None)
+    }
+    fn comprobar(&self, _: i64) -> Result<Vec<Comprobado>, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn contenedor_de_aws(&self, _: &Path, _: &str) -> Result<Vec<String>, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn tapados(&self, _: i64, _: &Path) -> Result<Vec<PathBuf>, ErrorAislamiento> {
+        unreachable!()
+    }
+}
+
 struct Mundo {
     raiz: TempDir,
     permisos: Arc<Olvidos>,
@@ -139,7 +167,9 @@ impl Mundo {
             gemini: casa.join(".gemini"),
             agentes: casa.join(".agents"),
         };
-        let modulo = ModuloCapacidades::abrir(base, permisos.clone(), &raiz.path().join("datos"), lugares).unwrap();
+        let modulo =
+            ModuloCapacidades::abrir(base, permisos.clone(), Arc::new(Nada), &raiz.path().join("datos"), lugares)
+                .unwrap();
         Self { raiz, permisos, modulo: Arc::new(modulo) }
     }
 
@@ -159,7 +189,7 @@ impl Mundo {
     /// Creado, aprobado y con esas IAs en el proyecto 1.
     fn encendido(&self, ias: &[Ia]) -> i64 {
         let id = self.modulo.crear(1, &ficha(), ias).unwrap();
-        self.modulo.encender(id, &ficha()).unwrap();
+        self.modulo.encender(1, id, &ficha()).unwrap();
         assert_eq!(self.uno(id).estado, EstadoConector::Listo);
         id
     }
@@ -184,7 +214,7 @@ fn rf_50_se_configura_una_vez_y_lo_usan_las_ias_elegidas() {
     assert_eq!(mundo.uno(id).estado, EstadoConector::Apagado);
     assert!(m.empezar(10, 1, Ia::Claude).is_empty() && !mundo.suya(id).join("abierto").exists());
 
-    m.encender(id, &ficha()).unwrap();
+    m.encender(1, id, &ficha()).unwrap();
     let conector = mundo.uno(id);
     assert_eq!(conector.estado, EstadoConector::Listo);
     assert_eq!(conector.ias, [Ia::Claude, Ia::Codex]);
@@ -229,8 +259,8 @@ fn rf_50_cambiar_lo_que_abre_lo_apaga() {
     assert_eq!(mundo.uno(id).estado, EstadoConector::Apagado);
     assert!(m.usar(1, "tienda_nandu__buscar", "{}").is_err() && m.empezar(1, 1, Ia::Claude).is_empty());
     // Se aprueba lo que se vio, no lo que haya ahora.
-    assert_eq!(m.encender(id, &ficha()), Err(ErrorCapacidades::Cambio));
-    m.encender(id, &otra).unwrap();
+    assert_eq!(m.encender(1, id, &ficha()), Err(ErrorCapacidades::Cambio));
+    m.encender(1, id, &otra).unwrap();
     m.apagar(id).unwrap();
     assert_eq!(mundo.uno(id).estado, EstadoConector::Apagado);
 }
@@ -264,12 +294,12 @@ fn rf_50_solo_recibe_las_variables_que_se_nombraron() {
     let con =
         |variables: &[&str]| FichaConector { variables: variables.iter().map(|v| v.to_string()).collect(), ..ficha() };
     let id = m.crear(1, &con(&["MALACATE_NO_EXISTE"]), &[Ia::Claude]).unwrap();
-    m.encender(id, &con(&["MALACATE_NO_EXISTE"])).unwrap();
+    m.encender(1, id, &con(&["MALACATE_NO_EXISTE"])).unwrap();
     assert_eq!(mundo.uno(id).estado, EstadoConector::FaltanVariables(vec!["MALACATE_NO_EXISTE".into()]));
     assert!(m.empezar(1, 1, Ia::Claude).is_empty() && !mundo.suya(id).join("abierto").exists());
 
     m.cambiar(id, &con(&["CARGO_PKG_NAME"])).unwrap();
-    m.encender(id, &con(&["CARGO_PKG_NAME"])).unwrap();
+    m.encender(1, id, &con(&["CARGO_PKG_NAME"])).unwrap();
     m.empezar(1, 1, Ia::Claude);
     let entorno = m.usar(1, "tienda_nandu__buscar", r#"{"texto":"entorno"}"#).unwrap();
     let nombres: Vec<&str> = entorno.split_whitespace().collect();
@@ -282,16 +312,16 @@ fn rf_50_lo_que_falla_se_dice_sin_su_clave() {
     let mundo = Mundo::nuevo();
     let id = mundo.modulo.crear(1, &ficha(), &[Ia::Claude]).unwrap();
     mundo.senal(id, "se-cierra");
-    mundo.modulo.encender(id, &ficha()).unwrap();
+    mundo.modulo.encender(1, id, &ficha()).unwrap();
     let EstadoConector::NoAbrio(por) = mundo.uno(id).estado else { panic!() };
     assert!(por.contains("falta configurar") && !por.contains("Xk39dkLmmq2"), "{por}");
     fs::remove_file(mundo.suya(id).join("se-cierra")).unwrap();
-    mundo.modulo.encender(id, &ficha()).unwrap();
+    mundo.modulo.encender(1, id, &ficha()).unwrap();
     assert_eq!(mundo.uno(id).estado, EstadoConector::Listo);
 
     let otra = FichaConector { nombre: "Otro".into(), programa: "malacate-no-existe".into(), ..ficha() };
     let id = mundo.modulo.crear(1, &otra, &[]).unwrap();
-    mundo.modulo.encender(id, &otra).unwrap();
+    mundo.modulo.encender(1, id, &otra).unwrap();
     assert!(matches!(mundo.uno(id).estado, EstadoConector::NoAbrio(_)));
 }
 
@@ -535,7 +565,7 @@ fn rf_50_un_conector_de_internet_se_usa_igual() {
         let ficha = ficha_web(&direccion);
         let id = mundo.modulo.crear(1, &ficha, &[Ia::Codex]).unwrap();
         assert!(recibido.lock().unwrap().is_empty(), "apagado no se conecta");
-        mundo.modulo.encender(id, &ficha).unwrap();
+        mundo.modulo.encender(1, id, &ficha).unwrap();
         assert_eq!(mundo.uno(id).estado, EstadoConector::Listo, "{modo}");
 
         let dadas = mundo.modulo.empezar(1, 1, Ia::Codex);
@@ -567,7 +597,7 @@ fn rf_50_si_el_de_internet_falla_se_dice_por_que_y_sin_la_clave() {
     let por = |direccion: &str| {
         let ficha = ficha_web(direccion);
         let id = mundo.modulo.crear(1, &ficha, &[Ia::Claude]).unwrap();
-        mundo.modulo.encender(id, &ficha).unwrap();
+        mundo.modulo.encender(1, id, &ficha).unwrap();
         let EstadoConector::NoAbrio(por) = mundo.uno(id).estado else { panic!() };
         mundo.modulo.quitar(Capacidad::Conector(id)).unwrap();
         assert!(!por.contains("capacidades"), "{por}");

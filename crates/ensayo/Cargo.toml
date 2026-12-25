@@ -9,8 +9,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+aislamiento.workspace = true
 contratos.workspace = true
 motores.workspace = true
+nucleo.workspace = true
 permisos.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

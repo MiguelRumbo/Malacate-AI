@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.7.0.
+//! Contrato de `motores`, versión 0.8.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -54,6 +54,8 @@ pub struct ServidorAyudantes {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pedido {
+    /// De quién es, para saber qué puede alcanzar. `None`: no es de ninguno.
+    pub proyecto: Option<i64>,
     pub carpeta: PathBuf,
     pub mensaje: String,
     pub modo: Modo,

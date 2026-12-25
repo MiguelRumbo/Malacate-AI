@@ -1,4 +1,19 @@
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+
+/// Dónde está, sin mirar en la carpeta actual. En Windows prueba también `.cmd`: Rust solo encuentra `.exe` por sí mismo.
+pub fn buscar_programa(nombre: &str) -> Option<PathBuf> {
+    let ruta = Path::new(nombre);
+    if ruta.is_absolute() {
+        return ruta.is_file().then(|| ruta.to_path_buf());
+    }
+    let terminaciones: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
+    let carpetas = std::env::var_os("PATH")?;
+    std::env::split_paths(&carpetas)
+        .filter(|c| c.is_absolute())
+        .flat_map(|c| terminaciones.iter().map(move |t| c.join(format!("{nombre}{t}"))))
+        .find(|r| r.is_file())
+}
 
 /// En su propio grupo, para poder cortar también lo que abra. En Windows, sin una consola a la vista.
 pub fn en_su_grupo(orden: &mut Command) -> &mut Command {

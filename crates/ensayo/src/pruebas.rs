@@ -29,6 +29,7 @@ pub struct Opciones {
 impl Opciones {
     fn pedido(&self, ia: Ia, carpeta: &Path, mensaje: String) -> Pedido {
         Pedido {
+            proyecto: None,
             carpeta: carpeta.to_path_buf(),
             mensaje,
             modo: Modo::Auto,

@@ -43,18 +43,12 @@ pub struct SesionCli<T: Traductor> {
 impl<T: Traductor> SesionCli<T> {
     pub fn abrir(programa: &str, carpeta: &Path, quitar_entorno: &[&str], traductor: T) -> Result<Self, ErrorMotor> {
         let argumentos = traductor.argumentos();
-        Self::abrir_con(programa, argumentos, carpeta, quitar_entorno, traductor)
+        Self::abrir_con(&Arranque { programa, argumentos, carpeta, quitar_entorno, entorno: None }, traductor)
     }
 
     /// Con argumentos propios, para abrir la CLI a través de otro programa.
-    pub fn abrir_con(
-        programa: &str,
-        argumentos: Vec<String>,
-        carpeta: &Path,
-        quitar_entorno: &[&str],
-        mut traductor: T,
-    ) -> Result<Self, ErrorMotor> {
-        let proceso = Proceso::abrir(&Arranque { programa, argumentos, carpeta, quitar_entorno })?;
+    pub fn abrir_con(arranque: &Arranque<'_>, mut traductor: T) -> Result<Self, ErrorMotor> {
+        let proceso = Proceso::abrir(arranque)?;
         for mensaje in traductor.abrir() {
             proceso.enviar(&mensaje);
         }

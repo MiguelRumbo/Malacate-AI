@@ -3,6 +3,7 @@
 use crate::taller::Taller;
 use contratos::agenda::{Cita, ErrorAgenda, Programa};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
+use contratos::aislamiento::{Comprobado, ErrorAislamiento, Proteccion, Restricciones};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
@@ -647,6 +648,42 @@ pub fn borrar_banco(taller: State<'_, Taller>) -> Result<(), ErrorCredenciales> 
 }
 
 #[tauri::command(async)]
+pub fn aislamiento(taller: State<'_, Taller>, proyecto: i64) -> Result<Proteccion, ErrorAislamiento> {
+    taller.aislamiento.leer(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_aislamiento(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    restricciones: Restricciones,
+) -> Result<Proteccion, ErrorAislamiento> {
+    taller.aislamiento.cambiar(proyecto, restricciones)
+}
+
+/// Prueba de verdad en este equipo, con una clave de mentira.
+#[tauri::command(async)]
+pub fn comprobar_aislamiento(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Comprobado>, ErrorAislamiento> {
+    taller.aislamiento.comprobar(proyecto)
+}
+
+/// Con la última carpeta que la persona eligió en el diálogo del sistema.
+#[tauri::command(async)]
+pub fn contenedor_de_aws(taller: State<'_, Taller>, region: String) -> Result<Vec<String>, ErrorAislamiento> {
+    let elegida = taller.elegida.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let elegida = elegida.ok_or_else(|| ErrorAislamiento::Fallo("elige primero la carpeta de las claves".into()))?;
+    taller.aislamiento.contenedor_de_aws(&elegida, &region)
+}
+
+/// Los archivos del proyecto que una IA encerrada ve vacíos.
+#[tauri::command(async)]
+pub fn archivos_tapados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<PathBuf>, ErrorAislamiento> {
+    let suyo = taller.proyectos.listar().ok().and_then(|p| p.into_iter().find(|p| p.id == proyecto));
+    let suyo = suyo.ok_or_else(|| ErrorAislamiento::Fallo("ese proyecto ya no está".into()))?;
+    taller.aislamiento.tapados(proyecto, &suyo.carpeta)
+}
+
+#[tauri::command(async)]
 pub fn credenciales(taller: State<'_, Taller>) -> Result<Vec<Credencial>, ErrorCredenciales> {
     taller.credenciales.lista()
 }
@@ -970,8 +1007,13 @@ pub fn cambiar_conector(taller: State<'_, Taller>, id: i64, ficha: FichaConector
 
 /// `visto` es la ficha que la persona tenía delante al aprobar.
 #[tauri::command(async)]
-pub fn encender_conector(taller: State<'_, Taller>, id: i64, visto: FichaConector) -> Result<(), ErrorCapacidades> {
-    taller.capacidades.encender(id, &visto)
+pub fn encender_conector(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    id: i64,
+    visto: FichaConector,
+) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.encender(proyecto, id, &visto)
 }
 
 #[tauri::command(async)]

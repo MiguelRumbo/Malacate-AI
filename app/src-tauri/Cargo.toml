@@ -30,6 +30,7 @@ motores.workspace = true
 agentes.workspace = true
 capacidades.workspace = true
 agenda.workspace = true
+aislamiento.workspace = true
 pipelines.workspace = true
 comparaciones.workspace = true
 navegador.workspace = true

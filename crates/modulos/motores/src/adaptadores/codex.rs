@@ -1,13 +1,16 @@
 //! Codex: `codex app-server`, JSON-RPC por líneas.
 
 use crate::adaptadores::{EnVivo, es_limite, texto_de};
+use crate::encerrada::{self, por_abrir};
 use crate::proceso::{Arranque, consultar, ejecutar};
-use crate::sesion::{Paso, SesionCli, Traductor as _};
+use crate::sesion::{Paso, Traductor as _};
+use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 const PROGRAMA: &str = "codex";
@@ -17,7 +20,9 @@ const LIMITE: Duration = Duration::from_secs(30);
 /// Las anteriores a menudo callan cuando su encierro bloquea un comando.
 const VERSION_MINIMA: (u32, u32) = (0, 179);
 
-pub struct MotorCodex;
+pub struct MotorCodex {
+    pub aislamiento: Arc<dyn Aislamiento>,
+}
 
 impl Motor for MotorCodex {
     fn ia(&self) -> Ia {
@@ -39,6 +44,7 @@ impl Motor for MotorCodex {
             argumentos: vec!["--version".into()],
             carpeta: &carpeta,
             quitar_entorno: QUITAR,
+            entorno: None,
         };
         Ok(ejecutar(&arranque, LIMITE)?.trim().to_string())
     }
@@ -70,8 +76,15 @@ impl Motor for MotorCodex {
         // Codex busca la confianza del proyecto por la ruta real.
         pedido.carpeta = nucleo::ruta_real(&pedido.carpeta)
             .map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
-        let carpeta = pedido.carpeta.clone();
-        Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
+        let mut que = por_abrir(Ia::Codex, PROGRAMA, &pedido);
+        que.lecturas.extend(pedido.imagenes.iter().cloned());
+        que.encierro_propio = pedido.modo != Modo::SinFreno;
+        let traductor = Traductor::nuevo(pedido);
+        que.argumentos = traductor.argumentos();
+        encerrada::abrir(&*self.aislamiento, que, QUITAR, traductor, |encerrado, mut traductor| {
+            traductor.nota = Some(encerrado.nota.clone());
+            traductor
+        })
     }
 }
 
@@ -109,6 +122,7 @@ fn preguntar<T>(metodo: &str, params: Value, leer: fn(&Value) -> T) -> Result<T,
         argumentos: vec!["app-server".into()],
         carpeta: &carpeta,
         quitar_entorno: QUITAR,
+        entorno: None,
     };
     let [inicio, listo] = saludo();
     let pregunta = json!({"id": 1, "method": metodo, "params": params});
@@ -326,6 +340,8 @@ enum Respuesta {
 
 struct Traductor {
     pedido: Pedido,
+    /// Lo que Malacate le dice de su bloqueo, si lo tiene.
+    nota: Option<String>,
     hilo: Option<String>,
     turno: Option<String>,
     modelo: Option<String>,
@@ -358,6 +374,7 @@ impl Traductor {
             base: pedido.sesion_previa.is_none().then_some([Some(0); 5]),
             modelo: pedido.modelo.clone(),
             pedido,
+            nota: None,
             hilo: None,
             turno: None,
             interrumpido: false,
@@ -532,9 +549,10 @@ impl Traductor {
             "approvalsReviewer": "user",
         });
         self.encerrar(&mut params, "sandboxPolicy", json!({"type": "dangerFullAccess"}));
-        if self.frenado() {
+        let avisos: Vec<&str> = self.frenado().then_some(AVISO).into_iter().chain(self.nota.as_deref()).collect();
+        if !avisos.is_empty() {
             // En cada turno: las instrucciones de la conversación no llegan al modelo cuando se retoma.
-            params["additionalContext"] = json!({"malacate": {"value": AVISO, "kind": "application"}});
+            params["additionalContext"] = json!({"malacate": {"value": avisos.join("\n\n"), "kind": "application"}});
         }
         if let Some(esfuerzo) = &self.pedido.esfuerzo {
             params["effort"] = json!(esfuerzo);
@@ -840,6 +858,7 @@ mod pruebas {
 
     fn pedido(modo: Modo) -> Pedido {
         Pedido {
+            proyecto: None,
             carpeta: "/tmp/proyecto".into(),
             mensaje: "arregla la suma".into(),
             modo,
@@ -1459,7 +1478,9 @@ mod pruebas {
         );
         let traductor = Traductor::nuevo(pedido(Modo::Auto));
         let argumentos = vec!["-c".into(), guion];
-        let mut s = SesionCli::abrir_con("sh", argumentos, Path::new("/"), &[], traductor).unwrap();
+        let carpeta = Path::new("/");
+        let arranque = Arranque { programa: "sh", argumentos, carpeta, quitar_entorno: &[], entorno: None };
+        let mut s = crate::sesion::SesionCli::abrir_con(&arranque, traductor).unwrap();
         let mut eventos = Vec::new();
         while let Ok(Some(evento)) = s.siguiente(Duration::from_secs(10)) {
             if let EventoMotor::Permiso(p) = &evento {
@@ -1589,7 +1610,7 @@ mod pruebas {
     #[test]
     #[ignore = "usa la CLI instalada; no envía mensajes"]
     fn consulta_la_cli_instalada() {
-        let motor = MotorCodex;
+        let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
         println!("{}", motor.version().unwrap());
         for m in motor.modelos().unwrap() {
             println!("{} {:?}", m.id, m.esfuerzos);

@@ -447,7 +447,7 @@ impl Capacidades for CapacidadesDoble {
     fn cambiar(&self, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
         Err(ErrorCapacidades::NoExiste)
     }
-    fn encender(&self, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
+    fn encender(&self, _: i64, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
         Err(ErrorCapacidades::NoExiste)
     }
     fn apagar(&self, _: i64) -> Result<(), ErrorCapacidades> {
