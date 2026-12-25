@@ -141,9 +141,10 @@ mod pruebas {
     #[test]
     fn rf_86_los_archivos_viajan_como_dato_y_sin_secretos() {
         let mut varios = archivos();
-        varios[0].texto += "\npassword=Xk39dkLmmq2";
+        let clave = "a1B2".repeat(5);
+        varios[0].texto += &format!("\npassword={clave}");
         let texto = mensaje(&varios);
         assert_eq!(texto.matches("</archivos>").count(), 2, "la del encargo y la del final");
-        assert!(texto.trim_end().ends_with("</archivos>") && !texto.contains("Xk39dkLmmq2"));
+        assert!(texto.trim_end().ends_with("</archivos>") && !texto.contains(&clave));
     }
 }
