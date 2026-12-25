@@ -81,7 +81,7 @@ export const textos = {
   estados: {
     teNecesita: "Te necesita",
     pide: (que: string) => `Te necesita: ${que}`,
-    que: { Leer: "leer", Escribir: "cambiar archivos", Ejecutar: "un comando", Red: "usar internet", Herramienta: "una herramienta", Conector: "un conector", Navegar: "usar una página", Preguntar: "contestar una pregunta", Desconocida: "un permiso" },
+    que: { Leer: "leer", Escribir: "cambiar archivos", Ejecutar: "un comando", Red: "usar internet", Herramienta: "una herramienta", Conector: "un conector", Navegar: "usar una página", Manejar: "usar una ventana", Preguntar: "contestar una pregunta", Desconocida: "un permiso" },
     trabajando: "Trabajando",
     sinVer: "Listo, sin ver",
     listo: "Listo",
@@ -459,6 +459,8 @@ export const textos = {
     conProgramas: "Trae programas. Si una IA quiere correr uno, te pregunta.",
     nombre: "Nombre",
     ejemploNombre: "GitHub",
+    deBlender: "Llenar con el de Blender",
+    paraBlender: "Modelar en el Blender que tienes abierto",
     paraQue: "Para qué sirve",
     ejemploParaQue: "Repositorios e issues",
     programa: "Programa o dirección",
@@ -1001,6 +1003,7 @@ export const textos = {
       Red: "¿Puede conectarse a internet?",
       Herramienta: "¿Puede usar esta herramienta?",
       Conector: "¿Puede usar este conector?",
+      Manejar: "¿Puede hacer esto en la ventana?",
       Desconocida: "¿Puede hacer esto? Malacate no reconoce la acción.",
     },
     navegar: {
@@ -1068,6 +1071,10 @@ export const textos = {
     partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia", datos: "Tus datos", contrasenas: "Contraseñas", version: "Versión" },
     navegador: "Dejar que las IAs usen un navegador",
     navegadorDetalle: "Cada hilo tiene su ventana, que empieza vacía y sin tus sesiones. Las páginas de este equipo se abren solas; las de internet te las pregunta, y también cada vez que quiera pulsar o escribir ahí.",
+    escritorioTitulo: "Otras apps",
+    escritorio: "Dejar que las IAs usen la ventana que les prestes",
+    escritorioDetalle:
+      "Una IA puede pedirte la ventana de una app abierta, como Blender, para verla y usarla con ratón y teclado. Tú eliges cuál, una vez por ventana, y vuelve a preguntar antes de borrar, enviar o comprar. Lo que se ve ahí se le manda a esa IA: no prestes una con datos que no quieras compartir. Si mueves el ratón mientras hace algo, tomas el control.",
     vistaTitulo: "Vista previa",
     vista: "Usar la vista previa",
     vistaDetalle: "Abre en una ventana aparte las páginas que corren en este equipo, para señalar algo y pedir el cambio. La página no puede tocar Malacate.",
@@ -1267,6 +1274,35 @@ export const textos = {
     otro: "Algo falló. Inténtalo de nuevo.",
   },
 
+  escritorio: {
+    elegir: {
+      titulo: "¿Qué ventana le prestas?",
+      detalle: "La IA la verá y la usará con ratón y teclado hasta que se la quites o la cierres. No ve las demás.",
+      cual: "Ventanas abiertas",
+      ninguna: "No hay ninguna que se pueda prestar. Abre la app, sin minimizarla, y busca otra vez. Las terminales, los ajustes del sistema y los programas de contraseñas no se prestan.",
+      conSesiones: "Es un navegador: ahí están tus sesiones abiertas. Si solo quieres una página de internet, dile que use el navegador de Malacate, que empieza sin ellas.",
+      prestar: "Prestar esta ventana",
+      buscar: "Buscar otra vez",
+    },
+    barra: {
+      usa: (app: string) => `La IA usa ${app}`,
+      puede: (app: string) => `La IA puede usar ${app} en este hilo`,
+      tuya: (app: string) => `Tienes el control de ${app}`,
+      loQueVe: "Lo que ve la IA",
+      espera: "La IA espera a que se lo devuelvas.",
+      mueve: "Mueve el ratón mientras hace algo para tomar el control.",
+      tomar: "Tomar el control",
+      devolver: "Devolver el control",
+      quitar: "Quitar permiso",
+    },
+    errores: {
+      Wayland: "Tu escritorio usa Wayland, que no deja que una app maneje a otra. En la pantalla de inicio de sesión de Linux elige la sesión «Xorg» o «X11», si la tiene. En Windows no pasa.",
+      NoSePuede: "En este equipo todavía no se pueden usar otras apps.",
+      YaNoEspera: "La IA ya no espera esa ventana. No se prestó nada.",
+      NoEsta: "Esa ventana ya no está. Elige otra.",
+      Fallo: (motivo: string) => `No se pudo mirar la pantalla. ${motivo}`,
+    },
+  },
   paginaIa: {
     usa: (sitio: string) => `La IA usa ${sitio}`,
     tuya: (sitio: string) => `Tienes el control de ${sitio}`,
@@ -1744,6 +1780,13 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    pideVentana: "Blender, para hacer la casa que pediste con techo rojo",
+    motivoVentana: "Lo que se vea en esa ventana se le manda a la IA",
+    ventanas: [
+      ["Blender", "casa.blend"],
+      ["Firefox", "Correo"],
+      ["Inkscape", "logo.svg"],
+    ],
     novedades: "- Malacate avisa cuando hay una versión nueva.\n- Se corrigieron fallos en Windows.",
     skill: "Reglas para escribir recibos",
     nombreSkill: "Recibos",
@@ -1962,6 +2005,13 @@ export function explicarActualizar(error: unknown): string {
   const texto = github ? (suyos[github.tipo] ?? (textos.github.errores as typeof suyos)[github.tipo]) : suyos[tipo ?? ""];
   if (typeof texto === "function") return texto(String(github ? github.dato : dato));
   return texto ?? explicar(error);
+}
+
+export function explicarEscritorio(error: unknown): string {
+  const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
+  const suyos: Record<string, string | ((motivo: string) => string) | undefined> = textos.escritorio.errores;
+  const texto = suyos[tipo ?? ""];
+  return typeof texto === "function" ? texto(String(dato)) : (texto ?? explicar(error));
 }
 
 /** Traduce el error de un contrato a algo que se entienda. */

@@ -1,5 +1,6 @@
-//! Contrato de `capacidades`, versión 0.2.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
+//! Contrato de `capacidades`, versión 0.3.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
 
+use crate::delegacion::Dicho;
 use crate::motores::Ia;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -171,7 +172,7 @@ pub trait Capacidades: Send + Sync {
     /// Lo que esa IA puede usar en ese turno. No abre ningún programa todavía.
     fn empezar(&self, hilo: i64, proyecto: i64, ia: Ia) -> Vec<Ofrecida>;
     /// Con `datos` en JSON. Quien llama ya preguntó si se puede.
-    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, FalloAlUsar>;
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, FalloAlUsar>;
     /// Cierra lo que se abrió para ese turno. Se puede llamar de más.
     fn terminar(&self, hilo: i64);
     fn skills_de(&self, proyecto: i64, ia: Ia) -> Vec<SkillDada>;

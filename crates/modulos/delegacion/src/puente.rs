@@ -81,5 +81,5 @@ fn enviar(app: &SocketAddr, llave: &str, mensaje: &[u8], espera: Duration) -> Op
     conexion.set_read_timeout(Some(espera)).ok()?;
     conexion.set_write_timeout(Some(ESPERA)).ok()?;
     conexion.write_all(&[llave.as_bytes(), b"\n", mensaje, b"\n"].concat()).ok()?;
-    String::from_utf8(linea(&mut BufReader::new(conexion), 4 * MAXIMO)?).ok()
+    String::from_utf8(linea(&mut BufReader::new(conexion), 5 * MAXIMO)?).ok()
 }

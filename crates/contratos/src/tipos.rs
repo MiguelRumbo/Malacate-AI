@@ -17,6 +17,7 @@ use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paque
 use crate::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::equipo::{Equipo, Uso};
+use crate::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
 use crate::git::*;
 use crate::github::*;
 use crate::navegador::*;
@@ -61,6 +62,7 @@ fn tipos_de_pantalla_al_dia() {
         Ajustes,
         ClaseRegla,
         PasoWeb,
+        PasoEscritorio,
         Pregunta,
         Opcion,
         Regla,
@@ -195,6 +197,9 @@ fn tipos_de_pantalla_al_dia() {
         PaginaDeIa,
         Vista,
         ErrorNavegador,
+        VentanaAbierta,
+        EscritorioDeIa,
+        ErrorEscritorio,
         Uso,
         Equipo,
         Respaldo,

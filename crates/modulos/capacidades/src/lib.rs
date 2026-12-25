@@ -10,6 +10,7 @@ pub use equipo::Lugares;
 
 use cliente::Cliente;
 use contratos::capacidades::*;
+use contratos::delegacion::Dicho;
 use contratos::motores::Ia;
 use contratos::permisos::Permisos;
 use nucleo::{Base, ErrorBase, tapar};
@@ -440,7 +441,7 @@ impl Capacidades for ModuloCapacidades {
         dadas
     }
 
-    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, FalloAlUsar> {
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, FalloAlUsar> {
         let (id, dada, lugar) = {
             let turnos = candado(&self.turnos);
             let turno = turnos.get(&hilo).ok_or(FalloAlUsar::NoToca)?;

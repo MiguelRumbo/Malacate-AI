@@ -17,13 +17,14 @@ use contratos::contexto::Contexto;
 use contratos::credenciales::{Credenciales, ErrorCredenciales};
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
+use contratos::escritorio::{ErrorEscritorio, Escritorio};
 use contratos::git::Git;
 use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
 use contratos::nube::Nube;
-use contratos::permisos::{Accion, PasoWeb, Permisos};
+use contratos::permisos::{Accion, PasoEscritorio, PasoWeb, Permisos};
 use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
 use contratos::respaldos::{ClaseRespaldo, Respaldo};
@@ -31,6 +32,7 @@ use contratos::terminal::Terminales;
 use credenciales::ModuloCredenciales;
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
+use escritorio::ModuloEscritorio;
 use git::ModuloGit;
 use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
@@ -93,6 +95,7 @@ pub struct Taller {
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
     pub navegador: Arc<dyn Navegador>,
+    pub escritorio: Arc<dyn Escritorio>,
     pub credenciales: Arc<dyn Credenciales>,
     pub comparaciones: Arc<dyn Comparaciones>,
     pub terminal: Arc<dyn Terminales>,
@@ -230,10 +233,12 @@ impl Taller {
         let capacidades: Arc<dyn Capacidades> = Arc::new(capacidades.map_err(|e| falla(format!("{e:?}")))?);
         let navegador: Arc<dyn Navegador> = Arc::new(ModuloNavegador::default());
         let credenciales: Arc<dyn Credenciales> = Arc::new(ModuloCredenciales::nuevo(datos));
+        let escritorio: Arc<dyn Escritorio> = Arc::new(ModuloEscritorio::nuevo());
         navegador.con_banco(credenciales.clone());
         let servicios = Servicios {
             capacidades: capacidades.clone(),
             navegador: navegador.clone(),
+            escritorio: escritorio.clone(),
             agentes: agentes.clone(),
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
@@ -290,6 +295,7 @@ impl Taller {
             git,
             github,
             navegador,
+            escritorio,
             credenciales,
             comparaciones,
             terminal,
@@ -350,6 +356,20 @@ impl Taller {
         self.permisos.resolver(solicitud, true).map_err(|_| {
             self.credenciales.olvidar_eleccion(hilo);
             ErrorCredenciales::YaNoEspera
+        })
+    }
+
+    /// Presta esa ventana a la IA que la pidió. El hilo lo dice la solicitud, no la pantalla.
+    pub fn prestar_ventana(&self, solicitud: i64, ventana: u32) -> Result<(), ErrorEscritorio> {
+        let pendientes = self.permisos.pendientes().map_err(|e| ErrorEscritorio::Fallo(format!("{e:?}")))?;
+        let suya = pendientes.into_iter().find(|s| s.id == solicitud);
+        let Some((hilo, Accion::Manejar { paso: PasoEscritorio::Pedir, .. })) = suya.map(|s| (s.hilo, s.accion)) else {
+            return Err(ErrorEscritorio::YaNoEspera);
+        };
+        self.escritorio.prestar(hilo, ventana)?;
+        self.permisos.resolver(solicitud, true).map_err(|_| {
+            self.escritorio.quitar(hilo);
+            ErrorEscritorio::YaNoEspera
         })
     }
 

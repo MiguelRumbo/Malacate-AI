@@ -50,6 +50,10 @@ Las demás aplicaciones que abras también podrán leer una variable puesta de f
 | Pide una clave… | Algunos solo dejan entrar iniciando sesión en una página. Esos todavía no se pueden |
 | Falta «curl» | En Linux, instálalo con el gestor de tu sistema. Windows y macOS ya lo traen |
 
+## Blender
+
+Su ficha ya viene lista: **Agregar, Conector, Llenar con el de Blender**. Antes hay que ponerle su complemento a Blender, como dice [esta guía](usar-otras-apps.md#blender-por-su-conector).
+
 ## OpenPencil: «forbidden path»
 
 OpenPencil solo abre y guarda en las carpetas que tú le autorizas, y **no cuenta las de adentro**: autorizar `mi-proyecto` no sirve para `mi-proyecto/diseno`. Se comprobó con la versión 0.18.0.

@@ -174,7 +174,7 @@ Las líneas punteadas son etapas posteriores.
 | `agenda` | trabajo programado, por día y hora | `hilos`, `pipelines` | sí | 5 |
 | `terminal` | una terminal para la persona en cada hilo | nada | sí | 3 |
 | `nube` | mandar un encargo a la nube de una IA | `git`, `github`, `terminal` | sí, viene apagado | 6 |
-| `escritorio` | por definir | por definir | sí | 6 |
+| `escritorio` | una IA usa la ventana que la persona le prestó | nada | sí, viene apagado | 6 |
 
 ## Contratos
 

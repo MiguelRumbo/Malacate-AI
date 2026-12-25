@@ -108,7 +108,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-85 | Avisar de una versión nueva de Malacate e instalarla con un botón | github, app | Solo se instala si la persona lo pide; un archivo cambiado, con otra firma o de una versión anterior no se instala; sin red o sin sesión no molesta |
 | RF-70 | Dejar que una IA use un navegador dentro de la app. Se cumple cuando abre, lee, pulsa y escribe en una ventana vacía a la vista, fuera de este equipo pregunta cada paso y la persona puede tomar el control | navegador | 6 |
 | RF-71 | Mandar un trabajo a la nube de una IA y seguirlo aquí. Se cumple cuando antes se ve qué sale y a quién, cada proyecto dice quién puede recibirlo, solo va lo que ya está en GitHub y lo que vuelve se pasa a un hilo | nube | 6 |
-| RF-72 | Controlar ventanas del escritorio | escritorio | 6 |
+| RF-72 | Dejar que una IA use la ventana de otra app. Se cumple cuando la persona elige cuál, la IA solo ve esa, pregunta otra vez antes de borrar, enviar, comprar o cerrar, no actúa sobre algo que cambió y mover el ratón la detiene | escritorio | 6 |
 
 ## Cómo debe comportarse
 

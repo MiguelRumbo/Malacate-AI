@@ -847,3 +847,17 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Hecho:** la llave pública va dentro de la app. La privada no la vio ninguna IA.
 **Pendiente:** poner la etiqueta `v0.1.1`, instalarla a mano y probar el botón al pasar a la 0.1.2.
+
+## 2026-12-25: Una IA usa Blender y otras apps
+
+- [MiguelRumbo] «Quiero entonces que incorpores la funcionalidad de NOCA adaptada al proyecto», para Blender con ratón y teclado, probar ventanas y usar otras apps; y que un diseño se pueda pedir también por el conector de Blender.
+- [MiguelRumbo] Dentro de Malacate, con `x11rb`, `enigo` y `xcap`; permiso una vez por ventana y otra vez antes de borrar o enviar.
+- [Claude→MiguelRumbo] Una captura por paso, comparar justo antes, y viene apagado → [ADR 0039](adr/0039-una-ia-usa-la-ventana-de-otra-app.md).
+- [Claude→MiguelRumbo] El conector de Blender es el de la comunidad, con versión fija y sin estadísticas.
+
+**Hecho:** módulo [`escritorio`](modulos/escritorio.md) (RF-72), imágenes en lo que devuelve un conector, la ficha de Blender y la [guía](guias/usar-otras-apps.md).
+**Comprobado en Linux con Blender 4.0 de verdad:** con ratón y teclado, una casa con techo y color, guardada con ñ en el nombre; por el conector, un faro de 43 objetos y su imagen de vuelta. Los pasos los dio Claude al construirlo, no una IA desde Malacate. En la ventana, con IA simulada: prestar, ver, la pregunta antes de borrar, negarla y quitar el permiso.
+**Comprobado en Windows,** en la máquina de GitHub: clic, arrastre, rueda, teclas y escribir con ñ, € y ✓ en una ventana de prueba.
+**Sin comprobar:** IAs reales, su PC, varias pantallas, imagen ampliada, GNOME, KDE y Wayland, donde no se puede.
+**Pendiente:** leer los botones por accesibilidad, para no depender de lo que diga la IA.
+**Se aprendió:** [L-0021](LECCIONES.md) y [L-0022](LECCIONES.md).

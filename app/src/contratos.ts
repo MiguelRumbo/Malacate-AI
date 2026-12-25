@@ -76,6 +76,18 @@ propio: boolean,
 /**
  * La dirección, el elemento o lo que se escribe, tal cual.
  */
+que: string, } } | { "tipo": "Manejar", "dato": { paso: PasoEscritorio, 
+/**
+ * «Blender: castillo.blend». Vacía al pedir una.
+ */
+ventana: string, 
+/**
+ * Suena a borrar, enviar, comprar o cerrar.
+ */
+delicado: boolean, 
+/**
+ * Lo que va a hacer, con las palabras de la IA y lo que se manda de verdad.
+ */
 que: string, } } | { "tipo": "Preguntar", "dato": { preguntas: Array<Pregunta>, } } | { "tipo": "Desconocida", "dato": { que: string, } };
 
 export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: string, 
@@ -142,6 +154,10 @@ agenda: boolean,
  */
 navegador: boolean, 
 /**
+ * Que una IA use la ventana de otra app que la persona elija. Viene apagado: lo que se ve ahí va a la IA.
+ */
+escritorio: boolean, 
+/**
  * Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
  */
 nube: boolean, 
@@ -153,6 +169,8 @@ buscar_versiones: boolean, };
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
 export type PasoWeb = "Ver" | "Abrir" | "Pulsar" | "Escribir" | "Entrar";
+
+export type PasoEscritorio = "Pedir" | "Ver" | "Raton" | "Teclado";
 
 export type Pregunta = { titulo: string, texto: string, opciones: Array<Opcion>, 
 /**
@@ -1203,6 +1221,24 @@ senalado: Senalado | null,
 detenida: string | null, };
 
 export type ErrorNavegador = { "tipo": "Apagado" } | { "tipo": "Afuera" } | { "tipo": "Cerrada" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string };
+
+export type VentanaAbierta = { id: number, app: string, titulo: string, 
+/**
+ * Un navegador de internet: ahí están las sesiones de la persona.
+ */
+con_sesiones: boolean, };
+
+export type EscritorioDeIa = { app: string, titulo: string, 
+/**
+ * La persona tiene el control: la IA espera a que se lo devuelva.
+ */
+tomada: boolean, ultimo: string | null, 
+/**
+ * Cambia con cada imagen de `recorte`.
+ */
+recorte: number | null, };
+
+export type ErrorEscritorio = { "tipo": "Wayland" } | { "tipo": "NoSePuede" } | { "tipo": "YaNoEspera" } | { "tipo": "NoEsta" } | { "tipo": "Fallo", "dato": string };
 
 export type Uso = { usado: number, total: number, };
 

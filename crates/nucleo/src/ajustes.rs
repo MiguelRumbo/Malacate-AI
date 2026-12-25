@@ -15,6 +15,7 @@ const CAPACIDADES: &str = "capacidades";
 const TERMINAL: &str = "terminal";
 const AGENDA: &str = "agenda";
 const NAVEGADOR: &str = "navegador";
+const ESCRITORIO: &str = "escritorio";
 const NUBE: &str = "nube";
 const BUSCAR_VERSIONES: &str = "buscar_versiones";
 const VISTA: &str = "vista";
@@ -52,6 +53,7 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
         terminal: leer(TERMINAL)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.terminal),
         agenda: leer(AGENDA)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.agenda),
         navegador: leer(NAVEGADOR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.navegador),
+        escritorio: leer(ESCRITORIO)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.escritorio),
         nube: leer(NUBE)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.nube),
         buscar_versiones: leer(BUSCAR_VERSIONES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.buscar_versiones),
     })
@@ -74,6 +76,7 @@ pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> 
         (TERMINAL, ajustes.terminal.to_string()),
         (AGENDA, ajustes.agenda.to_string()),
         (NAVEGADOR, ajustes.navegador.to_string()),
+        (ESCRITORIO, ajustes.escritorio.to_string()),
         (NUBE, ajustes.nube.to_string()),
         (BUSCAR_VERSIONES, ajustes.buscar_versiones.to_string()),
     ];

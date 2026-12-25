@@ -2,7 +2,7 @@
 
 use crate::comun::*;
 use contratos::capacidades::{Ofrecida, SkillDada};
-use contratos::delegacion::{Alcance, Ayudantes};
+use contratos::delegacion::{Alcance, Ayudantes, Dicho};
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Permisos, Respuesta, Veredicto};
@@ -33,7 +33,7 @@ fn en_turno(mundo: &Mundo) -> Llave {
     llave
 }
 
-fn pedir(mundo: &Mundo) -> thread::JoinHandle<Result<String, String>> {
+fn pedir(mundo: &Mundo) -> thread::JoinHandle<Result<Dicho, String>> {
     let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
     thread::spawn(move || hilos.usar(hilo, CLAVE, r#"{"texto":"ayer"}"#))
 }
@@ -55,7 +55,7 @@ fn rf_50_nada_se_usa_sin_preguntar() {
     esperar("que se vea", || mundo.estado() == Estado::EsperaPermiso);
     assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
     mundo.permisos.resolver(solicitud.id, true).unwrap();
-    assert_eq!(pide.join().unwrap(), Ok("3 pedidos".into()));
+    assert_eq!(pide.join().unwrap(), Ok("3 pedidos".to_string().into()));
 
     let pide = pedir(&mundo);
     esperar("otra pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
@@ -169,7 +169,7 @@ fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
     assert_eq!(solicitud.accion, accion);
     assert!(mundo.navegador.usadas.lock().unwrap().is_empty());
     mundo.permisos.resolver(solicitud.id, true).unwrap();
-    assert_eq!(pide.join().unwrap(), Ok("la página".into()));
+    assert_eq!(pide.join().unwrap(), Ok("la página".to_string().into()));
     assert_eq!(*mundo.navegador.usadas.lock().unwrap(), [(hilo, "navegador_abrir".into(), accion)]);
     assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
     llave.abrir();
@@ -185,6 +185,33 @@ fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
     mundo.enviar("sigue");
     esperar("el turno", || mundo.estado() == Estado::Trabajando);
     assert!(mundo.hilos.ofrecidas(hilo).is_empty());
+    llave.abrir();
+}
+
+#[test]
+fn rf_72_el_escritorio_viene_apagado_y_su_captura_llega_a_la_ia() {
+    let mundo = Mundo::nuevo();
+    let hilo = mundo.hilo;
+    let ofrece = |mundo: &Mundo| mundo.hilos.ofrecidas(hilo).iter().any(|o| o.clave == "escritorio_ver");
+    let mut ajustes = nucleo::leer_ajustes(&mundo.base).unwrap();
+    ofrecer(&mundo, Ia::Claude);
+    let llave = en_turno(&mundo);
+    assert!(!ofrece(&mundo));
+    llave.abrir();
+    esperar("el fin", || mundo.estado() == Estado::Listo);
+
+    ajustes.escritorio = true;
+    nucleo::guardar_ajustes(&mundo.base, &ajustes).unwrap();
+    let llave = en_turno(&mundo);
+    assert!(ofrece(&mundo));
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    let dicho = mundo.hilos.usar(hilo, "escritorio_ver", "{}").unwrap();
+    assert_eq!((&*dicho.texto, dicho.imagenes.len()), ("la ventana", 1));
+    let usadas = mundo.escritorio.usadas.lock().unwrap().clone();
+    assert!(matches!(&usadas[..], [(de, _, Accion::Manejar { .. })] if *de == hilo));
+    let antes = mundo.escritorio.terminados.lock().unwrap().len();
+    mundo.hilos.detener(hilo).unwrap();
+    esperar("que la suelte", || mundo.escritorio.terminados.lock().unwrap().len() > antes);
     llave.abrir();
 }
 

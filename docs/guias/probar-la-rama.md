@@ -48,6 +48,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 | `conector` | usa un conector, si ya diste uno a esa IA |
 | `pregunta` o `pregunta algo corto` | te pregunta con botones y sigue con lo que contestes |
 | `navega localhost:3000 escribe 2 hola pulsa 3` | abre esa página en su ventana y hace eso con los elementos 2 y 3 |
+| `ventana pulsa 200 150` | te pide una ventana y pulsa ahí ([guía](usar-otras-apps.md)). El ratón es de verdad |
 | `corrige` | en un pipeline, la revisión pide cambios |
 
 ## Recorrido de diez minutos

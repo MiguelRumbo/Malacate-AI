@@ -12,6 +12,7 @@ use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, 
 use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
+use contratos::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
@@ -666,6 +667,37 @@ pub fn borrar_credencial(taller: State<'_, Taller>, id: String) -> Result<(), Er
 #[tauri::command(async)]
 pub fn entrar_con(taller: State<'_, Taller>, solicitud: i64, credencial: String) -> Result<(), ErrorCredenciales> {
     taller.entrar_con(solicitud, &credencial)
+}
+
+#[tauri::command(async)]
+pub fn ventanas_abiertas(taller: State<'_, Taller>) -> Result<Vec<VentanaAbierta>, ErrorEscritorio> {
+    taller.escritorio.ventanas()
+}
+
+#[tauri::command(async)]
+pub fn prestar_ventana(taller: State<'_, Taller>, solicitud: i64, ventana: u32) -> Result<(), ErrorEscritorio> {
+    taller.prestar_ventana(solicitud, ventana)
+}
+
+#[tauri::command(async)]
+pub fn escritorio_de_ia(taller: State<'_, Taller>, hilo: i64) -> Option<EscritorioDeIa> {
+    taller.escritorio.de_ia(hilo)
+}
+
+/// Vacío si ya no hay.
+#[tauri::command(async)]
+pub fn recorte_de_ia(taller: State<'_, Taller>, hilo: i64) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(taller.escritorio.recorte(hilo).unwrap_or_default())
+}
+
+#[tauri::command(async)]
+pub fn tomar_escritorio(taller: State<'_, Taller>, hilo: i64, tomada: bool) {
+    taller.escritorio.tomar(hilo, tomada);
+}
+
+#[tauri::command(async)]
+pub fn quitar_ventana(taller: State<'_, Taller>, hilo: i64) {
+    taller.escritorio.quitar(hilo);
 }
 
 fn no_respaldo(e: impl std::fmt::Display) -> ErrorRespaldos {

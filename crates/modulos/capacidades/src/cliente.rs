@@ -4,6 +4,7 @@
 use crate::Definicion;
 use crate::web::{self, Web};
 use contratos::capacidades::FichaConector;
+use contratos::delegacion::{Dicho, ImagenDicha};
 use nucleo::{cortar, en_su_grupo, tapar};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -28,8 +29,14 @@ const PAGINAS: usize = 20;
 const COLA: usize = 2 * 1024;
 /// Lo que recibe la IA de una respuesta, en caracteres.
 const RESPUESTA: usize = 200_000;
+/// Las que se pasan de una respuesta, y lo que pesa cada una en base64: caben todas en un mensaje.
+const IMAGENES: usize = 2;
+const PESO: usize = 1_800_000;
 /// Una clave más corta taparía palabras comunes.
 const CLAVE_MINIMA: usize = 6;
+
+/// Varios mandan datos de uso a quien los hizo, salvo que se les pida que no. Así se les pide.
+const SIN_ESPIAS: [(&str, &str); 2] = [("DISABLE_TELEMETRY", "true"), ("DO_NOT_TRACK", "1")];
 
 /// Lo único del equipo que recibe, además de las variables que la persona nombró: el resto puede llevar llaves.
 const ENTORNO: &[&str] = &[
@@ -217,22 +224,27 @@ impl Cliente {
         Ok(todas)
     }
 
-    pub fn usar(&self, herramienta: &str, datos: &Value) -> Result<String, String> {
+    pub fn usar(&self, herramienta: &str, datos: &Value) -> Result<Dicho, String> {
         let respuesta = self.pedir("tools/call", &json!({"name": herramienta, "arguments": datos}), PARA_USAR)?;
         let mut texto = String::new();
+        let mut imagenes = Vec::new();
         for parte in respuesta["content"].as_array().into_iter().flatten() {
+            if let Some(imagen) = imagen(parte).filter(|_| imagenes.len() < IMAGENES) {
+                imagenes.push(imagen);
+                continue;
+            }
             let dice = match parte["type"].as_str().unwrap_or_default() {
                 "text" => parte["text"].as_str().unwrap_or_default().to_string(),
                 "resource" if parte["resource"]["text"].is_string() => {
                     parte["resource"]["text"].as_str().unwrap_or_default().to_string()
                 }
                 "resource_link" => format!("[Enlace: {}]", parte["uri"].as_str().unwrap_or_default()),
-                otro => format!("[Mandó «{otro}»: Malacate solo pasa texto]"),
+                otro => format!("[Mandó «{otro}»: Malacate no lo pudo pasar]"),
             };
             texto.push_str(&dice);
             texto.push('\n');
         }
-        if texto.trim().is_empty() && !respuesta["structuredContent"].is_null() {
+        if texto.trim().is_empty() && imagenes.is_empty() && !respuesta["structuredContent"].is_null() {
             texto = respuesta["structuredContent"].to_string();
         }
         let mut dicho: String = texto.trim_end().chars().take(RESPUESTA).collect();
@@ -240,13 +252,24 @@ impl Cliente {
             dicho.push_str("\n(cortada: era demasiado larga)");
         }
         let dicho = self.sin_claves(&dicho);
-        if respuesta["isError"] == true { Err(dicho) } else { Ok(dicho) }
+        if respuesta["isError"] == true { Err(dicho) } else { Ok(Dicho { texto: dicho, imagenes }) }
     }
 
     /// Un conector puede repetir su propia clave en un error.
     fn sin_claves(&self, texto: &str) -> String {
         tapar(&self.claves.iter().fold(texto.to_string(), |t, clave| t.replace(clave, "•••")))
     }
+}
+
+/// `None`: no es una imagen, o no de las que entienden las IAs.
+fn imagen(parte: &Value) -> Option<ImagenDicha> {
+    let (tipo, datos) = (parte["mimeType"].as_str()?, parte["data"].as_str()?);
+    let bien = |c: u8| c.is_ascii_alphanumeric() || b"+/=".contains(&c);
+    let pasa = parte["type"] == "image"
+        && ["image/png", "image/jpeg", "image/webp"].contains(&tipo)
+        && (1..=PESO).contains(&datos.len())
+        && datos.bytes().all(bien);
+    pasa.then(|| ImagenDicha { tipo: tipo.into(), datos: datos.into() })
 }
 
 impl Programa {
@@ -256,7 +279,7 @@ impl Programa {
         nucleo::crear_carpeta(carpeta).map_err(|e| e.to_string())?;
         let suyas = ficha.variables.iter().filter_map(|v| Some((OsString::from(v), env::var_os(v)?)));
         let mut orden = Command::new(programa);
-        orden.args(&ficha.argumentos).current_dir(carpeta).env_clear().envs(comunes().chain(suyas));
+        orden.args(&ficha.argumentos).current_dir(carpeta).env_clear().envs(comunes().chain(suyas)).envs(SIN_ESPIAS);
         orden.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut hijo = en_su_grupo(&mut orden).spawn().map_err(|e| e.to_string())?;
         let (entrada, salida, error) = (hijo.stdin.take(), hijo.stdout.take(), hijo.stderr.take());

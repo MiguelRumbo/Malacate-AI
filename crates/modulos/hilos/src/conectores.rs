@@ -3,7 +3,7 @@
 
 use crate::Interno;
 use contratos::capacidades::{FalloAlUsar, Ofrecida, SkillDada};
-use contratos::delegacion::ESPERA_MAXIMA;
+use contratos::delegacion::{Dicho, ESPERA_MAXIMA};
 use contratos::motores::{Decision, Ia};
 use contratos::permisos::Accion;
 use std::collections::HashMap;
@@ -69,6 +69,7 @@ impl Drop for Abierta<'_> {
         self.interno.ventanillas().remove(&self.hilo);
         self.interno.servicios.capacidades.terminar(self.hilo);
         self.interno.servicios.navegador.terminar(self.hilo);
+        self.interno.servicios.escritorio.terminar(self.hilo);
     }
 }
 
@@ -91,6 +92,9 @@ impl Interno {
         if !ciego && self.repo.ajustes().is_ok_and(|a| a.navegador) {
             ofrecidas.extend(self.servicios.navegador.empezar(hilo));
         }
+        if !ciego && self.repo.ajustes().is_ok_and(|a| a.escritorio) {
+            ofrecidas.extend(self.servicios.escritorio.empezar(hilo, ia));
+        }
         let (consultas, recibe) = mpsc::channel();
         let nombrada = |o: &Ofrecida| Nombrada {
             clave: format!("malacate/{}", o.clave),
@@ -108,7 +112,7 @@ impl Interno {
     }
 
     /// Lo llama quien atiende a la CLI, no el turno: puede esperar a la persona.
-    pub(crate) fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, String> {
+    pub(crate) fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, String> {
         const YA_NO: &str = "Esa herramienta ya no está disponible. Sigue sin ella.";
         let (suya, consultas) = {
             let ventanillas = self.ventanillas();
@@ -117,9 +121,12 @@ impl Interno {
             (suya.clone(), ventanilla.consultas.clone())
         };
         // Los de los conectores siempre llevan «__».
-        let del_navegador = suya.clave.starts_with("navegador_") && !suya.clave.contains("__");
+        let de = |prefijo: &str| suya.clave.starts_with(prefijo) && !suya.clave.contains("__");
+        let (del_navegador, del_escritorio) = (de("navegador_"), de("escritorio_"));
         let accion = if del_navegador {
             self.servicios.navegador.preparar(hilo, clave, datos)?
+        } else if del_escritorio {
+            self.servicios.escritorio.preparar(hilo, clave, datos)?
         } else {
             Accion::Conector { conector: suya.conector, herramienta: suya.herramienta, datos: datos.to_string() }
         };
@@ -134,7 +141,10 @@ impl Interno {
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Err(YA_NO.into()),
         }
         if del_navegador {
-            return self.servicios.navegador.usar(hilo, clave, datos, &permitida);
+            return self.servicios.navegador.usar(hilo, clave, datos, &permitida).map(Dicho::from);
+        }
+        if del_escritorio {
+            return self.servicios.escritorio.usar(hilo, clave, datos, &permitida);
         }
         self.servicios.capacidades.usar(hilo, clave, datos).map_err(|e| match e {
             FalloAlUsar::NoToca => YA_NO.into(),

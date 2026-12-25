@@ -187,3 +187,21 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Toda ruta se resuelve con `nucleo::ruta_real`. La que escribe otro programa, como Git con `C:/…`, se reescribe con el separador del sistema antes de darla a la pantalla.
 - **Cómo detectarlo:** `clippy.toml` rechaza `canonicalize`. Correr `cargo test -p hilos` en Windows antes de publicar.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0021 · Una pantalla se mira cuando ya terminó de cambiar
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** escritorio
+- **Qué pasó:** Tras un clic en Blender, la captura enseñaba el menú de antes y el paso siguiente caía en otro lugar. Las pruebas estaban en verde.
+- **Causa:** El programa tarda en empezar a dibujar. «Dos capturas iguales» se cumplía antes de que cambiara nada.
+- **Regla:** Después de actuar, primero se le da tiempo de reaccionar y luego se espera a que se quede quieto.
+- **Cómo detectarlo:** Abrir un submenú en un programa pesado y ver si la captura que vuelve ya lo trae.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0022 · La ventana no enseña imágenes escritas como texto
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** La vista de lo que ve la IA salía en blanco, y en las pruebas sí estaba.
+- **Causa:** La política de seguridad de la ventana solo acepta imágenes propias o `blob:`, no `data:`. Las pruebas no la aplican.
+- **Regla:** Una imagen llega a la pantalla como bytes, por un comando, y se dibuja con `ui/Imagen`.
+- **Cómo detectarlo:** Verla en la ventana de verdad.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
