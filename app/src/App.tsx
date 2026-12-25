@@ -41,6 +41,8 @@ import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/eleccion";
 import { Relevo } from "./modulos/motores/Relevo";
 import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
+import { ElegirVentana } from "./modulos/escritorio/ElegirVentana";
+import { EscritorioIa } from "./modulos/escritorio/EscritorioIa";
 import { PaginaIa } from "./modulos/navegador/PaginaIa";
 import { VerCorrida } from "./modulos/pipelines/VerCorrida";
 import { Pipelines } from "./modulos/pipelines/Pipelines";
@@ -314,6 +316,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       puente={puente}
       solicitudes={solicitudes}
       releer={releerPendientes}
+      elegirVentana={(s, para, alNegar) => <ElegirVentana puente={puente} solicitud={s} para={para} alNegar={alNegar} releer={releerPendientes} />}
       entrar={(s, dato, alNegar) => <Entrar puente={puente} solicitud={s} {...dato} alNegar={alNegar} releer={releerPendientes} />}
     />
   );
@@ -972,6 +975,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               permisos={
                 <>
                   <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
+                  <EscritorioIa key={`e${hilo.id}`} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
                   {pedir(delHilo)}
                   {corridas.lista.filter((c) => c.hilo === hilo.id && pide(c)).map(verCorrida)}
                 </>

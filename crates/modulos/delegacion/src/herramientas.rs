@@ -69,8 +69,11 @@ pub fn contestar(ayudantes: Option<&dyn Ayudantes>, hilo: i64, alcance: Alcance,
             if let Some(suya) = ofrecidas(ayudantes, hilo).into_iter().find(|o| o.clave == nombre) {
                 let hecho = de_conector(ayudantes, hilo, &suya, &parametros["arguments"]);
                 let fallo = hecho.is_err();
-                let texto = hecho.unwrap_or_else(|e| e);
-                let resultado = json!({"content": [{"type": "text", "text": texto}], "isError": fallo});
+                let dicho = hecho.unwrap_or_else(Dicho::from);
+                let imagen = |i: ImagenDicha| json!({"type": "image", "data": i.datos, "mimeType": i.tipo});
+                let texto = json!({"type": "text", "text": dicho.texto});
+                let partes: Vec<Value> = [texto].into_iter().chain(dicho.imagenes.into_iter().map(imagen)).collect();
+                let resultado = json!({"content": partes, "isError": fallo});
                 return Some(json!({"jsonrpc": "2.0", "id": id, "result": resultado}));
             }
             if !lista(alcance, &[]).iter().any(|h| h["name"] == nombre) {
@@ -105,7 +108,7 @@ fn todas(ayudantes: Option<&dyn Ayudantes>, hilo: i64, alcance: Alcance) -> Vec<
     lista(alcance, &agentes(ayudantes, hilo)).into_iter().chain(de_conectores).collect()
 }
 
-fn de_conector(ayudantes: Option<&dyn Ayudantes>, hilo: i64, suya: &Ofrecida, datos: &Value) -> Result<String, String> {
+fn de_conector(ayudantes: Option<&dyn Ayudantes>, hilo: i64, suya: &Ofrecida, datos: &Value) -> Result<Dicho, String> {
     let datos = if datos.is_null() { "{}".to_string() } else { datos.to_string() };
     if datos.len() > DATOS {
         return Err("Son demasiados datos para un conector. Manda menos.".into());
@@ -113,7 +116,9 @@ fn de_conector(ayudantes: Option<&dyn Ayudantes>, hilo: i64, suya: &Ofrecida, da
     let titulo = format!("de «{}», del conector «{}»", suya.herramienta, suya.conector);
     let a = ayudantes.ok_or("Malacate no puede usar conectores ahora.")?;
     // Un fallo también puede traer texto del conector.
-    a.usar(hilo, &suya.clave, &datos).map(|r| marcado(&titulo, &r)).map_err(|e| marcado(&titulo, &e))
+    a.usar(hilo, &suya.clave, &datos)
+        .map(|d| Dicho { texto: marcado(&titulo, &d.texto), ..d })
+        .map_err(|e| marcado(&titulo, &e))
 }
 
 fn guia(ayudantes: Option<&dyn Ayudantes>, hilo: i64, alcance: Alcance) -> String {

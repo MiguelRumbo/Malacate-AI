@@ -84,6 +84,8 @@ import type {
   Tamano,
   Tramo,
   Vista,
+  EscritorioDeIa,
+  VentanaAbierta,
 } from "./contratos";
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
@@ -232,6 +234,14 @@ export interface Puente {
   paginaDeIa(hilo: number): Promise<PaginaDeIa | null>;
   tomarPagina(hilo: number, tomada: boolean): Promise<void>;
   cerrarPagina(hilo: number): Promise<void>;
+  /** Las de otras apps que se pueden prestar a una IA. */
+  ventanasAbiertas(): Promise<VentanaAbierta[]>;
+  /** Contesta la solicitud: esa IA puede ver y usar esa ventana. */
+  prestarVentana(solicitud: number, ventana: number): Promise<void>;
+  escritorioDeIa(hilo: number): Promise<EscritorioDeIa | null>;
+  recorteDeIa(hilo: number): Promise<ArrayBuffer>;
+  tomarEscritorio(hilo: number, tomada: boolean): Promise<void>;
+  quitarVentana(hilo: number): Promise<void>;
   /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
   resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
@@ -452,6 +462,12 @@ export const puenteTauri: Puente = {
   paginaDeIa: (hilo) => pedir("pagina_de_ia", { hilo }),
   tomarPagina: (hilo, tomada) => pedir("tomar_pagina", { hilo, tomada }),
   cerrarPagina: (hilo) => pedir("cerrar_pagina", { hilo }),
+  ventanasAbiertas: () => pedir("ventanas_abiertas"),
+  prestarVentana: (solicitud, ventana) => pedir("prestar_ventana", { solicitud, ventana }),
+  escritorioDeIa: (hilo) => pedir("escritorio_de_ia", { hilo }),
+  recorteDeIa: (hilo) => pedir("recorte_de_ia", { hilo }),
+  tomarEscritorio: (hilo, tomada) => pedir("tomar_escritorio", { hilo, tomada }),
+  quitarVentana: (hilo) => pedir("quitar_ventana", { hilo }),
   resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
@@ -645,6 +661,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   ];
   let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
+  const prestadas = new Map<number, EscritorioDeIa>();
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false, programas: [] },
   ];
@@ -652,7 +669,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -737,6 +754,11 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       anotar(id, { tipo: "Mensaje", dato: titulo });
       anotar(id, inicio(ia));
     });
+  }
+  if (escena === "ventana") {
+    const accion = { tipo: "Manejar" as const, dato: { paso: "Pedir" as const, ventana: "", delicado: false, que: t.pideVentana } };
+    pendientes = [{ id: 9, hilo: 1, accion, motivo: t.motivoVentana, creada: Date.now(), recordable: false, programas: [] }];
+    hiloDe(1).estado = { tipo: "EsperaPermiso" };
   }
   if (escena === "permiso") {
     pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true, programas: [] });
@@ -1047,6 +1069,20 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       credenciales = credenciales.filter((c) => c.id !== id);
     },
     entrarCon: async (solicitud) => resolver(solicitud, true),
+    ventanasAbiertas: async () => t.ventanas.map(([app, titulo], i) => ({ id: i + 1, app: app!, titulo: titulo!, con_sesiones: app === "Firefox" })),
+    prestarVentana: async (solicitud, ventana) => {
+      const hilo = pendientes.find((s) => s.id === solicitud)?.hilo;
+      const [app, titulo] = t.ventanas[ventana - 1]!;
+      if (hilo !== undefined) prestadas.set(hilo, { app: app!, titulo: titulo!, tomada: false, ultimo: null, recorte: null });
+      await resolver(solicitud, true);
+    },
+    escritorioDeIa: async (hilo) => prestadas.get(hilo) ?? null,
+    recorteDeIa: async () => new ArrayBuffer(0),
+    tomarEscritorio: async (hilo, tomada) => {
+      const suya = prestadas.get(hilo);
+      if (suya) prestadas.set(hilo, { ...suya, tomada });
+    },
+    quitarVentana: async (hilo) => void prestadas.delete(hilo),
     respaldos: async () => [...respaldos],
     async respaldar() {
       const nuevo: Respaldo = { nombre: `${Date.now()}-pedido.sqlite`, cuando: Date.now(), clase: "Pedido", tamano: 4_300_000 };

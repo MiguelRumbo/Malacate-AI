@@ -315,6 +315,45 @@ fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
     avisar(vec![texto("Listo, ya hice eso en la página.\n")]);
 }
 
+/// «ventana pulsa 200 300 teclas s,x,2,Enter escribe hola borra»: pide una ventana y hace eso, en ese orden.
+fn con_escritorio(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    const NADA: &str = "No me prestaste ninguna ventana, o esto está apagado en **Ajustes**. Sigo sin ella.\n";
+    let numero = |dice: &str| dice.split("Captura ").nth(1)?.split(',').next()?.parse::<u64>().ok();
+    let hacer = |cual: &str, datos: Value| {
+        let (bien, pasos) = usar(servidor, &format!("escritorio_{cual}"), &datos);
+        let dice = pasos.iter().find_map(|p| match p {
+            EventoMotor::AccionTermina { salida, .. } if bien => numero(salida),
+            _ => None,
+        });
+        avisar(pasos);
+        dice
+    };
+    let Some(mut captura) = hacer("pedir", json!({"para": "La app que quieras, para probar esto"})) else {
+        return avisar(vec![texto(NADA)]);
+    };
+    let mut palabras = mensaje.split_whitespace().skip_while(|p| !p.to_lowercase().contains("ventana")).skip(1);
+    while let Some(que) = palabras.next() {
+        let mut dato = || palabras.next().unwrap_or_default().to_string();
+        let mut punto = || dato().parse::<f64>().unwrap_or(0.0);
+        let (cual, mut datos) = match que {
+            "pulsa" => ("pulsar", json!({"x": punto(), "y": punto(), "que": "Pulsar donde me dijiste"})),
+            "borra" => ("teclas", json!({"teclas": ["Supr"], "que": "Borrar lo elegido"})),
+            "teclas" => {
+                let teclas: Vec<String> = dato().split(',').map(String::from).collect();
+                ("teclas", json!({"teclas": teclas, "que": "Pulsar las teclas que me dijiste"}))
+            }
+            "escribe" => ("escribir", json!({"texto": dato(), "que": "Escribir lo que me dijiste"})),
+            _ => continue,
+        };
+        datos["captura"] = captura.into();
+        match hacer(cual, datos) {
+            Some(nueva) => captura = nueva,
+            None => return avisar(vec![texto("No pude seguir en la ventana.\n")]),
+        }
+    }
+    avisar(vec![texto("Listo, ya hice eso en la ventana.\n")]);
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -390,18 +429,24 @@ impl Motor for Simulada {
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         cambiar(self.0, &pedido);
         let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
-        let navega = mensaje.to_lowercase().contains("navega");
-        if navega || mensaje.to_lowercase().contains("conector") {
+        let pide = mensaje.to_lowercase();
+        let (navega, ventana) = (pide.contains("navega"), pide.contains("ventana"));
+        if navega || ventana || pide.contains("conector") {
             // Aparte: la respuesta espera a la persona, y a ella se le pregunta desde el turno.
             let (enviar, vienen) = mpsc::channel();
             std::thread::spawn(move || {
                 let avisar = |pasos| drop(enviar.send(pasos));
-                match navega {
-                    true => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
-                    false => con_conector(pedido.ayudantes.as_ref(), &avisar),
+                match (navega, ventana) {
+                    (true, _) => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    (_, true) => con_escritorio(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    _ => con_conector(pedido.ayudantes.as_ref(), &avisar),
                 }
             });
-            let dice = if navega { "Abro la página.\n\n" } else { "Busco en tus conectores.\n\n" };
+            let dice = match (navega, ventana) {
+                (true, _) => "Abro la página.\n\n",
+                (_, true) => "Te pido la ventana.\n\n",
+                _ => "Busco en tus conectores.\n\n",
+            };
             let pasos = [EventoMotor::Sesion("simulada".into()), texto(dice)];
             return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
         }

@@ -6,7 +6,8 @@ use contratos::capacidades::*;
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
-use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
+use contratos::delegacion::{Alcance, Ayudantes, Delegacion, Dicho, ImagenDicha};
+use contratos::escritorio::{ErrorEscritorio, Escritorio, EscritorioDeIa, VentanaAbierta};
 use contratos::git::*;
 use contratos::hilos::*;
 use contratos::motores::*;
@@ -475,9 +476,9 @@ impl Capacidades for CapacidadesDoble {
         self.abiertos.lock().unwrap().push(hilo);
         self.ofrece.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, o)| o.clone()).collect()
     }
-    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, FalloAlUsar> {
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, FalloAlUsar> {
         self.usadas.lock().unwrap().push((hilo, clave.into(), datos.into()));
-        Ok("3 pedidos".into())
+        Ok("3 pedidos".to_string().into())
     }
     fn terminar(&self, hilo: i64) {
         self.abiertos.lock().unwrap().retain(|h| *h != hilo);
@@ -552,6 +553,50 @@ impl Navegador for NavegadorDoble {
     }
     fn tomar(&self, _: i64, _: bool) {}
     fn cerrar(&self, _: i64) {}
+}
+
+#[derive(Default)]
+pub struct EscritorioDoble {
+    pub usadas: Mutex<Vec<(i64, String, Accion)>>,
+    pub terminados: Mutex<Vec<i64>>,
+}
+
+impl Escritorio for EscritorioDoble {
+    fn ventanas(&self) -> Result<Vec<VentanaAbierta>, ErrorEscritorio> {
+        Ok(Vec::new())
+    }
+    fn prestar(&self, _: i64, _: u32) -> Result<(), ErrorEscritorio> {
+        Ok(())
+    }
+    fn quitar(&self, _: i64) {}
+    fn empezar(&self, _: i64, _: Ia) -> Vec<Ofrecida> {
+        vec![Ofrecida {
+            clave: "escritorio_ver".into(),
+            conector: "Escritorio".into(),
+            herramienta: "ver".into(),
+            detalle: String::new(),
+            entrada: "{}".into(),
+        }]
+    }
+    fn preparar(&self, _: i64, _: &str, datos: &str) -> Result<Accion, String> {
+        let paso = contratos::permisos::PasoEscritorio::Ver;
+        Ok(Accion::Manejar { paso, ventana: "Blender".into(), delicado: false, que: datos.into() })
+    }
+    fn usar(&self, hilo: i64, clave: &str, _: &str, permitida: &Accion) -> Result<Dicho, String> {
+        self.usadas.lock().unwrap().push((hilo, clave.into(), permitida.clone()));
+        let foto = ImagenDicha { tipo: "image/png".into(), datos: "iVBO".into() };
+        Ok(Dicho { texto: "la ventana".into(), imagenes: vec![foto] })
+    }
+    fn terminar(&self, hilo: i64) {
+        self.terminados.lock().unwrap().push(hilo);
+    }
+    fn recorte(&self, _: i64) -> Option<Vec<u8>> {
+        None
+    }
+    fn de_ia(&self, _: i64) -> Option<EscritorioDeIa> {
+        None
+    }
+    fn tomar(&self, _: i64, _: bool) {}
 }
 
 #[derive(Default)]
@@ -893,6 +938,7 @@ pub struct Mundo {
     pub agentes: Arc<AgentesDoble>,
     pub capacidades: Arc<CapacidadesDoble>,
     pub navegador: Arc<NavegadorDoble>,
+    pub escritorio: Arc<EscritorioDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -947,6 +993,7 @@ impl Mundo {
         let git = Arc::new(GitRoto::default());
         let capacidades = Arc::new(CapacidadesDoble::default());
         let navegador = Arc::new(NavegadorDoble::default());
+        let escritorio = Arc::new(EscritorioDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -961,6 +1008,7 @@ impl Mundo {
             agentes: agentes.clone(),
             capacidades: capacidades.clone(),
             navegador: navegador.clone(),
+            escritorio: escritorio.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
             imagenes: carpeta.path().join("imagenes"),
@@ -982,6 +1030,7 @@ impl Mundo {
             agentes,
             capacidades,
             navegador,
+            escritorio,
             git,
             reparto,
             delegacion,

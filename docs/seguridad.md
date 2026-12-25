@@ -65,6 +65,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Página de una IA | El botón cambia entre que se aprueba y se pulsa | Se lee otra vez justo antes; si cambió, no se pulsa | RF-70 |
 | Página de una IA | Usa las sesiones de la persona, o llega a la red de casa | Nace vacía; en internet solo `https` y con nombre | RF-70 |
 | Página de una IA | Da órdenes a la IA o toca Malacate | Llega marcada como información; sin acceso a la app, probado en Linux con una página hostil | RF-70 |
+| Otra app | La IA ve o toca algo que no se le prestó | Solo recibe esa ventana; lo que tenga encima va en gris y no se pulsa. No se prestan terminales, contraseñas, ajustes ni Malacate | RF-72 |
+| Otra app | Pulsa en algo que cambió desde que lo vio | Una captura sirve para un paso, y se compara la zona justo antes | RF-72 |
+| Otra app | Borra, envía o compra | Se pregunta aparte, también en Sin freno. **Queda un hueco:** depende de lo que diga la IA y de las teclas; no se leen los botones | RF-72 |
+| Otra app | Escribe una contraseña | Se le prohíbe y no se prestan esos programas. **Queda un hueco:** no se distingue ese campo | RF-72 |
+| Otra app | No se la puede detener, o deja una tecla apretada | Mover el ratón la detiene; al terminar, fallar o cerrarse suelta todo | RF-72 |
+| Conector de Blender | Ejecuta código con los permisos de la persona; otro programa del equipo le habla | Se pregunta al usarlo; la guía dice guardar antes y apagarlo al terminar | RF-50 |
 | Comparar a ciegas | La pantalla recibe quién hizo cada una y la elección deja de ser ciega | El motor no lo envía: ni en listas, avisos, ramas ni textos | RF-61 |
 | Memoria | Una IA guarda algo falso que después reciben todas | Solo propone; nada se guarda sin que la persona lo acepte | RF-52 |
 | Conectores | Un repositorio trae el suyo, o planta su versión del programa | No se leen conectores del repositorio; corre en una carpeta de Malacate y con el entorno mínimo | RF-50 |

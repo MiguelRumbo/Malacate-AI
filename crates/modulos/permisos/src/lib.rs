@@ -9,7 +9,7 @@ mod solicitudes;
 
 pub use solicitudes::ModuloPermisos;
 
-use contratos::permisos::{Accion, Lugar, Modo, PasoWeb, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, PasoEscritorio, PasoWeb, Veredicto};
 use nucleo::es_credencial;
 use ordenes::Revision;
 use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
@@ -34,6 +34,9 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
 fn evaluar_con(modo: Modo, accion: &Accion, lugar: &Lugar, programas: &[String]) -> Veredicto {
     if let Accion::Navegar { paso, propio, .. } = accion {
         return navegar(modo, *paso, *propio);
+    }
+    if let Accion::Manejar { paso, delicado, .. } = accion {
+        return manejar(modo, *paso, *delicado);
     }
     if matches!(accion, Accion::Preguntar { .. }) {
         return pregunta("La IA espera tu respuesta para seguir");
@@ -87,6 +90,18 @@ fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
         }
         (PasoWeb::Pulsar, false) => pregunta("Pulsa algo en un sitio de internet: puede enviar, comprar o publicar"),
         (PasoWeb::Escribir, false) => pregunta("Escribe en un sitio de internet: ese texto sale de tu equipo"),
+    }
+}
+
+/// La persona presta la ventana una vez, en cualquier modo; lo delicado se pregunta también en Sin freno.
+fn manejar(modo: Modo, paso: PasoEscritorio, delicado: bool) -> Veredicto {
+    match paso {
+        PasoEscritorio::Pedir => pregunta("Lo que se vea en esa ventana se le manda a la IA"),
+        PasoEscritorio::Ver => Veredicto::Permitir,
+        _ if modo == Modo::Plan => Veredicto::Negar { motivo: "En modo Plan solo se mira la ventana".into() },
+        _ if delicado => pregunta("Puede borrar, enviar, comprar o cerrar algo"),
+        _ if modo == Modo::Preguntar => pregunta(POR_MODO),
+        _ => Veredicto::Permitir,
     }
 }
 
@@ -158,7 +173,9 @@ fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Ve
         {
             Ok(Alcance::Cambia)
         }
-        Accion::Conector { .. } | Accion::Navegar { .. } | Accion::Preguntar { .. } => Err(DE_CONECTOR.into()),
+        Accion::Conector { .. } | Accion::Navegar { .. } | Accion::Manejar { .. } | Accion::Preguntar { .. } => {
+            Err(DE_CONECTOR.into())
+        }
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
         Accion::Red { .. } => Err("Se conecta a internet".into()),
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),

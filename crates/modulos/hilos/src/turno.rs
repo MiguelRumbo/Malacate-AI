@@ -698,6 +698,7 @@ impl Interno {
             if detenido() {
                 self.servicios.capacidades.terminar(hilo);
                 self.servicios.navegador.terminar(hilo);
+                self.servicios.escritorio.terminar(hilo);
                 self.parar_sesion(&mut *sesion, &mut curso)?;
                 return Err(self.por_que_para());
             }

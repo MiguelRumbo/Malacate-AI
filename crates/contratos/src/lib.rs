@@ -14,6 +14,7 @@ pub mod credenciales;
 pub mod cuotas;
 pub mod delegacion;
 pub mod equipo;
+pub mod escritorio;
 pub mod git;
 pub mod github;
 pub mod hilos;

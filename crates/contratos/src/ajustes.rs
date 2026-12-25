@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.13.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.14.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,8 @@ pub struct Ajustes {
     pub agenda: bool,
     /// Que una IA abra y maneje páginas en su propia ventana.
     pub navegador: bool,
+    /// Que una IA use la ventana de otra app que la persona elija. Viene apagado: lo que se ve ahí va a la IA.
+    pub escritorio: bool,
     /// Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
     pub nube: bool,
     /// Preguntar a GitHub si hay una versión nueva de Malacate. Instalarla siempre lo decide la persona.
@@ -48,6 +50,7 @@ impl Default for Ajustes {
             terminal: true,
             agenda: true,
             navegador: true,
+            escritorio: false,
             nube: false,
             buscar_versiones: true,
         }

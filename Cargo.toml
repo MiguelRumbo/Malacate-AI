@@ -14,6 +14,7 @@ aprendizaje = { path = "crates/modulos/aprendizaje" }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 consumo = { path = "crates/modulos/consumo" }
 contexto = { path = "crates/modulos/contexto" }
+escritorio = { path = "crates/modulos/escritorio" }
 credenciales = { path = "crates/modulos/credenciales" }
 contratos = { path = "crates/contratos" }
 cuotas = { path = "crates/modulos/cuotas" }
@@ -41,6 +42,7 @@ sysinfo = { version = "0.40", default-features = false, features = ["system", "d
 tempfile = "3"
 terminal = { path = "crates/modulos/terminal" }
 portable-pty = "0.9"
+png = "0.18"
 ts-rs = "12"
 
 # Sin optimizar, abrir el banco tarda segundos en vez de una fracción.
@@ -48,6 +50,19 @@ ts-rs = "12"
 opt-level = 3
 
 [profile.dev.package.blake2]
+opt-level = 3
+
+# Con cada paso de una IA en el escritorio se miran millones de puntos.
+[profile.dev.package.escritorio]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
 opt-level = 3
 
 [workspace.lints.rust]

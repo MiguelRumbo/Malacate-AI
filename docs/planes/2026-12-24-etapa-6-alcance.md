@@ -42,9 +42,11 @@ Ya decidido: mandar un hilo a la nube **sube el código a esa empresa**, así qu
 Límites conocidos: la CLI de Claude solo lo ofrece en macOS, y Wayland restringe que una app maneje otra.
 
 Averiguar:
-- [ ] Si el portal de escritorio remoto de Wayland alcanza, con su permiso por sesión.
-- [ ] Qué ofrece Windows 11 para una sola ventana y no todo el escritorio.
-- [ ] Si vale la pena, después de usar 6A. **Puede terminar en «no se hace».**
+- [x] Si el portal de escritorio remoto de Wayland alcanza: da el ratón de toda la pantalla, no de una ventana. No se usa por ahora.
+- [x] Qué ofrece Windows 11 para una sola ventana: se captura solo esa, pero el ratón es el mismo de la persona.
+- [x] Si vale la pena: MiguelRumbo lo pidió para Blender y para probar ventanas (25 de diciembre).
+
+**Hecho** según el [ADR 0039](../adr/0039-una-ia-usa-la-ventana-de-otra-app.md). Faltan las IAs reales y su PC.
 
 Condición mínima: una ventana elegida por la persona, un botón para detener que siempre esté a la vista, y nunca pantallas de contraseñas, bancos o Ajustes del sistema.
 

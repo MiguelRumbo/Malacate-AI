@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.10.0.
+//! Contrato de `permisos`, versión 0.11.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -63,6 +63,16 @@ pub enum Accion {
         /// La dirección, el elemento o lo que se escribe, tal cual.
         que: String,
     },
+    /// En la ventana de otra app que la persona prestó. La pregunta la hace la app.
+    Manejar {
+        paso: PasoEscritorio,
+        /// «Blender: castillo.blend». Vacía al pedir una.
+        ventana: String,
+        /// Suena a borrar, enviar, comprar o cerrar.
+        delicado: bool,
+        /// Lo que va a hacer, con las palabras de la IA y lo que se manda de verdad.
+        que: String,
+    },
     /// No pide hacer nada: espera lo que la persona conteste.
     Preguntar {
         preguntas: Vec<Pregunta>,
@@ -101,6 +111,18 @@ pub enum PasoWeb {
     Escribir,
     /// Malacate escribe el usuario y la contraseña que elija la persona. La IA no los ve.
     Entrar,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum PasoEscritorio {
+    /// La persona elige qué ventana presta.
+    Pedir,
+    Ver,
+    /// Mover el ratón, pulsar, arrastrar o girar la rueda.
+    Raton,
+    /// Escribir o pulsar teclas.
+    Teclado,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

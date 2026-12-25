@@ -57,6 +57,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Consumo | Desde la barra, o desde el Entorno de un hilo. Alcance (todo, proyecto, hilo) y periodo (hoy, 7 días, 30 días, todo), en tres vistas; abajo, pausar por proyecto, qué se guarda y borrar | `modulos/consumo/` |
 | Equipo: Reparto | Reglas en orden (botones o arrastrar), encender, editar, agregar y quitar con confirmación; los consejos aparte; «Probar con un ejemplo» | `modulos/reparto/Reparto.tsx` |
 | Equipo: Integraciones | Una fila por conector o skill y una hebra por IA; el nudo dice que ya está lista. A la derecha, qué abre, aprobarlo, qué ofrece, la ficha y lo que cada CLI ya tiene | `modulos/capacidades/` |
+| Otra app | Elegir qué ventana se presta y, en el hilo, lo que ve la IA con «Tomar el control» y «Quitar permiso». Al preguntar, Malacate se pone adelante | `modulos/escritorio/` |
 | Equipo: Aprendizaje | Preguntas, ajustes con su porqué y «Deshacer», lo que falta por saber, turnos por IA, pausa y borrado. Detalle en [aprendizaje](aprendizaje.md) | `modulos/aprendizaje/` |
 | Ajustes: Apariencia | Fondo tejido o liso, y colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
 

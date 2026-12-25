@@ -285,6 +285,29 @@ fn rf_70_fuera_de_este_equipo_siempre_se_pregunta() {
 }
 
 #[test]
+fn rf_72_lo_delicado_se_pregunta_en_todos_los_modos() {
+    use contratos::permisos::PasoEscritorio::{self, *};
+    let carpeta = tempfile::tempdir().unwrap();
+    let ver = |modo, paso: PasoEscritorio, delicado| {
+        let accion = Accion::Manejar { paso, delicado, ventana: "Blender: casa".into(), que: "x".into() };
+        match permisos::evaluar(modo, &accion, carpeta.path()) {
+            Veredicto::Permitir => "si",
+            Veredicto::Preguntar { recordable, .. } => {
+                assert!(!recordable, "nada del escritorio se permite para siempre");
+                "pregunta"
+            }
+            Veredicto::Negar { .. } => "no",
+        }
+    };
+    let fila =
+        |modo| [ver(modo, Pedir, false), ver(modo, Ver, false), ver(modo, Raton, false), ver(modo, Teclado, true)];
+    assert_eq!(fila(Modo::Plan), ["pregunta", "si", "no", "no"]);
+    assert_eq!(fila(Modo::Preguntar), ["pregunta", "si", "pregunta", "pregunta"]);
+    assert_eq!(fila(Modo::Auto), ["pregunta", "si", "si", "pregunta"]);
+    assert_eq!(fila(Modo::SinFreno), ["pregunta", "si", "si", "pregunta"]);
+}
+
+#[test]
 fn rf_77_una_pregunta_se_contesta_completa_y_se_entrega_una_vez() {
     use contratos::permisos::{Opcion, Pregunta};
     let mesa = Mesa::nueva();

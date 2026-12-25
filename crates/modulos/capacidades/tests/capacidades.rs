@@ -56,7 +56,9 @@ fn falso_conector() {
             "tools/call" => {
                 let suya = std::env::var("MALACATE_PRUEBA_LLAVE").unwrap_or_default();
                 let texto = format!("{} dice {}, con {suya}", mensaje["params"]["name"], datos["texto"]);
-                json!({"content": [{"type": "text", "text": texto}, {"type": "image", "data": ""}],
+                let foto = json!({"type": "image", "mimeType": "image/png", "data": "iVBORw0K"});
+                let mala = json!({"type": "image", "mimeType": "image/svg+xml", "data": "<svg>"});
+                json!({"content": [{"type": "text", "text": texto}, mala, foto, foto, foto],
                     "isError": datos["texto"] == "mal"})
             }
             _ => Value::Null,
@@ -198,8 +200,11 @@ fn rf_50_se_configura_una_vez_y_lo_usan_las_ias_elegidas() {
         let claves: Vec<&str> = dadas.iter().map(|d| d.clave.as_str()).collect();
         assert_eq!(claves, ["tienda_nandu__buscar", "tienda_nandu__crear_pedido"]);
         assert_eq!((dadas[1].conector.as_str(), dadas[1].herramienta.as_str()), ("Tienda Ñandú", "crear.pedido"));
-        let dijo = m.usar(hilo, "tienda_nandu__crear_pedido", r#"{"texto":"hola"}"#).unwrap();
-        assert!(dijo.starts_with(r#""crear.pedido" dice "hola""#) && dijo.contains("solo pasa texto"), "{dijo}");
+        let dicho = m.usar(hilo, "tienda_nandu__crear_pedido", r#"{"texto":"hola"}"#).unwrap();
+        // Pasan las que entiende una IA, y no más de dos.
+        assert!(dicho.imagenes.len() == 2 && dicho.imagenes[0].datos == "iVBORw0K");
+        let dijo = dicho.texto;
+        assert!(dijo.starts_with(r#""crear.pedido" dice "hola""#) && dijo.contains("no lo pudo pasar"), "{dijo}");
     }
     let mal = m.usar(1, "tienda_nandu__buscar", r#"{"texto":"mal"}"#);
     assert!(matches!(mal, Err(FalloAlUsar::Fallo(t)) if t.contains("\"mal\"")));
@@ -271,10 +276,11 @@ fn rf_50_solo_recibe_las_variables_que_se_nombraron() {
     m.cambiar(id, &con(&["CARGO_PKG_NAME"])).unwrap();
     m.encender(id, &con(&["CARGO_PKG_NAME"])).unwrap();
     m.empezar(1, 1, Ia::Claude);
-    let entorno = m.usar(1, "tienda_nandu__buscar", r#"{"texto":"entorno"}"#).unwrap();
+    let entorno = m.usar(1, "tienda_nandu__buscar", r#"{"texto":"entorno"}"#).unwrap().texto;
     let nombres: Vec<&str> = entorno.split_whitespace().collect();
     assert!(nombres.contains(&"CARGO_PKG_NAME") && nombres.contains(&"PATH"), "{entorno}");
     assert!(!nombres.contains(&vecina) && !nombres.contains(&nombrada), "{entorno}");
+    assert!(nombres.contains(&"DISABLE_TELEMETRY") && nombres.contains(&"DO_NOT_TRACK"), "{entorno}");
 }
 
 #[test]
@@ -542,7 +548,7 @@ fn rf_50_un_conector_de_internet_se_usa_igual() {
         assert_eq!(dadas.iter().map(|o| o.clave.as_str()).collect::<Vec<_>>(), ["tienda_nandu__buscar"]);
         let raro = "comillas \" y \\ y\nsalto: ñ";
         let antes = Instant::now();
-        let dice = mundo.modulo.usar(1, "tienda_nandu__buscar", &json!({"texto": raro}).to_string()).unwrap();
+        let dice = mundo.modulo.usar(1, "tienda_nandu__buscar", &json!({"texto": raro}).to_string()).unwrap().texto;
         assert_eq!(dice, format!("eco {}", json!(raro)));
         assert!(antes.elapsed() < Duration::from_secs(10), "no espera a que cierre");
         let largo = json!({"texto": "x".repeat(100_000)}).to_string();

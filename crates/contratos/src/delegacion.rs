@@ -1,4 +1,4 @@
-//! Contrato de `delegacion`, versión 0.4.0. Ver los ADR 0016 y 0027.
+//! Contrato de `delegacion`, versión 0.5.0. Ver los ADR 0016, 0027 y 0039.
 
 use crate::capacidades::Ofrecida;
 use crate::hilos::{Hilo, Parte};
@@ -49,9 +49,30 @@ pub trait Ayudantes: Send + Sync {
     /// Las de los conectores que esa IA tiene en este turno.
     fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida>;
     /// Pregunta a la persona si hace falta y la usa: puede tardar hasta `ESPERA_MAXIMA`.
-    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, String>;
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, String>;
     /// Deja una decisión para que la persona diga si toda IA del proyecto debe saberla.
     fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar>;
+}
+
+/// Lo que contesta una herramienta.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Dicho {
+    pub texto: String,
+    pub imagenes: Vec<ImagenDicha>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ImagenDicha {
+    /// `image/png`, `image/jpeg` o `image/webp`.
+    pub tipo: String,
+    /// En base64.
+    pub datos: String,
+}
+
+impl From<String> for Dicho {
+    fn from(texto: String) -> Self {
+        Self { texto, imagenes: Vec::new() }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

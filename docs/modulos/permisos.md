@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.10.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.11.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -37,6 +37,17 @@ Si una CLI no permite interceptar una de estas acciones, la app lo dice y no ofr
 ## Preguntas de la IA
 
 Una IA puede preguntar algo con opciones (`Accion::Preguntar`). Espera a la persona **en todos los modos**. `contestar` guarda la respuesta y `contestado` la entrega una sola vez; aprobar sin contestar devuelve `FaltaContestar`. No crea reglas ni admite «recordar».
+
+## La ventana de otra app
+
+`Accion::Manejar` es un paso en la ventana que la persona prestó ([ADR 0039](../adr/0039-una-ia-usa-la-ventana-de-otra-app.md)). Nunca se recuerda.
+
+| Paso | Qué pasa |
+|---|---|
+| Pedir la ventana | Pregunta siempre |
+| Mirarla | Procede |
+| Usarla | Procede; en Preguntar pregunta y en Plan se niega |
+| Algo delicado: borrar, enviar, comprar, cerrar | Pregunta siempre, también en Sin freno |
 
 ## El freno construido
 

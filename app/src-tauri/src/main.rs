@@ -11,7 +11,9 @@ mod portapapeles;
 mod taller;
 mod vista;
 
+use contratos::avisos::Aviso;
 use contratos::hilos::Estado;
+use contratos::permisos::{Accion, Solicitud};
 use contratos::respaldos::Respaldo;
 use std::error::Error;
 use std::ffi::OsString;
@@ -223,6 +225,12 @@ fn main() -> ExitCode {
             vista::pagina_de_ia,
             vista::tomar_pagina,
             vista::cerrar_pagina,
+            comandos::ventanas_abiertas,
+            comandos::prestar_ventana,
+            comandos::escritorio_de_ia,
+            comandos::recorte_de_ia,
+            comandos::tomar_escritorio,
+            comandos::quitar_ventana,
         ]))
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
@@ -324,6 +332,13 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let pantalla = app.clone();
     std::thread::spawn(move || {
         for aviso in avisos {
+            // La otra app quedó adelante y tapa la pregunta.
+            if let Aviso::Permiso(Solicitud { accion: Accion::Manejar { .. }, .. }) = &aviso
+                && let Some(ventana) = pantalla.get_webview_window("principal")
+            {
+                let _ = ventana.set_focus();
+                let _ = ventana.request_user_attention(Some(tauri::UserAttentionType::Critical));
+            }
             let _ = pantalla.emit_to("principal", "aviso", aviso);
         }
     });
