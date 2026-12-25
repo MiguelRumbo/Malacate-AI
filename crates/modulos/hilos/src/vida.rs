@@ -93,7 +93,7 @@ impl Interno {
         if let Some(pedido) = &nuevo.repositorio {
             // Viene de la pantalla: solo vale uno del proyecto, y sin que se haya vuelto un enlace.
             let suyo =
-                proyecto.repositorios().any(|r| r == pedido) && pedido.canonicalize().is_ok_and(|r| r == *pedido);
+                proyecto.repositorios().any(|r| r == pedido) && nucleo::ruta_real(pedido).is_ok_and(|r| r == *pedido);
             carpeta = suyo.then(|| pedido.clone()).ok_or_else(|| {
                 ErrorHilos::CopiaInvalida("Ese repositorio ya no es de este proyecto o cambió de lugar".into())
             })?;

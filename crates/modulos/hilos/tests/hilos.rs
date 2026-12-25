@@ -757,7 +757,7 @@ fn historia_por_paginas() {
 #[test]
 fn rf_23_abre_un_hilo_sobre_la_copia_elegida() {
     let mundo = Mundo::nuevo();
-    let copia = mundo.carpeta.path().canonicalize().unwrap().join("copia");
+    let copia = nucleo::ruta_real(mundo.carpeta.path()).unwrap().join("copia");
     std::fs::create_dir(&copia).unwrap();
     assert!(matches!(mundo.hilos.de_copia(1, &copia), Err(ErrorHilos::CopiaInvalida(_))));
     mundo.git.1.lock().unwrap().push(copia.clone());

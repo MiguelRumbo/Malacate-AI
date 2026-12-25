@@ -126,13 +126,13 @@ impl Montajes {
 
 pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
     let falla = |que: &str| ErrorMotor::Falla(format!("No pude encerrar a la IA: {que}"));
-    let casa = pedido.casa.canonicalize().map_err(|e| falla(&e.to_string()))?;
-    let carpeta = pedido.carpeta.canonicalize().map_err(|e| falla(&e.to_string()))?;
+    let casa = nucleo::ruta_real(pedido.casa).map_err(|e| falla(&e.to_string()))?;
+    let carpeta = nucleo::ruta_real(pedido.carpeta).map_err(|e| falla(&e.to_string()))?;
     if casa.starts_with(&carpeta) {
         return Err(falla("la carpeta del proyecto contiene la carpeta personal"));
     }
     let programa = buscar(pedido.programa)?;
-    let programa = programa.canonicalize().unwrap_or(programa);
+    let programa = nucleo::ruta_real(&programa).unwrap_or(programa);
     let hallado = revisar(&carpeta).ok_or_else(|| falla("el proyecto es demasiado grande para revisarlo"))?;
 
     let mut m = Montajes::default();
@@ -141,7 +141,7 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
     m.poner(&[&"--dev", &"/dev", &"--proc", &"/proc"]);
     VACIAS.iter().map(Path::new).filter(|v| v.is_dir()).for_each(|v| m.vaciar(v));
     // Sin este archivo no hay internet.
-    if let Some(nombres) = Path::new("/etc/resolv.conf").canonicalize().ok().filter(|r| r.starts_with("/run")) {
+    if let Some(nombres) = nucleo::ruta_real(Path::new("/etc/resolv.conf")).ok().filter(|r| r.starts_with("/run")) {
         m.leer(&nombres);
     }
     m.vaciar(&casa);
@@ -149,7 +149,7 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
     let mut rutas = Vec::new();
     let mut herramientas = BTreeSet::from([casa.join(".rustup")]);
     for ruta in env::var_os("PATH").iter().flat_map(env::split_paths) {
-        let Ok(ruta) = ruta.canonicalize() else { continue };
+        let Ok(ruta) = nucleo::ruta_real(&ruta) else { continue };
         if !ruta.starts_with(&casa) {
             rutas.push(ruta);
         } else if ruta != casa && ![".claude", ".codex"].iter().any(|o| ruta.starts_with(casa.join(o))) {
@@ -191,7 +191,7 @@ pub fn encerrar(pedido: &Pedido<'_>) -> Result<Encierro, ErrorMotor> {
 
     // Antes que el proyecto: si una lo contiene, el proyecto sigue siendo suyo.
     for lectura in pedido.lecturas {
-        let real = lectura.canonicalize().ok().filter(|r| !casa.starts_with(r));
+        let real = nucleo::ruta_real(lectura).ok().filter(|r| !casa.starts_with(r));
         let real = real.ok_or_else(|| falla("una carpeta adjunta ya no se puede abrir"))?;
         let hallado = revisar(&real).ok_or_else(|| falla("una carpeta adjunta es demasiado grande para revisarla"))?;
         m.leer(&real);
@@ -314,14 +314,14 @@ fn abrir_llavero(clave: &str) -> Result<Option<Llavero>, ErrorMotor> {
 /// En una copia (worktree), `.git` es un archivo que apunta al repositorio principal.
 fn git_comun(carpeta: &Path) -> Option<PathBuf> {
     let texto = fs::read_to_string(carpeta.join(".git")).ok()?;
-    let propia = carpeta.join(texto.strip_prefix("gitdir:")?.trim()).canonicalize().ok()?;
+    let propia = nucleo::ruta_real(carpeta.join(texto.strip_prefix("gitdir:")?.trim())).ok()?;
     // Un repositorio ajeno podría apuntar a cualquier carpeta; Git anota en ambos lados.
     let vuelta = fs::read_to_string(propia.join("gitdir")).ok()?;
-    if Path::new(vuelta.trim()).canonicalize().ok()? != carpeta.join(".git") {
+    if nucleo::ruta_real(Path::new(vuelta.trim())).ok()? != carpeta.join(".git") {
         return None;
     }
     let comun = fs::read_to_string(propia.join("commondir")).ok()?;
-    let comun = propia.join(comun.trim()).canonicalize().ok()?;
+    let comun = nucleo::ruta_real(propia.join(comun.trim())).ok()?;
     // Las dos anotaciones las puede escribir la IA dentro del proyecto; esta carpeta, no.
     (propia.parent() == Some(&comun.join("worktrees")) && !propia.starts_with(carpeta)).then_some(comun)
 }
@@ -411,7 +411,7 @@ fn revisar(carpeta: &Path) -> Option<Hallado> {
             let credencial = !protegida && es_credencial(&nombre);
             if tipo.is_symlink() {
                 // Un enlace no se puede montar: se vigila, y se protege su destino si está en el proyecto.
-                let destino = ruta.canonicalize().ok().filter(|d| d.starts_with(carpeta) && d != carpeta);
+                let destino = nucleo::ruta_real(&ruta).ok().filter(|d| d.starts_with(carpeta) && d != carpeta);
                 if protegida {
                     hallado.protegidas.insert((ruta, identidad(&entrada.metadata().ok()?)));
                     if let Some(destino) = destino {

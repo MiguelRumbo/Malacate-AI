@@ -31,9 +31,9 @@ pub struct Ruta {
 impl Carpeta {
     pub fn abrir(dada: &Path) -> R<Self> {
         const GENERAL: &str = "La carpeta del hilo no es la de un proyecto";
-        let real = dada.canonicalize().map_err(|_| GENERAL)?;
+        let real = nucleo::ruta_real(dada).map_err(|_| GENERAL)?;
         let casa = std::env::home_dir().ok_or(GENERAL)?;
-        let casa = casa.canonicalize().unwrap_or(casa);
+        let casa = nucleo::ruta_real(&casa).unwrap_or(casa);
         if !dada.is_absolute() || !real.is_dir() || casa.starts_with(&real) {
             return Err(GENERAL);
         }
@@ -51,7 +51,7 @@ impl Carpeta {
             otro => return otro,
         };
         // Resuelto del todo: un enlace puesto dentro no lleva a otro lado.
-        let real = ruta.canonicalize().map_err(|_| RUTA_DUDOSA)?;
+        let real = nucleo::ruta_real(ruta).map_err(|_| RUTA_DUDOSA)?;
         let relativa = self.lecturas.iter().find_map(|l| real.strip_prefix(l).ok()).ok_or(fallo)?;
         permitida(&nombres(relativa), false)?;
         permitida(&nombres(Path::new(ruta.file_name().unwrap_or_default())), false)?;
@@ -73,11 +73,12 @@ impl Carpeta {
         {
             return Err(RUTA_DUDOSA);
         }
-        let raiz = Path::new("/");
+        // `/`, o `C:\` en Windows. Vacía si la ruta es relativa.
+        let raiz = ruta.ancestors().last().filter(|r| !r.as_os_str().is_empty() && ruta.has_root());
         let (mut real, resto) = if let Ok(r) = ruta.strip_prefix(&self.dada).or_else(|_| ruta.strip_prefix(&self.real))
         {
             (self.real.clone(), r)
-        } else if let Ok(r) = ruta.strip_prefix(raiz) {
+        } else if let Some((raiz, r)) = raiz.and_then(|raiz| Some((raiz, ruta.strip_prefix(raiz).ok()?))) {
             (raiz.to_path_buf(), r)
         } else {
             (base.to_path_buf(), ruta)
@@ -89,13 +90,18 @@ impl Carpeta {
                 Component::ParentDir => {
                     real.pop();
                 }
+                Component::Normal(nombre) if cfg!(windows) && con_otro_nombre(&nombre.to_string_lossy()) => {
+                    return Err(RUTA_DUDOSA);
+                }
                 Component::Normal(nombre) => {
                     real.push(nombre);
                     match fs::symlink_metadata(&real) {
                         Ok(m) if m.is_symlink() => {
                             por_enlace = true;
-                            real = real.canonicalize().map_err(|_| RUTA_DUDOSA)?;
+                            real = nucleo::ruta_real(&real).map_err(|_| RUTA_DUDOSA)?;
                         }
+                        // `ENV~1` es otro nombre de `.env`; `HEAD~1` no es ningún archivo.
+                        Ok(_) if cfg!(windows) && nombre.to_string_lossy().contains('~') => return Err(RUTA_DUDOSA),
                         Ok(_) => {}
                         Err(e) if e.kind() == ErrorKind::NotFound => {}
                         Err(_) => return Err(RUTA_DUDOSA),
@@ -154,6 +160,11 @@ impl Carpeta {
 fn nombres(ruta: &Path) -> Vec<String> {
     // En macOS y Windows `.GIT` y `.git` son la misma carpeta.
     ruta.components().map(|c| c.as_os_str().to_string_lossy().to_lowercase()).collect()
+}
+
+/// Windows abre `.env` también como `.env.` o `.env::$DATA`: así se escaparía de la lista de llaves.
+fn con_otro_nombre(nombre: &str) -> bool {
+    nombre.contains(':') || (nombre.ends_with(['.', ' ']) && nombre.contains(|c| c != '.'))
 }
 
 fn permitida(nombres: &[String], escribe: bool) -> R {

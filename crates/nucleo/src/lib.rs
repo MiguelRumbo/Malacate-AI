@@ -19,7 +19,7 @@ pub use ajustes::{guardar_ajustes, leer_ajustes};
 pub use avisos::Avisos;
 pub use base::{Base, ErrorBase};
 pub use candado::{Candado, ErrorCandado, candado};
-pub use carpetas::carpeta_de_trabajo;
+pub use carpetas::{carpeta_de_trabajo, ruta_real};
 pub use equipo::leer_equipo;
 pub use nombres::{es_credencial, es_protegida};
 pub use procesos::{colgar, cortar, cortar_grupo, en_su_grupo};

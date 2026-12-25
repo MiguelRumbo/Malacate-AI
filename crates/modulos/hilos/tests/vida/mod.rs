@@ -515,7 +515,7 @@ fn rf_34_un_hilo_lee_la_copia_de_otro_y_quien_compara_a_ciegas_no() {
         esperar("que le llegue", || mundo.claude.registro.mensajes().len() > van);
         mundo.claude.registro.recibidos.lock().unwrap().last().unwrap().lecturas.clone()
     };
-    let suya = copia(&pago).canonicalize().unwrap();
+    let suya = nucleo::ruta_real(copia(&pago)).unwrap();
     assert!(lecturas(nuevo("Correo", "avisa")).contains(&suya));
     assert!(!lecturas(Nuevo { ciego: true, ..nuevo("A ciegas", "avisa") }).contains(&suya));
     mundo.hilos.borrar(pago.id).unwrap();

@@ -28,7 +28,7 @@ fn nombre(ruta: &Path) -> Result<String, ErrorContexto> {
 }
 
 pub fn archivo(ruta: &Path) -> Result<Archivo, ErrorContexto> {
-    let real = ruta.canonicalize().map_err(|e| no(format!("No pude abrirlo: {e}.")))?;
+    let real = nucleo::ruta_real(ruta).map_err(|e| no(format!("No pude abrirlo: {e}.")))?;
     let elegido = nombre(ruta)?;
     if es_credencial(&elegido) || es_credencial(&nombre(&real)?) {
         return Err(no("Por su nombre, guarda contraseñas o llaves."));
@@ -119,8 +119,8 @@ pub fn copiar(raiz: &Path, a: &Adjunto, datos: &[u8]) -> Result<(), ErrorContext
 /// Dónde lo lee una IA. `None` si ya no está o es un enlace.
 pub fn ruta(raiz: &Path, a: &Adjunto) -> Option<PathBuf> {
     match &a.origen {
-        Origen::Archivo => carpeta(raiz, a).join(&a.nombre).canonicalize().ok(),
-        Origen::Carpeta { ruta } => ruta.canonicalize().ok().filter(|r| r.is_dir()),
+        Origen::Archivo => nucleo::ruta_real(carpeta(raiz, a).join(&a.nombre)).ok(),
+        Origen::Carpeta { ruta } => nucleo::ruta_real(ruta).ok().filter(|r| r.is_dir()),
         Origen::Enlace { .. } => None,
     }
 }

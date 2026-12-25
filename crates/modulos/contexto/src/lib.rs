@@ -48,7 +48,7 @@ impl ModuloContexto {
     /// `raiz` es donde se copian los adjuntos y `casa`, la carpeta personal: ni ella ni una que la contenga se vincula.
     pub fn abrir(base: Base, raiz: &Path, casa: &Path) -> Result<Self, ErrorContexto> {
         repositorio::migrar(&base).map_err(de_base)?;
-        let casa = casa.canonicalize().map_err(|e| ErrorContexto::Base(e.to_string()))?;
+        let casa = nucleo::ruta_real(casa).map_err(|e| ErrorContexto::Base(e.to_string()))?;
         Ok(Self { base, raiz: raiz.into(), casa })
     }
 

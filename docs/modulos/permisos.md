@@ -55,6 +55,7 @@ En Auto solo procede lo que se reconoce por completo como seguro. Si una parte d
 También pregunta por:
 
 - Rutas que salen de la copia, también con `..` o enlaces simbólicos.
+- En Windows, los otros nombres de un archivo: `.env.`, `.env::$DATA` o `ENV~1` abren `.env`.
 - Contraseñas y llaves (`.env`, `*.pem`, `id_rsa`…), también si una búsqueda en toda una carpeta las alcanza.
 - Un token guardado en `.git/config`, si la búsqueda lo alcanza.
 - Comandos en segundo plano (`&`), porque seguirían vivos tras el turno.

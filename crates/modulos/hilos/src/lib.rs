@@ -236,7 +236,7 @@ impl Interno {
 
     /// Dónde trabaja el hilo. Se comprueba cada vez: cambiada por un enlace, la IA trabajaría donde nadie aprobó.
     fn carpeta(&self, hilo: &Hilo, proyecto: &Proyecto) -> Result<PathBuf, Motivo> {
-        let real = |c: &Path| c.canonicalize().is_ok_and(|r| r == c);
+        let real = |c: &Path| nucleo::ruta_real(c).is_ok_and(|r| r == c);
         if !real(&proyecto.carpeta) {
             let carpeta = proyecto.carpeta.display();
             return Err(Motivo::Error(format!("La carpeta {carpeta} ya no está ahí o ahora es un enlace a otra")));

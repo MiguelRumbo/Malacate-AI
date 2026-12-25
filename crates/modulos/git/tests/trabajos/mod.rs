@@ -11,7 +11,7 @@ fn cabeza(carpeta: &Path) -> String {
 #[test]
 fn rf_42_lo_publicado_es_lo_del_servidor_si_se_conoce() {
     let t = tempdir().unwrap();
-    let base = t.path().canonicalize().unwrap();
+    let base = nucleo::ruta_real(t.path()).unwrap();
     let r = base.join("tienda");
     repo(&r);
     assert_eq!(ModuloGit.publicado(&r).unwrap(), None);
@@ -28,6 +28,19 @@ fn rf_42_lo_publicado_es_lo_del_servidor_si_se_conoce() {
     guardar(&r, "dos, sin publicar");
     let p = ModuloGit.publicado(&r).unwrap().unwrap();
     assert_eq!((p.rama.as_str(), p.commit, p.remoto), ("origin/main", publicado, true));
+}
+
+#[test]
+fn rnf_08_la_copia_se_lista_escrita_igual_que_al_crearla() {
+    let t = tempdir().unwrap();
+    let base = nucleo::ruta_real(t.path()).unwrap();
+    let r = base.join("tienda");
+    repo(&r);
+    guardar(&r, "uno");
+    let creada = ModuloGit.crear(&r, &base.join("copias"), "pago", None).unwrap();
+    let copias = ModuloGit.copias(&r).unwrap();
+    assert_eq!(copias.len(), 1);
+    assert_eq!(copias[0].carpeta.to_str(), creada.carpeta.to_str(), "la pantalla las compara como texto");
 }
 
 #[test]

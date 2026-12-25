@@ -210,7 +210,7 @@ impl Taller {
         );
         let git: Arc<dyn Git> = Arc::new(ModuloGit);
         // Si la carpeta personal es un enlace, las copias van en la de verdad.
-        let copias = casa.canonicalize().unwrap_or(casa.into()).join("Malacate");
+        let copias = nucleo::ruta_real(casa).unwrap_or(casa.into()).join("Malacate");
         let papelera = hilos::papelera(&copias);
         let programa = std::env::current_exe().map_err(|e| falla(e.to_string()))?;
         // Es opcional: si no puede escuchar, cada hilo trabaja solo.
@@ -651,7 +651,7 @@ mod pruebas {
     #[test]
     fn rf_37_una_ia_pide_ayudantes_y_propone_hilos() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (carpeta, casa, datos) = (base.join("tienda"), base.join("casa"), base.join("datos"));
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
@@ -773,7 +773,7 @@ mod pruebas {
     #[test]
     fn rf_31_un_hilo_nace_entrega_se_borra_y_vuelve_con_git_real() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
@@ -834,7 +834,7 @@ mod pruebas {
     #[test]
     fn rf_81_se_sigue_por_otro_camino_desde_un_turno() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
@@ -910,7 +910,7 @@ mod pruebas {
     fn rf_40_se_revisa_lo_que_hizo_un_hilo_y_las_notas_le_llegan() {
         use contratos::git::{ClaseCambio, ClaseLinea, Detalle};
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
         std::fs::create_dir(&carpeta).unwrap();
         std::fs::create_dir(&casa).unwrap();
@@ -984,7 +984,7 @@ mod pruebas {
     #[test]
     fn rf_44_dos_repositorios_en_un_proyecto() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (tienda, servidor, ajeno, casa) =
             (base.join("tienda"), base.join("servidor"), base.join("ajeno"), base.join("casa"));
         std::fs::create_dir(&casa).unwrap();
@@ -1093,7 +1093,7 @@ mod pruebas {
     #[test]
     fn rf_61_nada_dice_cual_es_cual_antes_de_elegir() {
         let raiz = tempfile::tempdir().unwrap();
-        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
         let avisos = taller.avisos.escuchar();
         let ias = [Ia::Claude, Ia::Codex];
         let mitad = taller.comparaciones.comparar(proyecto, a_comparar("cambia el color", ias)).unwrap();
@@ -1121,7 +1121,7 @@ mod pruebas {
     #[test]
     fn rf_61_elegir_revela_y_guarda() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (taller, proyecto) = para_comparar(&base);
         let comparar = |que: &str| {
             let id = taller.comparaciones.comparar(proyecto, a_comparar(que, [Ia::Claude, Ia::Codex])).unwrap().id;
@@ -1180,7 +1180,7 @@ mod pruebas {
     #[test]
     fn rf_61_un_permiso_se_ve_y_la_comparacion_sobrevive_a_cerrar_la_app() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (taller, proyecto) = para_comparar(&base);
         let ias = [Ia::Claude, Ia::Codex];
         let id = taller.comparaciones.comparar(proyecto, a_comparar("publica", ias)).unwrap().id;
@@ -1214,7 +1214,7 @@ mod pruebas {
     #[test]
     fn rf_74_una_regla_se_ensaya_sin_saber_cual_la_lleva() {
         let raiz = tempfile::tempdir().unwrap();
-        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
         let ensayo = |regla: &str| Some(Ensayo { regla: regla.into(), propuesta: None });
         let ias = [Ia::Codex, Ia::Codex];
         for mala in [" ", "La clave es password=Xk39dkLmmq2", &"a".repeat(2001)] {
@@ -1301,7 +1301,7 @@ mod pruebas {
     #[test]
     fn rf_60_cambio_con_revision_da_los_mismos_pasos_dos_veces() {
         let raiz = tempfile::tempdir().unwrap();
-        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
         let receta = taller.pipelines.todos(proyecto).unwrap().remove(0);
         let correr = || {
             // El primer intento no le gusta a la revisión.
@@ -1344,7 +1344,7 @@ mod pruebas {
     #[test]
     fn rf_60_un_comando_que_falla_detiene_y_la_ia_recibe_por_que() {
         let raiz = tempfile::tempdir().unwrap();
-        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
         // Solo pasa cuando el archivo de prueba ya cambió dos veces.
         let orden = "echo Falta un renglón; test $(wc -l < malacate-demo.md) -ge 3".to_string();
         let pasos = vec![paso("Construir", Tarea::Implementar, false), Paso::Comprobar { orden }];
@@ -1375,7 +1375,7 @@ mod pruebas {
     #[test]
     fn rf_60_la_revision_vuelve_dos_veces_y_despues_pregunta() {
         let raiz = tempfile::tempdir().unwrap();
-        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
         let pasos = vec![paso("Construir", Tarea::Implementar, false), paso("Revisar", Tarea::Revisar, true)];
         let suyo = taller.pipelines.crear(proyecto, &receta(pasos)).unwrap().id;
         let id = taller.pipelines.iniciar(suyo, encargo("corrige el botón")).unwrap().id;
@@ -1405,7 +1405,7 @@ mod pruebas {
     #[test]
     fn rf_60_cerrar_la_app_no_repite_ni_pierde_un_paso() {
         let raiz = tempfile::tempdir().unwrap();
-        let base = raiz.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
         let (taller, proyecto) = para_comparar(&base);
         let lento = Paso::Comprobar { orden: "test -e ya || { touch ya; sleep 30; }".into() };
         let pasos = vec![paso("Construir", Tarea::Implementar, false), Paso::Aprobar, lento];
@@ -1465,7 +1465,7 @@ mod pruebas {
     fn rf_76_lo_programado_abre_su_hilo_y_no_decide_por_la_persona() {
         use contratos::agenda::*;
         let raiz = tempfile::tempdir().unwrap();
-        let (taller, proyecto) = para_comparar(&raiz.path().canonicalize().unwrap());
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
         let programa = |objetivo: &str, quien| Programa {
             titulo: "Revisar pendientes".into(),
             objetivo: objetivo.into(),

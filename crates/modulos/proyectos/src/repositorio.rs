@@ -18,6 +18,11 @@ const PASOS: &[&str] = &[
     carpeta TEXT PRIMARY KEY,
     proyecto INTEGER NOT NULL REFERENCES proyectos (id)
 )",
+    // La 0.1.0 guardaba en Windows `\\?\C:\…`, que Git no abre.
+    r"UPDATE proyectos SET carpeta = substr(carpeta, 5) WHERE carpeta LIKE '\\?\_:\%';
+UPDATE proyectos_repositorios SET carpeta = substr(carpeta, 5) WHERE carpeta LIKE '\\?\_:\%';
+UPDATE proyectos SET carpeta = '\\' || substr(carpeta, 9) WHERE carpeta LIKE '\\?\UNC\%';
+UPDATE proyectos_repositorios SET carpeta = '\\' || substr(carpeta, 9) WHERE carpeta LIKE '\\?\UNC\%';",
 ];
 
 const COLUMNAS: &str = "id, nombre, carpeta, reglas,

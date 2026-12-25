@@ -1,0 +1,4 @@
+disallowed-methods = [
+    { path = "std::fs::canonicalize", reason = "en Windows devuelve `\\\\?\\C:\\…`, que Git no abre: usa `nucleo::ruta_real`" },
+    { path = "std::path::Path::canonicalize", reason = "en Windows devuelve `\\\\?\\C:\\…`, que Git no abre: usa `nucleo::ruta_real`" },
+]

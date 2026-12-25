@@ -40,7 +40,7 @@ fn nombres(accion: &Accion, lugar: &Lugar) -> Vec<String> {
             .iter()
             .flat_map(|r| {
                 let entera = sin_vueltas(&lugar.carpeta.join(r));
-                let real = entera.canonicalize().unwrap_or_else(|_| entera.clone());
+                let real = nucleo::ruta_real(&entera).unwrap_or_else(|_| entera.clone());
                 [r.clone(), entera, real].map(|r| llano(&r.to_string_lossy()))
             })
             .collect(),

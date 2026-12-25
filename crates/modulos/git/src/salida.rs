@@ -278,7 +278,7 @@ mod pruebas {
     #[test]
     fn rf_41_publica_solo_lo_que_se_vio_y_nunca_pisa() {
         let t = tempfile::tempdir().unwrap();
-        let base = t.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(t.path()).unwrap();
         let (r, servidor, trampa) = (base.join("tienda"), base.join("servidor.git"), base.join("trampa.git"));
         fs::create_dir(&r).unwrap();
         git(&r, &["init", "-q", "-b", "main"]);
@@ -330,7 +330,7 @@ mod pruebas {
     #[test]
     fn rf_71_la_copia_que_se_manda_solo_tiene_esa_rama() {
         let t = tempfile::tempdir().unwrap();
-        let base = t.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(t.path()).unwrap();
         let (r, lugar) = (base.join("tienda"), base.join("nube/1"));
         fs::create_dir(&r).unwrap();
         git(&r, &["init", "-q", "-b", "main"]);
@@ -365,7 +365,7 @@ mod pruebas {
     #[test]
     fn rf_71_trae_una_rama_sin_tocar_nada_ni_obedecer_al_repositorio() {
         let t = tempfile::tempdir().unwrap();
-        let base = t.path().canonicalize().unwrap();
+        let base = nucleo::ruta_real(t.path()).unwrap();
         let (r, servidor, otra) = (base.join("tienda"), base.join("servidor.git"), base.join("otra"));
         fs::create_dir(&r).unwrap();
         git(&r, &["init", "-q", "-b", "main"]);
