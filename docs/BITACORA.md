@@ -786,3 +786,12 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Al compilar en Windows:** tres pares de archivos solo se distinguían por la mayúscula y ahí se confundían. Se renombraron y una prueba lo vigila.
 **Comprobado:** las pruebas de Rust y de la pantalla; en la ventana de Linux con los datos de la prueba, el visto bueno en «Te necesita», la rama de cada hilo, el ajuste de línea, Cambios por archivo, que se ofrece permitir un programa, y juntar; y que el `.deb` se arma.
 **Sin comprobar:** usarla en Windows, instalar el `.deb`, e instalar librerías desde el botón.
+
+## 2026-12-24: La versión 0.1.0 no se publicó
+
+- [MiguelRumbo] «arregla el error del CI que salio en main».
+- [Claude→MiguelRumbo] Reunir los instaladores y sus huellas en un trabajo aparte, que también corre en el pull request → [ADR 0037](adr/0037-instaladores-y-publicacion.md), punto 4.
+
+**Qué pasaba:** los instaladores de Linux y Windows se hicieron bien, pero llegaban dentro de carpetas y el paso de las huellas falló. No se creó ninguna versión.
+**Hecho:** cada instalador se guarda sin carpeta, y lo que se publica se arma y se revisa antes de publicar.
+**Sin comprobar:** crear la versión en GitHub, que solo ocurre con una etiqueta. La etiqueta `v0.1.0` apunta al flujo viejo: hay que volver a ponerla después de unir esto.

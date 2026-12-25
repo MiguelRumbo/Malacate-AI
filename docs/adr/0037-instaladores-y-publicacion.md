@@ -14,7 +14,7 @@ Hasta ahora la app se abría compilándola. Para probarla en Windows hace falta 
 1. **Una etiqueta `v0.1.0` publica.** GitHub compila en Windows y en Linux y crea la versión con los dos instaladores y sus huellas SHA-256. La etiqueta debe ser igual a la versión de `Cargo.toml`.
 2. **`.deb` para Linux e instalador NSIS para Windows**, solo para el usuario actual: no pide permisos de administrador.
 3. **Se empaqueta con `@tauri-apps/cli`** 2.13.1, la herramienta oficial de Tauri (MIT o Apache-2.0), fijada en `package-lock.json`. Solo se usa al compilar.
-4. **Un pull request que toca el empaquetado hace los instaladores sin publicarlos.** Solo el paso que publica puede escribir en el repositorio.
+4. **Un pull request que toca el empaquetado hace los instaladores y los reúne con sus huellas, sin publicarlos.** La etiqueta publica justo eso. Solo el paso que publica puede escribir en el repositorio.
 5. **Las notas van en `docs/versiones/`**, en español y para quien usa la app.
 
 ## Consecuencias
