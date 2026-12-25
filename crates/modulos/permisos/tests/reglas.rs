@@ -362,9 +362,21 @@ fn rf_21_un_programa_se_permite_durante_un_hilo_y_los_frenos_siguen() {
     ] {
         motivo(en(7, Modo::Auto, comando));
     }
-    for comando in
-        ["git push", "rm a.txt", "xargs ls", "eval ls", "npx --yes tsc", "node -e 1", "gh pr list", "a.sh $X"]
-    {
+    for comando in [
+        "git push",
+        "rm a.txt",
+        "xargs ls",
+        "eval ls",
+        "npx --yes tsc",
+        "node -e 1",
+        "gh pr list",
+        "a.sh $X",
+        "python3.12 -c 1",
+        "awk 1 a.txt",
+        "fish -c ls",
+        "cmd /c dir",
+        "powershell -Command ls",
+    ] {
         assert!(ofrece(comando).is_empty(), "{comando}");
     }
     // Una respuesta tardía no deja nada permitido.

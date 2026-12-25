@@ -42,12 +42,53 @@ const LECTORES: [&str; 22] = [
     "sha256sum",
     "md5sum",
 ];
-/// Lanzan otra orden: permitirlos sería permitir cualquier cosa.
-const LANZADORES: [&str; 21] = [
-    "xargs", "eval", "exec", "source", ".", "nohup", "nice", "ionice", "command", "builtin", "watch", "parallel",
-    "script", "strace", "trap", "alias", "export", "set", "unset", "setsid", "busybox",
+/// Lanzan otra orden o llevan el código en la orden: permitirlos sería permitir cualquier cosa.
+const LANZADORES: &[&str] = &[
+    "xargs",
+    "eval",
+    "exec",
+    "source",
+    ".",
+    "nohup",
+    "nice",
+    "ionice",
+    "command",
+    "builtin",
+    "watch",
+    "parallel",
+    "script",
+    "strace",
+    "trap",
+    "alias",
+    "export",
+    "set",
+    "unset",
+    "setsid",
+    "busybox",
+    "env",
+    "timeout",
+    "time",
+    "stdbuf",
+    "flock",
+    "chroot",
+    "unshare",
+    "systemd-run",
+    "bwrap",
+    "awk",
+    "gawk",
+    "mawk",
+    "fish",
+    "ksh",
+    "tcsh",
+    "csh",
+    "pwsh",
+    "powershell",
+    "cmd",
+    "osascript",
+    "expect",
 ];
-const INTERPRETES: [&str; 9] = ["python", "python3", "node", "deno", "bun", "perl", "ruby", "php", "lua"];
+const INTERPRETES: &[&str] =
+    &["python", "node", "nodejs", "deno", "bun", "perl", "ruby", "php", "lua", "tsx", "ts-node", "pypy", "tclsh"];
 /// Con la siguiente palabra se sabe qué corren: `npm run revisar`, `npx tsc`.
 const CORREDORES: [&str; 5] = ["run", "exec", "dlx", "tool", "x"];
 const TAREAS: [&str; 4] = ["test", "build", "lint", "typecheck"];
@@ -139,7 +180,8 @@ fn clave(programa: &str, args: &[&str]) -> Option<String> {
     let corto = programa.rsplit('/').next()?;
     // Con el código en la orden o por la entrada, cada vez harían otra cosa.
     let en_linea = |a: &&str| ["-", "--eval", "--print"].contains(a) || a.starts_with(['-']) && !a.starts_with("-m");
-    let suelto = INTERPRETES.contains(&corto) && args.first().is_none_or(en_linea);
+    let suelto = INTERPRETES.contains(&corto.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.'))
+        && args.first().is_none_or(en_linea);
     if LANZADORES.contains(&corto) || suelto {
         return None;
     }

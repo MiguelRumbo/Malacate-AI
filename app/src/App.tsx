@@ -329,7 +329,6 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       corrida={c}
       hilo={datos?.hilos.find((h) => h.id === c.hilo)}
       permisos={(id) => pedir(deHilo(id))}
-      alVerHilo={(id) => verHiloDe(id)}
       alVerCambios={(id) => {
         verHiloDe(id);
         verPestana(c.proyecto, "cambios");

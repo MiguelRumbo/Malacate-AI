@@ -771,3 +771,16 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Lo más importante por corregir:** pide permiso para casi todo, es fácil escribirle al hilo equivocado y el trabajo de un hilo no llega solo al proyecto.
 **Comprobado:** en la ventana de Linux, con IAs reales. Las imágenes finales se miraron una por una.
 **Sin comprobar:** el cambio por falta de cuota, publicar en GitHub, el navegador, Windows y macOS.
+
+## 2026-12-24: Correcciones de la prueba real y primera versión para instalar
+
+- [MiguelRumbo] Corregir las cinco fallas importantes y lo que vio en la pantalla; unir la rama cuando todo esté en verde; publicar para Windows y Linux desde GitHub.
+- [MiguelRumbo] En Trip-Rank: la ruta empieza oculta al compartir y el retraso se ve solo al terminar.
+- [Claude→MiguelRumbo] Un programa se permite por hilo y hasta cerrar la app; juntar es todo o nada y sin red; las librerías las instala la persona → [ADR 0036](adr/0036-permitir-un-programa-y-juntar-un-hilo.md).
+- [Claude→MiguelRumbo] Una etiqueta publica; el instalador de Windows sale sin firmar → [ADR 0037](adr/0037-instaladores-y-publicacion.md).
+
+**Hecho:** lo del [plan](planes/2026-12-24-correcciones-y-primera-version.md), tareas 1 a 6, y el flujo que hace los instaladores.
+**Corregido al revisar:** permitir `python3.12` dejaba correr código escrito en el mismo comando, porque solo se reconocía `python3`.
+**OpenPencil:** su permiso vale solo para la carpeta exacta que se le da, no para las de adentro → [guía](guias/conectores.md).
+**Comprobado:** las pruebas de Rust y de la pantalla; en la ventana de Linux con los datos de la prueba, el visto bueno en «Te necesita», la rama de cada hilo, el ajuste de línea y Cambios por archivo; y que el `.deb` se arma.
+**Sin comprobar:** abrirla en Windows, y juntar un hilo o instalar librerías desde la ventana.

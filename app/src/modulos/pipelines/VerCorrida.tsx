@@ -17,7 +17,8 @@ export type DeCorrida = {
   puente: Puente;
   /** Lo que pide su hilo mientras trabaja. */
   permisos: (hilo: number) => ReactNode;
-  alVerHilo: (hilo: number) => void;
+  /** Sin esto, quien la enseña ya está en el hilo o tiene su propio botón. */
+  alVerHilo?: (hilo: number) => void;
   alVerCambios: (hilo: number) => void;
   alPublicar: (hilo: number) => void;
 };
@@ -32,7 +33,7 @@ export function VerCorrida({ puente, corrida: c, hilo, permisos, alVerHilo, alVe
   const [dejando, setDejando] = useState(false);
   const e = c.estado;
   const paso = c.pasos[c.va];
-  const abrir = c.hilo !== null && hilo && <Boton onClick={() => alVerHilo(c.hilo!)}>{t.abrirHilo}</Boton>;
+  const abrir = alVerHilo && c.hilo !== null && hilo && <Boton onClick={() => alVerHilo(c.hilo!)}>{t.abrirHilo}</Boton>;
 
   async function hacer(accion: () => Promise<unknown>) {
     if (ocupado) return;
@@ -64,7 +65,7 @@ export function VerCorrida({ puente, corrida: c, hilo, permisos, alVerHilo, alVe
     <div className="corrida">
       <blockquote>{visible(c.objetivo)}</blockquote>
       <Pasos pasos={c.pasos} corrida={c} />
-      {c.sin_guardar > 0 && <p>{textos.abrirHilo.sinGuardar(c.sin_guardar)}</p>}
+      {e.tipo === "EnMarcha" && c.sin_guardar > 0 && <p>{textos.abrirHilo.sinGuardar(c.sin_guardar)}</p>}
       {e.tipo === "EnMarcha" && (
         <>
           <p role="status">{paso && t.enPaso(nombrePaso(paso))}</p>
