@@ -85,3 +85,39 @@ fn leer(tubo: PipeReader, tope: u64) -> Receiver<Vec<u8>> {
     });
     recibir
 }
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn dormido() -> Command {
+        let mut orden = Command::new(if cfg!(windows) { "ping" } else { "sleep" });
+        if cfg!(windows) {
+            orden.args(["-n", "8", "127.0.0.1"]);
+        } else {
+            orden.arg("8");
+        }
+        orden
+    }
+
+    #[test]
+    fn rf_93_encuentra_un_programa_y_lee_lo_que_dice() {
+        let cargo = buscar_programa("cargo").unwrap();
+        let mut orden = Command::new(cargo);
+        let dicho = correr_programa(orden.arg("--version"), false, Duration::from_secs(20), 1000, None).unwrap();
+        assert_eq!(dicho.codigo, 0);
+        assert!(String::from_utf8_lossy(&dicho.salida).starts_with("cargo "));
+        assert_eq!(buscar_programa("no-existe-ninguno-asi"), None);
+    }
+
+    #[test]
+    fn rf_93_no_espera_de_mas_y_se_puede_detener() {
+        let antes = Instant::now();
+        let tarde = correr_programa(&mut dormido(), true, Duration::from_millis(300), 1000, None);
+        assert_eq!(tarde.err(), Some(NoCorrio::Tarde));
+        let ya = AtomicBool::new(true);
+        let detenido = correr_programa(&mut dormido(), true, Duration::from_secs(20), 1000, Some(&ya));
+        assert_eq!(detenido.err(), Some(NoCorrio::Detenido));
+        assert!(antes.elapsed() < Duration::from_secs(5));
+    }
+}
