@@ -761,3 +761,13 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Hecho:** si la ventana avisa sin entregar nada, la app se la pide al sistema. Solo cuando la persona pega, y solo si es una imagen.
 **Comprobado:** en la ventana de Linux, copiar una captura, pegarla, verla y mandarla.
 **Sin comprobar:** Windows, macOS y Wayland.
+
+## 2026-12-24: Prueba real con Trip-Rank
+
+- [MiguelRumbo] Probar la app con sus tres IAs, como si fuera él: revisar y rediseñar Trip-Rank.
+- [MiguelRumbo] «Sí, acéptalos»: Claude contesta los permisos por él, leyendo cada uno y rechazando lo que borre, descargue o publique.
+
+**Hecho:** la app coordinó a las tres IAs con hilos, ayudantes, un pipeline, la Agenda, una comparación a ciegas y un relevo a mano. [Qué falló y qué funcionó](investigacion/2026-12-24-prueba-real-con-trip-rank.md).
+**Lo más importante por corregir:** pide permiso para casi todo, es fácil escribirle al hilo equivocado y el trabajo de un hilo no llega solo al proyecto.
+**Comprobado:** en la ventana de Linux, con IAs reales. Las imágenes finales se miraron una por una.
+**Sin comprobar:** el cambio por falta de cuota, publicar en GitHub, el navegador, Windows y macOS.
