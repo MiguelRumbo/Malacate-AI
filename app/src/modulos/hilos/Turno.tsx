@@ -84,7 +84,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
 
   for (const { numero, contenido: c } of eventos) {
     // Lo que no se pinta tampoco parte la respuesta en dos.
-    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta" || c.tipo === "Imagenes") continue;
+    if (c.tipo === "Consumo" || c.tipo === "Uso" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta" || c.tipo === "Imagenes") continue;
     if (c.tipo === "Texto") {
       tramo = { numero: tramo?.numero ?? numero, texto: (tramo?.texto ?? "") + c.dato };
       continue;

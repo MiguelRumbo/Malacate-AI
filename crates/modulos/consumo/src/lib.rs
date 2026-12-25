@@ -4,9 +4,10 @@ mod anterior;
 mod informe;
 mod precios;
 mod repositorio;
+mod usos;
 
 pub use anterior::Registros;
-use contratos::consumo::{Anterior, Consumos, ErrorConsumo, Filtro, Hallazgo, Informe, Medicion, Por};
+use contratos::consumo::{Anterior, Consumos, ErrorConsumo, Filtro, Hallazgo, Informe, InformeDeUsos, Medicion, Por};
 use contratos::motores::{Consumo, Ia};
 use nucleo::{Base, ErrorBase};
 use std::collections::BTreeSet;
@@ -49,8 +50,8 @@ impl ModuloConsumo {
         Ok(Hallazgo { anteriores, saltados: leido.saltados, sumados })
     }
 
-    fn turnos(&self, filtro: Filtro) -> Result<Vec<repositorio::Turno>, ErrorConsumo> {
-        repositorio::turnos(&self.base, filtro).map_err(de_base)
+    fn turnos(&self, filtro: Filtro, con_usos: bool) -> Result<Vec<repositorio::Turno>, ErrorConsumo> {
+        repositorio::turnos(&self.base, filtro, con_usos).map_err(de_base)
     }
 }
 
@@ -62,15 +63,19 @@ impl Consumos for ModuloConsumo {
     fn mediciones(&self, proyecto: i64) -> Result<Vec<Medicion>, ErrorConsumo> {
         // Lo anterior a Malacate no: no se sabe cómo acabó ni cuánto tardó.
         let filtro = Filtro { proyecto: Some(proyecto), ..Filtro::default() };
-        Ok(self.turnos(filtro)?.into_iter().filter(|t| !t.anterior).map(|t| t.medicion).collect())
+        Ok(self.turnos(filtro, true)?.into_iter().filter(|t| !t.anterior).map(|t| t.medicion).collect())
     }
 
     fn informe(&self, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo> {
-        Ok(informe::informe(&self.turnos(filtro)?, por))
+        Ok(informe::informe(&self.turnos(filtro, false)?, por))
+    }
+
+    fn usos(&self, filtro: Filtro) -> Result<InformeDeUsos, ErrorConsumo> {
+        Ok(usos::informe(&self.turnos(filtro, true)?))
     }
 
     fn exportar(&self, filtro: Filtro) -> Result<String, ErrorConsumo> {
-        Ok(informe::csv(&self.turnos(filtro)?))
+        Ok(informe::csv(&self.turnos(filtro, false)?))
     }
 
     fn pausar(&self, proyecto: i64, pausa: bool) -> Result<(), ErrorConsumo> {

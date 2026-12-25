@@ -1,6 +1,6 @@
-//! Contrato de `consumo`, versión 0.4.0.
+//! Contrato de `consumo`, versión 0.5.0.
 
-use crate::motores::{Consumo, Ia};
+use crate::motores::{ClaseDeUso, Consumo, Ia, UsoAnotado};
 use crate::permisos::Modo;
 use crate::reparto::Tarea;
 use serde::{Deserialize, Serialize};
@@ -30,6 +30,8 @@ pub struct Medicion {
     pub espera_cuota: i64,
     /// Uno por modelo. Vacío: la IA no informó.
     pub tokens: Vec<Consumo>,
+    /// Skills, plugins, conectores y subagentes. `None`: no se anotaron; vacío: no usó ninguno.
+    pub usos: Option<Vec<UsoAnotado>>,
 }
 
 impl Medicion {
@@ -113,6 +115,65 @@ pub struct Suma {
     pub estimado: bool,
 }
 
+/// Qué skills, plugins, conectores y subagentes se usaron. Las filas no suman el consumo: una respuesta puede contar en
+/// una skill y en un conector a la vez, y en ninguno.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct InformeDeUsos {
+    pub turnos: u32,
+    /// De esos, en cuántos no se anotó qué se usó: son de antes de que se midiera, o la app se cerró a la mitad.
+    pub sin_anotar: u32,
+    /// Dentro de cada clase, de más tokens a menos; las que no los informan, al final.
+    pub filas: Vec<FilaDeUso>,
+    /// Como en `Informe`.
+    pub precios: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct FilaDeUso {
+    pub clase: ClaseDeUso,
+    pub nombre: String,
+    pub plugin: Option<String>,
+    pub suma: SumaDeUso,
+    /// Quién y en qué proyecto. Suman la fila.
+    pub partes: Vec<ParteDeUso>,
+    /// De un conector, de la más usada a la menos.
+    pub herramientas: Vec<(String, u32)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ParteDeUso {
+    pub proyecto: i64,
+    pub hilo: i64,
+    pub ia: Ia,
+    /// `None`: la conversación principal del hilo.
+    pub subagente: Option<String>,
+    pub suma: SumaDeUso,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct SumaDeUso {
+    pub veces: u32,
+    pub fallas: u32,
+    pub turnos: u32,
+    /// De esos, en cuántos la IA no dijo los tokens de cada respuesta: no son cero.
+    pub sin_tokens: u32,
+    /// De esos, en cuántos no dijo todo lo que escribió: la salida queda corta.
+    pub sin_salida: u32,
+    /// Los de las respuestas en que intervino. `None` si ningún turno informó ese tipo.
+    pub entrada_nueva: Option<u64>,
+    pub cache_leida: Option<u64>,
+    pub cache_escrita: Option<u64>,
+    pub salida: Option<u64>,
+    /// Como en `Suma`.
+    pub equivalente: i64,
+    pub sin_precio: u32,
+    pub estimado: bool,
+}
+
 /// Lo que las CLIs anotaron de un proyecto antes de que entrara a Malacate.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -153,6 +214,8 @@ pub trait Consumos: Send + Sync {
     /// Las de un proyecto, de la más vieja a la más nueva.
     fn mediciones(&self, proyecto: i64) -> Result<Vec<Medicion>, ErrorConsumo>;
     fn informe(&self, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo>;
+    /// Lo anterior a Malacate no cuenta: esos registros no dicen qué se usó.
+    fn usos(&self, filtro: Filtro) -> Result<InformeDeUsos, ErrorConsumo>;
     /// Un turno por fila y modelo, en CSV, sin nombres ni rutas: proyectos e hilos van con su número.
     fn exportar(&self, filtro: Filtro) -> Result<String, ErrorConsumo>;
     /// En pausa, `anotar` no guarda nada y no falla: lo que pasó entonces no se recupera después.

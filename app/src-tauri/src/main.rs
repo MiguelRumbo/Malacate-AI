@@ -187,6 +187,7 @@ fn main() -> ExitCode {
             comandos::nube_olvidar,
             comandos::nube_ver,
             comandos::consumo,
+            comandos::usos,
             comandos::exportar_consumo,
             comandos::buscar_consumo_anterior,
             comandos::sumar_consumo_anterior,

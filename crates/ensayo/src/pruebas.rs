@@ -40,6 +40,8 @@ impl Opciones {
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
+            skills: Vec::new(),
+            ofrecidas: Vec::new(),
         }
     }
 }

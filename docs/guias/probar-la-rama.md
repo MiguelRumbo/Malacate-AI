@@ -47,6 +47,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 | `recuerda` | propone algo para la memoria |
 | `conector` | usa un conector, si ya diste uno a esa IA |
 | `pregunta` o `pregunta algo corto` | te pregunta con botones y sigue con lo que contestes |
+| `skill` | usa una skill, un plugin y un conector inventados, para verlos en Consumo |
 | `navega localhost:3000 escribe 2 hola pulsa 3` | abre esa página en su ventana y hace eso con los elementos 2 y 3 |
 | `corrige` | en un pipeline, la revisión pide cambios |
 
@@ -68,6 +69,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 14. **Contraseñas:** Ajustes, Contraseñas. Crea el banco y agrega una **de mentira** para una página tuya de este equipo que pida entrar, como `localhost:3000`. Escribe «navega localhost:3000/entrar entra», con tu dirección: eliges con cuál, Malacate la escribe y a la IA le llega tapada.
 15. **Pull request a un hilo:** GitHub, abre uno y pulsa «Pasarlo a un hilo». Deja marcado que empiece con lo que ya trae.
 16. **Nube:** enciéndela en Ajustes, GitHub y vista previa. En un hilo pulsa «Nube», permítelo y manda un encargo. Es un programa de mentira: solo repite lo que recibió. **Con las IAs reales sí sube tu rama a esa empresa.**
+17. **Consumo por skill y MCP:** en la conversación escribe «usa una skill», con Claude y luego con Antigravity. Ve a Consumo, «Skills y MCP», y toca el nombre de una: dice en qué proyecto y quién la usó. Con Antigravity los tokens dicen «No disponible», porque esa IA no los informa.
 
 ## Qué mirar
 

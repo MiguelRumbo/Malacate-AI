@@ -4,6 +4,7 @@ pub mod antigravity;
 pub mod claude;
 pub mod codex;
 pub mod simulado;
+mod usos;
 
 use contratos::motores::EventoMotor;
 use contratos::permisos::{Opcion, Pregunta};

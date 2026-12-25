@@ -25,6 +25,7 @@ fn medicion(turno: i64) -> Medicion {
         espera_permiso: 1_500,
         espera_cuota: 300,
         tokens: vec![tokens("grande", Some(10))],
+        usos: None,
     }
 }
 

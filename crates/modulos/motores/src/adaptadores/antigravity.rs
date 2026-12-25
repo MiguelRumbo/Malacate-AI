@@ -1,6 +1,7 @@
 //! Antigravity: `agy acp`, Agent Client Protocol (JSON-RPC por líneas).
 //! Formato: <https://agentclientprotocol.com/protocol/v1/>
 
+use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use super::{es_limite, imagenes, segundos_unix, texto_de};
 use crate::encierro::{self, SesionEncerrada, encerrar};
 use crate::proceso::{Arranque, ejecutar};
@@ -177,6 +178,7 @@ struct Traductor {
     interrumpido: bool,
     falta_sesion: bool,
     ve_imagenes: bool,
+    usos: Usos,
 }
 
 fn pedir(id: u64, metodo: &str, parametros: Value) -> Value {
@@ -208,6 +210,7 @@ impl Traductor {
             interrumpido: false,
             falta_sesion: false,
             ve_imagenes: false,
+            usos: Usos::default(),
         }
     }
 
@@ -485,6 +488,25 @@ impl Traductor {
         Some((id, sabido.clone()))
     }
 
+    /// De un conector dice el servidor y la herramienta; una skill se reconoce porque lee su `SKILL.md`. Los tokens solo
+    /// los da por turno.
+    fn anotar_uso(&mut self, id: &str, llamada: &Value) {
+        if let Some(Accion::Herramienta { nombre }) = herramienta(&llamada["rawInput"]) {
+            let (servidor, suya) = nombre.split_once('/').unwrap_or((&nombre, ""));
+            let (cual, suya) = if self.pedido.ayudantes.as_ref().is_some_and(|a| a.nombre == servidor) {
+                de_malacate(suya, &self.pedido.ofrecidas)
+            } else {
+                (Cual::nuevo(ClaseDeUso::Conector, servidor, None), suya.to_string())
+            };
+            self.usos.usa(PRINCIPAL, id, cual, Some(&suya));
+        } else if llamada["kind"] == "read" {
+            let rutas = rutas_de(llamada).into_iter().map(|r| self.pedido.carpeta.join(r));
+            if let Some(cual) = rutas.filter_map(|r| skill_de(&r, &self.pedido.skills, true)).next() {
+                self.usos.lee_skill(PRINCIPAL, id, cual);
+            }
+        }
+    }
+
     fn accion(&mut self, dato: &Value) -> Vec<EventoMotor> {
         let termino = |v: Option<&Value>| v.is_some_and(|v| v == "completed" || v == "failed");
         let Some(id) = dato["toolCallId"].as_str() else { return Vec::new() };
@@ -494,6 +516,7 @@ impl Traductor {
         }
         let nueva = !antes.is_some_and(|l| l.contains_key("sessionUpdate"));
         let Some((id, llamada)) = self.recordar(dato) else { return Vec::new() };
+        self.anotar_uso(&id, &Value::Object(llamada.clone()));
         let mut eventos = Vec::new();
         if nueva {
             let que = llamada.get("title").or_else(|| llamada.get("kind")).and_then(Value::as_str).unwrap_or("acción");
@@ -512,7 +535,9 @@ impl Traductor {
             } else {
                 contenido.join("\n")
             };
-            eventos.push(EventoMotor::AccionTermina { id, bien: llamada["status"] == "completed", salida });
+            let bien = llamada["status"] == "completed";
+            self.usos.termina(&id, bien);
+            eventos.push(EventoMotor::AccionTermina { id, bien, salida });
         }
         eventos
     }
@@ -541,30 +566,30 @@ impl Traductor {
     }
 }
 
-/// Cualquier duda da `Desconocida`: el título lo escribe la IA y nunca se usa como comando.
-fn traducir(llamada: &Value) -> Accion {
-    let entrada = &llamada["rawInput"];
-    let textos = |claves: &[&str]| {
-        let mut hallados: Vec<&str> =
-            claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
-        hallados.dedup();
-        hallados
-    };
+fn textos<'a>(entrada: &'a Value, claves: &[&str]) -> Vec<&'a str> {
+    let mut hallados: Vec<&str> =
+        claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
+    hallados.dedup();
+    hallados
+}
+
+fn rutas_de(llamada: &Value) -> Vec<PathBuf> {
     let mut rutas: Vec<PathBuf> = Vec::new();
     let lista = |campo: &str| llamada[campo].as_array().into_iter().flatten().filter_map(|x| x["path"].as_str());
-    for ruta in lista("locations").chain(lista("content")).chain(textos(&[
-        "path",
-        "file_path",
-        "filePath",
-        "AbsolutePath",
-        "TargetFile",
-        "DirectoryPath",
-        "SearchPath",
-    ])) {
+    let claves = ["path", "file_path", "filePath", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath"];
+    for ruta in lista("locations").chain(lista("content")).chain(textos(&llamada["rawInput"], &claves)) {
         if !rutas.iter().any(|r| r.as_os_str() == ruta) {
             rutas.push(ruta.into());
         }
     }
+    rutas
+}
+
+/// Cualquier duda da `Desconocida`: el título lo escribe la IA y nunca se usa como comando.
+fn traducir(llamada: &Value) -> Accion {
+    let entrada = &llamada["rawInput"];
+    let textos = |claves: &[&str]| textos(entrada, claves);
+    let rutas = rutas_de(llamada);
     let tipo = llamada["kind"].as_str().unwrap_or("other");
     let dudosa = || {
         let titulo = llamada["title"].as_str().unwrap_or_default();
@@ -661,7 +686,7 @@ impl Formato for Traductor {
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         let consumo = self.consumo.take().map(EventoMotor::Consumo);
-        consumo.into_iter().collect()
+        consumo.into_iter().chain(self.usos.sacar()).collect()
     }
 }
 
@@ -683,6 +708,8 @@ mod pruebas {
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
+            skills: Vec::new(),
+            ofrecidas: Vec::new(),
         }
     }
 
@@ -1202,5 +1229,30 @@ mod pruebas {
             (m["id"] == 2).then(|| Ok(m["result"]["sessionId"].as_str().map(str::to_string)))
         });
         assert!(sesion.unwrap().is_some());
+    }
+
+    #[test]
+    fn rf_87_cuenta_lo_que_usa_sin_inventar_tokens() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        let mut t = en_turno(pedido(Modo::Auto));
+        let llama = |id: &str, kind: &str, entrada: Value| {
+            nuevo(json!({"sessionUpdate":"tool_call","toolCallId":id,"title":"x","kind":kind,"rawInput":entrada}))
+        };
+        let acaba =
+            |id: &str, como: &str| nuevo(json!({"sessionUpdate":"tool_call_update","toolCallId":id,"status":como}));
+        t.leer(&llama("a", "read", json!({"AbsolutePath":"/proyecto/.agents/skills/recibos/SKILL.md"})));
+        t.leer(&acaba("a", "completed"));
+        t.leer(&llama("b", "other", json!({"ServerName":"tienda","ToolName":"buscar","Arguments":{}})));
+        t.leer(&acaba("b", "failed"));
+        t.leer(&llama("c", "read", json!({"AbsolutePath":"/proyecto/docs/SKILL.md"})));
+        let eventos = t.leer(&fin("end_turn")).eventos;
+        assert_eq!(eventos.last(), Some(&E::Fin));
+        assert_eq!(
+            cortas(&de(eventos)),
+            [
+                (ClaseDeUso::Skill, "recibos".into(), None, 1, 0, None),
+                (ClaseDeUso::Conector, "tienda".into(), None, 1, 1, None),
+            ]
+        );
     }
 }

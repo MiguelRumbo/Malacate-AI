@@ -32,6 +32,7 @@ fn medicion(turno: i64, ia: Ia, inicio: i64, tokens: Vec<Consumo>) -> Medicion {
         espera_permiso: 0,
         espera_cuota: 0,
         tokens,
+        usos: None,
     }
 }
 

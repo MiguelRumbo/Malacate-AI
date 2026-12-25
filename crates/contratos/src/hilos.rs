@@ -1,7 +1,7 @@
-//! Contrato de `hilos`, versión 0.20.0.
+//! Contrato de `hilos`, versión 0.21.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
-use crate::motores::{Consumo, Ia, Revisor};
+use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
 use crate::permisos::{Modo, Respuesta, Solicitud};
 use crate::reparto::{Eleccion, PorQue, Tarea};
 use serde::{Deserialize, Serialize};
@@ -236,6 +236,7 @@ pub enum Contenido {
         respuesta: Respuesta,
     },
     Consumo(Consumo),
+    Uso(UsoAnotado),
     Contexto {
         usados: u64,
         ventana: Option<u64>,

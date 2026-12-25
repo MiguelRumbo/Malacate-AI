@@ -1,5 +1,6 @@
 //! Codex: `codex app-server`, JSON-RPC por líneas.
 
+use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use crate::adaptadores::{EnVivo, es_limite, texto_de};
 use crate::proceso::{Arranque, consultar, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as _};
@@ -178,10 +179,10 @@ fn leer_cuota(resultado: &Value) -> Vec<Ventana> {
 }
 
 /// Entrada nueva, caché leída, caché escrita, salida y razonamiento.
-type Uso = [Option<u64>; 5];
+type UsoAnotado = [Option<u64>; 5];
 
 /// Codex cuenta la caché dentro de la entrada.
-fn uso_de(dato: &Value) -> Uso {
+fn uso_de(dato: &Value) -> UsoAnotado {
     let n = |campo: &str| dato[campo].as_u64();
     let (leida, escrita) = (n("cachedInputTokens"), n("cacheWriteInputTokens"));
     let nueva = n("inputTokens").map(|e| e.saturating_sub(leida.unwrap_or(0)).saturating_sub(escrita.unwrap_or(0)));
@@ -345,10 +346,11 @@ struct Traductor {
     empujado: bool,
     ventanas: Vec<Ventana>,
     /// Total del hilo antes de este turno, si se conoce.
-    base: Option<Uso>,
-    total: Option<Uso>,
+    base: Option<UsoAnotado>,
+    total: Option<UsoAnotado>,
     /// Suma de `last`, por si no llega la base.
-    suma: Uso,
+    suma: UsoAnotado,
+    usos: Usos,
 }
 
 impl Traductor {
@@ -373,6 +375,7 @@ impl Traductor {
             ventanas: Vec::new(),
             total: None,
             suma: [None; 5],
+            usos: Usos::default(),
         }
     }
 
@@ -408,7 +411,8 @@ impl Traductor {
 
     fn terminar(&mut self, fin: EventoMotor) -> Paso {
         self.terminado = true;
-        Paso { eventos: self.consumo().into_iter().chain([fin]).collect(), enviar: Vec::new() }
+        let eventos = self.consumo().into_iter().chain(self.usos.sacar()).chain([fin]).collect();
+        Paso { eventos, enviar: Vec::new() }
     }
 
     fn error(&mut self, detalle: impl Into<String>) -> Paso {
@@ -635,6 +639,9 @@ impl Traductor {
         }
         let item = &p["item"];
         let id = texto_de(&item["id"]);
+        if matches!(metodo, "item/started" | "item/completed") {
+            self.anotar_uso(item, &id);
+        }
         match metodo {
             "turn/started" => return self.turno_abierto(&p["turn"]["id"]),
             "item/started" => {
@@ -678,6 +685,7 @@ impl Traductor {
                 let salida = [&item["aggregatedOutput"], &item["error"]["message"]].map(texto_de).concat();
                 let bloqueado = bloqueado(item, &salida);
                 let bien = !bloqueado && item["status"].as_str().is_none_or(|s| s == "completed");
+                self.usos.termina(&id, bien);
                 let enviar = if bloqueado { self.anotar_bloqueo() } else { Vec::new() };
                 eventos.push(EventoMotor::AccionTermina { id, bien, salida });
                 return Paso { eventos, enviar };
@@ -710,6 +718,37 @@ impl Traductor {
         vec![json!({"id": 5, "method": "turn/steer", "params": params})]
     }
 
+    /// Codex no avisa cuando usa una skill: se sabe porque lee su `SKILL.md`.
+    fn anotar_uso(&mut self, item: &Value, id: &str) {
+        let t = |campo: &str| item[campo].as_str().unwrap_or_default();
+        match t("type") {
+            "mcpToolCall" => {
+                let propio = self.pedido.ayudantes.as_ref().is_some_and(|a| nombre_mcp(&a.nombre) == t("server"));
+                let (cual, herramienta) = if propio {
+                    de_malacate(t("tool"), &self.pedido.ofrecidas)
+                } else {
+                    let cual = Cual::nuevo(ClaseDeUso::Conector, t("server"), item["pluginId"].as_str());
+                    (cual, t("tool").to_string())
+                };
+                self.usos.usa(PRINCIPAL, id, cual, Some(&herramienta));
+            }
+            "commandExecution" => {
+                let leidas = lista(&item["commandActions"]).iter().filter(|a| a["type"] == "read");
+                let rutas = leidas.filter_map(|a| a["path"].as_str()).map(|r| self.pedido.carpeta.join(r));
+                let cual = rutas.filter_map(|r| skill_de(&r, &self.pedido.skills, true)).next();
+                if let Some(cual) = cual {
+                    self.usos.lee_skill(PRINCIPAL, id, cual);
+                }
+            }
+            // No dice de qué tipo es ni, en este hilo, lo que gasta.
+            "collabToolCall" if t("tool").to_lowercase().contains("spawn") => {
+                self.usos.usa(PRINCIPAL, id, Cual::nuevo(ClaseDeUso::Subagente, "", None), None);
+                self.usos.termina(id, t("status") != "failed");
+            }
+            _ => {}
+        }
+    }
+
     fn uso(&mut self, p: &Value) -> Vec<EventoMotor> {
         let dato = &p["tokenUsage"];
         let total = uso_de(&dato["total"]);
@@ -721,6 +760,14 @@ impl Traductor {
         }
         if self.total != Some(total) {
             let ultimo = uso_de(&dato["last"]);
+            let antes = self.total.or(self.base);
+            let [entrada_nueva, cache_leida, cache_escrita, salida, razonamiento] = match antes {
+                Some(antes) => std::array::from_fn(|i| total[i].map(|t| t.saturating_sub(antes[i].unwrap_or(0)))),
+                None => ultimo,
+            };
+            let modelo = self.modelo.clone();
+            let respuesta = Consumo { modelo, entrada_nueva, cache_leida, cache_escrita, salida, razonamiento };
+            self.usos.respuesta(PRINCIPAL, &respuesta);
             self.suma = std::array::from_fn(|i| match (self.suma[i], ultimo[i]) {
                 (None, None) => None,
                 (a, b) => Some(a.unwrap_or(0) + b.unwrap_or(0)),
@@ -830,7 +877,7 @@ impl crate::sesion::Traductor for Traductor {
     }
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
-        if self.terminado { Vec::new() } else { self.consumo().into_iter().collect() }
+        if self.terminado { Vec::new() } else { self.consumo().into_iter().chain(self.usos.sacar()).collect() }
     }
 }
 
@@ -851,6 +898,8 @@ mod pruebas {
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
+            skills: Vec::new(),
+            ofrecidas: Vec::new(),
         }
     }
 
@@ -1134,7 +1183,8 @@ mod pruebas {
         );
         let texto = json!({"type": "agentMessage", "id": "m", "text": "Listo"});
         assert_eq!(aviso(&mut t, "item/completed", json!({"item": texto})), vec![EventoMotor::Texto("to".into())]);
-        assert_eq!(fin(&mut t, json!({"id": "t1", "status": "completed"})), vec![EventoMotor::Fin]);
+        let cierre = fin(&mut t, json!({"id": "t1", "status": "completed"}));
+        assert!(matches!(&cierre[..], [EventoMotor::Uso(u), EventoMotor::Fin] if u.fallas == 1 && u.tokens.is_none()));
     }
 
     #[test]
@@ -1595,5 +1645,44 @@ mod pruebas {
             println!("{} {:?}", m.id, m.esfuerzos);
         }
         println!("{:?}", motor.cuota().unwrap());
+    }
+
+    #[test]
+    fn rf_87_anota_conectores_y_las_skills_que_lee() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        use ClaseDeUso::*;
+        let mut t = en_turno(pedido(Modo::Auto));
+        let gasta = |t: &mut Traductor, total: [u64; 2], ultimo: u64| {
+            let dato = json!({"total": uso(total[0], 0, 0, total[1]), "last": uso(ultimo, 0, 0, 1)});
+            aviso(t, "thread/tokenUsage/updated", json!({"tokenUsage": dato}));
+        };
+        let lee = json!({"id": "c1", "type": "commandExecution", "command": "cat SKILL.md", "status": "completed",
+            "commandActions": [{"type": "read", "name": "SKILL.md", "path": ".agents/skills/recibos/SKILL.md"}]});
+        let busca = json!({"id": "h", "type": "mcpToolCall", "server": "tienda", "tool": "buscar", "status": "failed",
+            "pluginId": "caja"});
+        let abre = json!({"id": "s", "type": "collabToolCall", "tool": "spawnAgent", "status": "completed"});
+        aviso(&mut t, "item/started", json!({"item": lee}));
+        aviso(&mut t, "item/completed", json!({"item": lee}));
+        gasta(&mut t, [10, 1], 10);
+        // Repetido por un cambio de cuota: no es otra respuesta.
+        gasta(&mut t, [10, 1], 10);
+        aviso(&mut t, "item/started", json!({"item": busca}));
+        gasta(&mut t, [110, 2], 100);
+        aviso(&mut t, "item/completed", json!({"item": busca}));
+        aviso(&mut t, "item/completed", json!({"item": abre}));
+        gasta(&mut t, [1_110, 5], 1_000);
+        let eventos = fin(&mut t, json!({"status": "completed"}));
+        assert_eq!(eventos.last(), Some(&EventoMotor::Fin));
+        let usos = de(eventos);
+        assert_eq!(
+            cortas(&usos),
+            [
+                (Skill, "recibos".into(), None, 1, 0, Some(1_100)),
+                (Conector, "tienda".into(), None, 1, 1, Some(1_000)),
+                (Plugin, "caja".into(), None, 1, 1, Some(1_000)),
+                (Subagente, String::new(), None, 1, 0, Some(0)),
+            ]
+        );
+        assert_eq!(usos[1].tokens.as_ref().unwrap()[0].salida, Some(3));
     }
 }

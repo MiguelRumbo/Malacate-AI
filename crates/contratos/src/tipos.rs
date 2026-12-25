@@ -12,7 +12,9 @@ use crate::capacidades::{
     Skill,
 };
 use crate::comparaciones::*;
-use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
+use crate::consumo::{
+    Anterior, ErrorConsumo, Fila, FilaDeUso, Filtro, Hallazgo, Informe, InformeDeUsos, ParteDeUso, Por, Suma, SumaDeUso,
+};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Prueba, Recuerdo};
 use crate::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
@@ -51,6 +53,8 @@ fn tipos_de_pantalla_al_dia() {
         Ia,
         Modelo,
         Consumo,
+        ClaseDeUso,
+        UsoAnotado,
         Modo,
         Accion,
         Solicitud,
@@ -133,6 +137,10 @@ fn tipos_de_pantalla_al_dia() {
         Hallazgo,
         Fila,
         Informe,
+        SumaDeUso,
+        ParteDeUso,
+        FilaDeUso,
+        InformeDeUsos,
         ErrorConsumo,
         QueAprendio,
         SituacionDeAjuste,

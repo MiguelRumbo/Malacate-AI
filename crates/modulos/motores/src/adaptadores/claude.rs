@@ -1,5 +1,6 @@
 //! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
 
+use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use super::{EnVivo, imagenes, segundos_unix, texto_de};
 use crate::proceso::{self, Arranque};
 use crate::sesion::{Paso, SesionCli};
@@ -217,6 +218,11 @@ struct Traductor {
     en_vivo: EnVivo,
     /// La acción con que entrega la respuesta con formato.
     entrega: Option<String>,
+    usos: Usos,
+    /// La respuesta en marcha de la principal y de cada subagente: su id y sus tokens.
+    abiertas: HashMap<String, (String, Consumo)>,
+    /// Los que la CLI cargó.
+    plugins: Vec<String>,
 }
 
 impl Traductor {
@@ -232,6 +238,9 @@ impl Traductor {
             falta_sesion: false,
             en_vivo: EnVivo::default(),
             entrega: None,
+            usos: Usos::default(),
+            abiertas: HashMap::new(),
+            plugins: Vec::new(),
         }
     }
 
@@ -325,6 +334,8 @@ impl Traductor {
         }
         let principal = mensaje["parent_tool_use_id"].is_null();
         let cuerpo = &mensaje["message"];
+        let actor = quien(mensaje);
+        self.abrir_respuesta(actor, cuerpo);
         if principal && let Some(modelo) = cuerpo["model"].as_str() {
             let usados: Vec<u64> = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]
                 .iter()
@@ -343,12 +354,123 @@ impl Traductor {
                 Some("tool_use") if self.es_de_formato(texto_de(&bloque["name"]).as_str()) => {
                     self.entrega = Some(texto_de(&bloque["id"]));
                 }
-                Some("tool_use") => eventos.push(EventoMotor::AccionInicia {
-                    id: texto_de(&bloque["id"]),
-                    que: describir(bloque["name"].as_str().unwrap_or("acción"), &bloque["input"]),
-                }),
+                Some("tool_use") => {
+                    self.anotar_uso(actor, bloque);
+                    eventos.push(EventoMotor::AccionInicia {
+                        id: texto_de(&bloque["id"]),
+                        que: describir(bloque["name"].as_str().unwrap_or("acción"), &bloque["input"]),
+                    });
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// Una respuesta llega en varios mensajes con el mismo id, y la salida que traen es provisional.
+    fn abrir_respuesta(&mut self, actor: &str, cuerpo: &Value) {
+        let id = texto_de(&cuerpo["id"]);
+        // `<synthetic>`: lo escribió la CLI, no un modelo.
+        let modelo = cuerpo["model"].as_str().filter(|m| !m.starts_with('<'));
+        if modelo.is_none() || self.abiertas.get(actor).is_some_and(|(abierta, _)| *abierta == id) {
+            return;
+        }
+        self.cerrar_respuesta(actor);
+        let n = |campo: &str| cuerpo["usage"][campo].as_u64();
+        let consumo = Consumo {
+            modelo: modelo.map(String::from),
+            entrada_nueva: n("input_tokens"),
+            cache_leida: n("cache_read_input_tokens"),
+            cache_escrita: n("cache_creation_input_tokens"),
+            ..Consumo::default()
+        };
+        self.abiertas.insert(actor.into(), (id, consumo));
+    }
+
+    fn cerrar_respuesta(&mut self, actor: &str) {
+        if let Some((_, consumo)) = self.abiertas.remove(actor) {
+            self.usos.respuesta(actor, &consumo);
+        }
+    }
+
+    fn sacar_usos(&mut self) -> Vec<EventoMotor> {
+        for actor in self.abiertas.keys().cloned().collect::<Vec<_>>() {
+            self.cerrar_respuesta(&actor);
+        }
+        self.usos.sacar()
+    }
+
+    /// «plugin:nombre», solo si ese plugin está cargado: una skill de una subcarpeta también lleva dos puntos.
+    fn de_plugin(&self, clase: ClaseDeUso, nombre: &str) -> Cual {
+        match nombre.split_once(':').filter(|(p, _)| self.plugins.iter().any(|x| x == p)) {
+            Some((plugin, suyo)) => Cual::nuevo(clase, suyo, Some(plugin)),
+            None => Cual::nuevo(clase, nombre, None),
+        }
+    }
+
+    fn anotar_uso(&mut self, actor: &str, bloque: &Value) {
+        let (id, entrada) = (texto_de(&bloque["id"]), &bloque["input"]);
+        let herramienta = bloque["name"].as_str().unwrap_or_default();
+        match herramienta {
+            "Skill" => {
+                let nombre = entrada["skill"].as_str().unwrap_or_default().trim_start_matches('/');
+                let cual = self.de_plugin(ClaseDeUso::Skill, nombre);
+                self.usos.usa(actor, &id, cual, None);
+            }
+            "Agent" | "Task" => {
+                let tipo = entrada["subagent_type"].as_str().unwrap_or("general-purpose");
+                let cual = self.de_plugin(ClaseDeUso::Subagente, tipo);
+                self.usos.abre(actor, &id, cual);
+            }
+            "Read" => {
+                let ruta = self.pedido.carpeta.join(entrada["file_path"].as_str().unwrap_or_default());
+                if let Some(cual) = skill_de(&ruta, &self.pedido.skills, false) {
+                    self.usos.lee_skill(actor, &id, cual);
+                }
+            }
+            _ => {
+                let Some((servidor, nombre)) = herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__"))
+                else {
+                    return;
+                };
+                let (cual, nombre) = if self.pedido.ayudantes.as_ref().is_some_and(|a| a.nombre == servidor) {
+                    de_malacate(nombre, &self.pedido.ofrecidas)
+                } else {
+                    (self.servidor(servidor), nombre.to_string())
+                };
+                self.usos.usa(actor, &id, cual, Some(&nombre));
+            }
+        }
+    }
+
+    /// El de un plugin se llama `plugin_<plugin>_<servidor>`.
+    fn servidor(&self, nombre: &str) -> Cual {
+        let llano = |p: &str| -> String {
+            p.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
+        };
+        let suyo = nombre.strip_prefix("plugin_").and_then(|resto| {
+            let sin = |p: &String| Some((p.clone(), resto.strip_prefix(&llano(p))?.strip_prefix('_')?));
+            self.plugins.iter().find_map(sin)
+        });
+        match suyo {
+            Some((plugin, servidor)) => Cual::nuevo(ClaseDeUso::Conector, servidor, Some(&plugin)),
+            None => Cual::nuevo(ClaseDeUso::Conector, nombre, None),
+        }
+    }
+
+    /// Lo que la CLI cargó, y la skill que se pidió escribiendo «/nombre»: de esa no avisa después.
+    fn al_iniciar(&mut self, mensaje: &Value) {
+        self.modelo = mensaje["model"].as_str().map(String::from);
+        let plugins = mensaje["plugins"].as_array().into_iter().flatten();
+        self.plugins = plugins.filter_map(|p| p["name"].as_str().map(String::from)).collect();
+        let orden = match &self.pedido.revisor {
+            Some(revisor) => orden_de(revisor.cual),
+            None => self.pedido.mensaje.split_whitespace().next().unwrap_or_default(),
+        };
+        let Some(nombre) = orden.strip_prefix('/') else { return };
+        if mensaje["skills"].as_array().is_some_and(|s| s.iter().any(|s| s == nombre)) {
+            let cual = self.de_plugin(ClaseDeUso::Skill, nombre);
+            self.usos.usa(PRINCIPAL, orden, cual, None);
+            self.usos.asentar(PRINCIPAL);
         }
     }
 
@@ -358,6 +480,7 @@ impl Traductor {
             eventos.push(EventoMotor::Contexto { usados: *usados, ventana });
         }
         eventos.extend(self.consumos(mensaje).into_iter().map(EventoMotor::Consumo));
+        eventos.extend(self.sacar_usos());
         self.pendientes.clear();
         if mensaje["is_error"] != true {
             if self.pedido.formato.is_some() && mensaje["structured_output"].is_object() {
@@ -417,6 +540,18 @@ impl Traductor {
                 [c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida].iter().any(|n| n.is_some_and(|n| n > 0))
             })
             .collect()
+    }
+}
+
+/// El subagente que lo manda, por el id de la acción que lo abrió.
+fn quien(mensaje: &Value) -> &str {
+    mensaje["parent_tool_use_id"].as_str().unwrap_or(PRINCIPAL)
+}
+
+fn orden_de(revisor: Revisor) -> &'static str {
+    match revisor {
+        Revisor::Codigo => "/code-review",
+        Revisor::Seguridad => "/security-review",
     }
 }
 
@@ -510,12 +645,8 @@ impl crate::sesion::Traductor for Traductor {
 
     fn abrir(&mut self) -> Vec<Value> {
         if let Some(revisor) = &self.pedido.revisor {
-            let orden = match revisor.cual {
-                Revisor::Codigo => "/code-review",
-                Revisor::Seguridad => "/security-review",
-            };
             // Con algo delante, la CLI no lo toma como orden.
-            return vec![control("inicio", "initialize"), mensaje_de(json!(orden))];
+            return vec![control("inicio", "initialize"), mensaje_de(json!(orden_de(revisor.cual)))];
         }
         let mut contenido: Vec<Value> = imagenes(&self.pedido.imagenes)
             .into_iter()
@@ -536,8 +667,12 @@ impl crate::sesion::Traductor for Traductor {
             paso.eventos.push(EventoMotor::Sesion(sesion.to_string()));
         }
         match mensaje["type"].as_str() {
-            Some("system") if mensaje["subtype"] == "init" => {
-                self.modelo = mensaje["model"].as_str().map(String::from);
+            Some("system") if mensaje["subtype"] == "init" => self.al_iniciar(mensaje),
+            // Aquí sí viene cuánto escribió.
+            Some("stream_event") if mensaje["event"]["type"] == "message_delta" => {
+                if let Some((_, consumo)) = self.abiertas.get_mut(quien(mensaje)) {
+                    consumo.salida = mensaje["event"]["usage"]["output_tokens"].as_u64();
+                }
             }
             Some("stream_event") if mensaje["parent_tool_use_id"].is_null() => {
                 let pedazo = &mensaje["event"]["delta"];
@@ -548,6 +683,9 @@ impl crate::sesion::Traductor for Traductor {
             Some("assistant") => self.respuesta_de_la_ia(mensaje, &mut paso.eventos),
             Some("user") => {
                 for bloque in mensaje["message"]["content"].as_array().into_iter().flatten() {
+                    if bloque["type"] == "tool_result" {
+                        self.usos.termina(&texto_de(&bloque["tool_use_id"]), bloque["is_error"] != true);
+                    }
                     if bloque["type"] == "tool_result" && self.entrega != Some(texto_de(&bloque["tool_use_id"])) {
                         paso.eventos.push(EventoMotor::AccionTermina {
                             id: texto_de(&bloque["tool_use_id"]),
@@ -592,12 +730,12 @@ impl crate::sesion::Traductor for Traductor {
     }
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
-        self.rechazo
+        let limite = self
+            .rechazo
             .map(|reinicio| EventoMotor::Limite {
                 reinicio, detalle: "Claude cerró tras rechazar la petición".into()
-            })
-            .into_iter()
-            .collect()
+            });
+        self.sacar_usos().into_iter().chain(limite).collect()
     }
 }
 
@@ -622,6 +760,8 @@ mod pruebas {
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
+            skills: Vec::new(),
+            ofrecidas: Vec::new(),
         }
     }
 
@@ -1105,5 +1245,113 @@ mod pruebas {
         println!("{}", MotorClaude.version().unwrap());
         assert!(!MotorClaude.modelos().unwrap().is_empty());
         println!("{:?}", MotorClaude.cuota().unwrap());
+    }
+
+    /// Un mensaje de Claude, como `paso` pero con su id, sus tokens y quién lo manda.
+    fn dice(id: &str, de: Option<&str>, entrada: u64, bloques: Value) -> Value {
+        let usage = json!({"input_tokens":entrada,"cache_read_input_tokens":0,"output_tokens":1});
+        json!({"type":"assistant","parent_tool_use_id":de,
+            "message":{"id":id,"model":"claude-a","usage":usage,"content":bloques}})
+    }
+
+    fn pide_a(id: &str, herramienta: &str, entrada: Value) -> Value {
+        json!({"type":"tool_use","id":id,"name":herramienta,"input":entrada})
+    }
+
+    fn escribio(salida: u64) -> Value {
+        json!({"type":"stream_event","parent_tool_use_id":null,
+            "event":{"type":"message_delta","delta":{},"usage":{"output_tokens":salida}}})
+    }
+
+    fn contesto(id: &str, mal: bool) -> Value {
+        json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":id,"is_error":mal}]}})
+    }
+
+    #[test]
+    fn rf_87_anota_skills_plugins_conectores_y_subagentes() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        use ClaseDeUso::*;
+        let mut p = pedido(Modo::Auto);
+        p.ayudantes = Some(ServidorAyudantes {
+            nombre: "malacate".into(),
+            programa: "/bin/malacate".into(),
+            argumentos: Vec::new(),
+            llave: None,
+        });
+        p.ofrecidas = vec![contratos::capacidades::Ofrecida {
+            clave: "tienda__buscar".into(),
+            conector: "Tienda".into(),
+            herramienta: "buscar".into(),
+            detalle: String::new(),
+            entrada: "{}".into(),
+        }];
+        p.skills = vec![contratos::capacidades::SkillDada {
+            nombre: "Recibos".into(),
+            detalle: String::new(),
+            carpeta: "/s/7".into(),
+        }];
+        let inicio = json!({"type":"system","subtype":"init","model":"claude-a","skills":["web:facturas"],
+            "plugins":[{"name":"mi.tienda","path":"/x"}]});
+        let mensajes = [
+            inicio,
+            // La misma respuesta en dos mensajes: sus tokens cuentan una vez.
+            dice("m1", None, 1, json!([pide_a("a", "Read", json!({"file_path":"/s/7/SKILL.md"}))])),
+            dice("m1", None, 1, json!([pide_a("b", "mcp__malacate__tienda__buscar", json!({}))])),
+            escribio(5),
+            contesto("a", false),
+            contesto("b", true),
+            dice("m2", None, 10, json!([pide_a("c", "Agent", json!({"subagent_type":"mi.tienda:lector"}))])),
+            escribio(50),
+            dice("s1", Some("c"), 100, json!([pide_a("d", "mcp__plugin_mi_tienda_caja__cobrar", json!({}))])),
+            dice("s2", Some("c"), 1_000, json!([])),
+            contesto("c", false),
+            // Sin ese plugin, los dos puntos son de una carpeta.
+            dice("m3", None, 10_000, json!([pide_a("e", "Skill", json!({"skill":"web:facturas"}))])),
+            escribio(500),
+            dice("m4", None, 100_000, json!([pide_a("f", "mcp__malacate__delegar", json!({}))])),
+            escribio(5_000),
+            json!({"type":"result","is_error":false,"usage":{}}),
+        ];
+        let eventos = lee(&mut Traductor::nuevo(p), &mensajes);
+        assert_eq!(eventos.last(), Some(&EventoMotor::Fin));
+        let usos = de(eventos);
+        let lector = || Some("lector".to_string());
+        assert_eq!(
+            cortas(&usos),
+            [
+                (Skill, "Recibos".into(), None, 1, 0, Some(10_010)),
+                (Conector, "Tienda".into(), None, 1, 1, Some(10)),
+                (Subagente, "lector".into(), None, 1, 0, Some(1_100)),
+                (Plugin, "mi.tienda".into(), None, 1, 0, Some(0)),
+                (Conector, "caja".into(), lector(), 1, 0, Some(1_000)),
+                (Plugin, "mi.tienda".into(), lector(), 1, 0, Some(1_100)),
+                (Skill, "Recibos".into(), lector(), 0, 0, Some(1_100)),
+                (Skill, "web:facturas".into(), None, 1, 0, Some(100_000)),
+                (Conector, "Malacate".into(), None, 1, 0, Some(0)),
+            ]
+        );
+        let salida = |n: usize| usos[n].tokens.as_ref().unwrap()[0].salida;
+        // La del subagente no se informa: la provisional no se guarda.
+        assert_eq!((salida(0), salida(2)), (Some(550), None));
+        assert_eq!(usos[1].herramientas, [("buscar".to_string(), 1)]);
+    }
+
+    #[test]
+    fn rf_87_una_skill_pedida_con_diagonal_cuenta_desde_el_principio() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        let inicio = json!({"type":"system","subtype":"init","skills":["recibos","code-review"]});
+        let fin = json!({"type":"result","is_error":false,"usage":{}});
+        let usa = |p: Pedido| {
+            de(lee(&mut Traductor::nuevo(p), &[inicio.clone(), dice("m", None, 9, json!([])), fin.clone()]))
+        };
+        let uno = |nombre: &str| vec![(ClaseDeUso::Skill, nombre.to_string(), None, 1, 0, Some(9))];
+        let mut p = pedido(Modo::Auto);
+        p.mensaje = "/recibos de ayer".into();
+        assert_eq!(cortas(&usa(p.clone())), uno("recibos"));
+        p.revisor = Some(Revision { cual: Revisor::Codigo, desde: None });
+        assert_eq!(cortas(&usa(p.clone())), uno("code-review"));
+        p.revisor = None;
+        p.mensaje = "/home/ana tiene un error".into();
+        assert!(usa(p).is_empty());
     }
 }

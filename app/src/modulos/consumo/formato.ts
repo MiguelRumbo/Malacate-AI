@@ -2,6 +2,7 @@ import type { Suma } from "../../contratos";
 import { textos } from "../../textos/es";
 
 const t = textos.consumo;
+type Medida = Pick<Suma, "turnos" | "sin_tokens" | "entrada_nueva" | "cache_leida" | "cache_escrita" | "salida" | "equivalente" | "sin_precio" | "estimado">;
 export const numero = (n: number, decimales = 0) => n.toLocaleString("es-MX", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 
 export const cifra = (n: number) => (n >= 999_500 ? `${numero(n / 1e6, 1)} M` : n >= 10_000 ? `${numero(Math.round(n / 1000))} mil` : numero(n));
@@ -12,14 +13,14 @@ export const usd = (micro: number) => (micro !== 0 && Math.abs(micro) < 5000 ? "
 export const duracion = (ms: number) => (ms <= 0 ? t.nada : textos.nudo.duracion(Math.floor(ms / 60_000)));
 
 /** Si ningún turno informó tokens, no hay nada que sumar: no es cero. */
-export const informo = (s: Suma) => s.turnos > s.sin_tokens;
-export const entrada = (s: Suma) => (s.entrada_nueva ?? 0) + (s.cache_leida ?? 0) + (s.cache_escrita ?? 0);
-export const tokens = (s: Suma) => entrada(s) + (s.salida ?? 0);
-export const dato = (s: Suma, n: number | null) => (informo(s) && n !== null ? cifra(n) : t.sinDato);
+export const informo = (s: Medida) => s.turnos > s.sin_tokens;
+export const entrada = (s: Medida) => (s.entrada_nueva ?? 0) + (s.cache_leida ?? 0) + (s.cache_escrita ?? 0);
+export const tokens = (s: Medida) => entrada(s) + (s.salida ?? 0);
+export const dato = (s: Medida, n: number | null) => (informo(s) && n !== null ? cifra(n) : t.sinDato);
 
-export const conPrecio = (s: Suma) => informo(s) && (s.equivalente !== 0 || s.turnos - s.sin_tokens > s.sin_precio);
+export const conPrecio = (s: Medida) => informo(s) && (s.equivalente !== 0 || s.turnos - s.sin_tokens > s.sin_precio);
 
-export function dinero(s: Suma) {
+export function dinero(s: Medida) {
   if (!informo(s)) return t.sinDato;
   if (!conPrecio(s)) return t.sinPrecio;
   return s.estimado ? t.estimado(usd(s.equivalente)) : usd(s.equivalente);

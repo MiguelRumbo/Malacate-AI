@@ -49,7 +49,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Respuesta de un ayudante | Lo que escribió una IA da órdenes a otra | Se entrega delimitada como información | RF-37 |
 | Propuesta de hilos | La IA abre trabajo sin permiso o lo abre dos veces | Solo guarda una propuesta; la abre la persona, una sola vez | RF-30 |
 | Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
-| Consumo y horarios | Revelan cuándo y cuánto trabaja la persona | Solo números, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
+| Consumo y horarios | Revelan cuándo, cuánto y con qué trabaja la persona | Solo números y los nombres de skills, plugins, conectores, herramientas y subagentes, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
 | Importar registros de una CLI | Se leen conversaciones de otros proyectos | Opcional y por proyecto; lista fija de campos numéricos | RF-65 |
 | Archivos adjuntos | Un secreto o un archivo privado llega a una empresa no deseada | Aviso antes de guardar y elección de IAs por archivo; la apagada no ve ni el nombre | RF-54 |
 | Archivos adjuntos | Abrirlos deja a la IA salir de su copia | Solo lectura, con la ruta resuelta, y solo con programas que nada más leen | RF-54 |

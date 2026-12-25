@@ -1,5 +1,6 @@
-//! Contrato de `motores`, versión 0.7.0.
+//! Contrato de `motores`, versión 0.8.0.
 
+use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -62,6 +63,9 @@ pub struct Pedido {
     /// Id que entregó antes `EventoMotor::Sesion` de la misma IA.
     pub sesion_previa: Option<String>,
     pub ayudantes: Option<ServidorAyudantes>,
+    /// Las skills y las herramientas que le da Malacate: con sus nombres se anota lo que use.
+    pub skills: Vec<SkillDada>,
+    pub ofrecidas: Vec<Ofrecida>,
     /// Carpetas de fuera que puede leer, nunca cambiar.
     pub lecturas: Vec<PathBuf>,
     /// PNG, JPEG o WebP, que la persona mandó con el mensaje.
@@ -99,6 +103,38 @@ pub struct Consumo {
     pub razonamiento: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ClaseDeUso {
+    Skill,
+    /// Junta lo de sus skills, conectores y subagentes, sin contar dos veces una misma respuesta.
+    Plugin,
+    /// Un servidor MCP.
+    Conector,
+    /// Uno que la CLI abre por dentro. Los ayudantes de Malacate son hilos.
+    Subagente,
+}
+
+/// Algo que una IA usó en un turno. Una fila por cada cosa y por quién la usó.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct UsoAnotado {
+    pub clase: ClaseDeUso,
+    pub nombre: String,
+    /// El que lo trae, si la CLI lo dice.
+    pub plugin: Option<String>,
+    /// El subagente que lo usó. `None`: la conversación principal.
+    pub subagente: Option<String>,
+    /// Cero si solo lo heredó de quien lo abrió.
+    pub veces: u32,
+    pub fallas: u32,
+    /// De un conector: cada herramienta y cuántas veces.
+    pub herramientas: Vec<(String, u32)>,
+    /// Los de las respuestas en que intervino, uno por modelo. Una respuesta puede contar en varias filas. `None`: la IA
+    /// no informa los de cada respuesta.
+    pub tokens: Option<Vec<Consumo>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SolicitudPermiso {
     pub id: String,
@@ -132,6 +168,8 @@ pub enum EventoMotor {
     },
     /// Uno por modelo, justo antes de terminar.
     Consumo(Consumo),
+    /// Todo lo que usó en el turno, justo antes de terminar.
+    Uso(UsoAnotado),
     Limite {
         reinicio: Option<i64>,
         detalle: String,
