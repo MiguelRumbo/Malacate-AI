@@ -795,3 +795,35 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Qué pasaba:** los instaladores de Linux y Windows se hicieron bien, pero llegaban dentro de carpetas y el paso de las huellas falló. No se creó ninguna versión.
 **Hecho:** cada instalador se guarda sin carpeta, y lo que se publica se arma y se revisa antes de publicar.
 **Sin comprobar:** crear la versión en GitHub, que solo ocurre con una etiqueta. La etiqueta `v0.1.0` apunta al flujo viejo: hay que volver a ponerla después de unir esto.
+
+## 2026-12-25: Primera prueba en Windows, con Banco Simulado
+
+- [MiguelRumbo] Crear un proyecto de prueba, construirlo desde Malacate y guardar todos los fallos.
+- [Claude→MiguelRumbo] Empezar por la ruta `\\?\C:\…`, que rompe Git y los permisos, y seguir con el encierro de Codex.
+
+**Hecho:** el banco, construido con Claude desde la app instalada, y el [reporte](investigacion/2026-12-25-prueba-windows-banco-simulado.md) con 22 fallos, seis importantes. Ninguno está corregido.
+**Qué se supo:** en Windows sirve el chat con Claude. No sirven Git, los hilos y lo que depende de ellos, la terminal ni Codex.
+**Sin comprobar:** todo lo que necesita hilos, Antigravity y GitHub. Lista completa en el reporte.
+
+## 2026-12-25: Git y los permisos ya entienden las rutas de Windows
+
+- [MiguelRumbo] Arreglar la ruta antes que lo demás.
+- [Claude→MiguelRumbo] Una función propia, `nucleo::ruta_real`, en lugar de agregar una dependencia, y `clippy.toml` para que nadie use `canonicalize` suelto.
+- [Claude→MiguelRumbo] Como ahora lo propio pasa sin preguntar, en Windows se pregunta siempre por los otros nombres de una llave, como `.env.` o `ENV~1` → [seguridad](seguridad.md).
+
+**Hecho:** toda ruta se resuelve en un solo lugar, y los proyectos que guardó la 0.1.0 se corrigen al abrir la app. Regla nueva: L-0020.
+**Comprobado en Windows:** con Banco Simulado, Git da la rama, los commits y los cambios; en Auto, escribir dentro pasa y fuera pregunta. La app abrió una copia de los datos reales y corrigió el proyecto. En `hilos`, de 143 pruebas fallaban 137; ahora fallan 3, y dos de ellas pasan solas.
+**Siguen fallando en Windows, por la prueba y no por la app:** las que crean enlaces sin permiso del sistema, usan comandos de Linux o esperan sus finales de línea.
+**Sin comprobar:** abrir un hilo en la ventana con una IA real, porque el equipo estaba bloqueado; y las pruebas en Linux, que corren en el pull request.
+**Pendiente:** al mandar un hilo a la papelera, Windows reemplaza un archivo que estorbe ahí en vez de avisar. Lo encontró `rf_36_si_no_se_puede_mover…`; la causa no está confirmada.
+
+## 2026-12-25: Un hilo de principio a fin en Windows
+
+- [MiguelRumbo] Probar un hilo en la ventana, documentar qué pasa si la app se cierra y dejar que Claude contestara los permisos.
+- [Claude→MiguelRumbo] En el Banco Simulado, y solo ahí, Git firmó la prueba con un autor ficticio: el equipo no tenía nombre ni correo configurados.
+- [MiguelRumbo] Poner su nombre y su correo en el Git del equipo.
+
+**Hecho:** «Terminar y entregar» ya reconoce la copia del hilo en Windows. Git anota la carpeta como `C:/…` y la pantalla la comparaba con `C:\…`.
+**Comprobado en la ventana, con Claude de verdad:** abrir el hilo, trabajar en Auto sin preguntar por lo propio, cerrar la app a media espera, continuar sin perder ni repetir nada, y juntar con el proyecto → [reporte](investigacion/2026-12-25-prueba-windows-banco-simulado.md).
+**Sin comprobar:** cerrar la app mientras la IA escribe un archivo, y las pruebas en Linux.
+**Pendiente:** Codex y la terminal en Windows, y que la app ayude a poner el nombre y el correo de Git.
