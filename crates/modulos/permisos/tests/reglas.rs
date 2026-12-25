@@ -258,6 +258,26 @@ fn rf_50_una_herramienta_permitida_vale_solo_para_ella() {
 }
 
 #[test]
+fn rf_92_leer_lo_prestado_pasa_y_cambiarlo_siempre_pregunta() {
+    use contratos::permisos::PasoExtension::*;
+    let carpeta = tempfile::tempdir().unwrap();
+    let ver = |modo, paso| {
+        let accion = Accion::Extension { paso, donde: "Docker: web".into(), que: "x".into() };
+        match permisos::evaluar(modo, &accion, carpeta.path()) {
+            Veredicto::Permitir => "si",
+            Veredicto::Preguntar { recordable: false, .. } => "pregunta",
+            Veredicto::Preguntar { .. } => "pregunta y recuerda",
+            Veredicto::Negar { .. } => "no",
+        }
+    };
+    let fila = |modo| [Ver, Leer, Cambiar].map(|p| ver(modo, p));
+    assert_eq!(fila(Modo::Plan), ["si", "si", "no"]);
+    assert_eq!(fila(Modo::Preguntar), ["si", "pregunta", "pregunta"]);
+    assert_eq!(fila(Modo::Auto), ["si", "si", "pregunta"]);
+    assert_eq!(fila(Modo::SinFreno), ["si", "si", "pregunta"]);
+}
+
+#[test]
 fn rf_70_fuera_de_este_equipo_siempre_se_pregunta() {
     let carpeta = tempfile::tempdir().unwrap();
     let ver = |modo, paso, propio| {

@@ -9,7 +9,7 @@ mod solicitudes;
 
 pub use solicitudes::ModuloPermisos;
 
-use contratos::permisos::{Accion, Lugar, Modo, PasoWeb, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, PasoExtension, PasoWeb, Veredicto};
 use nucleo::es_credencial;
 use ordenes::Revision;
 use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
@@ -34,6 +34,9 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
 fn evaluar_con(modo: Modo, accion: &Accion, lugar: &Lugar, programas: &[String]) -> Veredicto {
     if let Accion::Navegar { paso, propio, .. } = accion {
         return navegar(modo, *paso, *propio);
+    }
+    if let Accion::Extension { paso, .. } = accion {
+        return de_extension(modo, *paso);
     }
     if matches!(accion, Accion::Preguntar { .. }) {
         return pregunta("La IA espera tu respuesta para seguir");
@@ -87,6 +90,19 @@ fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
         }
         (PasoWeb::Pulsar, false) => pregunta("Pulsa algo en un sitio de internet: puede enviar, comprar o publicar"),
         (PasoWeb::Escribir, false) => pregunta("Escribe en un sitio de internet: ese texto sale de tu equipo"),
+    }
+}
+
+/// La persona ya eligió qué le presta a la IA y hasta dónde: leer eso no se vuelve a preguntar en Auto. Cambiar se
+/// pregunta también en Sin freno: un contenedor o una base pueden ser de otro equipo, y ahí no hay papelera.
+fn de_extension(modo: Modo, paso: PasoExtension) -> Veredicto {
+    match (paso, modo) {
+        (PasoExtension::Cambiar, Modo::Plan) => {
+            Veredicto::Negar { motivo: "En modo Plan solo se mira lo que prestaste".into() }
+        }
+        (PasoExtension::Cambiar, _) => pregunta("Puede cambiar o borrar algo que no se recupera"),
+        (PasoExtension::Leer, Modo::Preguntar) => pregunta(POR_MODO),
+        _ => Veredicto::Permitir,
     }
 }
 
@@ -158,7 +174,9 @@ fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Ve
         {
             Ok(Alcance::Cambia)
         }
-        Accion::Conector { .. } | Accion::Navegar { .. } | Accion::Preguntar { .. } => Err(DE_CONECTOR.into()),
+        Accion::Conector { .. } | Accion::Navegar { .. } | Accion::Extension { .. } | Accion::Preguntar { .. } => {
+            Err(DE_CONECTOR.into())
+        }
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
         Accion::Red { .. } => Err("Se conecta a internet".into()),
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),
