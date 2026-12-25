@@ -3,6 +3,7 @@
 use agenda::{Mias, ModuloAgenda};
 use agentes::ModuloAgentes;
 use aprendizaje::ModuloAprendizaje;
+use bases::ModuloBases;
 use capacidades::{Lugares, ModuloCapacidades};
 use comparaciones::ModuloComparaciones;
 use consumo::{ModuloConsumo, Registros};
@@ -10,6 +11,7 @@ use contexto::ModuloContexto;
 use contratos::agenda::Agenda;
 use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
+use contratos::bases::Bases;
 use contratos::capacidades::Capacidades;
 use contratos::comparaciones::Comparaciones;
 use contratos::consumo::Consumos;
@@ -17,6 +19,8 @@ use contratos::contexto::Contexto;
 use contratos::credenciales::{Credenciales, ErrorCredenciales};
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
+use contratos::docker::Docker;
+use contratos::extensiones::{Extension, Extensiones};
 use contratos::git::Git;
 use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
@@ -31,6 +35,8 @@ use contratos::terminal::Terminales;
 use credenciales::ModuloCredenciales;
 use cuotas::ModuloCuotas;
 use delegacion::ModuloDelegacion;
+use docker::ModuloDocker;
+use extensiones::ModuloExtensiones;
 use git::ModuloGit;
 use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
@@ -93,6 +99,9 @@ pub struct Taller {
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
     pub navegador: Arc<dyn Navegador>,
+    pub extensiones: Arc<dyn Extensiones>,
+    pub docker: Arc<dyn Docker>,
+    pub bases: Arc<dyn Bases>,
     pub credenciales: Arc<dyn Credenciales>,
     pub comparaciones: Arc<dyn Comparaciones>,
     pub terminal: Arc<dyn Terminales>,
@@ -231,7 +240,14 @@ impl Taller {
         let navegador: Arc<dyn Navegador> = Arc::new(ModuloNavegador::default());
         let credenciales: Arc<dyn Credenciales> = Arc::new(ModuloCredenciales::nuevo(datos));
         navegador.con_banco(credenciales.clone());
+        let extensiones = Arc::new(ModuloExtensiones::abrir(base.clone()).map_err(falla)?);
+        let docker = ModuloDocker::abrir(base.clone(), extensiones.interruptor(Extension::Docker));
+        let docker = Arc::new(docker.map_err(falla)?);
+        let bases = ModuloBases::abrir(base.clone(), datos, extensiones.interruptor(Extension::Bases));
+        let bases = Arc::new(bases.map_err(falla)?);
+        extensiones.conectar(vec![(Extension::Docker, docker.clone()), (Extension::Bases, bases.clone())]);
         let servicios = Servicios {
+            extensiones: extensiones.clone(),
             capacidades: capacidades.clone(),
             navegador: navegador.clone(),
             agentes: agentes.clone(),
@@ -290,6 +306,9 @@ impl Taller {
             git,
             github,
             navegador,
+            extensiones,
+            docker,
+            bases,
             credenciales,
             comparaciones,
             terminal,
@@ -438,9 +457,12 @@ mod pruebas {
         const SE_QUEDA: &[&str] = &[
             "adjuntos",
             "ajustes",
+            "bases_conexiones",
             "capacidades_en_uso",
             "citas_veces",
             "conectores",
+            "docker_prestados",
+            "extensiones",
             "lecturas",
             "migraciones",
             "nube_mandados",

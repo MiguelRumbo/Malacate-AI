@@ -5,13 +5,16 @@ use contratos::agenda::{Cita, ErrorAgenda, Programa};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
+use contratos::bases::{Columna, Conexion, ErrorBases, FichaBase, Filas, Tabla};
 use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
 use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
+use contratos::docker::{Contenedor, ErrorDocker, EstadoDocker, ImagenDocker, MedidaDocker, OrdenDocker, SalidaDocker};
 use contratos::equipo::Equipo;
+use contratos::extensiones::{AccesoIa, EstadoExtension, Extension};
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
@@ -1153,4 +1156,130 @@ pub fn nube_olvidar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube>
 #[tauri::command(async)]
 pub fn nube_ver(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
     taller.nube.ver(id)
+}
+
+#[tauri::command(async)]
+pub fn extensiones(taller: State<'_, Taller>) -> Result<Vec<EstadoExtension>, String> {
+    taller.extensiones.lista()
+}
+
+#[tauri::command(async)]
+pub fn poner_extension(taller: State<'_, Taller>, cual: Extension, encendida: bool) -> Result<(), String> {
+    taller.extensiones.poner(cual, encendida)
+}
+
+#[tauri::command(async)]
+pub fn docker_estado(taller: State<'_, Taller>) -> Result<EstadoDocker, ErrorDocker> {
+    taller.docker.estado()
+}
+
+#[tauri::command(async)]
+pub fn docker_contenedores(taller: State<'_, Taller>) -> Result<Vec<Contenedor>, ErrorDocker> {
+    taller.docker.contenedores()
+}
+
+#[tauri::command(async)]
+pub fn docker_medidas(taller: State<'_, Taller>) -> Result<Vec<MedidaDocker>, ErrorDocker> {
+    taller.docker.medidas()
+}
+
+#[tauri::command(async)]
+pub fn docker_mover(taller: State<'_, Taller>, contenedor: String, orden: OrdenDocker) -> Result<(), ErrorDocker> {
+    taller.docker.mover(&contenedor, orden)
+}
+
+#[tauri::command(async)]
+pub fn docker_registros(taller: State<'_, Taller>, contenedor: String, lineas: u32) -> Result<String, ErrorDocker> {
+    taller.docker.registros(&contenedor, lineas)
+}
+
+#[tauri::command(async)]
+pub fn docker_correr(
+    taller: State<'_, Taller>,
+    contenedor: String,
+    orden: String,
+) -> Result<SalidaDocker, ErrorDocker> {
+    taller.docker.correr(&contenedor, &orden)
+}
+
+#[tauri::command(async)]
+pub fn docker_imagenes(taller: State<'_, Taller>) -> Result<Vec<ImagenDocker>, ErrorDocker> {
+    taller.docker.imagenes()
+}
+
+#[tauri::command(async)]
+pub fn docker_quitar_imagen(taller: State<'_, Taller>, imagen: String) -> Result<(), ErrorDocker> {
+    taller.docker.quitar_imagen(&imagen)
+}
+
+#[tauri::command(async)]
+pub fn docker_prestar(taller: State<'_, Taller>, contenedor: String, acceso: AccesoIa) -> Result<(), ErrorDocker> {
+    taller.docker.prestar(&contenedor, acceso)
+}
+
+#[tauri::command(async)]
+pub fn bases_conexiones(taller: State<'_, Taller>) -> Result<Vec<Conexion>, ErrorBases> {
+    taller.bases.conexiones()
+}
+
+#[tauri::command(async)]
+pub fn bases_guardar(taller: State<'_, Taller>, id: Option<i64>, ficha: FichaBase) -> Result<i64, ErrorBases> {
+    taller.bases.guardar(id, &ficha)
+}
+
+#[tauri::command(async)]
+pub fn bases_quitar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorBases> {
+    taller.bases.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn bases_prestar(taller: State<'_, Taller>, id: i64, acceso: AccesoIa) -> Result<(), ErrorBases> {
+    taller.bases.prestar(id, acceso)
+}
+
+#[tauri::command(async)]
+pub fn bases_abrir(taller: State<'_, Taller>, id: i64, clave: Option<Secreto>) -> Result<(), ErrorBases> {
+    taller.bases.abrir(id, clave)
+}
+
+#[tauri::command(async)]
+pub fn bases_cerrar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorBases> {
+    taller.bases.cerrar(id)
+}
+
+#[tauri::command(async)]
+pub fn bases_estructura(taller: State<'_, Taller>, id: i64) -> Result<Vec<Tabla>, ErrorBases> {
+    taller.bases.estructura(id)
+}
+
+#[tauri::command(async)]
+pub fn bases_columnas(taller: State<'_, Taller>, id: i64, tabla: String) -> Result<Vec<Columna>, ErrorBases> {
+    taller.bases.columnas(id, &tabla)
+}
+
+#[tauri::command(async)]
+pub fn bases_consultar(
+    taller: State<'_, Taller>,
+    id: i64,
+    texto: String,
+    confirmada: bool,
+) -> Result<Filas, ErrorBases> {
+    taller.bases.consultar(id, &texto, confirmada)
+}
+
+#[tauri::command(async)]
+pub fn bases_detener(taller: State<'_, Taller>, id: i64) {
+    taller.bases.detener(id);
+}
+
+#[tauri::command(async)]
+pub fn bases_perfiles(taller: State<'_, Taller>) -> Result<Vec<String>, ErrorBases> {
+    taller.bases.perfiles()
+}
+
+/// El archivo de una base SQLite. Al guardar la conexión se revisa otra vez.
+#[tauri::command(async)]
+pub fn bases_elegir_archivo(app: AppHandle) -> Option<String> {
+    let archivo = app.dialog().file().blocking_pick_file()?.into_path().ok()?;
+    Some(archivo.display().to_string())
 }

@@ -23,6 +23,7 @@ use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::Delegacion;
+use contratos::extensiones::Extensiones;
 use contratos::git::{Cambios, Detalle, Git, Juntada};
 use contratos::hilos::*;
 use contratos::motores::{Ia, Modelo, Motor};
@@ -55,6 +56,7 @@ pub struct Servicios {
     pub agentes: Arc<dyn Agentes>,
     pub capacidades: Arc<dyn Capacidades>,
     pub navegador: Arc<dyn Navegador>,
+    pub extensiones: Arc<dyn Extensiones>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.

@@ -189,6 +189,27 @@ fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
 }
 
 #[test]
+fn rf_92_una_extension_pregunta_lo_que_de_verdad_va_a_hacer() {
+    let mundo = Mundo::nuevo();
+    mundo.extensiones.ofrece.store(true, Ordering::SeqCst);
+    let llave = en_turno(&mundo);
+    let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
+    assert_eq!(hilos.usar(hilo, "extension_docker_mover", "{}"), Err("Falta el contenedor".into()));
+    let pide = thread::spawn(move || hilos.usar(hilo, "extension_docker_mover", "x"));
+    esperar("la pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    let solicitud = mundo.permisos.pendientes().unwrap().remove(0);
+    let paso = contratos::permisos::PasoExtension::Cambiar;
+    let accion = Accion::Extension { paso, donde: "Docker: web".into(), que: "x".into() };
+    assert_eq!(solicitud.accion, accion);
+    assert!(mundo.extensiones.usadas.lock().unwrap().is_empty());
+    mundo.permisos.resolver(solicitud.id, true).unwrap();
+    assert_eq!(pide.join().unwrap(), Ok("Hecho.".into()));
+    assert_eq!(*mundo.extensiones.usadas.lock().unwrap(), [("extension_docker_mover".into(), accion)]);
+    assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
+    llave.abrir();
+}
+
+#[test]
 fn rf_77_lo_contestado_llega_a_la_ia_y_queda_sin_secretos() {
     use contratos::permisos::Pregunta;
     let mundo = Mundo::nuevo();
