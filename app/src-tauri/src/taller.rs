@@ -565,7 +565,9 @@ mod pruebas {
         let hilo = taller.hilos.principal(proyecto.id).unwrap().id;
         taller.hilos.enviar(hilo, envio("publica la rama")).unwrap();
         let solicitud = esperar("el permiso", || taller.permisos.pendientes().unwrap().pop());
-        assert_eq!(taller.hilos.principal(proyecto.id).unwrap().estado, Estado::EsperaPermiso);
+        // El pedido se guarda un instante antes que el estado del hilo.
+        let estado = || taller.hilos.principal(proyecto.id).unwrap().estado;
+        esperar("que espere", || (estado() == Estado::EsperaPermiso).then_some(()));
         taller.permisos.resolver(solicitud.id, false).unwrap();
         esperar("el fin", || (taller.hilos.principal(proyecto.id).unwrap().estado == Estado::Listo).then_some(()));
 
