@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.6.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.7.0 (`sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 

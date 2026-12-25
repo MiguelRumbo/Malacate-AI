@@ -5,7 +5,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
-import { Codigo } from "../../ui/Codigo";
+import { Codigo, useAjuste } from "../../ui/Codigo";
 import { Cuenta } from "../../ui/Cuenta";
 import "./cambios.css";
 
@@ -37,6 +37,7 @@ export function ArchivosHilo({ puente, hilo, cambios, version }: { puente: Puent
   const [busca, setBusca] = useState("");
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set());
   const [abierto, setAbierto] = useState<{ ruta: string; datos: Detalle | null } | null>(null);
+  const { ajustar, boton } = useAjuste();
   const suyos = useMemo(() => new Map(cambios.map((c) => [c.ruta, c])), [cambios]);
   const raiz = useMemo(() => arbol(rutas ?? []), [rutas]);
 
@@ -112,10 +113,11 @@ export function ArchivosHilo({ puente, hilo, cambios, version }: { puente: Puent
           <Boton onClick={() => setAbierto(null)}>
             <ArrowLeft size={14} aria-hidden="true" /> {t.volver}
           </Boton>
+          {boton}
         </div>
         <section className="cambios-archivo" aria-label={visible(abierto.ruta)}>
           <h3>{visible(abierto.ruta)}</h3>
-          {error ? <p role="alert">{error}</p> : abierto.datos ? <Codigo detalle={abierto.datos} /> : <p>{t.leyendo}</p>}
+          {error ? <p role="alert">{error}</p> : abierto.datos ? <Codigo detalle={abierto.datos} ajustar={ajustar} /> : <p>{t.leyendo}</p>}
         </section>
         <p>{t.soloLeer}</p>
       </div>

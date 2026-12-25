@@ -106,6 +106,7 @@ fn tipos_de_pantalla_al_dia() {
         Candidato,
         ErrorContexto,
         EstadoCopia,
+        Juntada,
         Copia,
         ErrorGit,
         ClaseCambio,

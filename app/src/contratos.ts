@@ -74,7 +74,11 @@ creada: number,
 /**
  * Se puede permitir para siempre.
  */
-recordable: boolean, };
+recordable: boolean, 
+/**
+ * Los programas que se pueden permitir durante este hilo.
+ */
+programas: Array<string>, };
 
 export type Respuesta = "Permitida" | "Negada" | "Vencida";
 
@@ -383,7 +387,11 @@ repositorio: string | null, carpeta: string,
 /**
  * `None`: no es un repositorio o no se pudo leer.
  */
-git: GitDelHilo | null, };
+git: GitDelHilo | null, 
+/**
+ * La orden que instala las librerías que a su copia le faltan.
+ */
+instalar: string | null, };
 
 export type Resultado = { hilo: number, ia: Ia, 
 /**
@@ -566,6 +574,20 @@ cambios: number,
  * Commits que la carpeta del proyecto no tiene. `None`: no se pudo comparar.
  */
 adelante: number | null, } } | { "tipo": "Borrada" } | { "tipo": "Ajena" } | { "tipo": "Ilegible", "dato": string };
+
+export type Juntada = { 
+/**
+ * La rama de la carpeta del proyecto, donde quedó.
+ */
+rama: string, 
+/**
+ * Cuántos archivos llegaron. Cero: ya los tenía, o chocan.
+ */
+archivos: number, 
+/**
+ * Los que cambiaron en los dos lados. Si hay alguno, no se juntó nada.
+ */
+choca: Array<string>, };
 
 export type Copia = { carpeta: string, 
 /**

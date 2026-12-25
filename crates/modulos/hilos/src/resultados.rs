@@ -1,6 +1,7 @@
 //! Qué archivos aparecieron mientras trabajaba cada IA. Se comparan los del repositorio antes y después del turno.
 
 use crate::Interno;
+use crate::repositorio::sin_carpeta;
 use contratos::git::Inventario;
 use contratos::hilos::*;
 use std::collections::HashSet;
@@ -58,12 +59,27 @@ impl Interno {
         let en_papelera =
             Some(self.en_papelera(hilo.id)).filter(|p| hilo.situacion == Situacion::EnPapelera && p.exists());
         let proyecto = self.proyecto(hilo.proyecto)?;
+        let instalar = self.por_instalar(&hilo);
         let copia = en_papelera.or(hilo.copia);
         let repositorio = copia.as_ref().and_then(|c| self.repo_de(&proyecto, c)).filter(|r| *r != proyecto.carpeta);
         let repositorio = repositorio.map(PathBuf::from);
         let carpeta = copia.unwrap_or(proyecto.carpeta);
         let git = self.servicios.git.estado(&carpeta).ok().flatten();
-        Ok(Entorno { repositorio, carpeta, git: git.map(|g| GitDelHilo { rama: g.rama, cambios: g.total }) })
+        Ok(Entorno { repositorio, carpeta, git: git.map(|g| GitDelHilo { rama: g.rama, cambios: g.total }), instalar })
+    }
+
+    /// Una copia nace sin lo que Git ignora. Si el hilo cambió qué se instala no se ofrece: correría con los
+    /// permisos de la persona algo que escribió una IA.
+    fn por_instalar(&self, hilo: &Hilo) -> Option<String> {
+        let copia = hilo.copia.as_ref().filter(|_| !sin_carpeta(hilo.situacion))?;
+        if !copia.join("package-lock.json").is_file() || copia.join("node_modules").exists() {
+            return None;
+        }
+        let desde = self.repo.desde(hilo.id).ok()??;
+        let cambiados = self.servicios.git.cambiados(copia, &desde).ok()?;
+        let decide =
+            |r: &String| ["package.json", "package-lock.json", ".npmrc"].contains(&r.rsplit('/').next().unwrap());
+        (!cambiados.iter().any(decide)).then(|| "npm ci --ignore-scripts".into())
     }
 }
 

@@ -759,7 +759,8 @@ fn nada_ejecuta_codigo_por_una_opcion() {
             "printf '%d' 'a[$(ls)]'",
             "printf '%*s' 'PATH=1' x",
             "[ -v 'a[$(ls)]' ]",
-            "test -f x",
+            "test -v x",
+            "test x -eq 1",
             "read x",
             "wait",
             "command ls",
@@ -948,7 +949,7 @@ fn rf_54_lo_adjunto_se_lee_y_nada_mas() {
     symlink("/etc/passwd", e.ajena.join("salida")).unwrap();
     symlink(".env", e.ajena.join("inocente")).unwrap();
     let a = e.ajena.display();
-    let lugar = Lugar { proyecto: 1, carpeta: e.carpeta.clone(), lecturas: vec![e.ajena.clone()] };
+    let lugar = Lugar { proyecto: 1, carpeta: e.carpeta.clone(), lecturas: vec![e.ajena.clone()], ..Lugar::default() };
     let ver = |accion: Accion| evaluar_en(Modo::Auto, &accion, &lugar);
     let corre = |comando: String| ver(Accion::Ejecutar { comando, carpeta: None });
 
@@ -960,6 +961,7 @@ fn rf_54_lo_adjunto_se_lee_y_nada_mas() {
         format!("grep -r x {a}/limpia"),
         format!("sed -n 1,5p {a}/secreto.txt"),
         format!("diff {a}/secreto.txt a.txt"),
+        format!("cp {a}/secreto.txt nuevo.txt"),
     ] {
         assert_eq!(corre(bueno.clone()), Veredicto::Permitir, "{bueno}");
         motivo(ejecutar(&e, Modo::Auto, &bueno));
@@ -977,6 +979,9 @@ fn rf_54_lo_adjunto_se_lee_y_nada_mas() {
         format!("sed -i s/x/y/ {a}/secreto.txt"),
         format!("rm {a}/secreto.txt"),
         format!("cp {a}/secreto.txt b.txt"),
+        format!("cp {a}/.env nuevo.txt"),
+        format!("cp a.txt {a}/nuevo.txt"),
+        format!("mv {a}/secreto.txt nuevo.txt"),
         format!("cd {a} && ls"),
         format!("git -C {a} status"),
         format!("pytest {a}"),

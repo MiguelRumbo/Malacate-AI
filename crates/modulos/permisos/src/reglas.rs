@@ -82,7 +82,7 @@ pub fn aplicar(modo: Modo, accion: &Accion, lugar: &Lugar, reglas: &[Regla], ver
             Veredicto::Preguntar { motivo, .. } => format!("{motivo}; {suyo}"),
             _ => suyo,
         };
-        return Veredicto::Preguntar { motivo, recordable: false };
+        return Veredicto::Preguntar { motivo, recordable: false, programas: Vec::new() };
     }
     if modo == Modo::Auto && recordada { Veredicto::Permitir } else { veredicto }
 }

@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.9.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.10.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -44,6 +44,7 @@ En Auto solo procede lo que se reconoce por completo como seguro. Si una parte d
 
 | Procede solo en Auto | Pregunta aunque parezca normal |
 |---|---|
+| Mirar sin cambiar nada: `basename`, `date`, `stat`, `file`, `du`, `test -f`, `cmp`, `sha256sum`, `git blame`, `git worktree list`, pedir la versión de un programa conocido… | `test` con cuentas o variables: hay consolas que ejecutan lo que evalúan |
 | Leer, buscar, crear, copiar y mover dentro de la copia | Copiar, mover o redirigir (`>`) encima de un archivo que ya existe |
 | `cargo`, `npm`, `pnpm`, `yarn`, `pytest`, `go` y `make` para probar, compilar o revisar | Ejecutar un programa suelto (`python x.py`, `./x.sh`): su nombre no dice si publica o borra |
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
@@ -61,7 +62,9 @@ También pregunta por:
 - Cambios en `.git`, `.claude`, `.codex`, `.vscode`, `.cargo`, `.github/workflows` y otros archivos que dan permisos o lanzan programas.
 - Todo, si la carpeta del hilo es la raíz del disco o la carpeta personal.
 
-**Lo que la persona adjuntó** (`Lugar.lecturas`) se puede leer aunque esté fuera de la copia, y nada más: con la acción de leer o con `ls`, `cat`, `head`, `tail`, `wc`, `sort`, `uniq`, `diff`, `sed`, `grep`, `rg` y `find`. Escribir, copiar desde ahí, entrar con `cd` o usarlo con otro programa pregunta; sus contraseñas también. La ruta se resuelve por completo: un enlace dentro de lo adjunto no lleva a otro lado.
+**Lo que la persona adjuntó** (`Lugar.lecturas`) se puede leer aunque esté fuera de la copia, y nada más: con la acción de leer o con `ls`, `cat`, `head`, `tail`, `wc`, `sort`, `uniq`, `diff`, `sed`, `grep`, `rg`, `find` y los demás que solo miran. También se copia desde ahí con `cp`, hacia un archivo nuevo de la copia. Escribir, entrar con `cd` o usarlo con otro programa pregunta; sus contraseñas también. La ruta se resuelve por completo: un enlace dentro de lo adjunto no lleva a otro lado.
+
+Las copias de los otros hilos del proyecto cuentan como adjuntas: se leen y no se cambian. Las de una comparación a ciegas, no.
 
 En Plan proceden las lecturas y los comandos que solo leen; un comando que cambia algo pregunta y editar un archivo se niega.
 
@@ -82,6 +85,10 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 - Si las reglas no se pueden leer, se pregunta. En Sin freno no se aplica ninguna.
 - **Límite:** si el comando abre un archivo del proyecto (`python revisar.py`), la IA puede cambiar ese archivo después. La pantalla lo dice. Un freno no ve una búsqueda en toda la carpeta (`grep -r x .`).
 
+### Un programa durante un hilo
+
+«Permitir «npx tsc» en este hilo» deja pasar ese programa con esa orden, en Auto y hasta cerrar Malacate ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)). No se guarda como regla. Solo se ofrece si con eso bastaría; los frenos siguen ganando. No se ofrece para lo que lanza otros programas (`xargs`, `eval`…) ni para código escrito en el mismo comando (`python -c`).
+
 ### Lo que el freno no puede ver
 
 - **Lo que hace por dentro** una prueba, una compilación, una instalación o un gancho de Git. La IA puede editar una prueba y después correrla. Aceptarlo es el costo de no preguntar; contenerlo pide aislar el proceso.
@@ -99,11 +106,12 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `evaluar` | modo, `Accion`, `Lugar` (proyecto, carpeta del hilo, lecturas) | `Veredicto`: permitir, negar o preguntar, y si se puede recordar | ninguno: ante un fallo, pregunta |
-| `pedir` | hilo, proyecto, `Accion`, motivo, si se puede recordar | `Solicitud` ya guardada | `Base` |
+| `evaluar` | modo, `Accion`, `Lugar` (proyecto, hilo, carpeta, lecturas) | `Veredicto`: permitir, negar o preguntar, si se puede recordar y qué programas bastaría permitir | ninguno: ante un fallo, pregunta |
+| `pedir` | hilo, proyecto, `Accion`, motivo, si se puede recordar, programas | `Solicitud` ya guardada | `Base` |
 | `respuesta` | id | `None` mientras espera; después `Permitida`, `Negada` o `Vencida` | `NoExiste`, `Base` |
 | `resolver` | id, permitir o no | nada | `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
 | `permitir_siempre` | id | la `Regla` guardada; la solicitud queda permitida | `NoRecordable`, `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
+| `permitir_programas` | id | nada: la solicitud queda permitida y sus programas valen en ese hilo hasta cerrar la app | `NoRecordable`, `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
 | `reglas` | proyecto | lista de `Regla` | `Base` |
 | `agregar_freno` | proyecto, texto | `Regla` | `TextoVacio`, `MuyLargo`, `ConSecreto`, `YaEsta`, `Base` |
 | `quitar_regla` | id | nada | `NoExiste`, `Base` |
@@ -125,7 +133,7 @@ Salen después de guardar. Si no se pudo guardar, no hay aviso.
 
 ### Datos que guarda
 
-Tabla `solicitudes`: `id`, `hilo`, `accion` (JSON), `motivo`, `creada`, `respuesta` (vacía mientras espera) y `resuelta`. Las horas van en milisegundos Unix. Un id nunca se reutiliza. `proyecto` y `recordable` se agregaron en el 1C.
+Tabla `solicitudes`: `id`, `hilo`, `accion` (JSON), `motivo`, `creada`, `respuesta` (vacía mientras espera) y `resuelta`. Las horas van en milisegundos Unix. Un id nunca se reutiliza. `proyecto` y `recordable` se agregaron en el 1C; `programas` (JSON), con el ADR 0036.
 
 Tabla `reglas_de_permiso`: `proyecto`, `freno` (0 permiso, 1 freno, 2 herramienta), `texto` y `creada`.
 

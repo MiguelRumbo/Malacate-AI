@@ -28,6 +28,10 @@ impl Motor for MotorCodex {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
     }
 
+    fn sin_internet(&self, modo: Modo) -> bool {
+        modo != Modo::SinFreno
+    }
+
     fn version(&self) -> Result<String, ErrorMotor> {
         let carpeta = std::env::temp_dir();
         let arranque = Arranque {

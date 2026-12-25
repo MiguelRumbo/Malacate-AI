@@ -46,7 +46,7 @@ test("RF-76: rf_76_la_semana_junta_lo_que_paso_hoy_y_lo_que_falta", () => {
 
 test("RF-76: rf_76_programar_dice_cuanto_puede_gastar_y_empieza_en_plan", async () => {
   const git = { rama: "main", cambios: 0 } as NonNullable<Entorno["git"]>;
-  const { usuario, puente } = await abrir({ entorno: { repositorio: null, carpeta: "/p/Uno", git }, pipelines: [{ id: 3, proyecto: 1, receta, sin_parar: 7 }] });
+  const { usuario, puente } = await abrir({ entorno: { repositorio: null, carpeta: "/p/Uno", git, instalar: null }, pipelines: [{ id: 3, proyecto: 1, receta, sin_parar: 7 }] });
   await screen.findByText(t.vacia);
   await usuario.click(boton(t.programar));
   expect(boton(t.programar).disabled).toBe(true);

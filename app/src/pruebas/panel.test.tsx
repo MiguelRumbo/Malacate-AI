@@ -43,15 +43,37 @@ test("rf_40_se_ven_los_archivos_y_las_lineas_desde_el_momento_elegido", async ()
   expect(puente.cambios).toHaveBeenLastCalledWith(30, "TodoElHilo");
   const archivos = within(await screen.findByRole("list", { name: t.archivos }));
   // Un nombre con caracteres invisibles se ve como es.
-  expect(archivos.getAllByRole("button").map((b) => b.textContent)).toEqual(["pagar.ts+2−1", "nuevo\\u{200B}.tsNuevo+2"]);
+  const filas = () => archivos.getAllByRole("button").filter((b) => b.hasAttribute("aria-expanded"));
+  expect(filas().map((b) => b.textContent)).toEqual(["pagar.ts+2−1", "nuevo\\u{200B}.tsNuevo+2"]);
   expect(puente.detalle).toHaveBeenLastCalledWith(30, "TodoElHilo", "pagar.ts", null);
   expect(await screen.findByText("conIva(total),\\u{202E}")).toBeTruthy();
+
+  // Cada uno se abre debajo de su nombre y el otro no se mueve.
+  await usuario.click(filas()[1]!);
+  expect(filas().map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "true"]);
+  await waitFor(() => expect(screen.getAllByText("conIva(total),\\u{202E}")).toHaveLength(2));
+  await usuario.click(filas()[1]!);
+  expect(filas().map((b) => b.getAttribute("aria-expanded"))).toEqual(["true", "false"]);
 
   await usuario.click(boton(t.periodos.UltimoTurno));
   await waitFor(() => expect(puente.detalle).toHaveBeenLastCalledWith(30, "UltimoTurno", "pagar.ts", null));
   puente.cambios.mockRejectedValue({ tipo: "SinPunto" });
   act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 30, estado: { tipo: "Trabajando" } } }));
   expect(await screen.findByText(textos.errores.SinPunto)).toBeTruthy();
+});
+
+test("rf_40_las_lineas_se_ajustan_a_la_ventana_y_se_recuerda", async () => {
+  const { usuario, container } = await abrir({ hilos: [hiloAparte()], cambios: { archivos: [cambio("pagar.ts")], total: 1 } });
+  await usuario.click(boton(/^Pago con tarjeta/));
+  await usuario.click(pestana(/^Cambios/));
+  await screen.findByText("conIva(total),\\u{202E}");
+  expect(container.querySelector(".codigo.ajustada")).toBeTruthy();
+  await usuario.click(boton(t.ajustar));
+  expect(container.querySelector(".codigo.ajustada")).toBeNull();
+  await usuario.click(pestana(/^Detalles/));
+  await usuario.click(pestana(/^Cambios/));
+  expect((await screen.findByRole("button", { name: t.ajustar })).getAttribute("aria-pressed")).toBe("false");
+  await usuario.click(boton(t.ajustar));
 });
 
 test("rf_82_se_pide_el_revisor_de_una_cli_y_solo_mira", async () => {

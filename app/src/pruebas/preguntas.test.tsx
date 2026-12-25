@@ -9,7 +9,7 @@ import { doble } from "./doble";
 const t = textos.permiso.preguntas;
 const boton = (nombre: string) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
 const pregunta = (texto: string, varias = false): Pregunta => ({ titulo: texto, texto, varias, opciones: [{ nombre: "Rojo", detalle: "El de siempre" }, { nombre: "Azul\u202E", detalle: "" }] });
-const pide = (preguntas: Pregunta[]): Solicitud => ({ id: 5, hilo: 1, accion: { tipo: "Preguntar", dato: { preguntas } }, motivo: "x", creada: 0, recordable: false });
+const pide = (preguntas: Pregunta[]): Solicitud => ({ id: 5, hilo: 1, accion: { tipo: "Preguntar", dato: { preguntas } }, motivo: "x", creada: 0, recordable: false, programas: [] });
 
 beforeEach(() => localStorage.clear());
 

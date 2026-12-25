@@ -2,6 +2,8 @@ use crate::{reglas, repositorio};
 use contratos::avisos::Aviso;
 use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Regla, Respuesta, Solicitud, Veredicto};
 use nucleo::{Avisos, Base, ahora};
+use std::collections::HashMap;
+use std::sync::{Mutex, PoisonError};
 
 /// Letras de cada respuesta.
 const CONTESTACION: usize = 4_000;
@@ -9,13 +11,15 @@ const CONTESTACION: usize = 4_000;
 pub struct ModuloPermisos {
     base: Base,
     avisos: Avisos,
+    /// Por hilo, los programas que permitió la persona. No se guardan: valen hasta cerrar la app.
+    programas: Mutex<HashMap<i64, Vec<String>>>,
 }
 
 impl ModuloPermisos {
     /// Vence lo pendiente: tras un cierre ya no hay turno que espere esa respuesta.
     pub fn abrir(base: Base, avisos: Avisos) -> Result<Self, ErrorPermisos> {
         repositorio::migrar(&base)?;
-        let modulo = Self { base, avisos };
+        let modulo = Self { base, avisos, programas: Mutex::default() };
         modulo.vencer(None)?;
         Ok(modulo)
     }
@@ -23,12 +27,16 @@ impl ModuloPermisos {
 
 impl Permisos for ModuloPermisos {
     fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
-        let veredicto = crate::evaluar_en(modo, accion, lugar);
+        let permitidos = self.programas.lock().unwrap_or_else(PoisonError::into_inner);
+        let suyos = permitidos.get(&lugar.hilo).cloned().unwrap_or_default();
+        drop(permitidos);
+        let veredicto = crate::evaluar_con(modo, accion, lugar, &suyos);
         match self.reglas(lugar.proyecto) {
             Ok(reglas) => reglas::aplicar(modo, accion, lugar, &reglas, veredicto),
             // Pudo haber un freno que no se alcanzó a leer.
             Err(_) if modo != Modo::SinFreno && veredicto == Veredicto::Permitir => {
-                Veredicto::Preguntar { motivo: "No pude leer tus reglas de este proyecto".into(), recordable: false }
+                let motivo = "No pude leer tus reglas de este proyecto".into();
+                Veredicto::Preguntar { motivo, recordable: false, programas: Vec::new() }
             }
             Err(_) => veredicto,
         }
@@ -41,9 +49,11 @@ impl Permisos for ModuloPermisos {
         accion: &Accion,
         motivo: &str,
         recordable: bool,
+        programas: &[String],
     ) -> Result<Solicitud, ErrorPermisos> {
         let (accion, motivo) = (accion.clone(), motivo.into());
-        let mut solicitud = Solicitud { id: 0, hilo, accion, motivo, creada: ahora(), recordable };
+        let mut solicitud =
+            Solicitud { id: 0, hilo, accion, motivo, creada: ahora(), recordable, programas: programas.into() };
         solicitud.id = repositorio::crear(&self.base, proyecto, &solicitud)?;
         self.avisos.publicar(Aviso::Permiso(solicitud.clone()));
         Ok(solicitud)
@@ -87,6 +97,17 @@ impl Permisos for ModuloPermisos {
         let regla = repositorio::permitir_siempre(&self.base, id, ahora())?;
         self.avisos.publicar(Aviso::PermisoResuelto { id, respuesta: Respuesta::Permitida });
         Ok(regla)
+    }
+
+    fn permitir_programas(&self, id: i64) -> Result<(), ErrorPermisos> {
+        let (hilo, programas) = repositorio::programas(&self.base, id)?;
+        if programas.is_empty() {
+            return Err(ErrorPermisos::NoRecordable);
+        }
+        // Primero la respuesta: una tardía no deja nada permitido.
+        self.resolver(id, true)?;
+        self.programas.lock().unwrap_or_else(PoisonError::into_inner).entry(hilo).or_default().extend(programas);
+        Ok(())
     }
 
     fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos> {

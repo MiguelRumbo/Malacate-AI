@@ -1,7 +1,7 @@
 # Módulo `git`
 
 - Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.8.0
+- Contrato: `crates/contratos/src/git.rs` · versión 0.9.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -49,6 +49,7 @@ Para revisar ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). `desde`
 | `archivo(copia, ruta)` | El contenido de hoy, con las mismas reglas |
 | `marcar(copia)` | Guarda cómo está todo en un commit suelto bajo `refs/malacate/`. `None`: no se pudo |
 | `soltar_marcas(carpeta, marcas)` | Las olvida |
+| `juntar(carpeta, copia, titulo)` | Guarda lo pendiente de la copia y lo une a la rama de `carpeta`. Devuelve la rama, cuántos archivos llegaron y los que chocan. O llega todo o no cambia ningún archivo ahí. Pide git 2.38 ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)) |
 | `publicado(carpeta)` | Lo último que se supo de `origin`, sin usar la red; si no hay, la rama de este equipo |
 | `union(copia, con, desde)` | Cuántos commits lleva de más, si ya entró y qué archivos chocan. Sin git 2.38, los choques salen `None` |
 

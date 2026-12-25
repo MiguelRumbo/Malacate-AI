@@ -81,13 +81,16 @@ impl Permisos for Olvidos {
     fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         unreachable!()
     }
-    fn pedir(&self, _: i64, _: i64, _: &Accion, _: &str, _: bool) -> Result<Solicitud, ErrorPermisos> {
+    fn pedir(&self, _: i64, _: i64, _: &Accion, _: &str, _: bool, _: &[String]) -> Result<Solicitud, ErrorPermisos> {
         unreachable!()
     }
     fn respuesta(&self, _: i64) -> Result<Option<Respuesta>, ErrorPermisos> {
         unreachable!()
     }
     fn resolver(&self, _: i64, _: bool) -> Result<(), ErrorPermisos> {
+        unreachable!()
+    }
+    fn permitir_programas(&self, _: i64) -> Result<(), ErrorPermisos> {
         unreachable!()
     }
     fn permitir_siempre(&self, _: i64) -> Result<Regla, ErrorPermisos> {

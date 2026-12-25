@@ -76,3 +76,13 @@
   padding-right: 12px;
   white-space: pre;
 }
+
+.codigo.ajustada .codigo-tramo {
+  width: auto;
+}
+
+.codigo.ajustada .codigo-linea code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

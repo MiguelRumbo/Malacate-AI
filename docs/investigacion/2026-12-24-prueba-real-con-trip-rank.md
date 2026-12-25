@@ -8,6 +8,8 @@ Primera prueba de la rama `feat/etapas-3-en-adelante` con las tres IAs de verdad
 
 ## Lo que no funciona o confunde
 
+**Corregido el mismo día:** de la 1 a la 5 y la 10; de la 6, un hilo ya lee la copia de los otros ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)). La 2 no depende de Malacate: ahora enseña la razón y la [guía](../guias/conectores.md) dice qué hacer. Lo demás sigue pendiente.
+
 ### Importante
 
 | # | Qué pasa | Qué debería pasar |
@@ -51,7 +53,9 @@ Primera prueba de la rama `feat/etapas-3-en-adelante` con las tres IAs de verdad
 | 27 | «Seguir por otro camino» se encima en la última línea de la respuesta, y el hilo que abre se llama «Chat del proyecto (2)» |
 | 28 | La terminal de un hilo no avisa que la IA sigue ejecutando algo en la misma carpeta |
 
-Aparte, la prueba de pantalla `rf_46_pedir_ahora_manda_la_nota…` falla casi siempre: espera 1 s algo que la app consulta cada 2 s.
+También lo pidió MiguelRumbo al ver la app, y ya está: la carpeta es siempre la del proyecto y cada hilo enseña su rama; las líneas largas se ajustan a la ventana; en Cambios, cada archivo se abre debajo de su nombre sin mover la lista; y «Conectores y skills» está en la barra.
+
+La prueba de pantalla `rf_46_pedir_ahora_manda_la_nota…` fallaba porque esperaba 1 s algo que la app consulta cada 2 s. Corregida.
 
 ## Lo que sí funcionó con IAs reales
 

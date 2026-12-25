@@ -27,6 +27,7 @@ CREATE TABLE reglas_de_permiso (
     UNIQUE (proyecto, freno, texto)
 )",
     "ALTER TABLE solicitudes ADD COLUMN contestado TEXT",
+    "ALTER TABLE solicitudes ADD COLUMN programas TEXT NOT NULL DEFAULT '[]'",
 ];
 
 type R<T> = Result<T, ErrorPermisos>;
@@ -37,10 +38,12 @@ pub fn migrar(base: &Base) -> R<()> {
 
 pub fn crear(base: &Base, proyecto: i64, s: &Solicitud) -> R<i64> {
     let accion = serde_json::to_string(&s.accion).map_err(|e| ErrorPermisos::Base(e.to_string()))?;
+    let programas = serde_json::to_string(&s.programas).map_err(|e| ErrorPermisos::Base(e.to_string()))?;
     base.con(|c| {
         c.execute(
-            "INSERT INTO solicitudes (hilo, accion, motivo, creada, proyecto, recordable) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            (s.hilo, accion, &s.motivo, s.creada, proyecto, s.recordable),
+            "INSERT INTO solicitudes (hilo, accion, motivo, creada, proyecto, recordable, programas)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            (s.hilo, accion, &s.motivo, s.creada, proyecto, s.recordable, programas),
         )?;
         Ok(c.last_insert_rowid())
     })
@@ -69,6 +72,18 @@ pub fn accion(base: &Base, id: i64) -> R<Option<Accion>> {
         c.query_row("SELECT accion FROM solicitudes WHERE id = ?1", [id], |f| f.get::<_, String>(0)).optional()
     };
     Ok(base.con(leer).map_err(fallo)?.and_then(|a| serde_json::from_str(&a).ok()))
+}
+
+/// Su hilo y los programas que se pueden permitir en él.
+pub fn programas(base: &Base, id: i64) -> R<(i64, Vec<String>)> {
+    let fila: Option<(i64, String)> = base
+        .con(|c| {
+            c.query_row("SELECT hilo, programas FROM solicitudes WHERE id = ?1", [id], |f| Ok((f.get(0)?, f.get(1)?)))
+                .optional()
+        })
+        .map_err(fallo)?;
+    let (hilo, programas) = fila.ok_or(ErrorPermisos::NoExiste)?;
+    Ok((hilo, serde_json::from_str(&programas).map_err(|e| ErrorPermisos::Base(e.to_string()))?))
 }
 
 /// Guarda lo que contestó y da la solicitud por resuelta, las dos cosas o ninguna.
@@ -230,18 +245,19 @@ pub fn olvidar(base: &Base, conector: &str, herramientas: Option<&[String]>) -> 
 }
 
 pub fn pendientes(base: &Base) -> R<Vec<Solicitud>> {
-    let filas: Vec<(i64, i64, String, String, i64, bool)> = base
+    let filas: Vec<(i64, i64, String, String, i64, bool, String)> = base
         .con(|c| {
-            c.prepare("SELECT id, hilo, accion, motivo, creada, recordable FROM solicitudes WHERE respuesta IS NULL ORDER BY id")?
-                .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?, f.get(4)?, f.get(5)?)))?
+            c.prepare("SELECT id, hilo, accion, motivo, creada, recordable, programas FROM solicitudes WHERE respuesta IS NULL ORDER BY id")?
+                .query_map([], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?, f.get(3)?, f.get(4)?, f.get(5)?, f.get(6)?)))?
                 .collect()
         })
         .map_err(fallo)?;
     filas
         .into_iter()
-        .map(|(id, hilo, accion, motivo, creada, recordable)| {
+        .map(|(id, hilo, accion, motivo, creada, recordable, programas)| {
             let accion = serde_json::from_str(&accion).map_err(|e| ErrorPermisos::Base(e.to_string()))?;
-            Ok(Solicitud { id, hilo, accion, motivo, creada, recordable })
+            let programas = serde_json::from_str(&programas).unwrap_or_default();
+            Ok(Solicitud { id, hilo, accion, motivo, creada, recordable, programas })
         })
         .collect()
 }

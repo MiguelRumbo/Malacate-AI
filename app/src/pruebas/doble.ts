@@ -79,6 +79,7 @@ export const solicitud = (comando: string, hilo = 1, id = 7): Solicitud => ({
   motivo: "Publicar siempre pregunta",
   creada: 0,
   recordable: false,
+  programas: [],
 });
 
 export const adjunto = (id: number, nombre: string, mas: Partial<Adjunto> = {}): Adjunto => ({
@@ -212,6 +213,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null })),
     bifurcar: vi.fn<Puente["bifurcar"]>(async (_hilo, _turno, titulo) => ({ hilo: hiloAparte({ id: 42, titulo }), sin_guardar: 0, con_lfs: false })),
     abrirHilo: vi.fn<Puente["abrirHilo"]>(async (proyecto, { titulo }) => ({ hilo: hiloAparte({ id: 41, proyecto, titulo }), sin_guardar: 0, con_lfs: false })),
+    juntarHilo: vi.fn<Puente["juntarHilo"]>(async () => ({ rama: "main", archivos: 1, choca: [] })),
     terminarHilo: vi.fn<Puente["terminarHilo"]>(async () => {}),
     equipo: vi.fn<Puente["equipo"]>(async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 18, memoria: { usado: 14, total: 32 }, disco: null })),
     visto: vi.fn<Puente["visto"]>(async () => {}),
@@ -260,7 +262,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     retirar: vi.fn<Puente["retirar"]>(async () => {}),
     detener: vi.fn<Puente["detener"]>(async () => {}),
     continuar: vi.fn<Puente["continuar"]>(async () => {}),
-    entorno: vi.fn<Puente["entorno"]>(async () => datos.entorno ?? { repositorio: null, carpeta: "/p/Uno", git: null }),
+    entorno: vi.fn<Puente["entorno"]>(async () => datos.entorno ?? { repositorio: null, carpeta: "/p/Uno", git: null, instalar: null }),
     resultados: vi.fn<Puente["resultados"]>(async () => datos.resultados ?? []),
     desglose: vi.fn<Puente["desglose"]>(async () => null),
     liberar: vi.fn<Puente["liberar"]>(async () => {}),
@@ -312,6 +314,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     permisosPendientes: vi.fn<Puente["permisosPendientes"]>(async () => datos.pendientes ?? []),
     contestarPregunta: vi.fn<Puente["contestarPregunta"]>(async () => {}),
     resolverPermiso: vi.fn<Puente["resolverPermiso"]>(async () => {}),
+    permitirProgramas: vi.fn<Puente["permitirProgramas"]>(async () => {}),
     permitirSiempre: vi.fn<Puente["permitirSiempre"]>(async (id) => ({ id: 80, proyecto: 1, clase: "Permiso", texto: `de ${id}`, creada: 0 })),
     reglasDePermiso: vi.fn<Puente["reglasDePermiso"]>(async () => datos.reglas ?? []),
     agregarFreno: vi.fn<Puente["agregarFreno"]>(async (proyecto, texto) => ({ id: 81, proyecto, clase: "Freno", texto, creada: 0 })),

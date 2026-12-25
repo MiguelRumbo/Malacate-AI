@@ -12,7 +12,7 @@ use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, 
 use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::equipo::Equipo;
-use contratos::git::{Cambios, Copia, Detalle, ErrorGit};
+use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
@@ -182,6 +182,11 @@ pub fn ensayar_reparto(taller: State<'_, Taller>, proyecto: i64, tarea: Tarea) -
 #[tauri::command(async)]
 pub fn terminar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
     taller.hilos.terminar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn juntar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<Juntada, ErrorHilos> {
+    taller.hilos.juntar(hilo)
 }
 
 #[tauri::command(async)]
@@ -806,6 +811,11 @@ pub fn abrir_terminal(taller: State<'_, Taller>, hilo: i64, tamano: Tamano) -> R
 }
 
 /// Espera a que salga algo: no puede ocupar a los que atienden a los demás comandos.
+#[tauri::command]
+pub fn permitir_programas(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermisos> {
+    taller.permisos.permitir_programas(id)
+}
+
 #[tauri::command]
 pub async fn leer_terminal(app: AppHandle, hilo: i64, desde: i64) -> Result<Tramo, ErrorTerminal> {
     en_espera(app, move |taller| taller.terminal.leer(hilo, desde)).await

@@ -1,4 +1,4 @@
-//! Contrato de `git`, versión 0.8.0.
+//! Contrato de `git`, versión 0.9.0.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -155,6 +155,18 @@ pub struct Union {
     pub choca: Option<Vec<String>>,
 }
 
+/// Lo que pasó al llevar una copia a la carpeta del proyecto.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Juntada {
+    /// La rama de la carpeta del proyecto, donde quedó.
+    pub rama: String,
+    /// Cuántos archivos llegaron. Cero: ya los tenía, o chocan.
+    pub archivos: u32,
+    /// Los que cambiaron en los dos lados. Si hay alguno, no se juntó nada.
+    pub choca: Vec<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ErrorGit(pub String);
@@ -238,6 +250,8 @@ pub trait Git: Send + Sync {
     fn remoto(&self, carpeta: &Path) -> Result<Option<String>, ErrorGit>;
     /// Guarda todo lo de la copia en un commit a nombre de la persona. No corre los ganchos del repositorio.
     fn guardar(&self, copia: &Path, titulo: &str) -> Result<String, ErrorGit>;
+    /// Guarda lo pendiente de la copia y lo une a la rama de `carpeta`. O llega todo o no cambia ningún archivo ahí.
+    fn juntar(&self, carpeta: &Path, copia: &Path, titulo: &str) -> Result<Juntada, ErrorGit>;
     fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit>;
     /// Lo único de Malacate que saca código del equipo. Nunca pisa lo que ya está en el servidor.
     fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit>;

@@ -7,12 +7,17 @@ export const textos = {
     fallo: "Falló",
     sinSalida: "No mostró nada.",
     verTodo: "Ver todo",
+    /** Lo que responde un conector que solo entra a las carpetas que la persona le dio. */
+    sinCarpeta: "Ese programa solo guarda en las carpetas que le autorizaste, y no cuenta las de adentro. Autoriza en él justo la carpeta del archivo.",
   },
   respuesta: { imagen: "Imagen sin cargar" },
   caja: {
     etiqueta: "Mensaje",
     marcador: "Pide algo",
     marcadorTrabajando: "Agrega una indicación",
+    /** `donde`: el nombre del hilo; sin él, el chat del proyecto. */
+    pedirEn: (proyecto: string, donde: string | null) => (donde === null ? `Pide algo en el chat de ${proyecto}` : `Pide algo en el hilo «${donde}»`),
+    agregarEn: (proyecto: string, donde: string | null) => (donde === null ? `Agrega una indicación al chat de ${proyecto}` : `Agrega una indicación al hilo «${donde}»`),
     marcadorPausa: "Responde o da otra instrucción",
     enviar: "Enviar",
     detener: "Detener",
@@ -234,7 +239,7 @@ export const textos = {
     etiqueta: "Partes del equipo",
     reparto: "Reparto",
     agentes: "Agentes",
-    integraciones: "Integraciones",
+    integraciones: "Conectores y skills",
     aprendizaje: "Aprendizaje",
     titulo: "Ayudantes",
     detalle: "Trabajos que una IA pidió a otra. Cada uno va aparte.",
@@ -563,6 +568,36 @@ export const textos = {
     entregado: "Ya entregó su resumen al chat del proyecto. Si le escribes, se abre otra vez.",
     archivado: "Está archivado. Si le escribes, se abre otra vez.",
   },
+  juntar: {
+    titulo: "Llevar lo de este hilo al proyecto",
+    boton: "Juntar con el proyecto",
+    botonDetalle: "Lleva los archivos de este hilo a la carpeta del proyecto. No sale de tu equipo.",
+    revisando: "Revisando qué falta…",
+    falta: (cambios: number, adelante: number | null) => {
+      const partes = [
+        cambios > 0 && (cambios === 1 ? "1 archivo sin guardar en Git" : `${cambios} archivos sin guardar en Git`),
+        adelante !== null && adelante > 0 && (adelante === 1 ? "1 commit que el proyecto no tiene" : `${adelante} commits que el proyecto no tiene`),
+      ].filter((p) => p !== false);
+      return partes.length ? `Este hilo tiene ${partes.join(" y ")}. Si solo lo terminas, se quedan en su copia.` : "No se pudo comparar con el proyecto. Si solo lo terminas, sus archivos se quedan en su copia.";
+    },
+    nada: "El proyecto ya tiene todo lo de este hilo.",
+    noSeSabe: "No se pudo revisar su copia. Si solo lo terminas, sus archivos se quedan donde están.",
+    explica: "Juntar guarda lo pendiente del hilo en Git y lo une a la rama abierta en la carpeta del proyecto. Todo queda en tu equipo.",
+    yTerminar: "Juntar y terminar",
+    solo: "Solo terminar",
+    cancelar: "Cancelar",
+    cerrar: "Cerrar",
+    juntando: "Juntando…",
+    listo: (n: number, rama: string) => `${n === 0 ? "El proyecto ya lo tenía todo" : n === 1 ? "1 archivo llegó al proyecto" : `${n} archivos llegaron al proyecto`}, en la rama «${rama}». Nada salió de tu equipo.`,
+    choca: (n: number, rama: string) => `${n === 1 ? "Este archivo cambió" : "Estos archivos cambiaron"} también en «${rama}», y Git no puede decidir cuál vale. No cambié nada en la carpeta del proyecto. Pídele a la IA de este hilo que una «${rama}» a su rama y resuelva los choques; después vuelve a intentarlo.`,
+  },
+  librerias: {
+    faltan: "A la copia de este hilo le faltan las librerías del proyecto. Sin ellas, las IAs no pueden probar ni compilar.",
+    instalar: "Instalar librerías",
+    detalle: (orden: string) => `Corre «${orden}» en la Terminal de este hilo, con tu internet`,
+    corriendo: "Instalándolas en la Terminal del hilo.",
+    aMano: "Para instalarlas, corre en la carpeta del hilo:",
+  },
   acciones: {
     ver: "Más opciones",
     pausar: { nombre: "Pausar", efecto: "Detiene a la IA. Todo queda como está. Después podrás archivarlo o borrarlo." },
@@ -605,7 +640,8 @@ export const textos = {
     abrir: "Abrir el hilo",
     aviso: "Si otra app está trabajando en una copia, ciérrala antes de retomarla aquí.",
     volver: "Volver al chat del proyecto",
-    hilo: (proyecto: string) => `Copia aparte de ${proyecto}`,
+    hilo: (proyecto: string) => `Aparte de ${proyecto}, en la rama`,
+    enSuCopia: "Trabaja en su propia copia",
     borrador: "Revisa qué quedó a medias en esta copia y dime qué falta. Todavía no cambies nada.",
   },
   panel: {
@@ -620,6 +656,8 @@ export const textos = {
     partes: { detalles: "Detalles", cambios: "Cambios", archivos: "Archivos", terminal: "Terminal", navegador: "Navegador" },
   },
   cambios: {
+    ajustar: "Ajustar líneas",
+    ajustarDetalle: "Las líneas largas siguen abajo en lugar de salirse",
     revisar: {
       etiqueta: "Pedir una revisión",
       nombre: (ia: string, cual: "Codigo" | "Seguridad") => `${ia}: ${cual === "Codigo" ? "errores en el código" : "seguridad"}`,
@@ -811,7 +849,7 @@ export const textos = {
     cambios: (n: number) => (n === 0 ? "Todo guardado en Git" : n === 1 ? "1 archivo sin guardar" : `${n} archivos sin guardar`),
     sabe: (archivos: number, decisiones: number) => `${archivos === 1 ? "1 archivo" : `${archivos} archivos`}, ${decisiones === 1 ? "1 decisión" : `${decisiones} decisiones`}`,
     conectores: "Conectores",
-    sinConectores: "Ninguno. Se agregan en Equipo, Integraciones",
+    sinConectores: "Ninguno. Se agregan en «Conectores y skills»",
     conectoresPropios: "Codex usa también los que tú tengas en él, porque Sin freno está encendido",
     resultados: "Archivos que hicieron las IAs",
     sinResultados: "Todavía ninguno.",
@@ -990,6 +1028,10 @@ export const textos = {
       Ejecutar: { nombre: "Permitir siempre este comando", ayuda: "Solo este comando, escrito igual, y solo en este proyecto. Se quita en Ajustes." },
       Conector: { nombre: "Permitir siempre esta herramienta", ayuda: "En Auto, con cualquier dato y solo en este proyecto. Se quita en Ajustes, o sola si el conector cambia." },
       Navegar: { nombre: "Abrir siempre este sitio", ayuda: "En Auto y solo en este proyecto. Pulsar y escribir ahí se sigue preguntando. Se quita en Ajustes." },
+    },
+    enHilo: {
+      nombre: (programas: string) => `Permitir ${programas} en este hilo`,
+      ayuda: "En Auto, solo en este hilo y hasta que cierres Malacate. Publicar, borrar fuera de su copia y lo demás delicado se sigue preguntando.",
     },
     yaNo: "Ese permiso ya no hacía falta. No se hizo nada con tu respuesta.",
     noSeGuardo: "No se pudo guardar tu respuesta. Inténtalo de nuevo.",

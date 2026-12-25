@@ -2,6 +2,7 @@
 
 mod cambios;
 mod copias;
+mod juntar;
 mod salida;
 mod trabajos;
 
@@ -140,6 +141,10 @@ impl Git for ModuloGit {
 
     fn guardar(&self, copia: &Path, titulo: &str) -> Result<String, ErrorGit> {
         salida::guardar(copia, titulo)
+    }
+
+    fn juntar(&self, carpeta: &Path, copia: &Path, titulo: &str) -> Result<Juntada, ErrorGit> {
+        juntar::juntar(carpeta, copia, titulo)
     }
 
     fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit> {
@@ -366,6 +371,13 @@ impl Repo {
 
     /// La orden lista para correr, con lo que protege de la configuración del repositorio.
     fn preparar(&self, orden: &[&str], opciones: &[&str], anuladas: &[String]) -> Command {
+        let mut git = self.preparar_con(&[], orden, anuladas);
+        git.args(opciones);
+        git
+    }
+
+    /// `ajustes` van antes de la orden.
+    fn preparar_con(&self, ajustes_de_orden: &[&str], orden: &[&str], anuladas: &[String]) -> Command {
         let mut git = Command::new(&self.programa);
         for (nombre, _) in std::env::vars_os() {
             if nombre.to_string_lossy().to_ascii_uppercase().starts_with("GIT_") {
@@ -395,8 +407,8 @@ impl Repo {
         git.arg("--no-pager")
             .arg(argumento("--git-dir=", &self.carpeta.join(".git")))
             .arg(argumento("--work-tree=", &self.carpeta))
-            .args(orden)
-            .args(opciones);
+            .args(ajustes_de_orden)
+            .args(orden);
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
         git

@@ -63,7 +63,8 @@ export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props
             <Folder size={15} aria-hidden="true" /> {t.carpeta}
           </dt>
           <dd>
-            <code>{visible(datos?.carpeta ?? hilo.copia ?? proyecto.carpeta)}</code>
+            <code>{visible(datos?.repositorio ?? proyecto.carpeta)}</code>
+            {hilo.copia && <small title={visible(datos?.carpeta ?? hilo.copia)}>{textos.trabajo.enSuCopia}</small>}
           </dd>
         </div>
         <div>

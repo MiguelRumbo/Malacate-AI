@@ -6,12 +6,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 const LIMITE_PUBLICAR: Duration = Duration::from_secs(300);
 const TITULOS: usize = 50;
 
-fn repo_de(copia: &Path, limite: Duration) -> Result<Repo, ErrorGit> {
+pub fn repo_de(copia: &Path, limite: Duration) -> Result<Repo, ErrorGit> {
     let (carpeta, _) = raiz(copia).ok_or_else(|| error("Esta carpeta no es un repositorio de Git."))?;
     Ok(Repo { programa: programa()?, carpeta, hasta: Instant::now() + limite })
 }
 
-fn limpio(salida: Vec<u8>) -> String {
+pub fn limpio(salida: Vec<u8>) -> String {
     String::from_utf8_lossy(&salida).trim().to_string()
 }
 
@@ -42,18 +42,27 @@ pub fn guardar(copia: &Path, titulo: &str) -> Result<String, ErrorGit> {
         &[],
         &filtros,
     )?;
-    if !cambiados.is_empty() {
-        let atributos = correr(&["check-attr", "-z", "--stdin", "filter"], &cambiados)?;
-        let atributos = String::from_utf8_lossy(&atributos).into_owned();
-        // Con el filtro apagado se guardaría el archivo entero donde el repositorio espera otra cosa.
-        let mut valores = atributos.split('\0').skip(2).step_by(3);
-        if valores.any(|v| !matches!(v, "unspecified" | "unset" | "")) {
-            return Err(error("Estos archivos usan un filtro, como Git LFS. Guárdalos tú con Git."));
-        }
-    }
+    sin_filtros(&repo, &cambiados)?;
     correr(&["add", "--all"], &[])?;
     correr(&["commit", "--quiet", "--no-verify", "--no-gpg-sign", "--cleanup=strip", "-F", "-"], titulo.as_bytes())?;
     Ok(limpio(repo.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[])?))
+}
+
+/// Falla si alguno de esos archivos, separados por `\0`, pasa por un filtro.
+pub fn sin_filtros(repo: &Repo, cambiados: &[u8]) -> Result<(), ErrorGit> {
+    if cambiados.is_empty() {
+        return Ok(());
+    }
+    let mut git = repo.preparar(&["check-attr", "-z", "--stdin", "filter"], &[], &[]);
+    git.current_dir(&repo.carpeta);
+    let (atributos, Some(0)) = ejecutar(git, cambiados, repo.hasta)? else { return Err(error(NO_PUDO)) };
+    let atributos = String::from_utf8_lossy(&atributos).into_owned();
+    // Con el filtro apagado se guardaría el archivo entero donde el repositorio espera otra cosa.
+    let mut valores = atributos.split('\0').skip(2).step_by(3);
+    if valores.any(|v| !matches!(v, "unspecified" | "unset" | "")) {
+        return Err(error("Estos archivos usan un filtro, como Git LFS. Guárdalos tú con Git."));
+    }
+    Ok(())
 }
 
 pub fn por_salir(copia: &Path) -> Result<PorSalir, ErrorGit> {

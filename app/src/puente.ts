@@ -50,6 +50,7 @@ import type {
   Recuerdo,
   Issue,
   IssueDetalle,
+  Juntada,
   Mapa,
   Modelo,
   Modo,
@@ -122,6 +123,8 @@ export interface Puente {
   ensayarReparto(proyecto: number, tarea: Tarea): Promise<Eleccion>;
   /** Deja su resumen en el chat del proyecto. */
   terminarHilo(hilo: number): Promise<void>;
+  /** Lleva lo de su copia a la carpeta del proyecto. Si choca, no cambia nada. */
+  juntarHilo(hilo: number): Promise<Juntada>;
   archivarHilo(hilo: number): Promise<void>;
   /** Su carpeta va a la papelera. */
   borrarHilo(hilo: number): Promise<void>;
@@ -300,6 +303,8 @@ export interface Puente {
   contestarPregunta(id: number, respuestas: string[][]): Promise<void>;
   /** Lo permite y guarda la regla para el proyecto. */
   permitirSiempre(id: number): Promise<Regla>;
+  /** Deja correr esos programas en su hilo hasta cerrar la app. */
+  permitirProgramas(id: number): Promise<void>;
   reglasDePermiso(proyecto: number): Promise<Regla[]>;
   agregarFreno(proyecto: number, texto: string): Promise<Regla>;
   quitarRegla(id: number): Promise<void>;
@@ -374,6 +379,7 @@ export const puenteTauri: Puente = {
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
+  juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
   terminarHilo: (hilo) => pedir("terminar_hilo", { hilo }),
   archivarHilo: (hilo) => pedir("archivar_hilo", { hilo }),
   borrarHilo: (hilo) => pedir("borrar_hilo", { hilo }),
@@ -492,6 +498,7 @@ export const puenteTauri: Puente = {
   resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
   contestarPregunta: (id, respuestas) => pedir("contestar_pregunta", { id, respuestas }),
   permitirSiempre: (id) => pedir("permitir_siempre", { id }),
+  permitirProgramas: (id) => pedir("permitir_programas", { id }),
   reglasDePermiso: (proyecto) => pedir("reglas_de_permiso", { proyecto }),
   agregarFreno: (proyecto, texto) => pedir("agregar_freno", { proyecto, texto }),
   quitarRegla: (id) => pedir("quitar_regla", { id }),
@@ -630,7 +637,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
-    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
+    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false, programas: [] },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
   let banco: EstadoBanco = "SinCrear";
@@ -723,7 +730,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     });
   }
   if (escena === "permiso") {
-    pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true });
+    pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true, programas: [] });
     hiloDe(1).estado = { tipo: "EsperaPermiso" };
     anotar(1, { tipo: "Permiso", dato: pendientes[0]! });
   }
@@ -825,6 +832,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       const ia = suya?.usa.find((u) => reglas.ias.includes(u.ia))?.ia;
       return { tipo: "Trabaja", dato: { ia: ia ?? reglas.ias[0]!, modelo: null, esfuerzo: null, regla: ia ? suya!.texto : null, releva: null } };
     },
+    juntarHilo: async () => ({ rama: "main", archivos: 1, choca: [] }),
     async terminarHilo(id) {
       const { titulo, ia, proyecto } = hiloDe(id);
       if (!ia) throw { tipo: "NadaQueEntregar" };
@@ -869,7 +877,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (hiloDe(hilo).estado.tipo !== "Interrumpido") throw { tipo: "NadaQueContinuar" };
       trabajar(hilo, t.continuar, ia);
     },
-    entorno: async (hilo) => ({ repositorio: null, carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 } }),
+    entorno: async (hilo) => ({ repositorio: null, carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 }, instalar: null }),
     resultados: async (proyecto) => (proyecto === 1 ? t.resultados.map(([ruta, ia], i) => ({ hilo: 1, ia, ruta, cuando: Date.now() - i * 3_600_000 })) : []),
     async desglose(hilo, ia) {
       const suyos = (eventos.get(hilo) ?? []).map((e) => e.contenido).filter((c) => c.tipo === "Contexto" || c.tipo === "EspacioLiberado");
@@ -978,6 +986,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),
     contestarPregunta: async (id) => resolver(id, true),
+    async permitirProgramas(id) {
+      await this.resolverPermiso(id, true);
+    },
     async permitirSiempre(id) {
       const accion = pendientes.find((s) => s.id === id)?.accion;
       resolver(id, true);

@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.9.0.
+//! Contrato de `permisos`, versión 0.10.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -16,9 +16,11 @@ pub enum Modo {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Lugar {
     pub proyecto: i64,
+    pub hilo: i64,
     /// La copia de trabajo.
     pub carpeta: PathBuf,
-    /// Carpetas de fuera que esta IA puede leer, nunca cambiar: lo que la persona adjuntó.
+    /// Carpetas de fuera que esta IA puede leer, nunca cambiar: lo que la persona adjuntó y las
+    /// copias de los otros hilos del proyecto.
     pub lecturas: Vec<PathBuf>,
 }
 
@@ -105,9 +107,11 @@ pub enum PasoWeb {
 pub enum Veredicto {
     Permitir,
     /// `recordable`: la persona puede permitir ese comando para siempre.
+    /// `programas`: los que bastaría permitir en este hilo, como `npx tsc`. Vacío: no es una opción.
     Preguntar {
         motivo: String,
         recordable: bool,
+        programas: Vec<String>,
     },
     Negar {
         motivo: String,
@@ -127,6 +131,9 @@ pub struct Solicitud {
     /// Se puede permitir para siempre.
     #[serde(default)]
     pub recordable: bool,
+    /// Los programas que se pueden permitir durante este hilo.
+    #[serde(default)]
+    pub programas: Vec<String>,
 }
 
 /// Lo que la persona decidió de antemano para un proyecto. Vale igual para cualquier IA.
@@ -170,7 +177,7 @@ pub enum ErrorPermisos {
     YaResuelta,
     Vencida,
     NoExiste,
-    /// Esa acción no se puede permitir para siempre.
+    /// Esa acción no se puede permitir para siempre ni durante el hilo.
     NoRecordable,
     TextoVacio,
     MuyLargo,
@@ -191,6 +198,7 @@ pub trait Permisos: Send + Sync {
         accion: &Accion,
         motivo: &str,
         recordable: bool,
+        programas: &[String],
     ) -> Result<Solicitud, ErrorPermisos>;
     /// `None` mientras la persona no decide. Un error nunca es un sí.
     fn respuesta(&self, id: i64) -> Result<Option<Respuesta>, ErrorPermisos>;
@@ -201,6 +209,8 @@ pub trait Permisos: Send + Sync {
     fn contestado(&self, id: i64) -> Result<Vec<Vec<String>>, ErrorPermisos>;
     /// Permite lo que se pide y guarda la regla para ese proyecto.
     fn permitir_siempre(&self, id: i64) -> Result<Regla, ErrorPermisos>;
+    /// Permite lo que se pide y, en Auto, esos programas en ese hilo hasta cerrar la app. Los frenos siguen.
+    fn permitir_programas(&self, id: i64) -> Result<(), ErrorPermisos>;
     fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos>;
     fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos>;
     fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos>;

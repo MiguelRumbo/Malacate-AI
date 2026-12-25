@@ -1,6 +1,6 @@
-import { FileText } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { Cambios as Lista, Detalle, Envio, Ia, Linea, Nota, Periodo, Revisor } from "../../contratos";
+import type { Cambio, Cambios as Lista, Detalle, Envio, Ia, Linea, Nota, Periodo, Revisor } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -8,7 +8,7 @@ import { Boton } from "../../ui/Boton";
 import { Cuenta } from "../../ui/Cuenta";
 import { Menu } from "../../ui/Menu";
 import { Pestanas } from "../../ui/Pestanas";
-import { Codigo, numeroDe } from "../../ui/Codigo";
+import { Codigo, numeroDe, useAjuste } from "../../ui/Codigo";
 import { Notas } from "./Notas";
 import "./cambios.css";
 
@@ -35,32 +35,18 @@ type Props = {
 
 /** Se usa con `key` del hilo. */
 export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, revisores, version }: Props) {
-  const [elegido, setElegido] = useState<string | null>(null);
-  const [detalle, setDetalle] = useState<{ ruta: string; datos: Detalle } | null>(null);
+  // `null`: la persona no ha tocado ninguno y se ve el primero.
+  const [abiertos, setAbiertos] = useState<string[] | null>(null);
+  const { ajustar, boton } = useAjuste();
   const [fallo, setFallo] = useState<string | null>(null);
-  const [linea, setLinea] = useState<Linea | null>(null);
   const [notas, setNotas] = useState<Nota[]>([]);
   const [cuantos, setCuantos] = useState(POR_PAGINA);
 
   const archivos = cambios?.archivos ?? [];
-  const actual = archivos.find((a) => a.ruta === elegido) ?? archivos[0];
-  const ruta = actual?.ruta;
-  const antes = actual?.antes ?? null;
+  const vistos = abiertos ?? archivos.slice(0, 1).map((a) => a.ruta);
 
   const leerNotas = useCallback(() => puente.notas(hilo).then(setNotas), [puente, hilo]);
   useEffect(() => void leerNotas().catch((e) => setFallo(explicar(e))), [leerNotas]);
-
-  useEffect(() => {
-    if (ruta === undefined) return;
-    let vivo = true;
-    setFallo(null);
-    puente.detalle(hilo, periodo, ruta, antes).then(
-      (datos) => vivo && setDetalle({ ruta, datos }),
-      (e) => vivo && setFallo(explicar(e)),
-    );
-    return () => void (vivo = false);
-  }, [puente, hilo, periodo, ruta, antes, version]);
-  useEffect(() => setLinea(null), [ruta, periodo]);
 
   function revisar(id: string) {
     const { ia, cual } = revisores.find((r) => `${r.ia} ${r.cual}` === id)!;
@@ -75,6 +61,7 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
     <div className="cambios">
       <div className="cambios-cabecera">
         <Pestanas<Periodo> juntas etiqueta={t.desde} opciones={opciones} valor={periodo} alElegir={alPeriodo} />
+        {archivos.length > 0 && boton}
         <Cuenta mas={suma("mas")} menos={suma("menos")} />
       </div>
       {error ? <p role="alert">{error}</p> : !cambios ? <p>{t.leyendo}</p> : !archivos.length && <p>{t.vacio}</p>}
@@ -88,15 +75,22 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
         />
       )}
       {archivos.length > 0 && (
-        <ul className="cambios-lista" aria-label={t.archivos}>
+        <ul className="cambios-lista por-archivo" aria-label={t.archivos}>
           {archivos.slice(0, cuantos).map((a) => (
             <li key={a.ruta}>
-              <button type="button" aria-current={a.ruta === ruta ? "true" : undefined} onClick={() => setElegido(a.ruta)}>
-                <FileText size={15} aria-hidden="true" />
+              <button
+                type="button"
+                aria-expanded={vistos.includes(a.ruta)}
+                onClick={() => setAbiertos(vistos.includes(a.ruta) ? vistos.filter((v) => v !== a.ruta) : [...vistos, a.ruta])}
+              >
+                <ChevronRight className="cambios-flecha" size={14} aria-hidden="true" />
                 <code title={visible(a.ruta)}>{visible(a.ruta)}</code>
                 {a.clase !== "Cambiado" && <small>{t.clases[a.clase]}</small>}
                 <Cuenta {...a} />
               </button>
+              {vistos.includes(a.ruta) && (
+                <Archivo key={periodo} puente={puente} hilo={hilo} periodo={periodo} cambio={a} version={version} ajustar={ajustar} envio={envio} alAnotar={leerNotas} />
+              )}
             </li>
           ))}
         </ul>
@@ -104,29 +98,55 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
       {archivos.length > cuantos && <Boton onClick={() => setCuantos(cuantos + POR_PAGINA)}>{t.verMas}</Boton>}
       {cambios && cambios.total > archivos.length && <p>{t.primeros(archivos.length, cambios.total)}</p>}
       {fallo && <p role="alert">{fallo}</p>}
-      {actual && detalle && detalle.ruta === ruta && (
-        <section className="cambios-archivo" aria-label={visible(actual.ruta)}>
-          <h3>{visible(actual.ruta)}</h3>
-          {actual.antes && <p>{t.antes(visible(actual.antes))}</p>}
-          <Codigo key={`${ruta} ${periodo}`} detalle={detalle.datos} alSenalar={setLinea} senalada={linea && { clase: linea.clase, numero: numeroDe(linea) }}>
-            {linea && (
-              <Comentario
-                key={`${linea.clase} ${numeroDe(linea)}`}
-                linea={linea}
-                puedeEnviar={!!envio}
-                alCerrar={() => setLinea(null)}
-                alGuardar={async (texto, yEnviar) => {
-                  await puente.anotar(hilo, { tipo: "Linea", dato: { ruta: actual.ruta, clase: linea.clase, numero: numeroDe(linea), codigo: linea.texto } }, texto);
-                  if (yEnviar && envio) await puente.enviarNotas(hilo, { ...envio, texto: "" });
-                  await leerNotas();
-                }}
-              />
-            )}
-          </Codigo>
-        </section>
-      )}
       <Notas puente={puente} hilo={hilo} notas={notas} releer={leerNotas} envio={envio} />
     </div>
+  );
+}
+
+type DeArchivo = Pick<Props, "puente" | "hilo" | "periodo" | "version" | "envio"> & { cambio: Cambio; ajustar: boolean; alAnotar: () => Promise<void> };
+
+/** Lo que cambió en uno, debajo de su nombre. */
+function Archivo({ puente, hilo, periodo, version, envio, cambio: { ruta, antes }, ajustar, alAnotar }: DeArchivo) {
+  const [detalle, setDetalle] = useState<Detalle | null>(null);
+  const [fallo, setFallo] = useState<string | null>(null);
+  const [linea, setLinea] = useState<Linea | null>(null);
+
+  // Al volver a leerlo, lo anterior sigue a la vista hasta que llega lo nuevo.
+  useEffect(() => {
+    let vivo = true;
+    puente.detalle(hilo, periodo, ruta, antes).then(
+      (datos) => {
+        if (!vivo) return;
+        setDetalle(datos);
+        setFallo(null);
+      },
+      (e) => vivo && setFallo(explicar(e)),
+    );
+    return () => void (vivo = false);
+  }, [puente, hilo, periodo, ruta, antes, version]);
+
+  return (
+    <section className="cambios-archivo" aria-label={visible(ruta)}>
+      {antes && <p>{t.antes(visible(antes))}</p>}
+      {fallo ? <p role="alert">{fallo}</p> : !detalle && <p>{t.leyendo}</p>}
+      {detalle && (
+        <Codigo detalle={detalle} ajustar={ajustar} alSenalar={setLinea} senalada={linea && { clase: linea.clase, numero: numeroDe(linea) }}>
+          {linea && (
+            <Comentario
+              key={`${linea.clase} ${numeroDe(linea)}`}
+              linea={linea}
+              puedeEnviar={!!envio}
+              alCerrar={() => setLinea(null)}
+              alGuardar={async (texto, yEnviar) => {
+                await puente.anotar(hilo, { tipo: "Linea", dato: { ruta, clase: linea.clase, numero: numeroDe(linea), codigo: linea.texto } }, texto);
+                if (yEnviar && envio) await puente.enviarNotas(hilo, { ...envio, texto: "" });
+                await alAnotar();
+              }}
+            />
+          )}
+        </Codigo>
+      )}
+    </section>
   );
 }
 

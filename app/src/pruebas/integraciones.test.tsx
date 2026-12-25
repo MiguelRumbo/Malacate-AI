@@ -21,10 +21,10 @@ const LAS_TRES: Ia[] = ["Claude", "Codex", "Antigravity"];
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const base = proyecto(1, "Uno");
-  const todo = doble({ proyectos: [{ ...base, reglas: { ...base.reglas, ias: LAS_TRES } }], motores: [motor()], entorno: { repositorio: null, carpeta: "/p/Uno", git: null }, ...datos });
+  const todo = doble({ proyectos: [{ ...base, reglas: { ...base.reglas, ias: LAS_TRES } }], motores: [motor()], entorno: { repositorio: null, carpeta: "/p/Uno", git: null, instalar: null }, ...datos });
   render(<App puente={todo.puente} />);
-  await usuario.click(await screen.findByRole("button", { name: textos.pestanas.equipo }));
-  await usuario.click(boton(textos.equipo.integraciones));
+  // Está en la barra, siempre a la vista.
+  await usuario.click(await screen.findByRole("button", { name: textos.equipo.integraciones }));
   await screen.findByRole("heading", { name: t.titulo });
   return { usuario, ...todo };
 }
@@ -115,7 +115,7 @@ test("RF-50: rf_50_buscar_ensena_lo_que_ya_hay_y_lo_trae", async () => {
 });
 
 test("RF-50: rf_50_el_permiso_ensena_lo_que_se_manda", async () => {
-  const pide: Solicitud = { id: 5, hilo: 1, accion: { tipo: "Conector", dato: { conector: "GitHub", herramienta: "crear_issue", datos: '{"titulo":"Hola\\u202e"}' } }, motivo: "Un conector", creada: 0, recordable: true };
+  const pide: Solicitud = { id: 5, hilo: 1, accion: { tipo: "Conector", dato: { conector: "GitHub", herramienta: "crear_issue", datos: '{"titulo":"Hola\\u202e"}' } }, motivo: "Un conector", creada: 0, recordable: true, programas: [] };
   const { puente } = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], pendientes: [pide] });
   const { container } = render(<App puente={puente} />);
   await screen.findByRole("heading", { name: textos.permiso.titulos.Conector });

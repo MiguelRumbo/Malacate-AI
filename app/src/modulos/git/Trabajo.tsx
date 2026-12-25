@@ -130,7 +130,7 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, a
                 {copia.estado.tipo === "Sana" && enMapa.has(copia.carpeta) && <span>{queUne(enMapa.get(copia.carpeta)!)}</span>}
                 <small>
                   {copia.movida !== null && `${t.movida(hora(copia.movida / 1000))} · `}
-                  <code>{visible(copia.carpeta)}</code>
+                  {hilo && <code title={`${t.enSuCopia}: ${visible(copia.carpeta)}`}>{visible(copia.rama ?? textos.entorno.sinRama)}</code>}
                 </small>
                 {hilo && (
                   <details>

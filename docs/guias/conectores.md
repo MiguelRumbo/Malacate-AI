@@ -1,11 +1,11 @@
 # Agregar un conector
 
-Un conector da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en **Equipo, Integraciones** y eliges qué IAs lo usan en cada proyecto.
+Un conector da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en **Conectores y skills**, en la barra de la izquierda, y eliges qué IAs lo usan en cada proyecto.
 
 ## Los pasos
 
 1. Busca en la página del conector cómo se abre. Suele venir como `command` y `args`, por ejemplo `npx` con `-y` y `nombre-del-paquete@1.2.3`.
-2. En Integraciones, **Agregar, Conector**. En «Programa» va el `command`. En «Argumentos», cada uno en su línea.
+2. En esa pantalla, **Agregar, Conector**. En «Programa» va el `command`. En «Argumentos», cada uno en su línea.
 3. En «Nombres de sus claves» escribe **el nombre** de la variable que pide, como `GITHUB_TOKEN`. Nunca la clave: Malacate no la guarda y la rechaza si la reconoce.
 4. Pon la clave en tu equipo, como se explica abajo, y vuelve a abrir Malacate.
 5. Pulsa **Encender**, revisa qué programa abre y apruébalo solo si confías en quien lo hizo: corre con tus permisos.
@@ -49,6 +49,15 @@ Las demás aplicaciones que abras también podrán leer una variable puesta de f
 | Apagado: falta que lo apruebes | Cambiaste lo que abre. Revísalo y enciéndelo otra vez |
 | Pide una clave… | Algunos solo dejan entrar iniciando sesión en una página. Esos todavía no se pueden |
 | Falta «curl» | En Linux, instálalo con el gestor de tu sistema. Windows y macOS ya lo traen |
+
+## OpenPencil: «forbidden path»
+
+OpenPencil solo abre y guarda en las carpetas que tú le autorizas, y **no cuenta las de adentro**: autorizar `mi-proyecto` no sirve para `mi-proyecto/diseno`. Se comprobó con la versión 0.18.0.
+
+1. Abre OpenPencil y elige como carpeta de trabajo justo la que guarda tus diseños, por ejemplo `mi-proyecto/diseno`.
+2. Pide el dibujo desde el chat del proyecto. La copia de cada hilo es otra carpeta y necesitaría su propio permiso.
+
+Sin el conector, la IA también puede dibujar con el programa `openpencil` de la terminal, que trabaja en la copia del hilo sin pedir carpeta.
 
 ## Si solo te dan una dirección
 

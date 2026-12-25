@@ -15,7 +15,7 @@ const pide: Solicitud = {
   accion: { tipo: "Navegar", dato: { paso: "Entrar", sitio: "ejemplo.com", propio: false, que: "Usuario, en «Correo»\nContraseña" } },
   motivo: "Usa una de tus contraseñas guardadas",
   creada: 0,
-  recordable: false,
+  recordable: false, programas: [],
 };
 
 async function ajustes(datos: Parameters<typeof doble>[0]) {

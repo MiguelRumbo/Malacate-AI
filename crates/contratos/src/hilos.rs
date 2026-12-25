@@ -1,6 +1,6 @@
-//! Contrato de `hilos`, versión 0.19.0.
+//! Contrato de `hilos`, versión 0.20.0.
 
-use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Publicado, Union};
+use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor};
 use crate::permisos::{Modo, Respuesta, Solicitud};
 use crate::reparto::{Eleccion, PorQue, Tarea};
@@ -319,6 +319,8 @@ pub struct Entorno {
     pub carpeta: PathBuf,
     /// `None`: no es un repositorio o no se pudo leer.
     pub git: Option<GitDelHilo>,
+    /// La orden que instala las librerías que a su copia le faltan.
+    pub instalar: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -516,6 +518,8 @@ pub trait Hilos: Send + Sync {
     fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos>;
     /// Entrega su resumen al chat principal. Si ya no estaba abierto, no hace nada.
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Lleva lo de su copia a la carpeta del proyecto, en este equipo. No lo termina.
+    fn juntar(&self, hilo: i64) -> Result<Juntada, ErrorHilos>;
     /// Lo saca de la vista. No toca su carpeta.
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Mueve su carpeta a la papelera, con todo. Si no se puede, el hilo queda como estaba.

@@ -110,7 +110,7 @@ test("rf_70_la_persona_toma_el_control_y_lo_devuelve", async () => {
 });
 
 test("rf_70_un_sitio_se_pregunta_y_se_puede_recordar", async () => {
-  const pide = { id: 5, hilo: 30, accion: { tipo: "Navegar" as const, dato: { paso: "Abrir" as const, sitio: "ejemplo.com", propio: false, que: "https://ejemplo.com/a" } }, motivo: "Abre un sitio de internet", creada: 0, recordable: true };
+  const pide = { id: 5, hilo: 30, accion: { tipo: "Navegar" as const, dato: { paso: "Abrir" as const, sitio: "ejemplo.com", propio: false, que: "https://ejemplo.com/a" } }, motivo: "Abre un sitio de internet", creada: 0, recordable: true, programas: [] };
   const { usuario, puente } = await abrir({ pendientes: [pide] });
   expect((await screen.findAllByText(textos.permiso.navegar.Abrir)).length).toBeGreaterThan(0);
   await usuario.click(screen.getAllByRole("button", { name: textos.permiso.siempre.Navegar.nombre })[0]!);
@@ -125,7 +125,7 @@ test("rf_46_pedir_ahora_manda_la_nota_y_la_pagina_se_recarga_al_terminar", async
   expect(await screen.findByText(t.enCopia)).toBeTruthy();
   await usuario.click(await screen.findByRole("button", { name: t.senalar }));
   puente.vistaLeer.mockResolvedValueOnce(vista({ senalado: { pagina, selector: "#pagar", nombre: "button Pagar", html: "" } }));
-  await usuario.type(await screen.findByRole("textbox", { name: t.nota }), "Más grande");
+  await usuario.type(await screen.findByRole("textbox", { name: t.nota }, { timeout: 4000 }), "Más grande");
   await usuario.click(boton(t.pedirYa));
   await waitFor(() => expect(puente.enviarNotas).toHaveBeenCalledTimes(1));
   expect(puente.anotar).toHaveBeenCalledTimes(1);

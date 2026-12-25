@@ -174,3 +174,23 @@
   outline: 2px solid var(--tinta);
   outline-offset: 2px;
 }
+
+/* Cada archivo se abre debajo de su nombre, que se queda a la vista mientras se lee. */
+.por-archivo > li + li {
+  margin-top: 4px;
+}
+
+.por-archivo > li > button {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  background: var(--hoja);
+}
+
+.por-archivo > li > button[aria-expanded="true"] {
+  background: var(--hundido);
+}
+
+.por-archivo > li > button[aria-expanded="true"] .cambios-flecha {
+  transform: rotate(90deg);
+}

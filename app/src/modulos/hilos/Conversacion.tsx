@@ -32,6 +32,8 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   alRevisarIas: () => void;
   /** Abre otro hilo desde ese turno. */
   alBifurcar: (turno: number) => Promise<void>;
+  /** A quién le llega lo que se escribe. Sin `hilo`, al chat del proyecto. */
+  donde: { proyecto: string; hilo: string | null };
   borrador: string;
   alEscribir: (texto: string) => void;
 };
@@ -281,7 +283,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               </>
             }
             estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" || estado === "EsperaLugar" ? t.estado[estado] : undefined}
-            marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : vacio ? t.nuevo.marcador : undefined}
+            marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : (enMarcha ? textos.caja.agregarEn : textos.caja.pedirEn)(props.donde.proyecto, props.donde.hilo)}
             explicar={(e) => `${textos.caja.noSeEnvio} ${explicar(e)}`}
             textoInicial={props.borrador}
             alEscribir={props.alEscribir}

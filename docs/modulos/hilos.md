@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.19.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.20.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -20,6 +20,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Con `pull`, la copia nace de lo que trae ese pull request. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
 | `abrir_propuesta(hilo, propuesta, partes)` | Abre las partes como las dejó la persona, una sola vez | `NoExiste`, `TextoVacio`, `YaAbierta`; las de cada parte van en `fallas` |
 | `ensayar(proyecto, tarea)` | Quién haría esa tarea ahora. No guarda ni envía nada | `NoExiste` |
+| `juntar(hilo)` | Lleva lo de su copia a la carpeta del proyecto, en este equipo. No lo termina. Espera a que ni él ni el chat del proyecto estén trabajando | `Git`, `CopiaInvalida`, `EsAyudante`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `terminar(hilo)` | Deja su entrega en el principal. Si ya no estaba abierto, no hace nada | `NadaQueEntregar`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `archivar(hilo)` | Lo saca de la vista; no toca su carpeta | `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `borrar(hilo)` | Mueve su carpeta a la papelera | los de `archivar`, `Git`, `CopiaInvalida` |

@@ -250,7 +250,15 @@ impl Permisos for PermisosDoble {
     fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         self.veredicto.lock().unwrap().clone()
     }
-    fn pedir(&self, hilo: i64, _: i64, accion: &Accion, motivo: &str, _: bool) -> Result<Solicitud, ErrorPermisos> {
+    fn pedir(
+        &self,
+        hilo: i64,
+        _: i64,
+        accion: &Accion,
+        motivo: &str,
+        _: bool,
+        _: &[String],
+    ) -> Result<Solicitud, ErrorPermisos> {
         if self.falla_pedir.load(Ordering::SeqCst) {
             return Err(ErrorPermisos::Base("sin disco".into()));
         }
@@ -262,6 +270,7 @@ impl Permisos for PermisosDoble {
             motivo: motivo.into(),
             creada: 0,
             recordable: false,
+            programas: Vec::new(),
         };
         todas.push((solicitud.clone(), None));
         Ok(solicitud)
@@ -283,6 +292,9 @@ impl Permisos for PermisosDoble {
         let respuesta = if permitir { Respuesta::Permitida } else { Respuesta::Negada };
         self.solicitudes.lock().unwrap()[id as usize - 1].1 = Some(respuesta);
         Ok(())
+    }
+    fn permitir_programas(&self, _: i64) -> Result<(), ErrorPermisos> {
+        Err(ErrorPermisos::NoRecordable)
     }
     fn permitir_siempre(&self, _: i64) -> Result<Regla, ErrorPermisos> {
         Err(ErrorPermisos::NoRecordable)
@@ -653,6 +665,8 @@ pub struct GitRoto(
     pub Mutex<Option<EstadoGit>>,
     /// Las marcas que siguen guardadas: `m1`, `m2`…
     pub Mutex<Vec<String>>,
+    /// Nada cambió desde que nació cada copia.
+    pub AtomicBool,
 );
 
 impl Git for GitRoto {
@@ -674,6 +688,13 @@ impl Git for GitRoto {
     }
     fn reconoce(&self, _: &Path, copia: &Path) -> bool {
         self.1.lock().unwrap().iter().any(|c| c == copia)
+    }
+    fn juntar(&self, carpeta: &Path, copia: &Path, titulo: &str) -> Result<Juntada, ErrorGit> {
+        Ok(Juntada {
+            rama: format!("{} en {}", titulo, carpeta.display()),
+            archivos: 1,
+            choca: vec![copia.display().to_string()],
+        })
     }
     fn aparte(&self, _: &Path, _: &Path, _: &str) -> Result<(), ErrorGit> {
         Err(ErrorGit("no contesta".into()))
@@ -713,6 +734,9 @@ impl Git for GitRoto {
     }
     fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit> {
         assert_eq!(desde, "c0");
+        if self.5.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
         Ok(self.inventario(copia)?.unwrap().archivos.into_iter().collect())
     }
     /// Un solo archivo, que se llama como el punto de partida.
@@ -908,7 +932,11 @@ impl Mundo {
         })));
         let permisos = Arc::new(PermisosDoble {
             contestado: Mutex::default(),
-            veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }),
+            veredicto: Mutex::new(Veredicto::Preguntar {
+                motivo: "cambia un archivo".into(),
+                recordable: false,
+                programas: Vec::new(),
+            }),
             solicitudes: Mutex::default(),
             falla_pedir: AtomicBool::new(false),
             falla_respuesta: AtomicBool::new(false),

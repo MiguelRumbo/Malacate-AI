@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.6.0.
+//! Contrato de `motores`, versión 0.7.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -187,6 +187,10 @@ pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
     /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
     fn modos(&self) -> Vec<Modo>;
+    /// En ese modo, lo que corre no puede salir a internet aunque la persona lo permita.
+    fn sin_internet(&self, _: Modo) -> bool {
+        false
+    }
     fn version(&self) -> Result<String, ErrorMotor>;
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor>;

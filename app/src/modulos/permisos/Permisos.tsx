@@ -11,7 +11,7 @@ import "./permisos.css";
 const t = textos.permiso;
 
 /** Una lista, si lo que se resuelve es una pregunta. */
-type Respuesta = "si" | "no" | "siempre" | string[][];
+type Respuesta = "si" | "no" | "siempre" | "enHilo" | string[][];
 
 type Props = {
   puente: Puente;
@@ -30,6 +30,7 @@ export function Permisos({ puente, solicitudes, releer, entrar }: Props) {
     try {
       if (Array.isArray(como)) await puente.contestarPregunta(id, como);
       else if (como === "siempre") await puente.permitirSiempre(id);
+      else if (como === "enHilo") await puente.permitirProgramas(id);
       else await puente.resolverPermiso(id, como === "si");
     } catch (error) {
       const tipo = (error as { tipo?: string }).tipo;
@@ -84,6 +85,11 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
           <Boton disabled={ocupado} onClick={() => void responder("no")}>
             {t.negar}
           </Boton>
+          {solicitud.programas.length > 0 && (
+            <Boton disabled={ocupado} title={t.enHilo.ayuda} onClick={() => void responder("enHilo")}>
+              {t.enHilo.nombre(solicitud.programas.map((p) => `«${visible(p)}»`).join(", "))}
+            </Boton>
+          )}
           {solicitud.recordable && (
             <Boton disabled={ocupado} title={siempre.ayuda} onClick={() => void responder("siempre")}>
               {siempre.nombre}

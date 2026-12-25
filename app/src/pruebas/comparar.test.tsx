@@ -19,7 +19,7 @@ beforeEach(() => {
 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
-  const todo = doble({ proyectos: dos, motores, entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } }, ...datos });
+  const todo = doble({ proyectos: dos, motores, entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null }, ...datos });
   const vista = render(<App puente={todo.puente} />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   return { usuario, ...vista, ...todo };
@@ -85,7 +85,7 @@ test("RF-61: si una no terminó se dice, y se puede intentar otra vez", async ()
 });
 
 test("RF-61: un permiso de una comparación se contesta desde Te necesita", async () => {
-  const pide = { id: 9, hilo: 99, accion: { tipo: "Ejecutar" as const, dato: { comando: "git push", carpeta: null } }, motivo: "publica", creada: 0, recordable: false };
+  const pide = { id: 9, hilo: 99, accion: { tipo: "Ejecutar" as const, dato: { comando: "git push", carpeta: null } }, motivo: "publica", creada: 0, recordable: false, programas: [] };
   const { usuario, puente } = await abrir({ comparaciones: [comparacion({ en_marcha: true, piden: [pide], partes: [] })], pendientes: [pide] });
   await usuario.click(await screen.findByRole("button", { name: new RegExp(textos.necesita.titulo) }));
   const caso = await screen.findByRole("region", { name: "Uno: Buscar por color" });

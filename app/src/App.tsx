@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud } from "./contratos";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
@@ -25,6 +25,9 @@ import { Conversacion } from "./modulos/hilos/Conversacion";
 import { otroCamino } from "./modulos/hilos/otroCamino";
 import { EnMarcha } from "./modulos/hilos/EnMarcha";
 import { enMarcha, marcaDe, ordenar } from "./ui/estados";
+import { Entregar } from "./modulos/hilos/Entregar";
+import { Librerias } from "./modulos/hilos/Librerias";
+import { RamaDelHilo } from "./modulos/hilos/RamaDelHilo";
 import { detenido, Necesita } from "./modulos/hilos/Necesita";
 import { AvisoListo } from "./modulos/hilos/AvisoListo";
 import { PanelHilo, PESTANAS_PANEL, type PestanaPanel } from "./PanelHilo";
@@ -38,6 +41,7 @@ import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./mo
 import { Relevo } from "./modulos/motores/Relevo";
 import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
 import { PaginaIa } from "./modulos/navegador/PaginaIa";
+import { VerCorrida } from "./modulos/pipelines/VerCorrida";
 import { Pipelines } from "./modulos/pipelines/Pipelines";
 import { useCorridas } from "./modulos/pipelines/useCorridas";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
@@ -47,7 +51,7 @@ import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -141,7 +145,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const ahora = useAhora();
   // Hilos cuya copia nació sin sus archivos grandes.
   const [conLfs, setConLfs] = useState<number[]>([]);
-  const [falloHilo, setFalloHilo] = useState<{ hilo: number; texto: string } | null>(null);
+  /** El hilo que se está por terminar o juntar con el proyecto. */
+  const [entregando, setEntregando] = useState<number | null>(null);
   // El hilo con el que se abre Consumo; sin él, el proyecto elegido entero.
   const [consumoHilo, setConsumoHilo] = useState<number | null>(null);
   const borradores = useRef(new Map<number, string>());
@@ -316,6 +321,27 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     };
   });
   const corridas = useCorridas(puente, (datos?.proyectos ?? []).map((p) => p.id));
+  /** Lo que una corrida espera y con qué se resuelve, donde se vea. */
+  const verCorrida = (c: Corrida) => (
+    <VerCorrida
+      key={`corrida-${c.id}`}
+      puente={puente}
+      corrida={c}
+      hilo={datos?.hilos.find((h) => h.id === c.hilo)}
+      permisos={(id) => pedir(deHilo(id))}
+      alVerHilo={(id) => verHiloDe(id)}
+      alVerCambios={(id) => {
+        verHiloDe(id);
+        verPestana(c.proyecto, "cambios");
+        setAmpliado(true);
+      }}
+      alPublicar={(id) => {
+        verHiloDe(id);
+        setVista("publicar");
+      }}
+      alCambiar={() => corridas.releer(c.proyecto)}
+    />
+  );
   const corridasQuePiden = corridas.lista.filter(pide).map((c) => {
     const suyo = datos?.proyectos.find((p) => p.id === c.proyecto)?.nombre ?? "";
     return {
@@ -323,8 +349,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       nombre: visible(c.titulo),
       proyecto: suyo,
       donde: textos.pipelines.donde(suyo),
-      texto: comoVa(c).texto,
-      permisos: null,
+      permisos: verCorrida(c),
       alAbrir: () => {
         setElegido(c.proyecto);
         setFormulario(false);
@@ -443,6 +468,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setVista("comparar");
   }
 
+  const alPrincipal = (id: number) => setAbiertos(({ [id]: _, ...resto }) => resto);
+
   function verHilo(h: Hilo) {
     setAmpliado(false);
     setElegido(h.proyecto);
@@ -486,7 +513,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   }
 
   const verHiloDe = (id: number) => {
-    const suyo = hilos.find((h) => h.id === id);
+    const suyo = datos?.hilos.find((h) => h.id === id);
     if (suyo) verHilo(suyo);
   };
 
@@ -498,11 +525,6 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const corrida = corridas.lista.find((c) => c.hilo === id && sigue(c));
     return { ...(corrida ? comoVa(corrida, hilo) : marcaDe(hilo, deHilo(id)[0])), ia: hilo.ia, alVer: () => verHilo(hilo) };
   }
-
-  const terminar = (id: number) => {
-    setFalloHilo(null);
-    puente.terminarHilo(id).catch((e) => setFalloHilo({ hilo: id, texto: explicar(e) }));
-  };
 
   /** Si publicar era el paso que le faltaba a una corrida, con esto acaba. */
   async function acabarCorrida(deProyecto: number, hilo: number) {
@@ -711,7 +733,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           etiqueta={textos.pestanas.etiqueta}
           opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c)))), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
-          alElegir={(v) => setVista(v === "equipo" ? "reparto" : v)}
+          alElegir={(v) => {
+            // «Conversación» es la del proyecto, aunque hubiera un hilo abierto.
+            if (v === "hilo") alPrincipal(proyecto.id);
+            setVista(v === "equipo" ? "reparto" : v);
+          }}
         />
         <Boton className="app-nuevo" onClick={() => nuevoHilo()}>
           <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
@@ -882,13 +908,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             <div>
               <strong>{hilo.padre !== null ? nombreDe(hilo) : hilo.titulo ? nombreHilo(hilo) : nombreCopia({ carpeta: hilo.copia! })}</strong>
               <small>
-                {textos.trabajo.hilo(proyecto.nombre)} <code>{hilo.copia}</code>
+                {textos.trabajo.hilo(proyecto.nombre)} <RamaDelHilo key={hilo.id} puente={puente} hilo={hilo} />
               </small>
               {(hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && (
                 <small>{hilo.situacion === "Terminado" ? textos.abrirHilo.entregado : textos.abrirHilo.archivado}</small>
               )}
               {conLfs.includes(hilo.id) && <small>{textos.abrirHilo.conLfs}</small>}
-              {falloHilo?.hilo === hilo.id && <small role="alert">{falloHilo.texto}</small>}
             </div>
             <span className="app-entregar">
               {conGitHub && hilo.padre === null && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
@@ -902,13 +927,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
                 </Boton>
               )}
               {hilo.padre === null && hilo.situacion === "Abierto" && hilo.ia && hilo.estado.tipo === "Listo" && (
-                <Boton title={textos.abrirHilo.entregarDetalle} onClick={() => terminar(hilo.id)}>
+                <Boton title={textos.abrirHilo.entregarDetalle} onClick={() => setEntregando(hilo.id)}>
                   {textos.abrirHilo.entregar}
+                </Boton>
+              )}
+              {hilo.padre === null && (hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && hilo.estado.tipo === "Listo" && (
+                <Boton title={textos.juntar.botonDetalle} onClick={() => setEntregando(hilo.id)}>
+                  {textos.juntar.boton}
                 </Boton>
               )}
             </span>
           </div>
         )}
+        {entregando === hilo.id && <Entregar key={hilo.id} puente={puente} hilo={hilo} alCerrar={() => setEntregando(null)} />}
+        {hilo.copia && <Librerias key={`librerias-${hilo.id}`} puente={puente} hilo={hilo} conTerminal={conTerminal} alVerTerminal={() => verPestana(proyecto.id, "terminal")} />}
         {avisoFallo}
         <div className="app-hilo">
           <Resguardo key={hilo.id}>
@@ -922,6 +954,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
                 <>
                   <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
                   {pedir(delHilo)}
+                  {corridas.lista.filter((c) => c.hilo === hilo.id && pide(c)).map(verCorrida)}
                 </>
               }
               hayPermiso={delHilo.length > 0}
@@ -932,6 +965,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
                 const nombres = hilos.filter((h) => h.proyecto === hilo.proyecto).map((h) => h.titulo ?? "");
                 alAbierto(await puente.bifurcar(hilo.id, turno, otroCamino(hilo.titulo ?? textos.bifurcar.principal, nombres)));
               }}
+              donde={{ proyecto: visible(proyecto.nombre), hilo: esPrincipal(hilo) ? null : nombreDe(hilo) }}
               borrador={borradores.current.get(hilo.id) ?? ""}
               alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
             />
@@ -1014,6 +1048,17 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             <Calendar size={16} aria-hidden="true" />
             {textos.agenda.titulo}
           </button>
+          <button
+            type="button"
+            aria-current={vista === "integraciones" ? "page" : undefined}
+            onClick={() => {
+              setFormulario(false);
+              setVista("integraciones");
+            }}
+          >
+            <Plug size={16} aria-hidden="true" />
+            {textos.equipo.integraciones}
+          </button>
         </nav>
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {
@@ -1035,6 +1080,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             setElegido(id);
             setFormulario(false);
             setConsumoHilo(null);
+            alPrincipal(id);
             // En Ajustes, elegir otro proyecto enseña sus permisos; en Consumo, su consumo.
             setVista((v) => (v === "ajustes" || v === "consumo" ? v : "hilo"));
           }}

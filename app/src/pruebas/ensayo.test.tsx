@@ -18,7 +18,7 @@ beforeEach(() => {
 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
-  const todo = doble({ proyectos: dos, motores: [motor(), motor({ ia: "Codex" })], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } }, ...datos });
+  const todo = doble({ proyectos: dos, motores: [motor(), motor({ ia: "Codex" })], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null }, ...datos });
   render(<App puente={todo.puente} />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   return { usuario, ...todo };

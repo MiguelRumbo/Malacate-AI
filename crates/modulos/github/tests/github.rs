@@ -48,6 +48,9 @@ impl Git for GitDoble {
     fn reconoce(&self, _: &Path, _: &Path) -> bool {
         false
     }
+    fn juntar(&self, _: &Path, _: &Path, _: &str) -> Result<Juntada, ErrorGit> {
+        no()
+    }
     fn aparte(&self, _: &Path, _: &Path, _: &str) -> Result<(), ErrorGit> {
         Err(ErrorGit("no contesta".into()))
     }

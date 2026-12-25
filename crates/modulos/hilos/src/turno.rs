@@ -171,6 +171,20 @@ pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
     })
 }
 
+const SIN_INTERNET: &str = "Codex trabaja sin internet: aunque lo permitas, lo más probable es que falle. Si faltan las librerías, instálalas tú con el botón que aparece arriba del hilo o en su Terminal";
+
+/// Lo que corre baja algo de internet. Solo sirve para avisar: no decide nada.
+fn descarga(accion: &Accion) -> bool {
+    let Accion::Ejecutar { comando, .. } = accion else { return false };
+    let palabras: Vec<&str> = comando.split(|c: char| c.is_whitespace() || "'\";&|()".contains(c)).collect();
+    palabras.windows(2).any(|p| match p[0] {
+        "npm" | "pnpm" | "yarn" | "bun" => matches!(p[1], "install" | "i" | "ci" | "add"),
+        "pip" | "pip3" => p[1] == "install",
+        "cargo" => matches!(p[1], "add" | "install" | "fetch"),
+        programa => matches!(programa, "curl" | "wget"),
+    })
+}
+
 fn motivo_motor(error: ErrorMotor) -> Motivo {
     match error {
         ErrorMotor::SinSesion => Motivo::SinSesion,
@@ -572,6 +586,15 @@ impl Interno {
         let mut lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
         lecturas.extend(skills.into_iter().map(|s| s.carpeta));
+        // Lo que otro hilo entregó se puede leer donde está. Quien compara a ciegas no ve a nadie.
+        if !ciego {
+            let vecinos = self.repo.todos(antes.proyecto).map_err(fallo)?;
+            let visibles = |h: &Hilo| {
+                h.id != hilo && matches!(h.situacion, Situacion::Abierto | Situacion::Terminado) && !self.es_ciego(h.id)
+            };
+            let copias = vecinos.into_iter().filter(visibles).filter_map(|h| h.copia);
+            lecturas.extend(copias.filter_map(|c| std::path::Path::new(&c).canonicalize().ok()));
+        }
         let pedido = Pedido {
             carpeta,
             mensaje,
@@ -637,6 +660,7 @@ impl Interno {
         let modo = listo.pedido.modo;
         let lugar = Lugar {
             proyecto: listo.proyecto,
+            hilo,
             carpeta: listo.pedido.carpeta.clone(),
             lecturas: listo.pedido.lecturas.clone(),
         };
@@ -824,9 +848,12 @@ impl Interno {
         match self.servicios.permisos.evaluar(modo, accion, lugar) {
             Veredicto::Permitir => responder(sesion, quien, Decision::Permitir),
             Veredicto::Negar { motivo } => responder(sesion, quien, negar(&motivo)),
-            Veredicto::Preguntar { motivo, recordable } => {
+            Veredicto::Preguntar { motivo, recordable, programas } => {
+                let sin_internet = |m: &Arc<dyn Motor>| m.ia() == curso.ia && m.sin_internet(modo);
+                let avisa = descarga(accion) && self.servicios.motores.iter().any(sin_internet);
+                let visto = if avisa { format!("{motivo}. {SIN_INTERNET}") } else { motivo.clone() };
                 let permisos = &self.servicios.permisos;
-                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, accion, &motivo, recordable);
+                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, accion, &visto, recordable, &programas);
                 let Ok(solicitud) = pedida else {
                     return responder(sesion, quien, negar(&motivo));
                 };
@@ -907,6 +934,17 @@ impl Interno {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn reconoce_lo_que_baja_de_internet() {
+        let baja = |comando: &str| descarga(&Accion::Ejecutar { comando: comando.into(), carpeta: None });
+        for si in ["npm ci", "/bin/bash -lc 'cd app && npm install zod'", "pip install x", "curl https://x.test"] {
+            assert!(baja(si), "{si}");
+        }
+        for no in ["npm test", "npm run install-local", "cat curl.md", "cargo test"] {
+            assert!(!baja(no), "{no}");
+        }
+    }
 
     #[test]
     fn tope_de_turnos_sin_la_persona() {

@@ -27,6 +27,11 @@ pub fn evaluar(modo: Modo, accion: &Accion, carpeta: &Path) -> Veredicto {
 }
 
 pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
+    evaluar_con(modo, accion, lugar, &[])
+}
+
+/// `programas`: los que la persona permitió en ese hilo. Solo valen en Auto.
+fn evaluar_con(modo: Modo, accion: &Accion, lugar: &Lugar, programas: &[String]) -> Veredicto {
     if let Accion::Navegar { paso, propio, .. } = accion {
         return navegar(modo, *paso, *propio);
     }
@@ -39,7 +44,9 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
     if modo == Modo::Plan && matches!(accion, Accion::Escribir { .. }) {
         return Veredicto::Negar { motivo: "En modo Plan no se cambian archivos".into() };
     }
-    match revisar(accion, lugar) {
+    let mut faltan = Vec::new();
+    let programas = if modo == Modo::Auto { programas } else { &[] };
+    match revisar(accion, lugar, programas, &mut faltan) {
         Ok(alcance)
             if modo == Modo::Auto
                 || alcance == Alcance::Lee
@@ -50,9 +57,15 @@ pub fn evaluar_en(modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
         Ok(_) => pregunta(POR_MODO),
         // El único motivo es que no se entiende: nada apunta a la lista fija.
         Err(motivo) if motivo == DUDOSO => {
-            Veredicto::Preguntar { motivo, recordable: reglas::recordable(accion, lugar) }
+            // Solo se ofrece si con eso basta: ni un freno ni otra duda.
+            let juntos = [programas, &faltan].concat();
+            let basta = modo == Modo::Auto && revisar(accion, lugar, &juntos, &mut Vec::new()).is_ok();
+            let recordable = reglas::recordable(accion, lugar);
+            Veredicto::Preguntar { motivo, recordable, programas: if basta { faltan } else { Vec::new() } }
         }
-        Err(motivo) if motivo == DE_CONECTOR => Veredicto::Preguntar { motivo, recordable: true },
+        Err(motivo) if motivo == DE_CONECTOR => {
+            Veredicto::Preguntar { motivo, recordable: true, programas: Vec::new() }
+        }
         Err(motivo) => pregunta(motivo),
     }
 }
@@ -70,7 +83,7 @@ fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
         (_, true) if modo != Modo::Preguntar => Veredicto::Permitir,
         (_, true) => pregunta(POR_MODO),
         (PasoWeb::Abrir, false) => {
-            Veredicto::Preguntar { motivo: "Abre un sitio de internet".into(), recordable: true }
+            Veredicto::Preguntar { motivo: "Abre un sitio de internet".into(), recordable: true, programas: Vec::new() }
         }
         (PasoWeb::Pulsar, false) => pregunta("Pulsa algo en un sitio de internet: puede enviar, comprar o publicar"),
         (PasoWeb::Escribir, false) => pregunta("Escribe en un sitio de internet: ese texto sale de tu equipo"),
@@ -78,7 +91,7 @@ fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
 }
 
 fn pregunta(motivo: impl Into<String>) -> Veredicto {
-    Veredicto::Preguntar { motivo: motivo.into(), recordable: false }
+    Veredicto::Preguntar { motivo: motivo.into(), recordable: false, programas: Vec::new() }
 }
 
 /// Hasta dónde llega una acción que se reconoce como segura.
@@ -90,7 +103,8 @@ enum Alcance {
     Cambia,
 }
 
-fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
+/// En `faltan` quedan los programas que no reconoció.
+fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Vec<String>) -> Result<Alcance, String> {
     let mut carpeta = Carpeta::abrir(&lugar.carpeta)?;
     carpeta.lecturas.clone_from(&lugar.lecturas);
     match accion {
@@ -122,9 +136,12 @@ fn revisar(accion: &Accion, lugar: &Lugar) -> Result<Alcance, String> {
             if base.por_enlace || !base.real.is_dir() {
                 return Err(RUTA_DUDOSA.into());
             }
-            let mut revision = Revision::nueva(&carpeta, base.real);
+            let mut revision = Revision::nueva(&carpeta, base.real, programas);
             revision.guion(comando, 0);
-            if revision.motivos.is_empty() {
+            faltan.append(&mut revision.faltan);
+            // De un programa que solo la persona conoce, los frenos se buscan por sus palabras.
+            let sin_frenos = !revision.uso_permitido || frenos(comando).is_empty();
+            if revision.motivos.is_empty() && sin_frenos {
                 return Ok(if revision.cambia { Alcance::Cambia } else { Alcance::Consulta });
             }
             for motivo in frenos(comando) {

@@ -193,6 +193,29 @@ impl Interno {
         Ok(())
     }
 
+    pub(crate) fn juntar(&self, hilo: i64) -> Result<contratos::git::Juntada, ErrorHilos> {
+        // Con el candado puesto ninguna IA empieza a escribir a medio juntar.
+        let (activos, datos) = self.quieto(hilo)?;
+        if datos.padre.is_some() {
+            return Err(ErrorHilos::EsAyudante);
+        }
+        if sin_carpeta(datos.situacion) {
+            return Err(ErrorHilos::EnPapelera);
+        }
+        self.sin_ayudantes_trabajando(&activos, hilo)?;
+        let principal = self.repo.abrir_hilo(datos.proyecto, "")?;
+        if self.ocupado(&activos, &principal)? {
+            return Err(ErrorHilos::Ocupado);
+        }
+        let proyecto = self.proyecto(datos.proyecto)?;
+        let copia = datos.copia.unwrap_or_default();
+        let destino = self.repo_de(&proyecto, &copia);
+        let destino = destino.ok_or_else(|| ErrorHilos::CopiaInvalida("Ya no es una copia de este proyecto".into()))?;
+        let nombre = || copia.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let titulo = datos.titulo.unwrap_or_else(nombre);
+        self.servicios.git.juntar(destino, &copia, &titulo).map_err(|e| ErrorHilos::Git(e.0))
+    }
+
     pub(crate) fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         let (activos, datos) = self.quieto(hilo)?;
         if sin_carpeta(datos.situacion) {

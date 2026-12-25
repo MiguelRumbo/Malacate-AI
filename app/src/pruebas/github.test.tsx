@@ -110,7 +110,7 @@ test("rf_45_lo_que_piden_llega_a_la_caja_del_hilo_como_dato_y_no_se_envia", asyn
 });
 
 test("rf_45_sin_un_hilo_suyo_se_abre_el_formulario_ya_escrito", async () => {
-  const { usuario, puente } = await abrir({ pulls: [detalle(pull([], { rama: "otra" }))], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } } });
+  const { usuario, puente } = await abrir({ pulls: [detalle(pull([], { rama: "otra" }))], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null } });
   await usuario.click(boton("GitHub"));
   await usuario.click(await screen.findByRole("button", { name: t.pasar.boton }));
   const objetivo = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: textos.abrirHilo.objetivo });

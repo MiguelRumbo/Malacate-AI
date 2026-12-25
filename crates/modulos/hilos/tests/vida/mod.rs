@@ -475,3 +475,49 @@ fn rf_61_un_hilo_ciego_no_sale_por_ningun_lado_hasta_descubrirlo() {
     assert_eq!(mundo.hilos.todos(1).unwrap().into_iter().find(|h| h.id == id), Some(hilo));
     assert!(mundo.hilos.ciegos(1).unwrap().is_empty());
 }
+
+#[test]
+fn rf_40_juntar_va_a_la_carpeta_del_proyecto_y_espera_a_la_ia() {
+    let mundo = Mundo::nuevo();
+    assert_eq!(mundo.hilos.juntar(mundo.hilo), Err(ErrorHilos::EsPrincipal));
+    let h = trabajado(&mundo, "Pago");
+    let j = mundo.hilos.juntar(h.id).unwrap();
+    assert!(j.rama.starts_with("Pago en ") && j.choca[0] == h.copia.clone().unwrap().display().to_string(), "{j:?}");
+    assert_eq!(hilo(&mundo, h.id).situacion, Situacion::Abierto);
+    mundo.hilos.borrar(h.id).unwrap();
+    assert_eq!(mundo.hilos.juntar(h.id), Err(ErrorHilos::EnPapelera));
+}
+
+#[test]
+fn rf_31_dice_como_instalar_lo_que_le_falta_a_la_copia() {
+    let mundo = Mundo::nuevo();
+    let h = trabajado(&mundo, "Pago");
+    let instalar = || mundo.hilos.entorno(h.id).unwrap().instalar;
+    assert_eq!(instalar(), None, "nada que instalar");
+    assert_eq!(mundo.hilos.entorno(mundo.hilo).unwrap().instalar, None);
+    // El doble dice que cambió todo lo que hay: una IA pudo escribir ese archivo.
+    std::fs::write(copia(&h).join("package-lock.json"), "{}").unwrap();
+    assert_eq!(instalar(), None);
+    mundo.git.5.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(instalar().as_deref(), Some("npm ci --ignore-scripts"));
+    std::fs::create_dir(copia(&h).join("node_modules")).unwrap();
+    assert_eq!(instalar(), None);
+}
+
+#[test]
+fn rf_34_un_hilo_lee_la_copia_de_otro_y_quien_compara_a_ciegas_no() {
+    let mundo = Mundo::nuevo();
+    let pago = trabajado(&mundo, "Pago");
+    let lecturas = |nuevo: Nuevo| {
+        let van = mundo.claude.registro.mensajes().len();
+        mundo.claude.guion(vec![sesion("h2"), texto("hola"), fin()]);
+        mundo.hilos.abrir(1, nuevo).unwrap();
+        esperar("que le llegue", || mundo.claude.registro.mensajes().len() > van);
+        mundo.claude.registro.recibidos.lock().unwrap().last().unwrap().lecturas.clone()
+    };
+    let suya = copia(&pago).canonicalize().unwrap();
+    assert!(lecturas(nuevo("Correo", "avisa")).contains(&suya));
+    assert!(!lecturas(Nuevo { ciego: true, ..nuevo("A ciegas", "avisa") }).contains(&suya));
+    mundo.hilos.borrar(pago.id).unwrap();
+    assert!(!lecturas(nuevo("Otro", "avisa")).contains(&suya));
+}

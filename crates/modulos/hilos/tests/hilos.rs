@@ -357,7 +357,11 @@ fn rf_20_lo_que_no_se_pregunta() {
         (Veredicto::Permitir, false, Decision::Permitir),
         (Veredicto::Negar { motivo: "cambia un archivo".into() }, false, negar()),
         // Si no se puede preguntar, se niega.
-        (Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }, true, negar()),
+        (
+            Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false, programas: Vec::new() },
+            true,
+            negar(),
+        ),
     ];
     for (veredicto, falla_pedir, decision) in casos {
         let mundo = Mundo::nuevo();

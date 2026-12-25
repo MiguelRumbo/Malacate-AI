@@ -8,7 +8,7 @@ import { doble, ev, hiloAparte, motor, proyecto, solicitud } from "./doble";
 
 const n = textos.abrirHilo;
 const a = textos.acciones;
-const conGit = (cambios: number) => ({ repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios } });
+const conGit = (cambios: number) => ({ repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios }, instalar: null });
 const copia = (hilo: Hilo): Copia => ({ carpeta: hilo.copia!, rama: "hilo/pago", estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: 0 });
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
 
@@ -69,6 +69,8 @@ test("RF-34: el hilo entrega y su resumen se lee en el chat del proyecto como te
 
   await usuario.click(boton(/^Pago con tarjeta/));
   await usuario.click(await screen.findByRole("button", { name: n.entregar }));
+  await usuario.click(await screen.findByRole("button", { name: textos.juntar.solo }));
+  expect(puente.juntarHilo).not.toHaveBeenCalled();
   expect(puente.terminarHilo).toHaveBeenCalledWith(30);
   act(() => avisar({ tipo: "Hilo", dato: { ...hilo, situacion: "Terminado" } }));
   expect(await screen.findByText(n.entregado)).toBeTruthy();
@@ -135,4 +137,45 @@ test("RF-35: una lista junta lo que espera de todos los proyectos", async () => 
   await waitFor(() => expect(screen.getByLabelText(textos.necesita.cuantos(1))).toBeTruthy());
   await usuario.click(boton("Abrir el hilo: Correo"));
   expect(await screen.findByRole("heading", { level: 1, name: "Dos" })).toBeTruthy();
+});
+
+test("RF-40: rf_40_al_terminar_dice_que_falta_y_lo_lleva_al_proyecto", async () => {
+  const hilo = hiloAparte();
+  const j = textos.juntar;
+  const { usuario, puente } = await abrir({ hilos: [hilo], copias: [{ ...copia(hilo), estado: { tipo: "Sana", dato: { cambios: 2, adelante: 1 } } }] });
+  await usuario.click(boton(/^Pago con tarjeta/));
+  await usuario.click(await screen.findByRole("button", { name: n.entregar }));
+  expect(await screen.findByText(j.falta(2, 1))).toBeTruthy();
+  // Si choca no se termina: todavía hay algo que decidir.
+  puente.juntarHilo.mockResolvedValueOnce({ rama: "main", archivos: 0, choca: ["pago\u202E.ts"] });
+  await usuario.click(boton(j.yTerminar));
+  expect(await screen.findByText("pago\\u{202E}.ts")).toBeTruthy();
+  expect(puente.terminarHilo).not.toHaveBeenCalled();
+  await usuario.click(boton(j.yTerminar));
+  expect(await screen.findByText(j.listo(1, "main"))).toBeTruthy();
+  expect(puente.terminarHilo).toHaveBeenCalledWith(30);
+});
+
+test("RF-31: rf_31_el_proyecto_y_conversacion_llevan_al_chat_principal", async () => {
+  const { usuario } = await abrir({ hilos: [hiloAparte()] });
+  const enHilo = () => screen.findByPlaceholderText(textos.caja.pedirEn("Uno", "Pago con tarjeta"));
+  const enChat = () => screen.findByPlaceholderText(textos.caja.pedirEn("Uno", null));
+  await enChat();
+  await usuario.click(boton(/^Pago con tarjeta/));
+  await enHilo();
+  await usuario.click(boton(textos.pestanas.hilo));
+  await enChat();
+  await usuario.click(boton(/^Pago con tarjeta/));
+  await enHilo();
+  await usuario.click(boton(/^Uno/));
+  await enChat();
+});
+
+test("RF-31: rf_31_ofrece_instalar_las_librerias_en_la_terminal_de_la_persona", async () => {
+  const entorno = { repositorio: null, carpeta: "/copias/pago", git: { rama: "hilo/pago", cambios: 0 }, instalar: "npm ci --ignore-scripts" };
+  const { usuario, puente } = await abrir({ hilos: [hiloAparte()], entorno });
+  await usuario.click(boton(/^Pago con tarjeta/));
+  await usuario.click(await screen.findByRole("button", { name: textos.librerias.instalar }));
+  expect(puente.escribirTerminal).toHaveBeenCalledWith(30, "npm ci --ignore-scripts\r");
+  expect(await screen.findByText(textos.librerias.corriendo)).toBeTruthy();
 });

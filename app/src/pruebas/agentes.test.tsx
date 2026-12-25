@@ -11,7 +11,7 @@ const conCodex = agente({ id: 6, ficha: { ...agente().ficha, nombre: "Cuida", fi
 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
-  const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], agentes: [agente(), conCodex], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 } }, ...datos });
+  const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], agentes: [agente(), conCodex], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null }, ...datos });
   render(<App puente={todo.puente} />);
   await usuario.click(await screen.findByRole("button", { name: textos.pestanas.equipo }));
   await usuario.click(boton(textos.equipo.agentes));

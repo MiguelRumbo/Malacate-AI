@@ -121,3 +121,11 @@ test("RF-83: volver a un respaldo se pregunta antes, y uno viejo se avisa", asyn
   await usuario.click(boton(r.ahora));
   expect(puente.respaldar).toHaveBeenCalled();
 });
+
+test("RF-21: rf_21_un_programa_se_permite_en_un_hilo_solo_si_se_ofrece", async () => {
+  const e = textos.permiso.enHilo;
+  const { usuario, puente } = await abrir({ pendientes: [{ ...solicitud("npx tsc -p app", 1, 7), programas: ["npx tsc"] }] });
+  await usuario.click(screen.getByRole("button", { name: new RegExp(`^${textos.necesita.titulo}`) }));
+  await usuario.click(await screen.findByRole("button", { name: e.nombre("«npx tsc»") }));
+  expect(puente.permitirProgramas).toHaveBeenCalledWith(7);
+});

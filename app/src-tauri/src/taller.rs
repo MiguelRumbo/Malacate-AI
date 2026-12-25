@@ -501,7 +501,7 @@ mod pruebas {
         let id = banco.guardar(una).unwrap().id;
         let pedir = |paso, sitio: &str| {
             let accion = Accion::Navegar { paso, sitio: sitio.into(), propio: false, que: "x".into() };
-            taller.permisos.pedir(1, 1, &accion, "", false).unwrap().id
+            taller.permisos.pedir(1, 1, &accion, "", false, &[]).unwrap().id
         };
         let (pulsar, otro, bien) = (
             pedir(PasoWeb::Pulsar, "ejemplo.com"),

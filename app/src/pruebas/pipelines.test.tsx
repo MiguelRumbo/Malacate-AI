@@ -64,11 +64,14 @@ test("RF-60: rf_60_se_aprueba_lo_que_se_esta_viendo", async () => {
 
 test("RF-60: rf_60_lo_que_espera_sale_en_te_necesita_y_un_hilo_detenido_no_sale_dos_veces", async () => {
   const detenida = corrida({ id: 9, titulo: "Otro", estado: { tipo: "Detenida", dato: { tipo: "Hilo" } } });
-  const { usuario } = await abrir({ corridas: [espera(), detenida] });
+  const { usuario, puente } = await abrir({ corridas: [espera(), detenida] });
   await usuario.click(await screen.findByRole("button", { name: new RegExp(`^${textos.necesita.titulo}.*1`) }));
   const suya = screen.getByRole("region", { name: "Uno: Pago" });
-  expect(within(suya).getByText(t.falta.VistoBueno)).toBeTruthy();
-  await usuario.click(within(suya).getByRole("button"));
+  // Se decide ahí mismo.
+  expect(within(suya).getByRole("region", { name: t.espera.VistoBueno("Pago") })).toBeTruthy();
+  await usuario.click(within(suya).getByRole("button", { name: t.aprobar }));
+  expect(puente.aprobarCorrida).toHaveBeenCalledTimes(1);
+  await usuario.click(within(suya).getByRole("button", { name: `${textos.trabajo.abrir}: Pago` }));
   expect(await screen.findByRole("region", { name: t.espera.VistoBueno("Pago") })).toBeTruthy();
 });
 

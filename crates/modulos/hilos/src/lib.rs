@@ -23,7 +23,7 @@ use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::Delegacion;
-use contratos::git::{Cambios, Detalle, Git};
+use contratos::git::{Cambios, Detalle, Git, Juntada};
 use contratos::hilos::*;
 use contratos::motores::{Ia, Modelo, Motor};
 use contratos::navegador::Navegador;
@@ -514,6 +514,10 @@ impl Hilos for ModuloHilos {
 
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         self.0.terminar(hilo)
+    }
+
+    fn juntar(&self, hilo: i64) -> Result<Juntada, ErrorHilos> {
+        self.0.juntar(hilo)
     }
 
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {

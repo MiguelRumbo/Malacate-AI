@@ -92,6 +92,7 @@ mod sin_git {
             crear(&Path, &Path, &str, Option<&str>) -> Result<Creada, ErrorGit>;
             mover(&Path, &Path, &Path) -> Result<(), ErrorGit>;
             eliminar(&Path, &Path, &Path) -> Result<(), ErrorGit>;
+            juntar(&Path, &Path, &str) -> Result<Juntada, ErrorGit>;
             cambiados(&Path, &str) -> Result<Vec<String>, ErrorGit>;
             cambios(&Path, Option<&str>) -> Result<Cambios, ErrorGit>;
             detalle(&Path, Option<&str>, &str, Option<&str>) -> Result<Detalle, ErrorGit>;
