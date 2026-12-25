@@ -4,11 +4,11 @@
 
 **Meta:** guardar una forma de trabajar, como «una IA construye, otra revisa y tú decides», y repetirla.
 
-**Se da por buena cuando:** un flujo completo corre dos veces con el mismo resultado. Una IA no escribe dos veces lo mismo, así que «mismo resultado» se entiende como los mismos pasos, las mismas paradas y las mismas comprobaciones aprobadas. **Lo confirma MiguelRumbo.**
+**Se da por buena cuando:** un flujo completo corre dos veces con el mismo resultado. Una IA no escribe dos veces lo mismo, así que «mismo resultado» se entiende como los mismos pasos, las mismas paradas y las mismas comprobaciones aprobadas. Confirmado por MiguelRumbo el 24 de diciembre. Lo comprueba `rf_60_cambio_con_revision_da_los_mismos_pasos_dos_veces`.
 
 **Diseño:** [producto](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md). Pantalla 18.
 
-**Estado:** alcance aprobado; el detalle es **propuesta de Claude**. Necesita las etapas 2 y 3 (3B para publicar). No empieza sin su sí.
+**Estado:** construida con IAs simuladas; el detalle fue **propuesta de Claude**. MiguelRumbo pidió avanzar con ella el 2026-12-24.
 
 ## Cortes
 
@@ -36,6 +36,8 @@
 
 ## Corte 5A: correr pasos
 
+**Construido el 2026-12-24** ([ADR 0026](../adr/0026-pipelines-lineales.md), [módulo pipelines](../modulos/pipelines.md)), con IAs simuladas. «Comparar dos IAs» no es un pipeline: está al abrir un hilo.
+
 Módulo nuevo `pipelines` 0.1.0, apagable; solo usa `hilos`. Estados de una corrida: en marcha, espera a la persona, espera cuota, detenida, terminada.
 
 | Orden | Pieza | Puntaje | Se comprueba con |
@@ -48,18 +50,20 @@ Módulo nuevo `pipelines` 0.1.0, apagable; solo usa `hilos`. Estados de una corr
 
 ## Corte 5B: comparar a ciegas
 
+**Construido el 2026-12-24** ([ADR 0024](../adr/0024-comparar-a-ciegas.md), [módulo comparaciones](../modulos/comparaciones.md)), antes que el 5A: es una de las cuatro ideas que pidió MiguelRumbo y no necesita pipelines.
+
 Dos hilos desde el mismo commit, con el mismo objetivo y sin verse. Se muestran como «A» y «B» en orden al azar.
 
-- [ ] `rf_61_nada_dice_cual_es_cual_antes_de_elegir`: ni la pantalla, ni los eventos que recibe, ni los nombres de rama, ni la firma del commit, ni «Soy Claude» en el texto.
-- [ ] `rf_61_elegir_revela_y_guarda`; la que no se elige va a la papelera, recuperable.
-- [ ] `aprendizaje` cuenta la elección como un caso, no como prueba de que una sea mejor.
-- [ ] Si una falla o se queda sin cuota, se dice y no cuenta.
+- [x] `rf_61_nada_dice_cual_es_cual_antes_de_elegir`: ni la pantalla, ni los eventos que recibe, ni los nombres de rama, ni la firma del commit, ni «Soy Claude» en el texto.
+- [x] `rf_61_elegir_revela_y_guarda`; la que no se elige va a la papelera, recuperable.
+- [x] `aprendizaje` cuenta la elección como un caso, no como prueba de que una sea mejor.
+- [x] Si una falla o se queda sin cuota, se dice y no cuenta.
 
 ## Lo que hace falta de MiguelRumbo
 
-1. Confirmar qué significa «el mismo resultado».
-2. Un sí aparte para probar con IAs reales. Previsto: 12 mensajes.
+1. Un sí aparte para probar con IAs reales. Previsto: 12 mensajes.
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: con su sí, rama `feat/etapa-5a-pipelines` y contrato `pipelines` 0.1.0.
+- Hecho: 5A y 5B, en la rama `feat/etapas-3-en-adelante`, con IAs simuladas.
+- Siguiente paso exacto: probar con IAs reales, cuando MiguelRumbo valide la rama en su PC.

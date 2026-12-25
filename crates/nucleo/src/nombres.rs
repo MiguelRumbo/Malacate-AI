@@ -11,7 +11,7 @@ pub fn es_credencial(nombre: &str) -> bool {
     [".env", "id_rsa", "id_dsa", "id_ed25519", "id_ecdsa", "credentials", "terraform.tfstate"]
         .iter()
         .any(|p| n.starts_with(p))
-        || [".pem", ".key", ".p12", ".pfx", ".env"].iter().any(|s| n.ends_with(s))
+        || [".pem", ".key", ".p12", ".pfx", ".env", ".banco"].iter().any(|s| n.ends_with(s))
         || [".npmrc", ".netrc", ".pypirc", ".git-credentials", ".ssh", ".aws", ".pgpass"].contains(&n.as_str())
 }
 
@@ -65,4 +65,13 @@ pub fn es_protegida(ruta: &Path) -> bool {
         || nombres.iter().any(|n| n.ends_with(".code-workspace"))
         // Convierte su carpeta en un repositorio con configuración propia.
         || ruta.file_name().is_some_and(|n| n == "HEAD")
+}
+
+#[cfg(test)]
+mod pruebas {
+    #[test]
+    fn rf_84_el_banco_de_contrasenas_es_delicado() {
+        assert!(super::es_credencial("credenciales.banco"));
+        assert!(!super::es_credencial("banco.ts"));
+    }
 }

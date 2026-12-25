@@ -32,13 +32,20 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 |---|---|---|
 | Barra lateral | Por IA, hasta dos ventanas de un solo grupo de cuota: el que la detiene, el general o el más usado. Sin dato: «No disponible»; con el reinicio ya pasado: «falta leerlo» | `modulos/motores/ListaMotores.tsx`, `Medidor.tsx`, `cuotas.ts` |
 | Motores | Todas las ventanas, antigüedad del dato, «Actualizar», y el panel «Relevo» del proyecto | `modulos/motores/Motores.tsx`, `Relevo.tsx` |
-| Conversación | Nudo de relevo con el paquete (se pide al abrirlo), espera de cuota, «Seguir con otra IA», anillo de contexto; al pulsarlo, qué ocupa y «Liberar espacio» | `modulos/hilos/`, `ui/Anillo.tsx` |
-| Entorno | Panel junto a la conversación, que se cierra con un botón y empieza cerrado en ventanas de menos de 1280 px: carpeta, rama, contexto, conectores y los archivos que hizo cada IA | `modulos/hilos/Entorno.tsx` |
-| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/motores.ts`, `Controles.tsx` |
-| Hilos en la barra | Bajo el proyecto elegido, los abiertos con su IA y su estado, y «Abrir hilo» | `modulos/proyectos/BarraProyectos.tsx` |
+| Conversación | Los turnos que quedaron atrás pliegan sus acciones («Trabajó 13 min, cambió 4 archivos…»); con más de ocho, un riel en miniatura para saltar. Nudo de relevo con el paquete (se pide al abrirlo), espera de cuota, «Seguir con otra IA», anillo de contexto; al pulsarlo, qué ocupa y «Liberar espacio» | `modulos/hilos/`, `ui/Anillo.tsx` |
+| Agenda | Hoy y los seis días que siguen, un día, o la lista con su interruptor, cómo le fue la última vez y cuánto puede gastar | `modulos/agenda/` |
+| Panel del hilo | A la derecha, con cuatro pestañas (Alt+1 a Alt+4). El borde se arrastra, doble clic vuelve a 432, y recuerda ancho y pestaña por proyecto en `localStorage`. Con menos de 1100 px cubre la conversación; con menos de 1280 empieza cerrado | `PanelHilo.tsx`, `ui/Panel.tsx`, `ui/recordar.ts` |
+| Panel: Detalles | Carpeta, rama, contexto, conectores, quién sigue si la IA se agota, archivos que hizo cada una y «Este equipo» | `modulos/hilos/Entorno.tsx`, `EsteEquipo.tsx` |
+| Panel: Cambios | Último turno, todo el hilo o sin guardar; un archivo a la vez, con comentario por línea y las notas sin enviar. Ampliado es la pantalla 07 del diseño | `modulos/git/Cambios.tsx`, `Codigo.tsx`, `Notas.tsx` |
+| Panel: Archivos | Los de la copia, por carpeta o buscando, solo para leer | `modulos/git/ArchivosHilo.tsx` |
+| Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `comandos.ts` |
+| Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
+| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
+| Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |
+| Hilos en la barra | Bajo cada proyecto, que se pliega: marca, estado en palabras, tiempo y color de la IA (dos si hubo relevo). Primero lo que urge; el orden solo cambia con el cursor fuera. Los terminados se pliegan | `modulos/proyectos/BarraProyectos.tsx`, `ui/estados.ts` |
 | Abrir hilo | Nombre, qué debe lograr, IA y modo (si la persona siempre elige lo mismo, ya viene puesto y lo dice). Avisa cuántos archivos sin guardar no viajan; sin Git, explica por qué no se puede | `modulos/hilos/AbrirHilo.tsx` |
 | Te necesita | De todos los proyectos: los permisos, que se responden ahí mismo, y los hilos que se detuvieron sin que la persona lo pidiera. En la barra, cuántos son; con cero, no aparece | `modulos/hilos/Necesita.tsx` |
-| Trabajo | Las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo. En cada hilo, Pausar, Archivar, Borrar y Restaurar con su efecto al lado (`modulos/hilos/Acciones.tsx`), y la papelera | `modulos/git/Trabajo.tsx` |
+| Trabajo | Un mapa de los trabajos frente a lo publicado (los 12 más recientes) y, debajo, la misma información como lista: las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo. En cada hilo, Pausar, Archivar, Borrar y Restaurar con su efecto al lado (`modulos/hilos/Acciones.tsx`), y la papelera | `modulos/git/Trabajo.tsx`, `Mapa.tsx` |
 | Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
 | Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
 | Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Sin freno, que pide confirmación | `modulos/permisos/Reglas.tsx` |
@@ -48,8 +55,9 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Equipo: Agentes | Por quien los pidió, cada ayudante con IA, modelo, motivo, estado, Detener, Cambiar de IA (detiene y continúa con otra del proyecto) y Abrir. Si están apagados, ofrece encenderlos | `modulos/delegacion/Agentes.tsx` |
 | Consumo | Desde la barra, o desde el Entorno de un hilo. Alcance (todo, proyecto, hilo) y periodo (hoy, 7 días, 30 días, todo), en tres vistas; abajo, pausar por proyecto, qué se guarda y borrar | `modulos/consumo/` |
 | Equipo: Reparto | Reglas en orden (botones o arrastrar), encender, editar, agregar y quitar con confirmación; los consejos aparte; «Probar con un ejemplo» | `modulos/reparto/Reparto.tsx` |
+| Equipo: Integraciones | Una fila por conector o skill y una hebra por IA; el nudo dice que ya está lista. A la derecha, qué abre, aprobarlo, qué ofrece, la ficha y lo que cada CLI ya tiene | `modulos/capacidades/` |
 | Equipo: Aprendizaje | Preguntas, ajustes con su porqué y «Deshacer», lo que falta por saber, turnos por IA, pausa y borrado. Detalle en [aprendizaje](aprendizaje.md) | `modulos/aprendizaje/` |
-| Ajustes: Apariencia | Colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
+| Ajustes: Apariencia | Fondo tejido o liso, y colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
 
 ## Ayudantes
 
@@ -63,12 +71,12 @@ La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por con
 - «Equivalente por API» va siempre con «No es lo que pagaste». Sin turnos con precio dice «Sin precio»; sin turnos que informen tokens, «Sin dato».
 - Los periodos empiezan a medianoche de este equipo. Cada respuesta se guarda con su filtro: una vieja no se enseña.
 - El orden de las IAs es fijo. El detalle se puede ordenar por columna; lo que no se sabe queda al final.
-- No hay, porque el contrato no los da: número de tareas, barras por día e IA, línea de tiempo con relevos, mapa de días por horas, medianas, sesiones ni trabajo corregido. Tampoco el panel de consumo dentro del hilo ni la importación (RF-65).
+- No hay, porque el contrato no los da: número de tareas, barras por día e IA, línea de tiempo con relevos, mapa de días por horas, medianas, sesiones ni trabajo corregido. Tampoco el panel de consumo dentro del hilo.
 - El contrato no separa «la IA no informa este dato» de cero: la caché escrita que una IA no da se ve como 0.
 
 ## Límites de la pantalla
 
-- Solo puede escuchar avisos y llamar a los comandos de la lista. No tiene permisos de archivos, terminal ni diálogos.
+- Solo puede escuchar avisos y llamar a los comandos de la lista. No tiene permisos de archivos ni diálogos. La terminal de la persona es la única forma de ejecutar algo y se apaga en Ajustes ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)).
 - `registrar_proyecto` no recibe una ruta: usa la carpeta que la persona eligió en el diálogo del sistema.
 - La política de contenido no admite nada de internet ni código en línea. La ventana no navega a otra página ni abre otras.
 
@@ -83,13 +91,15 @@ npm --prefix app ci --ignore-scripts && npm --prefix app run build
 MALACATE_SIMULADO=1 cargo run -p malacate
 ```
 
-Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «publica» pide permiso; con «comando», uno que se puede permitir siempre; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error.
+Con `MALACATE_DATOS=<ruta completa>` guarda y lee sus datos ahí, en cualquier sistema; si la ruta no está completa, no abre. Las copias de los hilos siguen en `~/Malacate`.
+
+Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «cambia», dentro de un hilo aparte, escribe `malacate-demo.md` en su copia para probar Cambios (en tu carpeta nunca escribe); con «publica», pide permiso; con «comando», uno que se puede permitir siempre; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error. GitHub también es inventado: se puede publicar, comentar y unir sin que nada salga del equipo; lo que se guarda en Git sí queda en la copia del hilo.
 
 ### Manejar la ventana real sin manos
 
 Para comprobar un corte sin gastar cuota, en Linux:
 
-1. Datos aparte: `XDG_DATA_HOME=<carpeta temporal>`, y `HOME=<otra>` si vas a abrir hilos: sus copias van a `~/Malacate`. El diálogo de carpetas es del sistema; para saltarlo, agrega una fila a `proyectos` en la base simulada con la app cerrada.
+1. Datos aparte: `MALACATE_DATOS=<carpeta temporal>`, y `HOME=<otra>` si vas a abrir hilos: sus copias van a `~/Malacate`. El diálogo de carpetas es del sistema; para saltarlo, agrega una fila a `proyectos` en la base simulada con la app cerrada.
 2. Abre con `WEBKIT_INSPECTOR_HTTP_SERVER=127.0.0.1:9321` (solo en compilaciones de desarrollo) y conéctate a `/socket/1/1/WebPage`. Los mensajes van dentro de `Target.sendMessageToTarget`; `Runtime.evaluate` escribe y pulsa, `Page.snapshotRect` toma la foto.
 3. Para el cierre a la mitad, mata el proceso durante una respuesta «larga» y vuelve a abrir.
 4. Una lista numerada no trae sus números en `innerText`: cuenta los `li`.
@@ -97,6 +107,7 @@ Para comprobar un corte sin gastar cuota, en Linux:
 ## Pendientes y riesgos
 
 - Comprobada solo en Linux.
+- «Lo de las IAs» reconoce los comandos de Claude y Codex por cómo los nombran. Con Antigravity no se ha visto ninguno real.
 - Arrastrar reglas en la ventana real no se ha probado; en Windows, Tauri puede interceptarlo (`dragDropEnabled`). Los botones de subir y bajar no dependen de eso.
 - Lo que se cambia en una propuesta sin abrirla se pierde al salir de la conversación.
 - Agentes busca el motivo en los últimos 500 eventos de quien pidió el ayudante.

@@ -1,7 +1,7 @@
 # Módulo `git`
 
-- Estado: en curso (corte 2A: crea, mueve y quita copias)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.4.0
+- Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
+- Contrato: `crates/contratos/src/git.rs` · versión 0.9.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -33,12 +33,38 @@ Para los hilos ([ADR 0015](../adr/0015-hilos-en-paralelo-y-papelera.md)):
 
 | Función | Qué hace | Cuándo se niega |
 |---|---|---|
-| `crear(carpeta, lugar, nombre)` | Copia en `lugar/nombre`, rama `hilo/nombre`, desde el último commit. Si alguna existe, prueba con `-2` hasta `-99`. Dice cuántos archivos sin guardar no viajaron y si hay Git LFS | Sin Git, sin commits, nombre con algo más que `a-z`, `0-9` y `-`, o `lugar` pasa por un enlace |
+| `crear(carpeta, lugar, nombre, desde)` | Copia en `lugar/nombre`, rama `hilo/nombre`, desde el último commit o desde el que se diga. Si alguna existe, prueba con `-2` hasta `-99`. Dice cuántos archivos sin guardar no viajaron y si hay Git LFS | Sin Git, sin commits, nombre con algo más que `a-z`, `0-9` y `-`, o `lugar` pasa por un enlace |
 | `mover(carpeta, copia, destino)` | La cambia de lugar con todo, también lo que Git ignora. Sirve para la papelera y para restaurar | El destino existe, o Git no puede: submódulos, copia bloqueada u otro disco. Nada cambia |
 | `eliminar(carpeta, copia, papelera)` | Borra la carpeta para siempre. La rama se queda | La copia no está directamente en `papelera`, o no está en ninguna rama |
 | `cambiados(copia, desde)` | Archivos distintos desde ese commit, guardados en Git o no | `desde` no es un commit completo |
 
 Estas cuatro tienen 5 minutos, porque escribir un repositorio grande tarda.
+
+Para revisar ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). `desde` es un commit completo; `None`, el último:
+
+| Función | Qué devuelve |
+|---|---|
+| `cambios(copia, desde)` | Hasta 5,000 archivos con su clase y sus líneas agregadas y quitadas, y cuántos son. Incluye los que Git no conocía; no los que ignora |
+| `detalle(copia, desde, ruta, antes)` | Los tramos que cambiaron, con sus números de línea. `Binario`, `MuyGrande` (más de 1 MB) o `Enlace` (dice a dónde apunta, sin seguirlo) |
+| `archivo(copia, ruta)` | El contenido de hoy, con las mismas reglas |
+| `marcar(copia)` | Guarda cómo está todo en un commit suelto bajo `refs/malacate/`. `None`: no se pudo |
+| `soltar_marcas(carpeta, marcas)` | Las olvida |
+| `juntar(carpeta, copia, titulo)` | Guarda lo pendiente de la copia y lo une a la rama de `carpeta`. Devuelve la rama, cuántos archivos llegaron y los que chocan. O llega todo o no cambia ningún archivo ahí. Pide git 2.38 ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)) |
+| `publicado(carpeta)` | Lo último que se supo de `origin`, sin usar la red; si no hay, la rama de este equipo |
+| `union(copia, con, desde)` | Cuántos commits lleva de más, si ya entró y qué archivos chocan. Sin git 2.38, los choques salen `None` |
+
+Comparar y marcar usan un índice temporal: el de la persona no se toca.
+
+Para publicar ([ADR 0020](../adr/0020-github-con-el-programa-oficial.md)):
+
+| Función | Qué hace | Cuándo se niega |
+|---|---|---|
+| `remoto(carpeta)` | La dirección de `origin`, tal como está escrita | |
+| `guardar(copia, titulo)` | Todo lo de la copia en un commit, a nombre de la persona y sin ganchos ni firma | Sin nombre o correo en Git, sin cambios, o con Git LFS o filtros |
+| `por_salir(copia)` | La rama, su commit, los títulos que el servidor no tiene y cuántos archivos faltan por guardar | |
+| `traer(carpeta, que)` | Baja una rama por https, con el mismo repositorio prestado: no crea ramas, no cambia archivos y no usa su configuración | La rama ya no está en el commit que se vio, o no existe |
+| `aparte(copia, lugar, url)` | Una carpeta nueva solo con lo guardado en esa rama, sin las demás ni lo que esté sin guardar. Es lo que ve la CLI de una nube | |
+| `publicar(copia, envio)` | Sube ese commit a esa rama por https, desde un repositorio prestado | Hay algo sin guardar, el commit o la rama ya no son esos, o el servidor tiene algo que aquí no está |
 
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.
 
@@ -59,10 +85,11 @@ No se apaga. En una carpeta sin Git no aporta nada.
 
 ## Cómo probarlo
 
-`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa. Las de copias están en `tests/copias/`.
+`cargo test -p git`, con repositorios temporales reales. La prueba de ejecución primero comprueba que `git` sin protecciones sí ejecuta cada trampa. Las de copias están en `tests/copias/`, las de cambios en `tests/cambios/` y las del mapa en `tests/trabajos/`.
 
 ## Pendientes y riesgos
 
+- Una marca no guarda archivos nuevos de más de 5 MB: en «Último turno» salen como nuevos.
 - Sin probar en Windows ni macOS.
 - Los ganchos declarados en la configuración (`hook.<nombre>.command`, git 2.54) no se han probado; `post-index-change` no debería dispararse porque no se escribe el índice.
 - Un repositorio hecho con `git clone --shared` o `--reference` queda sin estado de Git en el paquete.

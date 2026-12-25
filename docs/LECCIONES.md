@@ -142,3 +142,30 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Lee primero el dato de donde sale algo y después el dato a donde llega, o los dos en la misma transacción. Una prueba que falla a veces se investiga; no se repite hasta que pase.
 - **Cómo detectarlo:** Una prueba que intenta la acción sin parar mientras el otro lado avanza (`rf_36_nunca_mueve_una_carpeta_donde_empieza_un_turno`).
 - **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0016 · Lo que mide su hueco no puede ensancharlo
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** terminal
+- **Qué pasó:** La terminal se achicaba columna por columna, unas 40 veces al abrir, y se comía letras de lo que se escribía.
+- **Causa:** Sus columnas ensanchaban el panel del que se calculan las columnas.
+- **Regla:** Saca del acomodo lo que se dibuja según el tamaño de su hueco, y mide la letra una sola vez.
+- **Cómo detectarlo:** Contar cuántas veces cambia de tamaño al abrir en la ventana de verdad: debe ser una.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0017 · Un comando que protege datos se comprueba en cada sistema
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** La guía separaba los datos de prueba con `XDG_DATA_HOME`, que en Windows y macOS no se toma en cuenta. Sin el modo simulado, la rama habría abierto y actualizado los datos de siempre.
+- **Causa:** Solo se probó en Linux y se escribió como si valiera en todos.
+- **Regla:** Lo que decide dónde se guardan los datos lo lee Malacate, y si no lo entiende no abre.
+- **Cómo detectarlo:** `rnf_04_unos_datos_aparte_nunca_abren_los_de_siempre`, y leer de dónde saca cada sistema la carpeta.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]
+
+## L-0018 · Lo que da el sistema se prueba con el sistema
+- **Estado:** activa
+- **Fecha:** 2026-12-24 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** Pegar una captura no hacía nada en Linux, con sus pruebas en verde.
+- **Causa:** La prueba inventaba un aviso de pegado completo; el de la ventana de Linux llega vacío.
+- **Regla:** Pegar, arrastrar, elegir archivos y abrir ventanas se ven en la ventana de verdad antes de darse por hechos.
+- **Cómo detectarlo:** Copiar una imagen de verdad y pegarla en la caja, en cada sistema.
+- **Origen:** docs/BITACORA.md (2026-12-24) · [Claude]

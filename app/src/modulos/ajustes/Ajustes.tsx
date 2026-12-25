@@ -5,22 +5,27 @@ import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Pestanas } from "../../ui/Pestanas";
+import { Respaldos } from "./Respaldos";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "hilos", "apariencia"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "hilos", "github", "apariencia", "contrasenas", "datos"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
+const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
 const A_LA_VEZ = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: String(n), nombre: String(n) }));
 
 type Props = {
   puente: Puente;
   alVolver: () => void;
+  /** Ya se guardó un cambio que se ve en toda la app. */
+  alCambiar: (ajustes: Valores) => void;
   /** Los permisos del proyecto elegido. */
   permisos: ReactNode;
+  contrasenas: ReactNode;
 };
 
-export function Ajustes({ puente, alVolver, permisos }: Props) {
+export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas }: Props) {
   const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>("permisos");
   return (
     <div className="ajustes">
@@ -29,13 +34,16 @@ export function Ajustes({ puente, alVolver, permisos }: Props) {
       </div>
       <h1>{t.titulo}</h1>
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
-      {parte === "permisos" ? (permisos ?? <p>{t.sinProyecto}</p>) : <Generales puente={puente} parte={parte} />}
+      {parte === "permisos" && (permisos ?? <p>{t.sinProyecto}</p>)}
+      {parte === "contrasenas" && contrasenas}
+      {parte === "datos" && <Respaldos puente={puente} />}
+      {parte !== "permisos" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} />}
     </div>
   );
 }
 
 /** Lo que vale para toda la app. */
-function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "apariencia" }) {
+function Generales({ puente, parte, alCambiar }: { puente: Puente; parte: "hilos" | "github" | "apariencia"; alCambiar: (ajustes: Valores) => void }) {
   const [valor, setValor] = useState<Valores | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -56,6 +64,7 @@ function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "aparie
     setError(null);
     try {
       await puente.cambiarAjustes(nuevo);
+      alCambiar(nuevo);
     } catch (e) {
       setValor(antes);
       setError(explicar(e));
@@ -64,8 +73,33 @@ function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "aparie
 
   return (
     <section>
-      <h2>{parte === "hilos" ? t.aLaVez : t.colores}</h2>
-      <p>{parte === "hilos" ? t.aLaVezDetalle : t.coloresDetalle}</p>
+      <h2>{{ hilos: t.aLaVez, github: "GitHub", apariencia: t.colores }[parte]}</h2>
+      <p>{{ hilos: t.aLaVezDetalle, github: t.githubDetalle, apariencia: t.coloresDetalle }[parte]}</p>
+      {valor && parte === "github" && (
+        <>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.github} encendido={valor.github} alCambiar={() => void guardar({ github: !valor.github })} />
+            <span>{t.github}</span>
+          </div>
+          <h2>{t.vistaTitulo}</h2>
+          <p>{t.vistaDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.vista} encendido={valor.vista} alCambiar={() => void guardar({ vista: !valor.vista })} />
+            <span>{t.vista}</span>
+          </div>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.navegador} encendido={valor.navegador} alCambiar={() => void guardar({ navegador: !valor.navegador })} />
+            <span>{t.navegador}</span>
+          </div>
+          <p>{t.navegadorDetalle}</p>
+          <h2>{t.nubeTitulo}</h2>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.nube} encendido={valor.nube} alCambiar={() => void guardar({ nube: !valor.nube })} />
+            <span>{t.nube}</span>
+          </div>
+          <p>{t.nubeDetalle}</p>
+        </>
+      )}
       {valor && parte === "hilos" && (
         <Pestanas juntas etiqueta={t.aLaVez} opciones={A_LA_VEZ} valor={String(valor.hilos_a_la_vez)} alElegir={(n) => void guardar({ hilos_a_la_vez: Number(n) })} />
       )}
@@ -76,10 +110,42 @@ function Generales({ puente, parte }: { puente: Puente; parte: "hilos" | "aparie
             <span>{t.ayudantes}</span>
           </div>
           <p>{t.ayudantesDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.comparar} encendido={valor.comparar} alCambiar={() => void guardar({ comparar: !valor.comparar })} />
+            <span>{t.comparar}</span>
+          </div>
+          <p>{t.compararDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.pipelines} encendido={valor.pipelines} alCambiar={() => void guardar({ pipelines: !valor.pipelines })} />
+            <span>{t.pipelines}</span>
+          </div>
+          <p>{t.pipelinesDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.capacidades} encendido={valor.capacidades} alCambiar={() => void guardar({ capacidades: !valor.capacidades })} />
+            <span>{t.capacidades}</span>
+          </div>
+          <p>{t.capacidadesDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.agenda} encendido={valor.agenda} alCambiar={() => void guardar({ agenda: !valor.agenda })} />
+            <span>{t.agenda}</span>
+          </div>
+          <p>{t.agendaDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.terminal} encendido={valor.terminal} alCambiar={() => void guardar({ terminal: !valor.terminal })} />
+            <span>{t.terminal}</span>
+          </div>
+          <p>{t.terminalDetalle}</p>
         </>
       )}
       {valor && parte === "apariencia" && (
         <Pestanas juntas etiqueta={t.colores} opciones={APARIENCIAS} valor={valor.apariencia} alElegir={(apariencia) => void guardar({ apariencia })} />
+      )}
+      {valor && parte === "apariencia" && (
+        <>
+          <h2>{t.fondo}</h2>
+          <p>{t.fondoDetalle}</p>
+          <Pestanas juntas etiqueta={t.fondo} opciones={FONDOS} valor={valor.fondo} alElegir={(fondo) => void guardar({ fondo })} />
+        </>
       )}
       {error && <p role="alert">{error}</p>}
     </section>

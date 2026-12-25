@@ -1,5 +1,6 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
+use crate::conectores::{Consulta, Nombrada, PLAZO, Quien, con_su_nombre, presentar};
 use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
@@ -7,7 +8,7 @@ use contratos::avisos::Aviso;
 use contratos::delegacion::{Alcance, Delegacion};
 use contratos::hilos::*;
 use contratos::motores::*;
-use contratos::permisos::{Lugar, Modo, Respuesta, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
 use nucleo::{ahora, tapar};
 use serde::{Deserialize, Serialize};
@@ -111,9 +112,11 @@ struct Cierre {
 
 struct Pendiente {
     solicitud: i64,
-    /// Id con que la pidió la IA.
-    peticion: String,
+    quien: Quien,
     motivo: String,
+    desde: Instant,
+    /// La IA no pide permiso: espera una respuesta.
+    pregunta: bool,
 }
 
 /// Lo que ya se guardó y todavía no recibe la IA.
@@ -128,8 +131,10 @@ struct Listo {
     /// Lo que la IA sabrá al recibir el mensaje.
     sabe: Sabe,
     salida: Salida,
-    /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante.
+    /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante o trabaja a ciegas.
     alcance: Option<Alcance>,
+    /// Trabaja a ciegas: sin conectores, para que las dos partes tengan lo mismo.
+    ciego: bool,
 }
 
 /// La llave de un turno: se cierra al salir de él por la vía que sea, también con un pánico.
@@ -151,6 +156,10 @@ struct Curso<'a> {
     /// Cuándo llegó lo último.
     llego: Instant,
     pendientes: &'a mut Vec<Pendiente>,
+    /// Las herramientas de conectores que se le dieron.
+    de_conectores: Vec<Nombrada>,
+    /// Lo hace un revisor, en una sesión que no se guarda.
+    aparte: bool,
 }
 
 pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
@@ -159,6 +168,20 @@ pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
         ErrorHilos::IaNoPermitida => "El proyecto no permite ninguna IA".into(),
         ErrorHilos::ModoNoDisponible => "La IA del proyecto no ofrece ese modo".into(),
         otro => format!("{otro:?}"),
+    })
+}
+
+const SIN_INTERNET: &str = "Codex trabaja sin internet: aunque lo permitas, lo más probable es que falle. Si faltan las librerías, instálalas tú con el botón que aparece arriba del hilo o en su Terminal";
+
+/// Lo que corre baja algo de internet. Solo sirve para avisar: no decide nada.
+fn descarga(accion: &Accion) -> bool {
+    let Accion::Ejecutar { comando, .. } = accion else { return false };
+    let palabras: Vec<&str> = comando.split(|c: char| c.is_whitespace() || "'\";&|()".contains(c)).collect();
+    palabras.windows(2).any(|p| match p[0] {
+        "npm" | "pnpm" | "yarn" | "bun" => matches!(p[1], "install" | "i" | "ci" | "add"),
+        "pip" | "pip3" => p[1] == "install",
+        "cargo" => matches!(p[1], "add" | "install" | "fetch"),
+        programa => matches!(programa, "curl" | "wget"),
     })
 }
 
@@ -197,12 +220,53 @@ fn a_medio_secreto(texto: &str) -> bool {
         .any(|sonda| !tapar(&format!("{texto}{sonda}")).ends_with(sonda))
 }
 
+fn esquema(formato: Formato) -> &'static str {
+    match formato {
+        Formato::Revision => {
+            r#"{"type":"object","additionalProperties":false,"required":["veredicto","hallazgos"],"properties":{"veredicto":{"type":"string","enum":["BIEN","CORREGIR"]},"hallazgos":{"type":"array","items":{"type":"string"},"description":"Uno por problema: dónde está y qué rompe."}}}"#
+        }
+    }
+}
+
+/// Si no trae la forma pedida, se muestra tal cual.
+fn con_formato(dicho: &str) -> Contenido {
+    #[derive(serde::Deserialize)]
+    enum Veredicto {
+        #[serde(rename = "BIEN")]
+        Bien,
+        #[serde(rename = "CORREGIR")]
+        Corregir,
+    }
+    #[derive(serde::Deserialize)]
+    struct Dicho {
+        veredicto: Veredicto,
+        hallazgos: Vec<String>,
+    }
+    match serde_json::from_str::<Dicho>(dicho) {
+        Ok(Dicho { veredicto, hallazgos }) => Contenido::Dictamen(Dictamen {
+            bien: matches!(veredicto, Veredicto::Bien),
+            hallazgos: hallazgos.iter().map(|h| guardable(h)).collect(),
+        }),
+        Err(_) => Contenido::Texto(guardable(dicho)),
+    }
+}
+
+const SIN_CONTESTAR: &str = "La persona no contestó. Decide tú con lo que sabes, dilo en tu respuesta y sigue.";
+
 fn negar(motivo: &str) -> Decision {
     Decision::Negar { motivo: format!("No autorizado: {motivo}. No busques otra forma de hacerlo.") }
 }
 
-fn responder(sesion: &mut dyn Sesion, peticion: &str, decision: Decision) -> Result<(), Motivo> {
-    match sesion.responder(peticion, decision) {
+fn responder(sesion: &mut dyn Sesion, quien: Quien, decision: Decision) -> Result<(), Motivo> {
+    let peticion = match quien {
+        Quien::Ia(peticion) => peticion,
+        // Si ya nadie espera, el turno sigue igual.
+        Quien::Conector(contesta) => {
+            let _ = contesta.send(decision);
+            return Ok(());
+        }
+    };
+    match sesion.responder(&peticion, decision) {
         Ok(()) | Err(ErrorMotor::PermisoVencido) => Ok(()),
         Err(error) => Err(motivo_motor(error)),
     }
@@ -419,6 +483,7 @@ impl Interno {
             // Si no se guarda, solo se pierde saber qué creó un turno que la app no alcanzó a cerrar.
             let _ = self.repo.guardar_antes(turno, antes);
         }
+        self.marcar(hilo, turno, &carpeta, listo.pedido.modo);
         let motivo = self.conducir(hilo, *listo, parar, &mut pendientes).err();
         let creados = antes.and_then(|antes| creados(Some(&antes), self.inventario(&carpeta).as_ref()));
         // Con hora, `cuotas` ya la da por agotada hasta entonces.
@@ -455,7 +520,14 @@ impl Interno {
         if salida.sola && son_demasiados(&salida.intentos, ahora()) {
             return sin_cuota(vuelve(actual), salida);
         }
-        let (ia, releva, sugerido, regla) = match self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)? {
+        let eleccion = self.elegir(hilo, &proyecto, &envio, &salida).map_err(fallo)?;
+        // Con otra IA, la comparación sería de una sola.
+        let suya = matches!(&eleccion, Eleccion::Trabaja { ia, .. } if Some(*ia) == envio.ia);
+        let sin_ella = matches!(eleccion, Eleccion::Trabaja { .. } | Eleccion::Espera { .. }) && !suya;
+        if sin_ella && self.es_ciego(hilo) {
+            return sin_cuota(vuelve(envio.ia), salida);
+        }
+        let (ia, releva, sugerido, regla) = match eleccion {
             Eleccion::Trabaja { ia, releva, modelo, esfuerzo, regla } => (ia, releva, (modelo, esfuerzo), regla),
             Eleccion::Espera { ia, hasta } => return Ok(Preparado::Otra(Vuelta::Espera { ia, hasta, salida })),
             Eleccion::SinCuota { reinicio } => return sin_cuota(reinicio, salida),
@@ -473,30 +545,56 @@ impl Interno {
 
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
         let quien = if antes.padre.is_some() && envio.tarea.is_some() { "la IA que te llamó" } else { "la persona" };
-        let Envio { texto, ia: para, modelo, esfuerzo, modo, .. } = envio;
-        let sesion = self.repo.sesion(hilo, ia).map_err(fallo)?;
+        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, formato, revisor, .. } = envio;
+        // Un revisor trabaja en una sesión de paso: ni sigue la de esa IA ni la reemplaza.
+        let sesion = if revisor.is_some() { None } else { self.repo.sesion(hilo, ia).map_err(fallo)? };
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
-        let (dicho, texto) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
+        let (dicho, texto, imagenes) = if !self.repo.recibido(salida.mensaje, None).map_err(fallo)? {
             let relevado = releva.is_some_and(|(_, por_que)| por_que != PorQue::APeticion);
             let texto = if relevado { tapar(&texto) } else { texto };
-            (texto.clone(), texto)
+            (texto.clone(), texto, imagenes)
         } else if sesion.is_some() && self.repo.recibido(salida.mensaje, Some(ia)).map_err(fallo)? {
-            (CONTINUA.into(), CONTINUA.into())
+            (CONTINUA.into(), CONTINUA.into(), Vec::new())
         } else {
             // El paquete puede recortar el pedido; aquí va entero.
-            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió {quien}:\n{}", tapar(&texto)))
+            (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió {quien}:\n{}", tapar(&texto)), imagenes)
         };
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let eligio = para == Some(ia) && (modelo.is_some() || esfuerzo.is_some());
         let (modelo, esfuerzo) = if eligio { (modelo, esfuerzo) } else { sugerido };
-        let (paquete, sabe) = self.paquete(&antes, &carpeta, ia, sesion.as_ref())?;
-        let mensaje = match &paquete {
-            Some(paquete) => format!("{}\n\nMensaje actual:\n{texto}", paquete.texto),
-            None => texto,
+        let (paquete, mut sabe) = match revisor {
+            Some(_) => (None, Sabe::default()),
+            None => self.paquete(&antes, &carpeta, ia, sesion.as_ref())?,
         };
-        let lecturas =
+        let ciego = self.es_ciego(hilo);
+        let skills = if ciego { Vec::new() } else { self.skills(antes.proyecto, ia) };
+        let sabia = sesion.as_ref().map(|(_, sabe)| sabe.skills.as_str());
+        let (nuevas, conoce) = presentar(&skills, sabia);
+        sabe.skills = conoce;
+        let antes_del_mensaje: Vec<&str> = paquete.iter().map(|p| p.texto.as_str()).chain(nuevas.as_deref()).collect();
+        let mensaje = if antes_del_mensaje.is_empty() {
+            texto
+        } else {
+            format!("{}\n\nMensaje actual:\n{texto}", antes_del_mensaje.join("\n\n"))
+        };
+        // Al empezar conversación, también si la sigue otra IA: así el papel no depende de quién lo haga.
+        let mensaje = match self.papel(&antes).filter(|_| sesion.is_none()) {
+            Some(papel) => format!("{papel}\n\n{mensaje}"),
+            None => mensaje,
+        };
+        let mut lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
+        lecturas.extend(skills.into_iter().map(|s| s.carpeta));
+        // Lo que otro hilo entregó se puede leer donde está. Quien compara a ciegas no ve a nadie.
+        if !ciego {
+            let vecinos = self.repo.todos(antes.proyecto).map_err(fallo)?;
+            let visibles = |h: &Hilo| {
+                h.id != hilo && matches!(h.situacion, Situacion::Abierto | Situacion::Terminado) && !self.es_ciego(h.id)
+            };
+            let copias = vecinos.into_iter().filter(visibles).filter_map(|h| h.copia);
+            lecturas.extend(copias.filter_map(|c| std::path::Path::new(&c).canonicalize().ok()));
+        }
         let pedido = Pedido {
             carpeta,
             mensaje,
@@ -506,6 +604,9 @@ impl Interno {
             sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
             lecturas,
+            imagenes: imagenes.iter().map(|id| self.ruta_de_imagen(*id)).collect::<Result<_, _>>().map_err(fallo)?,
+            formato: formato.map(|f| esquema(f).to_string()),
+            revisor: revisor.map(|cual| self.revision(&antes, cual)).transpose()?,
         };
         let espero = match antes.estado {
             Estado::EsperaCuota { desde, .. } => Some(Contenido::Espero { desde }),
@@ -514,6 +615,7 @@ impl Interno {
         let inicio: Vec<Contenido> = [
             espero,
             (!salida.sola).then_some(Contenido::Mensaje(dicho)),
+            (!salida.sola && !imagenes.is_empty()).then_some(Contenido::Imagenes(imagenes)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),
             Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id), regla }),
         ]
@@ -523,7 +625,7 @@ impl Interno {
         let abierto = self.repo.abrir_turno(hilo, salida.mensaje, salida.en_cola, ia, &inicio).map_err(fallo)?;
         let Some((turno, eventos)) = abierto else { return Ok(Preparado::Otra(Vuelta::Retirado)) };
         self.publicar(hilo, eventos, Some(&Estado::Trabajando));
-        self.avisos.publicar(Aviso::HiloCola { hilo });
+        self.anunciar(Aviso::HiloCola { hilo });
         Ok(Preparado::Listo(Box::new(Listo {
             proyecto: proyecto.id,
             modo: proyecto.reglas.modo,
@@ -535,9 +637,11 @@ impl Interno {
             salida,
             alcance: match (antes.padre, antes.copia) {
                 (Some(_), _) => None,
+                _ if ciego => None,
                 (None, None) => Some(Alcance::DelegarYProponer),
                 (None, Some(_)) => Some(Alcance::Delegar),
             },
+            ciego,
         })))
     }
 
@@ -556,6 +660,7 @@ impl Interno {
         let modo = listo.pedido.modo;
         let lugar = Lugar {
             proyecto: listo.proyecto,
+            hilo,
             carpeta: listo.pedido.carpeta.clone(),
             lecturas: listo.pedido.lecturas.clone(),
         };
@@ -565,13 +670,17 @@ impl Interno {
             return Err(Motivo::Error("Las reglas del proyecto cambiaron justo antes de empezar".into()));
         }
         let mut pedido = listo.pedido;
-        // Antes que la sesión: se suelta después de ella.
+        // Antes que la sesión: se sueltan después de ella.
+        let abierta = self.abrir_ventanilla(hilo, listo.proyecto, listo.ia, listo.ciego);
+        let de_conectores = abierta.nombres();
         let mut _llave = None;
-        if let Some(alcance) = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes)) {
+        let propio = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes));
+        if let Some(alcance) = propio.or((!de_conectores.is_empty()).then_some(Alcance::Nada)) {
             let delegacion = self.servicios.delegacion.clone();
             _llave = Some(Llave(delegacion.clone(), hilo));
             pedido.ayudantes = delegacion.abrir(hilo, alcance);
         }
+        let aparte = pedido.revisor.is_some();
         let mut sesion = listo.motor.iniciar(pedido).map_err(motivo_motor)?;
         let mut curso = Curso {
             hilo,
@@ -582,13 +691,21 @@ impl Interno {
             desde: Instant::now(),
             llego: Instant::now(),
             pendientes,
+            de_conectores,
+            aparte,
         };
         loop {
             if detenido() {
+                self.servicios.capacidades.terminar(hilo);
+                self.servicios.navegador.terminar(hilo);
                 self.parar_sesion(&mut *sesion, &mut curso)?;
                 return Err(self.por_que_para());
             }
             self.contestar(&mut *sesion, &mut curso)?;
+            while let Some(Consulta { accion, contesta }) = abierta.siguiente() {
+                self.volcar(&mut curso)?;
+                self.decidir(&mut *sesion, &accion, Quien::Conector(contesta), modo, &lugar, &mut curso)?;
+            }
             if curso.desde.elapsed() >= CADA_CUANTO_SE_GUARDA {
                 self.volcar_parte(&mut curso)?;
             }
@@ -603,7 +720,8 @@ impl Interno {
             match evento {
                 EventoMotor::Permiso(peticion) => {
                     self.volcar(&mut curso)?;
-                    self.decidir(&mut *sesion, peticion, modo, &lugar, &mut curso)?;
+                    let quien = Quien::Ia(peticion.id);
+                    self.decidir(&mut *sesion, &peticion.accion, quien, modo, &lugar, &mut curso)?;
                 }
                 EventoMotor::Limite { reinicio, .. } => {
                     self.volcar(&mut curso)?;
@@ -649,16 +767,23 @@ impl Interno {
             }
             EventoMotor::Sesion(id) => {
                 let Curso { hilo, turno, ia, ref sabe, .. } = *curso;
+                if curso.aparte {
+                    return self.repo.recibio_aparte(turno).map_err(fallo);
+                }
                 return self.repo.guardar_sesion(hilo, turno, ia, &id, sabe).map_err(fallo);
             }
             EventoMotor::Cuota(ventanas) => {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
                 return Ok(());
             }
-            EventoMotor::AccionInicia { id, que } => Contenido::AccionInicia { id, que: guardable(&que) },
+            EventoMotor::AccionInicia { id, que } => {
+                Contenido::AccionInicia { id, que: guardable(&con_su_nombre(&que, &curso.de_conectores)) }
+            }
             EventoMotor::AccionTermina { id, bien, salida } => {
                 Contenido::AccionTermina { id, bien, salida: guardable(&salida) }
             }
+            EventoMotor::ConFormato(dicho) => con_formato(&dicho),
+            EventoMotor::ImagenesSinVer => Contenido::ImagenesSinVer,
             EventoMotor::Consumo(consumo) => Contenido::Consumo(consumo),
             EventoMotor::Contexto { usados, ventana } => Contenido::Contexto { usados, ventana },
             _ => return Ok(()),
@@ -690,6 +815,15 @@ impl Interno {
         Ok(())
     }
 
+    /// Lo que no está guardado en Git; si todo lo está, desde que nació la copia.
+    fn revision(&self, hilo: &Hilo, cual: Revisor) -> Result<Revision, Motivo> {
+        let proyecto = self.proyecto(hilo.proyecto).map_err(fallo)?;
+        let carpeta = self.carpeta(hilo, &proyecto)?;
+        let suelto = self.servicios.git.cambios(&carpeta, None).is_ok_and(|c| c.total > 0);
+        let desde = if suelto { None } else { self.repo.desde(hilo.id).map_err(fallo)? };
+        Ok(Revision { cual, desde })
+    }
+
     fn volcar(&self, curso: &mut Curso) -> Result<(), Motivo> {
         if curso.texto.is_empty() {
             return Ok(());
@@ -701,21 +835,31 @@ impl Interno {
     fn decidir(
         &self,
         sesion: &mut dyn Sesion,
-        peticion: SolicitudPermiso,
+        accion: &Accion,
+        quien: Quien,
         modo: Modo,
         lugar: &Lugar,
         curso: &mut Curso,
     ) -> Result<(), Motivo> {
-        match self.servicios.permisos.evaluar(modo, &peticion.accion, lugar) {
-            Veredicto::Permitir => responder(sesion, &peticion.id, Decision::Permitir),
-            Veredicto::Negar { motivo } => responder(sesion, &peticion.id, negar(&motivo)),
-            Veredicto::Preguntar { motivo, recordable } => {
+        // De un conector se pregunta al usarlo, con lo que se le manda a la vista; no dos veces.
+        if matches!(accion, Accion::Herramienta { nombre } if curso.de_conectores.iter().any(|n| n.clave == *nombre)) {
+            return responder(sesion, quien, Decision::Permitir);
+        }
+        match self.servicios.permisos.evaluar(modo, accion, lugar) {
+            Veredicto::Permitir => responder(sesion, quien, Decision::Permitir),
+            Veredicto::Negar { motivo } => responder(sesion, quien, negar(&motivo)),
+            Veredicto::Preguntar { motivo, recordable, programas } => {
+                let sin_internet = |m: &Arc<dyn Motor>| m.ia() == curso.ia && m.sin_internet(modo);
+                let avisa = descarga(accion) && self.servicios.motores.iter().any(sin_internet);
+                let visto = if avisa { format!("{motivo}. {SIN_INTERNET}") } else { motivo.clone() };
                 let permisos = &self.servicios.permisos;
-                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, &peticion.accion, &motivo, recordable);
+                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, accion, &visto, recordable, &programas);
                 let Ok(solicitud) = pedida else {
-                    return responder(sesion, &peticion.id, negar(&motivo));
+                    return responder(sesion, quien, negar(&motivo));
                 };
-                curso.pendientes.push(Pendiente { solicitud: solicitud.id, peticion: peticion.id, motivo });
+                let pregunta = matches!(accion, Accion::Preguntar { .. });
+                let desde = Instant::now();
+                curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde, pregunta });
                 let contenido = Contenido::Permiso(solicitud);
                 self.guardar(curso.hilo, curso.turno, &[contenido], Some(Estado::EsperaPermiso)).map_err(fallo)
             }
@@ -726,6 +870,11 @@ impl Interno {
     fn contestar(&self, sesion: &mut dyn Sesion, curso: &mut Curso) -> Result<(), Motivo> {
         let mut indice = 0;
         while indice < curso.pendientes.len() {
+            let Pendiente { solicitud, quien, desde, .. } = &curso.pendientes[indice];
+            // La CLI deja de esperar a su herramienta: un sí más tarde ya no haría nada.
+            if matches!(quien, Quien::Conector(_)) && desde.elapsed() > PLAZO {
+                let _ = self.servicios.permisos.vencer_una(*solicitud);
+            }
             let respuesta = match self.servicios.permisos.respuesta(curso.pendientes[indice].solicitud) {
                 Ok(None) => {
                     indice += 1;
@@ -737,14 +886,28 @@ impl Interno {
             self.volcar(curso)?;
             let solicitud = curso.pendientes[indice].solicitud;
             let estado = (curso.pendientes.len() == 1).then_some(Estado::Trabajando);
-            let contenido = Contenido::PermisoResuelto { solicitud, respuesta };
-            self.guardar(curso.hilo, curso.turno, &[contenido], estado).map_err(fallo)?;
+            let mut dicho = None;
+            if curso.pendientes[indice].pregunta && respuesta == Respuesta::Permitida {
+                let leido = self.servicios.permisos.contestado(solicitud);
+                dicho = Some(leido.map_err(|e| Motivo::Error(format!("No pude leer tu respuesta: {e:?}")))?);
+            }
+            // En la conversación, sin secretos; a la IA que preguntó, como lo escribió.
+            let guardar = |r: &Vec<String>| r.iter().map(|t| guardable(t)).collect();
+            let contestado = dicho.as_ref().map(|dicho: &Vec<Vec<String>>| Contenido::Contestado {
+                solicitud,
+                respuestas: dicho.iter().map(guardar).collect(),
+            });
+            let resuelto = Contenido::PermisoResuelto { solicitud, respuesta };
+            let contenidos: Vec<Contenido> = contestado.into_iter().chain([resuelto]).collect();
+            self.guardar(curso.hilo, curso.turno, &contenidos, estado).map_err(fallo)?;
             let pendiente = curso.pendientes.remove(indice);
-            let decision = match respuesta {
-                Respuesta::Permitida => Decision::Permitir,
-                Respuesta::Negada | Respuesta::Vencida => negar(&pendiente.motivo),
+            let decision = match (respuesta, dicho) {
+                (Respuesta::Permitida, Some(dicho)) => Decision::Contestar(dicho),
+                (Respuesta::Permitida, None) => Decision::Permitir,
+                _ if pendiente.pregunta => Decision::Negar { motivo: SIN_CONTESTAR.into() },
+                (Respuesta::Negada | Respuesta::Vencida, _) => negar(&pendiente.motivo),
             };
-            responder(sesion, &pendiente.peticion, decision)?;
+            responder(sesion, pendiente.quien, decision)?;
         }
         Ok(())
     }
@@ -771,6 +934,17 @@ impl Interno {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn reconoce_lo_que_baja_de_internet() {
+        let baja = |comando: &str| descarga(&Accion::Ejecutar { comando: comando.into(), carpeta: None });
+        for si in ["npm ci", "/bin/bash -lc 'cd app && npm install zod'", "pip install x", "curl https://x.test"] {
+            assert!(baja(si), "{si}");
+        }
+        for no in ["npm test", "npm run install-local", "cat curl.md", "cargo test"] {
+            assert!(!baja(no), "{no}");
+        }
+    }
 
     #[test]
     fn tope_de_turnos_sin_la_persona() {

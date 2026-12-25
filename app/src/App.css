@@ -34,8 +34,21 @@
   font-weight: 400;
 }
 
+/* Con muchos hilos se recorre la lista; Motores y Ajustes no se van de la vista. */
+.app-barra > .proyectos {
+  flex: 0 1000 auto;
+  min-height: 160px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* En una ventana baja también se recorre. */
 .app-barra .motores {
+  flex: 0 1 auto;
+  min-height: 88px;
   margin-top: auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 /* Consumo y Ajustes van juntos al pie. */
@@ -91,11 +104,12 @@
 }
 
 .app-cabecera .app-entorno {
-  margin-left: auto;
+  flex: none;
 }
 
 .app-hilo {
   display: flex;
+  position: relative;
   flex: 1;
   min-height: 0;
 }
@@ -130,36 +144,59 @@
 }
 
 .app-copia .app-entregar {
+  display: flex;
   flex: none;
+  gap: 8px;
   margin-left: auto;
 }
 
-.app-necesita {
+.app-accesos {
   display: flex;
   flex: none;
+  flex-direction: column;
+}
+
+.app-accesos button {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  min-height: var(--alto-boton);
+  gap: 10px;
+  min-height: 32px;
   padding: 0 10px;
   border: 0;
   border-radius: var(--radio-boton);
-  background: var(--grana-velo);
-  color: var(--grana-texto);
-  font-weight: 700;
+  background: transparent;
+  color: var(--tinta2);
   cursor: pointer;
 }
 
-.app-necesita[aria-current="page"] {
-  outline: 1px solid var(--grana);
+.app-accesos button:hover,
+.app-accesos button[aria-current="page"] {
+  background: var(--superficie);
+  color: var(--tinta);
 }
 
-.app-necesita span {
+.app-accesos button[aria-current="page"] {
+  font-weight: 700;
+}
+
+.app-accesos span {
+  margin-left: auto;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.app-accesos .urge svg {
+  color: var(--grana-texto);
+}
+
+.app-accesos .urge span {
   min-width: 20px;
   padding: 0 6px;
   border-radius: 10px;
   background: var(--grana);
   color: var(--sobre-grana);
-  font-size: 12px;
+  font-weight: 700;
   line-height: 20px;
   text-align: center;
 }
@@ -229,7 +266,8 @@
   font-size: 16px;
 }
 
-.equipo h3 {
+.equipo h3,
+.equipo h4 {
   margin: 0;
   font-size: 15px;
 }
@@ -292,4 +330,37 @@
 
 .formulario textarea {
   resize: vertical;
+}
+
+.app-cabecera .app-nuevo {
+  flex: none;
+  margin-left: auto;
+}
+
+.app-juntar,
+.app-librerias {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--linea-suave);
+  background: var(--hundido);
+  font-size: 13px;
+}
+
+.app-juntar p,
+.app-librerias p {
+  margin: 0;
+}
+
+.app-juntar ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.app-librerias {
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding-block: 8px;
 }

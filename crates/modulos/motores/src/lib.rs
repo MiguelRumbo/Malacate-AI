@@ -7,3 +7,4 @@ mod sesion;
 
 pub use adaptadores::simulado;
 pub use adaptadores::{antigravity::MotorAntigravity, claude::MotorClaude, codex::MotorCodex};
+pub use proceso::buscar;

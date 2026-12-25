@@ -1,7 +1,7 @@
 # Módulo `aprendizaje`
 
 - Estado: construidos el módulo y la pantalla (corte 2C); falta que `hilos` le entregue los hechos
-- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.2.0
 - Código: `crates/modulos/aprendizaje/` · pantalla: `app/src/modulos/aprendizaje/`
 - Decisiones: [ADR 0008](../adr/0008-aprendizaje-continuo.md) y [ADR 0018](../adr/0018-aprendizaje-por-hechos.md)
 
@@ -14,6 +14,7 @@ Cuenta cómo acaba cada turno y ajusta el reparto, diciendo qué cambió y con c
 | Método | Qué hace | Errores |
 |---|---|---|
 | `observar` | Guarda el hecho (uno por turno) y revisa los ajustes. En pausa no guarda | `Fallo`, `NoExiste` |
+| `comparar` | Cuenta con cuál se quedó la persona a ciegas. No cambia ninguna regla ([ADR 0024](../adr/0024-comparar-a-ciegas.md)) | `Fallo` |
 | `aprendido` | Preguntas, ajustes activos y apagados, y lo que aún no se puede saber | `NoExiste` |
 | `responder` | Sí o no a una pregunta | `NoExiste`, `YaResuelto`, `Fallo` |
 | `deshacer` | Quita la regla del ajuste | `NoExiste`, `YaResuelto` |
@@ -37,7 +38,7 @@ El reloj de los umbrales es el `cuando` del hecho, no el del sistema.
 | Ajuste | Cuándo | Nivel |
 |---|---|---|
 | `Documenta` | 14 días de hechos; ninguna regla encendida vale para documentar; la IA menos gastada del proyecto está en 30 % o menos y sin límite, otra en 70 % o más, y ella hizo menos de 1 de cada 10 turnos de los últimos 14 días | solo |
-| `Prefiere` | Las 3 últimas veces que la persona eligió a mano fueron iguales. Es un dato para la pantalla, sin regla | solo |
+| `Prefiere` | Las 3 últimas veces que la persona eligió a mano fueron iguales. Lo que eligió mientras otra IA seguía sin cuota no cuenta. Se quita solo si en 3 de las 5 últimas puso otra cosa. Es un dato para la pantalla, sin regla | solo |
 | `Programa` | 3 turnos sin cuota de una IA en 14 días, otra más libre y ninguna regla de la persona para código. Una pregunta por IA cansada | pregunta |
 
 Un dato de cuota que falta cuenta como «no se sabe»: no se ajusta.
@@ -71,7 +72,7 @@ La regla va arriba de la lista, con origen «aprendida». La de `Programa` conse
 
 ## Pendientes y riesgos
 
-- Los umbrales no están medidos.
+- Los umbrales están [medidos con personas inventadas](../investigacion/2026-12-24-umbrales-del-aprendizaje.md), no con uso real.
 - Con el aprendizaje en pausa, una regla aprendida que la persona apague no se distingue de la apagada por la pausa: al reanudar se enciende.
 - Si la persona guarda sus reglas mientras el módulo escribe, gana lo último escrito, pero solo en el reparto: nunca toca IAs, modo ni relevo.
 - Una regla aprendida que la persona apaga, enciende o edita pasa a ser suya y el ajuste se da por deshecho.

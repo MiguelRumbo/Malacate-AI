@@ -1,7 +1,7 @@
 # Módulo `consumo`
 
 - Estado: se mide desde el corte 1B. Resúmenes, exportar, pausar y borrar construidos en el corte 2C con datos inventados
-- Contrato: `crates/contratos/src/consumo.rs` · versión 0.2.0 ([ADR 0017](../adr/0017-informes-de-consumo.md))
+- Contrato: `crates/contratos/src/consumo.rs` · versión 0.4.0 ([ADR 0023](../adr/0023-varios-repositorios.md), [ADR 0022](../adr/0022-consumo-anterior.md), [ADR 0017](../adr/0017-informes-de-consumo.md))
 - Código: `crates/modulos/consumo/` · pantalla: `app/src/modulos/consumo/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0009](../adr/0009-consumo-local.md))
 
@@ -26,7 +26,10 @@ Responde cuánto se usó, en qué y cuánto tiempo tomó. No dice cuánto queda:
 | `informe` | `Filtro` (proyecto, hilo, desde, hasta) y `Por` | total, filas y de cuándo es el precio más viejo usado | `ErrorConsumo` |
 | `exportar` | `Filtro` | el texto CSV; el archivo lo escribe la app | `ErrorConsumo` |
 | `pausar`, `en_pausa` | proyecto | nada; sí o no | `ErrorConsumo` |
-| `borrar` | proyecto, o `None` para todos | nada | `ErrorConsumo` |
+| `buscar_anterior` | proyecto, su carpeta y hasta cuándo | qué hay en los registros de Claude y Codex, sin guardar nada | `ErrorConsumo` |
+| `sumar_anterior` | lo mismo | lo guarda, reemplazando lo anterior; en pausa falla | `ErrorConsumo` |
+| `quitar_anterior` | proyecto | nada | `ErrorConsumo` |
+| `borrar` | proyecto, o `None` para todos | nada; también se lleva lo anterior | `ErrorConsumo` |
 
 ### La medición
 
@@ -47,7 +50,7 @@ Ninguno.
 
 ### Almacén
 
-SQLite, todo el SQL en `repositorio.rs`: `consumo_turnos` (una fila por turno), `consumo_tokens` (una por turno y modelo), `consumo_pausas` (proyectos en pausa) y `consumo_borrados` (solo números de turno, para que uno borrado no vuelva). Números y etiquetas; nunca texto de la conversación ni rutas.
+SQLite, todo el SQL en `repositorio.rs`: `consumo_turnos` (una fila por turno), `consumo_tokens` (una por turno y modelo), `consumo_anterior` (lo de antes de Malacate), `consumo_pausas` (proyectos en pausa) y `consumo_borrados` (solo números de turno, para que uno borrado no vuelva). Números y etiquetas; nunca texto de la conversación ni rutas.
 
 ## Dependencias
 
@@ -99,4 +102,4 @@ Una fila por turno y modelo, con cabecera en español y marca UTF-8. Proyecto, h
 
 - Comprobar con turnos reales qué nombre de modelo informa cada CLI: si difiere de la tabla, saldrá «sin precio».
 - La tabla de precios envejece y se actualiza a mano.
-- Importar lo anterior a Malacate es parcial: los registros de las CLIs se borran o están incompletos, y contienen otros proyectos.
+- Comprobar el importador con registros reales. Pide su sí, porque contienen conversaciones.

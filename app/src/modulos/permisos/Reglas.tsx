@@ -126,6 +126,18 @@ export function Reglas({ puente, proyecto, alGuardado }: Props) {
         {lista("Permiso", t.sinPermitidos)}
       </section>
 
+      <section>
+        <h2>{t.herramientas}</h2>
+        <p>{t.herramientasDetalle}</p>
+        {lista("Herramienta", t.sinHerramientas)}
+      </section>
+
+      <section>
+        <h2>{t.sitios}</h2>
+        <p>{t.sitiosDetalle}</p>
+        {lista("Sitio", t.sinSitios)}
+      </section>
+
       <section className={`reglas-libre ${libre || avisando ? "encendido" : ""}`}>
         <TriangleAlert size={17} aria-hidden="true" />
         <div>

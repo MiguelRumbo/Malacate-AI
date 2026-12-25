@@ -1,7 +1,11 @@
 //! Guarda la conversación y dirige cada turno.
 
 mod ayudantes;
+mod bifurcar;
+mod cambios;
+mod conectores;
 mod espacio;
+mod imagenes;
 mod lugares;
 mod medir;
 mod paquete;
@@ -10,20 +14,25 @@ mod resultados;
 mod turno;
 mod vida;
 
+use conectores::Ventanilla;
+use contratos::agentes::Agentes;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
+use contratos::capacidades::Capacidades;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::Delegacion;
-use contratos::git::Git;
+use contratos::git::{Cambios, Detalle, Git, Juntada};
 use contratos::hilos::*;
 use contratos::motores::{Ia, Modelo, Motor};
+use contratos::navegador::Navegador;
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
 use lugares::Lugares;
 use nucleo::{Avisos, Base};
+pub use repositorio::tapar_pendientes;
 use repositorio::{Repositorio, en_marcha, espera_sola, estado_tapado, sin_carpeta};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -43,10 +52,15 @@ pub struct Servicios {
     pub git: Arc<dyn Git>,
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
+    pub agentes: Arc<dyn Agentes>,
+    pub capacidades: Arc<dyn Capacidades>,
+    pub navegador: Arc<dyn Navegador>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
     pub copias: PathBuf,
+    /// Donde se guardan las imágenes de los mensajes.
+    pub imagenes: PathBuf,
 }
 
 /// Donde quedan las carpetas de los hilos borrados.
@@ -72,6 +86,10 @@ struct Interno {
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
     lugares: Mutex<Lugares>,
+    /// El proyecto de cada hilo ciego.
+    ciegos: Mutex<HashMap<i64, i64>>,
+    /// Lo que cada turno en marcha puede usar de los conectores.
+    ventanillas: Mutex<HashMap<i64, Ventanilla>>,
     /// Lo que informó cada CLI la primera vez que contestó.
     /// Lo que contestó cada CLI y cuándo; vacío si no pudo.
     modelos: Mutex<HashMap<Ia, (Instant, Vec<Modelo>)>>,
@@ -79,8 +97,10 @@ struct Interno {
 
 impl ModuloHilos {
     pub fn abrir(base: Base, avisos: Avisos, servicios: Servicios) -> Result<Self, ErrorHilos> {
+        let repo = Repositorio::nuevo(base)?;
         let interno = Arc::new(Interno {
-            repo: Repositorio::nuevo(base)?,
+            ciegos: Mutex::new(repo.ciegos()?),
+            repo,
             avisos,
             servicios,
             activos: Mutex::default(),
@@ -88,6 +108,7 @@ impl ModuloHilos {
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
             lugares: Mutex::default(),
+            ventanillas: Mutex::default(),
             modelos: Mutex::default(),
         });
         let a_medias = interno.repo.a_medias()?;
@@ -99,6 +120,7 @@ impl ModuloHilos {
             }
         }
         interno.repo.recuperar_propuestas()?;
+        interno.limpiar_imagenes();
         interno.medir_pendientes();
         let mut esperan = Vec::new();
         for (hilo, estado) in a_medias.into_iter().filter(|(_, e)| espera_sola(e)) {
@@ -126,12 +148,41 @@ impl Interno {
         self.activos.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn ciegos(&self) -> MutexGuard<'_, HashMap<i64, i64>> {
+        self.ciegos.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn es_ciego(&self, hilo: i64) -> bool {
+        self.ciegos().contains_key(&hilo)
+    }
+
+    /// Todo lo de un hilo sale por aquí: lo de un ciego diría quién es.
+    fn anunciar(&self, aviso: Aviso) {
+        let (hilo, importa) = match &aviso {
+            Aviso::Hilo(hilo) => (hilo.id, true),
+            Aviso::HiloEstado { hilo, .. } => (*hilo, true),
+            Aviso::HiloEvento { hilo, .. } | Aviso::HiloCola { hilo } => (*hilo, false),
+            _ => return self.avisos.publicar(aviso),
+        };
+        let proyecto = self.ciegos().get(&hilo).copied();
+        match proyecto {
+            None => self.avisos.publicar(aviso),
+            Some(proyecto) if importa => self.avisos.publicar(Aviso::Comparacion { proyecto }),
+            Some(_) => {}
+        }
+    }
+
     fn publicar(&self, hilo: i64, eventos: Vec<Evento>, estado: Option<&Estado>) {
+        let termino = eventos.iter().any(|e| e.contenido == Contenido::Fin);
         for evento in eventos {
-            self.avisos.publicar(Aviso::HiloEvento { hilo, evento });
+            self.anunciar(Aviso::HiloEvento { hilo, evento });
         }
         if let Some(estado) = estado {
-            self.avisos.publicar(Aviso::HiloEstado { hilo, estado: estado_tapado(estado) });
+            self.anunciar(Aviso::HiloEstado { hilo, estado: estado_tapado(estado) });
+        }
+        // Quedó sin ver. Si no se puede leer, se sabrá al volver a abrir la app.
+        if termino && let Ok(hilo) = self.repo.hilo(hilo) {
+            self.anunciar(Aviso::Hilo(hilo));
         }
     }
 
@@ -198,13 +249,19 @@ impl Interno {
     fn copia_valida(&self, proyecto: &Proyecto, copia: &Path) -> Result<(), String> {
         // Trabajar ahí se saltaría la lista de IAs del otro proyecto.
         let otros = self.servicios.proyectos.listar().map_err(|e| format!("{e:?}"))?;
-        if let Some(otro) = otros.iter().find(|p| p.id != proyecto.id && copia.starts_with(&p.carpeta)) {
+        if let Some(otro) = otros.iter().find(|p| p.id != proyecto.id && p.repositorios().any(|r| copia.starts_with(r)))
+        {
             return Err(format!("Esa copia está dentro del proyecto «{}»", otro.nombre));
         }
-        if !self.servicios.git.reconoce(&proyecto.carpeta, copia) {
+        if self.repo_de(proyecto, copia).is_none() {
             return Err(format!("La carpeta {} ya no es una copia de este proyecto", copia.display()));
         }
         Ok(())
+    }
+
+    /// De cuál de los repositorios del proyecto es esa copia.
+    fn repo_de<'a>(&self, proyecto: &'a Proyecto, copia: &Path) -> Option<&'a Path> {
+        proyecto.repositorios().find(|r| self.servicios.git.reconoce(r, copia))
     }
 
     /// El mensaje del último turno, si ninguna IA llegó a recibirlo.
@@ -219,6 +276,28 @@ impl Interno {
     }
 
     /// Antes de aceptar un mensaje: que alguna IA permitida lo pueda atender.
+    /// Lo que no depende de qué IA lo haga.
+    pub(crate) fn revisar(&self, proyecto: i64, envio: &Envio) -> Result<(), ErrorHilos> {
+        if envio.texto.trim().is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        if envio.texto.len() > MENSAJE_MAXIMO {
+            return Err(ErrorHilos::MuyLargo);
+        }
+        // Van como argumento de una CLI: ninguno debe poder parecer otra opción.
+        let raro = |n: &String| n.starts_with('-') || n.chars().any(char::is_control);
+        if [&envio.modelo, &envio.esfuerzo].into_iter().flatten().any(raro) {
+            return Err(ErrorHilos::ModeloInvalido);
+        }
+        if envio.imagenes.len() > imagenes::VARIAS {
+            return Err(imagenes::no(format!("Caben {} imágenes por mensaje.", imagenes::VARIAS)));
+        }
+        if !self.repo.son_del_proyecto(proyecto, &envio.imagenes)? {
+            return Err(imagenes::no("Esa imagen ya no está."));
+        }
+        Ok(())
+    }
+
     fn comprobar(&self, proyecto: &Proyecto, modo: Modo, pedida: Option<Ia>) -> Result<(), ErrorHilos> {
         let permitidas = &proyecto.reglas.ias;
         if permitidas.is_empty() || pedida.is_some_and(|ia| !permitidas.contains(&ia)) {
@@ -270,10 +349,12 @@ impl Interno {
         caso.intentadas.clone_from(&salida.intentadas);
         caso.actual = self.repo.ultima_ia(hilo)?;
         caso.pedida = pedida;
-        if envio.tarea == Some(Tarea::Revisar)
-            && let Some(padre) = self.repo.hilo(hilo)?.padre
-        {
-            let inicio = self.repo.ultimo_inicio(padre)?;
+        if envio.tarea == Some(Tarea::Revisar) {
+            let inicio = match self.repo.hilo(hilo)?.padre {
+                Some(padre) => self.repo.ultimo_inicio(padre)?,
+                // En su propio hilo, quien pudo cambiar archivos por última vez.
+                None => self.repo.ultimo_que_escribio(hilo)?,
+            };
             caso.construyo = inicio.map(|(ia, modelo, _)| Empresa::de(ia, modelo.as_deref()));
         }
         Ok(self.servicios.reparto.elegir(&caso))
@@ -343,7 +424,14 @@ fn menor(a: Modo, b: Modo) -> Modo {
 
 impl ModuloHilos {
     /// `propuesta`: el evento del que salió.
-    fn abrir_parte(&self, proyecto: i64, nuevo: Nuevo, propuesta: Option<i64>) -> Result<Abierto, ErrorHilos> {
+    fn abrir_parte(&self, proyecto: i64, mut nuevo: Nuevo, propuesta: Option<i64>) -> Result<Abierto, ErrorHilos> {
+        if let Some(agente) = nuevo.agente {
+            let ficha = self.0.agente(proyecto, |a| a.id == agente)?.ficha;
+            let envio = &mut nuevo.envio;
+            envio.modo = menor(envio.modo, ficha.modo);
+            envio.tarea = envio.tarea.or(Some(ficha.tarea));
+            envio.ia = envio.ia.or(ficha.ia);
+        }
         let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
         if let Some(propuesta) = propuesta {
             self.0.repo.salio_de(hilo, propuesta)?;
@@ -420,8 +508,16 @@ impl Hilos for ModuloHilos {
         Ok(self.0.servicios.reparto.elegir(&caso))
     }
 
+    fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos> {
+        self.0.bifurcar(hilo, turno, titulo)
+    }
+
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         self.0.terminar(hilo)
+    }
+
+    fn juntar(&self, hilo: i64) -> Result<Juntada, ErrorHilos> {
+        self.0.juntar(hilo)
     }
 
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
@@ -440,25 +536,53 @@ impl Hilos for ModuloHilos {
         self.0.vaciar(hilo)
     }
 
+    fn estreno(&self, proyecto: i64) -> Result<Option<i64>, ErrorHilos> {
+        self.0.repo.estreno(proyecto)
+    }
+
     fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
-        self.0.repo.todos(proyecto)
+        let ciegos = self.0.ciegos();
+        Ok(self.0.repo.todos(proyecto)?.into_iter().filter(|h| !ciegos.contains_key(&h.id)).collect())
+    }
+
+    fn ciegos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
+        let ciegos = self.0.ciegos();
+        Ok(self.0.repo.todos(proyecto)?.into_iter().filter(|h| ciegos.contains_key(&h.id)).collect())
+    }
+
+    fn descubrir(&self, hilo: i64, titulo: &str) -> Result<Hilo, ErrorHilos> {
+        let hilo = self.0.repo.descubrir(hilo, &vida::titulo(titulo))?;
+        self.0.ciegos().remove(&hilo.id);
+        self.0.anunciar(Aviso::Hilo(hilo.clone()));
+        Ok(hilo)
+    }
+
+    fn resumen(&self, hilo: i64) -> Result<String, ErrorHilos> {
+        Ok(vida::resumen(&self.0.repo.historia(hilo, None, 500)?))
+    }
+
+    fn guardar_imagen(&self, proyecto: i64, datos: &[u8]) -> Result<i64, ErrorHilos> {
+        self.0.guardar_imagen(proyecto, datos)
+    }
+
+    fn imagen(&self, id: i64) -> Result<Vec<u8>, ErrorHilos> {
+        let ruta = self.0.ruta_de_imagen(id)?;
+        std::fs::read(ruta).map_err(|e| imagenes::no(format!("No pude leerla: {e}.")))
     }
 
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
         let interno = &self.0;
         let proyecto = interno.repo.hilo(hilo)?.proyecto;
-        if envio.texto.trim().is_empty() {
-            return Err(ErrorHilos::TextoVacio);
-        }
+        interno.revisar(proyecto, &envio)?;
         let proyecto = interno.proyecto(proyecto)?;
         interno.comprobar(&proyecto, envio.modo, envio.ia)?;
         // La eligió viéndola agotada: se intenta de todos modos.
         let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste)?;
         if al_guardar.situacion != Situacion::Abierto {
-            interno.avisos.publicar(Aviso::Hilo(interno.repo.hilo(hilo)?));
+            interno.anunciar(Aviso::Hilo(interno.repo.hilo(hilo)?));
         }
-        interno.avisos.publicar(Aviso::HiloCola { hilo });
+        interno.anunciar(Aviso::HiloCola { hilo });
 
         let mut activos = interno.activos();
         if !activos.contains_key(&hilo) && !interno.cerrado.load(Ordering::SeqCst) {
@@ -488,7 +612,7 @@ impl Hilos for ModuloHilos {
 
     fn retirar(&self, mensaje: i64) -> Result<(), ErrorHilos> {
         let hilo = self.0.repo.retirar(mensaje)?;
-        self.0.avisos.publicar(Aviso::HiloCola { hilo });
+        self.0.anunciar(Aviso::HiloCola { hilo });
         Ok(())
     }
 
@@ -562,6 +686,75 @@ impl Hilos for ModuloHilos {
 
     fn resultados(&self, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
         self.0.resultados(proyecto)
+    }
+
+    fn visto(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.0.repo.hilo(hilo)?;
+        if self.0.repo.visto(hilo)? {
+            self.0.anunciar(Aviso::Hilo(self.0.repo.hilo(hilo)?));
+        }
+        Ok(())
+    }
+
+    fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {
+        self.0.cambios(hilo, periodo)
+    }
+
+    fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos> {
+        self.0.detalle(hilo, periodo, ruta, antes)
+    }
+
+    fn archivos(&self, hilo: i64) -> Result<Option<Vec<String>>, ErrorHilos> {
+        self.0.archivos(hilo)
+    }
+
+    fn archivo(&self, hilo: i64, ruta: &str) -> Result<Detalle, ErrorHilos> {
+        self.0.archivo(hilo, ruta)
+    }
+
+    fn mapa(&self, proyecto: i64) -> Result<Vec<Mapa>, ErrorHilos> {
+        self.0.mapa(proyecto)
+    }
+
+    fn notas(&self, hilo: i64) -> Result<Vec<Nota>, ErrorHilos> {
+        self.0.repo.hilo(hilo)?;
+        self.0.repo.notas(hilo)
+    }
+
+    fn anotar(&self, hilo: i64, sobre: Sobre, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.0.poner_nota(hilo, sobre, texto)
+    }
+
+    fn cambiar_nota(&self, nota: i64, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.0.cambiar_nota(nota, texto)
+    }
+
+    fn quitar_nota(&self, nota: i64) -> Result<(), ErrorHilos> {
+        let quitadas = self.0.repo.quitar_notas(&[nota])?;
+        if quitadas == 0 { Err(ErrorHilos::NoExiste) } else { Ok(()) }
+    }
+
+    fn enviar_notas(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
+        let notas = self.notas(hilo)?;
+        if notas.is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        // Las que puso la persona van primero. Las que no caben se quedan sin imagen, no sin nota.
+        let mut imagenes = envio.imagenes.clone();
+        for nota in &notas {
+            if let Sobre::Elemento { imagen: Some(i), .. } = &nota.sobre
+                && !imagenes.contains(i)
+                && imagenes.len() < imagenes::VARIAS
+                && self.0.ruta_de_imagen(*i).is_ok()
+            {
+                imagenes.push(*i);
+            }
+        }
+        let texto = cambios::redactar(&envio.texto, &notas, &imagenes);
+        let en_cola = self.enviar(hilo, Envio { texto, imagenes, ..envio })?;
+        // Ya está en la cola: si esto falla, se ven otra vez, pero no se pierden.
+        let _ = self.0.repo.quitar_notas(&notas.iter().map(|n| n.id).collect::<Vec<_>>());
+        Ok(en_cola)
     }
 
     fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos> {

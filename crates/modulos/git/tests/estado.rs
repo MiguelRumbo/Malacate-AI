@@ -1,4 +1,7 @@
+mod cambios;
 mod copias;
+mod salida;
+mod trabajos;
 
 use contratos::git::{Copia, EstadoCopia, EstadoGit, Git};
 use git::ModuloGit;
@@ -234,7 +237,7 @@ fn leer_no_ejecuta_nada_del_repositorio() {
     guardar(&sub, "sub");
 
     repo(&r);
-    escribir(&r, ".gitattributes", "*.clean filter=a=b.c\n*.proc filter=proc\n*.inc filter=inc\n");
+    escribir(&r, ".gitattributes", "*.clean filter=a=b.c diff=texto\n*.proc filter=proc\n*.inc filter=inc\n");
     let vigilados = ["a.clean", "a.proc", "a.inc"];
     for archivo in vigilados {
         escribir(&r, archivo, "x\n");
@@ -261,6 +264,7 @@ fn leer_no_ejecuta_nada_del_repositorio() {
     config("gpg.program", gpg);
     config("log.showSignature", "true");
     config("diff.external", &trampa("diff"));
+    config("diff.texto.textconv", &format!("{}; cat", trampa("textconv")));
     config("core.pager", &trampa("pager"));
     git(&r.join("sub"), &["config", "core.fsmonitor", &format!("{}; false", trampa("submodulo"))]);
     // El submódulo trae su propio filtro, que las anulaciones del repositorio de arriba no conocen.
@@ -296,6 +300,19 @@ fn leer_no_ejecuta_nada_del_repositorio() {
     let e = estado(&r).unwrap();
     assert_eq!(e.commits, ["firmado", "uno"]);
     assert!(ModuloGit.inventario(&r).unwrap().unwrap().archivos.contains("a.clean"));
+    let marca = ModuloGit.marcar(&r).unwrap().unwrap();
+    escribir(&r, "a.clean", "otra cosa\n");
+    escribir(&r, "nuevo.clean", "nuevo\n");
+    let publicado = ModuloGit.publicado(&r).unwrap().unwrap().commit;
+    for desde in [None, Some(marca.as_str())] {
+        assert_eq!(ModuloGit.cambios(&r, desde).unwrap().total, 2);
+        for ruta in ["a.clean", "nuevo.clean"] {
+            ModuloGit.detalle(&r, desde, ruta, None).unwrap();
+        }
+    }
+    ModuloGit.archivo(&r, "a.clean").unwrap();
+    ModuloGit.union(&r, &publicado, None).unwrap();
+    ModuloGit.soltar_marcas(&r, &[marca]).unwrap();
     let creados: Vec<_> = fs::read_dir(&testigos).unwrap().map(|a| a.unwrap().file_name()).collect();
     assert!(creados.is_empty(), "se ejecutó: {creados:?}");
 }

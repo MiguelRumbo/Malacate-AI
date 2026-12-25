@@ -1,11 +1,16 @@
 //! Lee el repositorio de la persona y maneja sus copias sin ejecutar nada de él.
 
+mod cambios;
 mod copias;
+mod juntar;
+mod salida;
+mod trabajos;
 
-use contratos::git::{Copia, Creada, ErrorGit, EstadoCopia, EstadoGit, Git, Inventario};
+use contratos::git::*;
+use nucleo::a_la_vez;
 use std::ffi::OsString;
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::mpsc;
@@ -33,6 +38,8 @@ const AJUSTES: &[(&str, &str)] = &[
     ("credential.helper", ""),
     ("log.showSignature", "false"),
     ("status.submoduleSummary", "false"),
+    // Lo más grande no se compara línea por línea.
+    ("core.bigFileThreshold", "1m"),
 ];
 
 pub struct ModuloGit;
@@ -63,13 +70,14 @@ impl Git for ModuloGit {
         let base = Repo { programa: programa()?, carpeta: carpeta.clone(), hasta };
         let base = base.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[]).ok();
         let base = base.and_then(|s| Some(String::from_utf8(s).ok()?.trim().to_string()));
-        let mut copias: Vec<Copia> = registradas(&comun)
+        let registradas: Vec<_> = registradas(&comun)
             .into_iter()
             .take(COPIAS_MAXIMAS)
             .filter(|(gitdir, _)| fs::canonicalize(carpeta.join(".git")).ok().as_ref() != Some(gitdir))
             .filter(|(_, copia)| *copia != carpeta && copia.to_str().is_some())
-            .map(|(gitdir, copia)| describir(&gitdir, copia, base.as_deref(), hasta))
             .collect();
+        let mut copias =
+            a_la_vez(&registradas, |(gitdir, copia)| describir(gitdir, copia.clone(), base.as_deref(), hasta));
         copias.sort_by_key(|c| std::cmp::Reverse(c.movida));
         Ok(copias)
     }
@@ -79,8 +87,8 @@ impl Git for ModuloGit {
             .is_some_and(|(_, comun)| registradas(&comun).iter().any(|(gitdir, c)| c == copia && es_copia(gitdir, c)))
     }
 
-    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
-        copias::crear(carpeta, lugar, nombre)
+    fn crear(&self, carpeta: &Path, lugar: &Path, nombre: &str, desde: Option<&str>) -> Result<Creada, ErrorGit> {
+        copias::crear(carpeta, lugar, nombre, desde)
     }
 
     fn mover(&self, carpeta: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit> {
@@ -93,6 +101,66 @@ impl Git for ModuloGit {
 
     fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit> {
         copias::cambiados(copia, desde)
+    }
+
+    fn cambios(&self, copia: &Path, desde: Option<&str>) -> Result<Cambios, ErrorGit> {
+        cambios::cambios(copia, desde)
+    }
+
+    fn detalle(&self, copia: &Path, desde: Option<&str>, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorGit> {
+        cambios::detalle(copia, desde, ruta, antes)
+    }
+
+    fn archivo(&self, copia: &Path, ruta: &str) -> Result<Detalle, ErrorGit> {
+        cambios::archivo(copia, ruta)
+    }
+
+    fn marcar(&self, copia: &Path) -> Result<Option<String>, ErrorGit> {
+        cambios::marcar(copia)
+    }
+
+    fn poner(&self, copia: &Path, marca: &str) -> Result<(), ErrorGit> {
+        cambios::poner(copia, marca)
+    }
+
+    fn soltar_marcas(&self, carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
+        cambios::soltar_marcas(carpeta, marcas)
+    }
+
+    fn publicado(&self, carpeta: &Path) -> Result<Option<Publicado>, ErrorGit> {
+        trabajos::publicado(carpeta)
+    }
+
+    fn union(&self, copia: &Path, con: &str, desde: Option<&str>) -> Result<Union, ErrorGit> {
+        trabajos::union(copia, con, desde)
+    }
+
+    fn remoto(&self, carpeta: &Path) -> Result<Option<String>, ErrorGit> {
+        salida::remoto(carpeta)
+    }
+
+    fn guardar(&self, copia: &Path, titulo: &str) -> Result<String, ErrorGit> {
+        salida::guardar(copia, titulo)
+    }
+
+    fn juntar(&self, carpeta: &Path, copia: &Path, titulo: &str) -> Result<Juntada, ErrorGit> {
+        juntar::juntar(carpeta, copia, titulo)
+    }
+
+    fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit> {
+        salida::por_salir(copia)
+    }
+
+    fn aparte(&self, copia: &Path, lugar: &Path, url: &str) -> Result<(), ErrorGit> {
+        salida::aparte(copia, lugar, url)
+    }
+
+    fn traer(&self, carpeta: &Path, que: &Traida) -> Result<(), ErrorGit> {
+        salida::traer(carpeta, que)
+    }
+
+    fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit> {
+        salida::publicar(copia, envio)
     }
 }
 
@@ -145,7 +213,7 @@ fn describir(gitdir: &Path, carpeta: PathBuf, base: Option<&str>, hasta: Instant
     } else if !es_copia(gitdir, &carpeta) {
         EstadoCopia::Ajena
     } else {
-        match leer(&carpeta, hasta.saturating_duration_since(Instant::now()).min(LIMITE)) {
+        match leer_con(&carpeta, hasta.saturating_duration_since(Instant::now()).min(LIMITE), false) {
             Ok(Some(e)) => EstadoCopia::Sana { cambios: e.total, adelante: adelante(&carpeta, base, hasta) },
             Ok(None) => EstadoCopia::Ajena,
             Err(e) => EstadoCopia::Ilegible(e.0),
@@ -162,6 +230,11 @@ fn adelante(copia: &Path, base: Option<&str>, hasta: Instant) -> Option<u32> {
 }
 
 fn leer(carpeta: &Path, limite: Duration) -> Result<Option<EstadoGit>, ErrorGit> {
+    leer_con(carpeta, limite, true)
+}
+
+/// Sin `titulos` no pide los últimos commits: abrir git cuesta, y con treinta copias se nota.
+fn leer_con(carpeta: &Path, limite: Duration, titulos: bool) -> Result<Option<EstadoGit>, ErrorGit> {
     let Ok(carpeta) = std::path::absolute(carpeta) else { return Ok(None) };
     if !es_raiz(&carpeta) {
         return Ok(None);
@@ -175,7 +248,7 @@ fn leer(carpeta: &Path, limite: Duration) -> Result<Option<EstadoGit>, ErrorGit>
         &filtros,
     )?;
     let (mut estado, sin_commits) = estado_de(&salida);
-    if !sin_commits {
+    if titulos && !sin_commits {
         let salida = repo.correr(
             &["log", "-5", "--format=%s", "-z", "--encoding=UTF-8"],
             &["--no-show-signature", "--no-patch", "--no-ext-diff", "--no-textconv"],
@@ -269,7 +342,7 @@ impl Repo {
         let marca = ["malacate.comprobado".to_string()];
         let salida = self.correr(
             &["config", "--includes", "--name-only", "-z"],
-            &["--get-regexp", r"^(filter|malacate)\."],
+            &["--get-regexp", r"^(filter|malacate|merge)\."],
             &marca,
         )?;
         let claves = String::from_utf8(salida).map_err(|_| error("Un filtro de Git tiene un nombre ilegible."))?;
@@ -280,14 +353,31 @@ impl Repo {
             claves.split('\0').filter_map(|c| Some(c.strip_prefix("filter.")?.rsplit_once('.')?.0)).collect();
         nombres.sort_unstable();
         nombres.dedup();
+        let uniones = claves.split('\0').filter(|c| c.starts_with("merge.") && c.ends_with(".driver"));
         Ok(nombres
             .iter()
             .flat_map(|n| ["clean", "smudge", "process", "required"].map(|c| format!("filter.{n}.{c}")))
+            .chain(uniones.map(str::to_string))
             .collect())
     }
 
     /// `anuladas` son claves que se dejan vacías; una clave `required` vacía es falsa.
     fn correr(&self, orden: &[&str], opciones: &[&str], anuladas: &[String]) -> Result<Vec<u8>, ErrorGit> {
+        match ejecutar(self.preparar(orden, opciones, anuladas), &[], self.hasta)? {
+            (salida, Some(0)) => Ok(salida),
+            _ => Err(error(NO_PUDO)),
+        }
+    }
+
+    /// La orden lista para correr, con lo que protege de la configuración del repositorio.
+    fn preparar(&self, orden: &[&str], opciones: &[&str], anuladas: &[String]) -> Command {
+        let mut git = self.preparar_con(&[], orden, anuladas);
+        git.args(opciones);
+        git
+    }
+
+    /// `ajustes` van antes de la orden.
+    fn preparar_con(&self, ajustes_de_orden: &[&str], orden: &[&str], anuladas: &[String]) -> Command {
         let mut git = Command::new(&self.programa);
         for (nombre, _) in std::env::vars_os() {
             if nombre.to_string_lossy().to_ascii_uppercase().starts_with("GIT_") {
@@ -300,7 +390,9 @@ impl Repo {
             // Ningún transporte: ni un repositorio parcial hace salir a buscar lo que le falta.
             .env("GIT_ALLOW_PROTOCOL", "ninguno");
         // Por variables y no con `-c`: un nombre de filtro con `=` se cortaría mal.
-        let ajustes = AJUSTES.iter().copied().chain(anuladas.iter().map(|c| (c.as_str(), "")));
+        // Sin su programa, unir dos versiones daría por bueno lo que nadie unió: se prefiere decir que choca.
+        let nada = |c: &str| if c.starts_with("merge.") { "false" } else { "" };
+        let ajustes = AJUSTES.iter().copied().chain(anuladas.iter().map(|c| (c.as_str(), nada(c))));
         let mut cuantos = 0;
         for (clave, valor) in ajustes {
             git.env(format!("GIT_CONFIG_KEY_{cuantos}"), clave).env(format!("GIT_CONFIG_VALUE_{cuantos}"), valor);
@@ -315,22 +407,27 @@ impl Repo {
         git.arg("--no-pager")
             .arg(argumento("--git-dir=", &self.carpeta.join(".git")))
             .arg(argumento("--work-tree=", &self.carpeta))
-            .args(orden)
-            .args(opciones);
+            .args(ajustes_de_orden)
+            .args(orden);
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
-        ejecutar(git, self.hasta)
+        git
     }
 }
 
-/// Corre un comando con hora límite y tope de salida.
-fn ejecutar(mut orden: Command, hasta: Instant) -> Result<Vec<u8>, ErrorGit> {
+/// Corre un comando con hora límite y tope de salida. Devuelve también con qué código terminó.
+fn ejecutar(mut orden: Command, entrada: &[u8], hasta: Instant) -> Result<(Vec<u8>, Option<i32>), ErrorGit> {
     let mut hijo = orden
-        .stdin(Stdio::null())
+        .stdin(if entrada.is_empty() { Stdio::null() } else { Stdio::piped() })
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
         .map_err(|_| error("No pude abrir el programa git."))?;
+    if let Some(mut tubo) = hijo.stdin.take() {
+        // Aparte: si git escribe antes de leerlo todo, los dos se quedarían esperando.
+        let entrada = entrada.to_vec();
+        thread::spawn(move || tubo.write_all(&entrada));
+    }
     let resultado = esperar(&mut hijo, hasta);
     if resultado.is_err() {
         let _ = hijo.kill();
@@ -339,7 +436,7 @@ fn ejecutar(mut orden: Command, hasta: Instant) -> Result<Vec<u8>, ErrorGit> {
     resultado
 }
 
-fn esperar(hijo: &mut Child, hasta: Instant) -> Result<Vec<u8>, ErrorGit> {
+fn esperar(hijo: &mut Child, hasta: Instant) -> Result<(Vec<u8>, Option<i32>), ErrorGit> {
     let fallo = || error(NO_PUDO);
     let tarde = || error("Git tardó demasiado en responder.");
     let tubo = hijo.stdout.take().ok_or_else(fallo)?;
@@ -358,10 +455,10 @@ fn esperar(hijo: &mut Child, hasta: Instant) -> Result<Vec<u8>, ErrorGit> {
     }
     loop {
         match hijo.try_wait() {
-            Ok(Some(fin)) if fin.success() => return Ok(salida),
+            Ok(Some(fin)) => return Ok((salida, fin.code())),
             Ok(None) if Instant::now() < hasta => thread::sleep(Duration::from_millis(5)),
             Ok(None) => return Err(tarde()),
-            _ => return Err(fallo()),
+            Err(_) => return Err(fallo()),
         }
     }
 }
@@ -412,7 +509,7 @@ mod pruebas {
     #[test]
     fn corta_una_salida_sin_fin() {
         let inicio = Instant::now();
-        let e = ejecutar(Command::new("yes"), inicio + LIMITE).unwrap_err();
+        let e = ejecutar(Command::new("yes"), &[], inicio + LIMITE).unwrap_err();
         assert!(e.0.contains("demasiados"), "{e}");
     }
 

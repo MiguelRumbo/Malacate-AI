@@ -1,7 +1,7 @@
 //! Antigravity: `agy acp`, Agent Client Protocol (JSON-RPC por líneas).
 //! Formato: <https://agentclientprotocol.com/protocol/v1/>
 
-use super::{es_limite, segundos_unix, texto_de};
+use super::{es_limite, imagenes, segundos_unix, texto_de};
 use crate::encierro::{self, SesionEncerrada, encerrar};
 use crate::proceso::{Arranque, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as Formato};
@@ -157,6 +157,9 @@ enum Estado {
     Fin,
 }
 
+const SIN_VER: &str = "\n\n(La persona mandó imágenes con este mensaje y tú no puedes verlas. Si hacen falta, díselo y pide que te \
+    las describa.)";
+
 struct Traductor {
     pedido: Pedido,
     estado: Estado,
@@ -167,13 +170,13 @@ struct Traductor {
     modos: Value,
     modo_actual: Option<String>,
     modelo_actual: Option<String>,
-    texto: String,
     llamadas: HashMap<String, Map<String, Value>>,
     /// Id que ve la app, id JSON-RPC y opciones ofrecidas.
     permisos: Vec<(String, Value, Value)>,
     consumo: Option<Consumo>,
     interrumpido: bool,
     falta_sesion: bool,
+    ve_imagenes: bool,
 }
 
 fn pedir(id: u64, metodo: &str, parametros: Value) -> Value {
@@ -199,12 +202,12 @@ impl Traductor {
             modos: Value::Null,
             modo_actual: None,
             modelo_actual: None,
-            texto: String::new(),
             llamadas: HashMap::new(),
             permisos: Vec::new(),
             consumo: None,
             interrumpido: false,
             falta_sesion: false,
+            ve_imagenes: false,
         }
     }
 
@@ -271,11 +274,16 @@ impl Traductor {
             return self.cambiar("thought_level", &esfuerzo);
         }
         self.estado = Estado::Turno;
-        Ok(pedir(
-            self.esperando,
-            "session/prompt",
-            json!({"sessionId": self.sesion, "prompt": [{"type": "text", "text": self.pedido.mensaje}]}),
-        ))
+        let mut mensaje = self.pedido.mensaje.clone();
+        let mut entrada = Vec::new();
+        if self.ve_imagenes {
+            let bloque = |(tipo, datos)| json!({"type": "image", "mimeType": tipo, "data": datos});
+            entrada.extend(imagenes(&self.pedido.imagenes).into_iter().map(bloque));
+        } else if !self.pedido.imagenes.is_empty() {
+            mensaje.push_str(SIN_VER);
+        }
+        entrada.push(json!({"type": "text", "text": mensaje}));
+        Ok(pedir(self.esperando, "session/prompt", json!({"sessionId": self.sesion, "prompt": entrada})))
     }
 
     fn abrir_sesion(&mut self, inicio: &Value) -> Result<Value, String> {
@@ -290,6 +298,7 @@ impl Traductor {
             .collect();
         let mut parametros = json!({"cwd": self.pedido.carpeta, "mcpServers": servidores});
         let puede = &inicio["agentCapabilities"];
+        self.ve_imagenes = puede["promptCapabilities"]["image"] == true;
         let metodo = match &self.pedido.sesion_previa {
             None => "session/new",
             Some(previa) => {
@@ -371,8 +380,14 @@ impl Traductor {
         match siguiente {
             Ok(envio) => {
                 // Solo ahora sale el mensaje; antes se abre la conversación y se fijan el modo y el modelo.
-                let sesion = (self.estado == Estado::Turno).then(|| EventoMotor::Sesion(self.sesion.clone()));
-                Paso { eventos: sesion.into_iter().collect(), enviar: vec![envio] }
+                let mut eventos = Vec::new();
+                if self.estado == Estado::Turno {
+                    eventos.push(EventoMotor::Sesion(self.sesion.clone()));
+                    if !self.ve_imagenes && !self.pedido.imagenes.is_empty() {
+                        eventos.push(EventoMotor::ImagenesSinVer);
+                    }
+                }
+                Paso { eventos, enviar: vec![envio] }
             }
             Err(detalle) => Paso { eventos: self.terminar(EventoMotor::Error(detalle)), enviar: Vec::new() },
         }
@@ -393,11 +408,6 @@ impl Traductor {
             EventoMotor::Error(detalle)
         };
         Paso { eventos: self.terminar(evento), enviar: Vec::new() }
-    }
-
-    fn soltar_texto(&mut self) -> Option<EventoMotor> {
-        let texto = std::mem::take(&mut self.texto);
-        (!texto.trim().is_empty()).then_some(EventoMotor::Texto(texto))
     }
 
     fn terminar(&mut self, evento: EventoMotor) -> Vec<EventoMotor> {
@@ -433,7 +443,10 @@ impl Traductor {
         let mut eventos = Vec::new();
         let mut enviar = Vec::new();
         match dato["sessionUpdate"].as_str() {
-            Some("agent_message_chunk") => self.texto.push_str(dato["content"]["text"].as_str().unwrap_or_default()),
+            Some("agent_message_chunk") => {
+                let texto = dato["content"]["text"].as_str().filter(|t| !t.is_empty());
+                eventos.extend(texto.map(|t| EventoMotor::Texto(t.into())));
+            }
             Some("tool_call" | "tool_call_update") => eventos = self.accion(dato),
             Some("usage_update") => {
                 self.anotar_consumo(&dato["_meta"]["antigravity"]["turnUsage"]);
@@ -481,7 +494,7 @@ impl Traductor {
         }
         let nueva = !antes.is_some_and(|l| l.contains_key("sessionUpdate"));
         let Some((id, llamada)) = self.recordar(dato) else { return Vec::new() };
-        let mut eventos: Vec<EventoMotor> = self.soltar_texto().into_iter().collect();
+        let mut eventos = Vec::new();
         if nueva {
             let que = llamada.get("title").or_else(|| llamada.get("kind")).and_then(Value::as_str).unwrap_or("acción");
             eventos.push(EventoMotor::AccionInicia { id: id.clone(), que: que.to_string() });
@@ -523,9 +536,8 @@ impl Traductor {
         let llamada = recordada.map(|(_, l)| Value::Object(l)).unwrap_or_else(|| llamada.clone());
         let clave = id.to_string();
         self.permisos.push((clave.clone(), id.clone(), parametros["options"].clone()));
-        let mut eventos: Vec<EventoMotor> = self.soltar_texto().into_iter().collect();
-        eventos.push(EventoMotor::Permiso(SolicitudPermiso { id: clave, accion: traducir(&llamada) }));
-        Paso { eventos, enviar: Vec::new() }
+        let permiso = EventoMotor::Permiso(SolicitudPermiso { id: clave, accion: traducir(&llamada) });
+        Paso { eventos: vec![permiso], enviar: Vec::new() }
     }
 }
 
@@ -649,7 +661,7 @@ impl Formato for Traductor {
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         let consumo = self.consumo.take().map(EventoMotor::Consumo);
-        self.soltar_texto().into_iter().chain(consumo).collect()
+        consumo.into_iter().collect()
     }
 }
 
@@ -668,6 +680,9 @@ mod pruebas {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
+            formato: None,
+            revisor: None,
         }
     }
 
@@ -854,22 +869,20 @@ mod pruebas {
     #[test]
     fn un_turno_con_texto_accion_contexto_consumo_y_fin() {
         let mut t = en_turno(pedido(Modo::Auto));
-        assert_eq!(t.leer(&pedazo("Ho")), Paso::default());
-        assert_eq!(t.leer(&pedazo("la")), Paso::default());
+        assert_eq!(t.leer(&pedazo("Ho")).eventos, vec![E::Texto("Ho".into())]);
+        assert_eq!(t.leer(&pedazo("la")).eventos, vec![E::Texto("la".into())]);
         t.leer(&nuevo(json!({"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"mmm"}})));
         assert_eq!(t.leer(&nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","title":"Editar a.txt","kind":"edit","status":"pending"}))).eventos,
-            vec![E::Texto("Hola".into()), E::AccionInicia { id: "a".into(), que: "Editar a.txt".into() }]);
+            vec![E::AccionInicia { id: "a".into(), que: "Editar a.txt".into() }]);
         let listo = nuevo(json!({"sessionUpdate":"tool_call_update","toolCallId":"a","status":"completed",
             "content":[{"type":"content","content":{"type":"text","text":"ok"}}]}));
         assert_eq!(t.leer(&listo).eventos, vec![E::AccionTermina { id: "a".into(), bien: true, salida: "ok".into() }]);
         assert_eq!(t.leer(&nuevo(json!({"sessionUpdate":"usage_update","used":1200,"size":1000000,
             "_meta":{"antigravity":{"turnUsage":{"inputTokens":100,"outputTokens":20,"thoughtTokens":5,"cachedReadTokens":900,"totalTokens":120}}}}))).eventos,
             vec![E::Contexto { usados: 1200, ventana: Some(1_000_000) }]);
-        t.leer(&pedazo("Listo"));
         assert_eq!(
             t.leer(&fin("end_turn")).eventos,
             vec![
-                E::Texto("Listo".into()),
                 E::Consumo(Consumo {
                     modelo: Some("modelo-a-high".into()),
                     entrada_nueva: Some(100),
@@ -886,23 +899,63 @@ mod pruebas {
     }
 
     #[test]
+    fn rnf_mensajes_rotos_no_tumban_el_turno() {
+        let muestras = [
+            inicio(),
+            sesion(2),
+            sesion(3),
+            pedazo("hola"),
+            fin("end_turn"),
+            nuevo(json!({"sessionUpdate":"tool_call","toolCallId":"a","title":"x","kind":"edit","status":"pending",
+                "locations":[{"path":"/a"}],"rawInput":{"CommandLine":"ls","Cwd":"/"}})),
+            nuevo(json!({"sessionUpdate":"tool_call_update","toolCallId":"a","status":"completed",
+                "content":[{"type":"content","content":{"type":"text","text":"ok"}}]})),
+            nuevo(json!({"sessionUpdate":"usage_update","used":1,"size":2,"_meta":{"antigravity":{"turnUsage":{}}}})),
+            nuevo(json!({"sessionUpdate":"current_mode_update","currentModeId":"default"})),
+            solicitud(json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push"}})),
+        ];
+        crate::adaptadores::tortura(|| Traductor::nuevo(pedido(Modo::Auto)), &muestras);
+    }
+
+    #[test]
+    fn rf_79_manda_la_imagen_o_dice_que_no_la_ve() {
+        let carpeta = tempfile::tempdir().unwrap();
+        let ruta = carpeta.path().join("1.webp");
+        std::fs::write(&ruta, b"foo").unwrap();
+        let sale = |ve: bool| {
+            let mut t = Traductor::nuevo(Pedido { imagenes: vec![ruta.clone()], ..pedido(Modo::Auto) });
+            t.abrir();
+            let mut inicio = inicio();
+            inicio["result"]["agentCapabilities"]["promptCapabilities"] = json!({"image": ve});
+            t.leer(&inicio);
+            t.leer(&sesion(2))
+        };
+        let paso = sale(true);
+        assert_eq!(
+            paso.enviar[0]["params"]["prompt"][0],
+            json!({"type":"image","mimeType":"image/webp","data":"Zm9v"})
+        );
+        assert!(!paso.eventos.contains(&E::ImagenesSinVer));
+        let paso = sale(false);
+        let entrada = paso.enviar[0]["params"]["prompt"].as_array().unwrap();
+        assert!(entrada.len() == 1 && entrada[0]["text"].as_str().unwrap().contains("no puedes verlas"));
+        assert!(paso.eventos.contains(&E::ImagenesSinVer));
+    }
+
+    #[test]
     fn el_permiso_solo_usa_opciones_de_una_vez() {
         let llamada =
             json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push","Cwd":"/proyecto"}});
         for (decision, opcion) in [(Decision::Permitir, "si"), (Decision::Negar { motivo: "no".into() }, "no")] {
             let mut t = en_turno(pedido(Modo::Auto));
-            t.leer(&pedazo("Voy"));
             let paso = t.leer(&solicitud(llamada.clone()));
             assert!(paso.enviar.is_empty());
             assert_eq!(
                 paso.eventos,
-                vec![
-                    E::Texto("Voy".into()),
-                    E::Permiso(SolicitudPermiso {
-                        id: "7".into(),
-                        accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/proyecto".into()) },
-                    })
-                ]
+                vec![E::Permiso(SolicitudPermiso {
+                    id: "7".into(),
+                    accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/proyecto".into()) },
+                })]
             );
             assert_eq!(
                 t.responder("7", &decision),
@@ -1059,15 +1112,13 @@ mod pruebas {
     fn el_limite_solo_sale_de_un_error() {
         let mut t = en_turno(pedido(Modo::Auto));
         t.leer(&pedazo("usage limit"));
-        assert_eq!(t.leer(&fin("end_turn")).eventos, vec![E::Texto("usage limit".into()), E::Fin]);
+        assert_eq!(t.leer(&fin("end_turn")).eventos, vec![E::Fin]);
         let mut t = en_turno(pedido(Modo::Auto));
-        t.leer(&pedazo("Voy a"));
         let eventos = t
             .leer(&json!({"id":3,"error":{"code":-32603,"message":"Internal error",
             "data":"You have exhausted your quota on this model."}}))
             .eventos;
-        assert_eq!(eventos[0], E::Texto("Voy a".into()));
-        assert!(matches!(&eventos[1], E::Limite { reinicio: None, detalle } if detalle.contains("quota")));
+        assert!(matches!(&eventos[0], E::Limite { reinicio: None, detalle } if detalle.contains("quota")));
         for motivo in ["refusal", "max_tokens", "nuevo"] {
             assert!(matches!(en_turno(pedido(Modo::Auto)).leer(&fin(motivo)).eventos[..], [E::Error(_)]));
         }

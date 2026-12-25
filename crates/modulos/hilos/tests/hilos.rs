@@ -1,5 +1,8 @@
 mod ayudantes;
+mod cambios;
 mod comun;
+mod conectores;
+mod imagenes;
 mod relevo;
 mod vida;
 
@@ -354,7 +357,11 @@ fn rf_20_lo_que_no_se_pregunta() {
         (Veredicto::Permitir, false, Decision::Permitir),
         (Veredicto::Negar { motivo: "cambia un archivo".into() }, false, negar()),
         // Si no se puede preguntar, se niega.
-        (Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }, true, negar()),
+        (
+            Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false, programas: Vec::new() },
+            true,
+            negar(),
+        ),
     ];
     for (veredicto, falla_pedir, decision) in casos {
         let mundo = Mundo::nuevo();
@@ -430,13 +437,15 @@ fn si_ni_el_cierre_se_puede_guardar_el_hilo_no_queda_atorado() {
     esperar("en marcha", || {
         mundo.base.con(|c| c.query_row("SELECT EXISTS (SELECT 1 FROM sesiones)", [], |f| f.get(0))).unwrap()
     });
-    mundo.base.con(|c| c.execute_batch("ALTER TABLE eventos RENAME TO aparte")).unwrap();
+    // Leer se puede; escribir no. Así `detener` solo da error cuando de verdad ya no hay turno.
+    let roto = "CREATE TRIGGER roto BEFORE INSERT ON eventos BEGIN SELECT RAISE(ABORT, 'disco lleno'); END";
+    mundo.base.con(|c| c.execute_batch(roto)).unwrap();
     llave.abrir();
     // La CLI se cierra aunque no se pueda escribir ni el motivo.
     esperar("cerrada", || mundo.abiertas() == 0);
     // Error solo cuando ya no queda turno: intenta reparar el estado y no puede.
     esperar("sin turno", || mundo.hilos.detener(mundo.hilo).is_err());
-    mundo.base.con(|c| c.execute_batch("ALTER TABLE aparte RENAME TO eventos")).unwrap();
+    mundo.base.con(|c| c.execute_batch("DROP TRIGGER roto")).unwrap();
 
     mundo.enviar("dos");
     esperar("el segundo", || mundo.claude.registro.mensajes() == ["uno", "dos"] && mundo.estado() == Estado::Listo);
@@ -613,6 +622,19 @@ fn rf_25_usa_lo_elegido() {
     assert_eq!(mundo.hilos.enviar(99, envio("x")), Err(ErrorHilos::NoExiste));
     assert_eq!(mundo.hilos.principal(99), Err(ErrorHilos::NoExiste));
     assert!(mundo.cola().is_empty());
+    // Tampoco al abrir un hilo: no queda una copia sin dueño.
+    let nuevo = Nuevo {
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: envio(&"a".repeat(MENSAJE_MAXIMO + 1)),
+        agente: None,
+        ciego: false,
+        ensaya: None,
+        pull: None,
+        desde: None,
+    };
+    assert_eq!(mundo.hilos.abrir(1, nuevo).unwrap_err(), ErrorHilos::MuyLargo);
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
 }
 
 #[test]
@@ -776,4 +798,54 @@ fn rf_23_abre_un_hilo_sobre_la_copia_elegida() {
 
 fn trabaja(mundo: &Mundo, hilo: i64) -> bool {
     mundo.hilos.todos(1).unwrap().iter().any(|h| h.id == hilo && h.estado == Estado::Trabajando)
+}
+
+#[test]
+fn rf_80_una_revision_se_guarda_como_dictamen() {
+    for (dicho, espera) in [
+        (
+            r#"{"veredicto":"CORREGIR","hallazgos":["Falta el total"]}"#,
+            Contenido::Dictamen(Dictamen { bien: false, hallazgos: vec!["Falta el total".into()] }),
+        ),
+        // Sin la forma pedida se ve tal cual.
+        (r#"{"otra":1}"#, Contenido::Texto(r#"{"otra":1}"#.into())),
+    ] {
+        let mundo = Mundo::nuevo();
+        mundo.claude.guion(vec![texto("Reviso. "), Paso::Emite(EventoMotor::ConFormato(dicho.into())), fin()]);
+        mundo.hilos.enviar(mundo.hilo, Envio { formato: Some(Formato::Revision), ..envio("revisa") }).unwrap();
+        esperar("el turno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
+        let pedido = mundo.claude.registro.recibidos.lock().unwrap()[0].formato.clone().unwrap();
+        assert!(serde_json::from_str::<serde_json::Value>(&pedido).unwrap()["properties"]["veredicto"].is_object());
+        assert!(mundo.contenidos().contains(&espera));
+        let resumen = mundo.hilos.resumen(mundo.hilo).unwrap();
+        assert_eq!(
+            resumen.contains("- Falta el total\n\nVEREDICTO: CORREGIR"),
+            matches!(espera, Contenido::Dictamen(_))
+        );
+    }
+}
+
+#[test]
+fn rnf_un_mensaje_enorme_o_un_modelo_que_parece_opcion_no_entran() {
+    let mundo = Mundo::nuevo();
+    let manda = |envio| mundo.hilos.enviar(mundo.hilo, envio).unwrap_err();
+    assert_eq!(manda(envio(&"a".repeat(MENSAJE_MAXIMO + 1))), ErrorHilos::MuyLargo);
+    for malo in ["--dangerously-skip-permissions", "a\nb"] {
+        assert_eq!(manda(Envio { modelo: Some(malo.into()), ..envio("x") }), ErrorHilos::ModeloInvalido);
+        assert_eq!(manda(Envio { esfuerzo: Some(malo.into()), ..envio("x") }), ErrorHilos::ModeloInvalido);
+    }
+    assert!(mundo.cola().is_empty());
+    // Tampoco al abrir un hilo: no queda una copia sin dueño.
+    let nuevo = Nuevo {
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: envio(&"a".repeat(MENSAJE_MAXIMO + 1)),
+        agente: None,
+        ciego: false,
+        ensaya: None,
+        pull: None,
+        desde: None,
+    };
+    assert_eq!(mundo.hilos.abrir(1, nuevo).unwrap_err(), ErrorHilos::MuyLargo);
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
 }

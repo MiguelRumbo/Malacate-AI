@@ -1,6 +1,6 @@
 //! Codex: `codex app-server`, JSON-RPC por líneas.
 
-use crate::adaptadores::{es_limite, texto_de};
+use crate::adaptadores::{EnVivo, es_limite, texto_de};
 use crate::proceso::{Arranque, consultar, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as _};
 use contratos::motores::*;
@@ -26,6 +26,10 @@ impl Motor for MotorCodex {
 
     fn modos(&self) -> Vec<Modo> {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
+    }
+
+    fn sin_internet(&self, modo: Modo) -> bool {
+        modo != Modo::SinFreno
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -316,6 +320,8 @@ enum Respuesta {
     Decision,
     Perfil(Value),
     Antigua,
+    /// Los ids de las preguntas, en orden.
+    Preguntas(Vec<String>),
 }
 
 struct Traductor {
@@ -327,6 +333,10 @@ struct Traductor {
     falta_sesion: bool,
     terminado: bool,
     permisos: HashMap<String, (Value, Respuesta)>,
+    /// Lo que ya se dijo de cada mensaje sin terminar.
+    en_vivo: HashMap<String, EnVivo>,
+    /// Su último mensaje entero.
+    ultimo: String,
     /// Rutas de cada cambio de archivos, por hilo e item.
     cambios: HashMap<(String, String), Vec<PathBuf>>,
     iniciadas: HashSet<String>,
@@ -354,6 +364,8 @@ impl Traductor {
             falta_sesion: false,
             terminado: false,
             permisos: HashMap::new(),
+            en_vivo: HashMap::new(),
+            ultimo: String::new(),
             cambios: HashMap::new(),
             iniciadas: HashSet::new(),
             bloqueo: false,
@@ -497,11 +509,23 @@ impl Traductor {
         if self.interrumpido {
             return self.error("Interrumpido");
         }
+        if let Some(Revision { cual: Revisor::Codigo, desde }) = &self.pedido.revisor {
+            let sobre = match desde {
+                Some(commit) => json!({"type": "baseBranch", "branch": commit}),
+                None => json!({"type": "uncommittedChanges"}),
+            };
+            let params = json!({"threadId": id, "target": sobre, "delivery": "inline"});
+            let enviar = vec![json!({"id": 3, "method": "review/start", "params": params})];
+            return Paso { eventos: Vec::new(), enviar };
+        }
         let plan = if self.pedido.modo == Modo::Plan { "plan" } else { "default" };
         let mut ajustes = json!({"model": modelo});
+        let mut entrada: Vec<Value> =
+            self.pedido.imagenes.iter().map(|ruta| json!({"type": "localImage", "path": ruta})).collect();
+        entrada.push(json!({"type": "text", "text": self.pedido.mensaje}));
         let mut params = json!({
             "threadId": id,
-            "input": [{"type": "text", "text": self.pedido.mensaje}],
+            "input": entrada,
             "cwd": self.pedido.carpeta,
             "model": modelo,
             "approvalPolicy": self.aprobacion(),
@@ -515,6 +539,9 @@ impl Traductor {
         if let Some(esfuerzo) = &self.pedido.esfuerzo {
             params["effort"] = json!(esfuerzo);
             ajustes["reasoning_effort"] = json!(esfuerzo);
+        }
+        if let Some(formato) = &self.pedido.formato {
+            params["outputSchema"] = serde_json::from_str(formato).unwrap_or_default();
         }
         // El modo de colaboración se queda en el hilo, así que se dice en cada turno.
         params["collaborationMode"] = json!({"mode": plan, "settings": ajustes});
@@ -555,7 +582,16 @@ impl Traductor {
             "applyPatchApproval" | "execCommandApproval" => {
                 (Accion::Desconocida { que: format!("{metodo}: {p}") }, Respuesta::Antigua)
             }
-            "item/tool/requestUserInput" => return contestar(json!({"answers": {}})),
+            "item/tool/requestUserInput" => {
+                // Una contraseña no se pide por aquí: quedaría en la conversación.
+                let secreta = p["questions"].as_array().is_some_and(|l| l.iter().any(|q| q["isSecret"] == true));
+                let preguntas = super::preguntas(&p["questions"], |_| false).filter(|_| !secreta);
+                let ids = p["questions"].as_array().into_iter().flatten().map(|q| texto_de(&q["id"])).collect();
+                match preguntas {
+                    Some(preguntas) => (Accion::Preguntar { preguntas }, Respuesta::Preguntas(ids)),
+                    None => return contestar(json!({"answers": {}})),
+                }
+            }
             "mcpServer/elicitation/request" => return contestar(json!({"action": "decline"})),
             "item/tool/call" => return contestar(json!({"success": false, "contentItems": []})),
             _ => {
@@ -607,10 +643,32 @@ impl Traductor {
                     return solo(vec![EventoMotor::AccionInicia { id, que }]);
                 }
             }
+            // Con formato llega un JSON: a pedazos no se entiende.
+            "item/agentMessage/delta" if self.pedido.formato.is_some() => {}
+            "item/agentMessage/delta" => {
+                let vivo = self.en_vivo.entry(texto_de(&p["itemId"])).or_default();
+                return solo(vivo.pedazo(&texto_de(&p["delta"])).into_iter().collect());
+            }
+            // Lo que encontró el revisor. A veces lo dijo antes como mensaje.
+            "item/completed" if item["type"] == "exitedReviewMode" => {
+                let dicho = texto_de(&item["review"]);
+                let repite = self.ultimo.trim() == dicho.trim();
+                return solo(
+                    (!repite && !dicho.trim().is_empty()).then_some(EventoMotor::Texto(dicho)).into_iter().collect(),
+                );
+            }
             "item/completed" => {
                 if matches!(item["type"].as_str(), Some("agentMessage" | "plan")) {
-                    let dicho = texto(&item["text"]).filter(|t| !t.trim().is_empty());
-                    return solo(dicho.map(EventoMotor::Texto).into_iter().collect());
+                    let dicho = texto_de(&item["text"]);
+                    self.ultimo.clone_from(&dicho);
+                    if self.pedido.formato.is_some()
+                        && serde_json::from_str::<Value>(&dicho).is_ok_and(|v| v.is_object())
+                    {
+                        return solo(vec![EventoMotor::ConFormato(dicho)]);
+                    }
+                    // El plan no llega a pedazos.
+                    let mut vivo = self.en_vivo.remove(&id).unwrap_or_default();
+                    return solo(vivo.entero(&dicho).into_iter().collect());
                 }
                 let Some(que) = que_hace(item) else { return Paso::default() };
                 let mut eventos = Vec::new();
@@ -711,7 +769,8 @@ impl crate::sesion::Traductor for Traductor {
             ajustes.extend([
                 format!("{clave}.command={}", toml(&a.programa.to_string_lossy())),
                 format!("{clave}.args=[{}]", lista.join(",")),
-                format!("{clave}.tool_timeout_sec=600"),
+                // Una herramienta de un conector espera a que la persona la permita.
+                format!("{clave}.tool_timeout_sec={}", contratos::delegacion::ESPERA_MAXIMA.as_secs() + 60),
                 // Es el servidor de Malacate: delegar no necesita otra pregunta.
                 format!(r#"{clave}.default_tools_approval_mode="approve""#),
             ]);
@@ -749,7 +808,13 @@ impl crate::sesion::Traductor for Traductor {
             Respuesta::Antigua => match decision {
                 Decision::Permitir => json!({"decision": "approved"}),
                 Decision::Negar { motivo } => json!({"decision": {"denied": {"rejection": motivo}}}),
+                Decision::Contestar(_) => json!({"decision": "denied"}),
             },
+            Respuesta::Preguntas(ids) => {
+                let dadas = if let Decision::Contestar(r) = decision { r.as_slice() } else { &[] };
+                let pares = ids.into_iter().zip(dadas).map(|(id, r)| (id, json!({"answers": r})));
+                json!({"answers": pares.collect::<serde_json::Map<_, _>>()})
+            }
         };
         vec![json!({"id": id, "result": resultado})]
     }
@@ -783,6 +848,9 @@ mod pruebas {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
+            formato: None,
+            revisor: None,
         }
     }
 
@@ -804,6 +872,85 @@ mod pruebas {
             assert!(paso.enviar.is_empty());
             assert!(matches!(&paso.eventos[..], [EventoMotor::Error(_)]));
         }
+    }
+
+    #[test]
+    fn rf_79_las_imagenes_van_antes_del_texto() {
+        let mut t = Traductor::nuevo(Pedido { imagenes: vec!["/datos/1.png".into()], ..pedido(Modo::Auto) });
+        t.abrir();
+        t.leer(&json!({"id": 1, "result": {"config": {}}}));
+        let entrada = &t.leer(&hilo_abierto()).enviar[0]["params"]["input"];
+        assert_eq!(entrada[0], json!({"type": "localImage", "path": "/datos/1.png"}));
+        assert_eq!(entrada[1]["type"], "text");
+    }
+
+    #[test]
+    fn rf_82_el_revisor_mira_lo_que_se_le_dice_y_cuenta_una_vez() {
+        let abre = |cual, desde: Option<&str>| {
+            let revisor = Some(Revision { cual, desde: desde.map(String::from) });
+            let mut t = Traductor::nuevo(Pedido { revisor, ..pedido(Modo::Plan) });
+            t.abrir();
+            t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            let enviar = t.leer(&hilo_abierto()).enviar.remove(0);
+            (t, enviar)
+        };
+        let (_, enviar) = abre(Revisor::Codigo, Some("abc"));
+        assert_eq!(enviar["method"], "review/start");
+        assert_eq!(enviar["params"]["target"], json!({"type": "baseBranch", "branch": "abc"}));
+        // No trae uno de seguridad: lo hace como cualquier mensaje.
+        assert_eq!(abre(Revisor::Seguridad, None).1["method"], "turn/start");
+
+        let (mut t, enviar) = abre(Revisor::Codigo, None);
+        assert_eq!(enviar["params"]["target"]["type"], "uncommittedChanges");
+        t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
+        let mut sale = |texto: &str| {
+            let item = json!({"type": "exitedReviewMode", "id": "r", "review": texto});
+            aviso(&mut t, "item/completed", json!({ "item": item }))
+        };
+        assert_eq!(sale("Falta el total"), [EventoMotor::Texto("Falta el total".into())]);
+        let dicho = json!({"item": {"type": "agentMessage", "id": "m", "text": "Otra cosa"}});
+        aviso(&mut t, "item/completed", dicho);
+        let item = json!({"type": "exitedReviewMode", "id": "r", "review": "Otra cosa\n"});
+        assert!(aviso(&mut t, "item/completed", json!({ "item": item })).is_empty());
+    }
+
+    #[test]
+    fn rnf_mensajes_rotos_no_tumban_el_turno() {
+        let item = |v: Value| json!({"method": "item/completed", "params": {"threadId": "h1", "item": v}});
+        let muestras = [
+            json!({"id": 1, "result": {"config": {"mcp_servers": {"otro": {}}}}}),
+            hilo_abierto(),
+            json!({"id": 3, "result": {"turn": {"id": "t1"}}}),
+            json!({"id": 3, "error": {"code": -1, "message": "usage limit", "data": {"codexErrorInfo": "x"}}}),
+            item(json!({"type": "agentMessage", "id": "m", "text": "hola"})),
+            item(json!({"type": "commandExecution", "id": "c", "command": "ls", "status": "failed", "exitCode": 1,
+                "aggregatedOutput": "Operation not permitted"})),
+            item(
+                json!({"type": "fileChange", "id": "f", "changes": [{"path": "/a", "kind": {"type": "add"}, "diff": "+"}]}),
+            ),
+            item(json!({"type": "exitedReviewMode", "id": "r", "review": "x"})),
+            json!({"method": "item/agentMessage/delta", "params": {"itemId": "m", "delta": "ho"}}),
+            json!({"id": 9, "method": "item/commandExecution/requestApproval", "params": {"threadId": "h1", "itemId": "c",
+                "command": "ls", "cwd": "/", "commandActions": [{"type": "read", "path": "/a"}]}}),
+            json!({"id": 10, "method": "item/fileChange/requestApproval", "params": {"itemId": "f"}}),
+            json!({"id": 11, "method": "item/tool/requestUserInput", "params": {"questions": [{"id": "q", "question": "?",
+                "header": "h", "options": [{"label": "a", "description": "b"}]}]}}),
+            json!({"method": "thread/tokenUsage/updated", "params": {"tokenUsage": {"total": uso(9, 8, 7, 6),
+                "last": uso(1, 1, 1, 1), "modelContextWindow": 9}}}),
+            json!({"method": "turn/completed", "params": {"turn": {"id": "t1", "status": "completed"}}}),
+        ];
+        crate::adaptadores::tortura(|| Traductor::nuevo(pedido(Modo::Preguntar)), &muestras);
+    }
+
+    #[test]
+    fn rf_80_la_respuesta_con_formato_llega_entera() {
+        let mut t = en_turno(Pedido { formato: Some(r#"{"type":"object"}"#.into()), ..pedido(Modo::Auto) });
+        assert!(aviso(&mut t, "item/agentMessage/delta", json!({"itemId": "m", "delta": "{\"a\""})).is_empty());
+        let mut dice = |texto: &str| {
+            aviso(&mut t, "item/completed", json!({"item": {"type": "agentMessage", "id": "m", "text": texto}}))
+        };
+        assert_eq!(dice("Reviso."), [EventoMotor::Texto("Reviso.".into())]);
+        assert_eq!(dice(r#"{"a":1}"#), [EventoMotor::ConFormato(r#"{"a":1}"#.into())]);
     }
 
     /// Con `thread/start` y `turn/start` ya respondidos.
@@ -915,7 +1062,7 @@ mod pruebas {
         for esperado in [
             r#"mcp_servers.malacate.command="/opt/mi app/ensayo""#,
             r#"mcp_servers.malacate.args=["ayudante","con \"comillas\"\u007f"]"#,
-            "mcp_servers.malacate.tool_timeout_sec=600",
+            "mcp_servers.malacate.tool_timeout_sec=1740",
             r#"mcp_servers.malacate.default_tools_approval_mode="approve""#,
         ] {
             assert!(args.iter().any(|a| a == esperado), "{esperado} en {args:?}");
@@ -960,7 +1107,8 @@ mod pruebas {
     #[test]
     fn un_turno_con_texto_accion_consumo_y_fin() {
         let mut t = en_turno(pedido(Modo::Auto));
-        assert!(aviso(&mut t, "item/agentMessage/delta", json!({"itemId": "m", "delta": "Lis"})).is_empty());
+        let pedazo = json!({"itemId": "m", "delta": "Lis"});
+        assert_eq!(aviso(&mut t, "item/agentMessage/delta", pedazo), vec![EventoMotor::Texto("Lis".into())]);
         assert!(aviso(&mut t, "algo/nuevo", json!({})).is_empty());
         let comando = json!({"type": "commandExecution", "id": "c1", "command": "npm test", "status": "inProgress"});
         assert_eq!(
@@ -985,7 +1133,7 @@ mod pruebas {
             ]
         );
         let texto = json!({"type": "agentMessage", "id": "m", "text": "Listo"});
-        assert_eq!(aviso(&mut t, "item/completed", json!({"item": texto})), vec![EventoMotor::Texto("Listo".into())]);
+        assert_eq!(aviso(&mut t, "item/completed", json!({"item": texto})), vec![EventoMotor::Texto("to".into())]);
         assert_eq!(fin(&mut t, json!({"id": "t1", "status": "completed"})), vec![EventoMotor::Fin]);
     }
 
@@ -1156,6 +1304,27 @@ mod pruebas {
             t.responder("3", &no),
             vec![json!({"id": 3, "result": {"decision": {"denied": {"rejection": "no"}}}})]
         );
+    }
+
+    #[test]
+    fn rf_77_una_pregunta_vuelve_con_lo_que_se_contesto() {
+        let mut t = en_turno(pedido(Modo::Auto));
+        let pregunta = |id: &str, secreta: bool| {
+            json!({"id": id, "header": "Color", "question": "¿Cuál?", "isOther": true, "isSecret": secreta,
+                "options": [{"label": "Rojo", "description": ""}]})
+        };
+        let metodo = "item/tool/requestUserInput";
+        let paso = pide(&mut t, json!(8), metodo, json!({"questions": [pregunta("a", false), pregunta("b", false)]}));
+        assert!(paso.enviar.is_empty() && matches!(&paso.eventos[..], [EventoMotor::Permiso(_)]), "{paso:?}");
+        let dicho = Decision::Contestar(vec![vec!["Rojo".into()], vec!["Otro".into()]]);
+        let answers = json!({"a": {"answers": ["Rojo"]}, "b": {"answers": ["Otro"]}});
+        assert_eq!(t.responder("8", &dicho), vec![json!({"id": 8, "result": {"answers": answers}})]);
+        // Sin contestar, y una que pide una contraseña.
+        pide(&mut t, json!(9), metodo, json!({"questions": [pregunta("a", false)]}));
+        let no = Decision::Negar { motivo: "no".into() };
+        assert_eq!(t.responder("9", &no), vec![json!({"id": 9, "result": {"answers": {}}})]);
+        let paso = pide(&mut t, json!(10), metodo, json!({"questions": [pregunta("a", true)]}));
+        assert!(paso.eventos.is_empty() && paso.enviar == vec![json!({"id": 10, "result": {"answers": {}}})]);
     }
 
     #[test]

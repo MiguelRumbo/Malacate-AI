@@ -13,26 +13,41 @@ default = ["custom-protocol"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [build-dependencies]
-tauri-build = "2.8"
+tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 aprendizaje.workspace = true
 consumo.workspace = true
 contexto.workspace = true
 contratos.workspace = true
+credenciales.workspace = true
 cuotas.workspace = true
 delegacion.workspace = true
 git.workspace = true
+github.workspace = true
 hilos.workspace = true
 motores.workspace = true
+agentes.workspace = true
+capacidades.workspace = true
+agenda.workspace = true
+pipelines.workspace = true
+comparaciones.workspace = true
+navegador.workspace = true
+nube.workspace = true
+terminal.workspace = true
 nucleo.workspace = true
 permisos.workspace = true
 proyectos.workspace = true
 reparto.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tauri = "2.13"
+tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
+
+# Ya venían con Tauri: se nombran para pedirle una foto a la ventana.
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.19"
+webkit2gtk = "3"
 
 [dev-dependencies]
 tempfile.workspace = true

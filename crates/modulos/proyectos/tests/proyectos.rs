@@ -397,3 +397,47 @@ fn cambiar_el_reparto_no_pisa_lo_demas_y_solo_avisa_si_cambia() {
     assert_eq!(modulo.obtener(p.id).unwrap().reglas.reparto.len(), 1);
     assert_eq!(modulo.cambiar_reparto(99, &mut |_| {}), Err(ErrorProyectos::NoExiste));
 }
+
+#[test]
+fn rf_44_un_proyecto_tiene_varios_repositorios_y_ninguno_es_de_dos() {
+    let mesa = Mesa::nueva();
+    let (web, api, otra) = (mesa.carpeta("casa/web"), mesa.carpeta("casa/api"), mesa.carpeta("casa/otra"));
+    let id = mesa.registrar(&web).unwrap();
+    let ajeno = mesa.modulo.registrar(&otra, "Ajeno", Ia::Codex).unwrap().id;
+    let avisos = mesa.avisos.escuchar();
+    let proyecto = mesa.modulo.agregar_repositorio(id, &api).unwrap();
+    assert_eq!((proyecto.carpeta.clone(), proyecto.otros.clone()), (web.clone(), vec![api.clone()]));
+    assert_eq!(avisos.try_recv().unwrap(), Aviso::Proyecto(proyecto));
+
+    // La lista de IAs vale por carpeta: ninguna puede quedar en dos proyectos.
+    let agregar = |quien, carpeta: &Path| mesa.modulo.agregar_repositorio(quien, carpeta).map(|p| p.id);
+    assert_eq!(agregar(ajeno, &api), en_uso("Otro"));
+    assert_eq!(agregar(ajeno, &mesa.carpeta("casa/api/src")), en_uso("Otro"));
+    assert_eq!(agregar(id, &otra), en_uso("Ajeno"));
+    assert_eq!(agregar(id, &web), en_uso("Otro"));
+    assert_eq!(mesa.registrar(&api), en_uso("Otro"));
+    assert!(!motivo(agregar(id, &mesa.carpeta("casa"))).is_empty(), "la carpeta personal tampoco");
+    assert_eq!(agregar(99, &mesa.carpeta("casa/libre")), Err(ErrorProyectos::NoExiste));
+
+    // Cambiar las reglas no los pierde.
+    assert_eq!(mesa.modulo.cambiar_reglas(id, con_reparto(vec![])).unwrap().otros, vec![api.clone()]);
+    let quitar = |carpeta: &Path| mesa.modulo.quitar_repositorio(id, carpeta);
+    assert_eq!(quitar(&web), Err(ErrorProyectos::EsPrincipal));
+    assert!(quitar(&api).unwrap().otros.is_empty());
+    assert!(api.exists());
+    assert_eq!(agregar(ajeno, &api), Ok(ajeno));
+}
+
+#[test]
+fn rnf_12_un_proyecto_anterior_tiene_un_solo_repositorio() {
+    let mesa = Mesa::nueva();
+    let id = mesa.registrar(&mesa.carpeta("casa/web")).unwrap();
+    // Como quedó la base antes de este cambio.
+    let atras = "DROP TABLE proyectos_repositorios; UPDATE migraciones SET version = 1 WHERE modulo = 'proyectos';";
+    base(mesa.dir.path()).con(|c| c.execute_batch(atras)).unwrap();
+    let modulo = abrir(mesa.dir.path(), Avisos::default());
+    let proyecto = modulo.obtener(id).unwrap();
+    assert!(proyecto.otros.is_empty());
+    assert_eq!(proyecto.repositorios().count(), 1);
+    assert_eq!(modulo.agregar_repositorio(id, &mesa.carpeta("casa/api")).unwrap().otros.len(), 1);
+}

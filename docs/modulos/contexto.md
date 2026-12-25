@@ -1,7 +1,7 @@
 # Módulo `contexto`
 
-- Estado: corte 1C en construcción: paquete, decisiones y adjuntos
-- Contrato: `crates/contratos/src/contexto.rs` · versión 0.2.0
+- Estado: construido hasta el corte 4A: paquete, decisiones, adjuntos y propuestas de las IAs
+- Contrato: `crates/contratos/src/contexto.rs` · versión 0.4.0
 - Código: `crates/modulos/contexto/` · pantalla: `app/src/modulos/contexto/`
 - Decisiones: [ADR 0013](../adr/0013-relevo-entre-ias.md) y [ADR 0014](../adr/0014-contexto-y-rescate.md)
 
@@ -17,8 +17,12 @@ Arma lo que una IA necesita saber para continuar un trabajo. Guarda las decision
 | `paquete` | id | el `Paquete` exacto que se armó | `NoExiste`, `Base` |
 | `decisiones` | proyecto | lista de `Decision`, en orden de creación | `Base` |
 | `guardar_decision` | proyecto, texto | `Decision` | `TextoVacio`, `MuyLargo`, `Base` |
+| `guardar_leccion` | proyecto, texto, prueba y, si se quiere, la propuesta de la que sale | `Decision` con su prueba ([ADR 0028](../adr/0028-lecciones-y-ensayo-de-reglas.md)) | `TextoVacio`, `SinPrueba`, `MuyLargo`, `NoExiste`, `Base` |
 | `cambiar_decision` | id, texto | `Decision` | `TextoVacio`, `MuyLargo`, `NoExiste`, `Base` |
 | `quitar_decision` | id | nada | `NoExiste`, `Base` |
+| `proponer_recuerdo` | proyecto, hilo, IA, texto | nada: espera un sí de la persona | `TextoVacio`, `MuyLargo`, `Secretos`, `YaEsta`, `NoCabe`, `Base` |
+| `recuerdos` | proyecto | lista de `Recuerdo` sin responder | `Base` |
+| `responder_recuerdo` | id, texto o nada | la `Decision`, si se aceptó | `TextoVacio`, `MuyLargo`, `NoExiste`, `Base` |
 | `adjuntos` | proyecto | lista de `Adjunto`; `falta` si ya no está | `Base` |
 | `revisar` | ruta | `Candidato`: tamaño estimado, líneas con secretos o por qué no se puede | |
 | `adjuntar` | proyecto, ruta, si se tapan los secretos, IAs apagadas | `Adjunto` | `Secretos`, `NoSePuede`, `Base` |
@@ -26,7 +30,7 @@ Arma lo que una IA necesita saber para continuar un trabajo. Guarda las decision
 | `cambiar_adjunto` | id, si va fijado, IAs apagadas | `Adjunto` | `NoCabe`, `NoSePuede`, `NoExiste`, `Base` |
 | `quitar_adjunto` | id | nada; el original no se toca | `NoExiste`, `NoSePuede`, `Base` |
 | `lecturas` | proyecto, IA | carpetas de fuera que esa IA puede leer | `Base` |
-| `conoce` | proyecto, IA | huella de decisiones y adjuntos: si cambia, hace falta otro paquete | `Base` |
+| `conoce` | proyecto, IA y la regla en ensayo, si hay | huella de decisiones y adjuntos: si cambia, hace falta otro paquete | `Base` |
 
 ## Dependencias
 
@@ -77,6 +81,9 @@ Viajan turnos completos, del más nuevo hacia atrás. Siempre viaja al menos uno
 - Cada copia vive sola en `adjuntos/<proyecto>/<id>/`: leer una no enseña el nombre de otra.
 - **IA apagada:** no recibe ruta, nombre ni contenido, y en la conversación que hereda se tapan el nombre y la ruta. Si el nombre es una palabra común, también se tapa donde signifique otra cosa. Si otra IA contó con sus palabras lo que decía el archivo, eso sí viaja.
 
+- **Lo que propone una IA** no lo recibe ninguna hasta que la persona lo acepta: pudo salir de una página o un archivo que quiere colarse. Una propuesta que parece llevar un secreto se rechaza entera, no se tapa. Hay 20 por responder como mucho, y lo descartado no se vuelve a proponer igual.
+- Quitar una decisión no la borra de una sesión que ya la leyó. La siguiente lista la reemplaza y la pantalla lo dice.
+
 ## Cómo probarlo
 
 `cargo test -p contexto -p nucleo`. Sin red. Cubre texto que imita una sección, historia mayor que el tope, un turno enorme, texto que al escaparse crece, secretos y cortes con acentos y emojis.
@@ -85,5 +92,6 @@ Viajan turnos completos, del más nuevo hacia atrás. Siempre viaja al menos uno
 
 - Del diseño de «Agregar contexto» faltan: arrastrar archivos, «Resultado de un hilo», «Una conversación», vista previa y las instrucciones del proyecto.
 - «Pasar a un hilo nuevo» y apagar conectores desde el desglose, que vive en [hilos](hilos.md) (RF-56).
+- De la pantalla 11 faltan: último uso, elegir qué IA recibe cada decisión y ver lo que cada CLI guarda por su cuenta.
 - Evento `contexto.decision`, si la pantalla lo necesita.
 - El tope de 48 KB es una estimación: se ajusta con uso real.

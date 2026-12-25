@@ -1,6 +1,6 @@
 //! Todo el SQL del módulo.
 
-use contratos::aprendizaje::{Final, Hecho, Que};
+use contratos::aprendizaje::{Comparado, Final, Hecho, Que};
 use contratos::motores::Ia;
 use contratos::reparto::{Preferencia, Tarea};
 use nucleo::rusqlite::types::Type;
@@ -9,7 +9,8 @@ use nucleo::{Base, ErrorBase};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
-const PASOS: &[&str] = &["CREATE TABLE aprendizaje_hechos (
+const PASOS: &[&str] = &[
+    "CREATE TABLE aprendizaje_hechos (
     turno INTEGER PRIMARY KEY,
     proyecto INTEGER NOT NULL,
     cuando INTEGER NOT NULL,
@@ -26,7 +27,15 @@ CREATE TABLE aprendizaje_ajustes (
     regla INTEGER,
     visto INTEGER NOT NULL
 );
-CREATE TABLE aprendizaje_pausas (proyecto INTEGER PRIMARY KEY)"];
+CREATE TABLE aprendizaje_pausas (proyecto INTEGER PRIMARY KEY)",
+    "CREATE TABLE aprendizaje_comparado (
+    comparacion INTEGER PRIMARY KEY,
+    proyecto INTEGER NOT NULL,
+    cuando INTEGER NOT NULL,
+    elegida TEXT NOT NULL,
+    otra TEXT NOT NULL
+)",
+];
 
 /// `Aplicando`: la regla se está guardando. `Deshecho` y `Rechazado` no se muestran; quedan para no insistir.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -68,6 +77,25 @@ pub fn guardar_hecho(base: &Base, h: &Hecho) -> Result<(), ErrorBase> {
             (h.turno, h.proyecto, h.cuando, texto(&datos)?),
         )
         .map(drop)
+    })
+}
+
+pub fn guardar_comparado(base: &Base, m: &Comparado) -> Result<(), ErrorBase> {
+    base.con(|c| {
+        c.execute(
+            "INSERT OR IGNORE INTO aprendizaje_comparado VALUES (?1, ?2, ?3, ?4, ?5)",
+            (m.comparacion, m.proyecto, m.cuando, texto(&m.elegida)?, texto(&m.otra)?),
+        )
+        .map(drop)
+    })
+}
+
+/// La elegida y la otra de cada comparación.
+pub fn comparados(base: &Base, proyecto: i64) -> Result<Vec<(Ia, Ia)>, ErrorBase> {
+    base.con(|c| {
+        c.prepare("SELECT elegida, otra FROM aprendizaje_comparado WHERE proyecto = ?1")?
+            .query_map([proyecto], |f| Ok((de_texto(f, 0)?, de_texto(f, 1)?)))?
+            .collect()
     })
 }
 
@@ -145,6 +173,7 @@ pub fn borrar(base: &Base, proyecto: i64) -> Result<(), ErrorBase> {
         let cambio = c.transaction()?;
         cambio.execute("DELETE FROM aprendizaje_hechos WHERE proyecto = ?1", [proyecto])?;
         cambio.execute("DELETE FROM aprendizaje_ajustes WHERE proyecto = ?1", [proyecto])?;
+        cambio.execute("DELETE FROM aprendizaje_comparado WHERE proyecto = ?1", [proyecto])?;
         cambio.commit()
     })?;
     base.limpiar()

@@ -41,19 +41,19 @@ fn rf_31_cada_hilo_tiene_su_carpeta_y_su_rama() {
     escribir(&r, "nuevo.txt", "n\n");
     let desde = salida(&r, &["rev-parse", "HEAD"]);
 
-    let una = ModuloGit.crear(&r, &lugar, "pago").unwrap();
+    let una = ModuloGit.crear(&r, &lugar, "pago", None).unwrap();
     let esperada =
         Creada { carpeta: lugar.join("pago"), rama: "hilo/pago".into(), desde, sin_guardar: 2, con_lfs: false };
     assert_eq!(una, esperada);
     assert_eq!(fs::read_to_string(una.carpeta.join("a.txt")).unwrap(), "a\n", "nace de lo guardado en Git");
     assert!(ModuloGit.reconoce(&r, &una.carpeta));
 
-    let otra = ModuloGit.crear(&r, &lugar, "pago").unwrap();
+    let otra = ModuloGit.crear(&r, &lugar, "pago", None).unwrap();
     assert_eq!((otra.carpeta, otra.rama), (lugar.join("pago-2"), "hilo/pago-2".into()));
     // Basta con que exista la rama o la carpeta.
     git(&r, &["branch", "hilo/envio"]);
     fs::create_dir(lugar.join("envio-2")).unwrap();
-    assert_eq!(ModuloGit.crear(&r, &lugar, "envio").unwrap().rama, "hilo/envio-3");
+    assert_eq!(ModuloGit.crear(&r, &lugar, "envio", None).unwrap().rama, "hilo/envio-3");
     assert_eq!(estado(&r).unwrap().total, 2, "la carpeta del proyecto no cambia");
 }
 
@@ -62,12 +62,12 @@ fn rf_31_sin_git_sin_commits_o_con_mal_nombre_no_crea_nada() {
     let t = tempdir().unwrap();
     let (r, lugar) = proyecto(&t);
     for nombre in ["", "-b", "../fuera", "con espacio", "Mayúscula", "a/b", ".."] {
-        assert!(ModuloGit.crear(&r, &lugar, nombre).is_err(), "{nombre}");
+        assert!(ModuloGit.crear(&r, &lugar, nombre, None).is_err(), "{nombre}");
     }
-    assert!(ModuloGit.crear(t.path(), &lugar, "a").unwrap_err().0.contains("no es un repositorio"));
+    assert!(ModuloGit.crear(t.path(), &lugar, "a", None).unwrap_err().0.contains("no es un repositorio"));
     let vacio = r.parent().unwrap().join("vacio");
     repo(&vacio);
-    assert!(ModuloGit.crear(&vacio, &lugar, "a").unwrap_err().0.contains("nada guardado"));
+    assert!(ModuloGit.crear(&vacio, &lugar, "a", None).unwrap_err().0.contains("nada guardado"));
     assert!(!lugar.exists());
 }
 
@@ -79,7 +79,7 @@ fn rf_31_no_escribe_por_un_enlace() {
     let fuera = r.parent().unwrap().join("fuera");
     fs::create_dir(&fuera).unwrap();
     std::os::unix::fs::symlink(&fuera, lugar.parent().unwrap()).unwrap();
-    assert!(ModuloGit.crear(&r, &lugar, "pago").unwrap_err().0.contains("enlace"));
+    assert!(ModuloGit.crear(&r, &lugar, "pago", None).unwrap_err().0.contains("enlace"));
     assert_eq!(fs::read_dir(&fuera).unwrap().count(), 0);
 }
 
@@ -116,7 +116,7 @@ fn rf_31_crear_y_mover_no_ejecutan_nada_del_repositorio() {
         fs::remove_file(testigo.unwrap().path()).unwrap();
     }
 
-    let c = ModuloGit.crear(&r, &lugar, "pago").unwrap();
+    let c = ModuloGit.crear(&r, &lugar, "pago", None).unwrap();
     assert!(c.con_lfs);
     assert_eq!(fs::read_to_string(c.carpeta.join("a.txt")).unwrap(), "a\n");
     assert_eq!(ModuloGit.cambiados(&c.carpeta, &c.desde), Ok(vec![]));
@@ -132,7 +132,7 @@ fn rf_43_lo_borrado_vuelve_con_los_mismos_archivos() {
     let (r, lugar) = proyecto(&t);
     escribir(&r, ".gitignore", ".env\nlibrerias/\n");
     guardar(&r, "ignorados");
-    let c = ModuloGit.crear(&r, &lugar, "pago").unwrap().carpeta;
+    let c = ModuloGit.crear(&r, &lugar, "pago", None).unwrap().carpeta;
     escribir(&c, "a.txt", "cambiado\n");
     escribir(&c, "nuevo con espacio.txt", "n\n");
     escribir(&c, ".env", "LOCAL=1\n");
@@ -161,7 +161,7 @@ fn rf_43_lo_borrado_vuelve_con_los_mismos_archivos() {
 fn rf_36_solo_se_elimina_lo_que_esta_en_la_papelera() {
     let t = tempdir().unwrap();
     let (r, lugar) = proyecto(&t);
-    let c = ModuloGit.crear(&r, &lugar, "pago").unwrap().carpeta;
+    let c = ModuloGit.crear(&r, &lugar, "pago", None).unwrap().carpeta;
     escribir(&c, "nuevo.txt", "n\n");
     let papelera = lugar.join("papelera");
     let en_papelera = papelera.join("1");
@@ -189,7 +189,7 @@ fn rf_36_si_no_se_puede_mover_no_se_pierde_nada() {
     guardar(&origen, "sub");
     git(&r, &["submodule", "add", "-q", origen.to_str().unwrap(), "sub"]);
     guardar(&r, "con submódulo");
-    let c = ModuloGit.crear(&r, &lugar, "pago").unwrap().carpeta;
+    let c = ModuloGit.crear(&r, &lugar, "pago", None).unwrap().carpeta;
     git(&c, &["submodule", "update", "-q", "--init"]);
     escribir(&c, "nuevo.txt", "n\n");
     let e = ModuloGit.mover(&r, &c, &lugar.join("papelera/1")).unwrap_err();
@@ -209,7 +209,7 @@ fn rf_34_dice_que_cambio_desde_que_nacio() {
     let (r, lugar) = proyecto(&t);
     escribir(&r, "viejo.txt", "v\n");
     guardar(&r, "viejo");
-    let Creada { carpeta: c, desde, .. } = ModuloGit.crear(&r, &lugar, "pago").unwrap();
+    let Creada { carpeta: c, desde, .. } = ModuloGit.crear(&r, &lugar, "pago", None).unwrap();
     escribir(&c, "a.txt", "guardado en Git\n");
     guardar(&c, "uno");
     fs::remove_file(c.join("viejo.txt")).unwrap();

@@ -29,6 +29,16 @@
   font-size: 12px;
 }
 
+.accion-razon {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--grana-texto);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .accion-flecha {
   flex: none;
 }

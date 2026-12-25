@@ -1,10 +1,10 @@
 //! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
 
-use super::{segundos_unix, texto_de};
+use super::{EnVivo, imagenes, segundos_unix, texto_de};
 use crate::proceso::{self, Arranque};
 use crate::sesion::{Paso, SesionCli};
 use contratos::motores::*;
-use contratos::permisos::{Accion, Modo};
+use contratos::permisos::{Accion, Modo, Pregunta};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -54,7 +54,7 @@ const CONSULTAR: &[&str] = &[
 ];
 
 /// Las del servidor de ayudantes (`delegacion`). Sus límites los pone la app: consultarlas sería pedir un sí por llamada.
-const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos"];
+const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"];
 
 pub struct MotorClaude;
 
@@ -97,6 +97,10 @@ fn base() -> Vec<String> {
 
 fn control(id: &str, subtipo: &str) -> Value {
     json!({"type":"control_request","request_id":id,"request":{"subtype":subtipo}})
+}
+
+fn mensaje_de(contenido: Value) -> Value {
+    json!({"type":"user","session_id":"","parent_tool_use_id":null,"message":{"role":"user","content":contenido}})
 }
 
 fn respuesta(id: &str, datos: Value) -> Value {
@@ -183,6 +187,21 @@ fn leer_cuota(respuesta: &Value) -> Result<Vec<Ventana>, ErrorMotor> {
     Ok(ventanas)
 }
 
+fn preguntas(entrada: &Value) -> Option<Vec<Pregunta>> {
+    super::preguntas(&entrada["questions"], |p| p["multiSelect"] == true)
+}
+
+/// Cómo espera la CLI lo que se contestó: la misma entrada, con cada respuesta bajo el texto de su pregunta.
+fn contestada(mut entrada: Value, respuestas: &[Vec<String>]) -> Value {
+    let textos = entrada["questions"].as_array().into_iter().flatten().filter_map(|p| p["question"].as_str());
+    let pares = textos.zip(respuestas).map(|(texto, r)| (texto.to_string(), Value::String(r.join(", "))));
+    let answers = Value::Object(pares.collect());
+    if let Some(entrada) = entrada.as_object_mut() {
+        entrada.insert("answers".into(), answers);
+    }
+    entrada
+}
+
 struct Traductor {
     pedido: Pedido,
     sesion: Option<String>,
@@ -195,6 +214,9 @@ struct Traductor {
     contexto: Option<(String, u64)>,
     interrumpido: bool,
     falta_sesion: bool,
+    en_vivo: EnVivo,
+    /// La acción con que entrega la respuesta con formato.
+    entrega: Option<String>,
 }
 
 impl Traductor {
@@ -208,6 +230,8 @@ impl Traductor {
             contexto: None,
             interrumpido: false,
             falta_sesion: false,
+            en_vivo: EnVivo::default(),
+            entrega: None,
         }
     }
 
@@ -225,7 +249,6 @@ impl Traductor {
         }
         let herramienta = pide["tool_name"].as_str().unwrap_or_default();
         let motivo = match herramienta {
-            "AskUserQuestion" => Some("Haz la pregunta en tu respuesta."),
             "ExitPlanMode" if self.pedido.modo == Modo::Plan => {
                 Some("Sigue en modo plan: entrega el plan en tu respuesta.")
             }
@@ -239,9 +262,22 @@ impl Traductor {
             paso.enviar.push(respuesta(id, json!({"behavior":"allow","updatedInput":pide["input"]})));
             return;
         }
-        let accion = self.accion(herramienta, &pide["input"]);
+        let accion = match herramienta {
+            "AskUserQuestion" => match preguntas(&pide["input"]) {
+                Some(preguntas) => Accion::Preguntar { preguntas },
+                None => {
+                    let mensaje = json!({"behavior":"deny","message":"Haz la pregunta en tu respuesta."});
+                    return paso.enviar.push(respuesta(id, mensaje));
+                }
+            },
+            _ => self.accion(herramienta, &pide["input"]),
+        };
         self.pendientes.insert(id.to_string(), pide["input"].clone());
         paso.eventos.push(EventoMotor::Permiso(SolicitudPermiso { id: id.to_string(), accion }));
+    }
+
+    fn es_de_formato(&self, herramienta: &str) -> bool {
+        self.pedido.formato.is_some() && herramienta == "StructuredOutput"
     }
 
     /// Nombre exacto y solo si el servidor se entregó en este turno. Con `--strict-mcp-config` no hay otro que pueda
@@ -301,9 +337,11 @@ impl Traductor {
         for bloque in cuerpo["content"].as_array().into_iter().flatten() {
             match bloque["type"].as_str() {
                 Some("text") if principal => {
-                    if let Some(texto) = bloque["text"].as_str().filter(|t| !t.trim().is_empty()) {
-                        eventos.push(EventoMotor::Texto(texto.to_string()));
-                    }
+                    eventos.extend(bloque["text"].as_str().and_then(|t| self.en_vivo.entero(t)));
+                }
+                // Así entrega la respuesta con formato: llega entera al final.
+                Some("tool_use") if self.es_de_formato(texto_de(&bloque["name"]).as_str()) => {
+                    self.entrega = Some(texto_de(&bloque["id"]));
                 }
                 Some("tool_use") => eventos.push(EventoMotor::AccionInicia {
                     id: texto_de(&bloque["id"]),
@@ -322,6 +360,9 @@ impl Traductor {
         eventos.extend(self.consumos(mensaje).into_iter().map(EventoMotor::Consumo));
         self.pendientes.clear();
         if mensaje["is_error"] != true {
+            if self.pedido.formato.is_some() && mensaje["structured_output"].is_object() {
+                eventos.push(EventoMotor::ConFormato(mensaje["structured_output"].to_string()));
+            }
             eventos.push(EventoMotor::Fin);
             return;
         }
@@ -443,6 +484,7 @@ impl crate::sesion::Traductor for Traductor {
                 "--permission-prompt-tool",
                 "stdio",
                 "--strict-mcp-config",
+                "--include-partial-messages",
                 "--settings",
             ]
             .map(String::from),
@@ -460,15 +502,29 @@ impl crate::sesion::Traductor for Traductor {
             servidores.insert(a.nombre.clone(), json!({"command":a.programa,"args":a.argumentos}));
             argumentos.extend(["--mcp-config".to_string(), json!({"mcpServers":servidores}).to_string()]);
         }
+        if let Some(formato) = &pedido.formato {
+            argumentos.extend(["--json-schema".to_string(), formato.clone()]);
+        }
         argumentos
     }
 
     fn abrir(&mut self) -> Vec<Value> {
-        vec![
-            control("inicio", "initialize"),
-            json!({"type":"user","session_id":"","parent_tool_use_id":null,
-                "message":{"role":"user","content":self.pedido.mensaje}}),
-        ]
+        if let Some(revisor) = &self.pedido.revisor {
+            let orden = match revisor.cual {
+                Revisor::Codigo => "/code-review",
+                Revisor::Seguridad => "/security-review",
+            };
+            // Con algo delante, la CLI no lo toma como orden.
+            return vec![control("inicio", "initialize"), mensaje_de(json!(orden))];
+        }
+        let mut contenido: Vec<Value> = imagenes(&self.pedido.imagenes)
+            .into_iter()
+            .map(|(tipo, datos)| json!({"type":"image","source":{"type":"base64","media_type":tipo,"data":datos}}))
+            .collect();
+        contenido.push(json!({"type":"text","text":self.pedido.mensaje}));
+        // Sin imágenes va como siempre: las órdenes de la CLI solo se reconocen en un texto suelto.
+        let contenido = if contenido.len() > 1 { contenido.into() } else { json!(self.pedido.mensaje) };
+        vec![control("inicio", "initialize"), mensaje_de(contenido)]
     }
 
     fn leer(&mut self, mensaje: &Value) -> Paso {
@@ -483,10 +539,16 @@ impl crate::sesion::Traductor for Traductor {
             Some("system") if mensaje["subtype"] == "init" => {
                 self.modelo = mensaje["model"].as_str().map(String::from);
             }
+            Some("stream_event") if mensaje["parent_tool_use_id"].is_null() => {
+                let pedazo = &mensaje["event"]["delta"];
+                if pedazo["type"] == "text_delta" {
+                    paso.eventos.extend(self.en_vivo.pedazo(pedazo["text"].as_str().unwrap_or_default()));
+                }
+            }
             Some("assistant") => self.respuesta_de_la_ia(mensaje, &mut paso.eventos),
             Some("user") => {
                 for bloque in mensaje["message"]["content"].as_array().into_iter().flatten() {
-                    if bloque["type"] == "tool_result" {
+                    if bloque["type"] == "tool_result" && self.entrega != Some(texto_de(&bloque["tool_use_id"])) {
                         paso.eventos.push(EventoMotor::AccionTermina {
                             id: texto_de(&bloque["tool_use_id"]),
                             bien: bloque["is_error"] != true,
@@ -516,6 +578,9 @@ impl crate::sesion::Traductor for Traductor {
         let Some(entrada) = self.pendientes.remove(permiso) else { return Vec::new() };
         let datos = match decision {
             Decision::Permitir => json!({"behavior":"allow","updatedInput":entrada}),
+            Decision::Contestar(respuestas) => {
+                json!({"behavior":"allow","updatedInput":contestada(entrada, respuestas)})
+            }
             Decision::Negar { motivo } => json!({"behavior":"deny","message":motivo}),
         };
         vec![respuesta(permiso, datos)]
@@ -554,6 +619,9 @@ mod pruebas {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
+            formato: None,
+            revisor: None,
         }
     }
 
@@ -593,7 +661,7 @@ mod pruebas {
         };
         let entrada = json!({"ayudante": 3});
         for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto] {
-            for herramienta in ["delegar", "estado", "resultado", "proponer_hilos"] {
+            for herramienta in ["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"] {
                 let mut t = con_ayudantes(modo);
                 let paso = t.leer(&pide("r1", &format!("mcp__malacate__{herramienta}"), entrada.clone()));
                 assert!(paso.eventos.is_empty(), "{herramienta}");
@@ -705,6 +773,77 @@ mod pruebas {
         ]
     }
 
+    #[test]
+    fn rf_78_el_texto_llega_en_vivo_y_una_sola_vez() {
+        let pedazo = |texto: &str, padre: Value| {
+            json!({"type":"stream_event","session_id":"s-1","parent_tool_use_id":padre,"event":
+                {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":texto}}})
+        };
+        let mut t = traductor(Modo::Auto);
+        assert!(t.argumentos().iter().any(|a| a == "--include-partial-messages"));
+        let vivo = [pedazo("Vo", Value::Null), pedazo("ajeno", json!("t9")), pedazo("y.", Value::Null)];
+        let dicho: Vec<_> = lee(&mut t, &vivo).into_iter().filter(|e| matches!(e, EventoMotor::Texto(_))).collect();
+        assert_eq!(dicho, [EventoMotor::Texto("Vo".into()), EventoMotor::Texto("y.".into())]);
+        assert!(!lee(&mut t, &turno()).iter().any(|e| matches!(e, EventoMotor::Texto(_))));
+    }
+
+    #[test]
+    fn rf_79_las_imagenes_van_antes_del_texto() {
+        let carpeta = tempfile::tempdir().unwrap();
+        let ruta = carpeta.path().join("1.png");
+        std::fs::write(&ruta, b"foo").unwrap();
+        let contenido = |imagenes| {
+            let pedido = Pedido { imagenes, mensaje: "mira".into(), ..pedido(Modo::Auto) };
+            Traductor::nuevo(pedido).abrir()[1]["message"]["content"].clone()
+        };
+        let imagen = json!({"type":"image","source":{"type":"base64","media_type":"image/png","data":"Zm9v"}});
+        assert_eq!(contenido(vec![ruta]), json!([imagen, {"type":"text","text":"mira"}]));
+        assert_eq!(contenido(Vec::new()), "mira");
+    }
+
+    #[test]
+    fn rf_82_el_revisor_recibe_solo_su_orden() {
+        for (cual, orden) in [(Revisor::Codigo, "/code-review"), (Revisor::Seguridad, "/security-review")] {
+            let revisor = Some(Revision { cual, desde: None });
+            let mut t = Traductor::nuevo(Pedido { revisor, mensaje: "revisa".into(), ..pedido(Modo::Plan) });
+            assert_eq!(t.abrir()[1]["message"]["content"], orden);
+        }
+    }
+
+    #[test]
+    fn rnf_mensajes_rotos_no_tumban_el_turno() {
+        let mut muestras = turno();
+        muestras.extend([
+            pide("p1", "Bash", json!({"command":"ls","file_path":"a","url":"b"})),
+            pide("p2", "Edit", json!({"file_path":"/a/b.rs"})),
+            pide("p3", "AskUserQuestion", json!({"questions":[{"question":"¿A?","header":"A","multiSelect":true,
+                "options":[{"label":"x","description":"y"}]}]})),
+            json!({"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"a"}}}),
+            json!({"type":"rate_limit_event","rate_limit_info":{"status":"rejected","resetsAt":1,"utilization":0.5}}),
+            json!({"type":"control_cancel_request","request_id":"p1"}),
+            final_con(false, "listo"),
+            final_con(true, "limite"),
+        ]);
+        let nuevo = || Traductor::nuevo(Pedido { formato: Some("{}".into()), ..pedido(Modo::Preguntar) });
+        crate::adaptadores::tortura(nuevo, &muestras);
+    }
+
+    #[test]
+    fn rf_80_la_respuesta_con_formato_llega_aparte() {
+        let mut t = Traductor::nuevo(Pedido { formato: Some("{}".into()), ..pedido(Modo::Auto) });
+        assert!(t.argumentos().windows(2).any(|a| a == ["--json-schema", "{}"]));
+        let entrega = [
+            json!({"type":"assistant","session_id":"s","message":{"content":[
+                {"type":"tool_use","id":"t1","name":"StructuredOutput","input":{"a":1}}]}}),
+            json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}}),
+        ];
+        assert_eq!(lee(&mut t, &entrega), [EventoMotor::Sesion("s".into())]);
+        let fin = json!({"type":"result","subtype":"success","is_error":false,"structured_output":{"a":1}});
+        assert!(lee(&mut t, &[fin]).ends_with(&[EventoMotor::ConFormato(r#"{"a":1}"#.into()), EventoMotor::Fin]));
+        // Sin pedirlo, es una acción cualquiera.
+        assert!(lee(&mut traductor(Modo::Auto), &entrega).len() > 1);
+    }
+
     fn consumo(modelo: &str, [nueva, leida, escrita, salida, razon]: [Option<u64>; 5]) -> EventoMotor {
         EventoMotor::Consumo(Consumo {
             modelo: Some(modelo.into()),
@@ -812,6 +951,7 @@ mod pruebas {
     #[test]
     fn niega_lo_que_no_es_un_permiso_de_accion() {
         let mut t = traductor(Modo::Plan);
+        // Sin preguntas que se entiendan, que la haga por escrito.
         for (id, herramienta) in [("a", "AskUserQuestion"), ("b", "ExitPlanMode")] {
             let paso = t.leer(&pide(id, herramienta, json!({})));
             assert!(paso.eventos.is_empty());
@@ -821,6 +961,28 @@ mod pruebas {
         assert!(paso.eventos.is_empty());
         assert_eq!(paso.enviar[0]["response"]["subtype"], "error");
         assert_eq!(paso.enviar[0]["response"]["request_id"], "h");
+    }
+
+    #[test]
+    fn rf_77_una_pregunta_vuelve_con_lo_que_se_contesto() {
+        let mut t = traductor(Modo::Plan);
+        let opcion = |n: &str| json!({"label":n,"description":"d"});
+        let entrada = json!({"questions":[
+            {"question":"¿Color?","header":"Color","multiSelect":false,"options":[opcion("Rojo"),opcion("Azul")]},
+            {"question":"¿Dónde?","header":"Lugar","multiSelect":true,"options":[opcion("Arriba"),opcion("Abajo")]}]});
+        let paso = t.leer(&pide("p", "AskUserQuestion", entrada.clone()));
+        assert!(paso.enviar.is_empty());
+        let EventoMotor::Permiso(SolicitudPermiso { accion: Accion::Preguntar { preguntas }, .. }) = &paso.eventos[0]
+        else {
+            panic!("{paso:?}")
+        };
+        assert_eq!((preguntas[0].texto.as_str(), preguntas[0].varias, preguntas[1].varias), ("¿Color?", false, true));
+        assert_eq!(preguntas[1].opciones[1].nombre, "Abajo");
+        let dicho = vec![vec!["Verde".to_string()], vec!["Arriba".to_string(), "Abajo".to_string()]];
+        let enviado = &t.responder("p", &Decision::Contestar(dicho))[0]["response"]["response"];
+        assert_eq!(enviado["behavior"], "allow");
+        assert_eq!(enviado["updatedInput"]["questions"], entrada["questions"]);
+        assert_eq!(enviado["updatedInput"]["answers"], json!({"¿Color?":"Verde","¿Dónde?":"Arriba, Abajo"}));
     }
 
     fn rechazo(estado: &str) -> Value {

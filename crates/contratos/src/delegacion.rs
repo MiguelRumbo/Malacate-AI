@@ -1,17 +1,24 @@
-//! Contrato de `delegacion`, versión 0.1.0. Ver el ADR 0016.
+//! Contrato de `delegacion`, versión 0.4.0. Ver los ADR 0016 y 0027.
 
+use crate::capacidades::Ofrecida;
 use crate::hilos::{Hilo, Parte};
 use crate::motores::{Ia, ServidorAyudantes};
 use crate::reparto::Tarea;
 use std::sync::Weak;
+use std::time::Duration;
 
-/// Qué herramientas recibe la IA de un hilo. Un ayudante no recibe ninguna.
+/// Lo que tarda como mucho una herramienta, con la persona pensándolo. Claude deja de esperar a los 30 minutos.
+pub const ESPERA_MAXIMA: Duration = Duration::from_secs(28 * 60);
+
+/// Qué herramientas propias de Malacate recibe la IA de un hilo. Las de los conectores van aparte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Alcance {
-    /// `delegar`, `estado` y `resultado`.
+    /// `delegar`, `estado`, `resultado` y `proponer_recuerdo`.
     Delegar,
     /// Además `proponer_hilos`: solo el chat principal.
     DelegarYProponer,
+    /// Ninguna: solo los conectores, si los hay.
+    Nada,
 }
 
 /// Lo que ofrece a `hilos`.
@@ -35,8 +42,16 @@ pub trait Ayudantes: Send + Sync {
     fn resultado(&self, padre: i64, ayudante: i64) -> Result<Resumen, ErrorDelegar>;
     /// Los textos de las reglas que no eligen a nadie, para que la IA los tenga en cuenta.
     fn consejos(&self, padre: i64) -> Vec<String>;
+    /// Los que puede pedir la IA de ese hilo: su nombre y qué hacen.
+    fn agentes(&self, padre: i64) -> Vec<(String, String)>;
     /// La guarda para que la persona decida. No abre nada.
     fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar>;
+    /// Las de los conectores que esa IA tiene en este turno.
+    fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida>;
+    /// Pregunta a la persona si hace falta y la usa: puede tardar hasta `ESPERA_MAXIMA`.
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, String>;
+    /// Deja una decisión para que la persona diga si toda IA del proyecto debe saberla.
+    fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar>;
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -45,6 +60,8 @@ pub struct Encargo {
     /// Un nombre corto para que la persona lo reconozca.
     pub titulo: String,
     pub objetivo: String,
+    /// Por su nombre. Entonces valen su tarea, su IA y sus instrucciones.
+    pub agente: Option<String>,
     /// No va a cambiar archivos: trabaja en Plan y ve la carpeta del padre como está.
     pub solo_lectura: bool,
 }

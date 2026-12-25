@@ -6,8 +6,9 @@ use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
-use nucleo::rusqlite::{self, OptionalExtension, Row, Transaction, params};
+use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
+use std::collections::HashMap;
 
 const TABLAS: &str = "
 CREATE TABLE hilos (id INTEGER PRIMARY KEY, proyecto INTEGER NOT NULL UNIQUE, estado TEXT NOT NULL);
@@ -100,6 +101,49 @@ CREATE INDEX ayudantes_de_un_hilo ON hilos (padre) WHERE padre IS NOT NULL;
 CREATE TABLE propuestas (evento INTEGER PRIMARY KEY);
 "#;
 
+/// `visto` es el último evento que la persona tuvo a la vista, y `punto`, el commit que guarda cómo estaban los archivos
+/// antes del turno. Lo que ya había se da por visto.
+const REVISAR: &str = "
+ALTER TABLE hilos ADD COLUMN visto INTEGER NOT NULL DEFAULT 0;
+UPDATE hilos SET visto = COALESCE((SELECT MAX(numero) FROM eventos WHERE hilo = hilos.id), 0);
+ALTER TABLE turnos ADD COLUMN punto TEXT;
+CREATE TABLE notas (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    hilo INTEGER NOT NULL REFERENCES hilos (id),
+    sobre TEXT NOT NULL,
+    texto TEXT NOT NULL,
+    creada INTEGER NOT NULL
+);
+";
+
+const AGENTES: &str = "ALTER TABLE hilos ADD COLUMN agente INTEGER;";
+
+/// Las skills que esa sesión ya conoce.
+const SKILLS: &str = "ALTER TABLE sesiones ADD COLUMN skills TEXT NOT NULL DEFAULT '';";
+
+/// Forma parte de una comparación sin resolver.
+const CIEGOS: &str = "ALTER TABLE hilos ADD COLUMN ciego INTEGER NOT NULL DEFAULT 0;";
+
+/// La regla que solo recibe ese hilo, mientras se ensaya.
+const ENSAYOS: &str = "ALTER TABLE hilos ADD COLUMN ensaya TEXT;";
+
+/// El archivo se llama como su `id`. `mensaje` es el último que la llevó.
+const IMAGENES: &str = "
+CREATE TABLE imagenes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto INTEGER NOT NULL,
+    formato TEXT NOT NULL,
+    creada INTEGER NOT NULL,
+    mensaje INTEGER REFERENCES mensajes (id)
+);
+";
+
+/// Lo hizo en una sesión de paso: no cuenta como visto por esa IA.
+const APARTE: &str = "
+ALTER TABLE turnos ADD COLUMN aparte INTEGER NOT NULL DEFAULT 0;
+CREATE INDEX turnos_por_quien ON turnos (hilo, aparte, id DESC);
+";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -110,12 +154,14 @@ pub(crate) struct SinMedir {
 }
 
 /// Lo que una sesión ya recibió, además de la conversación.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub(crate) struct Sabe {
     /// Como lo devolvió `Contexto::conoce`.
     pub proyecto: String,
     /// Número del último evento `Entrega`.
     pub entregas: i64,
+    /// Las skills que se le nombraron, como las escribió `Interno::skills`.
+    pub skills: String,
 }
 
 /// Espera sin la persona: al cerrar la app se queda así y al abrirla sigue.
@@ -136,8 +182,14 @@ pub(crate) struct Repositorio(Base);
 
 impl Repositorio {
     pub fn nuevo(base: Base) -> Result<Self, ErrorHilos> {
-        base.migrar("hilos", &[TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES])
-            .map_err(|e| ErrorHilos::Base(e.to_string()))?;
+        base.migrar(
+            "hilos",
+            &[
+                TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS, ENSAYOS,
+                IMAGENES, APARTE,
+            ],
+        )
+        .map_err(|e| ErrorHilos::Base(e.to_string()))?;
         Ok(Self(base))
     }
 
@@ -207,10 +259,22 @@ impl Repositorio {
 
     /// Con qué se abrió su último turno.
     pub fn ultimo_inicio(&self, hilo: i64) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
+        self.inicio(hilo, "")
+    }
+
+    /// Sin los turnos en `Plan`, que no tocan archivos.
+    pub fn ultimo_que_escribio(&self, hilo: i64) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
+        self.inicio(hilo, "AND json_extract(contenido, '$.dato.modo') <> 'Plan'")
+    }
+
+    fn inicio(&self, hilo: i64, ademas: &str) -> Result<Option<(Ia, Option<String>, Modo)>, ErrorHilos> {
         let contenido: Option<Evento> = self.con(|c| {
             c.query_row(
-                "SELECT numero, turno, cuando, contenido FROM eventos
-                 WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"Inicio\"%' ORDER BY numero DESC LIMIT 1",
+                &format!(
+                    "SELECT numero, turno, cuando, contenido FROM eventos
+                     WHERE hilo = ?1 AND contenido LIKE '{{\"tipo\":\"Inicio\"%' {ademas}
+                     ORDER BY numero DESC LIMIT 1"
+                ),
                 [hilo],
                 evento,
             )
@@ -272,6 +336,11 @@ impl Repositorio {
         })
     }
 
+    pub fn estreno(&self, proyecto: i64) -> Result<Option<i64>, ErrorHilos> {
+        let consulta = "SELECT min(cuando) FROM eventos WHERE hilo IN (SELECT id FROM hilos WHERE proyecto = ?1)";
+        self.con(|c| c.query_row(consulta, [proyecto], |f| f.get(0)))
+    }
+
     pub fn todos(&self, proyecto: i64) -> Result<Vec<Hilo>, ErrorHilos> {
         let todos: Vec<Hilo> = self.con(|c| {
             c.prepare(&format!("SELECT {HILO} FROM hilos WHERE proyecto = ?1 ORDER BY id"))?
@@ -279,6 +348,39 @@ impl Repositorio {
                 .collect()
         })?;
         Ok(todos.into_iter().filter(|h| h.situacion != Situacion::Vaciado).collect())
+    }
+
+    /// El proyecto de cada uno.
+    pub fn ciegos(&self) -> Result<HashMap<i64, i64>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT id, proyecto FROM hilos WHERE ciego")?
+                .query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect()
+        })
+    }
+
+    pub fn poner_agente(&self, hilo: i64, agente: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET agente = ?2 WHERE id = ?1", [hilo, agente]).map(drop))
+    }
+
+    pub fn cegar(&self, hilo: i64, ensaya: Option<&str>) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            c.execute("UPDATE hilos SET ciego = 1, ensaya = ?2 WHERE id = ?1", params![hilo, ensaya]).map(drop)
+        })
+    }
+
+    pub fn ensaya(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| c.query_row("SELECT ensaya FROM hilos WHERE id = ?1", [hilo], |f| f.get(0)))
+    }
+
+    pub fn descubrir(&self, hilo: i64, titulo: &str) -> Result<Hilo, ErrorHilos> {
+        self.con(|c| {
+            c.execute(
+                "UPDATE hilos SET ciego = 0, ensaya = NULL, titulo = ?2 WHERE id = ?1",
+                params![hilo, tapar(titulo)],
+            )
+        })?;
+        self.hilo(hilo)
     }
 
     /// Lo que ya está en disco pasa a ser un hilo.
@@ -360,7 +462,14 @@ impl Repositorio {
                 "INSERT INTO mensajes (hilo, envio, situacion, insiste) VALUES (?1, ?2, 'en_cola', ?3)",
                 params![hilo, texto, insiste],
             )?;
-            Ok(Ok((c.last_insert_rowid(), como)))
+            let mensaje = c.last_insert_rowid();
+            for imagen in &envio.imagenes {
+                c.execute(
+                    "UPDATE imagenes SET mensaje = ?1 WHERE id = ?2 AND proyecto = ?3",
+                    params![mensaje, imagen, como.proyecto],
+                )?;
+            }
+            Ok(Ok((mensaje, como)))
         })?
     }
 
@@ -428,10 +537,10 @@ impl Repositorio {
         })
     }
 
-    /// La IA que hizo el último turno.
+    /// La IA que hizo el último turno. Un revisor de paso no cuenta: sigue quien hacía el trabajo.
     pub fn ultima_ia(&self, hilo: i64) -> Result<Option<Ia>, ErrorHilos> {
         self.con(|c| {
-            c.query_row("SELECT ia FROM turnos WHERE hilo = ?1 ORDER BY id DESC LIMIT 1", [hilo], |f| {
+            c.query_row("SELECT ia FROM turnos WHERE hilo = ?1 ORDER BY aparte, id DESC LIMIT 1", [hilo], |f| {
                 json(serde_json::from_str(&f.get::<_, String>(0)?))
             })
             .optional()
@@ -470,7 +579,7 @@ impl Repositorio {
                 "SELECT id FROM turnos t WHERE hilo = ?1
                    AND EXISTS (SELECT 1 FROM turnos u WHERE u.mensaje = t.mensaje AND u.id >= t.id AND u.recibido)
                    AND id > COALESCE(
-                     (SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido AND ?3), 0)
+                     (SELECT MAX(id) FROM turnos WHERE hilo = ?1 AND ia = ?2 AND recibido AND NOT aparte AND ?3), 0)
                  ORDER BY id DESC",
             )?
             .query_map(params![hilo, json(serde_json::to_string(&ia))?, con_sesion], |f| f.get(0))?
@@ -524,9 +633,9 @@ impl Repositorio {
         self.con(|c| {
             let ia = json(serde_json::to_string(&ia))?;
             c.query_row(
-                "SELECT sesion, decisiones, entregas FROM sesiones WHERE hilo = ?1 AND ia = ?2",
+                "SELECT sesion, decisiones, entregas, skills FROM sesiones WHERE hilo = ?1 AND ia = ?2",
                 params![hilo, ia],
-                |f| Ok((f.get(0)?, Sabe { proyecto: f.get(1)?, entregas: f.get(2)? })),
+                |f| Ok((f.get(0)?, Sabe { proyecto: f.get(1)?, entregas: f.get(2)?, skills: f.get(3)? })),
             )
             .optional()
         })
@@ -586,13 +695,19 @@ impl Repositorio {
         })
     }
 
+    /// La IA recibió el mensaje en una sesión que no se vuelve a usar.
+    pub fn recibio_aparte(&self, turno: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE turnos SET recibido = 1, aparte = 1 WHERE id = ?1", [turno]).map(drop))
+    }
+
     pub fn guardar_sesion(&self, hilo: i64, turno: i64, ia: Ia, sesion: &str, sabe: &Sabe) -> Result<(), ErrorHilos> {
         self.con(|c| {
             let ia = json(serde_json::to_string(&ia))?;
             c.execute("UPDATE turnos SET recibido = 1 WHERE id = ?1", [turno])?;
             c.execute(
-                "INSERT OR REPLACE INTO sesiones (hilo, ia, sesion, decisiones, entregas) VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![hilo, ia, sesion, sabe.proyecto, sabe.entregas],
+                "INSERT OR REPLACE INTO sesiones (hilo, ia, sesion, decisiones, entregas, skills)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![hilo, ia, sesion, sabe.proyecto, sabe.entregas, sabe.skills],
             )?;
             // Ya no hace falta intacto: no se vuelve a enviar.
             let mensaje = c.query_row("SELECT mensaje FROM turnos WHERE id = ?1", [turno], |f| f.get(0))?;
@@ -700,6 +815,185 @@ impl Repositorio {
         self.con(|c| agregar(c, hilo, turno, contenidos, estado))
     }
 
+    pub fn turnos(&self, hilo: i64) -> Result<Vec<i64>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT id FROM turnos WHERE hilo = ?1 ORDER BY id")?.query_map([hilo], |f| f.get(0))?.collect()
+        })
+    }
+
+    /// Los turnos que siguieron, con cómo estaban los archivos antes de cada uno, si se sabe.
+    pub fn puntos_tras(&self, hilo: i64, turno: i64) -> Result<Vec<(i64, Option<String>)>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT id, punto FROM turnos WHERE hilo = ?1 AND id > ?2 ORDER BY id")?
+                .query_map([hilo, turno], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect()
+        })
+    }
+
+    /// La conversación de `de`, hasta ese turno, en `a`. No se vuelve a medir ni trae lo que solo vale en su hilo.
+    pub fn copiar_historia(&self, de: i64, hasta: i64, a: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let turnos: Vec<(i64, i64)> = c
+                .prepare("SELECT id, mensaje FROM turnos WHERE hilo = ?1 AND id <= ?2 ORDER BY id")?
+                .query_map([de, hasta], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            let mut mensajes: HashMap<i64, i64> = HashMap::new();
+            let mut ultimo = 0;
+            for (turno, mensaje) in turnos {
+                let copiado = match mensajes.get(&mensaje) {
+                    Some(copiado) => *copiado,
+                    None => {
+                        c.execute(
+                            "INSERT INTO mensajes (hilo, envio, situacion)
+                             SELECT ?1, envio, 'enviado' FROM mensajes WHERE id = ?2",
+                            [a, mensaje],
+                        )?;
+                        mensajes.insert(mensaje, c.last_insert_rowid());
+                        c.last_insert_rowid()
+                    }
+                };
+                c.execute(
+                    "INSERT INTO turnos (hilo, mensaje, ia, recibido, aparte, medido) SELECT ?1, ?2, ia, recibido, aparte, 1 FROM turnos WHERE id = ?3",
+                    [a, copiado, turno],
+                )?;
+                ultimo = c.last_insert_rowid();
+                c.execute("UPDATE mensajes SET turno = ?1 WHERE id = ?2", [ultimo, copiado])?;
+                let eventos: Vec<(i64, String)> = c
+                    .prepare("SELECT cuando, contenido FROM eventos WHERE hilo = ?1 AND turno = ?2 ORDER BY numero")?
+                    .query_map([de, turno], |f| Ok((f.get(0)?, f.get(1)?)))?
+                    .collect::<Result<_, _>>()?;
+                for (cuando, texto) in eventos {
+                    if viaja(&json(serde_json::from_str(&texto))?) {
+                        c.execute(
+                            "INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (?1, ?2, ?3, ?4)",
+                            params![a, ultimo, cuando, texto],
+                        )?;
+                    }
+                }
+            }
+            agregar(c, a, ultimo, &[Contenido::Bifurcado { de }], None)?;
+            c.execute("UPDATE hilos SET visto = (SELECT MAX(numero) FROM eventos WHERE hilo = ?1) WHERE id = ?1", [a])?;
+            Ok(())
+        })
+    }
+
+    /// `false`: no había nada nuevo.
+    pub fn visto(&self, hilo: i64) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            let antes = leer_uno(c, hilo)?.sin_ver;
+            c.execute(
+                "UPDATE hilos SET visto = COALESCE((SELECT MAX(numero) FROM eventos WHERE hilo = ?1), 0) WHERE id = ?1",
+                [hilo],
+            )?;
+            Ok(antes)
+        })
+    }
+
+    /// Guarda la marca del turno y devuelve las viejas del hilo, que ya no hacen falta.
+    pub fn guardar_punto(&self, hilo: i64, turno: i64, punto: &str, quedan: usize) -> Result<Vec<String>, ErrorHilos> {
+        self.con(|c| {
+            c.execute("UPDATE turnos SET punto = ?2 WHERE id = ?1", params![turno, punto])?;
+            olvidar_puntos(c, hilo, quedan)
+        })
+    }
+
+    /// Las marcas del hilo, que dejan de contar.
+    pub fn olvidar_puntos(&self, hilo: i64) -> Result<Vec<String>, ErrorHilos> {
+        self.con(|c| olvidar_puntos(c, hilo, 0))
+    }
+
+    /// La del último turno que podía cambiar archivos.
+    pub fn punto(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| {
+            let consulta = "SELECT punto FROM turnos WHERE hilo = ?1 AND punto IS NOT NULL ORDER BY id DESC LIMIT 1";
+            c.query_row(consulta, [hilo], |f| f.get(0)).optional()
+        })
+    }
+
+    /// Quién empezó cada turno del hilo y cuándo, y su último movimiento.
+    pub fn recorrido(&self, hilo: i64) -> Result<(Vec<TramoDeIa>, Option<i64>), ErrorHilos> {
+        self.con(|c| {
+            let turnos = c
+                .prepare(
+                    "SELECT t.ia, MIN(e.cuando) FROM turnos t JOIN eventos e ON e.turno = t.id AND e.hilo = t.hilo
+                     WHERE t.hilo = ?1 GROUP BY t.id ORDER BY t.id",
+                )?
+                .query_map([hilo], |f| {
+                    Ok(TramoDeIa { ia: json(serde_json::from_str(&f.get::<_, String>(0)?))?, desde: f.get(1)? })
+                })?
+                .collect::<rusqlite::Result<_>>()?;
+            let ultimo = c.query_row("SELECT MAX(cuando) FROM eventos WHERE hilo = ?1", [hilo], |f| f.get(0))?;
+            Ok((turnos, ultimo))
+        })
+    }
+
+    pub fn notas(&self, hilo: i64) -> Result<Vec<Nota>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(&format!("SELECT {NOTA} FROM notas WHERE hilo = ?1 ORDER BY id"))?
+                .query_map([hilo], nota)?
+                .collect()
+        })
+    }
+
+    pub fn anotar(&self, hilo: i64, sobre: &Sobre, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                &format!("INSERT INTO notas (hilo, sobre, texto, creada) VALUES (?1, ?2, ?3, ?4) RETURNING {NOTA}"),
+                params![hilo, json(serde_json::to_string(sobre))?, texto, ahora()],
+                nota,
+            )
+        })
+    }
+
+    pub fn cambiar_nota(&self, id: i64, texto: &str) -> Result<Nota, ErrorHilos> {
+        self.con(|c| {
+            let cambio = format!("UPDATE notas SET texto = ?2 WHERE id = ?1 RETURNING {NOTA}");
+            c.query_row(&cambio, params![id, texto], nota).optional()
+        })?
+        .ok_or(ErrorHilos::NoExiste)
+    }
+
+    pub fn quitar_notas(&self, ids: &[i64]) -> Result<usize, ErrorHilos> {
+        self.con(|c| ids.iter().map(|id| c.execute("DELETE FROM notas WHERE id = ?1", [id])).sum())
+    }
+
+    pub fn nueva_imagen(&self, proyecto: i64, formato: &str, creada: i64) -> Result<i64, ErrorHilos> {
+        self.con(|c| {
+            let valores = params![proyecto, formato, creada];
+            c.execute("INSERT INTO imagenes (proyecto, formato, creada) VALUES (?1, ?2, ?3)", valores)?;
+            Ok(c.last_insert_rowid())
+        })
+    }
+
+    /// Su formato.
+    pub fn imagen(&self, id: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| c.query_row("SELECT formato FROM imagenes WHERE id = ?1", [id], |f| f.get(0)).optional())
+    }
+
+    pub fn son_del_proyecto(&self, proyecto: i64, imagenes: &[i64]) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            let mut suya = c.prepare("SELECT 1 FROM imagenes WHERE id = ?1 AND proyecto = ?2")?;
+            imagenes.iter().try_fold(true, |todas, id| Ok(todas && suya.exists([*id, proyecto])?))
+        })
+    }
+
+    pub fn imagenes_sin_uso(&self, antes_de: i64) -> Result<Vec<(i64, String)>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(
+                "SELECT i.id, i.formato FROM imagenes i LEFT JOIN mensajes m ON m.id = i.mensaje
+                 WHERE i.creada < ?1 AND (m.id IS NULL OR m.situacion = 'retirado')
+                   AND i.id NOT IN (SELECT json_extract(sobre, '$.dato.imagen') FROM notas
+                                    WHERE json_extract(sobre, '$.dato.imagen') IS NOT NULL)",
+            )?
+            .query_map([antes_de], |f| Ok((f.get(0)?, f.get(1)?)))?
+            .collect()
+        })
+    }
+
+    pub fn olvidar_imagen(&self, id: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("DELETE FROM imagenes WHERE id = ?1", [id]).map(drop))
+    }
+
     pub fn historia(&self, hilo: i64, antes_de: Option<i64>, cuantos: u32) -> Result<Vec<Evento>, ErrorHilos> {
         let mut eventos: Vec<Evento> = self.con(|c| {
             c.prepare(
@@ -725,10 +1019,45 @@ fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<
 }
 
 const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
-    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY id DESC LIMIT 1), padre";
+    (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY aparte, id DESC LIMIT 1), padre,
+    EXISTS (SELECT 1 FROM eventos WHERE hilo = hilos.id AND numero > visto AND contenido = '{\"tipo\":\"Fin\"}'),
+    (SELECT cuando FROM eventos WHERE hilo = hilos.id ORDER BY numero DESC LIMIT 1),
+    (SELECT t.ia FROM turnos t WHERE t.hilo = hilos.id
+        AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY aparte, id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1),
+    agente";
+
+const NOTA: &str = "id, hilo, sobre, texto, creada";
+
+fn nota(fila: &Row) -> rusqlite::Result<Nota> {
+    Ok(Nota {
+        id: fila.get(0)?,
+        hilo: fila.get(1)?,
+        sobre: json(serde_json::from_str(&fila.get::<_, String>(2)?))?,
+        texto: fila.get(3)?,
+        creada: fila.get(4)?,
+    })
+}
+
+fn leer_uno(c: &Transaction, hilo: i64) -> rusqlite::Result<Hilo> {
+    c.query_row(&format!("SELECT {HILO} FROM hilos WHERE id = ?1"), [hilo], leer_hilo)
+}
+
+fn olvidar_puntos(c: &Transaction, hilo: i64, quedan: usize) -> rusqlite::Result<Vec<String>> {
+    let viejos: Vec<(i64, String)> = c
+        .prepare(
+            "SELECT id, punto FROM turnos WHERE hilo = ?1 AND punto IS NOT NULL ORDER BY id DESC LIMIT -1 OFFSET ?2",
+        )?
+        .query_map(params![hilo, quedan as i64], |f| Ok((f.get(0)?, f.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    for (turno, _) in &viejos {
+        c.execute("UPDATE turnos SET punto = NULL WHERE id = ?1", [turno])?;
+    }
+    Ok(viejos.into_iter().map(|(_, punto)| punto).collect())
+}
 
 fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
     let copia: String = fila.get(2)?;
+    let ia = |cual| fila.get::<_, Option<String>>(cual)?.map(|ia| json(serde_json::from_str(&ia))).transpose();
     Ok(Hilo {
         id: fila.get(0)?,
         proyecto: fila.get(1)?,
@@ -737,7 +1066,11 @@ fn leer_hilo(fila: &Row) -> rusqlite::Result<Hilo> {
         padre: fila.get(7)?,
         titulo: fila.get(4)?,
         situacion: json(serde_json::from_str(&fila.get::<_, String>(5)?))?,
-        ia: fila.get::<_, Option<String>>(6)?.map(|ia| json(serde_json::from_str(&ia))).transpose()?,
+        ia: ia(6)?,
+        sin_ver: fila.get(8)?,
+        movido: fila.get(9)?,
+        antes: ia(10)?,
+        agente: fila.get(11)?,
     })
 }
 
@@ -755,6 +1088,9 @@ fn tapado(contenido: &Contenido) -> Contenido {
     match contenido.clone() {
         Contenido::Mensaje(texto) => Contenido::Mensaje(tapar(&texto)),
         Contenido::Texto(texto) => Contenido::Texto(tapar(&texto)),
+        Contenido::Dictamen(d) => {
+            Contenido::Dictamen(Dictamen { hallazgos: d.hallazgos.iter().map(|h| tapar(h)).collect(), ..d })
+        }
         Contenido::AccionInicia { id, que } => Contenido::AccionInicia { id, que: tapar(&que) },
         Contenido::AccionTermina { id, bien, salida } => Contenido::AccionTermina { id, bien, salida: tapar(&salida) },
         Contenido::Interrumpido(Motivo::Error(detalle)) => Contenido::Interrumpido(Motivo::Error(tapar(&detalle))),
@@ -789,6 +1125,31 @@ pub fn estado_tapado(estado: &Estado) -> Estado {
     }
 }
 
+/// Para los respaldos: un mensaje que aún no se envía guarda su texto intacto, y un respaldo dura más que él.
+pub fn tapar_pendientes(c: &Connection) -> rusqlite::Result<()> {
+    let hay: bool =
+        c.query_row("SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'mensajes')", [], |f| f.get(0))?;
+    if !hay {
+        return Ok(());
+    }
+    // Los demás se taparon al llegar a la IA. Una base de antes puede no tener `recibido`: ahí se revisan todos.
+    let sin_llegar = "SELECT id, envio FROM mensajes
+         WHERE situacion = 'en_cola' OR id IN (SELECT mensaje FROM turnos WHERE recibido = 0)";
+    let mut suyos = c.prepare(sin_llegar).or_else(|_| c.prepare("SELECT id, envio FROM mensajes"))?;
+    let suyos = suyos.query_map([], |f| Ok((f.get(0)?, f.get(1)?)))?.collect::<Result<Vec<(i64, String)>, _>>()?;
+    for (id, envio) in suyos {
+        // De una versión anterior puede venir con otra forma: se tapa el texto tal cual viene.
+        let mut dato: serde_json::Value = serde_json::from_str(&envio).unwrap_or(envio.into());
+        let texto = if dato.is_string() { Some(&mut dato) } else { dato.get_mut("texto") };
+        let Some((texto, tapado)) = texto.and_then(|t| t.as_str().map(tapar).map(|n| (t, n))) else { continue };
+        if texto.as_str() != Some(&tapado) {
+            *texto = tapado.into();
+            c.execute("UPDATE mensajes SET envio = ?1 WHERE id = ?2", params![dato.to_string(), id])?;
+        }
+    }
+    Ok(())
+}
+
 fn tapar_mensaje(c: &Transaction, id: i64) -> rusqlite::Result<()> {
     let mut envio = c.query_row("SELECT id, envio FROM mensajes WHERE id = ?1", [id], en_cola)?.envio;
     envio.texto = tapar(&envio.texto);
@@ -798,6 +1159,20 @@ fn tapar_mensaje(c: &Transaction, id: i64) -> rusqlite::Result<()> {
 
 fn en_cola(fila: &Row) -> rusqlite::Result<EnCola> {
     Ok(EnCola { id: fila.get(0)?, envio: json(serde_json::from_str(&fila.get::<_, String>(1)?))? })
+}
+
+/// Al bifurcar. Lo que se gastó, las propuestas y los ayudantes son del hilo donde pasaron.
+fn viaja(contenido: &Contenido) -> bool {
+    !matches!(
+        contenido,
+        Contenido::Consumo(_)
+            | Contenido::Contexto { .. }
+            | Contenido::Propuesta(_)
+            | Contenido::PropuestaAbierta { .. }
+            | Contenido::Ayudante { .. }
+            | Contenido::EspacioLiberado { .. }
+            | Contenido::Entrega(_)
+    )
 }
 
 fn agregar(

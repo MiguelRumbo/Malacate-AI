@@ -1,0 +1,244 @@
+.integraciones {
+  display: flex;
+  gap: 32px;
+  width: 100%;
+  max-width: calc(var(--columna) + 240px + var(--panel));
+  margin: 0 auto;
+  padding: 24px;
+  overflow-wrap: anywhere;
+}
+
+.integraciones-lista {
+  flex: 1;
+  min-width: 0;
+}
+
+.integraciones h1,
+.integraciones-panel > h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.integraciones h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-size: 14px;
+}
+
+.integraciones p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.integraciones small {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.integraciones [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.integraciones header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.integraciones header > div:first-child {
+  flex: 1;
+}
+
+.integraciones ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.integraciones pre {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radio-boton);
+  background: var(--hundido);
+  color: var(--tinta);
+  font-size: 12px;
+  white-space: pre-wrap;
+}
+
+.integraciones-tabla {
+  display: grid;
+  align-items: stretch;
+}
+
+.integraciones-tabla h2 {
+  margin: 0;
+  padding: 24px 0 4px;
+  font-size: 15px;
+}
+
+.integraciones-tabla > p {
+  padding: 4px 0;
+}
+
+.integraciones-ia {
+  display: flex;
+  padding-bottom: 8px;
+  align-items: center;
+  gap: 8px;
+}
+
+.integracion,
+.uso {
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.integracion {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  min-height: 52px;
+  margin-left: -10px;
+  padding: 6px 10px;
+  border-radius: var(--radio-boton);
+}
+
+.integracion:hover,
+.integracion[aria-expanded="true"] {
+  background: var(--hundido);
+}
+
+.integracion strong {
+  font-weight: 500;
+}
+
+.integracion small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* El hilo de cada IA baja por su columna y se anuda en lo que usa. */
+.uso {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 22px;
+  color: var(--tinta3);
+  font-size: 13px;
+}
+
+.uso::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 3px;
+  background: var(--ia);
+  content: "";
+}
+
+.uso > span {
+  position: absolute;
+  left: -2px;
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--tinta);
+  border-radius: 50%;
+  background: var(--superficie);
+  opacity: 0;
+}
+
+.uso.lista,
+.uso.falta {
+  color: var(--tinta);
+}
+
+.uso.lista > span {
+  opacity: 1;
+}
+
+.uso.falta {
+  color: var(--grana-texto);
+}
+
+button.uso:hover {
+  text-decoration: underline;
+}
+
+.integraciones-panel {
+  display: flex;
+  flex: 0 0 var(--panel);
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 24px;
+  border-left: 1px solid var(--linea-suave);
+}
+
+.integraciones-panel form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.integraciones-botones,
+.integraciones-seguro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.integraciones-seguro {
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+}
+
+.integraciones-seguro > strong,
+.integraciones-seguro > p,
+.integraciones-seguro > span {
+  flex-basis: 100%;
+}
+
+.integraciones-herramientas li {
+  display: flex;
+  flex-direction: column;
+}
+
+.integraciones-hallada {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+@media (max-width: 1240px) {
+  .integraciones {
+    flex-direction: column;
+  }
+
+  .integraciones-panel {
+    flex-basis: auto;
+    padding: 24px 0 0;
+    border-top: 1px solid var(--linea-suave);
+    border-left: 0;
+  }
+}

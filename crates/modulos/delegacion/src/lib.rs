@@ -19,7 +19,7 @@ use std::time::{Duration, Instant};
 
 /// Bytes de un mensaje, sin su salto de línea.
 const MAXIMO: usize = 1 << 20;
-const CONEXIONES: usize = 32;
+const CONEXIONES: usize = 64;
 /// El puente manda la llave nada más conectar: quien tarda más no es él, y ocupa un lugar.
 const PLAZO_LLAVE: Duration = Duration::from_secs(2);
 /// Para leer el mensaje y, aparte, para escribir la respuesta.

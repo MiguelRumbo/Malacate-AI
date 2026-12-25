@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.4.0.
+//! Contrato de `motores`, versión 0.7.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -64,6 +64,26 @@ pub struct Pedido {
     pub ayudantes: Option<ServidorAyudantes>,
     /// Carpetas de fuera que puede leer, nunca cambiar.
     pub lecturas: Vec<PathBuf>,
+    /// PNG, JPEG o WebP, que la persona mandó con el mensaje.
+    pub imagenes: Vec<PathBuf>,
+    /// Esquema JSON de la respuesta. La CLI que no lo admite contesta con texto.
+    pub formato: Option<String>,
+    pub revisor: Option<Revision>,
+}
+
+/// Los revisores que alguna CLI trae hechos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Revisor {
+    Codigo,
+    Seguridad,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Revision {
+    pub cual: Revisor,
+    /// El commit desde el que se revisa. `None`: lo que no está guardado en Git.
+    pub desde: Option<String>,
 }
 
 /// Tokens de un turno. Las partes no se repiten entre sí. `None` es «no informado».
@@ -90,6 +110,10 @@ pub enum EventoMotor {
     /// La IA ya recibió el mensaje. El id sirve para retomar la conversación.
     Sesion(String),
     Texto(String),
+    /// La respuesta, en JSON y con la forma de `Pedido.formato`.
+    ConFormato(String),
+    /// La CLI no admite imágenes: el mensaje salió sin ellas y se lo dice a la IA.
+    ImagenesSinVer,
     AccionInicia {
         id: String,
         que: String,
@@ -125,7 +149,11 @@ impl EventoMotor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Decision {
     Permitir,
-    Negar { motivo: String },
+    /// Solo para `Accion::Preguntar`: una lista por pregunta.
+    Contestar(Vec<Vec<String>>),
+    Negar {
+        motivo: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -159,6 +187,10 @@ pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
     /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
     fn modos(&self) -> Vec<Modo>;
+    /// En ese modo, lo que corre no puede salir a internet aunque la persona lo permita.
+    fn sin_internet(&self, _: Modo) -> bool {
+        false
+    }
     fn version(&self) -> Result<String, ErrorMotor>;
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor>;

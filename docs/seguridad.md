@@ -54,7 +54,34 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Archivos adjuntos | Un secreto o un archivo privado llega a una empresa no deseada | Aviso antes de guardar y elección de IAs por archivo; la apagada no ve ni el nombre | RF-54 |
 | Archivos adjuntos | Abrirlos deja a la IA salir de su copia | Solo lectura, con la ruta resuelta, y solo con programas que nada más leen | RF-54 |
 | Hábitos guardados | Se conserva más de lo que la persona espera | Solo conteos, en este equipo, visibles y borrables | RF-53 |
-| Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app | RF-46 |
+| Publicar | Sale algo que la persona no vio, o a otro lugar | Se enseñan destino, quién lo verá, commits y archivos; sale ese commit exacto o nada; nunca a la rama principal ni forzando | RF-41 |
+| Publicar | Un gancho o la configuración de la copia desvía o ejecuta algo | Se sube desde un repositorio prestado que no los tiene, solo por https | RF-41 |
+| Publicar | Se va una contraseña | Aviso por archivo y casilla obligatoria. Solo reconoce formas conocidas | RF-41 |
+| Clave de GitHub | Malacate o una IA la leen | La guarda y la usa `gh`; nunca pasa por Malacate | RNF-02 |
+| Unir | Alguien sube otra cosa entre que se ve y se une | GitHub solo une el commit que se vio | RF-45 |
+| Textos de GitHub | Un comentario da órdenes a la IA | Va en una cerca que no puede cerrar y la persona lo lee antes de enviarlo | RF-45 |
+| Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app: ventana aparte, sin permisos, y solo páginas de este equipo. Probado en Linux con una página hostil | RF-46 |
+| Página de una IA | La página compra, publica o se lleva datos | En internet se pregunta abrir, pulsar y escribir, también en Sin freno; la ventana no sale de lo que se permitió | RF-70 |
+| Página de una IA | El botón cambia entre que se aprueba y se pulsa | Se lee otra vez justo antes; si cambió, no se pulsa | RF-70 |
+| Página de una IA | Usa las sesiones de la persona, o llega a la red de casa | Nace vacía; en internet solo `https` y con nombre | RF-70 |
+| Página de una IA | Da órdenes a la IA o toca Malacate | Llega marcada como información; sin acceso a la app, probado en Linux con una página hostil | RF-70 |
+| Comparar a ciegas | La pantalla recibe quién hizo cada una y la elección deja de ser ciega | El motor no lo envía: ni en listas, avisos, ramas ni textos | RF-61 |
+| Memoria | Una IA guarda algo falso que después reciben todas | Solo propone; nada se guarda sin que la persona lo acepte | RF-52 |
+| Conectores | Un repositorio trae el suyo, o planta su versión del programa | No se leen conectores del repositorio; corre en una carpeta de Malacate y con el entorno mínimo | RF-50 |
+| Conectores | Se aprueba un programa y se abre otro | Se aprueba programa, argumentos y variables exactos; si cambian, se apaga y pierde sus permisos | RF-50 |
+| Conectores | La clave se guarda, la ve la IA o sale en un error | Solo se guarda el nombre de la variable; su valor se tapa en todo lo que contesta | RF-50 |
+| Conectores | Su respuesta da órdenes a la IA | Viaja marcada como información; cada uso pregunta con los datos a la vista | RF-50 |
+| Conectores | Una herramienta permitida cambia lo que hace | Si cambia su descripción, se olvida el permiso y se rechaza ese uso | RF-50 |
+| Skills | Un enlace lleva a la IA a leer otra parte del equipo | Se copia sin enlaces ni credenciales, y la IA solo la puede leer | RF-50 |
+| Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; no se leen agentes del repositorio | RF-51 |
+| Pipelines | Se aprueba una cosa y sigue otra | El visto bueno lleva una huella de lo que se vio; si cambió, se rechaza | RF-60 |
+| Pipelines | Publica solo, o una revisión da vueltas y gasta la cuota | Publicar siempre lo hace la persona; dos vueltas y pregunta | RF-60 |
+| Pipelines | Un comando no termina, llena el disco o deja algo corriendo | 15 minutos, 64 MB y se corta todo su grupo | RF-60 |
+| Agenda | Gasta la cuota o publica sin nadie delante | Una vez al día por cita, ninguna si la anterior sigue; no hay Sin freno y lo delicado espera a la persona | RF-76 |
+| Imagen de un mensaje | Enseña algo privado, trae el lugar donde se tomó o no es una imagen | Se avisa que sale del equipo; se vuelve a dibujar sin sus datos ocultos, y el motor solo acepta PNG, JPEG o WebP por su contenido | RF-79 |
+| Nube de una IA | Se va código del trabajo, otras ramas o lo que no está guardado | Viene apagada y cada proyecto dice quién lo recibe; se ve antes; la CLI corre en una copia que solo tiene la rama ya publicada | RF-71 |
+| Nube de una IA | El encargo se vuelve una opción de la CLI, o su salida enseña un enlace falso | Es un solo argumento, y solo se guardan enlaces del sitio de esa IA | RF-71 |
+| Terminal | Una IA o una página escribe en ella, o lee lo que sale | Solo la abre y la usa la ventana principal; lo que pasa ahí no va a ninguna IA ni se guarda. Se puede apagar | RF-75 |
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Ganchos, monitores, filtros y firmas anulados; se probó con repos hostiles | RF-23 |
 | Leer un repo ajeno | Una carpeta `.git` fabricada muestra el historial de otro repo | Se rechazan las que apuntan fuera, las que tienen enlaces por dentro y las que toman objetos de otro repo | RF-23 |
 | Escribir en el proyecto | Un enlace simbólico lleva la escritura a otro lugar | Resolver la ruta real y rechazar lo que salga | RF-31 |
@@ -67,6 +94,8 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Carpeta registrada | Se cambia por un enlace a otro lugar | Se comprueba al abrir cada turno | RF-10 |
 | Salida de una acción | Llena el disco o congela la ventana | Se recorta a 64 KB por tramo | RF-12 |
 | Texto de la IA en pantalla | Contenido que ejecuta código en la ventana | Mostrar como texto, sin HTML crudo; política de contenido estricta | RNF-03 |
+| Respaldos | Un secreto que esperaba su turno, o algo ya borrado, dura más en la copia | Se tapa en la copia; solo la persona puede leerlos; la pantalla dice que lo borrado sigue ahí y deja borrarlos | RF-83 |
+| Banco de contraseñas | Alguien copia el archivo, la IA la lee de la página, o una página falsa la recibe | Cifrado con la maestra; se escribe, se envía y se tapa; solo en el sitio exacto y si la persona elige cada vez | RF-84 |
 
 ## Riesgos abiertos
 
@@ -87,6 +116,11 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - **Codex** cumple las reglas personales de `~/.codex/rules` sin consultar. Falta avisar si existen.
 - **Lo que corre por dentro** una prueba, compilación o instalación no se ve. Contenerlo pide aislar el proceso.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.
+- **El comando de un pipeline** corre con los permisos de la persona y sin preguntar. Lo escribe ella, pero puede ejecutar un script que la IA acaba de cambiar.
+- **El programa de un conector** corre con los permisos de la persona y con internet: no se encierra. Puede cambiar lo que hace por dentro sin cambiar su descripción, y con `npx` sin versión fija puede bajar otra.
+- **Lo programado** usa los permisos que la persona ya dio para siempre en ese proyecto, igual que cualquier hilo en Auto.
+- **La terminal** ejecuta lo que se escriba con los permisos de la persona y sin freno, como cualquier terminal. Una IA podría dejar en la carpeta un archivo que se ejecute al correr un comando ahí.
+- Quien use Antigravity y ya tenga un servidor propio llamado `malacate` en su configuración podría confundir a la IA.
 - `git add .` puede guardar un `.env` que el proyecto no ignore. Publicarlo siempre pregunta.
 - Una IA podría saltarse los límites de los ayudantes ejecutando otra CLI desde la terminal.
 

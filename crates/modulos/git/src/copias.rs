@@ -6,7 +6,7 @@ use super::*;
 const LIMITE: Duration = Duration::from_secs(300);
 const INTENTOS: u32 = 99;
 
-pub fn crear(carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
+pub fn crear(carpeta: &Path, lugar: &Path, nombre: &str, desde: Option<&str>) -> Result<Creada, ErrorGit> {
     if nombre.is_empty()
         || nombre.starts_with('-')
         || !nombre.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
@@ -14,11 +14,17 @@ pub fn crear(carpeta: &Path, lugar: &Path, nombre: &str) -> Result<Creada, Error
         return Err(error("Ese nombre no sirve para una copia."));
     }
     let (repo, comun) = abrir(carpeta)?;
-    let desde = repo.correr(&["rev-parse", "--verify", "HEAD^{commit}"], &[], &[]);
-    let desde = desde.map_err(|_| error("El proyecto todavía no tiene nada guardado en Git."))?;
+    let pedido = desde.map_or(Ok("HEAD"), |d| {
+        super::salida::es_commit(d).then_some(d).ok_or_else(|| error("Eso no es un commit."))
+    })?;
+    let desde = repo.correr(&["rev-parse", "--verify", &format!("{pedido}^{{commit}}")], &[], &[]);
+    let desde = desde.map_err(|_| match pedido {
+        "HEAD" => error("El proyecto todavía no tiene nada guardado en Git."),
+        _ => error("Ese commit no está en este equipo."),
+    })?;
     let desde = String::from_utf8(desde).map_err(|_| error("Git respondió algo que no entendí."))?.trim().to_string();
     let filtros = repo.filtros()?;
-    let sin_guardar = leer(&repo.carpeta, super::LIMITE)?.map_or(0, |e| e.total);
+    let sin_guardar = leer_con(&repo.carpeta, super::LIMITE, false)?.map_or(0, |e| e.total);
     carpeta_propia(lugar)?;
 
     let hay_rama = |rama: &str| repo.correr(&["show-ref", "--verify", &format!("refs/heads/{rama}")], &[], &[]).is_ok();

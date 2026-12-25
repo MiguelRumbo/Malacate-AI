@@ -6,7 +6,7 @@
 
 **Diseño:** pantallas 08 y 13. [Capacidades de cada CLI](../investigacion/capacidades-cli.md).
 
-**Estado:** solo alcance. Cada corte empieza con una investigación corta que termina en un ADR y en su plan detallado. Es la parte con más riesgo: aquí una IA actúa fuera del proyecto.
+**Estado:** 6A y 6B construidas y probadas con IAs simuladas ([ADR 0031](../adr/0031-una-ia-usa-el-navegador.md) y [ADR 0035](../adr/0035-mandar-a-la-nube-de-una-ia.md)); de 6C, solo alcance. Cada corte empieza con una investigación corta que termina en un ADR y en su plan detallado. Es la parte con más riesgo: aquí una IA actúa fuera del proyecto.
 
 ## Orden
 
@@ -28,10 +28,12 @@ Ya decidido: perfil vacío, sin cookies de la persona; `localhost` sin preguntar
 
 ## 6B. Sesiones de nube
 
-Averiguar, con las cuentas de MiguelRumbo:
-- [ ] Qué deja hacer cada CLI hoy: mandar, listar, leer el avance y traer. La pantalla 08 supone que cada una ofrece algo distinto.
-- [ ] Si usa el límite del plan o se cobra aparte.
-- [ ] Qué se sube exactamente, y cómo mostrarlo antes.
+Averiguado en su documentación; falta verlo con las cuentas de MiguelRumbo:
+- [x] Qué deja hacer cada CLI hoy: mandar, listar, leer el avance y traer. La pantalla 08 supone que cada una ofrece algo distinto.
+- [x] Si usa el límite del plan o se cobra aparte.
+- [x] Qué se sube exactamente, y cómo mostrarlo antes.
+
+Lo que salió está en [sesiones de nube](../investigacion/2026-12-24-sesiones-de-nube.md).
 
 Ya decidido: mandar un hilo a la nube **sube el código a esa empresa**, así que cada envío enseña qué sale y pide permiso; hay una lista por proyecto de qué IAs pueden recibirlo; un proyecto del trabajo nunca se envía.
 
@@ -54,4 +56,6 @@ Condición mínima: una ventana elegida por la persona, un botón para detener q
 
 ## Estado para retomar
 
-- Hechas: ninguna. No empezar sin su sí.
+- MiguelRumbo pidió 6A el 2026-12-24, con notas sobre los elementos y un banco de credenciales propio. El orden está en la [calificación](../calificacion.md#lo-que-sigue-en-orden).
+- Pidió seguir «con todo lo pendiente» el mismo día: se hizo 6B, apagada de fábrica y sin mandar nada real.
+- 6C: falta su ejemplo real. No empezar sin él.

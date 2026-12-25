@@ -51,8 +51,8 @@ test("RF-30: rf_30_la_propuesta_se_cambia_y_se_abre_una_sola_vez", async () => {
   expect(boton(p.abriendo).disabled).toBe(true);
   expect(puente.abrirPropuesta).toHaveBeenCalledTimes(1);
   expect(puente.abrirPropuesta).toHaveBeenCalledWith(1, 4, [
-    { titulo: "Pago nuevo", envio: { texto: "Cobrar con tarjeta", tarea: "Implementar", ia: null, modelo: null, esfuerzo: null, modo: "Plan" } },
-    { titulo: "Correo", envio: { texto: "Avisar por correo", tarea: "Documentar", ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto" } },
+    { repositorio: null, agente: null, titulo: "Pago nuevo", envio: { texto: "Cobrar con tarjeta", tarea: "Implementar", ia: null, modelo: null, esfuerzo: null, modo: "Plan" } },
+    { repositorio: null, agente: null, titulo: "Correo", envio: { texto: "Avisar por correo", tarea: "Documentar", ia: "Codex", modelo: null, esfuerzo: null, modo: "Auto" } },
   ]);
   await act(async () => terminar());
   expect(screen.getByText(p.yaAbierta)).toBeTruthy();
@@ -158,10 +158,10 @@ test("RF-39: rf_39_cambiar_de_ia_detiene_y_sigue_con_otra_del_proyecto", async (
 });
 
 test("RF-39: rf_39_sin_ayudantes_lo_dice_y_apagados_se_encienden", async () => {
-  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: false } });
+  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false } });
   expect(await screen.findByText(e.vacio)).toBeTruthy();
   await usuario.click(await screen.findByRole("button", { name: e.encender }));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false });
   await waitFor(() => expect(screen.queryByText(e.apagados)).toBeNull());
 });
 
@@ -184,5 +184,5 @@ test("RF-37: rf_37_los_ayudantes_se_apagan_en_ajustes", async () => {
   expect(interruptor.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText(textos.ajustes.ayudantesDetalle)).toBeTruthy();
   await usuario.click(interruptor);
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: false });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false });
 });

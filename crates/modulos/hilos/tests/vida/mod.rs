@@ -14,7 +14,16 @@ fn sesion(id: &str) -> Paso {
 }
 
 fn nuevo(titulo: &str, objetivo: &str) -> Nuevo {
-    Nuevo { titulo: titulo.into(), envio: envio(objetivo) }
+    Nuevo {
+        agente: None,
+        ciego: false,
+        ensaya: None,
+        pull: None,
+        desde: None,
+        repositorio: None,
+        titulo: titulo.into(),
+        envio: envio(objetivo),
+    }
 }
 
 fn hilo(mundo: &Mundo, id: i64) -> Hilo {
@@ -65,7 +74,16 @@ fn rf_31_lo_que_no_se_puede_abrir_no_deja_copia() {
     assert_eq!(falla(nuevo("  ", "algo")), ErrorHilos::TextoVacio);
     assert_eq!(falla(nuevo("a", " ")), ErrorHilos::TextoVacio);
     // RF-11: la lista de IAs también vale para un hilo nuevo.
-    let con_codex = Nuevo { envio: Envio { ia: Some(Ia::Codex), ..envio("algo") }, titulo: "a".into() };
+    let con_codex = Nuevo {
+        agente: None,
+        ciego: false,
+        ensaya: None,
+        pull: None,
+        desde: None,
+        repositorio: None,
+        envio: Envio { ia: Some(Ia::Codex), ..envio("algo") },
+        titulo: "a".into(),
+    };
     assert_eq!(falla(con_codex), ErrorHilos::IaNoPermitida);
     assert!(!mundo.carpeta.path().join("Malacate").exists());
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
@@ -301,6 +319,7 @@ fn rf_32_lo_que_excede_espera_y_sale_en_orden() {
     mundo.claude.guion(vec![Paso::Espera(llave.clone()), fin()]);
     trabajan[1].1.abrir();
     esperar("el cuarto", || hilo(&mundo, cuatro).estado == Estado::Trabajando);
+    esperar("que abra su IA", || mundo.abiertas() == 3);
     mundo.dejar_leer();
     assert_eq!((hilo(&mundo, cinco).estado, mundo.abiertas()), (Estado::EsperaLugar, 3));
     llave.abrir();
@@ -319,7 +338,16 @@ fn rf_32_esperar_cuota_suelta_el_lugar() {
     let uno = mundo.hilos.abrir(1, nuevo("uno", "uno")).unwrap().hilo.id;
     esperar("la cuota", || matches!(hilo(&mundo, uno).estado, Estado::EsperaCuota { .. }));
     mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
-    let con_codex = Nuevo { titulo: "dos".into(), envio: Envio { ia: Some(Ia::Codex), ..envio("dos") } };
+    let con_codex = Nuevo {
+        agente: None,
+        ciego: false,
+        ensaya: None,
+        pull: None,
+        desde: None,
+        repositorio: None,
+        titulo: "dos".into(),
+        envio: Envio { ia: Some(Ia::Codex), ..envio("dos") },
+    };
     let dos = mundo.hilos.abrir(1, con_codex).unwrap().hilo.id;
     quieto(&mundo, dos);
     mundo.hilos.cerrar();
@@ -405,4 +433,91 @@ fn rf_36_nunca_mueve_una_carpeta_donde_empieza_un_turno() {
         llave.abrir();
         quieto(&mundo, h.id);
     }
+}
+
+#[test]
+fn rf_61_un_hilo_ciego_no_sale_por_ningun_lado_hasta_descubrirlo() {
+    let mundo = Mundo::nuevo();
+    mundo.proyectos.ias(vec![Ia::Claude, Ia::Codex]);
+    let avisos = mundo.avisos.escuchar();
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    let limite = Paso::Emite(EventoMotor::Limite { reinicio: None, detalle: "sin cuota".into() });
+    mundo.claude.guion(vec![Paso::Pide("nuevo.txt"), Paso::Respuestas, limite]);
+    let pedido = Nuevo {
+        ciego: true,
+        ensaya: None,
+        pull: None,
+        desde: None,
+        envio: Envio { ia: Some(Ia::Claude), ..envio("haz el pago") },
+        ..nuevo("Pago", "haz el pago")
+    };
+    let id = mundo.hilos.abrir(1, pedido).unwrap().hilo.id;
+    let suyo = || mundo.hilos.ciegos(1).unwrap().into_iter().find(|h| h.id == id).unwrap();
+    // Se quedó sin cuota: ni lo sigue otra IA ni espera.
+    esperar("que pare", || matches!(suyo().estado, Estado::Interrumpido(Motivo::SinCuota { .. })));
+    assert!(mundo.codex.registro.mensajes().is_empty());
+    assert_eq!(mundo.claude.registro.recibidos.lock().unwrap()[0].ayudantes, None);
+    let ver = |hilos: &dyn Hilos| {
+        assert!(hilos.todos(1).unwrap().iter().all(|h| h.id != id));
+        assert!(hilos.resultados(1).unwrap().is_empty());
+    };
+    ver(&*mundo.hilos);
+    let vistos: Vec<Aviso> = avisos.try_iter().collect();
+    assert!(vistos.contains(&Aviso::Comparacion { proyecto: 1 }));
+    let de_hilo = |a: &&Aviso| !matches!(a, Aviso::Comparacion { .. } | Aviso::Aprendido { .. });
+    assert_eq!(vistos.iter().find(de_hilo), None);
+
+    ver(&reabrir(&mundo).2);
+    let avisos = mundo.avisos.escuchar();
+    let hilo = mundo.hilos.descubrir(id, " Pago ").unwrap();
+    assert_eq!((hilo.titulo.as_deref(), hilo.ia), (Some("Pago"), Some(Ia::Claude)));
+    assert_eq!(avisos.try_recv().unwrap(), Aviso::Hilo(hilo.clone()));
+    assert_eq!(mundo.hilos.todos(1).unwrap().into_iter().find(|h| h.id == id), Some(hilo));
+    assert!(mundo.hilos.ciegos(1).unwrap().is_empty());
+}
+
+#[test]
+fn rf_40_juntar_va_a_la_carpeta_del_proyecto_y_espera_a_la_ia() {
+    let mundo = Mundo::nuevo();
+    assert_eq!(mundo.hilos.juntar(mundo.hilo), Err(ErrorHilos::EsPrincipal));
+    let h = trabajado(&mundo, "Pago");
+    let j = mundo.hilos.juntar(h.id).unwrap();
+    assert!(j.rama.starts_with("Pago en ") && j.choca[0] == h.copia.clone().unwrap().display().to_string(), "{j:?}");
+    assert_eq!(hilo(&mundo, h.id).situacion, Situacion::Abierto);
+    mundo.hilos.borrar(h.id).unwrap();
+    assert_eq!(mundo.hilos.juntar(h.id), Err(ErrorHilos::EnPapelera));
+}
+
+#[test]
+fn rf_31_dice_como_instalar_lo_que_le_falta_a_la_copia() {
+    let mundo = Mundo::nuevo();
+    let h = trabajado(&mundo, "Pago");
+    let instalar = || mundo.hilos.entorno(h.id).unwrap().instalar;
+    assert_eq!(instalar(), None, "nada que instalar");
+    assert_eq!(mundo.hilos.entorno(mundo.hilo).unwrap().instalar, None);
+    // El doble dice que cambió todo lo que hay: una IA pudo escribir ese archivo.
+    std::fs::write(copia(&h).join("package-lock.json"), "{}").unwrap();
+    assert_eq!(instalar(), None);
+    mundo.git.5.store(true, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(instalar().as_deref(), Some("npm ci --ignore-scripts"));
+    std::fs::create_dir(copia(&h).join("node_modules")).unwrap();
+    assert_eq!(instalar(), None);
+}
+
+#[test]
+fn rf_34_un_hilo_lee_la_copia_de_otro_y_quien_compara_a_ciegas_no() {
+    let mundo = Mundo::nuevo();
+    let pago = trabajado(&mundo, "Pago");
+    let lecturas = |nuevo: Nuevo| {
+        let van = mundo.claude.registro.mensajes().len();
+        mundo.claude.guion(vec![sesion("h2"), texto("hola"), fin()]);
+        mundo.hilos.abrir(1, nuevo).unwrap();
+        esperar("que le llegue", || mundo.claude.registro.mensajes().len() > van);
+        mundo.claude.registro.recibidos.lock().unwrap().last().unwrap().lecturas.clone()
+    };
+    let suya = copia(&pago).canonicalize().unwrap();
+    assert!(lecturas(nuevo("Correo", "avisa")).contains(&suya));
+    assert!(!lecturas(Nuevo { ciego: true, ..nuevo("A ciegas", "avisa") }).contains(&suya));
+    mundo.hilos.borrar(pago.id).unwrap();
+    assert!(!lecturas(nuevo("Otro", "avisa")).contains(&suya));
 }

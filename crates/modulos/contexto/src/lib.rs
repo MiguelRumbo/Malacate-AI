@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Caracteres.
+/// Una IA que propone sin parar no llena la pantalla.
+const POR_RESPONDER: usize = 20;
 const LARGO_DECISION: usize = 2000;
 
 /// Bytes de texto que viajan en cada hilo nuevo, entre todo lo fijado.
@@ -73,7 +75,16 @@ impl ModuloContexto {
 
 impl Contexto for ModuloContexto {
     fn armar(&self, material: &Material) -> Result<Paquete, ErrorContexto> {
-        let decisiones = self.decisiones(material.proyecto)?;
+        let mut decisiones = self.decisiones(material.proyecto)?;
+        decisiones.extend(material.ensaya.clone().map(|texto| Decision {
+            id: 0,
+            proyecto: material.proyecto,
+            texto,
+            propuso: None,
+            hilo: None,
+            guardada: None,
+            prueba: None,
+        }));
         let mut suyos = Vec::new();
         let mut ajenos = Vec::new();
         let sabia = Sabe::leer(material.sabia.as_deref().unwrap_or("[]"));
@@ -104,7 +115,31 @@ impl Contexto for ModuloContexto {
     }
 
     fn guardar_decision(&self, proyecto: i64, texto: &str) -> Result<Decision, ErrorContexto> {
-        repositorio::insertar_decision(&self.base, proyecto, &revisar(texto)?).map_err(de_base)
+        repositorio::insertar_decision(&self.base, proyecto, &revisar(texto)?, None).map_err(de_base)
+    }
+
+    fn guardar_leccion(
+        &self,
+        proyecto: i64,
+        texto: &str,
+        prueba: &Prueba,
+        propuesta: Option<i64>,
+    ) -> Result<Decision, ErrorContexto> {
+        let texto = revisar(texto)?;
+        let visto = revisar(&prueba.visto).map_err(|e| match e {
+            ErrorContexto::TextoVacio => ErrorContexto::SinPrueba,
+            otro => otro,
+        })?;
+        let prueba = Prueba { visto, ..*prueba };
+        let Some(propuesta) = propuesta else {
+            return repositorio::insertar_decision(&self.base, proyecto, &texto, Some(&prueba)).map_err(de_base);
+        };
+        // Solo la de ese proyecto.
+        if !self.recuerdos(proyecto)?.iter().any(|r| r.id == propuesta) {
+            return Err(ErrorContexto::NoExiste);
+        }
+        let guardada = repositorio::responder(&self.base, propuesta, Some(&texto), Some(&prueba)).map_err(de_base)?;
+        guardada.flatten().ok_or(ErrorContexto::NoExiste)
     }
 
     fn cambiar_decision(&self, id: i64, texto: &str) -> Result<Decision, ErrorContexto> {
@@ -116,6 +151,32 @@ impl Contexto for ModuloContexto {
             true => Ok(()),
             false => Err(ErrorContexto::NoExiste),
         }
+    }
+
+    fn proponer_recuerdo(&self, proyecto: i64, hilo: i64, ia: Ia, texto: &str) -> Result<(), ErrorContexto> {
+        let texto = texto.trim();
+        let limpio = revisar(texto)?;
+        // Tapado no diría nada, y la IA debe saber que ahí no van.
+        if limpio != texto {
+            return Err(ErrorContexto::Secretos(Vec::new()));
+        }
+        if self.recuerdos(proyecto)?.len() >= POR_RESPONDER {
+            return Err(ErrorContexto::NoCabe);
+        }
+        let guardada = self.decisiones(proyecto)?.iter().any(|d| d.texto == limpio);
+        if guardada || !repositorio::proponer(&self.base, proyecto, hilo, ia, &limpio).map_err(de_base)? {
+            return Err(ErrorContexto::YaEsta);
+        }
+        Ok(())
+    }
+
+    fn recuerdos(&self, proyecto: i64) -> Result<Vec<Recuerdo>, ErrorContexto> {
+        repositorio::recuerdos(&self.base, proyecto).map_err(de_base)
+    }
+
+    fn responder_recuerdo(&self, id: i64, guardar: Option<&str>) -> Result<Option<Decision>, ErrorContexto> {
+        let texto = guardar.map(revisar).transpose()?;
+        repositorio::responder(&self.base, id, texto.as_deref(), None).map_err(de_base)?.ok_or(ErrorContexto::NoExiste)
     }
 
     fn adjuntos(&self, proyecto: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
@@ -211,8 +272,9 @@ impl Contexto for ModuloContexto {
         Ok(carpetas)
     }
 
-    fn conoce(&self, proyecto: i64, ia: Ia) -> Result<String, ErrorContexto> {
-        let decisiones = self.decisiones(proyecto)?.into_iter().map(|d| d.texto).collect();
+    fn conoce(&self, proyecto: i64, ia: Ia, ensaya: Option<&str>) -> Result<String, ErrorContexto> {
+        let suyas = self.decisiones(proyecto)?.into_iter().map(|d| d.texto);
+        let decisiones = suyas.chain(ensaya.map(String::from)).collect();
         let adjuntos = self.para(proyecto, Some(ia))?.into_iter().map(|a| (a.id, a.nombre, a.fijado)).collect();
         Sabe { decisiones, adjuntos }.escrito().map_err(|e| ErrorContexto::Base(e.to_string()))
     }

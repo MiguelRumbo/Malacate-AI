@@ -1,11 +1,16 @@
 //! IAs simuladas, para usar la ventana sin gastar cuota: MALACATE_SIMULADO=1.
 
 use crate::taller::Motores;
+use consumo::Registros;
 use contratos::motores::*;
-use contratos::permisos::{Accion, Modo};
+use contratos::permisos::{Accion, Modo, Opcion, Pregunta};
+use contratos::proyectos::Proyecto;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
+use std::io::{Read, Write};
+use std::path::Path;
 use std::sync::Arc;
+use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -14,17 +19,90 @@ struct Simulada(Ia);
 struct Turno {
     pasos: VecDeque<EventoMotor>,
     espera: Option<String>,
+    /// Lo que todavía se está pidiendo a la app.
+    vienen: Option<Receiver<Vec<EventoMotor>>>,
 }
 
 pub fn motores() -> Motores {
     [Ia::Claude, Ia::Codex, Ia::Antigravity].map(|ia| Arc::new(Simulada(ia)) as Arc<dyn Motor>).into()
 }
 
+/// Aparte de los de verdad, que en modo simulado no se tocan.
+pub fn registros(datos: &Path) -> Registros {
+    Registros { claude: Some(datos.join("registros/claude")), codex: Some(datos.join("registros/codex")) }
+}
+
+/// Unas sesiones de hace días, para probar «Lo de antes de Malacate».
+pub fn inventar_registros(datos: &Path, proyectos: &[Proyecto]) {
+    let hoy = nucleo::ahora() / 86_400_000;
+    for proyecto in proyectos {
+        let cwd = proyecto.carpeta.display().to_string();
+        let nombre: String = cwd.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '-' }).collect();
+        let lineas: Vec<String> = (1..=12)
+            .flat_map(|n| {
+                let fecha = format!("{}T1{}:20:00.000Z", dia(hoy - 3 * n), n % 9);
+                let comun = json!({"sessionId": format!("s{}", n / 3), "cwd": cwd, "timestamp": fecha});
+                let mut pide = comun.clone();
+                pide["type"] = json!("user");
+                let mut responde = comun;
+                responde["type"] = json!("assistant");
+                responde["message"] = json!({"id": format!("m{n}"), "model": "claude-sonnet-5-6", "usage": {
+                    "input_tokens": 900 * n, "cache_read_input_tokens": 30_000 * n,
+                    "cache_creation_input_tokens": 2_000 * n, "output_tokens": 700 * n}});
+                [pide.to_string(), responde.to_string()]
+            })
+            .collect();
+        let carpeta = datos.join("registros/claude").join(nombre);
+        let _ = std::fs::create_dir_all(&carpeta)
+            .and_then(|()| std::fs::write(carpeta.join("inventada.jsonl"), lineas.join("\n")));
+    }
+}
+
+/// Días desde 1970 a «2026-12-24».
+fn dia(dias: i64) -> String {
+    let z = dias + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let (d, m) = (doy - (153 * mp + 2) / 5 + 1, if mp < 10 { mp + 3 } else { mp - 9 });
+    format!("{:04}-{m:02}-{d:02}", yoe + era * 400 + i64::from(m <= 2))
+}
+
 fn texto(que: &str) -> EventoMotor {
     EventoMotor::Texto(que.into())
 }
 
-fn guion(mensaje: &str) -> Vec<EventoMotor> {
+/// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba. «inconforme»: siempre.
+fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
+    let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
+    if !mensaje.contains("VEREDICTO:") {
+        return None;
+    }
+    let archivo = pedido.carpeta.join("malacate-demo.md");
+    let veces = std::fs::read_to_string(archivo).map_or(0, |t| t.lines().count().saturating_sub(1));
+    let dicho = if mensaje.contains("inconforme") || mensaje.contains("corrige") && veces < 2 {
+        "- El botón de pago no dice el total.\n\nVEREDICTO: CORREGIR\n"
+    } else {
+        "No encontré nada que rompa algo.\n\nVEREDICTO: BIEN\n"
+    };
+    let mut pasos = vec![texto("Leo los cambios de esta copia.\n\n")];
+    // Antigravity contesta con texto, como la de verdad.
+    if pedido.formato.is_some() && ia != Ia::Antigravity {
+        let corrige = dicho.contains("CORREGIR");
+        let dictamen = serde_json::json!({
+            "veredicto": if corrige { "CORREGIR" } else { "BIEN" },
+            "hallazgos": if corrige { vec!["El botón de pago no dice el total."] } else { vec![] },
+        });
+        pasos.push(EventoMotor::ConFormato(dictamen.to_string()));
+    } else {
+        pasos.push(texto(dicho));
+    }
+    Some(pasos)
+}
+
+fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
     // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     // Al relevar no repite el límite: la que entra lo termina.
@@ -49,6 +127,30 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
         // Uno que el freno no conoce: se puede permitir siempre.
         let accion = Accion::Ejecutar { comando: "python3 precios.py".into(), carpeta: None };
         vec![texto("Reviso los precios.\n\n"), EventoMotor::Permiso(SolicitudPermiso { id: "p1".into(), accion })]
+    } else if mensaje.contains("pregunta") {
+        let opcion = |nombre: &str, detalle: &str| Opcion { nombre: nombre.into(), detalle: detalle.into() };
+        let preguntas = vec![
+            Pregunta {
+                titulo: "Pago".into(),
+                texto: "¿Qué formas de pago pongo?".into(),
+                opciones: vec![
+                    opcion("Tarjeta", "La más usada; cobra comisión"),
+                    opcion("Transferencia", "Sin comisión, y tarda un día"),
+                    opcion("Efectivo", "Solo al recoger"),
+                ],
+                varias: true,
+            },
+            Pregunta {
+                titulo: "Botón".into(),
+                texto: "¿Qué dice el botón?".into(),
+                opciones: vec![opcion("Pagar", ""), opcion("Comprar ahora", "")],
+                varias: false,
+            },
+        ];
+        // «pregunta algo corto»: una sola, que se contesta con un botón.
+        let preguntas = if mensaje.contains("corto") { preguntas[1..].to_vec() } else { preguntas };
+        let accion = Accion::Preguntar { preguntas };
+        vec![texto("Me falta saber algo.\n\n"), EventoMotor::Permiso(SolicitudPermiso { id: "p1".into(), accion })]
     } else if mensaje.contains("largo") {
         (1..=40)
             .map(|n| texto(&format!("{n}. Una línea más de una respuesta larga, para probar **Detener**.\n")))
@@ -59,6 +161,14 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
         vec![texto("Empiezo a revisar.\n"), limite(12)]
     } else if mensaje.contains("falla") {
         vec![texto("Empiezo a revisar.\n"), EventoMotor::Error("La IA simulada se cerró".into())]
+    } else if mensaje.contains("cambia") {
+        let mut pasos = vec![texto("Hago el cambio en la copia de este hilo.\n\n")];
+        pasos.extend(accion("a1", "Edit: malacate-demo.md", true, "Guardado"));
+        pasos.extend(accion("a2", "Bash: cargo test", true, "12 pruebas pasan"));
+        pasos.push(texto("Listo. Míralo en **Cambios**.\n"));
+        // Una IA se nombra a sí misma a cada rato: al comparar a ciegas no debe leerse.
+        pasos.push(texto(&format!("Lo hizo {ia} simulada.\n")));
+        pasos
     } else {
         let mut pasos = vec![texto("Reviso el proyecto y te digo qué encontré.\n\n")];
         pasos.extend(accion("a1", "cargo test", true, "12 pruebas pasan"));
@@ -76,6 +186,22 @@ fn guion(mensaje: &str) -> Vec<EventoMotor> {
         ]);
         pasos
     }
+}
+
+/// Solo toca la copia de un hilo: en la carpeta de la persona nunca escribe.
+fn cambiar(ia: Ia, pedido: &Pedido) {
+    let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
+    let en_copia = pedido.carpeta.ancestors().nth(2).is_some_and(|c| c.ends_with("Malacate"));
+    if !en_copia || pedido.modo == Modo::Plan || !mensaje.contains("cambia") {
+        return;
+    }
+    let archivo = pedido.carpeta.join("malacate-demo.md");
+    if archivo.is_symlink() {
+        return;
+    }
+    let antes = std::fs::read_to_string(&archivo).unwrap_or_else(|_| "# Cambios de prueba\n".into());
+    let vez = antes.lines().count();
+    let _ = std::fs::write(&archivo, format!("{antes}{vez}. Lo escribió {:?} simulada.\n", ia));
 }
 
 /// Pide como lo haría una CLI: todo por el mismo puente, con la llave del turno.
@@ -107,6 +233,88 @@ fn pedir(servidor: &ServidorAyudantes, pedidos: Vec<(&str, Value)>) -> Vec<Event
     eventos.collect()
 }
 
+/// Un mensaje a las herramientas de Malacate.
+fn hablar(servidor: Option<&ServidorAyudantes>, mensaje: &Value) -> Option<Value> {
+    // La llave se lee una vez: con el primer mensaje, su archivo desaparece.
+    static LEIDA: std::sync::Mutex<Option<(std::path::PathBuf, String)>> = std::sync::Mutex::new(None);
+    let archivo = servidor?.llave.as_ref()?;
+    let mut leida = LEIDA.lock().ok()?;
+    if leida.as_ref().is_none_or(|(de, _)| de != archivo) {
+        *leida = Some((archivo.clone(), std::fs::read_to_string(archivo).ok()?));
+    }
+    let secreto = leida.as_ref()?.1.clone();
+    drop(leida);
+    let (puerto, llave) = secreto.split_once('\n')?;
+    let mut conexion = std::net::TcpStream::connect(("127.0.0.1", puerto.parse().ok()?)).ok()?;
+    conexion.write_all(format!("{llave}{mensaje}\n").as_bytes()).ok()?;
+    let mut respuesta = String::new();
+    conexion.read_to_string(&mut respuesta).ok()?;
+    serde_json::from_str(&respuesta).ok()
+}
+
+/// Usa una herramienta y lo cuenta como lo haría una IA.
+fn usar(servidor: Option<&ServidorAyudantes>, nombre: &str, datos: &Value) -> (bool, Vec<EventoMotor>) {
+    let parametros = json!({"name": nombre, "arguments": datos});
+    let llamada = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": parametros});
+    let resultado = hablar(servidor, &llamada).unwrap_or_default()["result"].take();
+    let salida = resultado["content"][0]["text"].as_str().unwrap_or("Sin respuesta").to_string();
+    let bien = resultado["isError"] == false;
+    let id = format!("{nombre} {datos}");
+    let pasos = vec![
+        EventoMotor::AccionInicia { id: id.clone(), que: format!("malacate/{nombre}") },
+        EventoMotor::AccionTermina { id, bien, salida },
+    ];
+    (bien, pasos)
+}
+
+/// «conector»: usa la primera herramienta de un conector que le hayan dado.
+fn con_conector(servidor: Option<&ServidorAyudantes>, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    const NINGUNO: &str = "No tengo ningún conector. Enciende uno en **Equipo**, **Integraciones**, y dámelo.\n";
+    let lista = hablar(servidor, &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"})).unwrap_or_default();
+    let nombre = |h: &Value| h["name"].as_str().filter(|n| n.contains("__")).map(String::from);
+    let Some(nombre) = lista["result"]["tools"].as_array().into_iter().flatten().find_map(nombre) else {
+        return avisar(vec![texto(NINGUNO)]);
+    };
+    let (bien, mut pasos) = usar(servidor, &nombre, &json!({"texto": "ayer"}));
+    pasos.push(texto(if bien { "Listo, eso dice el conector.\n" } else { "No lo pude usar. Sigo sin él.\n" }));
+    avisar(pasos);
+}
+
+/// «navega localhost:3000 escribe 2 hola pulsa 3»: abre esa página y hace eso, en ese orden.
+fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    let mut palabras =
+        mensaje.split_whitespace().skip_while(|p| !p.to_lowercase().contains("navega")).skip(1).peekable();
+    let Some(lugar) = palabras.next() else {
+        return avisar(vec![texto("Dime a dónde: por ejemplo, «navega localhost:3000 pulsa 1».\n")]);
+    };
+    let direccion = if lugar.contains("://") { lugar.to_string() } else { format!("http://{lugar}") };
+    let mut pedidos = vec![("navegador_abrir", json!({"direccion": direccion}))];
+    while let Some(que) = palabras.next() {
+        let elemento = palabras.peek().and_then(|n| n.parse::<u64>().ok());
+        if que == "entra" {
+            pedidos.push(("navegador_entrar", json!({})));
+            continue;
+        }
+        match (que, elemento) {
+            ("pulsa", Some(n)) => pedidos.push(("navegador_pulsar", json!({"elemento": n}))),
+            ("escribe", Some(n)) => {
+                palabras.next();
+                let campo = json!({"elemento": n, "texto": palabras.next().unwrap_or_default()});
+                pedidos.push(("navegador_escribir", json!({"campos": [campo]})));
+            }
+            _ => {}
+        }
+    }
+    for (nombre, datos) in pedidos {
+        let (bien, pasos) = usar(servidor, nombre, &datos);
+        avisar(pasos);
+        if !bien {
+            return avisar(vec![texto("No pude seguir en la página.\n")]);
+        }
+    }
+    avisar(vec![texto("Listo, ya hice eso en la página.\n")]);
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -117,6 +325,11 @@ fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<Even
         let mut pasos = vec![texto("Esto se puede repartir. Pido dos ayudantes.\n\n")];
         pasos.extend(pedir(servidor, vec![("delegar", revisar), ("delegar", hacer)]));
         pasos.push(texto("Quedaron trabajando. Te aviso cuando terminen.\n"));
+        Some(pasos)
+    } else if mensaje.contains("recuerda") {
+        let decision = json!({"texto": "Los precios siempre incluyen IVA y se guardan en centavos."});
+        let mut pasos = vec![texto("Esto lo deberían saber todas. Lo propongo para la memoria del proyecto.\n\n")];
+        pasos.extend(pedir(servidor, vec![("proponer_recuerdo", decision)]));
         Some(pasos)
     } else if mensaje.contains("divide") {
         let partes = json!({"partes": [
@@ -175,10 +388,40 @@ impl Motor for Simulada {
         })
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        cambiar(self.0, &pedido);
+        let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
+        let navega = mensaje.to_lowercase().contains("navega");
+        if navega || mensaje.to_lowercase().contains("conector") {
+            // Aparte: la respuesta espera a la persona, y a ella se le pregunta desde el turno.
+            let (enviar, vienen) = mpsc::channel();
+            std::thread::spawn(move || {
+                let avisar = |pasos| drop(enviar.send(pasos));
+                match navega {
+                    true => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    false => con_conector(pedido.ayudantes.as_ref(), &avisar),
+                }
+            });
+            let dice = if navega { "Abro la página.\n\n" } else { "Busco en tus conectores.\n\n" };
+            let pasos = [EventoMotor::Sesion("simulada".into()), texto(dice)];
+            return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
+        }
         let mut pasos = VecDeque::from([EventoMotor::Sesion("simulada".into())]);
+        if let Some(revision) = &pedido.revisor {
+            let que = format!("Revisor simulado ({:?}): el botón de pago no dice el total.\n", revision.cual);
+            pasos.extend([texto(&que), EventoMotor::Fin]);
+            return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
+        }
+        if !pedido.imagenes.is_empty() {
+            let pesan = pedido.imagenes.iter().filter_map(|r| std::fs::metadata(r).ok()).map(|m| m.len()).sum::<u64>();
+            let varias = pedido.imagenes.len();
+            pasos.push_back(texto(&format!(
+                "Imágenes que recibí: {varias} ({pesan} bytes). De mentira, no las veo.\n\n"
+            )));
+        }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
-        pasos.extend(repartido.unwrap_or_else(|| guion(&pedido.mensaje)));
-        Ok(Box::new(Turno { pasos, espera: None }))
+        let pasos_de = || veredicto(self.0, &pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
+        pasos.extend(repartido.unwrap_or_else(pasos_de));
+        Ok(Box::new(Turno { pasos, espera: None, vienen: None }))
     }
 }
 
@@ -188,6 +431,15 @@ impl Sesion for Turno {
         if self.espera.is_some() {
             return Ok(None);
         }
+        if self.pasos.is_empty()
+            && let Some(vienen) = &self.vienen
+        {
+            match vienen.try_recv() {
+                Ok(pasos) => self.pasos.extend(pasos),
+                Err(TryRecvError::Empty) => return Ok(None),
+                Err(TryRecvError::Disconnected) => self.vienen = None,
+            }
+        }
         let paso = self.pasos.pop_front().unwrap_or(EventoMotor::Fin);
         if let EventoMotor::Permiso(solicitud) = &paso {
             self.espera = Some(solicitud.id.clone());
@@ -196,16 +448,20 @@ impl Sesion for Turno {
     }
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
         self.espera.take_if(|e| e == permiso).ok_or(ErrorMotor::PermisoVencido)?;
-        self.pasos.push_back(texto(if decision == Decision::Permitir {
-            "Listo, quedó hecho (de mentira).\n"
-        } else {
-            "De acuerdo, no hice nada.\n"
-        }));
+        self.pasos.push_back(match decision {
+            Decision::Permitir => texto("Listo, quedó hecho (de mentira).\n"),
+            Decision::Contestar(r) => {
+                let dichas: Vec<String> = r.iter().map(|una| una.join(" y ")).collect();
+                texto(&format!("Va con: {}.\n", dichas.join("; ")))
+            }
+            Decision::Negar { .. } => texto("De acuerdo, no hice nada.\n"),
+        });
         Ok(())
     }
     fn interrumpir(&mut self) -> Result<(), ErrorMotor> {
         self.espera = None;
         self.pasos.clear();
+        self.vienen = None;
         Ok(())
     }
 }

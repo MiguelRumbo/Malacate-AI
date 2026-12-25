@@ -1,7 +1,7 @@
 import type { Informe, Suma } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Barras } from "./Barras";
-import { duracion, numero } from "./formato";
+import { duracion, numero, tiempo } from "./formato";
 import { deIa, porIa } from "./Resumen";
 
 const t = textos.consumo;
@@ -13,11 +13,11 @@ function Celdas({ suma, tope, clave }: { suma: Suma; tope: number; clave?: strin
       <td>{numero(suma.turnos)}</td>
       <td>
         {tope > 0 && <i className={`consumo-barra ia-${clave}`} style={{ width: `${(suma.trabajo / tope) * 80}px` }} aria-hidden="true" />}
-        {duracion(suma.trabajo)}
+        {tiempo(suma, suma.trabajo)}
       </td>
-      <td>{duracion(suma.reloj)}</td>
-      <td>{duracion(suma.espera_permiso)}</td>
-      <td>{duracion(suma.espera_cuota)}</td>
+      <td>{tiempo(suma, suma.reloj)}</td>
+      <td>{tiempo(suma, suma.espera_permiso)}</td>
+      <td>{tiempo(suma, suma.espera_cuota)}</td>
     </>
   );
 }
@@ -64,6 +64,7 @@ export function Tiempo({ ia, hora }: { ia: Informe; hora: Informe }) {
           </table>
         </div>
         <small>{t.relojNoSuma}</small>
+        {ia.total.anteriores > 0 && <small>{t.anterior.enInforme(ia.total.anteriores)}</small>}
       </section>
       {pico.valor > 0 && (
         <section>

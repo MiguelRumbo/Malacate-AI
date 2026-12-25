@@ -1,0 +1,98 @@
+.nube,
+.nube form,
+.nube section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.nube {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.nube h1 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.nube h2 {
+  margin: 16px 0 0;
+  font-size: 16px;
+}
+
+.nube p {
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.nube p[role="alert"],
+.nube-falta p {
+  color: var(--grana-texto);
+}
+
+.nube small {
+  display: block;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.nube dl {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 12px 16px;
+  margin: 0;
+}
+
+.nube dt {
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.nube dd {
+  margin: 0;
+}
+
+.nube-falta,
+.nube-permiso {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+.nube-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nube ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nube li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--linea);
+}
+
+.nube li > div {
+  flex: 1;
+  min-width: 0;
+}

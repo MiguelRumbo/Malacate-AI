@@ -5,7 +5,7 @@ import type { Motor, Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
-import { usable } from "./motores";
+import { usable } from "./eleccion";
 import "./motores.css";
 
 const t = textos.relevo;

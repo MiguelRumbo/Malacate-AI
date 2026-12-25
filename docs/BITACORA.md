@@ -462,3 +462,327 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [MiguelRumbo] Unir los PR 8, 9 y 10, antes de la prueba con IAs reales.
 
 **Comprobado:** `main` quedó idéntico, archivo por archivo, a la rama del 2C que ya había pasado todos los controles.
+
+## 2026-12-24: Etapas 3 en adelante, corte 3A (cambios, panel y mapa)
+
+**Contexto:** [MiguelRumbo] pidió seguir con las etapas 3, 4 y las que alcancen en una rama nueva, solo con simulación, dejando pendiente lo que necesite su sí. También quiere, de otra app que vio: estados en la lista de hilos, panel derecho con pestañas y comparar IAs. El teléfono, al final de todo el desarrollo.
+
+**Hecho:**
+- Cada hilo dice cómo va con marca y palabras; lo que urge va primero. «Te necesita» y «En marcha» juntan todos los proyectos.
+- Panel derecho: Detalles, Cambios, Archivos y Terminal. Se ve qué cambió en el último turno o en todo el hilo, y un comentario en una línea llega a la IA.
+- Mapa de los trabajos frente a lo publicado, encima de la lista.
+- Este equipo, fondo tejido, turno plegado, aviso de hilo listo y riel en miniatura.
+- [ADR 0019](adr/0019-revisar-lo-que-hizo-cada-hilo.md). El diseño de las láminas 29 a 35 está en `diseno/`.
+
+**Decisiones:**
+- [MiguelRumbo] Instalar en la nube solo las librerías que Malacate ya usa. Ninguna dependencia nueva.
+- [Claude→MiguelRumbo] La pestaña Terminal enseña lo que ejecutaron las IAs. Una consola donde escribir pide una dependencia: espera su sí.
+- [Claude→MiguelRumbo] El mapa y la lista van en la misma pantalla, para no repetir lo mismo en dos.
+- [Claude→MiguelRumbo] La pantalla 07 del diseño es el panel ampliado, no otra pantalla.
+
+**Imprevistos:**
+- Las pruebas pasaban, pero la ventana real no marcaba «sin ver»: el motor guardaba el dato y no lo avisaba. Ahora lo avisa y hay prueba.
+- En la nube, `leer_no_ejecuta_nada_del_repositorio` falla en su propio control, porque el `git` de esa máquina ya viene protegido. Con el `git` normal pasó, el 2026-12-24.
+
+**Comprobado:** pruebas de Rust y de pantalla; recorrido en la ventana de Linux con IAs simuladas, en claro y oscuro: abrir dos hilos, cambios, comentario, permiso, relevo, aviso y mapa.
+**Sin comprobar:** IAs reales, Windows, macOS y lector de pantalla. Nadie ha abierto `diseno/malacate-propuesta.fig` en OpenPencil.
+
+## 2026-12-24: Corte 3B, GitHub
+
+**Hecho:**
+- Pantalla GitHub: cada pull request empieza por si se puede unir o qué falta. Se comenta, se pide revisión y se une.
+- Publicar el trabajo de un hilo: antes se ve a dónde va, quién lo verá, qué commits y archivos salen, y cuáles parecen llevar una contraseña.
+- «Pasarlo a un hilo» deja lo que pidieron en la caja del hilo de esa rama, o en el formulario de uno nuevo. No se envía solo.
+- [ADR 0020](adr/0020-github-con-el-programa-oficial.md). GitHub se apaga en Ajustes.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] El pull request se abre como borrador si no se cambia: así no avisa a nadie todavía.
+- [Claude→MiguelRumbo] Desde Malacate no se publica directo en la rama principal.
+- [Claude→MiguelRumbo] En modo simulado GitHub también es inventado. Los archivos que se ven sí son los de la copia.
+
+**Comprobado:** 15 pruebas del módulo con un `gh` de mentira, las de `git` con repositorios reales en este equipo y 169 de pantalla. En la ventana de Linux, simulada: revisar, guardar, publicar y la confirmación de unir.
+**Sin comprobar:** GitHub de verdad. Hace falta un repositorio de prueba.
+
+## 2026-12-24: Corte 3D, vista previa
+
+**Hecho:**
+- Pestaña Navegador: encuentra la página que ya corre en el equipo, la abre en su propia ventana y deja señalar algo con el ratón. La nota llega al hilo con las demás.
+- [ADR 0021](adr/0021-vista-previa-en-ventana-aparte.md), escrito después de probarlo con una página hostil.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Ventana aparte y no dentro del panel, como estaba en el diseño: incrustarla no es estable en Linux.
+- [Claude→MiguelRumbo] Solo páginas de `localhost`. Abrir archivos sueltos del proyecto queda fuera.
+
+**Comprobado:** en la ventana de Linux, con ratón de verdad: señalar un botón no lo pulsa, la nota se guarda, y la página no pudo llamar a la app, irse a otro sitio ni abrir ventanas.
+**Sin comprobar:** Windows, macOS y un proyecto suyo.
+
+## 2026-12-24: Corte 3E, consumo anterior
+
+**Hecho:** en Consumo, con un proyecto elegido, «Lo de antes de Malacate» enseña qué dejaron Claude y Codex en este equipo y lo suma si la persona quiere. [ADR 0022](adr/0022-consumo-anterior.md).
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Se suma solo lo anterior al primer mensaje del proyecto en Malacate. Así no se cuenta doble.
+- [Claude→MiguelRumbo] Lo anterior no entra al aprendizaje.
+
+**Comprobado:** siete pruebas con registros inventados, una con un secreto dentro que no aparece en la base, los errores ni el archivo exportado; y la ventana de Linux en modo simulado.
+**Sin comprobar:** registros de verdad. Contienen conversaciones: espera su sí.
+
+## 2026-12-24: Corte 3C, varios repositorios
+
+**Hecho:** en Trabajo se suman repositorios al proyecto; cada hilo nuevo elige el suyo, y el mapa y GitHub se ven por repositorio. [ADR 0023](adr/0023-varios-repositorios.md). Con esto la etapa 3 tiene sus cinco cortes.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Un hilo trabaja en un solo repositorio. Para dos, se abren dos hilos.
+
+**Comprobado:** con dos repositorios de verdad en pruebas (abrir, cambiar, borrar, restaurar y vaciar) y en la ventana de Linux simulada, abriendo un hilo en el segundo.
+**Sin comprobar:** el diálogo para elegir la carpeta, que se abre fuera de la ventana.
+
+## 2026-12-24: Corte 5B, comparar IAs
+
+**Hecho:** al abrir un hilo, «Lo hacen dos IAs y elijo sin saber cuál es cuál». Módulo `comparaciones` y [ADR 0024](adr/0024-comparar-a-ciegas.md). Se adelantó a la etapa 4 porque es una de las cuatro ideas que pidió MiguelRumbo.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Quién es quién se esconde en el motor: la pantalla no lo recibe hasta elegir.
+- [Claude→MiguelRumbo] Si una no termina se puede elegir igual, pero no se recuerda.
+- [Claude→MiguelRumbo] Lo elegido a ciegas se enseña en Aprendizaje como un gusto; no cambia el reparto.
+
+**Comprobado:** pruebas con dos repositorios y las IAs simuladas que buscan los nombres en todo lo que recibe la pantalla, incluidos los avisos; cerrar la app a medias; y la ventana de Linux de principio a fin.
+**Sin comprobar:** IAs reales. Costaría dos mensajes por comparación.
+
+## 2026-12-24: Corte 4A, memoria
+
+**Hecho:** una IA puede proponer algo para la memoria del proyecto con `proponer_recuerdo`; la persona lo acepta, corrige o descarta. Cada decisión dice quién la propuso y cuándo se guardó, y con cinco o más se puede buscar sin acentos.
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Proponer no pide permiso: no cambia nada hasta que la persona acepta.
+- [Claude→MiguelRumbo] Lo descartado no se vuelve a proponer con el mismo texto.
+
+**Comprobado:** pruebas del motor, de la herramienta y de pantalla, y la ventana de Linux simulada con el mensaje «recuerda».
+**Sin comprobar:** que una IA real la use cuando conviene y no de más.
+
+## 2026-12-24: Corte 4C, agentes
+
+**Hecho:** en Equipo, «Agentes» enseña ocho oficios con su figura tejida. Se cambian, se apagan, se agregan otros y se les pide algo; una IA también puede pedirlos por su nombre. Módulo `agentes` y [ADR 0025](adr/0025-agentes-con-oficio.md).
+
+**Decisiones:**
+- [Claude→MiguelRumbo] El oficio no trae IA: la elige el reparto, salvo que se fije una.
+- [Claude→MiguelRumbo] Sus instrucciones se guardan en Malacate y no en las carpetas de cada CLI.
+
+**Corregido:** un hilo recién abierto podía quedarse sin el color de su IA si el aviso llegaba antes que la respuesta.
+**Comprobado:** el mismo agente con Claude y con Codex de mentira recibe el mismo papel; no puede más que quien lo pide; 186 pruebas de pantalla y la ventana de Linux simulada.
+**Sin comprobar:** IAs reales, y si piden al agente adecuado.
+
+## 2026-12-24: Corte 5A, pipelines
+
+**Hecho:** pestaña Pipelines. Se elige una forma de trabajar, se escribe el objetivo y la app lleva los pasos: una IA planea, espera el visto bueno, construye, otra revisa y se detiene antes de publicar. Se pueden editar y crear. Módulo `pipelines` y [ADR 0026](adr/0026-pipelines-lineales.md).
+
+**Decisiones:**
+- [Claude→MiguelRumbo] Si la revisión pide cambios, vuelve a construir dos veces como mucho; después pregunta.
+- [Claude→MiguelRumbo] Publicar nunca es automático, en ningún modo.
+- [Claude→MiguelRumbo] El comando de comprobación corre sin preguntar otra vez, porque lo escribió la persona.
+
+**Corregido al probarlo:** la cuenta de vueltas se reiniciaba en cada construcción, así que una revisión inconforme no habría parado nunca.
+**Comprobado:** el mismo pipeline da los mismos pasos dos veces; cerrar la app a mitad de una IA, de una espera, de un comando y justo después de enviar, sin repetir ni perder nada; 192 pruebas de pantalla; y la ventana de Linux de principio a fin, con la publicación simulada.
+**Sin comprobar:** IAs reales, y que terminen siempre con un veredicto claro.
+
+## 2026-12-24: Cierre de la noche
+
+**Queda en la rama `feat/etapas-3-en-adelante`:** la etapa 3 completa, los cortes 4A y 4C y la etapa 5 completa. Para verla: [probar la rama](guias/probar-la-rama.md). No hay pull request: falta el sí de MiguelRumbo.
+
+**Pendiente de su decisión:** está en [la guía de la nube](guias/seguir-en-la-nube.md#necesito-de-miguelrumbo). El 4B espera la decisión sobre las claves; el teléfono y la etapa 6 van al final.
+
+## 2026-12-24: Corte 4B, conectores y skills
+
+**Hecho:** en Equipo, «Integraciones» deja configurar un conector o una skill una sola vez y elegir qué IAs los usan. Un conector nace apagado, se aprueba viendo qué abre y pregunta en cada uso. Módulo `capacidades`, [ADR 0027](adr/0027-conectores-que-abre-malacate.md) y [guía](guias/conectores.md).
+
+**Decisiones:**
+- [MiguelRumbo] Conectores sí, sin guardar claves: solo el nombre de la variable.
+- [Claude→MiguelRumbo] Los abre Malacate y no cada CLI, para que el freno y la protección de las claves sean los mismos con las tres IAs. Cambia la decisión 1 del plan.
+- [Claude→MiguelRumbo] «Permitir siempre» es por herramienta y por proyecto, y se olvida si el conector cambia.
+- [Claude→MiguelRumbo] Las comparaciones a ciegas no reciben conectores ni skills.
+
+**Comprobado:** un conector de mentira de principio a fin, con el programa, el permiso y el cierre de sus procesos; claves tapadas en respuestas y errores; y la ventana de Linux simulada.
+**Sin comprobar:** un conector real, las IAs reales, Windows y macOS.
+
+## 2026-12-24: Respuestas de MiguelRumbo
+
+- [MiguelRumbo] Sí a: conectores sin claves, leer registros viejos, librería de terminal, librería de medidores, Agenda, guardar por qué ganó una IA, ensayar reglas y la definición de «mismo resultado».
+- [MiguelRumbo] El pull request, las IAs reales y el GitHub real van después de que valide en su PC.
+- [MiguelRumbo] Abrir Malacate a la red de la casa, para el teléfono, queda pendiente.
+
+## 2026-12-24: Lecciones y ensayo de reglas
+
+**Hecho:** al elegir en una comparación se puede guardar por qué, con lo que se vio. Y una regla, propia o propuesta por una IA, se puede ensayar: la misma IA hace la tarea con ella y sin ella, y se elige a ciegas. [ADR 0028](adr/0028-lecciones-y-ensayo-de-reglas.md).
+
+**Decisiones:**
+- [MiguelRumbo] Las dos ideas, sabiendo que un ensayo cuesta dos trabajos. «El mismo resultado» en un pipeline son los mismos pasos, paradas y comprobaciones.
+- [Claude→MiguelRumbo] Las lecciones viven en la memoria con las demás decisiones, no en una lista aparte.
+
+**Comprobado:** solo una de las dos recibe la regla y no se dice cuál antes de elegir; nada se guarda solo; pantalla y ventana de Linux simuladas.
+**Sin comprobar:** IAs reales, y si una regla corta cambia de verdad lo que hacen.
+
+## 2026-12-24: Agentes con cara
+
+**Hecho:** los animales tejidos se cambiaron por ocho formas geométricas con ojos y boca. La cara dice cómo va: libre, trabajando, te necesita, listo, en pausa o detenido. Lo guardado con las figuras de antes abre igual.
+
+**Decisiones:**
+- [MiguelRumbo] «Figuras geometricas con ojos y boca estilo caricatura», y dejó el dibujo en manos de Claude. Falta que las vea.
+- [MiguelRumbo] La Agenda de la lámina 34 se construye.
+
+## 2026-12-24: Terminal propia y medidores en los tres sistemas
+
+**Hecho:** en el panel de cada hilo, Terminal tiene «La tuya»: una terminal de verdad en su carpeta. La CPU, la memoria y el disco ya se leen también en Windows y macOS. Módulo `terminal` y [ADR 0029](adr/0029-terminal-propia-y-medidores.md).
+
+**Decisiones:**
+- [MiguelRumbo] Una librería para la terminal y otra para los medidores.
+- [Claude→MiguelRumbo] La terminal necesitó dos piezas, una que la abre y otra que la dibuja.
+- [Claude→MiguelRumbo] Es solo de la persona: las IAs no la ven y nada se guarda.
+
+**Corregido al probarlo:** al cerrarla, lo que se había dejado corriendo de fondo seguía vivo.
+**Comprobado:** en la ventana de Linux: escribir, colores, letras con acento y dibujos, cambiar de pestaña y volver, cerrar y salir. El código encaja en Windows y macOS.
+**Sin comprobar:** verla correr en Windows y macOS.
+
+## 2026-12-24: Agenda
+
+**Hecho:** «Agenda» en la barra. Se programa un trabajo por días o para una sola vez, con un agente, un pipeline o la IA que toque, y a su hora abre un hilo. Módulo `agenda` y [ADR 0030](adr/0030-agenda.md).
+
+**Decisiones:**
+- [MiguelRumbo] Construirla como la lámina 34.
+- [Claude→MiguelRumbo] La semana empieza en hoy y no en lunes: lo que importa es lo que viene.
+- [Claude→MiguelRumbo] De fábrica en Plan, nunca en Sin freno, y se salta una vez si la anterior no ha terminado.
+- [Claude→MiguelRumbo] La lista de proyectos se recorre por su cuenta: con muchos hilos, Motores y Ajustes se iban de la vista.
+
+**Corregido al construirla:**
+- Un pipeline con dos revisiones seguidas podía dar vueltas sin fin: que la primera quedara conforme le regalaba dos vueltas más a la segunda. Ahora las comparten.
+- La terminal se comía letras al abrirse ([L-0016](LECCIONES.md)).
+
+**Comprobado:** con un reloj de mentira, los días, el cambio de horario, la app cerrada y un corte a la mitad; con hilos, permisos y pipelines simulados de principio a fin; y en la ventana de Linux, dos trabajos que empezaron solos a su hora.
+**Sin comprobar:** IAs reales, y la computadora dormida.
+
+**Corregido al revisar todo junto:** abrir Malacate justo después de cerrarla podía decir que ya estaba abierta, si en ese instante se abría otro programa. Ahora espera medio segundo antes de decirlo.
+
+**También al revisar:** dos pruebas fallaban a veces con la máquina cargada. Una suponía cuál de dos ayudantes llega primero y la otra miraba el estado antes de que cambiara; la app hacía lo correcto.
+
+## 2026-12-24: El diseño se junta en la rama
+
+- [MiguelRumbo] Aprobó las figuras de los agentes y pidió juntar el diseño en esta rama.
+- `diseno/malacate.fig` ahora trae las láminas 29 a 36. Se comparó con el anterior: sus 10,558 piezas siguen iguales y solo hay nuevas. La copia aparte se quitó.
+- **Sin comprobar:** abrirlo en OpenPencil.
+
+## 2026-12-24: Datos aparte en los tres sistemas
+
+**Corregido:** la guía de la rama separaba los datos con una variable que solo sirve en Linux. Ahora `MALACATE_DATOS` elige la carpeta en los tres sistemas, y si la ruta no está completa Malacate no abre ([L-0017](LECCIONES.md)). La guía trae los comandos de PowerShell.
+
+**Comprobado:** en la ventana de Linux, que solo se escribe la base en la carpeta pedida; y la revisión de tipos de todo el código para Windows.
+**Sin comprobar:** abrirla en Windows.
+
+## 2026-12-24: Calificación y orden de lo que sigue
+
+- [MiguelRumbo] Pidió un navegador que la IA controle, notas sobre los elementos, un banco de credenciales propio con máxima seguridad, calificar cada función, tronar la app y mejorar el rendimiento.
+- [Claude→MiguelRumbo] Orden: navegador, notas, banco, pruebas para tronarla, rendimiento y base lista para sincronizar.
+
+**Hecho:** [calificación](calificacion.md) de cada función, solo leyendo; no se cambió código.
+**Espera su sí:** `argon2` y `chacha20poly1305`, para cifrar el banco.
+
+## 2026-12-24: Una IA usa el navegador (6A)
+
+- [MiguelRumbo] «Sí, agrégalas»: `argon2` y `chacha20poly1305`, para el banco de credenciales. Aún no se agregan.
+- [MiguelRumbo] «Sí, agrégalas»: seis mejoras de las CLI, después del navegador y el banco: preguntas con botones, texto en vivo, imágenes, formato fijo, bifurcar y sus propios revisores.
+- [Claude→MiguelRumbo] En internet se pregunta también en Sin freno → [ADR 0031](adr/0031-una-ia-usa-el-navegador.md).
+
+**Hecho:** cada hilo puede abrir, leer, pulsar y escribir en su propia ventana, y la persona toma el control desde la conversación.
+
+**Comprobado:** en la ventana de Linux, con IAs simuladas y páginas reales de este equipo: formularios, listas, marcos y avisos; y una página hostil que intentó llamar a la app, irse a otro sitio, abrir ventanas y cambiar un botón.
+**Sin comprobar:** un sitio de internet cargado de verdad (la nube no tiene salida desde la ventana), Windows, macOS e IAs reales.
+
+**Después:** en la vista previa, una nota se puede pedir en el momento y la página se recarga sola al terminar la IA. Falta mandar la imagen del elemento.
+
+## 2026-12-24: Lo que ya ofrecen las CLI
+
+- [Claude→MiguelRumbo] Una pregunta de la IA es una solicitud más y se hace en todos los modos → [ADR 0033](adr/0033-lo-que-ya-ofrecen-las-cli.md).
+
+**Hecho:** preguntas con botones, texto en vivo e imágenes en el mensaje, con las tres IAs; la revisión de un pipeline con respuesta de formato fijo; seguir una conversación por otro camino desde cualquier turno; y pedir la revisión de Claude o de Codex desde «Cambios».
+**Comprobado:** en la ventana de Linux, con una IA simulada, contestar preguntas y mandar una imagen elegida; los mensajes de cada CLI, con muestras de su documentación.
+**Sin comprobar:** pegar una imagen desde el portapapeles, y con las IAs reales.
+
+## 2026-12-24: Pruebas para tronarla
+
+**Hecho:** clics y datos al azar, ataques desde la pantalla, mensajes rotos de las CLI, base dañada, disco lleno y revisión de 19 vistas. [Qué se intentó y qué se corrigió](investigacion/2026-12-24-pruebas-para-tronarla.md).
+**Sin comprobar:** Windows, macOS y un lector de pantalla.
+
+## 2026-12-24: Rendimiento y respaldos
+
+- [Claude→MiguelRumbo] Primero respaldos y decidir qué viajaría; los identificadores únicos y el rastro de lo borrado esperan a que se elija la nube → [ADR 0034](adr/0034-respaldos-y-que-viajaria.md).
+
+**Hecho:** el mapa de «Trabajo» pasó de 5.9 a 1.4 segundos con 93 hilos ([medidas](investigacion/2026-12-24-rendimiento.md)); un respaldo al día y otro antes de actualizar, volver a uno desde Ajustes o cuando la base no abre, y cada tabla con su decisión de si viajaría.
+**Corregido en las pruebas:** tres esperaban la señal equivocada y fallaban con la máquina muy cargada.
+**Comprobado:** en la ventana de Linux, volver a un respaldo y abrir con la base dañada.
+**Sin comprobar:** Windows y macOS, y volver a un respaldo con datos reales.
+
+## 2026-12-24: Banco de contraseñas
+
+- [MiguelRumbo] «sigue con todo lo pendiente»: construir el banco, con las dos librerías que ya había aprobado.
+- [Claude→MiguelRumbo] Todo cifrado en un solo bloque, y la clave se tapa si la página la repite → [ADR 0032](adr/0032-banco-de-credenciales.md).
+
+**Hecho:** módulo `credenciales`, la parte «Contraseñas» de Ajustes y la herramienta `navegador_entrar`.
+**Comprobado:** en la ventana de Linux, con páginas y claves de mentira: entrar en uno y en dos pasos, una página que repite la clave en el texto y en la dirección, un «mostrar contraseña», un formulario que la manda a otro sitio, un registro, y un formulario que la pondría en la dirección. Después se buscó la clave en la base, los registros y los datos: no está.
+**Sin comprobar:** un sitio de internet, Windows, macOS e IAs reales. Nadie más ha revisado el cifrado.
+
+## 2026-12-24: La nota lleva su imagen
+
+- [Claude→MiguelRumbo] Solo en Linux, sin librerías nuevas ni código inseguro → [ADR 0021](adr/0021-vista-previa-en-ventana-aparte.md), punto 7.
+
+**Hecho:** al señalar algo, la nota enseña cómo se ve y la manda a la IA; se puede quitar antes.
+**Comprobado:** en la ventana de Linux, señalar un botón, ver su foto, guardar la nota y mandarla: la IA simulada recibió la imagen.
+**Sin comprobar:** una pantalla con la escala al doble y que una IA real la aproveche.
+
+## 2026-12-24: Aprendizaje medido y conectores de internet
+
+- [Claude→MiguelRumbo] Los conectores de internet van por el `curl` del equipo, sin librería nueva → [ADR 0027](adr/0027-conectores-que-abre-malacate.md), punto 11.
+
+**Hecho:** agregar un conector con solo su dirección; y se [midieron los umbrales del aprendizaje](investigacion/2026-12-24-umbrales-del-aprendizaje.md) con personas inventadas.
+**Corregido al medir:** quien usaba Codex solo cuando a Claude se le acababa la cuota terminaba con Codex puesto; y una racha por casualidad quedaba puesta para siempre.
+**Comprobado:** en la ventana de Linux, agregar, aprobar y encender un conector de mentira por HTTP; en las pruebas, que la clave llega, que no aparece en los errores y que no sigue a otra dirección.
+**Sin comprobar:** un conector real de internet, Windows y macOS.
+
+## 2026-12-24: Seguir un pull request y mandar a la nube
+
+- [MiguelRumbo] «sigue con todo lo pendiente», con el teléfono al final.
+- [Claude→MiguelRumbo] La nube viene apagada, cada proyecto dice quién lo recibe y solo va lo que ya está en GitHub → [ADR 0035](adr/0035-mandar-a-la-nube-de-una-ia.md).
+
+**Hecho:** un pull request se pasa a un hilo con lo que ya trae; un hilo publicado manda un encargo a la nube de Claude o Codex desde su terminal; y [qué deja hacer cada una](investigacion/2026-12-24-sesiones-de-nube.md).
+**Corregido:** la terminal de un hilo salía angosta, sin usar el ancho del panel.
+**Comprobado:** en la ventana de Linux, con una nube simulada: encenderla, permitir, mandar un encargo con símbolos de consola y ver su enlace.
+**Sin comprobar:** una sesión real, Windows y macOS. Escritorio queda pendiente: falta un ejemplo real de para qué se quiere.
+
+## 2026-12-24: Pegar una captura no funcionaba en Linux
+
+**Qué pasaba:** al pegar una imagen copiada, la ventana de Linux avisa pero no la entrega, y no aparecía nada. Las pruebas de la pantalla la inventaban completa, así que pasaban.
+**Hecho:** si la ventana avisa sin entregar nada, la app se la pide al sistema. Solo cuando la persona pega, y solo si es una imagen.
+**Comprobado:** en la ventana de Linux, copiar una captura, pegarla, verla y mandarla.
+**Sin comprobar:** Windows, macOS y Wayland.
+
+## 2026-12-24: Prueba real con Trip-Rank
+
+- [MiguelRumbo] Probar la app con sus tres IAs, como si fuera él: revisar y rediseñar Trip-Rank.
+- [MiguelRumbo] «Sí, acéptalos»: Claude contesta los permisos por él, leyendo cada uno y rechazando lo que borre, descargue o publique.
+
+**Hecho:** la app coordinó a las tres IAs con hilos, ayudantes, un pipeline, la Agenda, una comparación a ciegas y un relevo a mano. [Qué falló y qué funcionó](investigacion/2026-12-24-prueba-real-con-trip-rank.md).
+**Lo más importante por corregir:** pide permiso para casi todo, es fácil escribirle al hilo equivocado y el trabajo de un hilo no llega solo al proyecto.
+**Comprobado:** en la ventana de Linux, con IAs reales. Las imágenes finales se miraron una por una.
+**Sin comprobar:** el cambio por falta de cuota, publicar en GitHub, el navegador, Windows y macOS.
+
+## 2026-12-24: Correcciones de la prueba real y primera versión para instalar
+
+- [MiguelRumbo] Corregir las cinco fallas importantes y lo que vio en la pantalla; unir la rama cuando todo esté en verde; publicar para Windows y Linux desde GitHub.
+- [MiguelRumbo] En Trip-Rank: la ruta empieza oculta al compartir y el retraso se ve solo al terminar.
+- [Claude→MiguelRumbo] Un programa se permite por hilo y hasta cerrar la app; juntar es todo o nada y sin red; las librerías las instala la persona → [ADR 0036](adr/0036-permitir-un-programa-y-juntar-un-hilo.md).
+- [Claude→MiguelRumbo] Una etiqueta publica; el instalador de Windows sale sin firmar → [ADR 0037](adr/0037-instaladores-y-publicacion.md).
+
+**Hecho:** lo del [plan](planes/2026-12-24-correcciones-y-primera-version.md), tareas 1 a 6, y el flujo que hace los instaladores.
+**Corregido al revisar:** permitir `python3.12` dejaba correr código escrito en el mismo comando, porque solo se reconocía `python3`.
+**OpenPencil:** su permiso vale solo para la carpeta exacta que se le da, no para las de adentro → [guía](guias/conectores.md).
+**Hecho con la app:** Antigravity hizo los dos cambios de Trip-Rank en un hilo, y «Juntar y terminar» llevó sus 12 archivos al proyecto. De ahí se pasaron al repositorio verdadero, en un pull request.
+**Al compilar en Windows:** tres pares de archivos solo se distinguían por la mayúscula y ahí se confundían. Se renombraron y una prueba lo vigila.
+**Comprobado:** las pruebas de Rust y de la pantalla; en la ventana de Linux con los datos de la prueba, el visto bueno en «Te necesita», la rama de cada hilo, el ajuste de línea, Cambios por archivo, que se ofrece permitir un programa, y juntar; y que el `.deb` se arma.
+**Sin comprobar:** usarla en Windows, instalar el `.deb`, e instalar librerías desde el botón.

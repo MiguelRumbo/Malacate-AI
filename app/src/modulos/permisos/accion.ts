@@ -4,6 +4,16 @@ import { textos } from "../../textos/es";
 // Un salto de línea dentro de una ruta fingiría ser otra ruta.
 const enUnaLinea = (texto: string) => texto.replace(/\n/g, "\\n");
 
+/** Con saltos de línea, solo si así sigue diciendo exactamente lo mismo. */
+function legible(json: string): string {
+  try {
+    const valor: unknown = JSON.parse(json);
+    return JSON.stringify(valor) === json ? JSON.stringify(valor, null, 2) : json;
+  } catch {
+    return json;
+  }
+}
+
 /** El valor exacto de lo que se quiere hacer. Puede venir de la IA: se muestra solo como comando. */
 export function valorDe({ tipo, dato }: Accion): string {
   switch (tipo) {
@@ -17,6 +27,12 @@ export function valorDe({ tipo, dato }: Accion): string {
       return dato.destino;
     case "Herramienta":
       return dato.nombre;
+    case "Conector":
+      return `${dato.conector}: ${dato.herramienta}\n\n${legible(dato.datos)}`;
+    case "Navegar":
+      return `${enUnaLinea(dato.sitio)}\n\n${dato.que}`;
+    case "Preguntar":
+      return dato.preguntas.map((p) => p.texto).join("\n\n");
     case "Desconocida":
       return dato.que;
   }

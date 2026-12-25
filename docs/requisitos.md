@@ -65,6 +65,16 @@
 | RF-62 | Ver el consumo global, por proyecto o hilo, y por IA, modelo, esfuerzo, tarea y horario | consumo | Las partes de cada agrupación suman el total; se exporta sin nombres de hilos ni rutas |
 | RF-63 | Pausar y borrar lo medido | consumo | En pausa no se guarda nada; al borrar no queda ninguna fila |
 
+## Lo que se agregó con la etapa 3
+
+Salen de lo que [MiguelRumbo] pidió el 2026-12-24 al ver otra app: estados en la lista de hilos, panel derecho con pestañas y comparar IAs (ya era RF-61). El teléfono queda al final de todo el desarrollo.
+
+| Código | Requisito | Módulo | Se cumple cuando… |
+|---|---|---|---|
+| RF-66 | Ver qué tan ocupada está la computadora | nucleo | CPU, memoria y disco se leen solo con el panel a la vista; lo que el sistema no informa dice «No disponible» |
+| RF-67 | Ver en la lista cómo va cada hilo | hilos | Cada uno lleva marca y palabras; lo que urge va primero, nada se mueve bajo el cursor y «sin ver» sobrevive a reiniciar |
+| RF-68 | Panel junto a la conversación con detalles, cambios, archivos y lo que se ejecutó | app/src/ui | Se maneja con teclado, se ensancha, se amplía y recuerda cómo quedó en cada proyecto |
+
 ## Etapas 3 a 6: en grandes rasgos
 
 El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-github.md), la [4](planes/2026-12-24-etapa-4-capacidades.md), la [5](planes/2026-12-24-etapa-5-pipelines.md) y la [6](planes/2026-12-24-etapa-6-alcance.md).
@@ -79,12 +89,24 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-46 | Vista previa con notas sobre elementos. Se cumple cuando la IA recibe el elemento señalado y su nota | navegador | 3 |
 | RF-65 | Importar el consumo anterior a Malacate. Se cumple cuando se eligen los proyectos, solo se leen números y se dice qué falta | consumo | 3 |
 | RF-50 | Administrar MCP, skills y plugins de todas las IAs en una vista | capacidades | 4 |
-| RF-51 | Definir agentes reutilizables que funcionen con varias IAs | capacidades | 4 |
+| RF-51 | Definir agentes reutilizables que funcionen con varias IAs | agentes | 4 |
 | RF-52 | Buscar, corregir y borrar la memoria compartida | contexto | 4 |
 | RF-60 | Definir y correr pipelines con pasos y aprobaciones | pipelines | 5 |
-| RF-61 | Comparar dos IAs en la misma tarea sin ver cuál es cuál | pipelines | 5 |
-| RF-70 | Dejar que una IA use un navegador dentro de la app | navegador | 6 |
-| RF-71 | Abrir y traer sesiones de nube de cada IA | nube | 6 |
+| RF-61 | Comparar dos IAs en la misma tarea sin ver cuál es cuál | comparaciones | 5 |
+| RF-73 | Guardar por qué se eligió un trabajo, con lo que se vio | contexto | Nada se guarda sin que la persona lo pida, ni sin decir qué se vio |
+| RF-74 | Ensayar una regla antes de dejarla fija | comparaciones | La misma IA trabaja con y sin ella, se elige sin saber cuál la llevaba y ninguna otra la recibe |
+| RF-75 | Escribir en una terminal dentro del hilo | terminal | Abre en la carpeta del hilo solo cuando la persona lo pide, las IAs no la ven y al cerrar no queda nada corriendo |
+| RF-76 | Programar trabajo que empieza solo | agenda | Empieza una vez a su hora con la app abierta, nunca publica ni acepta permisos, y dice por qué se saltó una vez |
+| RF-77 | Contestar con botones lo que una IA pregunta | permisos, motores | La respuesta llega a la IA en el mismo turno; en ningún modo se contesta sola, y una pregunta secreta se niega |
+| RF-78 | Leer la respuesta mientras se escribe | motores, hilos | El texto aparece a pedazos, una sola vez, y nunca se guarda un secreto partido |
+| RF-79 | Mandar imágenes con un mensaje | hilos, motores | Llegan a la IA que contesta y a la que releva, sin los datos ocultos de la foto; si una no puede verlas, se dice |
+| RF-80 | Pedir la respuesta con una forma fija | motores, hilos, pipelines | La revisión de un pipeline trae su veredicto y su lista sin leerlos del texto; la IA que no sabe hacerlo sigue sirviendo |
+| RF-81 | Seguir una conversación por otro camino | hilos, git | El hilo nuevo trae la conversación y los archivos de ese turno, el original no cambia y lo gastado no se cuenta dos veces |
+| RF-82 | Usar el revisor que trae una CLI | motores, hilos | Solo empieza cuando la persona lo pide, no cambia archivos ni toca la conversación de esa IA, y lo que dijo llega a la que sigue |
+| RF-83 | Respaldar los datos y volver a un respaldo | nucleo, app | Hay uno al día y otro antes de actualizar; al volver, lo de ahora se guarda; una base dañada no impide abrir |
+| RF-84 | Entrar a una página con una contraseña guardada que la IA no ve | credenciales, navegador, permisos | Va cifrada; la persona elige cada vez, solo para el sitio exacto; no aparece en la conversación, la base ni los registros aunque la página la repita |
+| RF-70 | Dejar que una IA use un navegador dentro de la app. Se cumple cuando abre, lee, pulsa y escribe en una ventana vacía a la vista, fuera de este equipo pregunta cada paso y la persona puede tomar el control | navegador | 6 |
+| RF-71 | Mandar un trabajo a la nube de una IA y seguirlo aquí. Se cumple cuando antes se ve qué sale y a quién, cada proyecto dice quién puede recibirlo, solo va lo que ya está en GitHub y lo que vuelve se pasa a un hilo | nube | 6 |
 | RF-72 | Controlar ventanas del escritorio | escritorio | 6 |
 
 ## Cómo debe comportarse

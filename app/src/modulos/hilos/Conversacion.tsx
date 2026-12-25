@@ -1,4 +1,4 @@
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, GitFork } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Envio, Evento, Hilo, Ia } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -9,6 +9,8 @@ import { Boton } from "../../ui/Boton";
 import { CajaEscribir } from "../../ui/CajaEscribir";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
+import { RielMiniatura } from "../../ui/RielMiniatura";
+import { Imagenes, useImagenes } from "./Imagenes";
 import { Ocupado } from "./Ocupado";
 import { EsperaCuota, EsperaLugar, Interrumpido } from "./Interrumpido";
 import { Abiertas } from "./trato";
@@ -28,6 +30,10 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   permisos: ReactNode;
   hayPermiso: boolean;
   alRevisarIas: () => void;
+  /** Abre otro hilo desde ese turno. */
+  alBifurcar: (turno: number) => Promise<void>;
+  /** A quién le llega lo que se escribe. Sin `hilo`, al chat del proyecto. */
+  donde: { proyecto: string; hilo: string | null };
   borrador: string;
   alEscribir: (texto: string) => void;
 };
@@ -42,12 +48,31 @@ function porTurnos(eventos: Evento[]) {
   return [...turnos];
 }
 
+/** Este turno terminó lo que otro dejó a medias. */
+const siguio = (eventos: Evento[]) => eventos.some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero");
+
+/** El último que empieza antes de la mitad de la vista. Se busca por mitades: pueden ser cientos. */
+function turnoEn(vista: HTMLElement) {
+  const todos = vista.querySelectorAll<HTMLElement>("[data-turno]");
+  const mitad = vista.scrollTop + vista.offsetTop + vista.clientHeight / 2;
+  let [desde, hasta] = [0, todos.length - 1];
+  while (desde < hasta) {
+    const medio = Math.ceil((desde + hasta) / 2);
+    if (todos[medio]!.offsetTop <= mitad) desde = medio;
+    else hasta = medio - 1;
+  }
+  return todos.length ? Number(todos[desde]!.dataset.turno) : null;
+}
+
 export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, ...props }: Props) {
   const { eventos, cola, cargado, error, reintentar, quedan, falloAnteriores, cargarAnteriores, releerCola } = useHilo(puente, hilo.id);
   const turnos = useMemo(() => porTurnos(eventos), [eventos]);
+  const rayas = useMemo(() => turnos.map(([turno, suyos]) => ({ turno, ia: iaDe(suyos) })), [turnos]);
   const abiertas = eventos.flatMap(({ contenido: c }) => (c.tipo === "PropuestaAbierta" ? [c.dato.propuesta] : [])).join(",");
+  const imagenes = useImagenes(puente, hilo.proyecto);
   const [fallo, setFallo] = useState<string | null>(null);
   const [lejos, setLejos] = useState(false);
+  const [aLaVista, setALaVista] = useState<number | null>(null);
   const vista = useRef<HTMLDivElement>(null);
   const alFinal = useRef(true);
   const antes = useRef<{ primero?: number; alto: number }>({ alto: 0 });
@@ -91,6 +116,16 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     antes.current.alto = v.scrollHeight;
     setLejos(!alFinal.current);
     if (quedan && !falloAnteriores && v.scrollTop < 200) void cargarAnteriores();
+    if (turnos.length > 8) setALaVista(turnoEn(v));
+  }
+
+  function irA(turno: number) {
+    const v = vista.current!;
+    const suyo = v.querySelector<HTMLElement>(`[data-turno="${turno}"]`);
+    if (!suyo) return;
+    alFinal.current = false;
+    v.scrollTop = suyo.offsetTop - v.offsetTop;
+    setALaVista(turno);
   }
 
   function irAlFinal() {
@@ -109,6 +144,13 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     }
   }
 
+  const [bifurcando, setBifurcando] = useState(false);
+  async function bifurcar(turno: number) {
+    setBifurcando(true);
+    await pedir(() => props.alBifurcar(turno));
+    setBifurcando(false);
+  }
+
   const detener = () => void pedir(() => puente.detener(hilo.id), "SinTurno");
 
   return (
@@ -116,6 +158,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
       <p className="solo-lectores" role="status">
         {t.estado[estado]}
       </p>
+      <RielMiniatura turnos={rayas} aLaVista={aLaVista ?? rayas.at(-1)?.turno ?? null} alIr={irA} />
       <div className="hilo-vista" ref={vista} onScroll={alDesplazar}>
         <div className="hilo-columna">
           {error ? (
@@ -142,18 +185,25 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
           {quedan && <Boton onClick={() => void cargarAnteriores()}>{t.anteriores}</Boton>}
           <Abiertas.Provider value={abiertas}>
           {turnos.map(([turno, delTurno], i) => (
+            <div key={turno} data-turno={turno}>
             <Turno
-              key={turno}
               eventos={delTurno}
+              plegado={i < turnos.length - 1}
               puente={puente}
               deOtraIa={i === 0 && !quedan && hilo.padre !== null}
               seguido={
-                turnos[i + 1]?.[1].some((e) => e.contenido.tipo === "Relevo" || e.contenido.tipo === "Espero") ??
-                estado === "EsperaCuota"
+                i < turnos.length - 1 ? siguio(turnos[i + 1]![1]) : estado === "EsperaCuota"
               }
               nombreModelo={props.nombreModelo}
               LineaPermiso={props.LineaPermiso}
             />
+            {hilo.padre === null && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
+              <button type="button" className="hilo-bifurcar" disabled={bifurcando} title={textos.bifurcar.detalle} onClick={() => void bifurcar(turno)}>
+                <GitFork size={13} aria-hidden="true" />
+                {textos.bifurcar.accion}
+              </button>
+            )}
+            </div>
           ))}
           </Abiertas.Provider>
           {/* Siempre montado: el aviso de un permiso no se pierde aunque no quede nada que enseñar. */}
@@ -174,6 +224,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               <MensajePersona
                 key={m.id}
                 texto={m.envio.texto}
+                imagenes={m.envio.imagenes && <Imagenes puente={puente} ids={m.envio.imagenes} />}
                 pie={
                   <Boton
                     onClick={() =>
@@ -211,13 +262,20 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
         {eleccion ? (
           <CajaEscribir
             alEnviar={async (texto) => {
-              await puente.enviar(hilo.id, { texto, ...eleccion });
+              if (imagenes.cargando) throw { tipo: "ImagenInvalida", dato: textos.imagenes.cargando };
+              const van = imagenes.puestas;
+              await puente.enviar(hilo.id, { texto: texto.trim() ? texto : textos.imagenes.sola(van.length), ...eleccion, ...(van.length && { imagenes: van }) });
+              imagenes.quitar(van);
               irAlFinal();
             }}
             trabajando={enMarcha}
             alDetener={detener}
+            adjuntos={imagenes.bandeja}
+            sinTexto={imagenes.puestas.length > 0}
+            alPegarArchivos={(archivos) => void (archivos.length ? imagenes.poner(archivos) : imagenes.ponerCopiada())}
             controles={
               <>
+                {imagenes.boton}
                 {controles}
                 <button type="button" className="ocupado-boton" aria-expanded={viendoEspacio} title={textos.contexto.abrir} onClick={() => setViendoEspacio(!viendoEspacio)}>
                   <Anillo usados={contexto?.usados ?? null} ventana={contexto?.ventana ?? null} />
@@ -225,7 +283,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               </>
             }
             estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" || estado === "EsperaLugar" ? t.estado[estado] : undefined}
-            marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : vacio ? t.nuevo.marcador : undefined}
+            marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : (enMarcha ? textos.caja.agregarEn : textos.caja.pedirEn)(props.donde.proyecto, props.donde.hilo)}
             explicar={(e) => `${textos.caja.noSeEnvio} ${explicar(e)}`}
             textoInicial={props.borrador}
             alEscribir={props.alEscribir}

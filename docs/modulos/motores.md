@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.7.0 (`sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -87,9 +87,21 @@ Con cualquier modo que no sea Sin freno, y solo durante el turno:
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
 
+## Preguntas, texto en vivo, imágenes y formato
+
+| | Claude | Codex | Antigravity |
+|---|---|---|---|
+| Pregunta | `AskUserQuestion`; la respuesta va en su entrada | `item/tool/requestUserInput`; una secreta se niega | llega como permiso |
+| Texto a pedazos | `--include-partial-messages` | `item/agentMessage/delta` | `agent_message_chunk` |
+| Imagen | bloque `image` en base64 | `localImage` con su ruta | bloque `image` si la CLI dice que las admite |
+| Formato fijo | `--json-schema`; llega en `structured_output` | `outputSchema`, para ese turno | no: contesta con texto |
+| Revisor | `/code-review`, `/security-review` | `review/start` | no trae |
+
+Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba ([ADR 0033](../adr/0033-lo-que-ya-ofrecen-las-cli.md)).
+
 ## Servidor de ayudantes
 
-`Pedido.ayudantes` es el servidor MCP de [`delegacion`](delegacion.md), solo para ese turno.
+`Pedido.ayudantes` es el servidor MCP de [`delegacion`](delegacion.md), solo para ese turno. Por ahí llegan también los [conectores](capacidades.md): las CLIs no los abren. Codex espera una herramienta hasta 29 minutos.
 
 | IA | Cómo lo recibe | ¿Pregunta antes de usar sus herramientas? | En Plan |
 |---|---|---|---|
@@ -97,7 +109,7 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 | Codex | configuración del hilo, `default_tools_approval_mode = "approve"` | No | Debería funcionar; sin comprobar con la real |
 | Antigravity | `mcpServers` por ACP | Sí | Sí, con el mismo permiso |
 
-- En Claude el «sí» automático exige que el servidor vaya en ese pedido y que el nombre sea exactamente `mcp__<servidor>__<herramienta>`, con `delegar`, `estado`, `resultado` o `proponer_hilos`. `--strict-mcp-config` deja fuera cualquier otro servidor con ese nombre.
+- En Claude el «sí» automático exige que el servidor vaya en ese pedido y que el nombre sea exactamente `mcp__<servidor>__<herramienta>`, con `delegar`, `estado`, `resultado`, `proponer_hilos` o `proponer_recuerdo`. `--strict-mcp-config` deja fuera cualquier otro servidor con ese nombre.
 - En Antigravity se sigue preguntando: no tiene cómo ignorar los servidores de la persona o del proyecto, y uno llamado `malacate` se vería igual que el propio.
 - Encerrada, Antigravity ve de los datos de la app solo el programa puente y el archivo de la llave, en solo lectura, y llega a `127.0.0.1`. Probado con `bwrap` real.
 - Sin probar: el puente dentro del encierro cuando Malacate se distribuye como AppImage, que necesita más archivos que su ejecutable.

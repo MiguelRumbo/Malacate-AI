@@ -39,6 +39,7 @@ impl Grupo {
         let informo = |c: &Consumo| [c.entrada_nueva, c.cache_leida, c.cache_escrita, c.salida] != [None; 4];
         let s = &mut self.suma;
         s.turnos = s.turnos.saturating_add(1);
+        s.anteriores = s.anteriores.saturating_add(u32::from(turno.anterior));
         s.sin_tokens = s.sin_tokens.saturating_add(u32::from(!m.tokens.iter().any(informo)));
         s.sin_precio = s.sin_precio.saturating_add(u32::from(lineas.iter().any(|l| l.valor.sin_precio)));
         s.trabajo = s.trabajo.saturating_add(m.trabajo());
@@ -83,7 +84,7 @@ fn clave(turno: &Turno, modelo: Option<&str>, por: Por) -> Option<String> {
         Por::Esfuerzo => m.esfuerzo.clone(),
         Por::Tarea => m.tarea.and_then(|t| etiqueta(serde_json::to_value(t)).ok()),
         Por::Proyecto => Some(m.proyecto.to_string()),
-        Por::Hilo => Some(m.hilo.to_string()),
+        Por::Hilo => (!turno.anterior).then(|| m.hilo.to_string()),
         Por::Dia => Some(turno.dia().into()),
         Por::Hora => Some(turno.hora().into()),
     }
@@ -121,7 +122,7 @@ pub fn informe(turnos: &[Turno], por: Por) -> Informe {
 
 const CABECERA: &str = "Proyecto,Hilo,Turno,Inicio,Fin,IA,Modelo,Esfuerzo,Modo,Tarea,Entrada nueva,Caché leída,\
     Caché escrita,Salida,Razonamiento,Equivalente por API (USD; no es lo pagado),Efecto de la caché (USD),Precio,\
-    Estimado,Primera palabra (ms),Trabajo (ms),Espera de permiso (ms),Espera de cuota (ms)";
+    Estimado,Primera palabra (ms),Trabajo (ms),Espera de permiso (ms),Espera de cuota (ms),Antes de Malacate";
 
 /// Vacío no es cero. Los tiempos van solo en la primera línea de cada turno, para que sumar la columna no los repita.
 pub fn csv(turnos: &[Turno]) -> String {
@@ -139,17 +140,19 @@ pub fn csv(turnos: &[Turno]) -> String {
                 (None, true) => "sin precio",
                 (None, false) => "",
             };
-            let primera = |valor| if i == 0 { valor } else { String::new() };
+            let primera = |valor| if i == 0 && !turno.anterior { valor } else { String::new() };
+            // De lo anterior a Malacate no se sabe: queda vacío.
+            let suyo = |v: &dyn ToString| if turno.anterior { String::new() } else { v.to_string() };
             let campos = [
                 m.proyecto.to_string(),
-                m.hilo.to_string(),
-                m.turno.to_string(),
+                suyo(&m.hilo),
+                suyo(&m.turno),
                 turno.inicio.clone(),
                 turno.fin.clone(),
                 celda(&etiqueta(serde_json::to_value(m.ia)).unwrap_or_default()),
                 celda(linea.modelo.unwrap_or_default()),
                 celda(m.esfuerzo.as_deref().unwrap_or_default()),
-                celda(&etiqueta(serde_json::to_value(m.modo)).unwrap_or_default()),
+                suyo(&etiqueta(serde_json::to_value(m.modo)).unwrap_or_default()),
                 celda(&clave(turno, None, Por::Tarea).unwrap_or_default()),
                 cifra(|c| c.entrada_nueva),
                 cifra(|c| c.cache_leida),
@@ -164,6 +167,7 @@ pub fn csv(turnos: &[Turno]) -> String {
                 primera(m.trabajo().to_string()),
                 primera(m.espera_permiso.to_string()),
                 primera(m.espera_cuota.to_string()),
+                if turno.anterior { "sí" } else { "no" }.into(),
             ];
             salida.push_str(&campos.join(","));
             salida.push_str("\r\n");

@@ -2,42 +2,98 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  Agente,
+  AComparar,
   Abierto,
   Adjunto,
   Ajustes,
   Apertura,
   Aprendido,
   Aviso,
+  Mandado,
+  PorEncargar,
+  PorMandar,
+  Cambios,
   Candidato,
+  Capacidad,
+  Conector,
+  Cita,
+  Comparacion,
   Contenido,
   Copia,
+  Corrida,
+  Credencial,
   CuotaDeIa,
   Decision,
   Desglose,
+  Detalle,
   Eleccion,
   EnCola,
+  EncargoDePipeline,
+  EnTuEquipo,
   Entorno,
   Envio,
+  Equipo,
   Estado,
+  EstadoBanco,
   Evento,
+  Ficha,
+  FichaConector,
   Filtro,
+  Hallazgo,
   Hilo,
   Ia,
   Informe,
+  Letra,
+  Quedo,
+  Receta,
+  Recuerdo,
+  Issue,
+  IssueDetalle,
+  Juntada,
+  Mapa,
   Modelo,
   Modo,
+  Nota,
   Nuevo,
+  NuevoPull,
+  PaginaDeIa,
   Paquete,
+  Pipeline,
+  Periodo,
   Por,
+  PorGuardar,
+  Programa,
   Proyecto,
+  Prueba,
+  Pull,
+  PullDetalle,
   Regla,
   ReglaDeReparto,
   Reglas,
+  Respaldo,
+  Repositorio,
   Resultado,
+  Salida,
+  Sobre,
+  Skill,
   Solicitud,
   Suma,
   Tarea,
+  Tamano,
+  Tramo,
+  Vista,
 } from "./contratos";
+import { comparacionesSimuladas } from "./simulado/comparaciones";
+import { agentesSimulados } from "./simulado/agentes";
+import { capacidadesSimuladas } from "./simulado/capacidades";
+import { agendaSimulada } from "./simulado/agenda";
+import { nubeSimulada } from "./simulado/nube";
+import { terminalSimulada } from "./simulado/terminal";
+import { githubSimulado } from "./simulado/github";
+import { pipelinesSimulados } from "./simulado/pipelines";
+import { revisionSimulada } from "./simulado/revision";
+import { vistaSimulada } from "./simulado/vista";
 import { textos } from "./textos/es";
 
 export type Motor = { ia: Ia; version: string | null; problema: string | null; modelos: Modelo[]; modos: Modo[] };
@@ -47,6 +103,10 @@ export interface Puente {
   elegirCarpeta(): Promise<string | null>;
   /** La carpeta es la última que devolvió `elegirCarpeta`. */
   registrarProyecto(nombre: string, ia: Ia): Promise<Proyecto>;
+  /** Suma la última carpeta que devolvió `elegirCarpeta`. */
+  agregarRepositorio(proyecto: number): Promise<Proyecto>;
+  /** No toca la carpeta. */
+  quitarRepositorio(proyecto: number, carpeta: string): Promise<Proyecto>;
   motores(): Promise<Motor[]>;
   hiloPrincipal(proyecto: number): Promise<Hilo>;
   /** El principal y los de copias. */
@@ -55,12 +115,16 @@ export interface Puente {
   /** El hilo de esa copia; lo crea si falta. */
   retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
+  /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
+  bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
   /** Abre las partes de la propuesta de ese evento, como las dejó la persona. */
   abrirPropuesta(hilo: number, propuesta: number, partes: Nuevo[]): Promise<Apertura>;
   /** Quién haría esa tarea ahora. No envía nada. */
   ensayarReparto(proyecto: number, tarea: Tarea): Promise<Eleccion>;
   /** Deja su resumen en el chat del proyecto. */
   terminarHilo(hilo: number): Promise<void>;
+  /** Lleva lo de su copia a la carpeta del proyecto. Si choca, no cambia nada. */
+  juntarHilo(hilo: number): Promise<Juntada>;
   archivarHilo(hilo: number): Promise<void>;
   /** Su carpeta va a la papelera. */
   borrarHilo(hilo: number): Promise<void>;
@@ -71,11 +135,102 @@ export interface Puente {
   historia(hilo: number, antesDe: number | null, cuantos: number): Promise<Evento[]>;
   cola(hilo: number): Promise<EnCola[]>;
   enviar(hilo: number, envio: Envio): Promise<EnCola>;
+  /** PNG, JPEG o WebP, hasta 5 MB. */
+  guardarImagen(proyecto: number, datos: Uint8Array): Promise<number>;
+  imagen(id: number): Promise<ArrayBuffer>;
+  /** La copiada en el sistema. Vacía: no hay. */
+  imagenCopiada(): Promise<ArrayBuffer>;
   retirar(mensaje: number): Promise<void>;
   detener(hilo: number): Promise<void>;
   /** Con `ia`, continúa esa; `null`, la que toque. */
   continuar(hilo: number, ia: Ia | null): Promise<void>;
   entorno(hilo: number): Promise<Entorno>;
+  /** La primera vez tarda un poco. */
+  equipo(): Promise<Equipo>;
+  // Lo que empieza solo. Falla con `ErrorAgenda`.
+  /** De todos los proyectos. */
+  agenda(): Promise<Cita[]>;
+  crearCita(proyecto: number, programa: Programa): Promise<Cita>;
+  cambiarCita(id: number, programa: Programa): Promise<Cita>;
+  encenderCita(id: number, encendida: boolean): Promise<Cita>;
+  quitarCita(id: number): Promise<void>;
+  /** Una vez más, sin mover sus horas. */
+  empezarCita(id: number): Promise<Cita>;
+  // La consola de la persona en un hilo. Falla con `ErrorTerminal`.
+  abrirTerminal(hilo: number, tamano: Tamano): Promise<void>;
+  /** Lo que siga a `desde`; si no hay nada nuevo, espera unos segundos. */
+  leerTerminal(hilo: number, desde: number): Promise<Tramo>;
+  escribirTerminal(hilo: number, texto: string): Promise<void>;
+  ajustarTerminal(hilo: number, tamano: Tamano): Promise<void>;
+  cerrarTerminal(hilo: number): Promise<void>;
+
+  // La nube de cada IA. Falla con `ErrorNube`.
+  nubeRevisar(proyecto: number, hilo: number): Promise<PorMandar>;
+  nubePermitir(proyecto: number, ia: Ia, si: boolean): Promise<void>;
+  nubeMandar(proyecto: number, hilo: number, que: PorEncargar, tamano: Tamano): Promise<Mandado>;
+  nubeMandados(proyecto: number): Promise<Mandado[]>;
+  nubeOlvidar(id: number): Promise<void>;
+  nubeVer(id: number): Promise<void>;
+  /** La persona tiene el hilo a la vista. */
+  visto(hilo: number): Promise<void>;
+  cambios(hilo: number, periodo: Periodo): Promise<Cambios>;
+  /** `antes`: cómo se llamaba, si se movió. */
+  detalle(hilo: number, periodo: Periodo, ruta: string, antes: string | null): Promise<Detalle>;
+  /** Los de su carpeta. `null`: sin repositorio no se listan. */
+  archivos(hilo: number): Promise<string[] | null>;
+  archivo(hilo: number, ruta: string): Promise<Detalle>;
+  /** Uno por repositorio del proyecto. */
+  mapa(proyecto: number): Promise<Mapa[]>;
+  /** Las que faltan por enviar. */
+  notas(hilo: number): Promise<Nota[]>;
+  anotar(hilo: number, sobre: Sobre, texto: string): Promise<Nota>;
+  cambiarNota(id: number, texto: string): Promise<Nota>;
+  quitarNota(id: number): Promise<void>;
+  /** Todas en un mensaje, después del texto de `envio`, que puede ir vacío. */
+  enviarNotas(hilo: number, envio: Envio): Promise<EnCola>;
+  /** Abre dos hilos ciegos. Cuesta dos trabajos. */
+  comparar(proyecto: number, que: AComparar): Promise<Comparacion>;
+  /** Las que faltan por elegir. */
+  comparaciones(proyecto: number): Promise<Comparacion[]>;
+  /** Una, también ya elegida. */
+  unaComparacion(id: number): Promise<Comparacion>;
+  detalleComparado(id: number, letra: Letra, archivo: number): Promise<Detalle>;
+  detenerComparacion(id: number): Promise<void>;
+  seguirComparacion(id: number): Promise<void>;
+  /** Dice quién era quién. */
+  elegirComparada(id: number, eleccion: Quedo): Promise<Comparacion>;
+  // GitHub: leer sale a internet; `repositorio`, uno del proyecto o `null` para el principal; lo que escribe allá ya lo confirmó la persona. Falla con `ErrorGitHub`.
+  githubRepositorio(proyecto: number, repositorio: string | null): Promise<Repositorio>;
+  githubPulls(proyecto: number, repositorio: string | null): Promise<Pull[]>;
+  githubPull(proyecto: number, repositorio: string | null, numero: number): Promise<PullDetalle>;
+  githubIssues(proyecto: number, repositorio: string | null): Promise<Issue[]>;
+  githubIssue(proyecto: number, repositorio: string | null, numero: number): Promise<IssueDetalle>;
+  /** Todo lo que saldría de la copia de ese hilo. No publica nada. */
+  githubSalida(hilo: number): Promise<Salida>;
+  /** En Git, en este equipo. */
+  githubGuardar(hilo: number, titulo: string): Promise<void>;
+  /** `commit`: el que se vio. Devuelve el número del pull request, si hay. */
+  githubPublicar(hilo: number, commit: string, nuevo: NuevoPull | null): Promise<number | null>;
+  githubComentar(proyecto: number, repositorio: string | null, numero: number, texto: string): Promise<void>;
+  githubPedirRevision(proyecto: number, repositorio: string | null, numero: number, quien: string): Promise<void>;
+  githubUnir(proyecto: number, repositorio: string | null, numero: number, commit: string): Promise<void>;
+  /** En el navegador de la persona. */
+  githubAbrir(proyecto: number, repositorio: string | null, numero: number | null): Promise<void>;
+  /** Puertos de este equipo donde ya contesta algo. */
+  vistaServidores(): Promise<number[]>;
+  /** En una ventana aparte. Solo páginas de este equipo. Falla con `ErrorNavegador`. */
+  vistaAbrir(direccion: string): Promise<Vista>;
+  vistaSenalar(senalar: boolean): Promise<void>;
+  /** Lo señalado se entrega una sola vez. */
+  vistaLeer(): Promise<Vista>;
+  /** Cómo se veía lo que se acaba de señalar, ya guardado. `null`: no hay. */
+  vistaFoto(proyecto: number): Promise<number | null>;
+  vistaRecargar(): Promise<void>;
+  vistaCerrar(): Promise<void>;
+  /** La página que usa la IA de ese hilo. `null`: ninguna. */
+  paginaDeIa(hilo: number): Promise<PaginaDeIa | null>;
+  tomarPagina(hilo: number, tomada: boolean): Promise<void>;
+  cerrarPagina(hilo: number): Promise<void>;
   /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
   resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
@@ -89,6 +244,51 @@ export interface Puente {
   guardarDecision(proyecto: number, texto: string): Promise<Decision>;
   cambiarDecision(id: number, texto: string): Promise<Decision>;
   quitarDecision(id: number): Promise<void>;
+  /** Lo que las IAs proponen y espera un sí. */
+  recuerdos(proyecto: number): Promise<Recuerdo[]>;
+  /** Con texto se guarda así; con `null` se descarta. */
+  /** La que dejó una comparación. Con una propuesta, la responde. */
+  guardarLeccion(proyecto: number, texto: string, prueba: Prueba, propuesta: number | null): Promise<Decision>;
+  responderRecuerdo(id: number, guardar: string | null): Promise<Decision | null>;
+  /** Un proyecto que nunca los tuvo empieza con los de fábrica. */
+  pipelines(proyecto: number): Promise<Pipeline[]>;
+  crearPipeline(proyecto: number, receta: Receta): Promise<Pipeline>;
+  cambiarPipeline(id: number, receta: Receta): Promise<Pipeline>;
+  quitarPipeline(id: number): Promise<void>;
+  /** De la más nueva a la más vieja. */
+  corridas(proyecto: number): Promise<Corrida[]>;
+  iniciarCorrida(pipeline: number, encargo: EncargoDePipeline): Promise<Corrida>;
+  /** `huella`: la de la parada que se está viendo. */
+  aprobarCorrida(id: number, huella: string): Promise<Corrida>;
+  corregirCorrida(id: number, nota: string): Promise<Corrida>;
+  repetirCorrida(id: number): Promise<Corrida>;
+  saltarPaso(id: number): Promise<Corrida>;
+  detenerCorrida(id: number): Promise<void>;
+  /** No se puede retomar. No borra nada. */
+  dejarCorrida(id: number): Promise<Corrida>;
+  /** Un proyecto que nunca los tuvo empieza con los de fábrica. */
+  agentes(proyecto: number): Promise<Agente[]>;
+  crearAgente(proyecto: number, ficha: Ficha): Promise<Agente>;
+  cambiarAgente(id: number, ficha: Ficha): Promise<Agente>;
+  encenderAgente(id: number, encendido: boolean): Promise<Agente>;
+  quitarAgente(id: number): Promise<void>;
+  /** Con quiénes los usan en ese proyecto. */
+  conectores(proyecto: number): Promise<Conector[]>;
+  /** Nace apagado. */
+  crearConector(proyecto: number, ficha: FichaConector, ias: Ia[]): Promise<number>;
+  cambiarConector(id: number, ficha: FichaConector): Promise<void>;
+  /** `visto`: la ficha que se tiene delante. Lo abre una vez y puede tardar. */
+  encenderConector(id: number, visto: FichaConector): Promise<void>;
+  apagarConector(id: number): Promise<void>;
+  skills(proyecto: number): Promise<Skill[]>;
+  /** Abre el diálogo del sistema. `null`: la persona lo cerró. */
+  elegirSkill(proyecto: number, ias: Ia[]): Promise<number | null>;
+  /** Una de las que devolvió `enTuEquipo`. */
+  sumarHallada(proyecto: number, ia: Ia, nombre: string, ias: Ia[]): Promise<number>;
+  quitarCapacidad(cual: Capacidad): Promise<void>;
+  repartirCapacidad(proyecto: number, cual: Capacidad, ias: Ia[]): Promise<void>;
+  /** Lee la configuración de cada IA. No guarda nada. */
+  enTuEquipo(): Promise<EnTuEquipo[]>;
   adjuntos(proyecto: number): Promise<Adjunto[]>;
   /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
   elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
@@ -99,16 +299,45 @@ export interface Puente {
   quitarAdjunto(id: number): Promise<void>;
   permisosPendientes(): Promise<Solicitud[]>;
   resolverPermiso(id: number, permitir: boolean): Promise<void>;
+  /** Una lista por pregunta: lo elegido o lo escrito. */
+  contestarPregunta(id: number, respuestas: string[][]): Promise<void>;
   /** Lo permite y guarda la regla para el proyecto. */
   permitirSiempre(id: number): Promise<Regla>;
+  /** Deja correr esos programas en su hilo hasta cerrar la app. */
+  permitirProgramas(id: number): Promise<void>;
   reglasDePermiso(proyecto: number): Promise<Regla[]>;
   agregarFreno(proyecto: number, texto: string): Promise<Regla>;
   quitarRegla(id: number): Promise<void>;
   ajustes(): Promise<Ajustes>;
   cambiarAjustes(ajustes: Ajustes): Promise<void>;
+  /** Mirarlo no cuenta como usarlo. */
+  banco(): Promise<EstadoBanco>;
+  crearBanco(maestra: string): Promise<void>;
+  abrirBanco(maestra: string): Promise<void>;
+  cerrarBanco(): Promise<void>;
+  cambiarMaestra(vieja: string, nueva: string): Promise<void>;
+  borrarBanco(): Promise<void>;
+  /** Nunca traen la contraseña. */
+  credenciales(): Promise<Credencial[]>;
+  guardarCredencial(una: PorGuardar): Promise<Credencial>;
+  borrarCredencial(id: string): Promise<void>;
+  /** Permite esa solicitud de entrar, con esa credencial. */
+  entrarCon(solicitud: number, credencial: string): Promise<void>;
+  /** Del más nuevo al más viejo. */
+  respaldos(): Promise<Respaldo[]>;
+  respaldar(): Promise<Respaldo>;
+  borrarRespaldo(nombre: string): Promise<void>;
+  /** `false`: la persona cerró el diálogo. */
+  guardarRespaldoEn(nombre: string): Promise<boolean>;
+  /** Cierra Malacate y la vuelve a abrir. */
+  volverARespaldo(nombre: string): Promise<void>;
   consumo(filtro: Filtro, por: Por): Promise<Informe>;
   /** `false`: la persona cerró el diálogo. */
   exportarConsumo(filtro: Filtro): Promise<boolean>;
+  /** Lee los números de los registros de las IAs. No guarda nada. */
+  buscarConsumoAnterior(proyecto: number): Promise<Hallazgo>;
+  sumarConsumoAnterior(proyecto: number): Promise<Hallazgo>;
+  quitarConsumoAnterior(proyecto: number): Promise<void>;
   consumoEnPausa(proyecto: number): Promise<boolean>;
   pausarConsumo(proyecto: number, pausa: boolean): Promise<void>;
   /** Para siempre. `null`: el de todos los proyectos. */
@@ -132,14 +361,25 @@ export const puenteTauri: Puente = {
   proyectos: () => pedir("proyectos"),
   elegirCarpeta: () => pedir("elegir_carpeta"),
   registrarProyecto: (nombre, ia) => pedir("registrar_proyecto", { nombre, ia }),
+  agregarRepositorio: (proyecto) => pedir("agregar_repositorio", { proyecto }),
+  quitarRepositorio: (proyecto, carpeta) => pedir("quitar_repositorio", { proyecto, carpeta }),
+  comparar: (proyecto, que) => pedir("comparar", { proyecto, que }),
+  comparaciones: (proyecto) => pedir("comparaciones", { proyecto }),
+  unaComparacion: (id) => pedir("una_comparacion", { id }),
+  detalleComparado: (id, letra, archivo) => pedir("detalle_comparado", { id, letra, archivo }),
+  detenerComparacion: (id) => pedir("detener_comparacion", { id }),
+  seguirComparacion: (id) => pedir("seguir_comparacion", { id }),
+  elegirComparada: (id, eleccion) => pedir("elegir_comparada", { id, eleccion }),
   motores: () => pedir("motores"),
   hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
   hilos: (proyecto) => pedir("hilos", { proyecto }),
   copias: (proyecto) => pedir("copias", { proyecto }),
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
+  bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
+  juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
   terminarHilo: (hilo) => pedir("terminar_hilo", { hilo }),
   archivarHilo: (hilo) => pedir("archivar_hilo", { hilo }),
   borrarHilo: (hilo) => pedir("borrar_hilo", { hilo }),
@@ -148,10 +388,64 @@ export const puenteTauri: Puente = {
   historia: (hilo, antesDe, cuantos) => pedir("historia", { hilo, antesDe, cuantos }),
   cola: (hilo) => pedir("cola", { hilo }),
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
+  guardarImagen: (proyecto, datos) => invoke("guardar_imagen", datos, { headers: { proyecto: String(proyecto) } }),
+  imagen: (id) => pedir("imagen", { id }),
+  imagenCopiada: () => pedir("imagen_copiada"),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
   continuar: (hilo, ia) => pedir("continuar", { hilo, ia }),
   entorno: (hilo) => pedir("entorno", { hilo }),
+  equipo: () => pedir("equipo"),
+  agenda: () => pedir("agenda"),
+  crearCita: (proyecto, programa) => pedir("crear_cita", { proyecto, programa }),
+  cambiarCita: (id, programa) => pedir("cambiar_cita", { id, programa }),
+  encenderCita: (id, encendida) => pedir("encender_cita", { id, encendida }),
+  quitarCita: (id) => pedir("quitar_cita", { id }),
+  empezarCita: (id) => pedir("empezar_cita", { id }),
+  abrirTerminal: (hilo, tamano) => pedir("abrir_terminal", { hilo, tamano }),
+  leerTerminal: (hilo, desde) => pedir("leer_terminal", { hilo, desde }),
+  escribirTerminal: (hilo, texto) => pedir("escribir_terminal", { hilo, texto }),
+  ajustarTerminal: (hilo, tamano) => pedir("ajustar_terminal", { hilo, tamano }),
+  cerrarTerminal: (hilo) => pedir("cerrar_terminal", { hilo }),
+  nubeRevisar: (proyecto, hilo) => pedir("nube_revisar", { proyecto, hilo }),
+  nubePermitir: (proyecto, ia, si) => pedir("nube_permitir", { proyecto, ia, si }),
+  nubeMandar: (proyecto, hilo, que, tamano) => pedir("nube_mandar", { proyecto, hilo, que, tamano }),
+  nubeMandados: (proyecto) => pedir("nube_mandados", { proyecto }),
+  nubeOlvidar: (id) => pedir("nube_olvidar", { id }),
+  nubeVer: (id) => pedir("nube_ver", { id }),
+  visto: (hilo) => pedir("visto", { hilo }),
+  cambios: (hilo, periodo) => pedir("cambios", { hilo, periodo }),
+  detalle: (hilo, periodo, ruta, antes) => pedir("detalle", { hilo, periodo, ruta, antes }),
+  archivos: (hilo) => pedir("archivos", { hilo }),
+  archivo: (hilo, ruta) => pedir("archivo", { hilo, ruta }),
+  mapa: (proyecto) => pedir("mapa", { proyecto }),
+  notas: (hilo) => pedir("notas", { hilo }),
+  anotar: (hilo, sobre, texto) => pedir("anotar", { hilo, sobre, texto }),
+  cambiarNota: (id, texto) => pedir("cambiar_nota", { id, texto }),
+  quitarNota: (id) => pedir("quitar_nota", { id }),
+  enviarNotas: (hilo, envio) => pedir("enviar_notas", { hilo, envio }),
+  githubRepositorio: (proyecto, repositorio) => pedir("github_repositorio", { proyecto, repositorio }),
+  githubPulls: (proyecto, repositorio) => pedir("github_pulls", { proyecto, repositorio }),
+  githubPull: (proyecto, repositorio, numero) => pedir("github_pull", { proyecto, repositorio, numero }),
+  githubIssues: (proyecto, repositorio) => pedir("github_issues", { proyecto, repositorio }),
+  githubIssue: (proyecto, repositorio, numero) => pedir("github_issue", { proyecto, repositorio, numero }),
+  githubSalida: (hilo) => pedir("github_salida", { hilo }),
+  githubGuardar: (hilo, titulo) => pedir("github_guardar", { hilo, titulo }),
+  githubPublicar: (hilo, commit, nuevo) => pedir("github_publicar", { hilo, commit, nuevo }),
+  githubComentar: (proyecto, repositorio, numero, texto) => pedir("github_comentar", { proyecto, repositorio, numero, texto }),
+  githubPedirRevision: (proyecto, repositorio, numero, quien) => pedir("github_pedir_revision", { proyecto, repositorio, numero, quien }),
+  githubUnir: (proyecto, repositorio, numero, commit) => pedir("github_unir", { proyecto, repositorio, numero, commit }),
+  githubAbrir: (proyecto, repositorio, numero) => pedir("github_abrir", { proyecto, repositorio, numero }),
+  vistaServidores: () => pedir("vista_servidores"),
+  vistaAbrir: (direccion) => pedir("vista_abrir", { direccion }),
+  vistaSenalar: (senalar) => pedir("vista_senalar", { senalar }),
+  vistaLeer: () => pedir("vista_leer"),
+  vistaFoto: (proyecto) => pedir("vista_foto", { proyecto }),
+  vistaRecargar: () => pedir("vista_recargar"),
+  vistaCerrar: () => pedir("vista_cerrar"),
+  paginaDeIa: (hilo) => pedir("pagina_de_ia", { hilo }),
+  tomarPagina: (hilo, tomada) => pedir("tomar_pagina", { hilo, tomada }),
+  cerrarPagina: (hilo) => pedir("cerrar_pagina", { hilo }),
   resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
@@ -163,6 +457,37 @@ export const puenteTauri: Puente = {
   guardarDecision: (proyecto, texto) => pedir("guardar_decision", { proyecto, texto }),
   cambiarDecision: (id, texto) => pedir("cambiar_decision", { id, texto }),
   quitarDecision: (id) => pedir("quitar_decision", { id }),
+  recuerdos: (proyecto) => pedir("recuerdos", { proyecto }),
+  guardarLeccion: (proyecto, texto, prueba, propuesta) => pedir("guardar_leccion", { proyecto, texto, prueba, propuesta }),
+  responderRecuerdo: (id, guardar) => pedir("responder_recuerdo", { id, guardar }),
+  pipelines: (proyecto) => pedir("pipelines", { proyecto }),
+  crearPipeline: (proyecto, receta) => pedir("crear_pipeline", { proyecto, receta }),
+  cambiarPipeline: (id, receta) => pedir("cambiar_pipeline", { id, receta }),
+  quitarPipeline: (id) => pedir("quitar_pipeline", { id }),
+  corridas: (proyecto) => pedir("corridas", { proyecto }),
+  iniciarCorrida: (pipeline, encargo) => pedir("iniciar_corrida", { pipeline, encargo }),
+  aprobarCorrida: (id, huella) => pedir("aprobar_corrida", { id, huella }),
+  corregirCorrida: (id, nota) => pedir("corregir_corrida", { id, nota }),
+  repetirCorrida: (id) => pedir("repetir_corrida", { id }),
+  saltarPaso: (id) => pedir("saltar_paso", { id }),
+  detenerCorrida: (id) => pedir("detener_corrida", { id }),
+  dejarCorrida: (id) => pedir("dejar_corrida", { id }),
+  agentes: (proyecto) => pedir("agentes", { proyecto }),
+  crearAgente: (proyecto, ficha) => pedir("crear_agente", { proyecto, ficha }),
+  cambiarAgente: (id, ficha) => pedir("cambiar_agente", { id, ficha }),
+  encenderAgente: (id, encendido) => pedir("encender_agente", { id, encendido }),
+  quitarAgente: (id) => pedir("quitar_agente", { id }),
+  conectores: (proyecto) => pedir("conectores", { proyecto }),
+  crearConector: (proyecto, ficha, ias) => pedir("crear_conector", { proyecto, ficha, ias }),
+  cambiarConector: (id, ficha) => pedir("cambiar_conector", { id, ficha }),
+  encenderConector: (id, visto) => pedir("encender_conector", { id, visto }),
+  apagarConector: (id) => pedir("apagar_conector", { id }),
+  skills: (proyecto) => pedir("skills", { proyecto }),
+  elegirSkill: (proyecto, ias) => pedir("elegir_skill", { proyecto, ias }),
+  sumarHallada: (proyecto, ia, nombre, ias) => pedir("sumar_hallada", { proyecto, ia, nombre, ias }),
+  quitarCapacidad: (cual) => pedir("quitar_capacidad", { cual }),
+  repartirCapacidad: (proyecto, cual, ias) => pedir("repartir_capacidad", { proyecto, cual, ias }),
+  enTuEquipo: () => pedir("en_tu_equipo"),
   adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
   elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
   adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),
@@ -171,14 +496,34 @@ export const puenteTauri: Puente = {
   quitarAdjunto: (id) => pedir("quitar_adjunto", { id }),
   permisosPendientes: () => pedir("permisos_pendientes"),
   resolverPermiso: (id, permitir) => pedir("resolver_permiso", { id, permitir }),
+  contestarPregunta: (id, respuestas) => pedir("contestar_pregunta", { id, respuestas }),
   permitirSiempre: (id) => pedir("permitir_siempre", { id }),
+  permitirProgramas: (id) => pedir("permitir_programas", { id }),
   reglasDePermiso: (proyecto) => pedir("reglas_de_permiso", { proyecto }),
   agregarFreno: (proyecto, texto) => pedir("agregar_freno", { proyecto, texto }),
   quitarRegla: (id) => pedir("quitar_regla", { id }),
   ajustes: () => pedir("ajustes"),
   cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
+  banco: () => pedir("banco"),
+  crearBanco: (maestra) => pedir("crear_banco", { maestra }),
+  abrirBanco: (maestra) => pedir("abrir_banco", { maestra }),
+  cerrarBanco: () => pedir("cerrar_banco"),
+  cambiarMaestra: (vieja, nueva) => pedir("cambiar_maestra", { vieja, nueva }),
+  borrarBanco: () => pedir("borrar_banco"),
+  credenciales: () => pedir("credenciales"),
+  guardarCredencial: (una) => pedir("guardar_credencial", { una }),
+  borrarCredencial: (id) => pedir("borrar_credencial", { id }),
+  entrarCon: (solicitud, credencial) => pedir("entrar_con", { solicitud, credencial }),
+  respaldos: () => pedir("respaldos"),
+  respaldar: () => pedir("respaldar"),
+  borrarRespaldo: (nombre) => pedir("borrar_respaldo", { nombre }),
+  guardarRespaldoEn: (nombre) => pedir("guardar_respaldo_en", { nombre }),
+  volverARespaldo: (nombre) => pedir("volver_a_respaldo", { nombre }),
   consumo: (filtro, por) => pedir("consumo", { filtro, por }),
   exportarConsumo: (filtro) => pedir("exportar_consumo", { filtro }),
+  buscarConsumoAnterior: (proyecto) => pedir("buscar_consumo_anterior", { proyecto }),
+  sumarConsumoAnterior: (proyecto) => pedir("sumar_consumo_anterior", { proyecto }),
+  quitarConsumoAnterior: (proyecto) => pedir("quitar_consumo_anterior", { proyecto }),
   consumoEnPausa: (proyecto) => pedir("consumo_en_pausa", { proyecto }),
   pausarConsumo: (proyecto, pausa) => pedir("pausar_consumo", { proyecto, pausa }),
   borrarConsumo: (proyecto) => pedir("borrar_consumo", { proyecto }),
@@ -225,6 +570,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     id: i + 1,
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
+    otros: [],
     reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto() },
   }));
   const hilos = new Map<number, Hilo>();
@@ -258,7 +604,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     copia(t.copias.aMedias, 4, { tipo: "Sana", dato: { cambios: 6, adelante: 2 } }),
     copia(t.copias.borrada, 9, { tipo: "Borrada" }),
   ];
-  let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto }));
+  let decisiones: Decision[] = t.decisiones.map((texto, i) => ({ id: i + 1, proyecto: 1, texto, propuso: null, hilo: null, guardada: Date.now() - (i + 1) * 86_400_000, prueba: null }));
+  let recuerdos: Recuerdo[] = [{ id: 1, proyecto: 1, texto: t.recuerdo, propuso: "Codex", hilo: 1, creado: Date.now() - 600_000 }];
   let ultima = decisiones.length;
   const decision = (id: number) => {
     const una = decisiones.find((d) => d.id === id);
@@ -290,10 +637,13 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
-    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false },
+    { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false, programas: [] },
   ];
   let reglas: Regla[] = t.frenos.map((texto, i) => ({ id: i + 1, proyecto: 1, clase: "Freno", texto, creada: Date.now() - i * 86_400_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", hilos_a_la_vez: 3, ayudantes: true };
+  let banco: EstadoBanco = "SinCrear";
+  let credenciales: Credencial[] = [];
+  let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -332,7 +682,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
         relojes.delete(hilo);
         anotar(hilo, { tipo: "Texto", dato: t.contesta(texto) });
         anotar(hilo, { tipo: "Fin" });
+        hiloDe(hilo).sin_ver = true;
         estado(hilo, { tipo: "Listo" });
+        avisar({ tipo: "Hilo", dato: { ...hiloDe(hilo) } });
         const sigue = colas.get(hilo)?.shift();
         if (sigue) {
           avisar({ tipo: "HiloCola", dato: { hilo } });
@@ -344,7 +696,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 
   // El primer proyecto ya trae conversación.
-  hilos.set(1, { id: 1, proyecto: 1, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } });
+  hilos.set(1, { id: 1, proyecto: 1, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null });
   anotar(1, { tipo: "Mensaje", dato: t.pedido });
   anotar(1, inicio("Claude"));
   anotar(1, { tipo: "Texto", dato: t.respuesta });
@@ -371,22 +723,41 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     t.ayudantes.forEach(({ titulo, tarea, por_que }, i) => {
       const ia: Ia = i ? "Claude" : "Codex";
       const id = 900 + i;
-      hilos.set(id, { id, proyecto: 1, copia: `${t.copias.base}/${id}`, padre: 1, titulo, ia, situacion: "Abierto", estado: { tipo: "Trabajando" } });
+      hilos.set(id, { id, proyecto: 1, copia: `${t.copias.base}/${id}`, padre: 1, titulo, ia, situacion: "Abierto", estado: { tipo: "Trabajando" }, sin_ver: false, movido: null, antes: null, agente: i ? 3 : null });
       anotar(1, { tipo: "Ayudante", dato: { hilo: id, titulo, tarea, por_que } });
       anotar(id, { tipo: "Mensaje", dato: titulo });
       anotar(id, inicio(ia));
     });
   }
   if (escena === "permiso") {
-    pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true });
+    pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true, programas: [] });
     hiloDe(1).estado = { tipo: "EsperaPermiso" };
     anotar(1, { tipo: "Permiso", dato: pendientes[0]! });
   }
 
   const consumo = consumoSimulado(escena === "consumo-sin-datos");
 
+  const imagenes: Uint8Array[] = [];
+  const enviar: Puente["enviar"] = async (hilo, envio) => {
+    if (!envio.texto.trim()) throw { tipo: "TextoVacio" };
+    const enCola = { id: ++numero, envio };
+    if (["Trabajando", "EsperaCuota"].includes(hiloDe(hilo).estado.tipo)) {
+      colas.set(hilo, [...(colas.get(hilo) ?? []), enCola]);
+      avisar({ tipo: "HiloCola", dato: { hilo } });
+    } else {
+      anotar(hilo, { tipo: "Mensaje", dato: envio.texto });
+      if (envio.imagenes) anotar(hilo, { tipo: "Imagenes", dato: envio.imagenes });
+      trabajar(hilo, envio.texto, envio.ia);
+    }
+    return enCola;
+  };
+
   return {
     ...consumo,
+    ...revisionSimulada(copias, hilos, enviar),
+    ...comparacionesSimuladas(avisar),
+    ...githubSimulado(hilos),
+    ...vistaSimulada(),
     ...aprendizajeSimulado(),
     proyectos: async () => structuredClone(proyectos),
     elegirCarpeta: async () => (carpeta = `${t.carpeta}-${proyectos.length + 1}`),
@@ -394,11 +765,24 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!nombre.trim()) throw { tipo: "NombreVacio" };
       if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
       const relevo = { solo: true, volver: false, esperar: true };
-      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto() } };
+      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto() } };
       carpeta = null;
       proyectos.push(proyecto);
       avisar({ tipo: "Proyecto", dato: proyecto });
       return proyecto;
+    },
+    async agregarRepositorio(id) {
+      const proyecto = proyectos.find((p) => p.id === id);
+      if (!proyecto) throw { tipo: "NoExiste" };
+      if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
+      proyecto.otros.push(carpeta);
+      carpeta = null;
+      return structuredClone(proyecto);
+    },
+    async quitarRepositorio(id, cual) {
+      const proyecto = proyectos.find((p) => p.id === id)!;
+      proyecto.otros = proyecto.otros.filter((o) => o !== cual);
+      return structuredClone(proyecto);
     },
     motores: async () => [
       { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
@@ -407,7 +791,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.
-      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } });
+      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null });
       return { ...hiloDe(proyecto) };
     },
     hilos: async (proyecto) => [...hilos.values()].filter((h) => h.proyecto === proyecto).map((h) => ({ ...h })),
@@ -418,12 +802,15 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async retomarCopia(proyecto, copia) {
       const ya = [...hilos.values()].find((h) => h.copia === copia);
       if (ya) return { ...ya };
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null };
       hilos.set(hilo.id, hilo);
       return { ...hilo };
     },
-    async abrirHilo(proyecto, { titulo, envio }) {
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" } };
+    async bifurcar() {
+      throw { tipo: "SinPunto" };
+    },
+    async abrirHilo(proyecto, { titulo, envio, agente }) {
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente };
       hilos.set(hilo.id, hilo);
       copias.push({ carpeta: hilo.copia!, rama: `hilo/${hilo.id}`, estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: Date.now() });
       anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
@@ -445,6 +832,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       const ia = suya?.usa.find((u) => reglas.ias.includes(u.ia))?.ia;
       return { tipo: "Trabaja", dato: { ia: ia ?? reglas.ias[0]!, modelo: null, esfuerzo: null, regla: ia ? suya!.texto : null, releva: null } };
     },
+    juntarHilo: async () => ({ rama: "main", archivos: 1, choca: [] }),
     async terminarHilo(id) {
       const { titulo, ia, proyecto } = hiloDe(id);
       if (!ia) throw { tipo: "NadaQueEntregar" };
@@ -458,17 +846,16 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     historia: async (hilo, antesDe, cuantos) =>
       (eventos.get(hilo) ?? []).filter((e) => antesDe === null || e.numero < antesDe).slice(-cuantos),
     cola: async (hilo) => [...(colas.get(hilo) ?? [])],
-    async enviar(hilo, envio) {
-      if (!envio.texto.trim()) throw { tipo: "TextoVacio" };
-      const enCola = { id: ++numero, envio };
-      if (["Trabajando", "EsperaCuota"].includes(hiloDe(hilo).estado.tipo)) {
-        colas.set(hilo, [...(colas.get(hilo) ?? []), enCola]);
-        avisar({ tipo: "HiloCola", dato: { hilo } });
-      } else {
-        anotar(hilo, { tipo: "Mensaje", dato: envio.texto });
-        trabajar(hilo, envio.texto, envio.ia);
-      }
-      return enCola;
+    enviar,
+    guardarImagen: async (_proyecto, datos) => imagenes.push(datos),
+    imagen: async (id) => imagenes[id - 1]!.slice().buffer,
+    imagenCopiada: async () => new ArrayBuffer(0),
+    equipo: async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 12 + Math.random() * 20, memoria: { usado: 14 * 1024 ** 3, total: 32 * 1024 ** 3 }, disco: { usado: 1.44 * 1024 ** 4, total: 1.9 * 1024 ** 4 } }),
+    async visto(id) {
+      const hilo = hiloDe(id);
+      if (!hilo.sin_ver) return;
+      hilo.sin_ver = false;
+      avisar({ tipo: "Hilo", dato: { ...hilo } });
     },
     async retirar(mensaje) {
       for (const [hilo, cola] of colas) {
@@ -490,7 +877,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (hiloDe(hilo).estado.tipo !== "Interrumpido") throw { tipo: "NadaQueContinuar" };
       trabajar(hilo, t.continuar, ia);
     },
-    entorno: async (hilo) => ({ carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 } }),
+    entorno: async (hilo) => ({ repositorio: null, carpeta: hiloDe(hilo).copia ?? proyectos.find((p) => p.id === hiloDe(hilo).proyecto)!.carpeta, git: { rama: "main", cambios: 3 }, instalar: null }),
     resultados: async (proyecto) => (proyecto === 1 ? t.resultados.map(([ruta, ia], i) => ({ hilo: 1, ia, ruta, cuando: Date.now() - i * 3_600_000 })) : []),
     async desglose(hilo, ia) {
       const suyos = (eventos.get(hilo) ?? []).map((e) => e.contenido).filter((c) => c.tipo === "Contexto" || c.tipo === "EspacioLiberado");
@@ -559,7 +946,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     paquete: async (id) => ({ id, texto: t.paquete, objetivo: t.pedido, decisiones: decisiones.length, adjuntos: 4, archivos: 6, turnos: 2, omitidos: 0 }),
     decisiones: async (proyecto) => structuredClone(decisiones.filter((d) => d.proyecto === proyecto)),
     async guardarDecision(proyecto, texto) {
-      const nueva = { id: ++ultima, proyecto, texto: conTexto(texto) };
+      const nueva: Decision = { id: ++ultima, proyecto, texto: conTexto(texto), propuso: null, hilo: null, guardada: Date.now(), prueba: null };
       decisiones.push(nueva);
       return { ...nueva };
     },
@@ -572,8 +959,36 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decision(id);
       decisiones = decisiones.filter((d) => d.id !== id);
     },
+    recuerdos: async (proyecto) => structuredClone(recuerdos.filter((r) => r.proyecto === proyecto)),
+    async guardarLeccion(proyecto, texto, prueba, propuesta) {
+      if (!prueba.visto.trim()) throw { tipo: "SinPrueba" };
+      const suyo = recuerdos.find((r) => r.id === propuesta);
+      recuerdos = recuerdos.filter((r) => r !== suyo);
+      const nueva: Decision = { id: ++ultima, proyecto, texto: conTexto(texto), propuso: suyo?.propuso ?? null, hilo: suyo?.hilo ?? null, guardada: Date.now(), prueba };
+      decisiones.push(nueva);
+      return { ...nueva };
+    },
+    async responderRecuerdo(id, guardar) {
+      const suyo = recuerdos.find((r) => r.id === id);
+      if (!suyo) throw { tipo: "NoExiste" };
+      recuerdos = recuerdos.filter((r) => r.id !== id);
+      if (guardar === null) return null;
+      const nueva: Decision = { id: ++ultima, proyecto: suyo.proyecto, texto: guardar, propuso: suyo.propuso, hilo: suyo.hilo, guardada: Date.now(), prueba: null };
+      decisiones.push(nueva);
+      return { ...nueva };
+    },
+    ...agentesSimulados(),
+    ...capacidadesSimuladas(),
+    ...terminalSimulada(),
+    ...nubeSimulada(),
+    ...agendaSimulada(avisar),
+    ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
     resolverPermiso: async (id, permitir) => resolver(id, permitir),
+    contestarPregunta: async (id) => resolver(id, true),
+    async permitirProgramas(id) {
+      await this.resolverPermiso(id, true);
+    },
     async permitirSiempre(id) {
       const accion = pendientes.find((s) => s.id === id)?.accion;
       resolver(id, true);
@@ -596,6 +1011,41 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async cambiarAjustes(nuevos) {
       ajustes = { ...nuevos };
     },
+    banco: async () => banco,
+    async crearBanco() {
+      banco = "Abierto";
+    },
+    async abrirBanco() {
+      banco = "Abierto";
+    },
+    async cerrarBanco() {
+      banco = "Cerrado";
+    },
+    cambiarMaestra: async () => undefined,
+    async borrarBanco() {
+      [banco, credenciales] = ["SinCrear", []];
+    },
+    credenciales: async () => [...credenciales],
+    async guardarCredencial({ id, sitio, usuario, nota }) {
+      const una: Credencial = { id: id ?? String(Date.now()), sitio, usuario, nota, cambiada: Date.now() };
+      credenciales = [...credenciales.filter((c) => c.id !== id), una];
+      return una;
+    },
+    async borrarCredencial(id) {
+      credenciales = credenciales.filter((c) => c.id !== id);
+    },
+    entrarCon: async (solicitud) => resolver(solicitud, true),
+    respaldos: async () => [...respaldos],
+    async respaldar() {
+      const nuevo: Respaldo = { nombre: `${Date.now()}-pedido.sqlite`, cuando: Date.now(), clase: "Pedido", tamano: 4_300_000 };
+      respaldos = [nuevo, ...respaldos];
+      return nuevo;
+    },
+    async borrarRespaldo(nombre) {
+      respaldos = respaldos.filter((r) => r.nombre !== nombre);
+    },
+    guardarRespaldoEn: async () => true,
+    volverARespaldo: async () => undefined,
     escuchar(cb) {
       oyentes.add(cb);
       return () => void oyentes.delete(cb);
@@ -607,7 +1057,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
 function aprendizajeSimulado() {
   const desde = Date.now() - 9 * 86_400_000;
   const uno = (id: number, que: Aprendido["ajustes"][number]["que"], situacion: Aprendido["ajustes"][number]["situacion"], casos: number) => ({ id, que, situacion, casos, desde });
-  const vacio = (): Aprendido => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30 });
+  const vacio = (): Aprendido => ({ pausa: false, ajustes: [], por_saber: [], hacen_falta: 30, a_ciegas: [] });
   const proyectos = new Map<number, Aprendido>([
     [
       1,
@@ -655,6 +1105,8 @@ function aprendizajeSimulado() {
 
 /** Turnos inventados de los últimos 30 días, sumados como lo haría el módulo. */
 function consumoSimulado(vacio: boolean) {
+  let sumado = 0;
+  const anterior: Omit<Hallazgo, "sumados"> = { anteriores: [{ ia: "Claude", sesiones: 5, turnos: 12, desde: Date.now() - 40 * 86_400_000, hasta: Date.now() - 4 * 86_400_000, tokens: 2_600_000 }], saltados: 0 };
   const modelos = [
     { ia: "Claude", modelo: "opus", precio: 9 },
     { ia: "Claude", modelo: "sonnet", precio: 3 },
@@ -672,7 +1124,7 @@ function consumoSimulado(vacio: boolean) {
   const pausados = new Set<number>();
   type Turno = (typeof turnos)[number];
   const sumar = (lista: Turno[]): Suma => {
-    const s: Suma = { turnos: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: null, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
+    const s: Suma = { turnos: 0, anteriores: 0, sin_tokens: 0, entrada_nueva: 0, cache_leida: 0, cache_escrita: null, salida: 0, trabajo: 0, espera_permiso: 0, espera_cuota: 0, reloj: 0, equivalente: 0, ahorro_cache: 0, sin_precio: 0, estimado: false };
     for (const { ia, precio, peso } of lista) {
       s.turnos++;
       s.entrada_nueva! += 9_000 * peso;
@@ -720,6 +1172,9 @@ function consumoSimulado(vacio: boolean) {
       };
     },
     exportarConsumo: async (_filtro: Filtro) => true,
+    buscarConsumoAnterior: async () => ({ ...anterior, sumados: sumado }),
+    sumarConsumoAnterior: async () => ({ ...anterior, sumados: (sumado = 12) }),
+    quitarConsumoAnterior: async () => void (sumado = 0),
     consumoEnPausa: async (proyecto: number) => pausados.has(proyecto),
     async pausarConsumo(proyecto: number, pausa: boolean) {
       if (pausa) pausados.add(proyecto);

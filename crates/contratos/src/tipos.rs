@@ -1,14 +1,32 @@
 //! Los tipos de la pantalla se generan desde los contratos.
 
-use crate::ajustes::{Ajustes, Apariencia};
+use crate::agenda::*;
+use crate::agentes::*;
+use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
-    Ajuste, Aprendido, Conteo, ErrorAprendizaje, Que as QueAprendio, Situacion as SituacionDeAjuste,
+    Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
-use crate::consumo::{ErrorConsumo, Fila, Filtro, Informe, Por, Suma};
-use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete};
+use crate::capacidades::{
+    Capacidad, ClaseDeHallazgo, Conector, EnTuEquipo, ErrorCapacidades, EstadoConector, FichaConector, Herramienta,
+    Skill,
+};
+use crate::comparaciones::*;
+use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
+use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Prueba, Recuerdo};
+use crate::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
-use crate::git::{Copia, ErrorGit, EstadoCopia};
+use crate::equipo::{Equipo, Uso};
+use crate::git::*;
+use crate::github::*;
+use crate::navegador::*;
+use crate::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
+use crate::pipelines::{
+    Causa as CausaDeCorrida, Como as ComoAcabo, Corrida, Encargo as EncargoDePipeline, ErrorPipelines, EstadoCorrida,
+    Falta as FaltaEnCorrida, Hecho as PasoHecho, Parada, Paso as PasoDePipeline, Pipeline, Receta,
+};
 use crate::reparto::{Eleccion, Origen as OrigenDeRegla, PorQue, Preferencia, Regla as ReglaDeReparto, Tarea};
+use crate::respaldos::{ClaseRespaldo, ErrorRespaldos, Respaldo};
+use crate::terminal::{ErrorTerminal, Tamano, Tramo};
 use crate::{avisos::*, hilos::*, motores::*, permisos::*, proyectos::*};
 use std::path::Path;
 use ts_rs::{Config, TS};
@@ -23,6 +41,10 @@ macro_rules! declarar {
 #[test]
 fn tipos_de_pantalla_al_dia() {
     let tipos = declarar![
+        ErrorNube,
+        Mandado,
+        PorEncargar,
+        PorMandar,
         Ia,
         Modelo,
         Consumo,
@@ -32,8 +54,12 @@ fn tipos_de_pantalla_al_dia() {
         Respuesta,
         ErrorPermisos,
         Apariencia,
+        Fondo,
         Ajustes,
         ClaseRegla,
+        PasoWeb,
+        Pregunta,
+        Opcion,
         Regla,
         Relevo,
         Reglas,
@@ -69,17 +95,39 @@ fn tipos_de_pantalla_al_dia() {
         CuotaDeIa,
         ErrorCuotas,
         Decision,
+        Recuerdo,
+        Prueba,
         Paquete,
         Origen,
         Adjunto,
+        Dictamen,
+        Revisor,
+        Formato,
         Candidato,
         ErrorContexto,
         EstadoCopia,
+        Juntada,
         Copia,
         ErrorGit,
+        ClaseCambio,
+        Cambio,
+        Cambios,
+        ClaseLinea,
+        Linea,
+        Detalle,
+        Publicado,
+        Union,
+        Periodo,
+        Sobre,
+        Nota,
+        TramoDeIa,
+        EnMapa,
+        Mapa,
         Filtro,
         Por,
         Suma,
+        Anterior,
+        Hallazgo,
         Fila,
         Informe,
         ErrorConsumo,
@@ -87,9 +135,83 @@ fn tipos_de_pantalla_al_dia() {
         SituacionDeAjuste,
         Ajuste,
         Conteo,
+        Figura,
+        Ficha,
+        Agente,
+        ErrorAgentes,
+        FichaConector,
+        EstadoConector,
+        Herramienta,
+        Conector,
+        Skill,
+        Capacidad,
+        ClaseDeHallazgo,
+        EnTuEquipo,
+        ErrorCapacidades,
+        PasoDePipeline,
+        Receta,
+        Pipeline,
+        EncargoDePipeline,
+        Corrida,
+        PasoHecho,
+        ComoAcabo,
+        EstadoCorrida,
+        Parada,
+        FaltaEnCorrida,
+        CausaDeCorrida,
+        ErrorPipelines,
+        Preferida,
         Aprendido,
+        AComparar,
+        Letra,
+        Falla,
+        Candidata,
+        Ensayo,
+        Quedo,
+        Comparacion,
+        ErrorComparaciones,
         ErrorAprendizaje,
         Aviso,
+        Repositorio,
+        EstadoPull,
+        MotivoPull,
+        VeredictoPull,
+        Pull,
+        EstadoComprobacion,
+        Comprobacion,
+        ClaseComentario,
+        Comentario,
+        ArchivoPull,
+        PullDetalle,
+        Issue,
+        IssueDetalle,
+        Salida,
+        NuevoPull,
+        ErrorGitHub,
+        Senalado,
+        PaginaDeIa,
+        Vista,
+        ErrorNavegador,
+        Uso,
+        Equipo,
+        Respaldo,
+        Credencial,
+        ErrorCredenciales,
+        EstadoBanco,
+        PorGuardar,
+        Secreto,
+        ClaseRespaldo,
+        ErrorRespaldos,
+        Tamano,
+        Tramo,
+        ErrorTerminal,
+        Quien,
+        Cuando,
+        Programa,
+        ComoFue,
+        Vez,
+        Cita,
+        ErrorAgenda,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
     let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");

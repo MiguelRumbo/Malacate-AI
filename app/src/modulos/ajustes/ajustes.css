@@ -53,3 +53,49 @@
   gap: 10px;
   margin-top: 8px;
 }
+
+.respaldos ul {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.respaldos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--linea);
+}
+
+.respaldo-cuando {
+  font-weight: 600;
+}
+
+.respaldo-clase {
+  color: var(--tinta2);
+}
+
+.respaldo-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.respaldos li > .respaldo-botones {
+  margin-left: auto;
+}
+
+.respaldo-pregunta {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--radio-bloque);
+  background: var(--grana-velo);
+}

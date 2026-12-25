@@ -4,10 +4,11 @@ use contratos::aprendizaje::{Final, Hecho, Que};
 use contratos::cuotas::CuotaDeIa;
 use contratos::motores::Ia;
 use contratos::proyectos::Reglas;
-use contratos::reparto::{Origen, Tarea};
+use contratos::reparto::{Origen, Preferencia, Tarea};
 
 const DIA: i64 = 86_400_000;
 const PLAZO: i64 = 14 * DIA;
+const SEMANA: i64 = 7 * DIA;
 /// Varios hilos que topan a la vez con el mismo límite son un solo corte.
 const MISMO_CORTE: i64 = DIA / 24;
 pub const CODIGO: [Tarea; 3] = [Tarea::Implementar, Tarea::Reorganizar, Tarea::Depurar];
@@ -40,9 +41,26 @@ pub fn documenta(hechos: &[Hecho], reglas: &Reglas, cuotas: &[CuotaDeIa], cuando
         .then_some((Que::Documenta { ia }, recientes.len() as u32))
 }
 
+/// Lo que la persona eligió a mano, de lo último a lo primero. No cuenta lo que eligió mientras otra IA seguía sin
+/// cuota: eso fue por necesidad.
+fn a_mano(hechos: &[Hecho]) -> impl Iterator<Item = &Preferencia> {
+    hechos.iter().enumerate().rev().filter_map(|(i, h)| {
+        let elegida = h.a_mano.as_ref()?;
+        let antes = || hechos[..i].iter().rev().take_while(|a| a.cuando > h.cuando - SEMANA);
+        let agotada = |ia: Ia| antes().find(|a| a.ia == ia).is_some_and(|a| a.resultado == Final::SinCuota);
+        let por_necesidad = [Ia::Claude, Ia::Codex, Ia::Antigravity].into_iter().any(|ia| ia != h.ia && agotada(ia));
+        (!por_necesidad).then_some(elegida)
+    })
+}
+
+/// De las cinco últimas veces, en tres eligió otra cosa: lo que se dejaba puesto ya estorba.
+pub fn ya_no_prefiere(hechos: &[Hecho], puesta: &Preferencia) -> bool {
+    a_mano(hechos).take(5).filter(|p| *p != puesta).count() >= 3
+}
+
 /// Las tres últimas veces que la persona eligió a mano, si fueron lo mismo.
 pub fn prefiere(hechos: &[Hecho], reglas: &Reglas) -> Option<(Que, u32)> {
-    let mut ultimas = hechos.iter().rev().filter_map(|h| h.a_mano.as_ref());
+    let mut ultimas = a_mano(hechos);
     let primera = ultimas.next().filter(|p| reglas.ias.contains(&p.ia))?;
     let iguales = 1 + ultimas.take(2).filter(|p| *p == primera).count();
     (iguales == 3).then(|| (Que::Prefiere(primera.clone()), 3))

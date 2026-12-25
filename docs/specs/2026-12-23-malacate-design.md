@@ -69,7 +69,7 @@ Cada etapa termina con algo que se puede usar. No se empieza la siguiente sin ha
 | **2. Hilos** | El chat reparte trabajo en paralelo y la IA principal pide ayudantes | Tres hilos trabajan a la vez y entregan su resumen sin pisarse |
 | 3. Git y GitHub | Cambios, mapa de ramas y worktrees, pull requests y vista previa con señalado | Se revisa y publica un cambio sin salir de la app |
 | 4. Capacidades | Memoria editable, MCP, skills, plugins y agentes en un lugar | Un conector se configura una vez y lo usan las IAs elegidas |
-| 5. Pipelines | Pasos repetibles con revisión humana | Un flujo completo corre dos veces con el mismo resultado |
+| 5. Pipelines | Pasos repetibles con revisión humana | Un flujo completo corre dos veces con el mismo resultado: los mismos pasos, paradas y comprobaciones |
 | 6. Alcance | Navegador controlado por una IA, nube por IA y, al final, escritorio | Se define al llegar |
 
 **Primer corte: etapas 0 a 2.** Las demás se tienen en cuenta en los contratos, pero no se construyen antes.

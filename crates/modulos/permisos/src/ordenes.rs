@@ -18,7 +18,79 @@ const CON_COMODIN: [&str; 17] = [
     "mv", "git",
 ];
 /// Los que solo leen y muestran: pueden abrir lo adjunto.
-const LECTORES: [&str; 12] = ["ls", "cat", "head", "tail", "wc", "sort", "uniq", "diff", "sed", "grep", "rg", "find"];
+const LECTORES: [&str; 22] = [
+    "ls",
+    "cat",
+    "head",
+    "tail",
+    "wc",
+    "sort",
+    "uniq",
+    "diff",
+    "sed",
+    "grep",
+    "rg",
+    "find",
+    "cp",
+    "stat",
+    "file",
+    "du",
+    "cut",
+    "nl",
+    "cmp",
+    "comm",
+    "sha256sum",
+    "md5sum",
+];
+/// Lanzan otra orden o llevan el código en la orden: permitirlos sería permitir cualquier cosa.
+const LANZADORES: &[&str] = &[
+    "xargs",
+    "eval",
+    "exec",
+    "source",
+    ".",
+    "nohup",
+    "nice",
+    "ionice",
+    "command",
+    "builtin",
+    "watch",
+    "parallel",
+    "script",
+    "strace",
+    "trap",
+    "alias",
+    "export",
+    "set",
+    "unset",
+    "setsid",
+    "busybox",
+    "env",
+    "timeout",
+    "time",
+    "stdbuf",
+    "flock",
+    "chroot",
+    "unshare",
+    "systemd-run",
+    "bwrap",
+    "awk",
+    "gawk",
+    "mawk",
+    "fish",
+    "ksh",
+    "tcsh",
+    "csh",
+    "pwsh",
+    "powershell",
+    "cmd",
+    "osascript",
+    "expect",
+];
+const INTERPRETES: &[&str] =
+    &["python", "node", "nodejs", "deno", "bun", "perl", "ruby", "php", "lua", "tsx", "ts-node", "pypy", "tclsh"];
+/// Con la siguiente palabra se sabe qué corren: `npm run revisar`, `npx tsc`.
+const CORREDORES: [&str; 5] = ["run", "exec", "dlx", "tool", "x"];
 const TAREAS: [&str; 4] = ["test", "build", "lint", "typecheck"];
 
 pub struct Revision<'a> {
@@ -37,6 +109,10 @@ pub struct Revision<'a> {
     ejecuto: bool,
     /// El programa en curso es uno de `LECTORES`.
     lector: bool,
+    permitidos: &'a [String],
+    pub uso_permitido: bool,
+    /// Los que bastaría permitir.
+    pub faltan: Vec<String>,
     /// Un comodín del tubo en curso podría volverse opción.
     comodin_en_tubo: bool,
 }
@@ -93,6 +169,34 @@ fn opciones<'a>(args: &[&'a str], cortas: &str, con_valor: &str, largas: &[&str]
         }
     }
     Ok(r)
+}
+
+/// Cómo se nombra un programa al permitirlo: con su suborden, si la tiene. `None`: no se permite así.
+fn clave(programa: &str, args: &[&str]) -> Option<String> {
+    let palabra = |t: &str| {
+        t.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '@')
+            && t.chars().all(|c| c.is_ascii_alphanumeric() || "-_:@/".contains(c))
+    };
+    let corto = programa.rsplit('/').next()?;
+    // Con el código en la orden o por la entrada, cada vez harían otra cosa.
+    let en_linea = |a: &&str| ["-", "--eval", "--print"].contains(a) || a.starts_with(['-']) && !a.starts_with("-m");
+    let suelto = INTERPRETES.contains(&corto.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.'))
+        && args.first().is_none_or(en_linea);
+    if LANZADORES.contains(&corto) || suelto {
+        return None;
+    }
+    let mut partes = vec![programa];
+    let mut resto = args.iter().copied().filter(|a| *a != "-m").peekable();
+    if let Some(orden) = resto.next_if(|a| palabra(a) && (!a.contains('/') || a.starts_with('@'))) {
+        partes.push(orden);
+        if CORREDORES.contains(&orden) {
+            // Sin saber qué corre, sería permitirlo todo.
+            partes.push(resto.next().filter(|a| palabra(a))?);
+        }
+    } else if matches!(corto, "npx" | "bunx" | "uvx") {
+        return None;
+    }
+    Some(partes.join(" "))
 }
 
 fn exige(condicion: bool) -> R {
@@ -154,7 +258,7 @@ fn printf(args: &[&str]) -> R {
 }
 
 impl<'a> Revision<'a> {
-    pub fn nueva(carpeta: &'a Carpeta, base: PathBuf) -> Self {
+    pub fn nueva(carpeta: &'a Carpeta, base: PathBuf, permitidos: &'a [String]) -> Self {
         Revision {
             carpeta,
             bases: vec![base.clone()],
@@ -167,6 +271,9 @@ impl<'a> Revision<'a> {
             cambia: false,
             ejecuto: false,
             lector: false,
+            permitidos,
+            uso_permitido: false,
+            faltan: Vec::new(),
             comodin_en_tubo: false,
         }
     }
@@ -364,6 +471,26 @@ impl<'a> Revision<'a> {
     fn programa(&mut self, programa: &str, args: &[&str], nivel: usize) -> R {
         match programa {
             "true" | "false" | "echo" => Ok(()),
+            "basename" | "dirname" | "uname" | "whoami" | "tr" => Ok(()),
+            // Solo mostrar la hora: con otra cosa la cambia.
+            "date" => exige(args.iter().all(|a| a.starts_with('+') || *a == "-u")),
+            // Solo si algo existe: comparar números evalúa código en algunos shells.
+            "test" | "[" => match args {
+                ["-f" | "-d" | "-e" | "-s", ruta] if programa == "test" => self.leer(ruta),
+                ["-f" | "-d" | "-e" | "-s", ruta, "]"] if programa == "[" => self.leer(ruta),
+                _ => Err(DUDOSO),
+            },
+            "stat" | "file" => self.leer_todas(&opciones(args, "Lbi", "c", &["format=", "brief"])?.sueltos),
+            "du" => self.leer_todas(&opciones(args, "shackm", "d", &["max-depth=", "summarize"])?.sueltos),
+            "cut" => self.leer_todas(&opciones(args, "s", "dfcb", &["delimiter=", "fields=", "characters="])?.sueltos),
+            "nl" => self.leer_todas(&opciones(args, "", "bw", &[])?.sueltos),
+            "cmp" | "comm" => self.leer_todas(&opciones(args, "s123l", "", &[])?.sueltos),
+            "sha256sum" | "md5sum" => self.leer_todas(&opciones(args, "b", "", &[])?.sueltos),
+            "node" | "npm" | "python3" | "cargo" | "rustc" | "java" | "go" | "openpencil"
+                if matches!(args, ["--version" | "-v" | "-V"]) =>
+            {
+                Ok(())
+            }
             "pwd" => opciones(args, "LP", "", &[]).map(drop),
             "printf" => printf(args),
             "sleep" => exige(args.iter().all(|a| numero(a))),
@@ -436,7 +563,10 @@ impl<'a> Revision<'a> {
             }
             _ => {
                 self.cambia = true;
-                let r = self.proyecto(programa, args);
+                let r = match self.proyecto(programa, args) {
+                    Err(DUDOSO) => self.permitido(programa, args),
+                    otro => otro,
+                };
                 self.ejecuto = true;
                 r
             }
@@ -693,6 +823,12 @@ impl<'a> Revision<'a> {
                 return exige(matches!(resto, [o, nombre] if *o == crear && !nombre.starts_with('-')));
             }
             "stash" => return exige(resto == ["list"]),
+            "worktree" => return exige(matches!(resto, ["list"] | ["list", "--porcelain" | "-v"])),
+            "merge-base" => opciones(resto, "a", "", &["all", "is-ancestor"])?.sueltos,
+            "ls-files" => {
+                opciones(resto, "cdmosz", "", &["others", "modified", "exclude-standard", "deleted"])?.sueltos
+            }
+            "blame" | "shortlog" => opciones(resto, "swnetf", "L", &[])?.sueltos,
             _ => return Err(DUDOSO),
         };
         // Puede ser una rama en vez de una ruta, así que no tiene que existir.
@@ -702,6 +838,23 @@ impl<'a> Revision<'a> {
                     self.carpeta.leer(b, Path::new(parte))?;
                 }
             }
+        }
+        Ok(())
+    }
+
+    /// Un programa que el freno no conoce, permitido por la persona en este hilo.
+    fn permitido(&mut self, programa: &str, args: &[&str]) -> R {
+        let clave = clave(programa, args).ok_or(DUDOSO)?;
+        if !self.permitidos.contains(&clave) {
+            if !self.faltan.contains(&clave) {
+                self.faltan.push(clave);
+            }
+            return Err(DUDOSO);
+        }
+        self.uso_permitido = true;
+        // Lo que parece una ruta no sale de la copia, tampoco pegada a una opción.
+        for parte in args.iter().flat_map(|a| a.split(['=', ',', ':'])).filter(|p| p.contains('/') || *p == "..") {
+            self.leer(parte)?;
         }
         Ok(())
     }

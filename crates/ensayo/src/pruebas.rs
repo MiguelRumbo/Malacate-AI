@@ -37,6 +37,9 @@ impl Opciones {
             sesion_previa: None,
             ayudantes: None,
             lecturas: Vec::new(),
+            imagenes: Vec::new(),
+            formato: None,
+            revisor: None,
         }
     }
 }

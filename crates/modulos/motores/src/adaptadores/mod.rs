@@ -5,7 +5,10 @@ pub mod claude;
 pub mod codex;
 pub mod simulado;
 
+use contratos::motores::EventoMotor;
+use contratos::permisos::{Opcion, Pregunta};
 use serde_json::Value;
+use std::path::{Path, PathBuf};
 
 /// Señales de cuota agotada. Solo se busca en mensajes de error de la CLI.
 pub(crate) fn es_limite(error: &str) -> bool {
@@ -29,6 +32,76 @@ pub(crate) fn texto_de(valor: &Value) -> String {
     }
 }
 
+/// Su tipo y su contenido en base64. La que no se pueda leer se queda fuera.
+pub(crate) fn imagenes(rutas: &[PathBuf]) -> Vec<(&'static str, String)> {
+    let tipo = |ruta: &Path| match ruta.extension()?.to_str()? {
+        "png" => Some("image/png"),
+        "jpg" => Some("image/jpeg"),
+        "webp" => Some("image/webp"),
+        _ => None,
+    };
+    rutas.iter().filter_map(|r| Some((tipo(r)?, base64(&std::fs::read(r).ok()?)))).collect()
+}
+
+fn base64(datos: &[u8]) -> String {
+    const LETRAS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut salida = String::with_capacity(datos.len().div_ceil(3) * 4);
+    for trio in datos.chunks(3) {
+        let n = trio.iter().fold(0u32, |n, b| n << 8 | u32::from(*b)) << (8 * (3 - trio.len()));
+        for i in 0..4 {
+            let letra = LETRAS[(n >> (18 - 6 * i) & 63) as usize] as char;
+            salida.push(if i <= trio.len() { letra } else { '=' });
+        }
+    }
+    salida
+}
+
+/// La CLI manda el texto a pedazos y después entero: se entrega una sola vez.
+#[derive(Default)]
+pub(crate) struct EnVivo(String);
+
+impl EnVivo {
+    pub fn pedazo(&mut self, texto: &str) -> Option<EventoMotor> {
+        self.0.push_str(texto);
+        (!texto.is_empty()).then(|| EventoMotor::Texto(texto.into()))
+    }
+
+    /// Lo que faltaba. Si no coincide con lo que ya se vio, vale el entero: repetir es mejor que perder.
+    pub fn entero(&mut self, texto: &str) -> Option<EventoMotor> {
+        if texto.is_empty() {
+            return None;
+        }
+        let dicho = std::mem::take(&mut self.0);
+        if let Some(resto) = dicho.strip_prefix(texto) {
+            self.0 = resto.into();
+            return None;
+        }
+        let falta = texto.strip_prefix(dicho.as_str()).unwrap_or(texto);
+        (!falta.trim().is_empty()).then(|| EventoMotor::Texto(falta.into()))
+    }
+}
+
+/// Las que la IA hace a la persona. `None` si no se entienden todas: contestar a medias la confundiría.
+pub(crate) fn preguntas(lista: &Value, varias: impl Fn(&Value) -> bool) -> Option<Vec<Pregunta>> {
+    let corto = |v: &Value, tope: usize| v.as_str().unwrap_or_default().chars().take(tope).collect::<String>();
+    let lista = lista.as_array().filter(|l| (1..=6).contains(&l.len()))?;
+    lista
+        .iter()
+        .map(|p| {
+            // El texto y los nombres vuelven a la CLI tal cual: si no caben, no se recortan.
+            let texto = p["question"].as_str().filter(|t| !t.trim().is_empty() && t.len() <= 4_000)?;
+            let opciones = p["options"].as_array().into_iter().flatten();
+            let opciones = opciones.map(|o| {
+                let nombre = o["label"].as_str().filter(|n| !n.trim().is_empty() && n.len() <= 400)?;
+                Some(Opcion { nombre: nombre.into(), detalle: corto(&o["description"], 600) })
+            });
+            let opciones: Vec<Opcion> = opciones.collect::<Option<_>>()?;
+            let bien = opciones.len() <= 12;
+            bien.then(|| Pregunta { titulo: corto(&p["header"], 80), texto: texto.into(), opciones, varias: varias(p) })
+        })
+        .collect()
+}
+
 /// `2030-01-01T10:00:00Z` o con desfase, a segundos Unix.
 pub(crate) fn segundos_unix(fecha: &str) -> Option<i64> {
     let n = |desde: usize, hasta: usize| fecha.get(desde..hasta)?.parse::<i64>().ok();
@@ -50,6 +123,79 @@ pub(crate) fn segundos_unix(fecha: &str) -> Option<i64> {
     Some(dias * 86_400 + hora * 3_600 + (minuto - desfase) * 60 + segundo)
 }
 
+/// Mensajes rotos, repetidos y en desorden: ninguno debe tumbar el turno. Siempre los mismos, para poder repetir un
+/// fallo.
+#[cfg(test)]
+pub(crate) fn tortura<T: crate::sesion::Traductor>(nuevo: impl Fn() -> T, muestras: &[Value]) {
+    use contratos::motores::Decision;
+    let mut semilla = 7u64;
+    let mut azar = |n: usize| {
+        semilla = semilla.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (semilla >> 33) as usize % n.max(1)
+    };
+    fn romper(v: &mut Value, azar: &mut impl FnMut(usize) -> usize) {
+        let hijos = match v {
+            Value::Object(o) if !o.is_empty() && azar(5) > 0 => {
+                let clave = o.keys().nth(azar(o.len())).cloned().unwrap_or_default();
+                if azar(8) == 0 {
+                    o.remove(&clave);
+                    return;
+                }
+                o.get_mut(&clave)
+            }
+            Value::Array(a) if !a.is_empty() && azar(5) > 0 => {
+                let n = azar(a.len());
+                if azar(8) == 0 {
+                    a.push(a[n].clone());
+                    return;
+                }
+                a.get_mut(n)
+            }
+            _ => None,
+        };
+        match hijos {
+            Some(hijo) => romper(hijo, azar),
+            None => {
+                *v = match azar(9) {
+                    0 => Value::Null,
+                    1 => (-1).into(),
+                    2 => u64::MAX.into(),
+                    3 => f64::MAX.into(),
+                    4 => "ñ🦊\u{0}\u{202e}".repeat(50).into(),
+                    5 => "".into(),
+                    6 => serde_json::json!([[], {}, [null]]),
+                    7 => serde_json::json!({"type": "result", "id": {"a": 1}, "text": 3}),
+                    _ => true.into(),
+                }
+            }
+        }
+    }
+    for _ in 0..400 {
+        let mut t = nuevo();
+        t.abrir();
+        for _ in 0..30 {
+            let mut m = muestras[azar(muestras.len())].clone();
+            for _ in 0..azar(4) {
+                romper(&mut m, &mut azar);
+            }
+            for evento in t.leer(&m).eventos {
+                if let EventoMotor::Permiso(p) = evento {
+                    let decide = [
+                        Decision::Permitir,
+                        Decision::Negar { motivo: "no".into() },
+                        Decision::Contestar(vec![vec![], vec!["x".into()]]),
+                    ];
+                    t.responder(&p.id, &decide[azar(3)]);
+                }
+            }
+            if azar(20) == 0 {
+                t.interrumpir();
+            }
+        }
+        t.al_cerrar();
+    }
+}
+
 #[cfg(test)]
 mod pruebas {
     use super::*;
@@ -61,6 +207,30 @@ mod pruebas {
         assert_eq!(segundos_unix("2030-01-01T04:00:00.123456-06:00"), Some(1_893_492_000));
         assert_eq!(segundos_unix("2024-02-29T00:00:00+00:00"), Some(1_709_164_800));
         assert_eq!(segundos_unix("mañana"), None);
+    }
+
+    #[test]
+    fn rf_78_lo_que_llego_a_pedazos_no_se_repite() {
+        let texto = |t: &str| Some(EventoMotor::Texto(t.into()));
+        let mut vivo = EnVivo::default();
+        assert_eq!((vivo.pedazo("Ho"), vivo.pedazo("la"), vivo.pedazo("")), (texto("Ho"), texto("la"), None));
+        assert_eq!(vivo.entero("Hola"), None);
+        // Sin pedazos, o si faltó el último.
+        assert_eq!(vivo.entero("Listo"), texto("Listo"));
+        vivo.pedazo("Lis");
+        assert_eq!(vivo.entero("Listo"), texto("to"));
+        // Dos bloques seguidos, y después cada uno.
+        vivo.pedazo("AB");
+        assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
+        vivo.pedazo("otra cosa");
+        assert_eq!(vivo.entero("Esto"), texto("Esto"));
+    }
+
+    #[test]
+    fn base64_como_todos() {
+        let casos = [("", ""), ("f", "Zg=="), ("fo", "Zm8="), ("foo", "Zm9v"), ("foobar", "Zm9vYmFy")];
+        casos.iter().for_each(|(dato, sale)| assert_eq!(base64(dato.as_bytes()), *sale));
+        assert_eq!(base64(&[0xFB, 0xFF, 0xBF]), "+/+/");
     }
 
     #[test]

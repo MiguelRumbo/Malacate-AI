@@ -7,14 +7,21 @@ use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, TransactionBeha
 use nucleo::{Base, ErrorBase};
 use std::path::{Path, PathBuf};
 
-const PASOS: &[&str] = &["CREATE TABLE proyectos (
+const PASOS: &[&str] = &[
+    "CREATE TABLE proyectos (
     id INTEGER PRIMARY KEY,
     nombre TEXT NOT NULL,
     carpeta TEXT NOT NULL UNIQUE,
     reglas TEXT NOT NULL
-)"];
+)",
+    "CREATE TABLE proyectos_repositorios (
+    carpeta TEXT PRIMARY KEY,
+    proyecto INTEGER NOT NULL REFERENCES proyectos (id)
+)",
+];
 
-const COLUMNAS: &str = "id, nombre, carpeta, reglas";
+const COLUMNAS: &str = "id, nombre, carpeta, reglas,
+    (SELECT json_group_array(r.carpeta ORDER BY r.rowid) FROM proyectos_repositorios r WHERE r.proyecto = proyectos.id)";
 
 pub fn migrar(base: &Base) -> Result<(), ErrorBase> {
     base.migrar("proyectos", PASOS)
@@ -30,11 +37,8 @@ pub fn insertar(
     base.con(|conexion| {
         // IMMEDIATE: nadie más escribe entre la comprobación y la inserción.
         let cambio = conexion.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        if let Some(otro) = todos(&cambio)?
-            .into_iter()
-            .find(|p| p.carpeta.starts_with(carpeta) || Path::new(carpeta).starts_with(&p.carpeta))
-        {
-            return Ok(Err(otro.nombre));
+        if let Some(otro) = ocupada(&cambio, carpeta)? {
+            return Ok(Err(otro));
         }
         let proyecto = cambio.query_row(
             &format!("INSERT INTO proyectos (nombre, carpeta, reglas) VALUES (?1, ?2, ?3) RETURNING {COLUMNAS}"),
@@ -46,14 +50,46 @@ pub fn insertar(
     })
 }
 
+/// Quién usa ya esa carpeta, una de adentro o la que la contiene.
+fn ocupada(conexion: &Connection, carpeta: &str) -> rusqlite::Result<Option<String>> {
+    let choca = |r: &Path| r.starts_with(carpeta) || Path::new(carpeta).starts_with(r);
+    Ok(todos(conexion)?.into_iter().find(|p| p.repositorios().any(choca)).map(|p| p.nombre))
+}
+
+/// El `Err` de dentro es el proyecto que ya la usa, que puede ser el mismo.
+pub fn agregar(base: &Base, id: i64, carpeta: &str) -> Result<Option<Result<Proyecto, String>>, ErrorBase> {
+    base.con(|conexion| {
+        let cambio = conexion.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        if let Some(otro) = ocupada(&cambio, carpeta)? {
+            return Ok(Some(Err(otro)));
+        }
+        if uno(&cambio, id)?.is_none() {
+            return Ok(None);
+        }
+        cambio.execute("INSERT INTO proyectos_repositorios (carpeta, proyecto) VALUES (?1, ?2)", (carpeta, id))?;
+        let proyecto = uno(&cambio, id)?;
+        cambio.commit()?;
+        Ok(proyecto.map(Ok))
+    })
+}
+
+pub fn quitar(base: &Base, id: i64, carpeta: &str) -> Result<Option<Proyecto>, ErrorBase> {
+    base.con(|conexion| {
+        conexion.execute("DELETE FROM proyectos_repositorios WHERE proyecto = ?1 AND carpeta = ?2", (id, carpeta))?;
+        uno(conexion, id)
+    })
+}
+
+fn uno(conexion: &Connection, id: i64) -> rusqlite::Result<Option<Proyecto>> {
+    conexion.query_row(&format!("SELECT {COLUMNAS} FROM proyectos WHERE id = ?1"), [id], leer).optional()
+}
+
 pub fn listar(base: &Base) -> Result<Vec<Proyecto>, ErrorBase> {
     base.con(|conexion| todos(conexion))
 }
 
 pub fn obtener(base: &Base, id: i64) -> Result<Option<Proyecto>, ErrorBase> {
-    base.con(|conexion| {
-        conexion.query_row(&format!("SELECT {COLUMNAS} FROM proyectos WHERE id = ?1"), [id], leer).optional()
-    })
+    base.con(|conexion| uno(conexion, id))
 }
 
 pub fn guardar_reglas(base: &Base, id: i64, reglas: &Reglas) -> Result<Option<Proyecto>, ErrorBase> {
@@ -77,8 +113,7 @@ pub fn cambiar_reparto(
     base.con(|conexion| {
         // IMMEDIATE: nadie más escribe entre la lectura y la escritura.
         let paso = conexion.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let consulta = format!("SELECT {COLUMNAS} FROM proyectos WHERE id = ?1");
-        let Some(mut proyecto) = paso.query_row(&consulta, [id], leer).optional()? else { return Ok(None) };
+        let Some(mut proyecto) = uno(&paso, id)? else { return Ok(None) };
         let antes = proyecto.reglas.reparto.clone();
         if let Err(motivo) = cambio(&mut proyecto.reglas.reparto) {
             return Ok(Some(Err(motivo)));
@@ -101,12 +136,14 @@ fn texto(reglas: &Reglas) -> rusqlite::Result<String> {
 }
 
 fn leer(fila: &Row) -> rusqlite::Result<Proyecto> {
-    let reglas: String = fila.get(3)?;
+    let (reglas, otros): (String, String) = (fila.get(3)?, fila.get(4)?);
+    let de_texto =
+        |columna, e: serde_json::Error| rusqlite::Error::FromSqlConversionFailure(columna, Type::Text, e.into());
     Ok(Proyecto {
         id: fila.get(0)?,
         nombre: fila.get(1)?,
         carpeta: PathBuf::from(fila.get::<_, String>(2)?),
-        reglas: serde_json::from_str(&reglas)
-            .map_err(|e| rusqlite::Error::FromSqlConversionFailure(3, Type::Text, e.into()))?,
+        otros: serde_json::from_str(&otros).map_err(|e| de_texto(4, e))?,
+        reglas: serde_json::from_str(&reglas).map_err(|e| de_texto(3, e))?,
     })
 }

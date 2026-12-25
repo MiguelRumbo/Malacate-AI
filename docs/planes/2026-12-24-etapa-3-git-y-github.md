@@ -8,17 +8,17 @@
 
 **Diseño:** [producto](../specs/2026-12-23-malacate-design.md), [requisitos](../requisitos.md), [qué hacen otras apps](../investigacion/orquestadores.md). Pantallas 06, 07, 12 y 13.
 
-**Estado:** alcance aprobado; el detalle es **propuesta de Claude**. No empieza hasta que MiguelRumbo use la etapa 2 en un proyecto real, o diga que se adelante.
+**Estado:** alcance aprobado; el detalle es **propuesta de Claude**. [MiguelRumbo] dijo el 2026-12-24 que se siga con la etapa 3, la 4 y las que alcancen, en la rama `feat/etapas-3-en-adelante` y solo con simulación. Lo que necesita su sí queda pendiente.
 
 ## Cortes
 
 | Corte | Al terminarlo puedes… | Requisitos |
 |---|---|---|
-| **3A. Cambios y mapa** | Ver qué cambió cada hilo, comentar una línea y ver todos los trabajos en un mapa | RF-40, 42 |
-| **3B. GitHub** | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
+| **3A. Cambios y mapa** (construido) | Ver qué cambió cada hilo, comentar una línea y ver todos los trabajos en un mapa. Se le sumaron los estados en la lista y el panel derecho | RF-40, 42, 66, 67, 68 |
+| **3B. GitHub** (construido) | Publicar, abrir un pull request y saber si está listo para unir o qué falta | RF-41, 45 |
 | **3C. Varios repositorios** | Tener la tienda y su servidor en el mismo proyecto | RF-44 |
-| **3D. Vista previa con notas** | Señalar algo en la página y pedir el cambio | RF-46 |
-| **3E. Consumo anterior** | Sumar lo que usaste antes de Malacate | RF-65 |
+| **3D. Vista previa con notas** (construido) | Señalar algo en la página y pedir el cambio | RF-46 |
+| **3E. Consumo anterior** (construido) | Sumar lo que usaste antes de Malacate | RF-65 |
 
 3A → 3B en ese orden. 3C, 3D y 3E son independientes entre sí después de 3A.
 
@@ -31,6 +31,8 @@
 5. **La página de la vista previa toca la app.** No tiene acceso a ninguna función de Malacate (3D-1).
 
 ## Corte 3A: cambios y mapa
+
+**Construido el 2026-12-24** ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). Los nombres finales están en [git](../modulos/git.md) y [hilos](../modulos/hilos.md); el plan decía:
 
 `git` 0.5.0: `cambios(copia, alcance)` con `Alcance::{SinGuardar, Turno(i64), TodoElHilo}`, `contenido(copia, alcance, ruta)`, `lineas(proyecto)` para el mapa (rama, de dónde nació, último commit, si ya se unió, si choca). El punto anterior a cada turno se guarda como un commit suelto bajo `refs/malacate/`, sin tocar el índice de la persona.
 
@@ -45,6 +47,8 @@
 El nombre en lenguaje claro de cada archivo («Envía el correo del pedido») sale del resumen del hilo si la IA lo escribió; si no, se muestra solo la ruta. No se pide un turno extra.
 
 ## Corte 3B: GitHub
+
+**Construido el 2026-12-24** ([ADR 0020](../adr/0020-github-con-el-programa-oficial.md), [módulo github](../modulos/github.md)), con un `gh` de mentira. Falta publicar y unir en un repositorio de prueba. El plan decía:
 
 Módulo nuevo `github`, apagable. **ADR: se usa el programa oficial `gh`** con la sesión de la persona: Malacate no lee ni guarda su clave (RNF-02). Sin `gh` o sin sesión, la pantalla dice cómo resolverlo.
 
@@ -61,13 +65,17 @@ Contrato 0.1.0: `repositorio(carpeta)`, `pulls`, `pull(numero)`, `issues`, `crea
 
 ## Corte 3C: varios repositorios
 
+**Construido el 2026-12-24** ([ADR 0023](../adr/0023-varios-repositorios.md)): cada hilo elige uno. Un hilo con dos copias a la vez queda pendiente. El plan decía:
+
 `proyectos` 0.3.0: `carpeta` pasa a `repositorios: Vec<Repositorio>`, con uno principal; la migración convierte cada proyecto en uno de un repositorio. Un hilo elige repositorio al abrirse. Si necesita dos, tiene una copia en cada uno y la IA trabaja desde la carpeta que las contiene.
 
-- [ ] `rf_44_dos_repositorios_en_un_proyecto`, y `rf_10` sigue valiendo para cada uno.
-- [ ] `rnf_12` con una base de la etapa 2.
-- [ ] El freno trata como propias las dos copias y nada más.
+- [x] `rf_44_dos_repositorios_en_un_proyecto`, y `rf_10` sigue valiendo para cada uno.
+- [x] `rnf_12` con una base de la etapa 2.
+- [ ] El freno trata como propias las dos copias y nada más. No aplica mientras cada hilo tenga una sola.
 
 ## Corte 3D: vista previa con notas
+
+**Construido el 2026-12-24** en ventana aparte ([ADR 0021](../adr/0021-vista-previa-en-ventana-aparte.md), [módulo navegador](../modulos/navegador.md)). Sin recorte de imagen y solo páginas de `localhost`. El plan decía:
 
 **Primero una prueba desechable, de un día como mucho**, porque decide el camino: una segunda vista web dentro de la ventana, sin permisos de Tauri, con un guion que resalta lo señalado. Hay que comprobar en WebKitGTK y en WebView2 que la página no puede llamar a la app y que las notas sobreviven a recargar. Si no se puede incrustar, va en ventana aparte. El resultado queda en un ADR.
 
@@ -83,9 +91,11 @@ No se importan cookies del navegador personal.
 
 Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardarlo ni mostrarlo. La persona elige proyectos y ve antes qué se leerá. Lo importado se marca, no se cuenta dos veces y dice qué falta. Pruebas con registros inventados; probar con los suyos pide su sí, porque contienen conversaciones.
 
-- [ ] `rf_65_solo_lee_numeros`: con un secreto dentro del registro, no aparece en base, error ni salida.
-- [ ] `rf_65_no_cuenta_dos_veces_lo_que_abrio_malacate`
-- [ ] `rf_65_un_proyecto_no_elegido_no_se_lee`
+**Construido el 2026-12-24** ([ADR 0022](../adr/0022-consumo-anterior.md)), con registros inventados.
+
+- [x] `rf_65_solo_lee_numeros`: con un secreto dentro del registro, no aparece en base, error ni salida.
+- [x] `rf_65_no_cuenta_dos_veces_lo_que_abrio_malacate`
+- [x] `rf_65_un_proyecto_no_elegido_no_se_lee`
 
 ## Lo que hace falta de MiguelRumbo
 
@@ -95,4 +105,5 @@ Lista fija de campos numéricos por CLI; el lector descarta el resto sin guardar
 
 ## Estado para retomar
 
-- Hechas: ninguna. Siguiente paso exacto: con su sí, rama `feat/etapa-3a-cambios` y contrato `git` 0.5.0.
+- Hecho: los cinco cortes, en la rama `feat/etapas-3-en-adelante`, con IAs, GitHub y registros simulados.
+- Siguiente paso exacto: probar 3B con un repositorio de GitHub de prueba y 3E con registros reales. Los dos piden el sí de MiguelRumbo.

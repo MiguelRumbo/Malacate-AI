@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.7.0 (además cumple `delegacion::Ayudantes`, 0.1.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.20.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -17,16 +17,17 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 |---|---|---|
 | `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
 | `de_copia(proyecto, copia)` | El hilo que trabaja en esa copia del repositorio; lo crea si falta | `CopiaInvalida`, `NoExiste` |
-| `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
+| `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Con `pull`, la copia nace de lo que trae ese pull request. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
 | `abrir_propuesta(hilo, propuesta, partes)` | Abre las partes como las dejó la persona, una sola vez | `NoExiste`, `TextoVacio`, `YaAbierta`; las de cada parte van en `fallas` |
 | `ensayar(proyecto, tarea)` | Quién haría esa tarea ahora. No guarda ni envía nada | `NoExiste` |
+| `juntar(hilo)` | Lleva lo de su copia a la carpeta del proyecto, en este equipo. No lo termina. Espera a que ni él ni el chat del proyecto estén trabajando | `Git`, `CopiaInvalida`, `EsAyudante`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `terminar(hilo)` | Deja su entrega en el principal. Si ya no estaba abierto, no hace nada | `NadaQueEntregar`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `archivar(hilo)` | Lo saca de la vista; no toca su carpeta | `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `borrar(hilo)` | Mueve su carpeta a la papelera | los de `archivar`, `Git`, `CopiaInvalida` |
 | `restaurar(hilo)` | Lo deja abierto, con su carpeta en su lugar | `Git`, `CopiaInvalida`, `NoExiste` si ya se vació |
 | `vaciar(hilo)` | Borra su carpeta para siempre. Quedan la rama y la conversación | `FueraDePapelera`, `Git` |
 | `todos(proyecto)` | El principal, si ya existe, y los demás, menos los vaciados | |
-| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `EnPapelera` |
+| `enviar(hilo, envio)` | Guarda el mensaje y vuelve; el turno corre aparte | `TextoVacio`, `MuyLargo` (más de 512 KB), `ModeloInvalido`, `IaNoPermitida`, `ModoNoDisponible`, `EnPapelera` |
 | `cola(hilo)` | Mensajes que la IA todavía no recibe, en orden | `NoExiste` |
 | `retirar(mensaje)` | Quita uno de la cola | `YaEnviado`, `NoExiste` |
 | `detener(hilo)` | Vuelve cuando el turno terminó de cerrar | `SinTurno` |
@@ -36,18 +37,25 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `resultados(proyecto)` | Los archivos que aparecieron en los turnos y siguen ahí, con su IA; hasta 200 | `NoExiste` |
 | `desglose(hilo, ia)` | Qué ocupa la sesión de esa IA; `None` si no lo ha informado | `NoExiste` |
 | `liberar(hilo, ia)` | Olvida la sesión de esa IA; la conversación no se borra | `Ocupado`, `NadaQueLiberar`, `NoExiste` |
+| `visto(hilo)` | Quita «sin ver» | `NoExiste` |
+| `cambios(hilo, periodo)` y `detalle(…, ruta, antes)` | Qué cambió sin guardar, en el último turno o en todo el hilo | `SinPunto`, `Git`, `CopiaInvalida` |
+| `archivos(hilo)` y `archivo(hilo, ruta)` | Los de su carpeta, solo para leer. `None`: sin repositorio | `Git`, `CopiaInvalida` |
+| `ciegos`, `descubrir`, `resumen` | Los hilos de una comparación: no salen en ningún otro lado hasta descubrirlos ([ADR 0024](../adr/0024-comparar-a-ciegas.md)). Uno puede llevar una regla en ensayo, que se olvida al descubrirlo | |
+| `mapa(proyecto)` | Uno por repositorio: cada copia con su rama, su hilo, quién trabajó y si choca con lo publicado | `Git` |
+| `notas`, `anotar`, `cambiar_nota`, `quitar_nota` | Lo que la persona señaló y todavía no envía | `TextoVacio`, `NoExiste` |
+| `enviar_notas(hilo, envio)` | Todas en un mensaje, con las fotos de lo señalado (hasta 6 imágenes), y se quitan al quedar en la cola | `TextoVacio` si no hay ninguna |
 | `cerrar()` | Detiene todo y espera a que no quede ningún proceso | |
 
 Todos pueden dar `Base`.
 
-Avisos que publica, siempre después de guardar: `Hilo` (uno nuevo, o cambió su situación), `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
+Avisos que publica, siempre después de guardar: `Hilo` (uno nuevo, cambió su situación, terminó un turno o la persona lo vio), `HiloEvento`, `HiloEstado` y `HiloCola`. Los de permisos los publica `permisos`.
 
 Errores nuevos: `EsAyudante` (terminar un ayudante, borrar uno que comparte carpeta, o retomar la copia de uno) y `YaAbierta`. Quien arma la app llama a `delegacion.conectar` con un `Weak` de `ModuloHilos`.
 
 ## Dependencias
 
 - Del núcleo: base de datos, avisos, reloj.
-- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo` y `delegacion`.
+- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo`, `delegacion` y `capacidades`.
 - Del núcleo también `tapar`, que quita los secretos.
 
 ## Cómo apagarlo
@@ -61,6 +69,7 @@ No se apaga: es parte del corazón de la app.
 3. En una sola transacción: el mensaje pasa a enviado, se crea el turno, se agregan `Mensaje` e `Inicio` (y `Espero` o `Relevo` si los hubo) y el hilo pasa a `Trabajando`. Solo después se llama a la IA.
 4. La respuesta se guarda cada 500 ms y al cambiar de evento. Cada evento se guarda conforme llega.
 5. Si la IA pide permiso, decide `permisos`: permitir, negar o preguntar. Al preguntar el hilo queda en `EsperaPermiso`; puede haber varias a la vez. La decisión se guarda antes de contestar a la IA, y todo error cuenta como no.
+   El uso de un conector lo pide quien atiende a la CLI y lo decide el turno, igual que un permiso; tiene 22 minutos. Al acabar el turno, lo que seguía esperando se niega.
 6. Al terminar bien sale el siguiente mensaje de la cola. Con error o `detener` queda `Interrumpido` y la cola no avanza sola: la reactivan `enviar` (al final de la cola) o `continuar`.
 7. Si la IA no recibió el mensaje interrumpido, `enviar` lo saca antes que la cola. Si la persona lo detuvo, no: escribir otra cosa no revive lo que canceló.
 
@@ -104,6 +113,15 @@ Si dos turnos seguidos fallan sin que la IA reciba el mensaje, se olvida su sesi
 - **La IA del principal se entera** en su siguiente mensaje: la entrega viaja en el paquete, entre lo que no vio, como dato. `sesiones.entregas` guarda la última que recibió cada sesión.
 - **Borrar** anota primero y mueve después. La carpeta queda en `~/Malacate/.papelera/<número del hilo>`: como el lugar se deduce, un cierre a la mitad no la pierde, y `restaurar` y `vaciar` la encuentran en cualquiera de los dos sitios.
 - **Con un turno en marcha, una espera o un mensaje por salir**, terminar, archivar y borrar responden `Ocupado`.
+
+## Revisar (`cambios.rs`)
+
+Decisiones en el [ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md).
+
+- Antes de cada turno que no es Plan se guarda una marca (`turnos.punto`). Quedan las diez últimas; vaciar el hilo las suelta.
+- `hilos.visto` recuerda el último turno que la persona vio. Un turno que acaba después deja el hilo `sin_ver`.
+- Las notas (`notas`) sobreviven a cerrar la app. Al enviarlas, lo señalado va delimitado y como dato (L-0005).
+- El mapa compara hasta 20 segundos; las copias que no alcancen salen sin comparar.
 
 ## Ayudantes (`ayudantes.rs`)
 
@@ -168,7 +186,7 @@ Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelve
 - Cada tramo de texto y cada salida se recortan a 64 KB, con una nota. Solo se buscan secretos en lo que se va a guardar, porque una salida puede medir megas. Las solicitudes de permiso nunca.
 - Antes de cada turno se comprueba que la carpeta siga siendo la registrada y no un enlace.
 
-Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `ayudantes.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos` (con `padre` y `propuesta`; la copia solo es única sin padre), `mensajes`, `turnos`, `sesiones`, `eventos`, `propuestas`.
+Archivos: `lib.rs` (servicio), `turno.rs` (el ciclo, el relevo y la espera), `paquete.rs`, `medir.rs`, `vida.rs` (abrir, entregar y borrar), `lugares.rs`, `ayudantes.rs`, `cambios.rs`, `repositorio.rs` (todo el SQL). Tablas: `hilos` (con `padre` y `propuesta`; la copia solo es única sin padre), `mensajes`, `turnos`, `sesiones`, `eventos`, `propuestas`, `notas`.
 
 ## Cómo probarlo
 

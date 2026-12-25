@@ -58,6 +58,23 @@ impl Proyectos for ModuloProyectos {
         repositorio::obtener(&self.base, id).map_err(de_base)?.ok_or(ErrorProyectos::NoExiste)
     }
 
+    fn agregar_repositorio(&self, id: i64, carpeta: &Path) -> Result<Proyecto, ErrorProyectos> {
+        let carpeta = self.carpeta_valida(carpeta)?;
+        let proyecto = repositorio::agregar(&self.base, id, &carpeta)
+            .map_err(de_base)?
+            .ok_or(ErrorProyectos::NoExiste)?
+            .map_err(|proyecto| ErrorProyectos::CarpetaEnUso { proyecto })?;
+        self.anunciar(proyecto)
+    }
+
+    fn quitar_repositorio(&self, id: i64, carpeta: &Path) -> Result<Proyecto, ErrorProyectos> {
+        if self.obtener(id)?.carpeta == carpeta {
+            return Err(ErrorProyectos::EsPrincipal);
+        }
+        let proyecto = repositorio::quitar(&self.base, id, &carpeta.to_string_lossy()).map_err(de_base)?;
+        self.anunciar(proyecto.ok_or(ErrorProyectos::NoExiste)?)
+    }
+
     fn cambiar_reglas(&self, id: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos> {
         let regla = |motivo: &str| Err(ErrorProyectos::ReglaInvalida(motivo.into()));
         if reglas.ias.is_empty() {

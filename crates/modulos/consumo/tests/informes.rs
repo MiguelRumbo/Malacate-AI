@@ -209,7 +209,7 @@ fn rf_62_exportar_no_lleva_nombres_ni_rutas() {
     assert_eq!(lineas.iter().filter(|l| !l.is_empty()).count(), 8, "{csv}");
     // Los tiempos van una vez por turno, para poder sumarlos.
     let columnas = lineas[0].split(',').count();
-    assert!(lineas[2].ends_with(",,,,") && columnas > 10, "{csv}");
+    assert!(lineas[2].ends_with(",,,,,no") && columnas > 10, "{csv}");
     let nadie = Filtro { proyecto: Some(9), ..Filtro::default() };
     assert_eq!(modulo.exportar(nadie).unwrap().split("\r\n").filter(|l| !l.is_empty()).count(), 1);
 }

@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.3.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.12.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -6,15 +6,48 @@ use serde::{Deserialize, Serialize};
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Ajustes {
     pub apariencia: Apariencia,
+    pub fondo: Fondo,
     /// Cuántos trabajan al mismo tiempo en toda la app, de 1 a 8. Los chats principales no cuentan.
     pub hilos_a_la_vez: u8,
     /// Las IAs pueden pedir ayudantes y proponer hilos.
     pub ayudantes: bool,
+    /// Leer y publicar en GitHub. Apagado, Malacate no lo usa para nada.
+    pub github: bool,
+    /// La vista previa de las páginas de este equipo.
+    pub vista: bool,
+    /// Pedir lo mismo a dos IAs y elegir sin saber cuál es cuál.
+    pub comparar: bool,
+    /// Correr pasos en orden, con paradas. Apagado no se inicia ninguno; los que ya van siguen.
+    pub pipelines: bool,
+    /// Los conectores y las skills. Apagado, ninguna IA los recibe.
+    pub capacidades: bool,
+    /// Que se pueda abrir una consola en la carpeta de un hilo.
+    pub terminal: bool,
+    /// Que empiece sola lo programado.
+    pub agenda: bool,
+    /// Que una IA abra y maneje páginas en su propia ventana.
+    pub navegador: bool,
+    /// Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
+    pub nube: bool,
 }
 
 impl Default for Ajustes {
     fn default() -> Self {
-        Self { apariencia: Apariencia::default(), hilos_a_la_vez: 3, ayudantes: true }
+        Self {
+            apariencia: Apariencia::default(),
+            fondo: Fondo::default(),
+            hilos_a_la_vez: 3,
+            ayudantes: true,
+            github: true,
+            vista: true,
+            comparar: true,
+            pipelines: true,
+            capacidades: true,
+            terminal: true,
+            agenda: true,
+            navegador: true,
+            nube: false,
+        }
     }
 }
 
@@ -26,4 +59,13 @@ pub enum Apariencia {
     Sistema,
     Clara,
     Oscura,
+}
+
+/// Lo que se ve detrás de la conversación.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Fondo {
+    #[default]
+    Tejido,
+    Liso,
 }

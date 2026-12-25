@@ -1,6 +1,6 @@
 //! Las reglas de la persona para un proyecto: frenos de más y comandos exactos permitidos.
 
-use contratos::permisos::{Accion, ClaseRegla, ErrorPermisos, Lugar, Modo, Regla, Veredicto};
+use contratos::permisos::{Accion, ClaseRegla, ErrorPermisos, Lugar, Modo, PasoWeb, Regla, Veredicto};
 use nucleo::tapar;
 use std::path::{Component, Path, PathBuf};
 
@@ -50,13 +50,25 @@ fn nombres(accion: &Accion, lugar: &Lugar) -> Vec<String> {
         }
         Accion::Red { destino } => vec![llano(destino)],
         Accion::Herramienta { nombre } => vec![llano(nombre)],
+        Accion::Conector { conector, herramienta, datos } => {
+            vec![llano(&format!("{conector}/{herramienta}")), llano(datos)]
+        }
+        Accion::Navegar { sitio, que, .. } => vec![llano(sitio), llano(que)],
+        // Contestar no hace nada: ningún freno le toca.
+        Accion::Preguntar { .. } => Vec::new(),
         Accion::Desconocida { que } => vec![llano(que)],
     }
 }
 
-/// Un freno siempre gana. Un permiso solo vale en Auto y donde el freno fijo no encontró nada más que la duda.
+/// Un freno siempre gana, menos en Sin freno. Un permiso no vale en Plan ni en Preguntar, y solo donde el freno fijo no encontró nada más que la duda.
 pub fn aplicar(modo: Modo, accion: &Accion, lugar: &Lugar, reglas: &[Regla], veredicto: Veredicto) -> Veredicto {
-    if modo == Modo::SinFreno || matches!(veredicto, Veredicto::Negar { .. }) {
+    let permitido =
+        permiso_de(accion).is_some_and(|(clase, texto)| reglas.iter().any(|r| r.clase == clase && r.texto == texto));
+    let recordada = permitido && matches!(veredicto, Veredicto::Preguntar { recordable: true, .. });
+    if modo == Modo::SinFreno {
+        return if recordada { Veredicto::Permitir } else { veredicto };
+    }
+    if matches!(veredicto, Veredicto::Negar { .. }) {
         return veredicto;
     }
     let nombres = nombres(accion, lugar);
@@ -70,16 +82,20 @@ pub fn aplicar(modo: Modo, accion: &Accion, lugar: &Lugar, reglas: &[Regla], ver
             Veredicto::Preguntar { motivo, .. } => format!("{motivo}; {suyo}"),
             _ => suyo,
         };
-        return Veredicto::Preguntar { motivo, recordable: false };
+        return Veredicto::Preguntar { motivo, recordable: false, programas: Vec::new() };
     }
-    let permitido = |comando: &str| reglas.iter().any(|r| r.clase == ClaseRegla::Permiso && r.texto == comando);
-    match (&veredicto, accion) {
-        (Veredicto::Preguntar { recordable: true, .. }, Accion::Ejecutar { comando, .. })
-            if modo == Modo::Auto && permitido(comando) =>
-        {
-            Veredicto::Permitir
+    if modo == Modo::Auto && recordada { Veredicto::Permitir } else { veredicto }
+}
+
+/// Cómo se guarda el permiso de una acción que se puede recordar.
+pub fn permiso_de(accion: &Accion) -> Option<(ClaseRegla, String)> {
+    match accion {
+        Accion::Ejecutar { comando, .. } => Some((ClaseRegla::Permiso, comando.clone())),
+        Accion::Conector { conector, herramienta, .. } => {
+            Some((ClaseRegla::Herramienta, format!("{conector}/{herramienta}")))
         }
-        _ => veredicto,
+        Accion::Navegar { paso: PasoWeb::Abrir, sitio, propio: false, .. } => Some((ClaseRegla::Sitio, sitio.clone())),
+        _ => None,
     }
 }
 

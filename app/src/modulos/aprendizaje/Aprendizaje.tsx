@@ -138,6 +138,21 @@ export function Aprendizaje({ puente, proyecto, leido: { datos, error, releer },
                 })}
               </ul>
             </section>
+            {datos.a_ciegas.length > 0 && (
+              <section aria-labelledby="aprendizaje-a-ciegas">
+                <h2 id="aprendizaje-a-ciegas">{t.aCiegas}</h2>
+                <p>{t.aCiegasDetalle}</p>
+                {datos.a_ciegas.map(({ ia, elegida, de }) => (
+                  <div key={ia} className={`aprendizaje-caso ia-${ia}`}>
+                    <span>
+                      <span className="punto" aria-hidden="true" /> {textos.ias[ia]}
+                    </span>
+                    <progress aria-label={textos.ias[ia]} value={elegida} max={de} />
+                    <small>{t.veces(elegida, de)}</small>
+                  </div>
+                ))}
+              </section>
+            )}
             <section aria-labelledby="aprendizaje-por-saber">
               <h2 id="aprendizaje-por-saber">{t.porSaber}</h2>
               <p>{t.porSaberDetalle}</p>

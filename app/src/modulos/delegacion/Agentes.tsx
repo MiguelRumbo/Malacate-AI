@@ -57,7 +57,7 @@ export function Agentes({ puente, usables, hilos, nombreDe, nombreModelo, alVer 
 
   return (
     <div className="equipo">
-      <h1>{t.titulo}</h1>
+      <h2>{t.titulo}</h2>
       <p>{t.detalle}</p>
       <Apagados puente={puente} />
       {!ayudantes.length && <p>{t.vacio}</p>}
@@ -72,7 +72,7 @@ export function Agentes({ puente, usables, hilos, nombreDe, nombreModelo, alVer 
         const nombre = padre ? nombreDe(padre) : textos.necesita.chat;
         return (
           <section key={id} aria-label={t.de(nombre)}>
-            <h2>{nombre}</h2>
+            <h3>{nombre}</h3>
             {ayudantes
               .filter((h) => h.padre === id)
               .map((h) => (
@@ -133,7 +133,7 @@ function Ayudante({ puente, hilo, del, suyos, otras, nombreModelo, alVer }: Prop
 
   return (
     <article className={hilo.ia ? `ayudante ia-${hilo.ia}` : "ayudante"} aria-label={titulo}>
-      <h3>{titulo}</h3>
+      <h4>{titulo}</h4>
       {hilo.ia && <NombreIa ia={hilo.ia} detalle={arranque && nombreModelo(hilo.ia, arranque.modelo)} />}
       {arranque?.esfuerzo && <small>{t.esfuerzo(esfuerzos[arranque.esfuerzo] ?? arranque.esfuerzo)}</small>}
       {pedido?.tipo === "Ayudante" && (

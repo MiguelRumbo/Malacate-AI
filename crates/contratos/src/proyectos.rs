@@ -1,4 +1,4 @@
-//! Contrato de `proyectos`, versión 0.4.0.
+//! Contrato de `proyectos`, versión 0.5.0.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
@@ -44,7 +44,16 @@ pub struct Proyecto {
     pub nombre: String,
     /// Ruta real, sin enlaces simbólicos.
     pub carpeta: PathBuf,
+    /// Los demás repositorios del proyecto, también con su ruta real. El chat principal trabaja en `carpeta`.
+    pub otros: Vec<PathBuf>,
     pub reglas: Reglas,
+}
+
+impl Proyecto {
+    /// Todos, el principal primero.
+    pub fn repositorios(&self) -> impl Iterator<Item = &Path> {
+        std::iter::once(self.carpeta.as_path()).chain(self.otros.iter().map(PathBuf::as_path))
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -56,6 +65,8 @@ pub enum ErrorProyectos {
         proyecto: String,
     },
     CarpetaInvalida(String),
+    /// La principal no se quita.
+    EsPrincipal,
     NombreVacio,
     NoExiste,
     ReglaInvalida(String),
@@ -66,6 +77,10 @@ pub trait Proyectos: Send + Sync {
     fn registrar(&self, carpeta: &Path, nombre: &str, ia: Ia) -> Result<Proyecto, ErrorProyectos>;
     fn listar(&self) -> Result<Vec<Proyecto>, ErrorProyectos>;
     fn obtener(&self, id: i64) -> Result<Proyecto, ErrorProyectos>;
+    /// Una carpeta más, con las mismas reglas que las demás. Vale lo mismo que al registrar.
+    fn agregar_repositorio(&self, id: i64, carpeta: &Path) -> Result<Proyecto, ErrorProyectos>;
+    /// Deja de ser parte del proyecto. No toca la carpeta ni las copias de sus hilos.
+    fn quitar_repositorio(&self, id: i64, carpeta: &Path) -> Result<Proyecto, ErrorProyectos>;
     fn cambiar_reglas(&self, id: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos>;
     /// Lee y escribe solo el reparto, sin que nadie más escriba en medio: no pisa las IAs, el modo ni el relevo.
     fn cambiar_reparto(&self, id: i64, cambio: &mut dyn FnMut(&mut Vec<Regla>)) -> Result<(), ErrorProyectos>;

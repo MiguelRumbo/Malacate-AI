@@ -1,6 +1,8 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
-use contratos::aprendizaje::{Aprendido, Aprendizaje, ErrorAprendizaje, Hecho};
+use contratos::agentes::*;
+use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
+use contratos::capacidades::*;
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
@@ -8,6 +10,7 @@ use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::*;
 use contratos::hilos::*;
 use contratos::motores::*;
+use contratos::navegador::{ErrorNavegador, Navegador, PaginaDeIa, Senalado, Ventanas};
 use contratos::permisos::*;
 use contratos::proyectos::*;
 use contratos::reparto::{Caso, Eleccion, PorQue, Reparto, de_fabrica};
@@ -207,6 +210,12 @@ impl ProyectosDoble {
 }
 
 impl Proyectos for ProyectosDoble {
+    fn agregar_repositorio(&self, _: i64, _: &Path) -> Result<Proyecto, ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
+    fn quitar_repositorio(&self, _: i64, _: &Path) -> Result<Proyecto, ErrorProyectos> {
+        Err(ErrorProyectos::NoExiste)
+    }
     fn registrar(&self, _: &Path, _: &str, _: Ia) -> Result<Proyecto, ErrorProyectos> {
         Err(ErrorProyectos::NombreVacio)
     }
@@ -230,6 +239,7 @@ impl Proyectos for ProyectosDoble {
 }
 
 pub struct PermisosDoble {
+    pub contestado: Mutex<HashMap<i64, Vec<Vec<String>>>>,
     pub veredicto: Mutex<Veredicto>,
     pub solicitudes: Mutex<Vec<(Solicitud, Option<Respuesta>)>>,
     pub falla_pedir: AtomicBool,
@@ -240,7 +250,15 @@ impl Permisos for PermisosDoble {
     fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         self.veredicto.lock().unwrap().clone()
     }
-    fn pedir(&self, hilo: i64, _: i64, accion: &Accion, motivo: &str, _: bool) -> Result<Solicitud, ErrorPermisos> {
+    fn pedir(
+        &self,
+        hilo: i64,
+        _: i64,
+        accion: &Accion,
+        motivo: &str,
+        _: bool,
+        _: &[String],
+    ) -> Result<Solicitud, ErrorPermisos> {
         if self.falla_pedir.load(Ordering::SeqCst) {
             return Err(ErrorPermisos::Base("sin disco".into()));
         }
@@ -252,6 +270,7 @@ impl Permisos for PermisosDoble {
             motivo: motivo.into(),
             creada: 0,
             recordable: false,
+            programas: Vec::new(),
         };
         todas.push((solicitud.clone(), None));
         Ok(solicitud)
@@ -262,10 +281,20 @@ impl Permisos for PermisosDoble {
         }
         Ok(self.solicitudes.lock().unwrap()[id as usize - 1].1)
     }
+    fn contestar(&self, id: i64, respuestas: &[Vec<String>]) -> Result<(), ErrorPermisos> {
+        self.contestado.lock().unwrap().insert(id, respuestas.to_vec());
+        self.resolver(id, true)
+    }
+    fn contestado(&self, id: i64) -> Result<Vec<Vec<String>>, ErrorPermisos> {
+        Ok(self.contestado.lock().unwrap().remove(&id).unwrap_or_default())
+    }
     fn resolver(&self, id: i64, permitir: bool) -> Result<(), ErrorPermisos> {
         let respuesta = if permitir { Respuesta::Permitida } else { Respuesta::Negada };
         self.solicitudes.lock().unwrap()[id as usize - 1].1 = Some(respuesta);
         Ok(())
+    }
+    fn permitir_programas(&self, _: i64) -> Result<(), ErrorPermisos> {
+        Err(ErrorPermisos::NoRecordable)
     }
     fn permitir_siempre(&self, _: i64) -> Result<Regla, ErrorPermisos> {
         Err(ErrorPermisos::NoRecordable)
@@ -282,6 +311,12 @@ impl Permisos for PermisosDoble {
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos> {
         let todas = self.solicitudes.lock().unwrap();
         Ok(todas.iter().filter(|s| s.1.is_none()).map(|s| s.0.clone()).collect())
+    }
+    fn vencer_una(&self, _: i64) -> Result<(), ErrorPermisos> {
+        Ok(())
+    }
+    fn olvidar(&self, _: &str, _: Option<&[String]>) -> Result<(), ErrorPermisos> {
+        Ok(())
     }
     fn vencer(&self, hilo: Option<i64>) -> Result<(), ErrorPermisos> {
         for (solicitud, respuesta) in self.solicitudes.lock().unwrap().iter_mut() {
@@ -393,11 +428,138 @@ impl Delegacion for DelegacionDoble {
     fn conectar(&self, _: Weak<dyn Ayudantes>) {}
 }
 
+/// Lo que se ofrece a cada IA, los turnos abiertos y lo que se usó.
+#[derive(Default)]
+pub struct CapacidadesDoble {
+    pub ofrece: Mutex<Vec<(Ia, Ofrecida)>>,
+    pub skills: Mutex<Vec<SkillDada>>,
+    pub abiertos: Mutex<Vec<i64>>,
+    pub usadas: Mutex<Vec<(i64, String, String)>>,
+}
+
+impl Capacidades for CapacidadesDoble {
+    fn conectores(&self, _: i64) -> Result<Vec<Conector>, ErrorCapacidades> {
+        Ok(Vec::new())
+    }
+    fn crear(&self, _: i64, _: &FichaConector, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn cambiar(&self, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn encender(&self, _: i64, _: &FichaConector) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn apagar(&self, _: i64) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn skills(&self, _: i64) -> Result<Vec<Skill>, ErrorCapacidades> {
+        Ok(Vec::new())
+    }
+    fn sumar_skill(&self, _: i64, _: &Path, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
+        Err(ErrorCapacidades::NoEsSkill)
+    }
+    fn quitar(&self, _: Capacidad) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn repartir(&self, _: i64, _: Capacidad, _: &[Ia]) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn en_tu_equipo(&self) -> Vec<EnTuEquipo> {
+        Vec::new()
+    }
+    fn sumar_hallada(&self, _: i64, _: Ia, _: &str, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn empezar(&self, hilo: i64, _: i64, ia: Ia) -> Vec<Ofrecida> {
+        self.abiertos.lock().unwrap().push(hilo);
+        self.ofrece.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, o)| o.clone()).collect()
+    }
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, FalloAlUsar> {
+        self.usadas.lock().unwrap().push((hilo, clave.into(), datos.into()));
+        Ok("3 pedidos".into())
+    }
+    fn terminar(&self, hilo: i64) {
+        self.abiertos.lock().unwrap().retain(|h| *h != hilo);
+    }
+    fn skills_de(&self, _: i64, _: Ia) -> Vec<SkillDada> {
+        self.skills.lock().unwrap().clone()
+    }
+}
+
+/// `ofrece` vacío: como si estuviera apagado.
+#[derive(Default)]
+pub struct NavegadorDoble {
+    pub ofrece: AtomicBool,
+    pub usadas: Mutex<Vec<(i64, String, Accion)>>,
+    pub terminados: Mutex<Vec<i64>>,
+}
+
+impl Navegador for NavegadorDoble {
+    fn con_banco(&self, _: Arc<dyn contratos::credenciales::Credenciales>) {}
+    fn sitio(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn servidores(&self) -> Vec<u16> {
+        Vec::new()
+    }
+    fn direccion(&self, _: &str) -> Result<String, ErrorNavegador> {
+        Err(ErrorNavegador::Afuera)
+    }
+    fn guion(&self, _: bool) -> String {
+        String::new()
+    }
+    fn pregunta(&self) -> &'static str {
+        ""
+    }
+    fn entender(&self, _: &str) -> (bool, Option<(Senalado, Option<contratos::navegador::Recuadro>)>) {
+        (false, None)
+    }
+    fn conectar(&self, _: Arc<dyn Ventanas>) {}
+    fn empezar(&self, _: i64) -> Vec<Ofrecida> {
+        let suya = Ofrecida {
+            clave: "navegador_abrir".into(),
+            conector: "Navegador".into(),
+            herramienta: "abrir".into(),
+            detalle: String::new(),
+            entrada: "{}".into(),
+        };
+        if self.ofrece.load(Ordering::SeqCst) { vec![suya] } else { Vec::new() }
+    }
+    fn preparar(&self, _: i64, _: &str, datos: &str) -> Result<Accion, String> {
+        if datos == "{}" {
+            return Err("Falta la dirección".into());
+        }
+        Ok(Accion::Navegar {
+            paso: contratos::permisos::PasoWeb::Abrir,
+            sitio: "ejemplo.com".into(),
+            propio: false,
+            que: datos.into(),
+        })
+    }
+    fn usar(&self, hilo: i64, clave: &str, _: &str, permitida: &Accion) -> Result<String, String> {
+        self.usadas.lock().unwrap().push((hilo, clave.into(), permitida.clone()));
+        Ok("la página".into())
+    }
+    fn terminar(&self, hilo: i64) {
+        self.terminados.lock().unwrap().push(hilo);
+    }
+    fn deja_ir(&self, _: i64, _: &str) -> bool {
+        false
+    }
+    fn de_ia(&self, _: i64) -> Option<PaginaDeIa> {
+        None
+    }
+    fn tomar(&self, _: i64, _: bool) {}
+    fn cerrar(&self, _: i64) {}
+}
+
 #[derive(Default)]
 pub struct ContextoDoble {
     pub armados: Mutex<Vec<Material>>,
     pub decisiones: Mutex<Vec<String>>,
     pub lecturas: Mutex<Vec<(Ia, PathBuf)>>,
+    pub propuestos: Mutex<Vec<(i64, Ia, String)>>,
 }
 
 impl Contexto for ContextoDoble {
@@ -415,16 +577,50 @@ impl Contexto for ContextoDoble {
     }
     fn decisiones(&self, proyecto: i64) -> Result<Vec<contexto::Decision>, ErrorContexto> {
         let textos = self.decisiones.lock().unwrap().clone();
-        Ok(textos.into_iter().map(|texto| contexto::Decision { id: 1, proyecto, texto }).collect())
+        Ok(textos
+            .into_iter()
+            .map(|texto| contexto::Decision {
+                id: 1,
+                proyecto,
+                texto,
+                propuso: None,
+                hilo: None,
+                guardada: None,
+                prueba: None,
+            })
+            .collect())
     }
     fn guardar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
+    }
+    fn guardar_leccion(
+        &self,
+        _: i64,
+        _: &str,
+        _: &contexto::Prueba,
+        _: Option<i64>,
+    ) -> Result<contexto::Decision, ErrorContexto> {
+        unimplemented!()
     }
     fn cambiar_decision(&self, _: i64, _: &str) -> Result<contexto::Decision, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
     }
     fn quitar_decision(&self, _: i64) -> Result<(), ErrorContexto> {
         Err(ErrorContexto::NoExiste)
+    }
+    fn proponer_recuerdo(&self, _: i64, hilo: i64, ia: Ia, texto: &str) -> Result<(), ErrorContexto> {
+        let mut propuestos = self.propuestos.lock().unwrap();
+        if propuestos.iter().any(|(.., t)| t == texto) {
+            return Err(ErrorContexto::YaEsta);
+        }
+        propuestos.push((hilo, ia, texto.into()));
+        Ok(())
+    }
+    fn recuerdos(&self, _: i64) -> Result<Vec<contexto::Recuerdo>, ErrorContexto> {
+        unimplemented!()
+    }
+    fn responder_recuerdo(&self, _: i64, _: Option<&str>) -> Result<Option<contexto::Decision>, ErrorContexto> {
+        unimplemented!()
     }
     fn adjuntos(&self, _: i64) -> Result<Vec<Adjunto>, ErrorContexto> {
         Ok(Vec::new())
@@ -447,7 +643,7 @@ impl Contexto for ContextoDoble {
     fn lecturas(&self, _: i64, ia: Ia) -> Result<Vec<PathBuf>, ErrorContexto> {
         Ok(self.lecturas.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, r)| r.clone()).collect())
     }
-    fn conoce(&self, _: i64, ia: Ia) -> Result<String, ErrorContexto> {
+    fn conoce(&self, _: i64, ia: Ia, _: Option<&str>) -> Result<String, ErrorContexto> {
         let (decisiones, lecturas) = (self.decisiones.lock().unwrap(), self.lecturas(0, ia)?);
         Ok(if decisiones.is_empty() && lecturas.is_empty() {
             "[]".into()
@@ -467,6 +663,10 @@ pub struct GitRoto(
     pub Mutex<Vec<PathBuf>>,
     /// Si hay, lo que contesta de su estado.
     pub Mutex<Option<EstadoGit>>,
+    /// Las marcas que siguen guardadas: `m1`, `m2`…
+    pub Mutex<Vec<String>>,
+    /// Nada cambió desde que nació cada copia.
+    pub AtomicBool,
 );
 
 impl Git for GitRoto {
@@ -489,7 +689,20 @@ impl Git for GitRoto {
     fn reconoce(&self, _: &Path, copia: &Path) -> bool {
         self.1.lock().unwrap().iter().any(|c| c == copia)
     }
-    fn crear(&self, desde: &Path, lugar: &Path, nombre: &str) -> Result<Creada, ErrorGit> {
+    fn juntar(&self, carpeta: &Path, copia: &Path, titulo: &str) -> Result<Juntada, ErrorGit> {
+        Ok(Juntada {
+            rama: format!("{} en {}", titulo, carpeta.display()),
+            archivos: 1,
+            choca: vec![copia.display().to_string()],
+        })
+    }
+    fn aparte(&self, _: &Path, _: &Path, _: &str) -> Result<(), ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
+    fn traer(&self, _: &Path, _: &Traida) -> Result<(), ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
+    fn crear(&self, desde: &Path, lugar: &Path, nombre: &str, commit: Option<&str>) -> Result<Creada, ErrorGit> {
         self.2.lock().unwrap().push(desde.into());
         let mut carpeta = lugar.join(nombre);
         for n in 2.. {
@@ -500,7 +713,13 @@ impl Git for GitRoto {
         }
         std::fs::create_dir_all(&carpeta).map_err(|e| ErrorGit(e.to_string()))?;
         self.1.lock().unwrap().push(carpeta.clone());
-        Ok(Creada { carpeta, rama: format!("hilo/{nombre}"), desde: "c0".into(), sin_guardar: 2, con_lfs: false })
+        Ok(Creada {
+            carpeta,
+            rama: format!("hilo/{nombre}"),
+            desde: commit.unwrap_or("c0").into(),
+            sin_guardar: 2,
+            con_lfs: false,
+        })
     }
     fn mover(&self, _: &Path, copia: &Path, destino: &Path) -> Result<(), ErrorGit> {
         std::fs::create_dir_all(destino.parent().unwrap()).unwrap();
@@ -515,7 +734,77 @@ impl Git for GitRoto {
     }
     fn cambiados(&self, copia: &Path, desde: &str) -> Result<Vec<String>, ErrorGit> {
         assert_eq!(desde, "c0");
+        if self.5.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
         Ok(self.inventario(copia)?.unwrap().archivos.into_iter().collect())
+    }
+    /// Un solo archivo, que se llama como el punto de partida.
+    fn cambios(&self, _: &Path, desde: Option<&str>) -> Result<Cambios, ErrorGit> {
+        let ruta = desde.unwrap_or("HEAD").to_string();
+        let archivos = vec![Cambio { ruta, antes: None, clase: ClaseCambio::Nuevo, mas: Some(1), menos: Some(0) }];
+        Ok(Cambios { archivos, total: 1 })
+    }
+    fn detalle(&self, _: &Path, _: Option<&str>, _: &str, _: Option<&str>) -> Result<Detalle, ErrorGit> {
+        Ok(Detalle::Binario)
+    }
+    fn archivo(&self, _: &Path, _: &str) -> Result<Detalle, ErrorGit> {
+        Ok(Detalle::Binario)
+    }
+    fn marcar(&self, _: &Path) -> Result<Option<String>, ErrorGit> {
+        static CUENTA: AtomicUsize = AtomicUsize::new(1);
+        let marca = format!("m{}", CUENTA.fetch_add(1, Ordering::SeqCst));
+        self.4.lock().unwrap().push(marca.clone());
+        Ok(Some(marca))
+    }
+    fn poner(&self, _: &Path, _: &str) -> Result<(), ErrorGit> {
+        Ok(())
+    }
+    fn soltar_marcas(&self, _: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
+        self.4.lock().unwrap().retain(|m| !marcas.contains(m));
+        Ok(())
+    }
+    fn publicado(&self, _: &Path) -> Result<Option<Publicado>, ErrorGit> {
+        Ok(None)
+    }
+    fn union(&self, _: &Path, _: &str, _: Option<&str>) -> Result<Union, ErrorGit> {
+        Err(ErrorGit("no contesta".into()))
+    }
+    fn remoto(&self, _: &Path) -> Result<Option<String>, ErrorGit> {
+        Ok(None)
+    }
+    fn guardar(&self, _: &Path, _: &str) -> Result<String, ErrorGit> {
+        unimplemented!("hilos no guarda en Git")
+    }
+    fn por_salir(&self, _: &Path) -> Result<PorSalir, ErrorGit> {
+        unimplemented!("hilos no publica")
+    }
+    fn publicar(&self, _: &Path, _: &Publicacion) -> Result<(), ErrorGit> {
+        unimplemented!("hilos no publica")
+    }
+}
+
+#[derive(Default)]
+pub struct AgentesDoble(pub Mutex<Vec<Agente>>);
+
+impl Agentes for AgentesDoble {
+    fn todos(&self, _: i64) -> Result<Vec<Agente>, ErrorAgentes> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    fn uno(&self, id: i64) -> Result<Agente, ErrorAgentes> {
+        self.0.lock().unwrap().iter().find(|a| a.id == id).cloned().ok_or(ErrorAgentes::NoExiste)
+    }
+    fn crear(&self, _: i64, _: &Ficha) -> Result<Agente, ErrorAgentes> {
+        unimplemented!()
+    }
+    fn cambiar(&self, _: i64, _: &Ficha) -> Result<Agente, ErrorAgentes> {
+        unimplemented!()
+    }
+    fn encender(&self, _: i64, _: bool) -> Result<Agente, ErrorAgentes> {
+        unimplemented!()
+    }
+    fn quitar(&self, _: i64) -> Result<(), ErrorAgentes> {
+        unimplemented!()
     }
 }
 
@@ -529,6 +818,9 @@ impl Aprendizaje for AprendizajeDoble {
             None => Ok(()),
             Some(_) => Err(ErrorAprendizaje::Fallo("no estorba".into())),
         }
+    }
+    fn comparar(&self, _: &Comparado) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
     }
     fn aprendido(&self, _: i64) -> Result<Aprendido, ErrorAprendizaje> {
         unimplemented!()
@@ -575,6 +867,15 @@ impl Consumos for ConsumosDoble {
     fn borrar(&self, _: Option<i64>) -> Result<(), ErrorConsumo> {
         unimplemented!("los hilos no borran")
     }
+    fn buscar_anterior(&self, _: i64, _: &[PathBuf], _: i64) -> Result<Hallazgo, ErrorConsumo> {
+        Ok(Hallazgo::default())
+    }
+    fn sumar_anterior(&self, _: i64, _: &[PathBuf], _: i64) -> Result<Hallazgo, ErrorConsumo> {
+        Ok(Hallazgo::default())
+    }
+    fn quitar_anterior(&self, _: i64) -> Result<(), ErrorConsumo> {
+        Ok(())
+    }
 }
 
 pub struct Mundo {
@@ -589,6 +890,9 @@ pub struct Mundo {
     pub contexto: Arc<ContextoDoble>,
     pub consumo: Arc<ConsumosDoble>,
     pub aprendizaje: Arc<AprendizajeDoble>,
+    pub agentes: Arc<AgentesDoble>,
+    pub capacidades: Arc<CapacidadesDoble>,
+    pub navegador: Arc<NavegadorDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -618,6 +922,7 @@ impl Mundo {
             id: 1,
             nombre: "prueba".into(),
             carpeta: carpeta.path().into(),
+            otros: vec![],
             reglas: Reglas {
                 ias: vec![Ia::Claude],
                 modo: Modo::Auto,
@@ -626,14 +931,22 @@ impl Mundo {
             },
         })));
         let permisos = Arc::new(PermisosDoble {
-            veredicto: Mutex::new(Veredicto::Preguntar { motivo: "cambia un archivo".into(), recordable: false }),
+            contestado: Mutex::default(),
+            veredicto: Mutex::new(Veredicto::Preguntar {
+                motivo: "cambia un archivo".into(),
+                recordable: false,
+                programas: Vec::new(),
+            }),
             solicitudes: Mutex::default(),
             falla_pedir: AtomicBool::new(false),
             falla_respuesta: AtomicBool::new(false),
         });
         let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
         let aprendizaje = Arc::new(AprendizajeDoble::default());
+        let agentes = Arc::new(AgentesDoble::default());
         let git = Arc::new(GitRoto::default());
+        let capacidades = Arc::new(CapacidadesDoble::default());
+        let navegador = Arc::new(NavegadorDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -645,8 +958,12 @@ impl Mundo {
             git: git.clone(),
             consumo: consumo.clone(),
             aprendizaje: aprendizaje.clone(),
+            agentes: agentes.clone(),
+            capacidades: capacidades.clone(),
+            navegador: navegador.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
+            imagenes: carpeta.path().join("imagenes"),
         };
         let hilos = Arc::new(ModuloHilos::abrir(base.clone(), avisos.clone(), servicios.clone()).unwrap());
         let hilo = hilos.principal(1).unwrap().id;
@@ -662,6 +979,9 @@ impl Mundo {
             contexto,
             consumo,
             aprendizaje,
+            agentes,
+            capacidades,
+            navegador,
             git,
             reparto,
             delegacion,
@@ -729,6 +1049,9 @@ pub fn envio(texto: &str) -> Envio {
         esfuerzo: Some("alto".into()),
         modo: Modo::Auto,
         tarea: None,
+        imagenes: Vec::new(),
+        formato: None,
+        revisor: None,
     }
 }
 

@@ -1,10 +1,11 @@
-//! Contrato de `consumo`, versión 0.2.0.
+//! Contrato de `consumo`, versión 0.4.0.
 
 use crate::motores::{Consumo, Ia};
 use crate::permisos::Modo;
 use crate::reparto::Tarea;
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::path::PathBuf;
 
 /// Un turno, con números y etiquetas; nunca texto de la conversación. Horas y tiempos en milisegundos.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -86,6 +87,8 @@ pub struct Fila {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Suma {
     pub turnos: u32,
+    /// De esos, cuántos son de antes de Malacate: no se sabe cuánto tardaron.
+    pub anteriores: u32,
     /// De esos, en cuántos la IA no informó sus tokens: no son cero.
     pub sin_tokens: u32,
     /// Los cuatro tipos: `None` si ningún turno informó ese.
@@ -110,6 +113,30 @@ pub struct Suma {
     pub estimado: bool,
 }
 
+/// Lo que las CLIs anotaron de un proyecto antes de que entrara a Malacate.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Hallazgo {
+    /// Una por IA que dejó algo.
+    pub anteriores: Vec<Anterior>,
+    /// Archivos o líneas que no se entendieron: la cuenta puede quedar corta.
+    pub saltados: u32,
+    /// Turnos anteriores que ya están sumados.
+    pub sumados: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Anterior {
+    pub ia: Ia,
+    pub sesiones: u32,
+    pub turnos: u32,
+    /// Milisegundos Unix del primero y del último.
+    pub desde: i64,
+    pub hasta: i64,
+    pub tokens: u64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct ErrorConsumo(pub String);
@@ -131,6 +158,12 @@ pub trait Consumos: Send + Sync {
     /// En pausa, `anotar` no guarda nada y no falla: lo que pasó entonces no se recupera después.
     fn pausar(&self, proyecto: i64, pausa: bool) -> Result<(), ErrorConsumo>;
     fn en_pausa(&self, proyecto: i64) -> Result<bool, ErrorConsumo>;
+    /// Qué hay de esas carpetas en los registros de las CLIs, empezado antes de `antes_de`. Lee solo números y etiquetas,
+    /// y no guarda nada.
+    fn buscar_anterior(&self, proyecto: i64, carpetas: &[PathBuf], antes_de: i64) -> Result<Hallazgo, ErrorConsumo>;
+    /// Lo suma. Repetirlo reemplaza lo que se había sumado: nunca cuenta doble. En pausa, falla.
+    fn sumar_anterior(&self, proyecto: i64, carpetas: &[PathBuf], antes_de: i64) -> Result<Hallazgo, ErrorConsumo>;
+    fn quitar_anterior(&self, proyecto: i64) -> Result<(), ErrorConsumo>;
     /// Para siempre, sin tocar la conversación. `None`: lo de todos los proyectos.
     fn borrar(&self, proyecto: Option<i64>) -> Result<(), ErrorConsumo>;
 }

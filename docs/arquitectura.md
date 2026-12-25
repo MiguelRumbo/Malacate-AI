@@ -14,6 +14,8 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | El chat, los hilos, la cola de mensajes o los resúmenes | [`hilos`](modulos/hilos.md) |
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
 | Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
+| Qué se manda a la nube de una IA y a cuál | [`nube`](modulos/nube.md) |
+| Contraseñas guardadas, su cifrado o quién las usa | [`credenciales`](modulos/credenciales.md) |
 | Cuánta cuota queda y cuándo vuelve | [`cuotas`](modulos/cuotas.md) |
 | Cuántos tokens y cuánto tiempo se usaron, y su equivalente por API | [`consumo`](modulos/consumo.md) |
 | Cómo una IA pide ayudantes | [`delegacion`](modulos/delegacion.md) |
@@ -21,10 +23,14 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Qué sabe una IA al empezar; archivos adjuntos, instrucciones y memoria | [`contexto`](modulos/contexto.md) |
 | Qué puede hacer una IA sin preguntar | [`permisos`](modulos/permisos.md) |
 | Ramas, worktrees, cambios y rescates | [`git`](modulos/git.md) |
-| Pull requests e issues | `github` (etapa 3) |
-| MCP, skills, plugins y agentes | `capacidades` (etapa 4) |
-| Flujos repetibles y comparaciones | `pipelines` (etapa 5) |
-| Vista previa y señalar elementos; más adelante, que una IA la controle | `navegador` (etapas 3 y 6) |
+| Pull requests, issues y publicar | [`github`](modulos/github.md) |
+| Agentes con instrucciones propias | [`agentes`](modulos/agentes.md) (etapa 4) |
+| Conectores (MCP) y skills | [`capacidades`](modulos/capacidades.md) (etapa 4) |
+| Trabajar por pasos, con paradas | [`pipelines`](modulos/pipelines.md) (etapa 5) |
+| Comparar dos IAs sin saber cuál es cuál | [`comparaciones`](modulos/comparaciones.md) (etapa 5) |
+| Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
+| Trabajo que empieza solo a su hora | [`agenda`](modulos/agenda.md) |
+| Una terminal para la persona | [`terminal`](modulos/terminal.md) |
 | Nube o escritorio | `nube`, `escritorio` (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
@@ -67,6 +73,7 @@ malacate-ai/
 │       ├── hilos/
 │       ├── motores/
 │       │   └── src/adaptadores/   claude, codex, antigravity, simulado
+│       ├── credenciales/
 │       ├── cuotas/
 │       ├── reparto/
 │       ├── delegacion/
@@ -74,7 +81,16 @@ malacate-ai/
 │       ├── consumo/
 │       ├── contexto/
 │       ├── permisos/
-│       └── git/
+│       ├── git/
+│       ├── github/
+│       ├── navegador/
+│       ├── nube/
+│       ├── terminal/
+│       ├── agenda/
+│       ├── agentes/
+│       ├── capacidades/
+│       ├── pipelines/
+│       └── comparaciones/
 ├── app/
 │   ├── src-tauri/        arma los módulos y expone comandos
 │   └── src/
@@ -103,6 +119,7 @@ flowchart LR
   hilos --> proyectos
   hilos --> reparto
   hilos --> cuotas
+  navegador --> credenciales
   hilos --> contexto
   hilos --> permisos
   hilos --> git
@@ -116,9 +133,16 @@ flowchart LR
   consumo --> hilos
   aprendizaje --> cuotas
   aprendizaje --> proyectos
-  github -.-> git
-  pipelines -.-> hilos
-  capacidades -.-> motores
+  github --> git
+  nube --> git
+  nube --> github
+  nube --> terminal
+  pipelines --> hilos
+  agenda --> hilos
+  agenda --> pipelines
+  hilos --> capacidades
+  hilos --> navegador
+  capacidades --> permisos
 ```
 
 Las líneas punteadas son etapas posteriores.
@@ -133,6 +157,7 @@ Las líneas punteadas son etapas posteriores.
 | `permisos` | decidir si una acción procede | nada | no | 0–1 |
 | `contexto` | paquete de contexto y memoria | nada | no | 1 |
 | `git` | worktrees, cambios y rescate | nada | no | 1 |
+| `credenciales` | contraseñas que la IA no ve | nada | sí, no existe hasta crearlo | 6 |
 | `cuotas` | cuánto queda | `motores` | no | 1 |
 | `reparto` | quién trabaja y por qué | `cuotas`, `motores` | no; el relevo automático sí | 1–2 |
 | `hilos` | conversación, turnos, hilos y ayudantes | los anteriores | no | 1–2 |
@@ -140,10 +165,15 @@ Las líneas punteadas son etapas posteriores.
 | `consumo` | tokens, tiempos y equivalente por API | `hilos` | sí | 1–2 |
 | `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `consumo`, `cuotas`, `proyectos` | sí | 2 |
 | `github` | pull requests e issues | `git` | sí | 3 |
-| `capacidades` | MCP, skills, plugins y agentes | `motores` | sí | 4 |
-| `pipelines` | flujos y comparaciones | `hilos` | sí | 5 |
+| `agentes` | oficios con instrucciones, para cualquier IA | nada | uno por uno | 4 |
+| `capacidades` | conectores y skills para cualquier IA | `permisos` | sí | 4 |
+| `pipelines` | pasos en orden, con paradas | `hilos` | sí | 5 |
+| `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
-| `nube`, `escritorio` | por definir | por definir | sí | 6 |
+| `agenda` | trabajo programado, por día y hora | `hilos`, `pipelines` | sí | 5 |
+| `terminal` | una terminal para la persona en cada hilo | nada | sí | 3 |
+| `nube` | mandar un encargo a la nube de una IA | `git`, `github`, `terminal` | sí, viene apagado | 6 |
+| `escritorio` | por definir | por definir | sí | 6 |
 
 ## Contratos
 

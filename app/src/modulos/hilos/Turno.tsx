@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { memo, type ComponentType, type ReactNode } from "react";
 import type { Evento, Ia, Respuesta as RespuestaPermiso, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -9,6 +10,8 @@ import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
 import { visible } from "../../ui/BloqueGrana";
 import { esHoy, hora } from "../../ui/hora";
+import { archivosDe, comandoDe } from "./comandos";
+import { Imagenes } from "./Imagenes";
 import { LineaAyudante } from "./LineaAyudante";
 import { Nudo } from "./Nudo";
 import { Propuesta } from "./Propuesta";
@@ -18,10 +21,12 @@ export type Props = {
   puente: Puente;
   /** Otra IA siguió, o el hilo está esperando: quedarse sin cuota no es un fallo. */
   seguido: boolean;
+  /** Uno que ya quedó atrás: sus acciones van plegadas. */
+  plegado: boolean;
   /** Su mensaje lo escribió la IA que pidió este ayudante. */
   deOtraIa: boolean;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
-  LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso }>;
+  LineaPermiso: ComponentType<{ solicitud: Solicitud; respuesta: RespuestaPermiso; contestado?: string[][] }>;
 };
 
 export const iaDe = (eventos: Evento[]) => {
@@ -32,7 +37,17 @@ export const iaDe = (eventos: Evento[]) => {
   return null;
 };
 
-function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso }: Props) {
+/** «Trabajó 13 min, cambió 4 archivos y corrió 2 comandos». */
+function resumen(eventos: Evento[], ques: string[]) {
+  const t = textos.turno;
+  const desde = eventos.find((e) => e.contenido.tipo === "Inicio")?.cuando ?? eventos[0]!.cuando;
+  const archivos = new Set(ques.flatMap(archivosDe)).size;
+  const comandos = ques.filter((q) => comandoDe(q) !== null).length;
+  const partes = [archivos > 0 && t.archivos(archivos), comandos > 0 && t.comandos(comandos)].filter((p) => p !== false);
+  return t.y([t.trabajo(Math.floor((eventos.at(-1)!.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
+}
+
+function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, LineaPermiso }: Props) {
   const inicio = eventos.find((e) => e.contenido.tipo === "Inicio")?.contenido;
   const paquete = inicio?.tipo === "Inicio" ? inicio.dato.paquete : null;
   const hayRelevo = eventos.some((e) => e.contenido.tipo === "Relevo");
@@ -41,9 +56,13 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
   const fines = new Map<string, { bien: boolean; salida: string }>();
   const iniciadas = new Set<string>();
   const respuestas = new Map<number, RespuestaPermiso>();
+  const contestado = new Map<number, string[][]>();
+  let imagenes: number[] | null = null;
   for (const { contenido: c } of eventos) {
     if (c.tipo === "AccionTermina") fines.set(c.dato.id, c.dato);
     if (c.tipo === "AccionInicia") iniciadas.add(c.dato.id);
+    if (c.tipo === "Imagenes") imagenes = c.dato;
+    if (c.tipo === "Contestado") contestado.set(c.dato.solicitud, c.dato.respuestas);
     if (c.tipo === "PermisoResuelto") respuestas.set(c.dato.solicitud, c.dato.respuesta);
   }
 
@@ -53,14 +72,19 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
     if (tramo) salida.push(<Respuesta key={tramo.numero} texto={tramo.texto} />);
     tramo = null;
   };
+  const hechas: { que: string; linea: ReactNode }[] = [];
+  let lugar = -1;
   const accion = (numero: number, id: string, que: string) => {
     const fin = fines.get(id);
-    salida.push(<AccionLinea key={numero} que={que} bien={fin ? fin.bien : null} salida={fin?.salida ?? ""} />);
+    const linea = <AccionLinea key={numero} que={que} bien={fin ? fin.bien : null} salida={fin?.salida ?? ""} />;
+    if (!plegado) return void salida.push(linea);
+    if (!hechas.length) lugar = salida.push(null) - 1;
+    hechas.push({ que, linea });
   };
 
   for (const { numero, contenido: c } of eventos) {
     // Lo que no se pinta tampoco parte la respuesta en dos.
-    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "PropuestaAbierta") continue;
+    if (c.tipo === "Consumo" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta" || c.tipo === "Imagenes") continue;
     if (c.tipo === "Texto") {
       tramo = { numero: tramo?.numero ?? numero, texto: (tramo?.texto ?? "") + c.dato };
       continue;
@@ -78,11 +102,11 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
       // Mientras espera, el bloque va al final de la conversación.
       if (!respuesta) continue;
       cerrar();
-      salida.push(<LineaPermiso key={numero} solicitud={c.dato} respuesta={respuesta} />);
+      salida.push(<LineaPermiso key={numero} solicitud={c.dato} respuesta={respuesta} contestado={contestado.get(c.dato.id)} />);
       continue;
     }
     cerrar();
-    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
+    if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} imagenes={imagenes && <Imagenes puente={puente} ids={imagenes} />} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
     else if (c.tipo === "Inicio") {
       if (paquete !== null && !hayRelevo) salida.push(<Nudo key={`p${numero}`} puente={puente} titulo={textos.nudo.soloPaquete} paquete={paquete} />);
       salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);
@@ -117,6 +141,31 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
       salida.push(
         <p key={numero} className="hilo-nota">
           {textos.entorno.nuevos(c.dato.slice(0, 5).map(visible), c.dato.length)}
+        </p>,
+      );
+    else if (c.tipo === "Dictamen")
+      salida.push(
+        <section key={numero} className="dictamen" aria-label={textos.dictamen.titulo}>
+          <strong>{c.dato.bien ? textos.dictamen.bien : textos.dictamen.corregir}</strong>
+          {c.dato.hallazgos.length > 0 && (
+            <ul>
+              {c.dato.hallazgos.map((h, i) => (
+                <li key={i}>{visible(h)}</li>
+              ))}
+            </ul>
+          )}
+        </section>,
+      );
+    else if (c.tipo === "Bifurcado")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.bifurcar.desde}
+        </p>,
+      );
+    else if (c.tipo === "ImagenesSinVer")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.imagenes.sinVer}
         </p>,
       );
     else if (c.tipo === "EspacioLiberado")
@@ -164,6 +213,17 @@ function piezas({ eventos, puente, seguido, deOtraIa, nombreModelo, LineaPermiso
       );
   }
   cerrar();
+  if (hechas.length === 1) salida[lugar] = hechas[0]!.linea;
+  else if (hechas.length)
+    salida[lugar] = (
+      <details key="hecho" className="turno-plegado">
+        <summary>
+          {resumen(eventos, hechas.map((h) => h.que))}
+          <ChevronRight size={14} aria-hidden="true" />
+        </summary>
+        <div>{hechas.map((h) => h.linea)}</div>
+      </details>
+    );
   return { salida, nudo: nudo as { de: Ia; en: number } | null };
 }
 
@@ -185,6 +245,7 @@ export const Turno = memo(
   (a, b) =>
     a.puente === b.puente &&
     a.seguido === b.seguido &&
+    a.plegado === b.plegado &&
     a.nombreModelo === b.nombreModelo &&
     a.LineaPermiso === b.LineaPermiso &&
     a.eventos.length === b.eventos.length &&

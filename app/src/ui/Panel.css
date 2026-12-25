@@ -1,0 +1,130 @@
+.panel {
+  display: flex;
+  position: relative;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 50%;
+  border-left: 1px solid var(--linea-suave);
+  background: var(--superficie);
+}
+
+.panel.ampliado {
+  flex: 1;
+  max-width: none;
+  border-left: 0;
+}
+
+.app-hilo:has(> .panel.ampliado) > .hilo {
+  display: none;
+}
+
+@media (max-width: 1100px) {
+  .app-hilo > .panel {
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 2;
+    max-width: 100%;
+  }
+}
+
+.panel-borde {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  z-index: 1;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.panel-borde:hover,
+.panel-borde:focus-visible {
+  outline: none;
+  background: linear-gradient(var(--tinta3), var(--tinta3)) center / 2px 100% no-repeat;
+}
+
+.panel-cabecera {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 44px;
+  padding: 0 6px 0 10px;
+  border-bottom: 1px solid var(--linea-suave);
+}
+
+.panel-pestanas {
+  display: flex;
+  flex: 1;
+  gap: 0;
+  min-width: 0;
+  height: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.panel-pestanas button {
+  flex: none;
+  padding: 0 5px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--tinta3);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.panel-pestanas button:hover {
+  color: var(--tinta);
+}
+
+.panel-pestanas button[aria-selected="true"] {
+  border-color: var(--tinta);
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.panel-pestanas button:focus-visible {
+  outline-offset: -2px;
+}
+
+.panel-pestanas span {
+  margin-left: 5px;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.panel-boton {
+  flex: none;
+  min-height: 28px;
+  padding: 0 6px;
+  border-color: transparent;
+  background: transparent;
+}
+
+.panel-hoja {
+  flex: 1;
+  min-height: 0;
+  padding: 16px;
+  overflow-y: auto;
+}
+
+.panel-hoja p,
+.panel-hoja small {
+  margin: 0;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.panel-hoja [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.panel.ampliado .panel-hoja > * {
+  max-width: 960px;
+  margin-right: auto;
+  margin-left: auto;
+}

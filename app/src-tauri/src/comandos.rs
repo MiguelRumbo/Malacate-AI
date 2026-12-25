@@ -1,21 +1,32 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
+use contratos::agenda::{Cita, ErrorAgenda, Programa};
+use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
-use contratos::consumo::{ErrorConsumo, Filtro, Informe, Por};
-use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete};
+use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
+use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
+use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
+use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
+use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
-use contratos::git::{Copia, ErrorGit};
+use contratos::equipo::Equipo;
+use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
+use contratos::github::*;
 use contratos::hilos::*;
 use contratos::motores::{ErrorMotor, Ia, Modelo};
+use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
+use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
 use contratos::reparto::{Eleccion, Tarea};
+use contratos::respaldos::{ClaseRespaldo, ErrorRespaldos, Respaldo};
+use contratos::terminal::{ErrorTerminal, Tamano, Tramo};
 use serde::Serialize;
 use std::path::PathBuf;
 use std::sync::PoisonError;
-use tauri::{AppHandle, State, Theme};
+use tauri::{AppHandle, Manager, State, Theme};
 use tauri_plugin_dialog::DialogExt;
 
 #[derive(Serialize)]
@@ -48,6 +59,23 @@ pub fn registrar_proyecto(taller: State<'_, Taller>, nombre: String, ia: Ia) -> 
     let elegida = taller.elegida.lock().unwrap_or_else(PoisonError::into_inner).clone();
     let elegida = elegida.ok_or_else(|| ErrorProyectos::CarpetaInvalida("Elige primero una carpeta".into()))?;
     taller.proyectos.registrar(&elegida, &nombre, ia)
+}
+
+/// Suma al proyecto la carpeta que la persona eligió en el diálogo del sistema.
+#[tauri::command(async)]
+pub fn agregar_repositorio(taller: State<'_, Taller>, proyecto: i64) -> Result<Proyecto, ErrorProyectos> {
+    let elegida = taller.elegida.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let elegida = elegida.ok_or_else(|| ErrorProyectos::CarpetaInvalida("Elige primero una carpeta".into()))?;
+    taller.proyectos.agregar_repositorio(proyecto, &elegida)
+}
+
+#[tauri::command(async)]
+pub fn quitar_repositorio(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    carpeta: PathBuf,
+) -> Result<Proyecto, ErrorProyectos> {
+    taller.proyectos.quitar_repositorio(proyecto, &carpeta)
 }
 
 #[tauri::command(async)]
@@ -99,8 +127,13 @@ pub fn hilos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Hilo>, Erro
 #[tauri::command(async)]
 pub fn copias(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Copia>, ErrorGit> {
     let proyecto = taller.proyectos.obtener(proyecto).map_err(|e| ErrorGit(format!("{e:?}")))?;
-    let mut copias = taller.git.copias(&proyecto.carpeta)?;
-    copias.retain(|c| !c.carpeta.starts_with(&taller.papelera));
+    let mut copias = Vec::new();
+    for repositorio in proyecto.repositorios() {
+        copias.extend(taller.git.copias(repositorio)?);
+    }
+    let ciegos = taller.hilos.ciegos(proyecto.id).map_err(|e| ErrorGit(format!("{e:?}")))?;
+    let ciega = |c: &Copia| ciegos.iter().any(|h| h.copia.as_ref() == Some(&c.carpeta));
+    copias.retain(|c| !c.carpeta.starts_with(&taller.papelera) && !ciega(c));
     Ok(copias)
 }
 
@@ -111,7 +144,23 @@ pub fn retomar_copia(taller: State<'_, Taller>, proyecto: i64, copia: PathBuf) -
 }
 
 #[tauri::command(async)]
-pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
+pub fn bifurcar(taller: State<'_, Taller>, hilo: i64, turno: i64, titulo: String) -> Result<Abierto, ErrorHilos> {
+    taller.hilos.bifurcar(hilo, turno, &titulo)
+}
+
+#[tauri::command(async)]
+pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
+    if let Some(pull) = nuevo.pull {
+        let traido =
+            carpeta_de(&taller, proyecto, nuevo.repositorio.clone()).and_then(|c| taller.github.traer(&c, pull));
+        nuevo.desde = Some(traido.map_err(|e| match e {
+            ErrorGitHub::Ajeno => ErrorHilos::Git(
+                "Ese pull request viene de la copia de otra cuenta. Malacate no trae código de ahí.".into(),
+            ),
+            ErrorGitHub::Git(motivo) | ErrorGitHub::Fallo(motivo) => ErrorHilos::Git(motivo),
+            otro => ErrorHilos::Git(format!("No se pudo traer el pull request ({otro:?}).")),
+        })?);
+    }
     taller.hilos.abrir(proyecto, nuevo)
 }
 
@@ -133,6 +182,11 @@ pub fn ensayar_reparto(taller: State<'_, Taller>, proyecto: i64, tarea: Tarea) -
 #[tauri::command(async)]
 pub fn terminar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
     taller.hilos.terminar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn juntar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<Juntada, ErrorHilos> {
+    taller.hilos.juntar(hilo)
 }
 
 #[tauri::command(async)]
@@ -170,6 +224,20 @@ pub fn cola(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<EnCola>, ErrorHi
     taller.hilos.cola(hilo)
 }
 
+/// Los bytes llegan tal cual, sin pasar por JSON; el proyecto, en el encabezado.
+#[tauri::command(async)]
+pub fn guardar_imagen(taller: State<'_, Taller>, pedido: tauri::ipc::Request<'_>) -> Result<i64, ErrorHilos> {
+    let falta = || ErrorHilos::ImagenInvalida("No llegó completa.".into());
+    let proyecto = pedido.headers().get("proyecto").and_then(|p| p.to_str().ok()?.parse().ok()).ok_or_else(falta)?;
+    let tauri::ipc::InvokeBody::Raw(datos) = pedido.body() else { return Err(falta()) };
+    taller.hilos.guardar_imagen(proyecto, datos)
+}
+
+#[tauri::command(async)]
+pub fn imagen(taller: State<'_, Taller>, id: i64) -> Result<tauri::ipc::Response, ErrorHilos> {
+    taller.hilos.imagen(id).map(tauri::ipc::Response::new)
+}
+
 #[tauri::command(async)]
 pub fn enviar(taller: State<'_, Taller>, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
     taller.hilos.enviar(hilo, envio)
@@ -196,6 +264,68 @@ pub fn entorno(taller: State<'_, Taller>, hilo: i64) -> Result<Entorno, ErrorHil
 }
 
 #[tauri::command(async)]
+pub fn visto(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.visto(hilo)
+}
+
+#[tauri::command(async)]
+pub fn cambios(taller: State<'_, Taller>, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {
+    taller.hilos.cambios(hilo, periodo)
+}
+
+/// `ruta` viene de la pantalla, pero `git` no sale de la carpeta del hilo ni sigue enlaces.
+#[tauri::command(async)]
+pub fn detalle(
+    taller: State<'_, Taller>,
+    hilo: i64,
+    periodo: Periodo,
+    ruta: String,
+    antes: Option<String>,
+) -> Result<Detalle, ErrorHilos> {
+    taller.hilos.detalle(hilo, periodo, &ruta, antes.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn archivos(taller: State<'_, Taller>, hilo: i64) -> Result<Option<Vec<String>>, ErrorHilos> {
+    taller.hilos.archivos(hilo)
+}
+
+#[tauri::command(async)]
+pub fn archivo(taller: State<'_, Taller>, hilo: i64, ruta: String) -> Result<Detalle, ErrorHilos> {
+    taller.hilos.archivo(hilo, &ruta)
+}
+
+#[tauri::command(async)]
+pub fn mapa(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Mapa>, ErrorHilos> {
+    taller.hilos.mapa(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn notas(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<Nota>, ErrorHilos> {
+    taller.hilos.notas(hilo)
+}
+
+#[tauri::command(async)]
+pub fn anotar(taller: State<'_, Taller>, hilo: i64, sobre: Sobre, texto: String) -> Result<Nota, ErrorHilos> {
+    taller.hilos.anotar(hilo, sobre, &texto)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_nota(taller: State<'_, Taller>, id: i64, texto: String) -> Result<Nota, ErrorHilos> {
+    taller.hilos.cambiar_nota(id, &texto)
+}
+
+#[tauri::command(async)]
+pub fn quitar_nota(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.quitar_nota(id)
+}
+
+#[tauri::command(async)]
+pub fn enviar_notas(taller: State<'_, Taller>, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
+    taller.hilos.enviar_notas(hilo, envio)
+}
+
+#[tauri::command(async)]
 pub fn resultados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Resultado>, ErrorHilos> {
     taller.hilos.resultados(proyecto)
 }
@@ -218,6 +348,15 @@ pub fn permisos_pendientes(taller: State<'_, Taller>) -> Result<Vec<Solicitud>, 
 #[tauri::command(async)]
 pub fn resolver_permiso(taller: State<'_, Taller>, id: i64, permitir: bool) -> Result<(), ErrorPermisos> {
     taller.permisos.resolver(id, permitir)
+}
+
+#[tauri::command(async)]
+pub fn contestar_pregunta(
+    taller: State<'_, Taller>,
+    id: i64,
+    respuestas: Vec<Vec<String>>,
+) -> Result<(), ErrorPermisos> {
+    taller.permisos.contestar(id, &respuestas)
 }
 
 #[tauri::command(async)]
@@ -339,6 +478,132 @@ pub fn quitar_regla(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermi
     taller.permisos.quitar_regla(id)
 }
 
+/// `repositorio` viene de la pantalla: solo vale uno del proyecto. `None`: el principal.
+fn carpeta_de(taller: &Taller, proyecto: i64, repositorio: Option<PathBuf>) -> Result<PathBuf, ErrorGitHub> {
+    let proyecto = taller.proyectos.obtener(proyecto).map_err(|_| ErrorGitHub::NoExiste)?;
+    let pedido = repositorio.unwrap_or(proyecto.carpeta.clone());
+    proyecto.repositorios().any(|r| r == pedido).then_some(pedido).ok_or(ErrorGitHub::NoExiste)
+}
+
+/// La carpeta sale del hilo, nunca de la pantalla.
+fn copia_de(taller: &Taller, hilo: i64) -> Result<PathBuf, ErrorGitHub> {
+    taller.hilos.entorno(hilo).map(|e| e.carpeta).map_err(|_| ErrorGitHub::NoExiste)
+}
+
+#[tauri::command(async)]
+pub fn github_repositorio(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+) -> Result<Repositorio, ErrorGitHub> {
+    taller.github.repositorio(&carpeta_de(&taller, proyecto, repositorio)?)
+}
+
+#[tauri::command(async)]
+pub fn github_pulls(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+) -> Result<Vec<Pull>, ErrorGitHub> {
+    taller.github.pulls(&carpeta_de(&taller, proyecto, repositorio)?)
+}
+
+#[tauri::command(async)]
+pub fn github_pull(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+) -> Result<PullDetalle, ErrorGitHub> {
+    taller.github.pull(&carpeta_de(&taller, proyecto, repositorio)?, numero)
+}
+
+#[tauri::command(async)]
+pub fn github_issues(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+) -> Result<Vec<Issue>, ErrorGitHub> {
+    taller.github.issues(&carpeta_de(&taller, proyecto, repositorio)?)
+}
+
+#[tauri::command(async)]
+pub fn github_issue(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+) -> Result<IssueDetalle, ErrorGitHub> {
+    taller.github.issue(&carpeta_de(&taller, proyecto, repositorio)?, numero)
+}
+
+#[tauri::command(async)]
+pub fn github_salida(taller: State<'_, Taller>, hilo: i64) -> Result<Salida, ErrorGitHub> {
+    taller.github.salida(&copia_de(&taller, hilo)?)
+}
+
+#[tauri::command(async)]
+pub fn github_guardar(taller: State<'_, Taller>, hilo: i64, titulo: String) -> Result<(), ErrorGitHub> {
+    taller.github.guardar(&copia_de(&taller, hilo)?, &titulo)
+}
+
+#[tauri::command(async)]
+pub fn github_publicar(
+    taller: State<'_, Taller>,
+    hilo: i64,
+    commit: String,
+    nuevo: Option<NuevoPull>,
+) -> Result<Option<u64>, ErrorGitHub> {
+    taller.github.publicar(&copia_de(&taller, hilo)?, &commit, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn github_comentar(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+    texto: String,
+) -> Result<(), ErrorGitHub> {
+    taller.github.comentar(&carpeta_de(&taller, proyecto, repositorio)?, numero, &texto)
+}
+
+#[tauri::command(async)]
+pub fn github_pedir_revision(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+    quien: String,
+) -> Result<(), ErrorGitHub> {
+    taller.github.pedir_revision(&carpeta_de(&taller, proyecto, repositorio)?, numero, &quien)
+}
+
+#[tauri::command(async)]
+pub fn github_unir(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: u64,
+    commit: String,
+) -> Result<(), ErrorGitHub> {
+    taller.github.unir(&carpeta_de(&taller, proyecto, repositorio)?, numero, &commit)
+}
+
+/// En el navegador de la persona. La dirección se arma aquí, no llega de la pantalla. Sin `numero`, el repositorio.
+#[tauri::command(async)]
+pub fn github_abrir(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    repositorio: Option<PathBuf>,
+    numero: Option<u64>,
+) -> Result<(), ErrorGitHub> {
+    let nombre = taller.github.repositorio(&carpeta_de(&taller, proyecto, repositorio)?)?.nombre;
+    // GitHub lleva de un issue a su pull request cuando el número es de uno.
+    let parte = numero.map(|n| format!("/issues/{n}")).unwrap_or_default();
+    nucleo::abrir_afuera(&format!("https://github.com/{nombre}{parte}")).map_err(|e| ErrorGitHub::Fallo(e.to_string()))
+}
+
 #[tauri::command(async)]
 pub fn ajustes(taller: State<'_, Taller>) -> Result<Ajustes, String> {
     nucleo::leer_ajustes(&taller.base).map_err(|e| e.to_string())
@@ -349,6 +614,110 @@ pub fn cambiar_ajustes(app: AppHandle, taller: State<'_, Taller>, ajustes: Ajust
     nucleo::guardar_ajustes(&taller.base, &ajustes).map_err(|e| e.to_string())?;
     app.set_theme(tema(&ajustes));
     Ok(())
+}
+
+#[tauri::command(async)]
+pub fn banco(taller: State<'_, Taller>) -> EstadoBanco {
+    taller.credenciales.estado()
+}
+
+#[tauri::command(async)]
+pub fn crear_banco(taller: State<'_, Taller>, maestra: Secreto) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.crear(maestra)
+}
+
+#[tauri::command(async)]
+pub fn abrir_banco(taller: State<'_, Taller>, maestra: Secreto) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.abrir(maestra)
+}
+
+#[tauri::command(async)]
+pub fn cerrar_banco(taller: State<'_, Taller>) {
+    taller.credenciales.cerrar();
+}
+
+#[tauri::command(async)]
+pub fn cambiar_maestra(taller: State<'_, Taller>, vieja: Secreto, nueva: Secreto) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.cambiar_maestra(vieja, nueva)
+}
+
+#[tauri::command(async)]
+pub fn borrar_banco(taller: State<'_, Taller>) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.borrar_todo()
+}
+
+#[tauri::command(async)]
+pub fn credenciales(taller: State<'_, Taller>) -> Result<Vec<Credencial>, ErrorCredenciales> {
+    taller.credenciales.lista()
+}
+
+#[tauri::command(async)]
+pub fn guardar_credencial(taller: State<'_, Taller>, una: PorGuardar) -> Result<Credencial, ErrorCredenciales> {
+    let sitio = taller.navegador.sitio(&una.sitio).ok_or(ErrorCredenciales::SitioInvalido)?;
+    taller.credenciales.guardar(PorGuardar { sitio, ..una })
+}
+
+#[tauri::command(async)]
+pub fn borrar_credencial(taller: State<'_, Taller>, id: String) -> Result<(), ErrorCredenciales> {
+    taller.credenciales.borrar(&id)
+}
+
+/// Permite entrar con esa. El sitio lo dice la solicitud, no la pantalla.
+#[tauri::command(async)]
+pub fn entrar_con(taller: State<'_, Taller>, solicitud: i64, credencial: String) -> Result<(), ErrorCredenciales> {
+    taller.entrar_con(solicitud, &credencial)
+}
+
+fn no_respaldo(e: impl std::fmt::Display) -> ErrorRespaldos {
+    ErrorRespaldos::Respaldo(e.to_string())
+}
+
+#[tauri::command(async)]
+pub fn respaldos(taller: State<'_, Taller>) -> Vec<Respaldo> {
+    taller.respaldos.listar()
+}
+
+#[tauri::command(async)]
+pub fn respaldar(taller: State<'_, Taller>) -> Result<Respaldo, ErrorRespaldos> {
+    taller.respaldos.hacer(ClaseRespaldo::Pedido).map_err(no_respaldo)
+}
+
+#[tauri::command(async)]
+pub fn borrar_respaldo(taller: State<'_, Taller>, nombre: String) -> Result<(), ErrorRespaldos> {
+    taller.respaldos.borrar(&nombre).map_err(no_respaldo)
+}
+
+/// La persona elige dónde. `false`: cerró el diálogo.
+#[tauri::command(async)]
+pub fn guardar_respaldo_en(app: AppHandle, taller: State<'_, Taller>, nombre: String) -> Result<bool, ErrorRespaldos> {
+    let ruta = taller.respaldos.ruta(&nombre).map_err(no_respaldo)?;
+    let Some(archivo) = app.dialog().file().set_file_name("respaldo-malacate.sqlite").blocking_save_file() else {
+        return Ok(false);
+    };
+    let archivo = archivo.into_path().map_err(no_respaldo)?;
+    // Una IA pudo dejar en la carpeta un enlace con ese nombre hacia otro archivo (L-0004).
+    if archivo.is_symlink() {
+        return Err(ErrorRespaldos::EsEnlace);
+    }
+    std::fs::copy(ruta, archivo).map_err(no_respaldo)?;
+    Ok(true)
+}
+
+/// Cierra y vuelve a abrir: el cambio se hace antes de que nadie use la base.
+#[tauri::command(async)]
+pub fn volver_a_respaldo(app: AppHandle, taller: State<'_, Taller>, nombre: String) -> Result<(), ErrorRespaldos> {
+    if taller.estados().iter().any(|e| matches!(e, Estado::Trabajando | Estado::EsperaPermiso)) {
+        return Err(ErrorRespaldos::Ocupada);
+    }
+    taller.respaldos.pedir_volver(&nombre).map_err(no_respaldo)?;
+    taller.cerrar();
+    app.restart()
+}
+
+/// Tarda la primera vez: hace falta comparar dos lecturas.
+#[tauri::command(async)]
+pub fn equipo(taller: State<'_, Taller>) -> Equipo {
+    nucleo::leer_equipo(&taller.datos)
 }
 
 #[tauri::command(async)]
@@ -370,6 +739,30 @@ pub fn exportar_consumo(app: AppHandle, taller: State<'_, Taller>, filtro: Filtr
     }
     std::fs::write(archivo, taller.consumo.exportar(filtro)?).map_err(|e| falla(&e))?;
     Ok(true)
+}
+
+/// Hasta cuándo es «antes de Malacate»: desde su primer mensaje, la app ya lo mide.
+fn antes_de(taller: &Taller, proyecto: i64) -> Result<(Vec<PathBuf>, i64), ErrorConsumo> {
+    let suyo = taller.proyectos.obtener(proyecto).map_err(|_| ErrorConsumo("Ese proyecto ya no existe.".into()))?;
+    let estreno = taller.hilos.estreno(proyecto).map_err(|e| ErrorConsumo(format!("{e:?}")))?;
+    Ok((suyo.repositorios().map(PathBuf::from).collect(), estreno.unwrap_or_else(nucleo::ahora)))
+}
+
+#[tauri::command(async)]
+pub fn buscar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<Hallazgo, ErrorConsumo> {
+    let (carpetas, antes) = antes_de(&taller, proyecto)?;
+    taller.consumo.buscar_anterior(proyecto, &carpetas, antes)
+}
+
+#[tauri::command(async)]
+pub fn sumar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<Hallazgo, ErrorConsumo> {
+    let (carpetas, antes) = antes_de(&taller, proyecto)?;
+    taller.consumo.sumar_anterior(proyecto, &carpetas, antes)
+}
+
+#[tauri::command(async)]
+pub fn quitar_consumo_anterior(taller: State<'_, Taller>, proyecto: i64) -> Result<(), ErrorConsumo> {
+    taller.consumo.quitar_anterior(proyecto)
 }
 
 #[tauri::command(async)]
@@ -412,6 +805,46 @@ pub fn borrar_aprendizaje(taller: State<'_, Taller>, proyecto: i64) -> Result<()
     taller.aprendizaje.borrar(proyecto)
 }
 
+#[tauri::command(async)]
+pub fn abrir_terminal(taller: State<'_, Taller>, hilo: i64, tamano: Tamano) -> Result<(), ErrorTerminal> {
+    taller.terminal.abrir(hilo, tamano)
+}
+
+/// Espera a que salga algo: no puede ocupar a los que atienden a los demás comandos.
+#[tauri::command]
+pub fn permitir_programas(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPermisos> {
+    taller.permisos.permitir_programas(id)
+}
+
+#[tauri::command]
+pub async fn leer_terminal(app: AppHandle, hilo: i64, desde: i64) -> Result<Tramo, ErrorTerminal> {
+    en_espera(app, move |taller| taller.terminal.leer(hilo, desde)).await
+}
+
+/// Si el programa no lee lo que se le escribe, espera.
+#[tauri::command]
+pub async fn escribir_terminal(app: AppHandle, hilo: i64, texto: String) -> Result<(), ErrorTerminal> {
+    en_espera(app, move |taller| taller.terminal.escribir(hilo, &texto)).await
+}
+
+async fn en_espera<T: Send + 'static>(
+    app: AppHandle,
+    que: impl FnOnce(&Taller) -> Result<T, ErrorTerminal> + Send + 'static,
+) -> Result<T, ErrorTerminal> {
+    let hecho = tauri::async_runtime::spawn_blocking(move || que(&app.state::<Taller>())).await;
+    hecho.unwrap_or_else(|e| Err(ErrorTerminal::NoAbrio(e.to_string())))
+}
+
+#[tauri::command(async)]
+pub fn ajustar_terminal(taller: State<'_, Taller>, hilo: i64, tamano: Tamano) -> Result<(), ErrorTerminal> {
+    taller.terminal.ajustar(hilo, tamano)
+}
+
+#[tauri::command(async)]
+pub fn cerrar_terminal(taller: State<'_, Taller>, hilo: i64) {
+    taller.terminal.cerrar(hilo)
+}
+
 /// La ventana entera cambia de tema, y con ella los colores de la pantalla. `None`: el del equipo.
 pub fn tema(ajustes: &Ajustes) -> Option<Theme> {
     match ajustes.apariencia {
@@ -419,4 +852,305 @@ pub fn tema(ajustes: &Ajustes) -> Option<Theme> {
         Apariencia::Clara => Some(Theme::Light),
         Apariencia::Oscura => Some(Theme::Dark),
     }
+}
+
+#[tauri::command(async)]
+pub fn comparar(taller: State<'_, Taller>, proyecto: i64, que: AComparar) -> Result<Comparacion, ErrorComparaciones> {
+    taller.comparaciones.comparar(proyecto, que)
+}
+
+#[tauri::command(async)]
+pub fn comparaciones(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Comparacion>, ErrorComparaciones> {
+    taller.comparaciones.abiertas(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn detalle_comparado(
+    taller: State<'_, Taller>,
+    id: i64,
+    letra: Letra,
+    archivo: u32,
+) -> Result<Detalle, ErrorComparaciones> {
+    taller.comparaciones.detalle(id, letra, archivo)
+}
+
+#[tauri::command(async)]
+pub fn detener_comparacion(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorComparaciones> {
+    taller.comparaciones.detener(id)
+}
+
+#[tauri::command(async)]
+pub fn seguir_comparacion(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorComparaciones> {
+    taller.comparaciones.seguir(id)
+}
+
+#[tauri::command(async)]
+pub fn elegir_comparada(
+    taller: State<'_, Taller>,
+    id: i64,
+    eleccion: Quedo,
+) -> Result<Comparacion, ErrorComparaciones> {
+    taller.comparaciones.elegir(id, eleccion)
+}
+
+#[tauri::command(async)]
+pub fn una_comparacion(taller: State<'_, Taller>, id: i64) -> Result<Comparacion, ErrorComparaciones> {
+    taller.comparaciones.una(id)
+}
+
+#[tauri::command]
+pub fn guardar_leccion(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    texto: String,
+    prueba: Prueba,
+    propuesta: Option<i64>,
+) -> Result<Decision, ErrorContexto> {
+    taller.contexto.guardar_leccion(proyecto, &texto, &prueba, propuesta)
+}
+
+#[tauri::command(async)]
+pub fn recuerdos(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Recuerdo>, ErrorContexto> {
+    taller.contexto.recuerdos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn responder_recuerdo(
+    taller: State<'_, Taller>,
+    id: i64,
+    guardar: Option<String>,
+) -> Result<Option<Decision>, ErrorContexto> {
+    taller.contexto.responder_recuerdo(id, guardar.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn agentes(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Agente>, ErrorAgentes> {
+    taller.agentes.todos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn crear_agente(taller: State<'_, Taller>, proyecto: i64, ficha: Ficha) -> Result<Agente, ErrorAgentes> {
+    taller.agentes.crear(proyecto, &ficha)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_agente(taller: State<'_, Taller>, id: i64, ficha: Ficha) -> Result<Agente, ErrorAgentes> {
+    taller.agentes.cambiar(id, &ficha)
+}
+
+#[tauri::command(async)]
+pub fn encender_agente(taller: State<'_, Taller>, id: i64, encendido: bool) -> Result<Agente, ErrorAgentes> {
+    taller.agentes.encender(id, encendido)
+}
+
+#[tauri::command(async)]
+pub fn quitar_agente(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgentes> {
+    taller.agentes.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn conectores(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Conector>, ErrorCapacidades> {
+    taller.capacidades.conectores(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn crear_conector(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ficha: FichaConector,
+    ias: Vec<Ia>,
+) -> Result<i64, ErrorCapacidades> {
+    taller.capacidades.crear(proyecto, &ficha, &ias)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_conector(taller: State<'_, Taller>, id: i64, ficha: FichaConector) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.cambiar(id, &ficha)
+}
+
+/// `visto` es la ficha que la persona tenía delante al aprobar.
+#[tauri::command(async)]
+pub fn encender_conector(taller: State<'_, Taller>, id: i64, visto: FichaConector) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.encender(id, &visto)
+}
+
+#[tauri::command(async)]
+pub fn apagar_conector(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.apagar(id)
+}
+
+#[tauri::command(async)]
+pub fn skills(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Skill>, ErrorCapacidades> {
+    taller.capacidades.skills(proyecto)
+}
+
+/// La carpeta no viene de la pantalla: es la que la persona elige en el diálogo del sistema. `None`: no eligió.
+#[tauri::command(async)]
+pub fn elegir_skill(
+    app: AppHandle,
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ias: Vec<Ia>,
+) -> Result<Option<i64>, ErrorCapacidades> {
+    let elegida = app.dialog().file().blocking_pick_folder().and_then(|c| c.into_path().ok());
+    elegida.map(|carpeta| taller.capacidades.sumar_skill(proyecto, &carpeta, &ias)).transpose()
+}
+
+#[tauri::command(async)]
+pub fn sumar_hallada(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ia: Ia,
+    nombre: String,
+    ias: Vec<Ia>,
+) -> Result<i64, ErrorCapacidades> {
+    taller.capacidades.sumar_hallada(proyecto, ia, &nombre, &ias)
+}
+
+#[tauri::command(async)]
+pub fn quitar_capacidad(taller: State<'_, Taller>, cual: Capacidad) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.quitar(cual)
+}
+
+#[tauri::command(async)]
+pub fn repartir_capacidad(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cual: Capacidad,
+    ias: Vec<Ia>,
+) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.repartir(proyecto, cual, &ias)
+}
+
+#[tauri::command(async)]
+pub fn en_tu_equipo(taller: State<'_, Taller>) -> Vec<EnTuEquipo> {
+    taller.capacidades.en_tu_equipo()
+}
+
+/// De todos los proyectos.
+#[tauri::command(async)]
+pub fn agenda(taller: State<'_, Taller>) -> Result<Vec<Cita>, ErrorAgenda> {
+    taller.agenda.todas()
+}
+
+#[tauri::command(async)]
+pub fn crear_cita(taller: State<'_, Taller>, proyecto: i64, programa: Programa) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.crear(proyecto, &programa)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_cita(taller: State<'_, Taller>, id: i64, programa: Programa) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.cambiar(id, &programa)
+}
+
+#[tauri::command(async)]
+pub fn encender_cita(taller: State<'_, Taller>, id: i64, encendida: bool) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.encender(id, encendida)
+}
+
+#[tauri::command(async)]
+pub fn quitar_cita(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgenda> {
+    taller.agenda.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn empezar_cita(taller: State<'_, Taller>, id: i64) -> Result<Cita, ErrorAgenda> {
+    taller.agenda.empezar(id)
+}
+
+#[tauri::command(async)]
+pub fn pipelines(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Pipeline>, ErrorPipelines> {
+    taller.pipelines.todos(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn crear_pipeline(taller: State<'_, Taller>, proyecto: i64, receta: Receta) -> Result<Pipeline, ErrorPipelines> {
+    taller.pipelines.crear(proyecto, &receta)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_pipeline(taller: State<'_, Taller>, id: i64, receta: Receta) -> Result<Pipeline, ErrorPipelines> {
+    taller.pipelines.cambiar(id, &receta)
+}
+
+#[tauri::command(async)]
+pub fn quitar_pipeline(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPipelines> {
+    taller.pipelines.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn iniciar_corrida(taller: State<'_, Taller>, pipeline: i64, encargo: Encargo) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.iniciar(pipeline, encargo)
+}
+
+#[tauri::command(async)]
+pub fn corridas(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Corrida>, ErrorPipelines> {
+    taller.pipelines.corridas(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn aprobar_corrida(taller: State<'_, Taller>, id: i64, huella: String) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.aprobar(id, &huella)
+}
+
+#[tauri::command(async)]
+pub fn corregir_corrida(taller: State<'_, Taller>, id: i64, nota: String) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.corregir(id, &nota)
+}
+
+#[tauri::command(async)]
+pub fn repetir_corrida(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.repetir(id)
+}
+
+#[tauri::command(async)]
+pub fn saltar_paso(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.saltar(id)
+}
+
+#[tauri::command(async)]
+pub fn detener_corrida(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorPipelines> {
+    taller.pipelines.detener(id)
+}
+
+#[tauri::command(async)]
+pub fn dejar_corrida(taller: State<'_, Taller>, id: i64) -> Result<Corrida, ErrorPipelines> {
+    taller.pipelines.dejar(id)
+}
+
+/// Pregunta a GitHub: puede tardar.
+#[tauri::command(async)]
+pub fn nube_revisar(taller: State<'_, Taller>, proyecto: i64, hilo: i64) -> Result<PorMandar, ErrorNube> {
+    taller.nube.revisar(proyecto, hilo)
+}
+
+#[tauri::command(async)]
+pub fn nube_permitir(taller: State<'_, Taller>, proyecto: i64, ia: Ia, si: bool) -> Result<(), ErrorNube> {
+    taller.nube.permitir(proyecto, ia, si)
+}
+
+#[tauri::command(async)]
+pub fn nube_mandar(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    hilo: i64,
+    que: PorEncargar,
+    tamano: Tamano,
+) -> Result<Mandado, ErrorNube> {
+    taller.nube.mandar(proyecto, hilo, &que, tamano)
+}
+
+#[tauri::command(async)]
+pub fn nube_mandados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Mandado>, ErrorNube> {
+    taller.nube.mandados(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn nube_olvidar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
+    taller.nube.olvidar(id)
+}
+
+#[tauri::command(async)]
+pub fn nube_ver(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
+    taller.nube.ver(id)
 }

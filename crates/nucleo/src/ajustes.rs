@@ -1,11 +1,22 @@
 use crate::{Base, ErrorBase};
-use contratos::ajustes::{Ajustes, Apariencia};
+use contratos::ajustes::{Ajustes, Apariencia, Fondo};
 use rusqlite::OptionalExtension;
 
 const PASOS: &[&str] = &["CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)"];
 const APARIENCIA: &str = "apariencia";
+const FONDO: &str = "fondo";
+const LISO: &str = "liso";
 const HILOS: &str = "hilos_a_la_vez";
 const AYUDANTES: &str = "ayudantes";
+const GITHUB: &str = "github";
+const COMPARAR: &str = "comparar";
+const PIPELINES: &str = "pipelines";
+const CAPACIDADES: &str = "capacidades";
+const TERMINAL: &str = "terminal";
+const AGENDA: &str = "agenda";
+const NAVEGADOR: &str = "navegador";
+const NUBE: &str = "nube";
+const VISTA: &str = "vista";
 const HILOS_MAXIMOS: u8 = 8;
 
 fn nombre(apariencia: Apariencia) -> &'static str {
@@ -29,15 +40,42 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
     let inicial = Ajustes::default();
     Ok(Ajustes {
         apariencia,
+        fondo: if leer(FONDO)?.as_deref() == Some(LISO) { Fondo::Liso } else { Fondo::Tejido },
         hilos_a_la_vez: hilos.unwrap_or(inicial.hilos_a_la_vez),
         ayudantes: leer(AYUDANTES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.ayudantes),
+        github: leer(GITHUB)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.github),
+        vista: leer(VISTA)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.vista),
+        comparar: leer(COMPARAR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.comparar),
+        pipelines: leer(PIPELINES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.pipelines),
+        capacidades: leer(CAPACIDADES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.capacidades),
+        terminal: leer(TERMINAL)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.terminal),
+        agenda: leer(AGENDA)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.agenda),
+        navegador: leer(NAVEGADOR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.navegador),
+        nube: leer(NUBE)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.nube),
     })
 }
 
 pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> {
     base.migrar("ajustes", PASOS)?;
     let hilos = ajustes.hilos_a_la_vez.clamp(1, HILOS_MAXIMOS).to_string();
-    let filas = (APARIENCIA, nombre(ajustes.apariencia), HILOS, hilos, AYUDANTES, ajustes.ayudantes.to_string());
-    const GUARDAR: &str = "INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?1, ?2), (?3, ?4), (?5, ?6)";
-    base.con(|c| c.execute(GUARDAR, filas).map(drop))
+    let fondo = if ajustes.fondo == Fondo::Liso { LISO } else { "tejido" };
+    let filas = [
+        (APARIENCIA, nombre(ajustes.apariencia).to_string()),
+        (FONDO, fondo.to_string()),
+        (HILOS, hilos),
+        (AYUDANTES, ajustes.ayudantes.to_string()),
+        (GITHUB, ajustes.github.to_string()),
+        (VISTA, ajustes.vista.to_string()),
+        (COMPARAR, ajustes.comparar.to_string()),
+        (PIPELINES, ajustes.pipelines.to_string()),
+        (CAPACIDADES, ajustes.capacidades.to_string()),
+        (TERMINAL, ajustes.terminal.to_string()),
+        (AGENDA, ajustes.agenda.to_string()),
+        (NAVEGADOR, ajustes.navegador.to_string()),
+        (NUBE, ajustes.nube.to_string()),
+    ];
+    base.con(|c| {
+        let mut guardar = c.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?1, ?2)")?;
+        filas.iter().try_for_each(|fila| guardar.execute(fila.clone()).map(drop))
+    })
 }

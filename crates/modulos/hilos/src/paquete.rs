@@ -6,6 +6,7 @@ use crate::turno::fallo;
 use contratos::contexto::{Intervencion, Material, Paquete};
 use contratos::hilos::{Contenido, Entrega, Evento, Hilo, Motivo};
 use contratos::motores::Ia;
+use contratos::permisos::{Accion, Solicitud};
 use std::collections::HashMap;
 use std::path::Path;
 
@@ -24,19 +25,26 @@ impl Interno {
         sesion: Option<&(String, Sabe)>,
     ) -> Result<(Option<Paquete>, Sabe), Motivo> {
         let no_se_pudo = |e| Motivo::Error(format!("No pude preparar lo que recibe la IA: {e:?}"));
-        let conocera = self.servicios.contexto.conoce(hilo.proyecto, ia).map_err(no_se_pudo)?;
+        let ensaya = self.repo.ensaya(hilo.id).map_err(fallo)?;
+        let conocera = self.servicios.contexto.conoce(hilo.proyecto, ia, ensaya.as_deref()).map_err(no_se_pudo)?;
         let no_vistos = self.repo.no_vistos(hilo.id, ia, sesion.is_some()).map_err(fallo)?;
         let (conoce, recibidas) = sesion.map_or(("[]", 0), |(_, sabe)| (&sabe.proyecto, sabe.entregas));
         let entregas = self.repo.entregas(hilo.id, recibidas).map_err(fallo)?;
-        let sabra = Sabe { proyecto: conocera, entregas: entregas.last().map_or(recibidas, |e| e.numero) };
+        let entregadas = entregas.last().map_or(recibidas, |e| e.numero);
+        let sabra = Sabe { proyecto: conocera, entregas: entregadas, skills: String::new() };
         // En una copia a medias, hasta la primera IA necesita saber cómo quedó. Una nueva no trae nada que contar.
         let rescata = hilo.copia.is_some() && hilo.titulo.is_none() && sesion.is_none();
         if no_vistos.is_empty() && entregas.is_empty() && !rescata && conoce == sabra.proyecto {
             return Ok((None, sabra));
         }
 
-        let mut material =
-            Material { proyecto: hilo.proyecto, ia: Some(ia), sabia: Some(conoce.into()), ..Material::default() };
+        let mut material = Material {
+            proyecto: hilo.proyecto,
+            ia: Some(ia),
+            sabia: Some(conoce.into()),
+            ensaya,
+            ..Material::default()
+        };
         // Cada turno y cada entrega, con el número de su primer evento: van en el orden en que pasaron.
         let mut historia: Vec<(i64, Vec<Intervencion>)> = Vec::new();
         if !no_vistos.is_empty() || rescata {
@@ -89,11 +97,31 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
             _ => None,
         })
         .collect();
+    let mut preguntadas = HashMap::new();
     for evento in eventos {
         match evento.contenido {
+            Contenido::Permiso(Solicitud { id, accion: Accion::Preguntar { preguntas }, .. }) => {
+                preguntadas.insert(id, preguntas);
+            }
+            // Sin esto, la que entra volvería a preguntar lo mismo.
+            Contenido::Contestado { solicitud, respuestas } => {
+                let preguntas = preguntadas.remove(&solicitud).unwrap_or_default();
+                let dichas = preguntas
+                    .iter()
+                    .zip(&respuestas)
+                    .map(|(p, r)| format!("Preguntó «{}» y la persona contestó: {}", p.texto, r.join(", ")));
+                salida.iter_mut().last().into_iter().for_each(|i| i.hizo.extend(dichas.clone()));
+            }
             Contenido::Mensaje(dijo) => salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() }),
+            Contenido::Imagenes(varias) => {
+                let nota = format!("\n(Mandó imágenes: {}.)", varias.len());
+                salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&nota))
+            }
             Contenido::Inicio { ia, .. } => {
                 salida.push(Intervencion { quien: Some(ia), dijo: String::new(), hizo: Vec::new() });
+            }
+            Contenido::Dictamen(d) => {
+                salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&crate::vida::redactado(&d)))
             }
             Contenido::Texto(texto) => salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&texto)),
             Contenido::AccionInicia { id, que } => {

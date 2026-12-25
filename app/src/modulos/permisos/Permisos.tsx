@@ -1,26 +1,36 @@
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import type { Respuesta as Resuelta, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { BloqueGrana, visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { valorDe } from "./accion";
+import { Preguntas } from "./Preguntas";
 import "./permisos.css";
 
 const t = textos.permiso;
 
-type Respuesta = "si" | "no" | "siempre";
+/** Una lista, si lo que se resuelve es una pregunta. */
+type Respuesta = "si" | "no" | "siempre" | "enHilo" | string[][];
 
-type Props = { puente: Puente; solicitudes: Solicitud[]; releer: () => Promise<void> };
+type Props = {
+  puente: Puente;
+  solicitudes: Solicitud[];
+  releer: () => Promise<void>;
+  /** Cómo se elige con qué contraseña entrar. */
+  entrar: (solicitud: Solicitud, dato: { sitio: string; propio: boolean; que: string }, alNegar: () => void) => ReactNode;
+};
 
-export function Permisos({ puente, solicitudes, releer }: Props) {
+export function Permisos({ puente, solicitudes, releer, entrar }: Props) {
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Devuelve si la solicitud ya quedó fuera de las manos de la persona. */
   async function resolver(id: number, como: Respuesta) {
     setAviso(null);
     try {
-      if (como === "siempre") await puente.permitirSiempre(id);
+      if (Array.isArray(como)) await puente.contestarPregunta(id, como);
+      else if (como === "siempre") await puente.permitirSiempre(id);
+      else if (como === "enHilo") await puente.permitirProgramas(id);
       else await puente.resolverPermiso(id, como === "si");
     } catch (error) {
       const tipo = (error as { tipo?: string }).tipo;
@@ -37,9 +47,13 @@ export function Permisos({ puente, solicitudes, releer }: Props) {
   return (
     <>
       {/* La llave por solicitud evita que el foco de un botón pase a la siguiente. */}
-      {solicitudes.map((s) => (
-        <Pendiente key={s.id} solicitud={s} resolver={resolver} />
-      ))}
+      {solicitudes.map((s) =>
+        s.accion.tipo === "Navegar" && s.accion.dato.paso === "Entrar" ? (
+          <Fragment key={s.id}>{entrar(s, s.accion.dato, () => void resolver(s.id, "no"))}</Fragment>
+        ) : (
+          <Pendiente key={s.id} solicitud={s} resolver={resolver} />
+        ),
+      )}
       {aviso && (
         <p className="permiso-aviso" role="alert">
           {aviso}
@@ -55,9 +69,12 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
     setOcupado(true);
     if (!(await resolver(solicitud.id, como))) setOcupado(false);
   }
+  const { accion } = solicitud;
+  if (accion.tipo === "Preguntar") return <Preguntas preguntas={accion.dato.preguntas} ocupado={ocupado} alContestar={(r) => void responder(r ?? "no")} />;
+  const siempre = t.siempre[accion.tipo === "Conector" || accion.tipo === "Navegar" ? accion.tipo : "Ejecutar"];
   return (
     <BloqueGrana
-      titulo={t.titulos[solicitud.accion.tipo]}
+      titulo={accion.tipo === "Navegar" ? t.navegar[accion.dato.paso] : t.titulos[accion.tipo]}
       comando={valorDe(solicitud.accion)}
       nota={visible(solicitud.motivo)}
       acciones={
@@ -68,9 +85,14 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
           <Boton disabled={ocupado} onClick={() => void responder("no")}>
             {t.negar}
           </Boton>
+          {solicitud.programas.length > 0 && (
+            <Boton disabled={ocupado} title={t.enHilo.ayuda} onClick={() => void responder("enHilo")}>
+              {t.enHilo.nombre(solicitud.programas.map((p) => `«${visible(p)}»`).join(", "))}
+            </Boton>
+          )}
           {solicitud.recordable && (
-            <Boton disabled={ocupado} title={t.ayudaSiempre} onClick={() => void responder("siempre")}>
-              {t.siempre}
+            <Boton disabled={ocupado} title={siempre.ayuda} onClick={() => void responder("siempre")}>
+              {siempre.nombre}
             </Boton>
           )}
         </>
@@ -82,7 +104,18 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
 }
 
 /** Lo que queda en la conversación cuando ya se respondió. */
-export function LineaPermiso({ solicitud, respuesta }: { solicitud: Solicitud; respuesta: Resuelta }) {
+export function LineaPermiso({ solicitud, respuesta, contestado }: { solicitud: Solicitud; respuesta: Resuelta; contestado?: string[][] }) {
+  if (solicitud.accion.tipo === "Preguntar")
+    return (
+      <div className="permiso-linea">
+        <span>{contestado ? t.preguntas.contestaste : t.preguntas.sinContestar}</span>
+        {solicitud.accion.dato.preguntas.map((p, i) => (
+          <p key={i}>
+            {visible(p.texto)} {contestado && <strong>{visible(contestado[i]?.join(", ") ?? "")}</strong>}
+          </p>
+        ))}
+      </div>
+    );
   return (
     <div className="permiso-linea">
       <span>{t.respuesta[respuesta]}</span>

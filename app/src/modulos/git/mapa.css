@@ -1,0 +1,141 @@
+.mapa {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mapa-dibujo {
+  position: relative;
+  overflow: hidden;
+}
+
+.mapa svg {
+  display: block;
+}
+
+.mapa path,
+.mapa line {
+  fill: none;
+  stroke: var(--ia, var(--tinta3));
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.mapa text {
+  fill: var(--tinta2);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.mapa .hoy {
+  fill: var(--tinta);
+  font-weight: 700;
+}
+
+.mapa .mapa-hoy {
+  stroke: var(--linea);
+  stroke-width: 1;
+}
+
+.mapa .mapa-publicado,
+.mapa .mapa-antes {
+  stroke: var(--tinta);
+  stroke-width: 4;
+}
+
+.mapa .mapa-antes {
+  stroke-dasharray: 18 9;
+}
+
+.mapa .mapa-nace {
+  fill: var(--tinta);
+}
+
+.mapa .mapa-nudo {
+  fill: var(--superficie);
+  stroke: var(--tinta);
+  stroke-width: 3;
+}
+
+.mapa .mapa-punta {
+  fill: var(--ia, var(--tinta3));
+}
+
+.mapa rect {
+  fill: var(--grana);
+}
+
+.mapa-main {
+  display: flex;
+  position: absolute;
+  left: 0;
+  flex-direction: column;
+  pointer-events: none;
+}
+
+.mapa-main code {
+  color: var(--tinta2);
+}
+
+.mapa-nombre {
+  display: flex;
+  position: absolute;
+  flex-direction: column;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mapa-nombre:hover {
+  background: var(--hundido);
+}
+
+.mapa-nombre span,
+.mapa-nombre small {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mapa-nombre.teNecesita small,
+.mapa-nombre.detenido small {
+  color: var(--grana-texto);
+}
+
+.trabajo .mapa-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 13px;
+}
+
+.mapa-leyenda span::before {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
+}
+
+.mapa-leyenda .uno::before {
+  content: "";
+  background: var(--tinta2);
+}
+
+.mapa-leyenda .dos::before {
+  content: "";
+  border: 2px solid var(--tinta);
+}
+
+.mapa-leyenda .tres::before {
+  content: "";
+  width: 4px;
+  height: 12px;
+  border-radius: 0;
+  background: var(--grana);
+  vertical-align: -1px;
+}

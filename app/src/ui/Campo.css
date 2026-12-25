@@ -1,0 +1,33 @@
+.campo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.campo input:is([type="text"], [type="password"]) {
+  width: 100%;
+  min-height: var(--alto-boton);
+  padding: 0 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+}
+
+.campo textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: inherit;
+  font: inherit;
+  font-weight: 400;
+  resize: vertical;
+}

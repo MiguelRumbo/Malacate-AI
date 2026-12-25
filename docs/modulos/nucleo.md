@@ -1,7 +1,7 @@
 # Módulo `nucleo`
 
 - Estado: activo
-- Contrato: `crates/nucleo/src/lib.rs` · versión 0.2.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
+- Contrato: `crates/nucleo/src/lib.rs` · versión 0.4.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
 - Responsable de la decisión de crearlo: [Claude→MiguelRumbo], 2026-12-23
 
 ## Propósito
@@ -17,12 +17,18 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | `Base` | `migrar` | módulo y sus pasos SQL | aplica los que falten | `MasNueva`, `Sql` |
 | `Base` | `con` | función sobre la conexión | lo que devuelva la función | `Sql` |
 | `Base` | `limpiar` | | vacía el `-wal` | `Sql` |
+| `Base` | `antes_de_cambiar` | función sobre la conexión | se corre una vez, antes del primer paso que cambie datos ya guardados; si falla, no se cambia nada | el suyo |
+| `Respaldos` | `listar`, `hacer`, `diario`, `borrar`, `ruta` | clase o nombre | respaldos según `crates/contratos/src/respaldos.rs` 0.1.0 | `Sql`, `Archivo` |
+| `Respaldos` | `pedir_volver`, `volver_si_se_pidio` | nombre | se pide con la app abierta y se cumple al abrirla, antes de `Base::abrir` | `Archivo` |
 | `Avisos` | `publicar` | `Aviso` | nada; no espera a nadie | |
 | `Avisos` | `escuchar` | | receptor de los avisos siguientes | |
 | función | `candado` | carpeta de datos | `Candado`; se suelta al descartarlo o al cerrar el proceso | `YaAbierta`, `Archivo` |
 | función | `ahora` | | milisegundos Unix | |
+| función | `abrir_afuera` | `&str` | abre en el navegador una dirección de github.com, de una sesión de nube de Claude o Codex, o de este equipo; ninguna otra | `io::Error` |
 | función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
+| función | `leer_equipo` | carpeta de datos | CPU, memoria y disco (`contratos::equipo` 0.1.0). En Linux, de `/proc` y `df`; en Windows y macOS, con `sysinfo` ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)). Lo que falte es `None` | |
 | función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
+| función | `a_la_vez` | lista y función | los resultados en el mismo orden, hasta ocho a la vez | |
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 
 También reexporta `rusqlite`, para que los módulos usen la misma versión.
@@ -37,7 +43,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.3.0 (`crates/contratos/src/ajustes.rs`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.12.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo
@@ -54,6 +60,7 @@ No se apaga.
 ## Decisiones de diseño
 
 - Una sola conexión compartida, con turnos: basta para una persona en un equipo. (2026-12-23, [Claude])
+- `Respaldos` no sabe de tablas: la app le pasa qué tapar en cada copia ([ADR 0034](../adr/0034-respaldos-y-que-viajaria.md)). (2026-12-24, [Claude])
 - La versión de cada módulo se guarda en la tabla `migraciones`. Cada paso y su versión se guardan juntos: si falla, no queda nada a medias. Los pasos ya publicados no se editan; solo se agregan al final. (2026-12-23, [Claude])
 - Una base de una versión más nueva no se toca: `MasNueva`. (2026-12-23, [Claude])
 - `secure_delete`: lo que se borra o se tapa se sobrescribe en el archivo. El `-wal` guarda rastro hasta vaciarlo: lo hace `Base::limpiar`, que `hilos` llama al tapar un mensaje. (2026-12-23, [Claude])
@@ -70,4 +77,5 @@ Cubre: actualizar una base anterior, rechazar una más nueva, un paso que falla,
 
 ## Pendientes y riesgos
 
+- En Windows y macOS no se lee la CPU ni la memoria: hace falta otra vía, quizá una dependencia, y eso pide el sí de MiguelRumbo.
 - En Windows no se fijan permisos propios: quedan los de la carpeta de la persona.

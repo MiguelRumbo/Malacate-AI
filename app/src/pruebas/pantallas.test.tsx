@@ -76,7 +76,7 @@ test("un permiso de otro proyecto se ve como «Te necesita»", async () => {
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], pendientes: [solicitud("ls", 2)] });
   render(<App puente={puente} />);
   await caja();
-  expect(within(boton(/^Dos/)).getByText(textos.proyectos.estado.teNecesita)).toBeTruthy();
+  expect(within(boton(/^Dos/)).getByText(textos.estados.pide(textos.estados.que.Ejecutar))).toBeTruthy();
   expect(screen.queryByRole("button", { name: textos.permiso.permitir })).toBeNull();
 });
 
@@ -220,9 +220,9 @@ test("la barra dice el estado de cada proyecto y de cada IA", async () => {
   for (const t of [textos.motores.noDisponible, "Sin instalar", "Falta bwrap"]) expect(await barra.findByText(t)).toBeTruthy();
   const estado = (e: Estado) => act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 1, estado: e } }));
   estado({ tipo: "Trabajando" });
-  expect(barra.getByText(textos.proyectos.estado.trabajando)).toBeTruthy();
+  expect(barra.getByText(textos.estados.trabajando)).toBeTruthy();
   estado({ tipo: "Interrumpido", dato: { tipo: "Detenido" } });
-  expect(barra.getByText(textos.proyectos.estado.interrumpido)).toBeTruthy();
+  expect(barra.getByText(textos.estados.detenido.Detenido)).toBeTruthy();
 });
 
 test("solo se ofrecen los modos del motor, los esfuerzos en español y la elección se conserva", async () => {
@@ -314,8 +314,8 @@ test("lo que se escribe mientras sale un envío queda como borrador", async () =
   render(<App puente={puente} />);
   await usuario.type(await caja(), "uno{Enter} y algo más");
   await act(async () => salio());
-  await usuario.click(screen.getByRole("button", { name: /Dos/ }));
-  await usuario.click(screen.getByRole("button", { name: /Uno/ }));
+  await usuario.click(screen.getByRole("button", { name: /^Dos/ }));
+  await usuario.click(screen.getByRole("button", { name: /^Uno/ }));
   expect((await caja()).value).toBe("uno y algo más");
 });
 

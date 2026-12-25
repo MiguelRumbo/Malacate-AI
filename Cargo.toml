@@ -9,16 +9,27 @@ rust-version = "1.94"
 publish = false
 
 [workspace.dependencies]
+argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 aprendizaje = { path = "crates/modulos/aprendizaje" }
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 consumo = { path = "crates/modulos/consumo" }
 contexto = { path = "crates/modulos/contexto" }
+credenciales = { path = "crates/modulos/credenciales" }
 contratos = { path = "crates/contratos" }
 cuotas = { path = "crates/modulos/cuotas" }
 delegacion = { path = "crates/modulos/delegacion" }
 getrandom = "0.3"
 git = { path = "crates/modulos/git" }
+github = { path = "crates/modulos/github" }
 hilos = { path = "crates/modulos/hilos" }
 motores = { path = "crates/modulos/motores" }
+agentes = { path = "crates/modulos/agentes" }
+agenda = { path = "crates/modulos/agenda" }
+pipelines = { path = "crates/modulos/pipelines" }
+capacidades = { path = "crates/modulos/capacidades" }
+comparaciones = { path = "crates/modulos/comparaciones" }
+navegador = { path = "crates/modulos/navegador" }
+nube = { path = "crates/modulos/nube" }
 nucleo = { path = "crates/nucleo" }
 permisos = { path = "crates/modulos/permisos" }
 proyectos = { path = "crates/modulos/proyectos" }
@@ -26,8 +37,18 @@ reparto = { path = "crates/modulos/reparto" }
 serde = { version = "1", features = ["derive"] }
 rusqlite = { version = "0.44", features = ["bundled"] }
 serde_json = "1"
+sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 tempfile = "3"
+terminal = { path = "crates/modulos/terminal" }
+portable-pty = "0.9"
 ts-rs = "12"
+
+# Sin optimizar, abrir el banco tarda segundos en vez de una fracción.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

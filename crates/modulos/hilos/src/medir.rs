@@ -23,7 +23,7 @@ impl Interno {
                 continue;
             }
             // Aprender es aparte: aunque falle o entre en pánico, el turno y su medición ya quedaron.
-            let hecho = hecho(&medicion, envio.filter(|_| eligio), &eventos);
+            let hecho = hecho(&medicion, envio.filter(|_| eligio && !self.es_ciego(hilo)), &eventos);
             let aprende = || self.servicios.aprendizaje.observar(&hecho);
             if matches!(catch_unwind(AssertUnwindSafe(aprende)), Ok(Ok(()))) {
                 self.avisos.publicar(Aviso::Aprendido { proyecto });
@@ -175,7 +175,15 @@ mod pruebas {
     fn rf_57_mide_un_turno_completo() {
         let permiso = |id| {
             let accion = Accion::Escribir { rutas: vec!["a".into()] };
-            Contenido::Permiso(Solicitud { id, hilo: 1, accion, motivo: String::new(), creada: 0, recordable: false })
+            Contenido::Permiso(Solicitud {
+                id,
+                hilo: 1,
+                accion,
+                motivo: String::new(),
+                creada: 0,
+                recordable: false,
+                programas: Vec::new(),
+            })
         };
         let resuelto = |solicitud| Contenido::PermisoResuelto { solicitud, respuesta: Respuesta::Permitida };
         let consumo = Consumo { salida: Some(7), ..Consumo::default() };
@@ -219,7 +227,15 @@ mod pruebas {
         let creados = |rutas: &[&str]| Contenido::Creados(rutas.iter().map(|r| r.to_string()).collect());
         let pide = |id, ruta: &str| {
             let accion = Accion::Escribir { rutas: vec![ruta.into()] };
-            Contenido::Permiso(Solicitud { id, hilo: 1, accion, motivo: String::new(), creada: 0, recordable: false })
+            Contenido::Permiso(Solicitud {
+                id,
+                hilo: 1,
+                accion,
+                motivo: String::new(),
+                creada: 0,
+                recordable: false,
+                programas: Vec::new(),
+            })
         };
         let resuelto = |solicitud, respuesta| Contenido::PermisoResuelto { solicitud, respuesta };
         let documentar = Some(Tarea::Documentar);

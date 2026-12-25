@@ -42,7 +42,7 @@ test("RF-21: solo se ofrece recordar lo que se puede recordar", async () => {
   render(<App puente={puente} />);
   await caja();
   await screen.findByText("git push");
-  const siempre = screen.getAllByRole("button", { name: textos.permiso.siempre });
+  const siempre = screen.getAllByRole("button", { name: textos.permiso.siempre.Ejecutar.nombre });
   expect(siempre).toHaveLength(1);
   await usuario.click(siempre[0]!);
   expect(puente.permitirSiempre).toHaveBeenCalledWith(8);
@@ -81,21 +81,51 @@ test("RF-29: el menú de modo no trae Sin freno si no se encendió", async () =>
 });
 
 test("RF-32: se elige cuántos hilos trabajan a la vez sin tocar los colores", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", hilos_a_la_vez: 3, ayudantes: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false } });
   await usuario.click(boton(textos.ajustes.partes.hilos));
   expect((await screen.findByRole("button", { name: "3" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("5"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", hilos_a_la_vez: 5, ayudantes: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false });
 });
 
 test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", hilos_a_la_vez: 3, ayudantes: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false } });
   await usuario.click(boton(textos.ajustes.partes.apariencia));
   expect((await screen.findByRole("button", { name: "Claros" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("Oscuros"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", hilos_a_la_vez: 3, ayudantes: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false });
   puente.cambiarAjustes.mockRejectedValueOnce("sin disco");
   await usuario.click(boton("Los del equipo"));
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(boton("Oscuros").getAttribute("aria-current")).toBe("page");
+});
+
+test("RF-83: volver a un respaldo se pregunta antes, y uno viejo se avisa", async () => {
+  const viejo = { nombre: "1-diario.sqlite", cuando: Date.now() - 4 * 86_400_000, clase: "Diario" as const, tamano: 4_200_000 };
+  const { usuario, puente } = await abrir({ respaldos: [viejo] });
+  const r = textos.respaldos;
+  await usuario.click(boton(textos.ajustes.partes.datos));
+  expect(await screen.findByText(r.viejo(4))).toBeTruthy();
+  await usuario.click(boton(new RegExp(`^${r.volver}`)));
+  expect(puente.volverARespaldo).not.toHaveBeenCalled();
+  await usuario.click(boton(r.no));
+  await usuario.click(boton(new RegExp(`^${r.volver}`)));
+  puente.volverARespaldo.mockRejectedValueOnce({ tipo: "Ocupada" });
+  await usuario.click(boton(r.si));
+  expect(puente.volverARespaldo).toHaveBeenCalledWith("1-diario.sqlite");
+  expect((await screen.findByRole("alert")).textContent).toBe(textos.errores.Ocupada);
+  await usuario.click(boton(new RegExp(`^${r.borrar}:`)));
+  expect(puente.borrarRespaldo).not.toHaveBeenCalled();
+  await usuario.click(boton(r.borrarSi));
+  expect(puente.borrarRespaldo).toHaveBeenCalledWith("1-diario.sqlite");
+  await usuario.click(boton(r.ahora));
+  expect(puente.respaldar).toHaveBeenCalled();
+});
+
+test("RF-21: rf_21_un_programa_se_permite_en_un_hilo_solo_si_se_ofrece", async () => {
+  const e = textos.permiso.enHilo;
+  const { usuario, puente } = await abrir({ pendientes: [{ ...solicitud("npx tsc -p app", 1, 7), programas: ["npx tsc"] }] });
+  await usuario.click(screen.getByRole("button", { name: new RegExp(`^${textos.necesita.titulo}`) }));
+  await usuario.click(await screen.findByRole("button", { name: e.nombre("«npx tsc»") }));
+  expect(puente.permitirProgramas).toHaveBeenCalledWith(7);
 });

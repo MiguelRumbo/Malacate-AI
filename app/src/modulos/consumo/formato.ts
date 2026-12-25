@@ -25,6 +25,9 @@ export function dinero(s: Suma) {
   return s.estimado ? t.estimado(usd(s.equivalente)) : usd(s.equivalente);
 }
 
+/** De lo anterior a Malacate no se sabe cuánto tardó. */
+export const tiempo = (s: Suma, ms: number) => (s.anteriores > 0 && s.anteriores === s.turnos ? t.sinDato : duracion(ms));
+
 /** De `2026-12-23`, sin pasar por la hora universal. */
 export function fecha(dia: string, mas: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" }) {
   const [a, m, d] = dia.split("-").map(Number);

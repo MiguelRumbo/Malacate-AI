@@ -125,10 +125,17 @@ fn rf_15_al_volver_una_ia_recibe_solo_lo_que_no_vio() {
     mundo.codex.guion(vec![sesion("x1"), texto("dos"), fin()]);
     enviar(&mundo, "empieza");
     listo_con(&mundo, 1, 1);
+    let quienes = || {
+        let hilo = mundo.hilos.principal(1).unwrap();
+        assert!(hilo.movido.is_some());
+        (hilo.antes, hilo.ia)
+    };
+    assert_eq!(quienes(), (Some(Ia::Claude), Some(Ia::Codex)));
 
     // La persona la elige aunque parezca agotada.
     mundo.hilos.enviar(mundo.hilo, envio("sigue tú")).unwrap();
     listo_con(&mundo, 2, 1);
+    assert_eq!(quienes(), (Some(Ia::Codex), Some(Ia::Claude)));
     let pedido = mundo.claude.registro.recibidos.lock().unwrap()[1].clone();
     assert_eq!(pedido.mensaje, con_paquete(2, "sigue tú"));
     assert_eq!(pedido.sesion_previa.as_deref(), Some("s1"));
@@ -326,7 +333,8 @@ fn rf_28_no_reintenta_sin_fin() {
         sin_cuota(&mundo)
     });
     assert_eq!(mundo.claude.registro.mensajes().len(), 5);
-    // La persona sí puede insistir.
+    // La persona sí puede insistir. El último límite pudo anotarse después de la última limpieza.
+    mundo.cuotas.0.lock().unwrap().clear();
     mundo.continuar(mundo.hilo, None);
     esperar("otra vez", || mundo.claude.registro.mensajes().len() == 6);
 }
@@ -594,4 +602,42 @@ fn rf_64_cada_archivo_dice_que_ia_lo_hizo() {
     let entorno = mundo.hilos.entorno(mundo.hilo).unwrap();
     assert_eq!((entorno.carpeta.as_path(), entorno.git), (mundo.carpeta.path(), None));
     assert_eq!(mundo.hilos.resultados(99), Err(ErrorHilos::NoExiste));
+}
+
+#[test]
+fn rf_82_despues_de_revisar_sigue_quien_hacia_el_trabajo() {
+    let mundo = dos();
+    mundo.claude.guion(vec![sesion("s1"), fin()]);
+    mundo.codex.guion(vec![sesion("de-paso"), texto("Falta el total."), fin()]);
+    mundo.claude.guion(vec![sesion("s1"), fin()]);
+    enviar(&mundo, "haz el pago");
+    listo_con(&mundo, 1, 0);
+    let quien = Envio { ia: Some(Ia::Codex), modelo: None, esfuerzo: None, ..envio("revisa") };
+    mundo.hilos.enviar(mundo.hilo, Envio { modo: Modo::Plan, revisor: Some(Revisor::Codigo), ..quien }).unwrap();
+    listo_con(&mundo, 1, 1);
+    enviar(&mundo, "corrige");
+    listo_con(&mundo, 2, 1);
+    assert_eq!(mundo.hilos.principal(1).unwrap().ia, Some(Ia::Claude));
+}
+
+#[test]
+fn rf_82_el_revisor_no_toca_la_conversacion_de_su_ia() {
+    let mundo = dos();
+    mundo.claude.guion(vec![sesion("s1"), texto("Hecho."), fin()]);
+    mundo.claude.guion(vec![sesion("de-paso"), texto("Falta el total."), fin()]);
+    mundo.claude.guion(vec![sesion("s1"), fin()]);
+    enviar(&mundo, "haz el pago");
+    listo_con(&mundo, 1, 0);
+    let revisa = Envio { modo: Modo::Plan, revisor: Some(Revisor::Codigo), ..envio("revisa") };
+    mundo.hilos.enviar(mundo.hilo, revisa).unwrap();
+    listo_con(&mundo, 2, 0);
+    enviar(&mundo, "corrige");
+    listo_con(&mundo, 3, 0);
+
+    let recibidos = mundo.claude.registro.recibidos.lock().unwrap();
+    assert_eq!((recibidos[1].sesion_previa.clone(), recibidos[1].mensaje.as_str()), (None, "revisa"));
+    assert_eq!(recibidos[1].revisor.as_ref().unwrap().cual, Revisor::Codigo);
+    // Sigue su conversación, y se le cuenta lo que dijo la revisión.
+    assert_eq!(recibidos[2].sesion_previa.as_deref(), Some("s1"));
+    assert!(recibidos[2].mensaje.starts_with("PAQUETE") && recibidos[2].revisor.is_none());
 }
