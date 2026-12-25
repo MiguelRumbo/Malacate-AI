@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Actualizacion } from "./modulos/ajustes/Actualizacion";
+import { Aislamiento, Escudo } from "./modulos/aislamiento/Aislamiento";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
@@ -111,6 +112,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [formulario, setFormulario] = useState(agregando);
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
+  const [proteccion, setProteccion] = useState<{ proyecto: number; es: Proteccion } | null>(null);
+  const [aAislamiento, setAAislamiento] = useState(false);
   const [cuotas, setCuotas] = useState<Cuotas>({});
   // En una ventana angosta taparía la conversación.
   const [panel, setPanel] = useState(() => window.innerWidth >= ANCHO_CON_PANEL);
@@ -277,6 +280,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
   const hilos = proyecto ? hilosDe(proyecto) : [];
   const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id] && h.situacion !== "EnPapelera") ?? hilos.find(esPrincipal);
+
+  const deProyecto = proyecto?.id;
+  useEffect(() => {
+    if (deProyecto === undefined) return;
+    let vivo = true;
+    puente.aislamiento(deProyecto).then((es) => vivo && setProteccion({ proyecto: deProyecto, es }), () => undefined);
+    return () => void (vivo = false);
+  }, [puente, deProyecto]);
 
   // Lo que la persona tiene delante ya no está «sin ver».
   const sinVer = vista === "hilo" && !formulario && hilo?.sin_ver ? hilo.id : null;
@@ -561,6 +572,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alCambiar={alAjustar}
           alEncontrar={setVersionNueva}
           alVerVersion={() => setViendoVersion(true)}
+          empieza={aAislamiento ? "aislamiento" : "permisos"}
+          aislamiento={proyecto && <Aislamiento key={proyecto.id} puente={puente} proyecto={proyecto} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />}
           contrasenas={<Credenciales puente={puente} />}
           permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
         />
@@ -758,6 +771,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             setVista(v === "equipo" ? "reparto" : v);
           }}
         />
+        {proteccion?.proyecto === proyecto.id && (
+          <Escudo
+            proteccion={proteccion.es}
+            alAbrir={() => {
+              setAAislamiento(true);
+              setVista("ajustes");
+            }}
+          />
+        )}
         <Boton className="app-nuevo" onClick={() => nuevoHilo()}>
           <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
         </Boton>
@@ -1128,7 +1150,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <ChartColumn size={16} aria-hidden="true" />
           {textos.consumo.titulo}
         </button>
-        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => setVista("ajustes")}>
+        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => {
+            setAAislamiento(false);
+            setVista("ajustes");
+          }}>
           <Settings size={16} aria-hidden="true" />
           {textos.ajustes.titulo}
         </button>

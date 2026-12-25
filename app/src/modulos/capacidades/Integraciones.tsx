@@ -210,7 +210,7 @@ export function Integraciones({ puente, proyecto, ias, apagadas, libre }: Props)
           key={conector.id}
           conector={conector}
           {...comun}
-          alEncender={() => void pedir(t.abriendo, () => puente.encenderConector(conector.id, conector.ficha))}
+          alEncender={() => void pedir(t.abriendo, () => puente.encenderConector(proyecto, conector.id, conector.ficha))}
           alApagar={() => void pedir(t.guardando, () => puente.apagarConector(conector.id))}
           alEditar={() => ver({ que: "editar", id: conector.id })}
           alQuitar={() => quitar({ tipo: "Conector", dato: conector.id })}

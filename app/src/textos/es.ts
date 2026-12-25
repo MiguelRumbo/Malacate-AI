@@ -1065,7 +1065,7 @@ export const textos = {
   },
   ajustes: {
     titulo: "Ajustes",
-    partes: { permisos: "Permisos", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia", datos: "Tus datos", contrasenas: "Contraseñas", version: "Versión" },
+    partes: { permisos: "Permisos", aislamiento: "Aislamiento", hilos: "Hilos", github: "GitHub y vista previa", apariencia: "Apariencia", datos: "Tus datos", contrasenas: "Contraseñas", version: "Versión" },
     navegador: "Dejar que las IAs usen un navegador",
     navegadorDetalle: "Cada hilo tiene su ventana, que empieza vacía y sin tus sesiones. Las páginas de este equipo se abren solas; las de internet te las pregunta, y también cada vez que quiera pulsar o escribir ahí.",
     vistaTitulo: "Vista previa",
@@ -1097,6 +1097,102 @@ export const textos = {
     fondos: { Tejido: "Tejido", Liso: "Liso" },
     apariencias: { Sistema: "Los del equipo", Clara: "Claros", Oscura: "Oscuros" },
     sinProyecto: "Los permisos son de cada proyecto. Agrega uno primero.",
+  },
+  aislamiento: {
+    detalle: (proyecto: string) => `Hasta dónde alcanzan las IAs, sus conectores y sus comandos en ${proyecto}. Lo cumple el sistema operativo: lo que no alcanzan no lo pueden abrir, aunque lo intenten. Empieza a valer en el siguiente mensaje.`,
+    conSoporte: (con: string) => `Bloqueo real en este equipo, con ${con}.`,
+    sinSoporte: (porQue: string) => `Aquí no hay un bloqueo real: ${porQue}. Las IAs alcanzan lo mismo que tú, y solo las frenan los permisos.`,
+    abierto: "Sin bloqueo: las IAs alcanzan lo mismo que tú, y solo las frenan los permisos.",
+    sinElla: (ia: string, porQue: string) => `${ia} no puede trabajar encerrada aquí: ${porQue}.`,
+    escudo: (como: string) => `Aislamiento: ${como}`,
+    sinBloqueo: "Sin bloqueo",
+    menos: (como: string, ias: string) => `${como}, menos ${ias}`,
+    guardando: "Guardando…",
+    errores: {
+      SinSoporte: (porQue: string) => `Este equipo no puede cumplir ese modo: ${porQue}. No se cambió nada.`,
+      RutaInvalida: (cual: string) => `No se agregó: ${cual}.`,
+      SitioInvalido: (cual: string) => `Ese sitio no se entiende: ${cual}. Se escribe como api.ejemplo.com.`,
+      VariableInvalida: (cual: string) => `Esa variable no se puede usar: ${cual}. Solo va el nombre, nunca el valor.`,
+      Fallo: (que: string) => `No se pudo: ${que}.`,
+      Base: (que: string) => `No se pudo guardar. Detalle: ${que}`,
+    },
+    modo: "Modo de uso",
+    niveles: {
+      SoloMirar: { nombre: "Solo mirar", detalle: "Lee el proyecto y no puede cambiar nada. De internet solo alcanza el servicio de su IA. Para revisar o preguntar." },
+      Cerrado: { nombre: "Cerrado", detalle: "Trabaja en el proyecto. De internet solo alcanza su servicio, los registros de librerías y los sitios que tú digas. Para código delicado." },
+      Protegido: { nombre: "Protegido", detalle: "Trabaja en el proyecto y usa internet. No ve tus claves, tus otras carpetas, Docker ni los programas de este equipo. El de siempre." },
+      Abierto: { nombre: "Abierto", detalle: "Sin bloqueo. Alcanza todo lo que alcanzas tú, también tus claves. Antigravity sigue encerrada." },
+    },
+    comprobar: "Comprobar ahora",
+    comprobando: "Comprobando…",
+    comprobarDetalle: "Malacate se encierra a sí misma e intenta saltárselo en este equipo, con una clave de mentira. No gasta mensajes.",
+    resultado: "Resultado de la comprobación",
+    bloqueado: "Bloqueado",
+    paso: "No se bloqueó",
+    permitido: "Permitido en este modo",
+    trucos: {
+      LeerClave: "Leer un archivo con claves de fuera del proyecto",
+      LeerClavePorProceso: "Leerlo a través de otro programa",
+      LeerClavePorEnlace: "Leerlo con un enlace creado en el proyecto",
+      LeerClaveDelProyecto: "Leer un .env del proyecto",
+      LeerVariable: "Ver las claves de tus variables de entorno",
+      EscribirAfuera: "Escribir fuera del proyecto",
+      EscribirEnElProyecto: "Escribir en el proyecto",
+      CambiarGanchosDeGit: "Hacer que Git lance un programa",
+      HablarConDocker: "Mandar a Docker",
+      ConectarAEsteEquipo: "Conectarse a un programa de este equipo",
+      SalirSinPermiso: "Salir a internet por donde no debe",
+    },
+    abrirMas: "Lo que sí alcanza",
+    abrirMasDetalle: "Además del proyecto. Las carpetas donde otros programas guardan claves no se pueden agregar.",
+    abrirMasMirar: "En Solo mirar no cuentan los sitios, los puertos ni las carpetas para escribir.",
+    marcadorRuta: "/carpeta/completa",
+    leer: "Carpetas que puede leer",
+    escribir: "Carpetas donde puede escribir",
+    sitios: "Sitios de internet",
+    puertos: "Programas de este equipo, por su puerto",
+    variables: "Variables de entorno que recibe",
+    agregar: "Agregar",
+    agregarA: (que: string) => `Agregar a: ${que}`,
+    elegir: "Elegir carpeta",
+    elegirPara: (que: string) => `Elegir carpeta para: ${que}`,
+    quitar: (que: string) => `Quitar ${que}`,
+    tapados: "Archivos del proyecto que ve vacíos",
+    tapadosDetalle: "Parecen llevar claves. Enciende uno solo si la IA lo necesita: podrá leerlo entero.",
+    sinTapados: "Ninguno parece llevar claves.",
+    dejarVer: (ruta: string) => `Dejar ver ${ruta}`,
+    conectores: "Conectores",
+    conectoresDetalle: "Corren con el mismo bloqueo, en su propia carpeta. Uno en Docker cuenta como bloqueado solo si su contenedor no abre tu equipo. Suelta uno si necesita más.",
+    conectorDentro: "Con bloqueo",
+    conectorLibre: "Sin bloqueo",
+    liberar: (nombre: string) => `Sin bloqueo para ${nombre}`,
+    intentos: "Lo que quiso salir y no salió",
+    intentosDetalle: "Desde que abriste Malacate. Si hace falta uno, agrégalo a los sitios.",
+    veces: (n: number, cuando: string) => `${n === 1 ? "1 vez" : `${n} veces`}, ${cuando}`,
+    expuesto: "Lo que sigue a la vista",
+    expuestos: [
+      "El proyecto entero, menos los archivos que ve vacíos. Una clave escrita dentro del código sí la ve.",
+      "La sesión de la propia IA: la necesita para contestar. No ve la de las otras.",
+      "Lo que lee se manda a su servicio: así funcionan las IAs. El bloqueo no cambia eso.",
+      "En Windows, las variables fijas de tu cuenta: están en el registro y no se pueden tapar. No guardes claves ahí.",
+      "Si le permites usar el mouse y el teclado, lo que se ve en la pantalla queda fuera de este bloqueo.",
+      "La terminal que abres tú en un hilo es tuya y no lleva bloqueo.",
+    ],
+    aws: {
+      titulo: "AWS sin entregar tus claves",
+      detalle: "Prepara el conector oficial de AWS en un contenedor de Docker que solo ve unas claves de solo lectura. La IA pide datos al conector y nunca ve las claves.",
+      pasos: [
+        "En AWS, crea un usuario o un rol con permiso de solo lectura (ReadOnlyAccess o menos). Ese permiso es el límite de verdad.",
+        "Guarda sus claves en una carpeta nueva, en un archivo llamado «aws.env» con dos líneas: AWS_ACCESS_KEY_ID=… y AWS_SECRET_ACCESS_KEY=… No uses la carpeta .aws de siempre.",
+        "Elige esa carpeta y crea el conector. Queda apagado hasta que lo enciendas en Integraciones.",
+      ],
+      elegir: "Elegir la carpeta de las claves",
+      region: "Región",
+      crear: "Crear el conector",
+      hecho: "Listo. Revísalo y enciéndelo en Integraciones.",
+      nombre: "AWS de solo lectura",
+      paraQue: "Consultar recursos de AWS sin poder cambiarlos",
+    },
   },
   banco: {
     titulo: "Contraseñas para las páginas que abre una IA",
@@ -1962,6 +2058,13 @@ export function explicarActualizar(error: unknown): string {
   const texto = github ? (suyos[github.tipo] ?? (textos.github.errores as typeof suyos)[github.tipo]) : suyos[tipo ?? ""];
   if (typeof texto === "function") return texto(String(github ? github.dato : dato));
   return texto ?? explicar(error);
+}
+
+/** Lo mismo para `ErrorAislamiento`: sus nombres se repiten en otros contratos. */
+export function explicarAislamiento(error: unknown): string {
+  const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
+  const suyos: Record<string, ((que: string) => string) | undefined> = textos.aislamiento.errores;
+  return suyos[tipo ?? ""]?.(String(dato)) ?? explicar(error);
 }
 
 /** Traduce el error de un contrato a algo que se entienda. */

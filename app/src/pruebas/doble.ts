@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, Credencial, CuotaDeIa, Decision, EnTuEquipo, Entorno, Estado, EstadoBanco, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
+import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, Credencial, CuotaDeIa, Decision, EnTuEquipo, Entorno, Estado, EstadoBanco, Evento, Filtro, Hilo, Informe, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proteccion, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -8,6 +8,15 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   carpeta: `/p/${nombre}`,
   otros: [],
   reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [] },
+});
+
+export const proteccion = (mas: Partial<Proteccion> = {}): Proteccion => ({
+  restricciones: { nivel: null, leer: [], escribir: [], sitios: [], puertos: [], variables: [], a_la_vista: [], conectores_libres: [] },
+  nivel: "Protegido",
+  soporte: { tipo: "Real", dato: "bubblewrap" },
+  sin_ellas: [],
+  intentos: [],
+  ...mas,
 });
 
 export const decision: Decision = { id: 1, proyecto: 1, texto: "", propuso: null, hilo: null, guardada: null, prueba: null };
@@ -165,7 +174,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; banco?: EstadoBanco; credenciales?: Credencial[]; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; banco?: EstadoBanco; proteccion?: Proteccion; tapados?: string[]; credenciales?: Credencial[]; informes?: (filtro: Filtro, por: Por) => Informe } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -325,6 +334,11 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     cerrarBanco: vi.fn<Puente["cerrarBanco"]>(async () => undefined),
     cambiarMaestra: vi.fn<Puente["cambiarMaestra"]>(async () => undefined),
     borrarBanco: vi.fn<Puente["borrarBanco"]>(async () => undefined),
+    aislamiento: vi.fn<Puente["aislamiento"]>(async () => datos.proteccion ?? proteccion()),
+    cambiarAislamiento: vi.fn<Puente["cambiarAislamiento"]>(async (_, restricciones) => proteccion({ restricciones, nivel: restricciones.nivel ?? "Protegido" })),
+    comprobarAislamiento: vi.fn<Puente["comprobarAislamiento"]>(async () => []),
+    archivosTapados: vi.fn<Puente["archivosTapados"]>(async () => datos.tapados ?? []),
+    contenedorDeAws: vi.fn<Puente["contenedorDeAws"]>(async () => ["run", "imagen"]),
     credenciales: vi.fn<Puente["credenciales"]>(async () => datos.credenciales ?? []),
     guardarCredencial: vi.fn<Puente["guardarCredencial"]>(async ({ id, sitio, usuario, nota }) => ({ id: id ?? "9", sitio, usuario, nota, cambiada: 0 })),
     borrarCredencial: vi.fn<Puente["borrarCredencial"]>(async () => undefined),
