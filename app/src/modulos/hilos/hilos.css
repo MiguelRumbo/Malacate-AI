@@ -749,6 +749,11 @@ button.nudo-titulo {
   opacity: 1;
 }
 
+/* En el último siempre se ve: con su propio renglón no tapa la respuesta. */
+[data-turno]:has(+ :not([data-turno])) > :nth-last-child(2):has(+ .hilo-bifurcar) {
+  padding-bottom: 28px;
+}
+
 .hilo-bifurcar:hover {
   color: var(--tinta);
 }

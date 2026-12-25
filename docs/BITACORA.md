@@ -782,5 +782,7 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Hecho:** lo del [plan](planes/2026-12-24-correcciones-y-primera-version.md), tareas 1 a 6, y el flujo que hace los instaladores.
 **Corregido al revisar:** permitir `python3.12` dejaba correr código escrito en el mismo comando, porque solo se reconocía `python3`.
 **OpenPencil:** su permiso vale solo para la carpeta exacta que se le da, no para las de adentro → [guía](guias/conectores.md).
-**Comprobado:** las pruebas de Rust y de la pantalla; en la ventana de Linux con los datos de la prueba, el visto bueno en «Te necesita», la rama de cada hilo, el ajuste de línea y Cambios por archivo; y que el `.deb` se arma.
-**Sin comprobar:** abrirla en Windows, y juntar un hilo o instalar librerías desde la ventana.
+**Hecho con la app:** Antigravity hizo los dos cambios de Trip-Rank en un hilo, y «Juntar y terminar» llevó sus 12 archivos al proyecto. De ahí se pasaron al repositorio verdadero, en un pull request.
+**Al compilar en Windows:** tres pares de archivos solo se distinguían por la mayúscula y ahí se confundían. Se renombraron y una prueba lo vigila.
+**Comprobado:** las pruebas de Rust y de la pantalla; en la ventana de Linux con los datos de la prueba, el visto bueno en «Te necesita», la rama de cada hilo, el ajuste de línea, Cambios por archivo, que se ofrece permitir un programa, y juntar; y que el `.deb` se arma.
+**Sin comprobar:** usarla en Windows, instalar el `.deb`, e instalar librerías desde el botón.

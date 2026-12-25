@@ -8,7 +8,7 @@ Primera prueba de la rama `feat/etapas-3-en-adelante` con las tres IAs de verdad
 
 ## Lo que no funciona o confunde
 
-**Corregido el mismo día:** de la 1 a la 5 y la 10; de la 6, un hilo ya lee la copia de los otros ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)). La 2 no depende de Malacate: ahora enseña la razón y la [guía](../guias/conectores.md) dice qué hacer. Lo demás sigue pendiente.
+**Corregido el mismo día:** de la 1 a la 5, la 10 y el botón encimado de la 27; de la 6, un hilo ya lee la copia de los otros ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)). La 2 no depende de Malacate: ahora enseña la razón y la [guía](../guias/conectores.md) dice qué hacer. Lo demás sigue pendiente.
 
 ### Importante
 
