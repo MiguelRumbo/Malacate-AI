@@ -1232,7 +1232,7 @@ mod pruebas {
     }
 
     #[test]
-    fn rf_87_cuenta_lo_que_usa_sin_inventar_tokens() {
+    fn rf_88_cuenta_lo_que_usa_sin_inventar_tokens() {
         use crate::adaptadores::usos::pruebas::{cortas, de};
         let mut t = en_turno(pedido(Modo::Auto));
         let llama = |id: &str, kind: &str, entrada: Value| {

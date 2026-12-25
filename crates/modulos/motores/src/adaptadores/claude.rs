@@ -1268,7 +1268,7 @@ mod pruebas {
     }
 
     #[test]
-    fn rf_87_anota_skills_plugins_conectores_y_subagentes() {
+    fn rf_88_anota_skills_plugins_conectores_y_subagentes() {
         use crate::adaptadores::usos::pruebas::{cortas, de};
         use ClaseDeUso::*;
         let mut p = pedido(Modo::Auto);
@@ -1337,7 +1337,7 @@ mod pruebas {
     }
 
     #[test]
-    fn rf_87_una_skill_pedida_con_diagonal_cuenta_desde_el_principio() {
+    fn rf_88_una_skill_pedida_con_diagonal_cuenta_desde_el_principio() {
         use crate::adaptadores::usos::pruebas::{cortas, de};
         let inicio = json!({"type":"system","subtype":"init","skills":["recibos","code-review"]});
         let fin = json!({"type":"result","is_error":false,"usage":{}});

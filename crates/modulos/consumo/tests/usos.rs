@@ -58,7 +58,7 @@ fn informe(turnos: &[Medicion], filtro: Filtro) -> InformeDeUsos {
 }
 
 #[test]
-fn rf_87_guardar_y_releer_deja_lo_mismo() {
+fn rf_88_guardar_y_releer_deja_lo_mismo() {
     let carpeta = TempDir::new().unwrap();
     let modulo = abrir(&carpeta);
     let mut conector = uso(ClaseDeUso::Conector, "Tienda", 3, tokens(5, Some(1)));
@@ -81,7 +81,7 @@ fn rf_87_guardar_y_releer_deja_lo_mismo() {
 }
 
 #[test]
-fn rf_87_dice_cual_en_que_proyecto_y_quien() {
+fn rf_88_dice_cual_en_que_proyecto_y_quien() {
     let skill = |veces, entrada| uso(ClaseDeUso::Skill, "recibos", veces, tokens(entrada, Some(0)));
     let mut heredada = skill(0, M);
     heredada.subagente = Some("lector".into());
@@ -124,7 +124,7 @@ fn rf_87_dice_cual_en_que_proyecto_y_quien() {
 }
 
 #[test]
-fn rf_87_las_herramientas_se_juntan_de_mas_a_menos_y_el_plugin_separa() {
+fn rf_88_las_herramientas_se_juntan_de_mas_a_menos_y_el_plugin_separa() {
     let conector = |plugin: Option<&str>, herramientas: &[(&str, u32)]| UsoAnotado {
         plugin: plugin.map(String::from),
         herramientas: herramientas.iter().map(|(h, n)| (h.to_string(), *n)).collect(),

@@ -244,7 +244,7 @@ const filaDeUso = (mas: Partial<FilaDeUso>): FilaDeUso => ({ clase: "Skill", nom
 const usos = (filas: FilaDeUso[], mas: Partial<InformeDeUsos> = {}): InformeDeUsos => ({ turnos: 4, sin_anotar: 0, filas, precios: "2026-12-23", ...mas });
 const seccion = (clase: keyof typeof t.usos.clases) => within(screen.getByRole("region", { name: t.usos.clases[clase].titulo }));
 
-test("rf_87_cada_skill_dice_cuanto_en_que_proyecto_y_quien_la_uso", async () => {
+test("rf_88_cada_skill_dice_cuanto_en_que_proyecto_y_quien_la_uso", async () => {
   const hilo = { id: 30, proyecto: 2, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: 7 };
   const revisor = { id: 7, proyecto: 2, ficha: { nombre: "Rita", figura: "Circulo", instrucciones: "", tarea: "Revisar", modo: "Plan", ia: null }, encendido: true } as unknown as Agente;
   const partes = [
@@ -267,7 +267,7 @@ test("rf_87_cada_skill_dice_cuanto_en_que_proyecto_y_quien_la_uso", async () => 
   expect(within(antigravity).getAllByText(t.sinDato).length).toBe(2);
 });
 
-test("rf_87_plugins_conectores_y_subagentes_van_aparte_y_dicen_que_no_suman", async () => {
+test("rf_88_plugins_conectores_y_subagentes_van_aparte_y_dicen_que_no_suman", async () => {
   const filas = [filaDeUso({ clase: "Conector", nombre: "tienda", suma: sumaDeUso({ fallas: 1 }), herramientas: [["buscar", 2]] }), filaDeUso({ clase: "Subagente", nombre: "", suma: sinTokens })];
   const { usuario } = await abrir({ usos: usos(filas, { sin_anotar: 3 }) });
   await usuario.click(await screen.findByRole("button", { name: t.vistas.usos }));
@@ -283,7 +283,7 @@ test("rf_87_plugins_conectores_y_subagentes_van_aparte_y_dicen_que_no_suman", as
   expect(screen.getByText(t.usos.herramientas("buscar (2)"))).toBeTruthy();
 });
 
-test("rf_87_solo_la_pestana_del_desglose_lo_pide_y_el_simulado_lo_trae", async () => {
+test("rf_88_solo_la_pestana_del_desglose_lo_pide_y_el_simulado_lo_trae", async () => {
   const { usuario, puente } = await abrir();
   await screen.findByText(t.noPagaste);
   expect(puente.usos).not.toHaveBeenCalled();

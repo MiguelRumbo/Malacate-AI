@@ -1648,7 +1648,7 @@ mod pruebas {
     }
 
     #[test]
-    fn rf_87_anota_conectores_y_las_skills_que_lee() {
+    fn rf_88_anota_conectores_y_las_skills_que_lee() {
         use crate::adaptadores::usos::pruebas::{cortas, de};
         use ClaseDeUso::*;
         let mut t = en_turno(pedido(Modo::Auto));

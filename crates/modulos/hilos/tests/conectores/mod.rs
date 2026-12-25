@@ -221,7 +221,7 @@ fn rf_77_lo_contestado_llega_a_la_ia_y_queda_sin_secretos() {
 }
 
 #[test]
-fn rf_87_la_ia_recibe_los_nombres_y_lo_que_uso_llega_al_consumo() {
+fn rf_88_la_ia_recibe_los_nombres_y_lo_que_uso_llega_al_consumo() {
     let mundo = Mundo::nuevo();
     ofrecer(&mundo, Ia::Claude);
     let skill = SkillDada { nombre: "Recibos".into(), detalle: "x".into(), carpeta: "/s/1".into() };

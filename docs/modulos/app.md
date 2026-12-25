@@ -72,7 +72,7 @@ La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por con
 - «Equivalente por API» va siempre con «No es lo que pagaste». Sin turnos con precio dice «Sin precio»; sin turnos que informen tokens, «Sin dato».
 - Los periodos empiezan a medianoche de este equipo. Cada respuesta se guarda con su filtro: una vieja no se enseña.
 - El orden de las IAs es fijo. El detalle se puede ordenar por columna; lo que no se sabe queda al final.
-- «Skills y MCP» (RF-87) pide `usos` solo al abrirse. Cada clase es una sección de la lista `CLASES` de `Usos.tsx`; ahí cabe la cuenta de lecturas de los archivos de IA cuando exista.
+- «Skills y MCP» (RF-88) pide `usos` solo al abrirse. Cada clase es una sección de la lista `CLASES` de `Usos.tsx`; ahí cabe la cuenta de lecturas de los archivos de IA cuando exista.
 - No hay, porque el contrato no los da: número de tareas, barras por día e IA, línea de tiempo con relevos, mapa de días por horas, medianas, sesiones ni trabajo corregido. Tampoco el panel de consumo dentro del hilo.
 - El contrato no separa «la IA no informa este dato» de cero: la caché escrita que una IA no da se ve como 0.
 

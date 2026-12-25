@@ -263,7 +263,7 @@ pub(crate) mod pruebas {
     }
 
     #[test]
-    fn rf_87_cada_respuesta_cuenta_solo_donde_interviene() {
+    fn rf_88_cada_respuesta_cuenta_solo_donde_interviene() {
         let mut u = Usos::default();
         u.respuesta(PRINCIPAL, &consumo(1));
         // La respuesta que lo pide todavía no lo leyó.
@@ -292,7 +292,7 @@ pub(crate) mod pruebas {
     }
 
     #[test]
-    fn rf_87_un_plugin_no_cuenta_dos_veces_la_misma_respuesta() {
+    fn rf_88_un_plugin_no_cuenta_dos_veces_la_misma_respuesta() {
         let mut u = Usos::default();
         u.usa(PRINCIPAL, "a", Cual::nuevo(Skill, "facturas", Some("tienda")), None);
         u.usa(PRINCIPAL, "b", Cual::nuevo(Conector, "caja", Some("tienda")), Some("cobrar"));
@@ -304,7 +304,7 @@ pub(crate) mod pruebas {
     }
 
     #[test]
-    fn rf_87_un_subagente_lleva_lo_suyo_y_hereda_la_skill() {
+    fn rf_88_un_subagente_lleva_lo_suyo_y_hereda_la_skill() {
         let mut u = Usos::default();
         u.usa(PRINCIPAL, "s", Cual::nuevo(Skill, "recibos", None), None);
         u.respuesta(PRINCIPAL, &consumo(1));
@@ -326,7 +326,7 @@ pub(crate) mod pruebas {
     }
 
     #[test]
-    fn rf_87_lo_que_falla_se_dice_y_una_skill_que_no_cargo_no_interviene() {
+    fn rf_88_lo_que_falla_se_dice_y_una_skill_que_no_cargo_no_interviene() {
         let mut u = Usos::default();
         u.usa(PRINCIPAL, "a", Cual::nuevo(Skill, "nada", None), None);
         u.usa(PRINCIPAL, "b", Cual::nuevo(Conector, "Tienda", None), Some("buscar"));
@@ -340,14 +340,14 @@ pub(crate) mod pruebas {
     }
 
     #[test]
-    fn rf_87_sin_tokens_por_respuesta_no_se_inventan() {
+    fn rf_88_sin_tokens_por_respuesta_no_se_inventan() {
         let mut u = Usos::default();
         u.usa(PRINCIPAL, "a", Cual::nuevo(Skill, "recibos", None), None);
         assert_eq!(cortas(&de(u.sacar())), [(Skill, "recibos".into(), None, 1, 0, None)]);
     }
 
     #[test]
-    fn rf_87_reconoce_una_skill_por_su_archivo() {
+    fn rf_88_reconoce_una_skill_por_su_archivo() {
         let dada = SkillDada { nombre: "Recibos".into(), detalle: String::new(), carpeta: "/datos/skills/7".into() };
         let dadas = [dada];
         let nombre = |ruta: &str, sueltas| skill_de(Path::new(ruta), &dadas, sueltas).map(|c| c.nombre);

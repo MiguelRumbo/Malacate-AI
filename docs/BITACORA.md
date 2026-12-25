@@ -854,7 +854,7 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - [Claude→MiguelRumbo] Contar las respuestas en que cada cosa intervino, sin repartir ni sumar al total, y decir «No disponible» donde la IA no lo informa → [ADR 0041](adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md).
 - [Claude→MiguelRumbo] Los subagentes van en su propia sección, porque también gastan y las CLI dicen quién usó qué.
 
-**Hecho:** la vista «Skills y MCP» en Consumo (RF-87), lo que anota cada motor y su guardado. La IA simulada las usa si el mensaje dice «skill».
+**Hecho:** la vista «Skills y MCP» en Consumo (RF-88), lo que anota cada motor y su guardado. La IA simulada las usa si el mensaje dice «skill».
 **Comprobado:** con mensajes inventados de las tres CLI y en la ventana, con las IAs simuladas.
 **Sin comprobar:** las tres IAs reales, que gastan mensajes, y Windows.
 **Pendiente:** la cuenta de lecturas de los archivos de IA, que va en otra rama y tiene su lugar en esta vista. Falta el dibujo en `diseno/`.
