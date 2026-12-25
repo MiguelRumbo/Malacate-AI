@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Actualizacion } from "./modulos/ajustes/Actualizacion";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
@@ -10,6 +10,9 @@ import { Credenciales } from "./modulos/credenciales/Credenciales";
 import { Entrar } from "./modulos/credenciales/Entrar";
 import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Ensayar } from "./modulos/comparaciones/Ensayar";
+import { Bases } from "./modulos/bases/Bases";
+import { Docker } from "./modulos/docker/Docker";
+import { Extensiones, ICONOS } from "./modulos/extensiones/Extensiones";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
 import { Integraciones } from "./modulos/capacidades/Integraciones";
@@ -52,7 +55,7 @@ import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Blocks, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -68,10 +71,12 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "extensiones", "docker", "bases", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+
+const VISTA_DE: Record<Extension, Vista> = { Docker: "docker", Bases: "bases" };
 
 const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
@@ -126,6 +131,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conTerminal, setConTerminal] = useState(true);
   const [conNube, setConNube] = useState(false);
   const [conAgenda, setConAgenda] = useState(true);
+  const [extensiones, setExtensiones] = useState<EstadoExtension[]>([]);
   const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
@@ -211,6 +217,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     revisarIas();
     // Lo que ya llegó por aviso es más nuevo. Sin cuotas, lo demás sigue funcionando.
     void puente.ajustes().then(alAjustar, () => {});
+    void puente.extensiones().then(setExtensiones, () => {});
     void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
@@ -565,6 +572,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
         />
       );
+    if (vista === "extensiones") return <Extensiones puente={puente} lista={extensiones} alCambiar={setExtensiones} alAjustar={alAjustar} alAbrir={(cual) => setVista(VISTA_DE[cual])} />;
+    if (vista === "docker") return <Docker puente={puente} />;
+    if (vista === "bases") return <Bases puente={puente} />;
     if (vista === "motores")
       return (
         <Motores
@@ -1078,6 +1088,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             <Plug size={16} aria-hidden="true" />
             {textos.equipo.integraciones}
           </button>
+          <button type="button" aria-current={vista === "extensiones" ? "page" : undefined} onClick={() => setVista("extensiones")}>
+            <Blocks size={16} aria-hidden="true" />
+            {textos.extensiones.titulo}
+          </button>
+          {extensiones
+            .filter((e) => e.encendida)
+            .map(({ cual }) => {
+              const Icono = ICONOS[cual];
+              return (
+                <button key={cual} type="button" className="app-extension" aria-current={vista === VISTA_DE[cual] ? "page" : undefined} onClick={() => setVista(VISTA_DE[cual])}>
+                  <Icono size={16} aria-hidden="true" />
+                  {textos.extensiones.nombres[cual]}
+                </button>
+              );
+            })}
         </nav>
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {

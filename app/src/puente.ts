@@ -2,6 +2,20 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  AccesoIa,
+  Columna,
+  Conexion,
+  Contenedor,
+  EstadoDocker,
+  EstadoExtension,
+  Extension,
+  FichaBase,
+  Filas,
+  ImagenDocker,
+  MedidaDocker,
+  OrdenDocker,
+  SalidaDocker,
+  Tabla,
   Agente,
   AComparar,
   Abierto,
@@ -89,6 +103,7 @@ import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
 import { capacidadesSimuladas } from "./simulado/capacidades";
 import { agendaSimulada } from "./simulado/agenda";
+import { extensionesSimuladas } from "./simulado/extensiones";
 import { nubeSimulada } from "./simulado/nube";
 import { terminalSimulada } from "./simulado/terminal";
 import { githubSimulado } from "./simulado/github";
@@ -100,6 +115,34 @@ import { textos } from "./textos/es";
 export type Motor = { ia: Ia; version: string | null; problema: string | null; modelos: Modelo[]; modos: Modo[] };
 
 export interface Puente {
+  extensiones(): Promise<EstadoExtension[]>;
+  ponerExtension(cual: Extension, encendida: boolean): Promise<void>;
+  // Los contenedores. Falla con `ErrorDocker`.
+  dockerEstado(): Promise<EstadoDocker>;
+  dockerContenedores(): Promise<Contenedor[]>;
+  /** Tarda unos dos segundos. */
+  dockerMedidas(): Promise<MedidaDocker[]>;
+  dockerMover(contenedor: string, orden: OrdenDocker): Promise<void>;
+  dockerRegistros(contenedor: string, lineas: number): Promise<string>;
+  dockerCorrer(contenedor: string, orden: string): Promise<SalidaDocker>;
+  dockerImagenes(): Promise<ImagenDocker[]>;
+  dockerQuitarImagen(imagen: string): Promise<void>;
+  dockerPrestar(contenedor: string, acceso: AccesoIa): Promise<void>;
+  // Las conexiones a bases de datos. Falla con `ErrorBases`.
+  basesConexiones(): Promise<Conexion[]>;
+  basesGuardar(id: number | null, ficha: FichaBase): Promise<number>;
+  basesQuitar(id: number): Promise<void>;
+  basesPrestar(id: number, acceso: AccesoIa): Promise<void>;
+  /** La contraseña no se guarda en ningún archivo. */
+  basesAbrir(id: number, clave: string | null): Promise<void>;
+  basesCerrar(id: number): Promise<void>;
+  basesEstructura(id: number): Promise<Tabla[]>;
+  basesColumnas(id: number, tabla: string): Promise<Columna[]>;
+  /** Con `PideConfirmar` no hizo nada: hay que preguntarle a la persona y repetirla con `confirmada`. */
+  basesConsultar(id: number, texto: string, confirmada: boolean): Promise<Filas>;
+  basesDetener(id: number): Promise<void>;
+  basesPerfiles(): Promise<string[]>;
+  basesElegirArchivo(): Promise<string | null>;
   proyectos(): Promise<Proyecto[]>;
   elegirCarpeta(): Promise<string | null>;
   /** La carpeta es la última que devolvió `elegirCarpeta`. */
@@ -413,6 +456,29 @@ export const puenteTauri: Puente = {
   escribirTerminal: (hilo, texto) => pedir("escribir_terminal", { hilo, texto }),
   ajustarTerminal: (hilo, tamano) => pedir("ajustar_terminal", { hilo, tamano }),
   cerrarTerminal: (hilo) => pedir("cerrar_terminal", { hilo }),
+  extensiones: () => pedir("extensiones"),
+  ponerExtension: (cual, encendida) => pedir("poner_extension", { cual, encendida }),
+  dockerEstado: () => pedir("docker_estado"),
+  dockerContenedores: () => pedir("docker_contenedores"),
+  dockerMedidas: () => pedir("docker_medidas"),
+  dockerMover: (contenedor, orden) => pedir("docker_mover", { contenedor, orden }),
+  dockerRegistros: (contenedor, lineas) => pedir("docker_registros", { contenedor, lineas }),
+  dockerCorrer: (contenedor, orden) => pedir("docker_correr", { contenedor, orden }),
+  dockerImagenes: () => pedir("docker_imagenes"),
+  dockerQuitarImagen: (imagen) => pedir("docker_quitar_imagen", { imagen }),
+  dockerPrestar: (contenedor, acceso) => pedir("docker_prestar", { contenedor, acceso }),
+  basesConexiones: () => pedir("bases_conexiones"),
+  basesGuardar: (id, ficha) => pedir("bases_guardar", { id, ficha }),
+  basesQuitar: (id) => pedir("bases_quitar", { id }),
+  basesPrestar: (id, acceso) => pedir("bases_prestar", { id, acceso }),
+  basesAbrir: (id, clave) => pedir("bases_abrir", { id, clave }),
+  basesCerrar: (id) => pedir("bases_cerrar", { id }),
+  basesEstructura: (id) => pedir("bases_estructura", { id }),
+  basesColumnas: (id, tabla) => pedir("bases_columnas", { id, tabla }),
+  basesConsultar: (id, texto, confirmada) => pedir("bases_consultar", { id, texto, confirmada }),
+  basesDetener: (id) => pedir("bases_detener", { id }),
+  basesPerfiles: () => pedir("bases_perfiles"),
+  basesElegirArchivo: () => pedir("bases_elegir_archivo"),
   nubeRevisar: (proyecto, hilo) => pedir("nube_revisar", { proyecto, hilo }),
   nubePermitir: (proyecto, ia, si) => pedir("nube_permitir", { proyecto, ia, si }),
   nubeMandar: (proyecto, hilo, que, tamano) => pedir("nube_mandar", { proyecto, hilo, que, tamano }),
@@ -990,6 +1056,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ...capacidadesSimuladas(),
     ...terminalSimulada(),
     ...nubeSimulada(),
+    ...extensionesSimuladas(escena === "docker" || escena === "bases"),
     ...agendaSimulada(avisar),
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
