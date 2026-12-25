@@ -66,7 +66,7 @@ Con claves de mentira. En todos los modos menos Abierto, ninguno pasó:
 | Escribir fuera, o poner un gancho en `.git` | denegado | denegado |
 | Usar Docker | no existe | denegado |
 
-Lo repiten `tests/niveles.rs` y `tests/en_windows.rs` en cada pull request, y «Comprobar ahora» en el equipo. En Linux se corrió en Ubuntu 24.04 y 26.04 con los permisos de fábrica de cada uno, y en Windows en la 25H2. El conector de AWS se probó con Docker y claves de mentira (`tests/conector_de_aws.rs`, a mano): abre, y rechaza crear algo.
+Lo repiten `tests/niveles.rs` y `tests/en_windows.rs` en cada pull request, y «Comprobar ahora» en el equipo. En Linux se corrió en Ubuntu 24.04 y 26.04 con los permisos de fábrica de cada uno, y en Windows en la 25H2, también con Claude y Codex completos. El conector de AWS se probó con Docker y claves de mentira (`tests/conector_de_aws.rs`, a mano): abre, y rechaza crear algo.
 
 ## Lo que sigue expuesto
 

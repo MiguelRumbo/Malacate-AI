@@ -68,7 +68,7 @@ Necesita Docker.
    ```
 
 3. En **Ajustes › Aislamiento**, elige esa carpeta y la región, y crea el conector.
-4. Enciéndelo en Integraciones. La IA le pregunta al conector y nunca ve las claves.
+4. Enciéndelo en Conectores y skills. La IA le pregunta al conector y nunca ve las claves.
 
 AWS avisa que dejará de desarrollar este conector y recomienda otro que corre en sus servidores y usa tus claves desde tu equipo. Este sigue funcionando; se comprobó el 25 de diciembre de 2026.
 
