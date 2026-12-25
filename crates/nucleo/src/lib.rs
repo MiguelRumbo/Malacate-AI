@@ -11,6 +11,7 @@ mod carpetas;
 mod equipo;
 mod nombres;
 mod procesos;
+mod programas;
 mod respaldos;
 mod secretos;
 
@@ -25,6 +26,7 @@ pub use carpetas::{carpeta_de_trabajo, ruta_real};
 pub use equipo::leer_equipo;
 pub use nombres::{es_credencial, es_protegida};
 pub use procesos::{colgar, cortar, cortar_grupo, en_su_grupo};
+pub use programas::{Dicho, NoCorrio, buscar_programa, correr_programa};
 pub use respaldos::{Limpieza, Respaldos};
 pub use rusqlite;
 pub use secretos::tapar;

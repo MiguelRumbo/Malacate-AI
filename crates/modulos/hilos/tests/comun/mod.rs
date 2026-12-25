@@ -8,6 +8,7 @@ use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Mat
 use contratos::cuotas::*;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion, Dicho, ImagenDicha};
 use contratos::escritorio::{ErrorEscritorio, Escritorio, EscritorioDeIa, VentanaAbierta};
+use contratos::extensiones::{EstadoExtension, Extension, Extensiones};
 use contratos::git::*;
 use contratos::hilos::*;
 use contratos::instrucciones::*;
@@ -604,6 +605,42 @@ impl Escritorio for EscritorioDoble {
 }
 
 #[derive(Default)]
+pub struct ExtensionesDoble {
+    pub ofrece: AtomicBool,
+    pub usadas: Mutex<Vec<(String, Accion)>>,
+}
+
+impl Extensiones for ExtensionesDoble {
+    fn lista(&self) -> Result<Vec<EstadoExtension>, String> {
+        Ok(Vec::new())
+    }
+    fn poner(&self, _: Extension, _: bool) -> Result<(), String> {
+        Ok(())
+    }
+    fn ofrecidas(&self) -> Vec<Ofrecida> {
+        let suya = Ofrecida {
+            clave: "extension_docker_mover".into(),
+            conector: "Docker".into(),
+            herramienta: "encender o detener".into(),
+            detalle: String::new(),
+            entrada: "{}".into(),
+        };
+        if self.ofrece.load(Ordering::SeqCst) { vec![suya] } else { Vec::new() }
+    }
+    fn preparar(&self, _: &str, datos: &str) -> Result<Accion, String> {
+        if datos == "{}" {
+            return Err("Falta el contenedor".into());
+        }
+        let paso = contratos::permisos::PasoExtension::Cambiar;
+        Ok(Accion::Extension { paso, donde: "Docker: web".into(), que: datos.into() })
+    }
+    fn usar(&self, clave: &str, _: &str, permitida: &Accion) -> Result<String, String> {
+        self.usadas.lock().unwrap().push((clave.into(), permitida.clone()));
+        Ok("Hecho.".into())
+    }
+}
+
+#[derive(Default)]
 pub struct ContextoDoble {
     pub armados: Mutex<Vec<Material>>,
     pub decisiones: Mutex<Vec<String>>,
@@ -976,6 +1013,7 @@ pub struct Mundo {
     pub instrucciones: Arc<InstruccionesDoble>,
     pub navegador: Arc<NavegadorDoble>,
     pub escritorio: Arc<EscritorioDoble>,
+    pub extensiones: Arc<ExtensionesDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
@@ -1032,6 +1070,7 @@ impl Mundo {
         let navegador = Arc::new(NavegadorDoble::default());
         let escritorio = Arc::new(EscritorioDoble::default());
         let instrucciones = Arc::new(InstruccionesDoble::default());
+        let extensiones = Arc::new(ExtensionesDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -1048,6 +1087,7 @@ impl Mundo {
             instrucciones: instrucciones.clone(),
             navegador: navegador.clone(),
             escritorio: escritorio.clone(),
+            extensiones: extensiones.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
             imagenes: carpeta.path().join("imagenes"),
@@ -1071,6 +1111,7 @@ impl Mundo {
             instrucciones,
             navegador,
             escritorio,
+            extensiones,
             git,
             reparto,
             delegacion,

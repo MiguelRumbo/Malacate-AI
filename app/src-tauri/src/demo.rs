@@ -469,6 +469,31 @@ fn con_skills(ia: Ia, pedido: &Pedido) -> Vec<EventoMotor> {
     pasos
 }
 
+/// «docker web registros», «docker web reiniciar», «docker web ls /», «consulta Tienda SELECT 1»: usa lo prestado.
+fn con_extension(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    let mut partes = mensaje.trim().splitn(3, ' ');
+    let (que, nombre, resto) = (partes.next().unwrap_or_default(), partes.next(), partes.next().unwrap_or_default());
+    let Some(nombre) = nombre else {
+        return avisar(vec![texto("Dime con cuál: por ejemplo, «docker web registros».\n")]);
+    };
+    let (herramienta, datos) = if que.eq_ignore_ascii_case("docker") {
+        match resto.trim() {
+            "" | "registros" => ("extension_docker_registros", json!({"contenedor": nombre})),
+            orden @ ("encender" | "detener" | "reiniciar") => {
+                ("extension_docker_mover", json!({"contenedor": nombre, "orden": orden}))
+            }
+            comando => ("extension_docker_ejecutar", json!({"contenedor": nombre, "comando": comando})),
+        }
+    } else {
+        let lee = resto.trim_start().get(..6).is_some_and(|p| p.eq_ignore_ascii_case("select"));
+        let cual = if lee { "extension_bases_consultar" } else { "extension_bases_cambiar" };
+        (cual, json!({"conexion": nombre, "consulta": resto}))
+    };
+    let (bien, mut pasos) = usar(servidor, herramienta, &datos);
+    pasos.push(texto(if bien { "Listo, eso contestó.\n" } else { "No lo pude usar. Sigo sin eso.\n" }));
+    avisar(pasos);
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -551,21 +576,25 @@ impl Motor for Simulada {
         cambiar(self.0, &pedido);
         let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
         let pide = mensaje.to_lowercase();
+        let primera = pide.split_whitespace().next().unwrap_or_default();
+        let extension = ["docker", "consulta"].contains(&primera);
         let (navega, ventana) = (pide.contains("navega"), pide.contains("ventana"));
-        if navega || ventana || pide.contains("conector") {
+        if extension || navega || ventana || pide.contains("conector") {
             // Aparte: la respuesta espera a la persona, y a ella se le pregunta desde el turno.
             let (enviar, vienen) = mpsc::channel();
             std::thread::spawn(move || {
                 let avisar = |pasos| drop(enviar.send(pasos));
-                match (navega, ventana) {
-                    (true, _) => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
-                    (_, true) => con_escritorio(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                match (extension, navega, ventana) {
+                    (true, ..) => con_extension(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    (_, true, _) => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    (_, _, true) => con_escritorio(pedido.ayudantes.as_ref(), &mensaje, &avisar),
                     _ => con_conector(pedido.ayudantes.as_ref(), &avisar),
                 }
             });
-            let dice = match (navega, ventana) {
-                (true, _) => "Abro la página.\n\n",
-                (_, true) => "Te pido la ventana.\n\n",
+            let dice = match (extension, navega, ventana) {
+                (true, ..) => "Uso lo que me prestaste.\n\n",
+                (_, true, _) => "Abro la página.\n\n",
+                (_, _, true) => "Te pido la ventana.\n\n",
                 _ => "Busco en tus conectores.\n\n",
             };
             let pasos = [EventoMotor::Sesion("simulada".into()), texto(dice)];

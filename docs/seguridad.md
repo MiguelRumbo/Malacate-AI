@@ -107,6 +107,14 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Respaldos | Un secreto que esperaba su turno, o algo ya borrado, dura más en la copia | Se tapa en la copia; solo la persona puede leerlos; la pantalla dice que lo borrado sigue ahí y deja borrarlos | RF-83 |
 | Banco de contraseñas | Alguien copia el archivo, la IA la lee de la página, o una página falsa la recibe | Cifrado con la maestra; se escribe, se envía y se tapa; solo en el sitio exacto y si la persona elige cada vez | RF-84 |
 | Versión nueva de Malacate | Alguien cambia el instalador, o hace pasar uno viejo por nuevo | Va firmado junto con su número; la app comprueba las dos cosas antes de instalar y nunca vuelve a una anterior. La llave vive solo en GitHub y en la copia de MiguelRumbo; los pull requests ensayan con otra de un solo uso | RF-85 |
+| Extensiones | Una IA usa un contenedor o una base que la persona no le dio | Apagadas de fábrica; se prestan de una en una y se comprueba en cada uso | RF-92 |
+| Extensiones | Se aprueba una cosa y se hace otra | Se vuelve a preparar justo antes; si cambió, se rechaza | RF-92 |
+| Docker | Una IA borra datos o sale del contenedor por una carpeta montada | No puede crear ni quitar; encender, detener y ejecutar siempre preguntan, también en Sin freno | RF-93 |
+| Docker | Un nombre se vuelve opción del programa, o este no termina | Solo pasan identificadores; hora límite y tope de salida | RF-93 |
+| Bases de datos | Una consulta que parece leer borra | La transacción es de solo lectura en la base, con una sola orden | RF-94 |
+| Bases de datos | La contraseña queda guardada o la ve una IA | Solo en la memoria; se tapa en los errores y no viaja a las IAs | RF-94 |
+| Bases de datos | Alguien en la red lee o se hace pasar por el servidor | Fuera de este equipo se propone cifrado y comprobado; lo demás se elige con el aviso a la vista | RF-94 |
+| Bases de datos | Se abren los datos de Malacate | Se rechazan, también por un enlace | RF-94 |
 
 ## Riesgos abiertos
 
@@ -133,6 +141,9 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - **Lo programado** usa los permisos que la persona ya dio para siempre en ese proyecto, igual que cualquier hilo en Auto.
 - **La terminal** ejecuta lo que se escriba con los permisos de la persona y sin freno, como cualquier terminal. Una IA podría dejar en la carpeta un archivo que se ejecute al correr un comando ahí.
 - Quien use Antigravity y ya tenga un servidor propio llamado `malacate` en su configuración podría confundir a la IA.
+- **Lo que una IA lee de una base o un contenedor prestado** llega a su empresa. La pantalla lo avisa; no hay forma de saber si esos datos son delicados.
+- **Ejecutar dentro de un contenedor** puede tocar las carpetas que tenga montadas. Cada comando de una IA se pregunta, pero lo aprueba la persona.
+- **«Solo leer» en una base** no cubre una función propia de esa base con efectos fuera de la transacción. Para una base importante conviene un usuario que solo pueda leer.
 - `git add .` puede guardar un `.env` que el proyecto no ignore. Publicarlo siempre pregunta.
 - Una IA podría saltarse los límites de los ayudantes ejecutando otra CLI desde la terminal.
 

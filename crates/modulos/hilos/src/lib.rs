@@ -24,6 +24,7 @@ use contratos::contexto::Contexto;
 use contratos::cuotas::Cuotas;
 use contratos::delegacion::Delegacion;
 use contratos::escritorio::Escritorio;
+use contratos::extensiones::Extensiones;
 use contratos::git::{Cambios, Detalle, Git, Juntada};
 use contratos::hilos::*;
 use contratos::instrucciones::Instrucciones;
@@ -59,6 +60,7 @@ pub struct Servicios {
     pub instrucciones: Arc<dyn Instrucciones>,
     pub navegador: Arc<dyn Navegador>,
     pub escritorio: Arc<dyn Escritorio>,
+    pub extensiones: Arc<dyn Extensiones>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.

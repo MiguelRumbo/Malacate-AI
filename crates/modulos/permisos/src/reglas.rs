@@ -55,6 +55,7 @@ fn nombres(accion: &Accion, lugar: &Lugar) -> Vec<String> {
         }
         Accion::Navegar { sitio, que, .. } => vec![llano(sitio), llano(que)],
         Accion::Manejar { ventana, que, .. } => vec![llano(ventana), llano(que)],
+        Accion::Extension { donde, que, .. } => vec![llano(donde), llano(que)],
         // Contestar no hace nada: ningún freno le toca.
         Accion::Preguntar { .. } => Vec::new(),
         Accion::Desconocida { que } => vec![llano(que)],

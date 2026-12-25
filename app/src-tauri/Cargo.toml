@@ -17,6 +17,7 @@ tauri-build = { version = "2.8", features = [] }
 
 [dependencies]
 aprendizaje.workspace = true
+bases.workspace = true
 consumo.workspace = true
 contexto.workspace = true
 contratos.workspace = true
@@ -24,6 +25,8 @@ credenciales.workspace = true
 cuotas.workspace = true
 delegacion.workspace = true
 escritorio.workspace = true
+docker.workspace = true
+extensiones.workspace = true
 git.workspace = true
 github.workspace = true
 hilos.workspace = true

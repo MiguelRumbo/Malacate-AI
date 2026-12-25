@@ -78,7 +78,7 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
   const siempre = t.siempre[accion.tipo === "Conector" || accion.tipo === "Navegar" ? accion.tipo : "Ejecutar"];
   return (
     <BloqueGrana
-      titulo={accion.tipo === "Navegar" ? t.navegar[accion.dato.paso] : t.titulos[accion.tipo]}
+      titulo={accion.tipo === "Navegar" ? t.navegar[accion.dato.paso] : accion.tipo === "Extension" ? t.extension[accion.dato.paso] : t.titulos[accion.tipo]}
       comando={valorDe(solicitud.accion)}
       nota={visible(solicitud.motivo)}
       acciones={

@@ -883,3 +883,16 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado en Linux, sin gastar:** qué cargan Claude Code 2.1.358 y Codex 0.180.0, con servidores de modelo falsos; y en la ventana, con IAs simuladas, el recorrido completo: los archivos quedaron idénticos.
 **Sin comprobar:** interpretar con una IA real, Antigravity de verdad y Windows.
 **Pendiente:** el dibujo en `diseno/`.
+
+## 2026-12-25: Extensiones, Docker y bases de datos
+
+- [MiguelRumbo] Un apartado para prender y apagar módulos, administrar Docker desde Malacate, y conectarse a una base para ejecutar comandos y consultas.
+- [MiguelRumbo] Sí a la librería `sqlx`. Usa DynamoDB, y para ella: «Mejor con la AWS CLI».
+- [Claude→MiguelRumbo] Todo viene apagado, y una IA solo ve lo que se le presta, de uno en uno. Lo que cambia algo pregunta siempre, también en Sin freno → [ADR 0043](adr/0043-extensiones-y-docker.md).
+- [Claude→MiguelRumbo] Las conexiones nacen solo para leer y el candado lo pone la base; la contraseña no se guarda → [ADR 0044](adr/0044-bases-de-datos.md).
+
+**Hecho:** «Extensiones» en la barra, las pantallas de Docker y de Bases de datos, y las herramientas para las IAs (RF-92 a RF-94). [Guía para probarlo](guias/probar-las-extensiones.md).
+**Comprobado en Linux, con servidores de prueba y datos inventados:** Docker 29, PostgreSQL 17, MySQL 8.4, MariaDB 11, SQLite y DynamoDB Local. En la ventana: ejecutar, detener y encender un contenedor; consultar y cambiar datos con el sí; y una IA simulada que pide permiso para reiniciar un contenedor.
+**Se vio de paso:** `WITH … DELETE` y `EXPLAIN ANALYZE DELETE` parecen lecturas y borran; la transacción de solo lectura los detuvo.
+**Sin comprobar:** Docker Desktop y los servidores en Windows, una cuenta de AWS de verdad y una IA real.
+**Pendiente:** que MiguelRumbo lo pruebe en su PC, y su palabra para unirlo a `main`.

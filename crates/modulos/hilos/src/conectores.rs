@@ -95,6 +95,9 @@ impl Interno {
         if !ciego && self.repo.ajustes().is_ok_and(|a| a.escritorio) {
             ofrecidas.extend(self.servicios.escritorio.empezar(hilo, ia));
         }
+        if !ciego {
+            ofrecidas.extend(self.servicios.extensiones.ofrecidas());
+        }
         let (consultas, recibe) = mpsc::channel();
         let nombrada = |o: &Ofrecida| Nombrada {
             clave: format!("malacate/{}", o.clave),
@@ -123,7 +126,10 @@ impl Interno {
         // Los de los conectores siempre llevan «__».
         let de = |prefijo: &str| suya.clave.starts_with(prefijo) && !suya.clave.contains("__");
         let (del_navegador, del_escritorio) = (de("navegador_"), de("escritorio_"));
-        let accion = if del_navegador {
+        let de_extension = suya.clave.starts_with("extension_") && !suya.clave.contains("__");
+        let accion = if de_extension {
+            self.servicios.extensiones.preparar(clave, datos)?
+        } else if del_navegador {
             self.servicios.navegador.preparar(hilo, clave, datos)?
         } else if del_escritorio {
             self.servicios.escritorio.preparar(hilo, clave, datos)?
@@ -139,6 +145,9 @@ impl Interno {
             Ok(Decision::Permitir | Decision::Contestar(_)) => {}
             Ok(Decision::Negar { motivo }) => return Err(motivo),
             Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Err(YA_NO.into()),
+        }
+        if de_extension {
+            return self.servicios.extensiones.usar(clave, datos, &permitida).map(Dicho::from);
         }
         if del_navegador {
             return self.servicios.navegador.usar(hilo, clave, datos, &permitida).map(Dicho::from);

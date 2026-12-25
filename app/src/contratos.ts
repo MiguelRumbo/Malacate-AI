@@ -113,6 +113,14 @@ delicado: boolean,
 /**
  * Lo que va a hacer, con las palabras de la IA y lo que se manda de verdad.
  */
+que: string, } } | { "tipo": "Extension", "dato": { paso: PasoExtension, 
+/**
+ * «Docker: tienda-web».
+ */
+donde: string, 
+/**
+ * La orden o la consulta, tal cual.
+ */
 que: string, } } | { "tipo": "Preguntar", "dato": { preguntas: Array<Pregunta>, } } | { "tipo": "Desconocida", "dato": { que: string, } };
 
 export type Solicitud = { id: number, hilo: number, accion: Accion, motivo: string, 
@@ -1494,3 +1502,117 @@ sigue: number | null,
 veces: Array<Vez>, };
 
 export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "Base", "dato": string };
+
+export type PasoExtension = "Ver" | "Leer" | "Cambiar";
+
+export type Extension = "Docker" | "Bases";
+
+export type EstadoExtension = { cual: Extension, 
+/**
+ * Vienen apagadas.
+ */
+encendida: boolean, };
+
+export type AccesoIa = "Nada" | "Leer" | "Cambiar";
+
+export type EstadoDocker = { "tipo": "SinPrograma" } | { "tipo": "SinServicio", "dato": string } | { "tipo": "Listo", "dato": { version: string, 
+/**
+ * `default`, `desktop-linux`…
+ */
+contexto: string, 
+/**
+ * Es de otro equipo, y dónde está. Lo que se haga aquí pasa allá.
+ */
+remoto: string | null, } };
+
+export type Marcha = "Corriendo" | "Pausado" | "Reiniciando" | "Detenido";
+
+export type Contenedor = { id: string, nombre: string, imagen: string, marcha: Marcha, 
+/**
+ * Como lo dice Docker: «Up 3 hours (healthy)».
+ */
+detalle: string, puertos: string, 
+/**
+ * El proyecto de Compose al que pertenece.
+ */
+grupo: string | null, ia: AccesoIa, };
+
+export type MedidaDocker = { id: string, 
+/**
+ * Ya escritas por Docker: «0.35%» y «48MiB / 15.6GiB».
+ */
+cpu: string, memoria: string, };
+
+export type ImagenDocker = { id: string, 
+/**
+ * `None`: quedó sin nombre.
+ */
+nombre: string | null, tamano: string, creada: string, };
+
+export type OrdenDocker = "Encender" | "Detener" | "Reiniciar" | "Pausar" | "Seguir" | "Quitar";
+
+export type SalidaDocker = { 
+/**
+ * 0 si salió bien.
+ */
+codigo: number, texto: string, };
+
+export type ErrorDocker = { "tipo": "Apagada" } | { "tipo": "SinPrograma" } | { "tipo": "SinServicio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "EnMarcha" } | { "tipo": "EnUso" } | { "tipo": "OrdenVacia" } | { "tipo": "MuyLargo" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string };
+
+export type ClaseServidor = "Postgres" | "MySql";
+
+export type Cifrado = "Comprobado" | "SinComprobar" | "Ninguno";
+
+export type DondeBase = { "tipo": "Servidor", "dato": { clase: ClaseServidor, servidor: string, puerto: number, base: string, usuario: string, cifrado: Cifrado, } } | { "tipo": "Archivo", "dato": { ruta: string, } } | { "tipo": "Dynamo", "dato": { 
+/**
+ * Vacío: el de siempre.
+ */
+perfil: string, 
+/**
+ * Vacía: la del perfil.
+ */
+region: string, 
+/**
+ * Una de este equipo, como `http://localhost:8000`. Vacía: la de AWS.
+ */
+local: string, } };
+
+export type FichaBase = { nombre: string, donde: DondeBase, 
+/**
+ * Aquí nadie cambia nada, tampoco la persona. Así nace.
+ */
+solo_lectura: boolean, };
+
+export type Conexion = { id: number, ficha: FichaBase, ia: AccesoIa, 
+/**
+ * Ya entró. La contraseña vive en la memoria hasta cerrarla, apagar la extensión o cerrar la app.
+ */
+abierta: boolean, };
+
+export type Tabla = { esquema: string, nombre: string, vista: boolean, 
+/**
+ * Vacías en DynamoDB hasta pedirlas con `columnas`.
+ */
+columnas: Array<Columna>, };
+
+export type Columna = { nombre: string, tipo: string, };
+
+export type Filas = { columnas: Array<string>, 
+/**
+ * `None` es NULL.
+ */
+filas: Array<Array<string | null>>, 
+/**
+ * Había más y no se leyeron, o alguna celda se cortó.
+ */
+cortado: boolean, 
+/**
+ * Cuántas filas cambió, si no era para leer.
+ */
+cambiadas: number | null, 
+/**
+ * Milisegundos.
+ */
+tardo: number, };
+
+export type ErrorBases = { "tipo": "Apagada" } | { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "YaEsta" } | { "tipo": "DatoInvalido", "dato": string } | { "tipo": "MuyLargo" } | { "tipo": "Cerrada" } | { "tipo": "NoEntra", "dato": string } | { "tipo": "SinCertificado" } | { "tipo": "PideCifrado" } | { "tipo": "NoCifra" } | { "tipo": "DeMalacate" } | { "tipo": "SinPrograma" } | { "tipo": "ConsultaVacia" } | { "tipo": "SoloLectura" } | { "tipo": "PideConfirmar" } | { "tipo": "UnaALaVez" } | { "tipo": "Detenida" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string } | { "tipo": "Base", "dato": string };

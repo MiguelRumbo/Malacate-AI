@@ -113,6 +113,14 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-71 | Mandar un trabajo a la nube de una IA y seguirlo aquí. Se cumple cuando antes se ve qué sale y a quién, cada proyecto dice quién puede recibirlo, solo va lo que ya está en GitHub y lo que vuelve se pasa a un hilo | nube | 6 |
 | RF-72 | Dejar que una IA use la ventana de otra app. Se cumple cuando la persona elige cuál, la IA solo ve esa, pregunta otra vez antes de borrar, enviar, comprar o cerrar, no actúa sobre algo que cambió y mover el ratón la detiene | escritorio | 6 |
 
+## Extensiones
+
+| Código | Requisito | Módulo | Se cumple cuando… |
+|---|---|---|---|
+| RF-92 | Prender y apagar extensiones, y decidir qué puede usar una IA | extensiones, permisos | Vienen apagadas; apagada no hace nada aunque se le pida; una IA solo ve lo prestado, y todo cambio pregunta, también en Sin freno |
+| RF-93 | Administrar los contenedores de Docker | docker | Se ven, encienden, detienen y leen, y se ejecuta un comando dentro; quitar pregunta y nunca borra volúmenes; sin Docker, dice qué falta |
+| RF-94 | Conectarse a una base de datos y ejecutar consultas | bases | PostgreSQL, MySQL, MariaDB, SQLite y DynamoDB; en «solo leer» la base impide cambiar algo aunque la consulta lo disimule; la contraseña no queda en ningún archivo |
+
 ## Cómo debe comportarse
 
 | Código | Requisito | Se comprueba con… |

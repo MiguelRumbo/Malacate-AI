@@ -33,6 +33,8 @@ export function valorDe({ tipo, dato }: Accion): string {
       return `${enUnaLinea(dato.sitio)}\n\n${dato.que}`;
     case "Manejar":
       return dato.ventana ? `${enUnaLinea(dato.ventana)}\n\n${dato.que}` : dato.que;
+    case "Extension":
+      return `${enUnaLinea(dato.donde)}\n\n${dato.que}`;
     case "Preguntar":
       return dato.preguntas.map((p) => p.texto).join("\n\n");
     case "Desconocida":

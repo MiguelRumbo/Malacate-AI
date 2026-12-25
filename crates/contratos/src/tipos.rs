@@ -7,6 +7,7 @@ use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
+use crate::bases::{Cifrado, ClaseServidor, Columna, Conexion, DondeBase, ErrorBases, FichaBase, Filas, Tabla};
 use crate::capacidades::{
     Capacidad, ClaseDeHallazgo, Conector, EnTuEquipo, ErrorCapacidades, EstadoConector, FichaConector, Herramienta,
     Skill,
@@ -18,8 +19,12 @@ use crate::consumo::{
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Prueba, Recuerdo};
 use crate::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
+use crate::docker::{
+    Contenedor, ErrorDocker, EstadoDocker, ImagenDocker, Marcha, MedidaDocker, OrdenDocker, SalidaDocker,
+};
 use crate::equipo::{Equipo, Uso};
 use crate::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
+use crate::extensiones::{AccesoIa, EstadoExtension, Extension};
 use crate::git::*;
 use crate::github::*;
 use crate::instrucciones::{
@@ -240,6 +245,27 @@ fn tipos_de_pantalla_al_dia() {
         Vez,
         Cita,
         ErrorAgenda,
+        PasoExtension,
+        Extension,
+        EstadoExtension,
+        AccesoIa,
+        EstadoDocker,
+        Marcha,
+        Contenedor,
+        MedidaDocker,
+        ImagenDocker,
+        OrdenDocker,
+        SalidaDocker,
+        ErrorDocker,
+        ClaseServidor,
+        Cifrado,
+        DondeBase,
+        FichaBase,
+        Conexion,
+        Tabla,
+        Columna,
+        Filas,
+        ErrorBases,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
     let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");
