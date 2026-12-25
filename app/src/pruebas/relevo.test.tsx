@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { App } from "../App";
 import type { Contenido, Evento, Ia } from "../contratos";
 import { textos } from "../textos/es";
-import { eleccionValida } from "../modulos/motores/motores";
+import { eleccionValida } from "../modulos/motores/eleccion";
 import { cuota, decision, doble, ev, motor, paquete, proyecto, texto } from "./doble";
 
 const caja = () => screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Mensaje" });

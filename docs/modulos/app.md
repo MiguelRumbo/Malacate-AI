@@ -38,9 +38,9 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Panel: Detalles | Carpeta, rama, contexto, conectores, quién sigue si la IA se agota, archivos que hizo cada una y «Este equipo» | `modulos/hilos/Entorno.tsx`, `EsteEquipo.tsx` |
 | Panel: Cambios | Último turno, todo el hilo o sin guardar; un archivo a la vez, con comentario por línea y las notas sin enviar. Ampliado es la pantalla 07 del diseño | `modulos/git/Cambios.tsx`, `Codigo.tsx`, `Notas.tsx` |
 | Panel: Archivos | Los de la copia, por carpeta o buscando, solo para leer | `modulos/git/ArchivosHilo.tsx` |
-| Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `acciones.ts` |
+| Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `comandos.ts` |
 | Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
-| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/motores.ts`, `Controles.tsx` |
+| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
 | Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |
 | Hilos en la barra | Bajo cada proyecto, que se pliega: marca, estado en palabras, tiempo y color de la IA (dos si hubo relevo). Primero lo que urge; el orden solo cambia con el cursor fuera. Los terminados se pliegan | `modulos/proyectos/BarraProyectos.tsx`, `ui/estados.ts` |
 | Abrir hilo | Nombre, qué debe lograr, IA y modo (si la persona siempre elige lo mismo, ya viene puesto y lo dice). Avisa cuántos archivos sin guardar no viajan; sin Git, explica por qué no se puede | `modulos/hilos/AbrirHilo.tsx` |

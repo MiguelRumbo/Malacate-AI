@@ -3,7 +3,7 @@ import type { Ia, Modo } from "../../contratos";
 import type { Motor } from "../../puente";
 import { textos } from "../../textos/es";
 import { Menu } from "../../ui/Menu";
-import { puede, type Eleccion } from "./motores";
+import { puede, type Eleccion } from "./eleccion";
 
 const t = textos.menus;
 const nombres: Record<string, string> = textos.esfuerzos.nombres;

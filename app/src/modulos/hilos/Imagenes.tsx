@@ -2,7 +2,7 @@ import { ImagePlus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
-import { preparar, TIPOS } from "../../ui/imagen";
+import { preparar, TIPOS } from "../../ui/preparar";
 import { Boton } from "../../ui/Boton";
 import { Imagen } from "../../ui/Imagen";
 

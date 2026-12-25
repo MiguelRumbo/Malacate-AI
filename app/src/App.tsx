@@ -37,7 +37,7 @@ import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
 import { sinCuota } from "./modulos/motores/cuotas";
 import { Motores } from "./modulos/motores/Motores";
-import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/motores";
+import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/eleccion";
 import { Relevo } from "./modulos/motores/Relevo";
 import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
 import { PaginaIa } from "./modulos/navegador/PaginaIa";

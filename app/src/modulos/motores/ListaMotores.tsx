@@ -6,7 +6,7 @@ import { hora } from "../../ui/hora";
 import { useAhora } from "../../ui/useAhora";
 import { llena, sinCuota } from "./cuotas";
 import { Medidor } from "./Medidor";
-import { usable } from "./motores";
+import { usable } from "./eleccion";
 import "./motores.css";
 
 const t = textos.motores;

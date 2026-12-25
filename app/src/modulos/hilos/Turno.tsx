@@ -10,7 +10,7 @@ import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
 import { visible } from "../../ui/BloqueGrana";
 import { esHoy, hora } from "../../ui/hora";
-import { archivosDe, comandoDe } from "./acciones";
+import { archivosDe, comandoDe } from "./comandos";
 import { Imagenes } from "./Imagenes";
 import { LineaAyudante } from "./LineaAyudante";
 import { Nudo } from "./Nudo";

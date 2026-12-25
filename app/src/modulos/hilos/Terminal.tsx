@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
-import { comandoDe } from "./acciones";
+import { comandoDe } from "./comandos";
 import { useHilo } from "./useHilo";
 import "./Terminal.css";
 

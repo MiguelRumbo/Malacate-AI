@@ -3,10 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
 import { textos } from "../textos/es";
-import { preparar } from "../ui/imagen";
+import { preparar } from "../ui/preparar";
 import { doble, ev } from "./doble";
 
-vi.mock("../ui/imagen", async (original) => ({ ...(await original<object>()), preparar: vi.fn(async () => new Uint8Array([1])) }));
+vi.mock("../ui/preparar", async (original) => ({ ...(await original<object>()), preparar: vi.fn(async () => new Uint8Array([1])) }));
 
 const t = textos.imagenes;
 const foto = new File(["x"], "foto.png", { type: "image/png" });
