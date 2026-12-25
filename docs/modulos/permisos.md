@@ -92,7 +92,7 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 
 ### Lo que el freno no puede ver
 
-- **Lo que hace por dentro** una prueba, una compilación, una instalación o un gancho de Git. La IA puede editar una prueba y después correrla. Aceptarlo es el costo de no preguntar; contenerlo pide aislar el proceso.
+- **Lo que hace por dentro** una prueba, una compilación, una instalación o un gancho de Git. La IA puede editar una prueba y después correrla. Aceptarlo es el costo de no preguntar; lo contiene [`aislamiento`](aislamiento.md).
 - Lo que la CLI no consulta.
 - Cambios en el disco entre la decisión y la ejecución, hechos por otro proceso.
 - La configuración personal del shell, de Git y de cada herramienta: alias, `PATH`, programas externos.

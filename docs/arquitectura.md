@@ -12,6 +12,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 |---|---|
 | Qué carpeta o qué IAs usa un proyecto | [`proyectos`](modulos/proyectos.md) |
 | El chat, los hilos, la cola de mensajes o los resúmenes | [`hilos`](modulos/hilos.md) |
+| Hasta dónde alcanza una IA y cómo se cumple | [`aislamiento`](modulos/aislamiento.md) |
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
 | Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
 | Qué se manda a la nube de una IA y a cuál | [`nube`](modulos/nube.md) |
@@ -72,6 +73,7 @@ malacate-ai/
 │   └── modulos/
 │       ├── proyectos/
 │       ├── hilos/
+│       ├── aislamiento/
 │       ├── motores/
 │       │   └── src/adaptadores/   claude, codex, antigravity, simulado
 │       ├── credenciales/
@@ -144,6 +146,9 @@ flowchart LR
   hilos --> capacidades
   hilos --> navegador
   capacidades --> permisos
+  motores --> aislamiento
+  capacidades --> aislamiento
+  pipelines --> aislamiento
 ```
 
 Las líneas punteadas son etapas posteriores.
@@ -153,7 +158,8 @@ Las líneas punteadas son etapas posteriores.
 | Módulo | Ofrece | Usa | Apagable | Etapa |
 |---|---|---|---|---|
 | `nucleo` | registro, eventos, configuración, base de datos | nada | no | 1 |
-| `motores` | sesiones con cada IA | nada | cada motor por separado | 0 |
+| `aislamiento` | lo que el sistema no deja hacer a una IA, un conector o un comando | nada | con el modo Abierto, por proyecto | 6 |
+| `motores` | sesiones con cada IA | `aislamiento` | cada motor por separado | 0 |
 | `proyectos` | proyectos y sus reglas | nada | no | 1 |
 | `permisos` | decidir si una acción procede | nada | no | 0–1 |
 | `contexto` | paquete de contexto y memoria | nada | no | 1 |
@@ -167,7 +173,7 @@ Las líneas punteadas son etapas posteriores.
 | `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `consumo`, `cuotas`, `proyectos` | sí | 2 |
 | `github` | pull requests e issues | `git` | sí | 3 |
 | `agentes` | oficios con instrucciones, para cualquier IA | nada | uno por uno | 4 |
-| `capacidades` | conectores y skills para cualquier IA | `permisos` | sí | 4 |
+| `capacidades` | conectores y skills para cualquier IA | `permisos`, `aislamiento` | sí | 4 |
 | `pipelines` | pasos en orden, con paradas | `hilos` | sí | 5 |
 | `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
@@ -279,3 +285,4 @@ stateDiagram-v2
 - [0012: encerrar a Antigravity en su copia](adr/0012-encierro-de-antigravity.md)
 - [0013: relevo entre IAs](adr/0013-relevo-entre-ias.md)
 - [0014: contexto, reglas y rescate de copias](adr/0014-contexto-y-rescate.md)
+- [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

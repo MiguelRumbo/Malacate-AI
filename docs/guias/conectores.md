@@ -36,7 +36,7 @@ chmod 600 ~/.config/environment.d/malacate.conf
 read -rs GITHUB_TOKEN && export GITHUB_TOKEN && cargo run -p malacate
 ```
 
-**Windows.** Busca «Editar las variables de entorno de esta cuenta», agrega una nueva y vuelve a abrir Malacate. Falta probarlo.
+**Windows.** Busca «Editar las variables de entorno de esta cuenta», agrega una nueva y vuelve a abrir Malacate. Falta probarlo. Ahí la clave queda en el registro, que las IAs leen aunque trabajen aisladas ([por qué](../modulos/aislamiento.md#lo-que-sigue-expuesto)): para una clave delicada, abre Malacate desde una PowerShell donde la pusiste con `$env:NOMBRE = "…"`.
 
 Las demás aplicaciones que abras también podrán leer una variable puesta de forma permanente. Usa una clave con los permisos justos.
 

@@ -187,3 +187,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Toda ruta se resuelve con `nucleo::ruta_real`. La que escribe otro programa, como Git con `C:/…`, se reescribe con el separador del sistema antes de darla a la pantalla.
 - **Cómo detectarlo:** `clippy.toml` rechaza `canonicalize`. Correr `cargo test -p hilos` en Windows antes de publicar.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0024 · Un encierro se prueba desde adentro, no leyendo sus argumentos
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, motores
+- **Qué pasó:** Dentro del encierro se veía la carpeta personal completa, con las pruebas en verde.
+- **Causa:** Se montaba la carpeta del programa que se abre, y si esa contenía la personal la volvía a enseñar. Las pruebas revisaban lo que se tapaba, no lo que quedaba a la vista.
+- **Regla:** Cada cosa nueva que se deja ver adentro pasa por `abre_de_mas`, y el encierro se comprueba intentando leer una clave de mentira desde adentro.
+- **Cómo detectarlo:** `rf_90_cada_forma_de_saltarselo…` en Linux y en Windows, y «Comprobar ahora» en el equipo.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
