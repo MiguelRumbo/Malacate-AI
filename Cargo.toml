@@ -11,6 +11,7 @@ publish = false
 [workspace.dependencies]
 argon2 = { version = "0.6", default-features = false, features = ["alloc", "zeroize"] }
 aprendizaje = { path = "crates/modulos/aprendizaje" }
+bases = { path = "crates/modulos/bases" }
 chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
 consumo = { path = "crates/modulos/consumo" }
 contexto = { path = "crates/modulos/contexto" }
@@ -18,6 +19,11 @@ credenciales = { path = "crates/modulos/credenciales" }
 contratos = { path = "crates/contratos" }
 cuotas = { path = "crates/modulos/cuotas" }
 delegacion = { path = "crates/modulos/delegacion" }
+docker = { path = "crates/modulos/docker" }
+extensiones = { path = "crates/modulos/extensiones" }
+# Ya venían con Tauri: se nombran para hablar con las bases de datos.
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time"] }
 getrandom = "0.3"
 git = { path = "crates/modulos/git" }
 github = { path = "crates/modulos/github" }
@@ -35,8 +41,10 @@ permisos = { path = "crates/modulos/permisos" }
 proyectos = { path = "crates/modulos/proyectos" }
 reparto = { path = "crates/modulos/reparto" }
 serde = { version = "1", features = ["derive"] }
-rusqlite = { version = "0.44", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled", "limits"] }
 serde_json = "1"
+# PostgreSQL, MySQL y MariaDB. Sin su parte de SQLite: de eso se encarga `rusqlite`.
+sqlx = { version = "0.9", default-features = false, features = ["postgres", "mysql", "runtime-tokio", "tls-rustls-ring-native-roots"] }
 sysinfo = { version = "0.40", default-features = false, features = ["system", "disk"] }
 tempfile = "3"
 terminal = { path = "crates/modulos/terminal" }
