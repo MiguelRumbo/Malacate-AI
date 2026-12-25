@@ -52,7 +52,8 @@
 }
 
 /* Consumo y Ajustes van juntos al pie. */
-.app-consumo {
+.app-consumo,
+.app-version {
   margin-bottom: -12px;
 }
 
@@ -74,6 +75,25 @@
 .app-ajustes[aria-current="page"] {
   background: var(--superficie);
   color: var(--tinta);
+}
+
+.app-version {
+  padding-block: 4px;
+  text-align: left;
+  font-weight: 700;
+  color: var(--tinta);
+}
+
+.app-version svg {
+  flex: none;
+}
+
+.app-version small {
+  margin-left: auto;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+  white-space: nowrap;
 }
 
 .app-hoja {

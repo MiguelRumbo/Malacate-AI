@@ -99,3 +99,40 @@
   border-radius: var(--radio-bloque);
   background: var(--grana-velo);
 }
+
+.actualizacion {
+  display: flex;
+  position: fixed;
+  bottom: 16px;
+  left: calc(var(--barra) + 8px);
+  z-index: 20;
+  flex-direction: column;
+  gap: 10px;
+  width: min(440px, calc(100vw - var(--barra) - 24px));
+  max-height: calc(100vh - 32px);
+  padding: 16px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+.actualizacion-notas {
+  min-height: 0;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.actualizacion p {
+  margin: 0;
+  color: var(--tinta2);
+}
+
+.actualizacion [role="alert"] {
+  color: var(--grana-texto);
+}
+
+.actualizacion-botones {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}

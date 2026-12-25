@@ -23,6 +23,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Qué sabe una IA al empezar; archivos adjuntos, instrucciones y memoria | [`contexto`](modulos/contexto.md) |
 | Qué puede hacer una IA sin preguntar | [`permisos`](modulos/permisos.md) |
 | Ramas, worktrees, cambios y rescates | [`git`](modulos/git.md) |
+| Avisar de una versión nueva e instalarla | la busca [`github`](modulos/github.md); la instala [`app`](modulos/app.md) |
 | Pull requests, issues y publicar | [`github`](modulos/github.md) |
 | Agentes con instrucciones propias | [`agentes`](modulos/agentes.md) (etapa 4) |
 | Conectores (MCP) y skills | [`capacidades`](modulos/capacidades.md) (etapa 4) |

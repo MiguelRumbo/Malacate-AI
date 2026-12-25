@@ -82,7 +82,7 @@ test("rf_46_una_direccion_de_fuera_no_se_abre_y_una_salida_se_dice", async () =>
 
 test("rnf_06_apagada_no_hay_pestana_ni_con_el_teclado", async () => {
   localStorage.setItem("malacate.pestana.1", '"navegador"');
-  const { puente } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: false, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false } });
+  const { puente } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: false, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true } });
   await waitFor(() => expect(screen.queryByRole("tab", { name: "Navegador" })).toBeNull());
   fireEvent.keyDown(window, { code: "Digit5", key: "5", altKey: true });
   expect(screen.getByRole("tab", { name: "Detalles" }).getAttribute("aria-selected")).toBe("true");

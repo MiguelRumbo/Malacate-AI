@@ -58,6 +58,7 @@ import type {
   Nuevo,
   NuevoPull,
   PaginaDeIa,
+  VersionNueva,
   Paquete,
   Pipeline,
   Periodo,
@@ -310,6 +311,11 @@ export interface Puente {
   quitarRegla(id: number): Promise<void>;
   ajustes(): Promise<Ajustes>;
   cambiarAjustes(ajustes: Ajustes): Promise<void>;
+  versionInstalada(): Promise<string>;
+  /** `null`: no hay una más nueva. */
+  buscarVersion(): Promise<VersionNueva | null>;
+  /** `false`: la persona eligió seguir. */
+  actualizar(): Promise<boolean>;
   /** Mirarlo no cuenta como usarlo. */
   banco(): Promise<EstadoBanco>;
   crearBanco(maestra: string): Promise<void>;
@@ -504,6 +510,9 @@ export const puenteTauri: Puente = {
   quitarRegla: (id) => pedir("quitar_regla", { id }),
   ajustes: () => pedir("ajustes"),
   cambiarAjustes: (ajustes) => pedir("cambiar_ajustes", { ajustes }),
+  versionInstalada: () => pedir("version_instalada"),
+  buscarVersion: () => pedir("buscar_version"),
+  actualizar: () => pedir("actualizar"),
   banco: () => pedir("banco"),
   crearBanco: (maestra) => pedir("crear_banco", { maestra }),
   abrirBanco: (maestra) => pedir("abrir_banco", { maestra }),
@@ -643,7 +652,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -1007,6 +1016,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async quitarRegla(id) {
       reglas = reglas.filter((r) => r.id !== id);
     },
+    versionInstalada: async () => "0.1.1",
+    buscarVersion: async () => (escena === "actualizacion" ? { version: "0.1.2", notas: t.novedades } : null),
+    actualizar: async () => false,
     ajustes: async () => ({ ...ajustes }),
     async cambiarAjustes(nuevos) {
       ajustes = { ...nuevos };

@@ -121,7 +121,7 @@ test("RF-76: rf_76_dice_como_le_fue_y_lleva_a_su_hilo", async () => {
 });
 
 test("RF-76: rf_76_apagada_en_ajustes_lo_dice", async () => {
-  const ajustes = { apariencia: "Sistema" as const, fondo: "Tejido" as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: false, navegador: true, nube: false };
+  const ajustes = { apariencia: "Sistema" as const, fondo: "Tejido" as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: false, navegador: true, nube: false, buscar_versiones: true };
   const { usuario } = await abrir({ ajustes, agenda: [cita()] });
   expect(await screen.findByText(t.apagada)).toBeTruthy();
   await usuario.click(boton(t.editar("Revisar pendientes")));

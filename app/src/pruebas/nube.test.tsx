@@ -8,7 +8,7 @@ import { doble, hiloAparte, motor, proyecto } from "./doble";
 
 const t = textos.nube;
 const boton = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
-const ajustes = (nube: boolean): Ajustes => ({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube });
+const ajustes = (nube: boolean): Ajustes => ({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube, buscar_versiones: true });
 
 async function abrir(nube: boolean) {
   const usuario = userEvent.setup();

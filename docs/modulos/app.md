@@ -15,6 +15,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Unir los módulos concretos | `app/src-tauri/src/taller.rs` |
 | Lo que la pantalla puede pedir | `app/src-tauri/src/comandos.rs` |
 | Ventana, avisos y cierre | `app/src-tauri/src/main.rs` |
+| Comprobar e instalar una versión nueva | `app/src-tauri/src/actualizar.rs` ([ADR 0038](../adr/0038-malacate-se-actualiza.md)) |
 | IAs simuladas | `app/src-tauri/src/demo.rs` |
 | Hablar con el motor desde la pantalla | `app/src/puente.ts`, el único que importa Tauri |
 | Piezas, pantallas y textos | `app/src/ui/`, `app/src/modulos/`, `app/src/textos/es.ts` |
