@@ -78,8 +78,13 @@
 }
 
 .bases-tablas li li > span {
-  min-width: 0;
+  flex: none;
+  max-width: 65%;
   overflow-wrap: anywhere;
+}
+
+.bases-tablas li li > small {
+  text-align: right;
 }
 
 .bases-tablas details > .boton {
@@ -116,6 +121,8 @@
 }
 
 .bases-filas table {
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font: 400 12.5px/19px var(--letra-mono);
 }

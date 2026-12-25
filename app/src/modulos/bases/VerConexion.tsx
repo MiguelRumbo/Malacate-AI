@@ -7,7 +7,7 @@ import { Prestar } from "../../ui/Prestar";
 import "../../ui/Campo.css";
 import { Consultar } from "./Consultar";
 import { explicarBases } from "./explicar";
-import { claseDe } from "./palabras";
+import { claseDe, deEsteEquipo } from "./palabras";
 
 const t = textos.bases;
 
@@ -48,7 +48,7 @@ export function VerConexion({ puente, conexion: c, alCambiar, alEditar }: Props)
         {t.clases[claseDe(donde)]} · {lugar(c.ficha)}
         {c.ficha.solo_lectura && ` · ${t.soloLectura}`}
       </p>
-      {donde.tipo === "Servidor" && donde.dato.cifrado === "Ninguno" && <p>{t.cifradoDetalle.Ninguno}</p>}
+      {donde.tipo === "Servidor" && donde.dato.cifrado === "Ninguno" && !deEsteEquipo(donde.dato.servidor) && <p>{t.cifradoDetalle.Ninguno}</p>}
       {!c.abierta && (
         <form className="bases-form" onSubmit={abrir}>
           {donde.tipo === "Servidor" && (

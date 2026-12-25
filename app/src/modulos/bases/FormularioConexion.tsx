@@ -118,7 +118,7 @@ export function FormularioConexion({ puente, conexion, alGuardar, alCancelar }: 
         <Interruptor etiqueta={t.soloLectura} encendido={soloLectura} alCambiar={() => setSoloLectura(!soloLectura)} />
         <span>{t.soloLectura}</span>
       </div>
-      <p>{t.soloLecturaDetalle}</p>
+      <p>{!soloLectura ? t.conCambiosDetalle : clase === "Dynamo" ? t.soloLecturaDynamo : t.soloLecturaDetalle}</p>
       {error && <p role="alert">{error}</p>}
       <div className="partida-botones">
         <Boton type="submit" variante="principal" disabled={!listo || ocupado}>

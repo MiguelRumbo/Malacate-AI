@@ -81,7 +81,19 @@ fn entender(error: sqlx::Error) -> ErrorBases {
                 ErrorBases::Fallo(corto(e.message()))
             }
         }
-        otro => ErrorBases::Fallo(corto(&otro.to_string())),
+        otro => {
+            let texto = otro.to_string();
+            // sqlx no les da un tipo propio. Si cambia sus palabras, se enseñan tal cual.
+            if texto.contains("invalid peer certificate") {
+                ErrorBases::SinCertificado
+            } else if texto.contains("RSA auth backend disabled") {
+                ErrorBases::PideCifrado
+            } else if texto.contains("server does not support TLS") {
+                ErrorBases::NoCifra
+            } else {
+                ErrorBases::Fallo(corto(&texto))
+            }
+        }
     }
 }
 

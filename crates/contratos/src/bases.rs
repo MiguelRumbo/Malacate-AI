@@ -119,6 +119,12 @@ pub enum ErrorBases {
     Cerrada,
     /// El usuario o la contraseña no entran.
     NoEntra(String),
+    /// Su certificado no se pudo comprobar.
+    SinCertificado,
+    /// No acepta la contraseña si no va cifrada.
+    PideCifrado,
+    /// No sabe cifrar.
+    NoCifra,
     /// Ese archivo es de Malacate.
     DeMalacate,
     /// Falta la AWS CLI.

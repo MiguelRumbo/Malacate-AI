@@ -508,6 +508,8 @@ export const textos = {
     dynamoDetalle: "Malacate usa la sesión que ya iniciaste en la AWS CLI. No ve ni guarda tus claves de AWS.",
     soloLectura: "Solo para leer",
     soloLecturaDetalle: "Nadie cambia nada desde aquí, tampoco tú. La propia base lo impide.",
+    soloLecturaDynamo: "Nadie cambia nada desde aquí, tampoco tú. Malacate solo deja pasar un SELECT.",
+    conCambiosDetalle: "Lo que pueda cambiar datos te lo pregunta antes de ejecutarlo.",
     guardar: "Guardar",
     cancelar: "Cancelar",
     editar: "Cambiar",
@@ -562,6 +564,9 @@ export const textos = {
       YaEsta: "Ya hay una conexión con ese nombre.",
       MuyLargo: "Es demasiado largo.",
       Cerrada: "La conexión está cerrada. Ábrela otra vez.",
+      SinCertificado: "No se pudo comprobar que ese servidor sea quien dice ser. Si confías en esa red, elige «Cifrado, sin comprobar».",
+      PideCifrado: "Ese servidor no acepta la contraseña sin cifrar. Elige «Cifrado, sin comprobar».",
+      NoCifra: "Ese servidor no sabe cifrar. Si es de este equipo, elige «Sin cifrar».",
       DeMalacate: "Ese archivo es de Malacate y no se puede abrir aquí.",
       SinPrograma: "No encuentro la AWS CLI en este equipo. Instálala, cierra Malacate y ábrelo otra vez.",
       ConsultaVacia: "Escribe una consulta.",
@@ -1185,7 +1190,7 @@ export const textos = {
     extension: {
       Ver: "¿Puede ver lo que le prestaste?",
       Leer: "¿Puede leer esto?",
-      Cambiar: "¿Puede hacer esto? Puede cambiar o borrar datos",
+      Cambiar: "¿Puede hacer esto con lo que le prestaste?",
     },
     preguntas: {
       titulo: (n: number) => (n === 1 ? "La IA te pregunta" : `La IA te pregunta ${n} cosas`),

@@ -109,11 +109,25 @@ fn rf_94_mariadb_de_verdad() {
 
 #[test]
 #[ignore = "necesita los servidores de prueba"]
-fn rf_94_sin_un_certificado_de_verdad_no_entra() {
+fn rf_94_dice_que_cifrado_le_queda() {
     let mundo = Mundo::nuevo();
-    let id = mundo.guardar("MySQL", servidor(ClaseServidor::MySql, 53306, Cifrado::Comprobado), true);
-    let error = mundo.bases.abrir(id, Some(Secreto::nuevo(CLAVE.into()))).unwrap_err();
-    assert!(matches!(&error, ErrorBases::Fallo(que) if !que.contains(CLAVE)), "{error:?}");
+    // Quien ya entró cifrado una vez puede volver sin cifrar: MySQL lo recuerda. Este nunca ha entrado.
+    let id = abrir(&mundo, "Raíz", servidor(ClaseServidor::MySql, 53306, Cifrado::SinComprobar));
+    let crear = format!("DROP USER IF EXISTS nuevo; CREATE USER nuevo IDENTIFIED BY '{CLAVE}'");
+    mundo.bases.consultar(id, &crear, true).unwrap();
+
+    for (clase, puerto, cifrado, dice) in [
+        (ClaseServidor::MySql, 53306, Cifrado::Comprobado, ErrorBases::SinCertificado),
+        (ClaseServidor::MySql, 53306, Cifrado::Ninguno, ErrorBases::PideCifrado),
+        (ClaseServidor::Postgres, 55432, Cifrado::SinComprobar, ErrorBases::NoCifra),
+    ] {
+        let mut donde = servidor(clase, puerto, cifrado);
+        if let DondeBase::Servidor { usuario, .. } = &mut donde {
+            *usuario = "nuevo".into();
+        }
+        let id = mundo.guardar(&format!("{puerto} {cifrado:?}"), donde, true);
+        assert_eq!(mundo.bases.abrir(id, Some(Secreto::nuevo(CLAVE.into()))), Err(dice));
+    }
 }
 
 /// Con la AWS CLI y una DynamoDB de este equipo. No usa ninguna cuenta.

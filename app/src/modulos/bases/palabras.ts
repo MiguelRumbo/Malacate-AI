@@ -6,9 +6,11 @@ export const claseDe = (donde: DondeBase): Clase => (donde.tipo === "Servidor" ?
 
 export const PUERTOS: Record<ClaseServidor, number> = { Postgres: 5432, MySql: 3306 };
 
+export const deEsteEquipo = (servidor: string) => /^(localhost|127\.0\.0\.1|::1)$/i.test(servidor.trim());
+
 /** Lo que suele funcionar: una base de este equipo casi nunca trae un certificado que se pueda comprobar. */
 export function cifradoUsual(clase: ClaseServidor, servidor: string): Cifrado {
-  if (!/^(localhost|127\.0\.0\.1|::1)$/i.test(servidor.trim())) return "Comprobado";
+  if (!deEsteEquipo(servidor)) return "Comprobado";
   return clase === "MySql" ? "SinComprobar" : "Ninguno";
 }
 
