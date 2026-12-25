@@ -2,7 +2,7 @@
 
 [MiguelRumbo] pidió que la app avise de una versión nueva, la baje de GitHub y se actualice, sin buscar cada instalador. Eligió publicar en el repositorio privado.
 
-**Estado:** aprobado por MiguelRumbo el 2026-12-25. Tareas 1 a 5 construidas, menos el dibujo en `diseno/`. Falta la 6.
+**Estado:** aprobado por MiguelRumbo el 2026-12-25. Tareas 1 a 5 construidas, menos el dibujo en `diseno/`. La llave ya existe; falta la 6.
 
 ## Qué verá la persona
 

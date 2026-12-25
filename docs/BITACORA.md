@@ -839,3 +839,11 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Sin comprobar:** instalar de verdad una versión sobre otra, en Windows y en Ubuntu; la firma en GitHub; y las pruebas de `gh` simulado, que solo corren en Linux.
 **Pendiente:** la llave de firma la crea MiguelRumbo. Mientras `pubkey` esté vacía, no se instala ni se publica nada. Falta el dibujo en `diseno/`.
 **Se vio de paso:** `rf_83_se_vuelve_a_un_respaldo…` ya fallaba en Windows, porque la prueba deja la base abierta a propósito.
+
+## 2026-12-25: La llave que firma las versiones
+
+- [MiguelRumbo] Creó la llave de firma, la guardó en GitHub y unió el pull request de Windows.
+- [Claude→MiguelRumbo] La versión pasa a 0.1.1 en el mismo pull request que el actualizador.
+
+**Hecho:** la llave pública va dentro de la app. La privada no la vio ninguna IA.
+**Pendiente:** poner la etiqueta `v0.1.1`, instalarla a mano y probar el botón al pasar a la 0.1.2.

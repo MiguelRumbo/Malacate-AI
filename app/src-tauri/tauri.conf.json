@@ -11,7 +11,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDcyOTUwMzMxRDI0REIzNkUKUldSdXMwM1NNUU9WY25yVWF0Q2ZDalBKZWx4WGtiSnBVeSsvUFJCWllHdDhaY0NkTStqWEkzNDUK",
       "endpoints": ["https://sin-red.invalid"],
       "windows": { "installMode": "passive" }
     }
