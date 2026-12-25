@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.7.0.
+//! Contrato de `motores`, versión 0.8.0.
 
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
@@ -123,6 +123,12 @@ pub enum EventoMotor {
         bien: bool,
         salida: String,
     },
+    /// Archivos que la CLI dice haber leído. `sola`: los cargó al empezar, sin que nadie se lo pidiera. La que no lo
+    /// informa no manda nada.
+    Leyo {
+        rutas: Vec<PathBuf>,
+        sola: bool,
+    },
     /// El turno queda detenido hasta `Sesion::responder`.
     Permiso(SolicitudPermiso),
     Cuota(Vec<Ventana>),
@@ -189,6 +195,10 @@ pub trait Motor: Send + Sync {
     fn modos(&self) -> Vec<Modo>;
     /// En ese modo, lo que corre no puede salir a internet aunque la persona lo permita.
     fn sin_internet(&self, _: Modo) -> bool {
+        false
+    }
+    /// Dice qué archivos de instrucciones carga al empezar.
+    fn dice_que_carga(&self) -> bool {
         false
     }
     fn version(&self) -> Result<String, ErrorMotor>;

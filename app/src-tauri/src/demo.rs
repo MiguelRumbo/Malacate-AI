@@ -102,6 +102,75 @@ fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     Some(pasos)
 }
 
+/// Separa los renglones de los archivos como lo haría una IA, pero solo por unas palabras. `None`: no se le pide eso.
+fn interpretar(ia: Ia, mensaje: &str) -> Option<Vec<EventoMotor>> {
+    let (encargo, datos) = mensaje.split_once("\n<archivos>\n")?;
+    if !encargo.starts_with("Clasifica") {
+        return None;
+    }
+    let archivos: Value = serde_json::from_str(datos.split("\n</archivos>").next()?).ok()?;
+    let renglones = archivos.as_array()?.iter().flat_map(|a| {
+        let texto = a["contenido"].as_str().unwrap_or_default();
+        let sueltos = texto.lines().map(str::trim).filter_map(|l| l.strip_prefix("- "));
+        sueltos.map(|l| (a["archivo"].clone(), l.to_string())).collect::<Vec<_>>()
+    });
+    let hallazgos: Vec<Value> = renglones
+        .map(|(archivo, linea)| {
+            let baja = linea.to_lowercase();
+            let hay = |claves: &[&str]| claves.iter().any(|c| baja.contains(c));
+            let patron = linea.split('`').nth(1).unwrap_or_default();
+            let clase = if hay(&["nunca", "never", "prohibido", "no toques"]) {
+                "bloqueo"
+            } else if hay(&["sin preguntar", "without asking"]) && !patron.is_empty() {
+                "permiso"
+            } else {
+                "instruccion"
+            };
+            json!({"archivo": archivo, "clase": clase, "cita": linea, "texto": linea.replace('`', ""), "patron": patron})
+        })
+        .collect();
+    let respuesta = json!({ "hallazgos": hallazgos }).to_string();
+    let consumo = Consumo {
+        modelo: Some("grande".into()),
+        entrada_nueva: Some(mensaje.len() as u64 / 4),
+        cache_leida: Some(14_000),
+        salida: Some(respuesta.len() as u64 / 4),
+        ..Consumo::default()
+    };
+    // Antigravity contesta con texto, como la de verdad.
+    let dicho = match ia {
+        Ia::Antigravity => texto(&format!("```json\n{respuesta}\n```")),
+        _ => EventoMotor::ConFormato(respuesta),
+    };
+    // Unos segundos, para que se vea trabajar.
+    let piensa = (0..12).map(|_| texto(" "));
+    Some(piensa.chain([dicho, EventoMotor::Consumo(consumo)]).collect())
+}
+
+/// Lo que la de verdad diría que cargó, y con «abre CLAUDE.md», lo que abre.
+fn leer_archivos(ia: Ia, pedido: &Pedido) -> Vec<EventoMotor> {
+    let hay = |ruta: &&str| pedido.carpeta.join(ruta).is_file();
+    let mut pasos = Vec::new();
+    if ia == Ia::Claude {
+        let suyos: Vec<_> = ["CLAUDE.md", "CLAUDE.local.md"].into_iter().filter(hay).collect();
+        let suyos = if suyos.is_empty() { ["AGENTS.md"].into_iter().filter(hay).collect() } else { suyos };
+        let mut rutas: Vec<_> = suyos.into_iter().map(|r| pedido.carpeta.join(r)).collect();
+        let textos: String = rutas.iter().filter_map(|r| std::fs::read_to_string(r).ok()).collect();
+        rutas.extend(
+            textos.split_whitespace().filter_map(|p| p.strip_prefix('@')).filter(hay).map(|r| pedido.carpeta.join(r)),
+        );
+        pasos.extend((!rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: true }));
+    }
+    let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
+    let pedida = mensaje.split_whitespace().skip_while(|p| !p.eq_ignore_ascii_case("abre")).nth(1).unwrap_or_default();
+    if pedida.ends_with(".md") && hay(&pedida) {
+        pasos.push(EventoMotor::AccionInicia { id: "l1".into(), que: format!("Read: {pedida}") });
+        pasos.push(EventoMotor::AccionTermina { id: "l1".into(), bien: true, salida: "Leído".into() });
+        pasos.push(EventoMotor::Leyo { rutas: vec![pedida.into()], sola: false });
+    }
+    pasos
+}
+
 fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
     // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
@@ -355,6 +424,9 @@ impl Motor for Simulada {
             vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
         }
     }
+    fn dice_que_carga(&self) -> bool {
+        self.0 != Ia::Antigravity
+    }
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("simulada".into())
     }
@@ -388,6 +460,9 @@ impl Motor for Simulada {
         })
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        if let Some(pasos) = interpretar(self.0, &pedido.mensaje) {
+            return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: None }));
+        }
         cambiar(self.0, &pedido);
         let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
         let navega = mensaje.to_lowercase().contains("navega");
@@ -411,6 +486,7 @@ impl Motor for Simulada {
             pasos.extend([texto(&que), EventoMotor::Fin]);
             return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
         }
+        pasos.extend(leer_archivos(self.0, &pedido));
         if !pedido.imagenes.is_empty() {
             let pesan = pedido.imagenes.iter().filter_map(|r| std::fs::metadata(r).ok()).map(|m| m.len()).sum::<u64>();
             let varias = pedido.imagenes.len();

@@ -1,6 +1,6 @@
 //! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
 
-use super::{EnVivo, imagenes, segundos_unix, texto_de};
+use super::{EnVivo, imagenes, leidos_por, segundos_unix, texto_de};
 use crate::proceso::{self, Arranque};
 use crate::sesion::{Paso, SesionCli};
 use contratos::motores::*;
@@ -56,6 +56,9 @@ const CONSULTAR: &[&str] = &[
 /// Las del servidor de ayudantes (`delegacion`). Sus límites los pone la app: consultarlas sería pedir un sí por llamada.
 const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"];
 
+/// Con esta pregunta dice qué archivos de instrucciones cargó. No incluye los de una subcarpeta que carga después.
+const MEMORIA: &str = "memoria";
+
 pub struct MotorClaude;
 
 impl Motor for MotorClaude {
@@ -65,6 +68,10 @@ impl Motor for MotorClaude {
 
     fn modos(&self) -> Vec<Modo> {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
+    }
+
+    fn dice_que_carga(&self) -> bool {
+        true
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -217,6 +224,8 @@ struct Traductor {
     en_vivo: EnVivo,
     /// La acción con que entrega la respuesta con formato.
     entrega: Option<String>,
+    /// Los archivos que enseña cada acción sin terminar.
+    leyendo: HashMap<String, Vec<PathBuf>>,
 }
 
 impl Traductor {
@@ -232,6 +241,7 @@ impl Traductor {
             falta_sesion: false,
             en_vivo: EnVivo::default(),
             entrega: None,
+            leyendo: HashMap::new(),
         }
     }
 
@@ -343,10 +353,19 @@ impl Traductor {
                 Some("tool_use") if self.es_de_formato(texto_de(&bloque["name"]).as_str()) => {
                     self.entrega = Some(texto_de(&bloque["id"]));
                 }
-                Some("tool_use") => eventos.push(EventoMotor::AccionInicia {
-                    id: texto_de(&bloque["id"]),
-                    que: describir(bloque["name"].as_str().unwrap_or("acción"), &bloque["input"]),
-                }),
+                Some("tool_use") => {
+                    let (id, entrada) = (texto_de(&bloque["id"]), &bloque["input"]);
+                    let lee = match bloque["name"].as_str() {
+                        Some("Read") => entrada["file_path"].as_str().map(PathBuf::from).into_iter().collect(),
+                        Some("Bash") => leidos_por(entrada["command"].as_str().unwrap_or_default()),
+                        _ => Vec::new(),
+                    };
+                    if !lee.is_empty() {
+                        self.leyendo.insert(id.clone(), lee);
+                    }
+                    let que = describir(bloque["name"].as_str().unwrap_or("acción"), entrada);
+                    eventos.push(EventoMotor::AccionInicia { id, que });
+                }
                 _ => {}
             }
         }
@@ -524,7 +543,8 @@ impl crate::sesion::Traductor for Traductor {
         contenido.push(json!({"type":"text","text":self.pedido.mensaje}));
         // Sin imágenes va como siempre: las órdenes de la CLI solo se reconocen en un texto suelto.
         let contenido = if contenido.len() > 1 { contenido.into() } else { json!(self.pedido.mensaje) };
-        vec![control("inicio", "initialize"), mensaje_de(contenido)]
+        // Al final: la contesta mientras trabaja, sin gastar y sin que el mensaje espere.
+        vec![control("inicio", "initialize"), mensaje_de(contenido), control(MEMORIA, "get_context_usage")]
     }
 
     fn leer(&mut self, mensaje: &Value) -> Paso {
@@ -548,10 +568,13 @@ impl crate::sesion::Traductor for Traductor {
             Some("assistant") => self.respuesta_de_la_ia(mensaje, &mut paso.eventos),
             Some("user") => {
                 for bloque in mensaje["message"]["content"].as_array().into_iter().flatten() {
+                    let bien = bloque["is_error"] != true;
+                    let leidos = self.leyendo.remove(&texto_de(&bloque["tool_use_id"])).filter(|_| bien);
+                    paso.eventos.extend(leidos.map(|rutas| EventoMotor::Leyo { rutas, sola: false }));
                     if bloque["type"] == "tool_result" && self.entrega != Some(texto_de(&bloque["tool_use_id"])) {
                         paso.eventos.push(EventoMotor::AccionTermina {
                             id: texto_de(&bloque["tool_use_id"]),
-                            bien: bloque["is_error"] != true,
+                            bien,
                             salida: texto_de(&bloque["content"]),
                         });
                     }
@@ -563,6 +586,11 @@ impl crate::sesion::Traductor for Traductor {
                     self.rechazo = Some(info["resetsAt"].as_i64());
                 }
                 paso.eventos.extend(cuota_del_aviso(info).map(|v| EventoMotor::Cuota(vec![v])));
+            }
+            Some("control_response") if mensaje["response"]["request_id"] == MEMORIA => {
+                let archivos = mensaje["response"]["response"]["memoryFiles"].as_array().into_iter().flatten();
+                let rutas: Vec<PathBuf> = archivos.filter_map(|a| a["path"].as_str()).map(PathBuf::from).collect();
+                paso.eventos.extend((!rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: true }));
             }
             Some("control_request") => self.peticion(mensaje, &mut paso),
             Some("control_cancel_request") => {
@@ -785,6 +813,45 @@ mod pruebas {
         let dicho: Vec<_> = lee(&mut t, &vivo).into_iter().filter(|e| matches!(e, EventoMotor::Texto(_))).collect();
         assert_eq!(dicho, [EventoMotor::Texto("Vo".into()), EventoMotor::Texto("y.".into())]);
         assert!(!lee(&mut t, &turno()).iter().any(|e| matches!(e, EventoMotor::Texto(_))));
+    }
+
+    #[test]
+    fn rf_87_dice_lo_que_cargo_y_lo_que_abrio() {
+        let mut t = traductor(Modo::Auto);
+        let pregunta = t.abrir().pop().unwrap();
+        assert_eq!(pregunta["request"]["subtype"], "get_context_usage");
+        // Como contestó la 2.1.358.
+        let memoria = json!({"type":"control_response","response":{"subtype":"success","request_id":pregunta["request_id"],
+            "response":{"memoryFiles":[{"path":"/p/CLAUDE.md","type":"Project","tokens":10},
+                {"path":"/p/CLAUDE.local.md","type":"Local","tokens":10}]}}});
+        let rutas = vec!["/p/CLAUDE.md".into(), "/p/CLAUDE.local.md".into()];
+        assert_eq!(lee(&mut t, &[memoria]), [EventoMotor::Leyo { rutas, sola: true }]);
+        let usa = |id: &str, nombre: &str, entrada: Value| {
+            json!({"type":"assistant","parent_tool_use_id":null,
+                "message":{"content":[{"type":"tool_use","id":id,"name":nombre,"input":entrada}]}})
+        };
+        let sale = |id: &str, mal: bool| {
+            json!({"type":"user",
+                "message":{"content":[{"type":"tool_result","tool_use_id":id,"is_error":mal,"content":"x"}]}})
+        };
+        let mensajes = [
+            usa("a", "Read", json!({"file_path":"/p/AGENTS.md"})),
+            sale("a", false),
+            usa("b", "Read", json!({"file_path":"/p/negado.md"})),
+            sale("b", true),
+            usa("c", "Bash", json!({"command":"cat GEMINI.md"})),
+            sale("c", false),
+            usa("d", "Edit", json!({"file_path":"/p/CLAUDE.md"})),
+            sale("d", false),
+        ];
+        let leidos: Vec<_> = lee(&mut t, &mensajes)
+            .into_iter()
+            .filter_map(|e| match e {
+                EventoMotor::Leyo { rutas, sola: false } => Some(rutas),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(leidos, [vec![PathBuf::from("/p/AGENTS.md")], vec!["GEMINI.md".into()]]);
     }
 
     #[test]

@@ -80,6 +80,8 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
     if (por === "Esfuerzo") return (textos.esfuerzos.nombres as Record<string, string>)[clave] ?? visible(clave);
     if (por === "Tarea") return (textos.tareas as Record<string, string>)[clave] ?? visible(clave);
     if (por === "Proyecto") return proyectos.find((p) => String(p.id) === clave)?.nombre ?? t.numerado(t.proyecto, clave);
+    // Ningún hilo de verdad es el cero.
+    if (clave === "0") return textos.instrucciones.enConsumo;
     const uno = hilos.find((h) => String(h.id) === clave);
     return uno ? visible(nombreDe(uno)) : t.numerado(t.hilo, clave);
   }

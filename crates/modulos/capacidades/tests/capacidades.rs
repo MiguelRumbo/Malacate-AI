@@ -102,6 +102,9 @@ impl Permisos for Olvidos {
     fn agregar_freno(&self, _: i64, _: &str) -> Result<Regla, ErrorPermisos> {
         unreachable!()
     }
+    fn permitir_comando(&self, _: i64, _: &Path, _: &str) -> Result<Regla, ErrorPermisos> {
+        unreachable!()
+    }
     fn quitar_regla(&self, _: i64) -> Result<(), ErrorPermisos> {
         unreachable!()
     }

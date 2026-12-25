@@ -25,6 +25,7 @@ use contratos::cuotas::Cuotas;
 use contratos::delegacion::Delegacion;
 use contratos::git::{Cambios, Detalle, Git, Juntada};
 use contratos::hilos::*;
+use contratos::instrucciones::Instrucciones;
 use contratos::motores::{Ia, Modelo, Motor};
 use contratos::navegador::Navegador;
 use contratos::permisos::{Modo, Permisos, Respuesta};
@@ -54,6 +55,7 @@ pub struct Servicios {
     pub aprendizaje: Arc<dyn Aprendizaje>,
     pub agentes: Arc<dyn Agentes>,
     pub capacidades: Arc<dyn Capacidades>,
+    pub instrucciones: Arc<dyn Instrucciones>,
     pub navegador: Arc<dyn Navegador>,
     pub delegacion: Arc<dyn Delegacion>,
     pub motores: Vec<Arc<dyn Motor>>,

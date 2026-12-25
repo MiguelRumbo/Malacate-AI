@@ -21,6 +21,7 @@ delegacion = { path = "crates/modulos/delegacion" }
 getrandom = "0.3"
 git = { path = "crates/modulos/git" }
 github = { path = "crates/modulos/github" }
+instrucciones = { path = "crates/modulos/instrucciones" }
 hilos = { path = "crates/modulos/hilos" }
 motores = { path = "crates/modulos/motores" }
 agentes = { path = "crates/modulos/agentes" }

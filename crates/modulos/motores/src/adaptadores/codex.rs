@@ -32,6 +32,10 @@ impl Motor for MotorCodex {
         modo != Modo::SinFreno
     }
 
+    fn dice_que_carga(&self) -> bool {
+        true
+    }
+
     fn version(&self) -> Result<String, ErrorMotor> {
         let carpeta = std::env::temp_dir();
         let arranque = Arranque {
@@ -497,6 +501,15 @@ impl Traductor {
         let (Some(id), Some(modelo)) = (texto(&hilo["thread"]["id"]), texto(&hilo["model"])) else {
             return self.error("Codex no informó la conversación abierta");
         };
+        let cargo: Vec<PathBuf> = hilo["instructionSources"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .map(PathBuf::from)
+            .collect();
+        let cargo: Vec<EventoMotor> =
+            (!cargo.is_empty()).then_some(EventoMotor::Leyo { rutas: cargo, sola: true }).into_iter().collect();
         // Una política administrada puede cambiar lo pedido sin avisar.
         if self.frenado() && (hilo["approvalsReviewer"] != "user" || hilo["approvalPolicy"] != self.aprobacion()) {
             return self.error("Codex no aceptó consultar los permisos a Malacate");
@@ -516,7 +529,7 @@ impl Traductor {
             };
             let params = json!({"threadId": id, "target": sobre, "delivery": "inline"});
             let enviar = vec![json!({"id": 3, "method": "review/start", "params": params})];
-            return Paso { eventos: Vec::new(), enviar };
+            return Paso { eventos: cargo, enviar };
         }
         let plan = if self.pedido.modo == Modo::Plan { "plan" } else { "default" };
         let mut ajustes = json!({"model": modelo});
@@ -545,7 +558,7 @@ impl Traductor {
         }
         // El modo de colaboración se queda en el hilo, así que se dice en cada turno.
         params["collaborationMode"] = json!({"mode": plan, "settings": ajustes});
-        Paso { eventos: Vec::new(), enviar: vec![json!({"id": 3, "method": "turn/start", "params": params})] }
+        Paso { eventos: cargo, enviar: vec![json!({"id": 3, "method": "turn/start", "params": params})] }
     }
 
     fn turno_abierto(&mut self, id: &Value) -> Paso {
@@ -680,6 +693,9 @@ impl Traductor {
                 let bien = !bloqueado && item["status"].as_str().is_none_or(|s| s == "completed");
                 let enviar = if bloqueado { self.anotar_bloqueo() } else { Vec::new() };
                 eventos.push(EventoMotor::AccionTermina { id, bien, salida });
+                let acciones = item["commandActions"].as_array().into_iter().flatten().filter(|a| a["type"] == "read");
+                let rutas: Vec<PathBuf> = acciones.filter_map(|a| a["path"].as_str()).map(PathBuf::from).collect();
+                eventos.extend((bien && !rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: false }));
                 return Paso { eventos, enviar };
             }
             "model/rerouted" => self.modelo = texto(&p["toModel"]).or(self.modelo.take()),
@@ -940,6 +956,25 @@ mod pruebas {
             json!({"method": "turn/completed", "params": {"turn": {"id": "t1", "status": "completed"}}}),
         ];
         crate::adaptadores::tortura(|| Traductor::nuevo(pedido(Modo::Preguntar)), &muestras);
+    }
+
+    #[test]
+    fn rf_87_dice_lo_que_cargo_y_lo_que_abrio() {
+        let mut t = Traductor::nuevo(pedido(Modo::Auto));
+        t.abrir();
+        t.leer(&json!({"id": 1, "result": {"config": {}}}));
+        let mut abierto = hilo_abierto();
+        abierto["result"]["instructionSources"] = json!(["/p/AGENTS.md"]);
+        assert_eq!(t.leer(&abierto).eventos, [EventoMotor::Leyo { rutas: vec!["/p/AGENTS.md".into()], sola: true }]);
+        t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
+        let mut corre = |estado: &str| {
+            let item = json!({"type": "commandExecution", "id": estado, "command": "cat a.md; ls", "status": estado,
+                "commandActions": [{"type": "read", "command": "cat a.md", "name": "a.md", "path": "/p/a.md"},
+                    {"type": "listFiles", "command": "ls", "path": null}]});
+            aviso(&mut t, "item/completed", json!({ "item": item })).pop()
+        };
+        assert_eq!(corre("completed"), Some(EventoMotor::Leyo { rutas: vec!["/p/a.md".into()], sola: false }));
+        assert!(matches!(corre("declined"), Some(EventoMotor::AccionTermina { bien: false, .. })));
     }
 
     #[test]

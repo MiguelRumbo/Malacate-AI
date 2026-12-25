@@ -1,7 +1,7 @@
 //! Las skills: una carpeta con un `SKILL.md`, que Malacate copia entera.
 
 use contratos::capacidades::ErrorCapacidades;
-use nucleo::{crear_carpeta, es_credencial};
+use nucleo::{campo, crear_carpeta, es_credencial};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -99,13 +99,7 @@ pub fn presentacion(carpeta: &Path) -> Option<(String, String)> {
         return None;
     }
     let texto = fs::read_to_string(archivo).ok()?;
-    let mut lineas = texto.lines();
-    let cabecera: Vec<&str> = match lineas.next() {
-        Some(primera) if primera.trim_start_matches('\u{feff}').trim() == "---" => {
-            lineas.take_while(|l| l.trim_end() != "---").collect()
-        }
-        _ => Vec::new(),
-    };
+    let (cabecera, _) = nucleo::cabecera(&texto);
     let carpeta = carpeta.file_name()?.to_string_lossy().into_owned();
     let nombre = corto(&campo(&cabecera, "name").unwrap_or(carpeta), NOMBRE);
     let detalle = corto(&campo(&cabecera, "description")?, DETALLE);
@@ -115,21 +109,6 @@ pub fn presentacion(carpeta: &Path) -> Option<(String, String)> {
 fn corto(texto: &str, maximo: usize) -> String {
     let visibles = texto.split_whitespace().collect::<Vec<_>>().join(" ");
     visibles.chars().filter(|c| !c.is_control()).take(maximo).collect()
-}
-
-/// Un campo de la cabecera, en una línea o en varias con sangría. No es YAML completo: basta para estos dos.
-fn campo(cabecera: &[&str], nombre: &str) -> Option<String> {
-    let suya = |l: &&str| l.strip_prefix(nombre).and_then(|r| r.trim_start().strip_prefix(':')).is_some();
-    let donde = cabecera.iter().position(suya)?;
-    let valor = cabecera[donde].split_once(':')?.1.trim();
-    let siguen = cabecera[donde + 1..].iter().take_while(|l| l.is_empty() || l.starts_with([' ', '\t']));
-    let resto: Vec<&str> = siguen.map(|l| l.trim()).collect();
-    let marca = matches!(valor, "" | ">" | "|" | ">-" | "|-" | ">+" | "|+");
-    let entero = if marca { resto.join(" ") } else { [&[valor], &resto[..]].concat().join(" ") };
-    let entero = entero.trim();
-    let sin = |c: char| entero.strip_prefix(c).and_then(|r| r.strip_suffix(c));
-    let entero = sin('"').or_else(|| sin('\'')).unwrap_or(entero);
-    (!entero.is_empty()).then(|| entero.to_string())
 }
 
 #[cfg(test)]

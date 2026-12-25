@@ -1,7 +1,7 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.10.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.12.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
@@ -115,6 +115,7 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 | `permitir_programas` | id | nada: la solicitud queda permitida y sus programas valen en ese hilo hasta cerrar la app | `NoRecordable`, `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
 | `reglas` | proyecto | lista de `Regla` | `Base` |
 | `agregar_freno` | proyecto, texto | `Regla` | `TextoVacio`, `MuyLargo`, `ConSecreto`, `YaEsta`, `Base` |
+| `permitir_comando` | proyecto, carpeta, comando exacto | `Regla`; vale desde ahora sin una solicitud | `NoRecordable` si es de la lista fija, tiene variables o lo detiene un freno; `YaEsta` si ya procede; `TextoVacio`, `MuyLargo`, `ConSecreto`, `Base` |
 | `quitar_regla` | id | nada | `NoExiste`, `Base` |
 | `olvidar` | un conector y, si se quiere, cuáles de sus herramientas | nada: borra lo permitido en todos los proyectos | `Base` |
 | `vencer_una` | id | nada | `Base` |

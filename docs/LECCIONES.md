@@ -187,3 +187,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Toda ruta se resuelve con `nucleo::ruta_real`. La que escribe otro programa, como Git con `C:/…`, se reescribe con el separador del sistema antes de darla a la pantalla.
 - **Cómo detectarlo:** `clippy.toml` rechaza `canonicalize`. Correr `cargo test -p hilos` en Windows antes de publicar.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0021 · Lo que carga una CLI se mide, no se supone
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, instrucciones
+- **Qué pasó:** Codex nunca recibió el `AGENTS.md` de ningún proyecto abierto con Malacate, y nadie lo sabía.
+- **Causa:** Malacate la abre sin confiar en la carpeta, para que el repositorio no le cambie la configuración. Con eso tampoco carga sus instrucciones.
+- **Regla:** Antes de contar con que una CLI lee algo por su cuenta, se comprueba con los argumentos exactos de Malacate y un servidor de modelo falso, que no gasta.
+- **Cómo detectarlo:** `instructionSources` en Codex y `memoryFiles` en Claude dicen qué cargaron.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]

@@ -1759,6 +1759,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "instrucciones"
+version = "0.1.1"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "ipnet"
 version = "2.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2033,6 +2044,7 @@ dependencies = [
  "github",
  "gtk",
  "hilos",
+ "instrucciones",
  "motores",
  "navegador",
  "nube",

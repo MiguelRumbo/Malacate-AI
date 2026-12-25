@@ -17,6 +17,7 @@ pub mod equipo;
 pub mod git;
 pub mod github;
 pub mod hilos;
+pub mod instrucciones;
 pub mod motores;
 pub mod navegador;
 pub mod nube;

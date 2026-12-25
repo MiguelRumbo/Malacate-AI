@@ -847,3 +847,14 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Hecho:** la llave pública va dentro de la app. La privada no la vio ninguna IA.
 **Pendiente:** poner la etiqueta `v0.1.1`, instalarla a mano y probar el botón al pasar a la 0.1.2.
+
+## 2026-12-25: Los archivos de IA de cada proyecto
+
+- [MiguelRumbo] Detectar `CLAUDE.md`, `GEMINI.md`, `AGENTS.md` y parecidos al agregar un proyecto, avisar que interpretarlos gasta, con un sí o un no, sin modificarlos; encender o apagar cada cosa, cargar los agentes del proyecto y contar cuántas veces los lee cada IA.
+- [Claude→MiguelRumbo] Lo que diga un archivo es una propuesta apagada, porque lo escribe cualquiera que toque el repositorio → [ADR 0040](adr/0040-archivos-de-ia-del-proyecto.md).
+
+**Hecho:** el módulo `instrucciones`, su pantalla en Equipo y las cuentas (RF-86, RF-87).
+**Qué se supo:** Codex, como la abre Malacate, no carga ningún archivo del proyecto. Ahora recibe lo que la persona encienda. Regla nueva: L-0021.
+**Comprobado en Linux, sin gastar:** qué cargan Claude Code 2.1.358 y Codex 0.180.0, con servidores de modelo falsos; y en la ventana, con IAs simuladas, el recorrido completo: los archivos quedaron idénticos.
+**Sin comprobar:** interpretar con una IA real, Antigravity de verdad y Windows.
+**Pendiente:** el dibujo en `diseno/`.

@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.7.0 (`sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.8.0 (`sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -98,6 +98,16 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 | Revisor | `/code-review`, `/security-review` | `review/start` | no trae |
 
 Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba ([ADR 0033](../adr/0033-lo-que-ya-ofrecen-las-cli.md)).
+
+## Qué archivos de IA lee cada una
+
+`EventoMotor::Leyo` dice qué archivos leyó, y si los cargó sola al empezar o los abrió trabajando. `dice_que_carga` es falso si la CLI no informa lo primero ([ADR 0040](../adr/0040-archivos-de-ia-del-proyecto.md)).
+
+| IA | Al empezar | Trabajando |
+|---|---|---|
+| Claude | pregunta `get_context_usage`, que no gasta: `memoryFiles` | herramienta `Read` |
+| Codex | `instructionSources` al abrir la conversación; vacío, porque se abre sin confiar en la carpeta | `commandActions` de tipo `read` |
+| Antigravity | no lo informa | lecturas que pide por ACP |
 
 ## Servidor de ayudantes
 

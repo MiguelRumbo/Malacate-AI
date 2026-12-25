@@ -9,6 +9,7 @@ use contratos::cuotas::*;
 use contratos::delegacion::{Alcance, Ayudantes, Delegacion};
 use contratos::git::*;
 use contratos::hilos::*;
+use contratos::instrucciones::*;
 use contratos::motores::*;
 use contratos::navegador::{ErrorNavegador, Navegador, PaginaDeIa, Senalado, Ventanas};
 use contratos::permisos::*;
@@ -304,6 +305,9 @@ impl Permisos for PermisosDoble {
     }
     fn agregar_freno(&self, _: i64, _: &str) -> Result<Regla, ErrorPermisos> {
         Err(ErrorPermisos::TextoVacio)
+    }
+    fn permitir_comando(&self, _: i64, _: &Path, _: &str) -> Result<Regla, ErrorPermisos> {
+        unimplemented!("los hilos no permiten comandos")
     }
     fn quitar_regla(&self, _: i64) -> Result<(), ErrorPermisos> {
         Err(ErrorPermisos::NoExiste)
@@ -878,6 +882,35 @@ impl Consumos for ConsumosDoble {
     }
 }
 
+/// Guarda lo que se le anota y da lo que se le puso.
+#[derive(Default)]
+pub struct InstruccionesDoble {
+    pub da: Mutex<Option<Dado>>,
+    pub anotadas: Mutex<Vec<(Ia, Como, Vec<PathBuf>)>>,
+}
+
+impl Instrucciones for InstruccionesDoble {
+    fn del_proyecto(&self, _: i64) -> Result<DelProyecto, ErrorInstrucciones> {
+        unimplemented!("los hilos no miran los archivos")
+    }
+    fn interpretar(&self, _: i64, _: Ia) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no interpretan")
+    }
+    fn detener(&self, _: i64) {}
+    fn decir_no(&self, _: i64, _: bool) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no contestan por la persona")
+    }
+    fn encender(&self, _: i64, _: bool) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no encienden nada")
+    }
+    fn para(&self, _: &Sitio, _: Ia) -> Option<Dado> {
+        self.da.lock().unwrap().clone()
+    }
+    fn anotar(&self, l: &Lectura) {
+        self.anotadas.lock().unwrap().push((l.ia, l.como, l.rutas.to_vec()));
+    }
+}
+
 pub struct Mundo {
     pub carpeta: tempfile::TempDir,
     pub base: Base,
@@ -892,6 +925,7 @@ pub struct Mundo {
     pub aprendizaje: Arc<AprendizajeDoble>,
     pub agentes: Arc<AgentesDoble>,
     pub capacidades: Arc<CapacidadesDoble>,
+    pub instrucciones: Arc<InstruccionesDoble>,
     pub navegador: Arc<NavegadorDoble>,
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
@@ -947,6 +981,7 @@ impl Mundo {
         let git = Arc::new(GitRoto::default());
         let capacidades = Arc::new(CapacidadesDoble::default());
         let navegador = Arc::new(NavegadorDoble::default());
+        let instrucciones = Arc::new(InstruccionesDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
             proyectos: proyectos.clone(),
@@ -960,6 +995,7 @@ impl Mundo {
             aprendizaje: aprendizaje.clone(),
             agentes: agentes.clone(),
             capacidades: capacidades.clone(),
+            instrucciones: instrucciones.clone(),
             navegador: navegador.clone(),
             motores: vec![claude.clone(), codex.clone()],
             copias: carpeta.path().join("Malacate"),
@@ -981,6 +1017,7 @@ impl Mundo {
             aprendizaje,
             agentes,
             capacidades,
+            instrucciones,
             navegador,
             git,
             reparto,

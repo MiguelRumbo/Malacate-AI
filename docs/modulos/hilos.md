@@ -169,6 +169,10 @@ RNF-09, medido el 2026-12-24 en la ventana de Linux, compilada para desarrollo, 
 
 Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelven a dibujar, y una respuesta solo se vuelve a leer como Markdown si cambió su texto. `content-visibility` no mejoró nada en WebKitGTK, así que no se usa.
 
+## Archivos de IA del proyecto
+
+Al abrir una sesión nueva, `hilos` pide a [`instrucciones`](instrucciones.md) lo que la persona encendió y esa IA no carga sola, y lo pone al principio del mensaje. En la misma sesión solo se repite si cambió. También le avisa de cada archivo que la IA leyó.
+
 ## Decisiones de diseño
 
 - El relevo es otro turno con el mismo mensaje, no un camino aparte ([ADR 0013](../adr/0013-relevo-entre-ias.md)).

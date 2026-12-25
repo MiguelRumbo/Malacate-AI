@@ -7,6 +7,7 @@ use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
 use contratos::delegacion::{Alcance, Delegacion};
 use contratos::hilos::*;
+use contratos::instrucciones::{Como, Dado, Lectura, Sitio};
 use contratos::motores::*;
 use contratos::permisos::{Accion, Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
@@ -133,6 +134,7 @@ struct Listo {
     salida: Salida,
     /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante o trabaja a ciegas.
     alcance: Option<Alcance>,
+    sitio: Sitio,
     /// Trabaja a ciegas: sin conectores, para que las dos partes tengan lo mismo.
     ciego: bool,
 }
@@ -160,6 +162,7 @@ struct Curso<'a> {
     de_conectores: Vec<Nombrada>,
     /// Lo hace un revisor, en una sesión que no se guarda.
     aparte: bool,
+    sitio: Sitio,
 }
 
 pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
@@ -249,6 +252,16 @@ fn con_formato(dicho: &str) -> Contenido {
         }),
         Err(_) => Contenido::Texto(guardable(dicho)),
     }
+}
+
+/// Lo aprobado de los archivos de IA, si esa sesión no lo tenía igual, y lo que sabrá.
+fn aprobado(dado: Option<&Dado>, sabia: Option<&str>) -> (Option<String>, String) {
+    let texto = dado.map(|d| d.texto.clone()).unwrap_or_default();
+    if texto == sabia.unwrap_or_default() {
+        return (None, texto);
+    }
+    let quitado = "Ya no vale nada de lo que recibiste antes de los archivos de instrucciones del proyecto.";
+    (Some(if texto.is_empty() { quitado.into() } else { texto.clone() }), texto)
 }
 
 const SIN_CONTESTAR: &str = "La persona no contestó. Decide tú con lo que sabes, dilo en tu respuesta y sigue.";
@@ -572,7 +585,16 @@ impl Interno {
         let sabia = sesion.as_ref().map(|(_, sabe)| sabe.skills.as_str());
         let (nuevas, conoce) = presentar(&skills, sabia);
         sabe.skills = conoce;
-        let antes_del_mensaje: Vec<&str> = paquete.iter().map(|p| p.texto.as_str()).chain(nuevas.as_deref()).collect();
+        let propio = antes.copia.as_deref().and_then(|c| self.repo_de(&proyecto, c)).unwrap_or(&proyecto.carpeta);
+        let sitio = Sitio { proyecto: proyecto.id, repositorio: propio.into(), carpeta: carpeta.clone() };
+        // El revisor de una CLI recibe solo su orden.
+        let dado = if revisor.is_some() { None } else { self.servicios.instrucciones.para(&sitio, ia) };
+        let sabia = sesion.as_ref().map(|(_, sabe)| sabe.instrucciones.as_str());
+        let (aprobado, conoce) = aprobado(dado.as_ref(), sabia);
+        sabe.instrucciones = conoce;
+        let dados = dado.filter(|_| aprobado.is_some()).map(|d| d.archivos).unwrap_or_default();
+        let antes_del_mensaje: Vec<&str> =
+            paquete.iter().map(|p| p.texto.as_str()).chain(nuevas.as_deref()).chain(aprobado.as_deref()).collect();
         let mensaje = if antes_del_mensaje.is_empty() {
             texto
         } else {
@@ -626,6 +648,16 @@ impl Interno {
         let Some((turno, eventos)) = abierto else { return Ok(Preparado::Otra(Vuelta::Retirado)) };
         self.publicar(hilo, eventos, Some(&Estado::Trabajando));
         self.anunciar(Aviso::HiloCola { hilo });
+        if !dados.is_empty() {
+            let rutas: Vec<_> = dados.into_iter().map(Into::into).collect();
+            self.servicios.instrucciones.anotar(&Lectura {
+                sitio: &sitio,
+                turno,
+                ia,
+                rutas: &rutas,
+                como: Como::Entregada,
+            });
+        }
         Ok(Preparado::Listo(Box::new(Listo {
             proyecto: proyecto.id,
             modo: proyecto.reglas.modo,
@@ -641,6 +673,7 @@ impl Interno {
                 (None, None) => Some(Alcance::DelegarYProponer),
                 (None, Some(_)) => Some(Alcance::Delegar),
             },
+            sitio,
             ciego,
         })))
     }
@@ -693,6 +726,7 @@ impl Interno {
             pendientes,
             de_conectores,
             aparte,
+            sitio: listo.sitio,
         };
         loop {
             if detenido() {
@@ -774,6 +808,12 @@ impl Interno {
             }
             EventoMotor::Cuota(ventanas) => {
                 let _ = self.servicios.cuotas.anotar(curso.ia, &ventanas);
+                return Ok(());
+            }
+            EventoMotor::Leyo { rutas, sola } => {
+                let como = if sola { Como::Sola } else { Como::Abierta };
+                let Curso { ref sitio, turno, ia, .. } = *curso;
+                self.servicios.instrucciones.anotar(&Lectura { sitio, turno, ia, rutas: &rutas, como });
                 return Ok(());
             }
             EventoMotor::AccionInicia { id, que } => {

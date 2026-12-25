@@ -1,7 +1,7 @@
 //! Antigravity: `agy acp`, Agent Client Protocol (JSON-RPC por líneas).
 //! Formato: <https://agentclientprotocol.com/protocol/v1/>
 
-use super::{es_limite, imagenes, segundos_unix, texto_de};
+use super::{es_limite, imagenes, leidos_por, segundos_unix, texto_de};
 use crate::encierro::{self, SesionEncerrada, encerrar};
 use crate::proceso::{Arranque, ejecutar};
 use crate::sesion::{Paso, SesionCli, Traductor as Formato};
@@ -512,7 +512,14 @@ impl Traductor {
             } else {
                 contenido.join("\n")
             };
-            eventos.push(EventoMotor::AccionTermina { id, bien: llamada["status"] == "completed", salida });
+            let bien = llamada["status"] == "completed";
+            eventos.push(EventoMotor::AccionTermina { id, bien, salida });
+            let rutas = match traducir(&Value::Object(llamada)) {
+                Accion::Leer { rutas } => rutas,
+                Accion::Ejecutar { comando, .. } => leidos_por(&comando),
+                _ => Vec::new(),
+            };
+            eventos.extend((bien && !rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: false }));
         }
         eventos
     }
