@@ -79,7 +79,10 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Conectores | Su respuesta da órdenes a la IA | Viaja marcada como información; cada uso pregunta con los datos a la vista | RF-50 |
 | Conectores | Una herramienta permitida cambia lo que hace | Si cambia su descripción, se olvida el permiso y se rechaza ese uso | RF-50 |
 | Skills | Un enlace lleva a la IA a leer otra parte del equipo | Se copia sin enlaces ni credenciales, y la IA solo la puede leer | RF-50 |
-| Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; no se leen agentes del repositorio | RF-51 |
+| Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; el de un repositorio llega apagado, con sus instrucciones a la vista, y nunca en Sin freno | RF-51, RF-86 |
+| Archivos de IA del proyecto | Un repositorio se da permisos escribiéndolos en su `CLAUDE.md` | Todo llega apagado; un permiso se enciende de uno en uno, con el comando exacto que está en el archivo, y nada de la lista fija se puede encender | RF-86 |
+| Archivos de IA del proyecto | El archivo le da órdenes a la IA que lo interpreta, o ella inventa algo | Trabaja en una carpeta vacía, en Plan y con todo negado; se descarta lo que no cite el archivo | RF-86 |
+| Archivos de IA del proyecto | Un enlace o un `@` lleva a leer una clave o algo de afuera | Se resuelve la ruta real; lo que sale del proyecto o parece una credencial no se abre, y los secretos se tapan antes de mandarlos | RF-86 |
 | Pipelines | Se aprueba una cosa y sigue otra | El visto bueno lleva una huella de lo que se vio; si cambió, se rechaza | RF-60 |
 | Pipelines | Publica solo, o una revisión da vueltas y gasta la cuota | Publicar siempre lo hace la persona; dos vueltas y pregunta | RF-60 |
 | Pipelines | Un comando no termina, llena el disco o deja algo corriendo | 15 minutos, 64 MB y se corta todo su grupo | RF-60 |

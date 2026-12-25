@@ -121,6 +121,9 @@ const AGENTES: &str = "ALTER TABLE hilos ADD COLUMN agente INTEGER;";
 /// Las skills que esa sesión ya conoce.
 const SKILLS: &str = "ALTER TABLE sesiones ADD COLUMN skills TEXT NOT NULL DEFAULT '';";
 
+/// Lo aprobado de los archivos de IA que esa sesión ya recibió.
+const INSTRUCCIONES: &str = "ALTER TABLE sesiones ADD COLUMN instrucciones TEXT NOT NULL DEFAULT '';";
+
 /// Forma parte de una comparación sin resolver.
 const CIEGOS: &str = "ALTER TABLE hilos ADD COLUMN ciego INTEGER NOT NULL DEFAULT 0;";
 
@@ -162,6 +165,8 @@ pub(crate) struct Sabe {
     pub entregas: i64,
     /// Las skills que se le nombraron, como las escribió `Interno::skills`.
     pub skills: String,
+    /// Lo aprobado de los archivos de IA que se le dio.
+    pub instrucciones: String,
 }
 
 /// Espera sin la persona: al cerrar la app se queda así y al abrirla sigue.
@@ -185,8 +190,20 @@ impl Repositorio {
         base.migrar(
             "hilos",
             &[
-                TABLAS, RELEVO, COPIAS, INVENTARIO, PROPIOS, AYUDANTES, REVISAR, CIEGOS, AGENTES, SKILLS, ENSAYOS,
-                IMAGENES, APARTE,
+                TABLAS,
+                RELEVO,
+                COPIAS,
+                INVENTARIO,
+                PROPIOS,
+                AYUDANTES,
+                REVISAR,
+                CIEGOS,
+                AGENTES,
+                SKILLS,
+                ENSAYOS,
+                IMAGENES,
+                APARTE,
+                INSTRUCCIONES,
             ],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
@@ -633,9 +650,12 @@ impl Repositorio {
         self.con(|c| {
             let ia = json(serde_json::to_string(&ia))?;
             c.query_row(
-                "SELECT sesion, decisiones, entregas, skills FROM sesiones WHERE hilo = ?1 AND ia = ?2",
+                "SELECT sesion, decisiones, entregas, skills, instrucciones FROM sesiones WHERE hilo = ?1 AND ia = ?2",
                 params![hilo, ia],
-                |f| Ok((f.get(0)?, Sabe { proyecto: f.get(1)?, entregas: f.get(2)?, skills: f.get(3)? })),
+                |f| {
+                    let (proyecto, entregas, skills) = (f.get(1)?, f.get(2)?, f.get(3)?);
+                    Ok((f.get(0)?, Sabe { proyecto, entregas, skills, instrucciones: f.get(4)? }))
+                },
             )
             .optional()
         })
@@ -705,9 +725,9 @@ impl Repositorio {
             let ia = json(serde_json::to_string(&ia))?;
             c.execute("UPDATE turnos SET recibido = 1 WHERE id = ?1", [turno])?;
             c.execute(
-                "INSERT OR REPLACE INTO sesiones (hilo, ia, sesion, decisiones, entregas, skills)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![hilo, ia, sesion, sabe.proyecto, sabe.entregas, sabe.skills],
+                "INSERT OR REPLACE INTO sesiones (hilo, ia, sesion, decisiones, entregas, skills, instrucciones)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+                params![hilo, ia, sesion, sabe.proyecto, sabe.entregas, sabe.skills, sabe.instrucciones],
             )?;
             // Ya no hace falta intacto: no se vuelve a enviar.
             let mensaje = c.query_row("SELECT mensaje FROM turnos WHERE id = ?1", [turno], |f| f.get(0))?;

@@ -948,6 +948,76 @@ encendido: boolean, };
 
 export type ErrorAgentes = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
 
+export type ClaseDeArchivo = "Instrucciones" | "Permisos" | "Agente" | "Skill" | "Conectores";
+
+export type Carga = "Sola" | "SiToca" | "No";
+
+export type Lector = { ia: Ia, carga: Carga, 
+/**
+ * Turnos en los que lo cargó sola al empezar. `None`: esta IA no lo informa.
+ */
+solas: number | null, 
+/**
+ * Veces que lo abrió mientras trabajaba.
+ */
+abiertas: number, 
+/**
+ * Conversaciones en las que Malacate le dio lo que la persona aprobó de este archivo.
+ */
+entregadas: number, 
+/**
+ * Milisegundos Unix de la última de cualquiera de las tres.
+ */
+ultima: number | null, };
+
+export type EstadoDeArchivo = "Nuevo" | "Interpretado" | "Cambio" | "SinIa" | "MuyGrande";
+
+export type ArchivoDeIa = { repositorio: string, 
+/**
+ * Relativa a su repositorio y con `/`.
+ */
+ruta: string, clase: ClaseDeArchivo, bytes: number, estado: EstadoDeArchivo, 
+/**
+ * Una por IA del proyecto. Vacío si no son instrucciones.
+ */
+lectores: Array<Lector>, };
+
+export type QueDice = { "tipo": "Instruccion", "dato": { texto: string, } } | { "tipo": "Bloqueo", "dato": { texto: string, 
+/**
+ * Las palabras con las que Malacate lo detiene. `None`: es solo texto, y la IA puede no hacerle caso.
+ */
+freno: string | null, } } | { "tipo": "Permiso", "dato": { comando: string, } } | { "tipo": "Agente", "dato": Ficha };
+
+export type Propuesta = { id: number, proyecto: number, repositorio: string, 
+/**
+ * La ruta del archivo, como en `ArchivoDeIa`.
+ */
+archivo: string, que: QueDice, 
+/**
+ * Lo que dice el archivo, tal cual. Vacía: no hizo falta interpretarlo.
+ */
+cita: string, encendida: boolean, 
+/**
+ * El archivo cambió y ya no lo dice.
+ */
+vieja: boolean, };
+
+export type DelProyecto = { archivos: Array<ArchivoDeIa>, propuestas: Array<Propuesta>, 
+/**
+ * Los que se mandarían a interpretar ahora, y cuántos tokens suman, más o menos.
+ */
+por_interpretar: Array<string>, tokens: number, 
+/**
+ * La persona dijo que no. Vuelve a preguntarse solo si ella lo pide.
+ */
+dijo_no: boolean, 
+/**
+ * La que los interpreta en este momento.
+ */
+en_marcha: Ia | null, };
+
+export type ErrorInstrucciones = { "tipo": "NoExiste" } | { "tipo": "IaNoPermitida" } | { "tipo": "SinCuota", "dato": number | null } | { "tipo": "SinSesion" } | { "tipo": "EnMarcha" } | { "tipo": "NadaQueInterpretar" } | { "tipo": "Detenida" } | { "tipo": "NoSeEntendio" } | { "tipo": "NoRecordable" } | { "tipo": "YaProcede" } | { "tipo": "YaEsta" } | { "tipo": "MuyLargo" } | { "tipo": "Fallo", "dato": string } | { "tipo": "Base", "dato": string };
+
 export type FichaConector = { 
 /**
  * Único en la app, sin distinguir mayúsculas ni signos.

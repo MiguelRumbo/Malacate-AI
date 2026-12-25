@@ -16,6 +16,7 @@ use contratos::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
+use contratos::instrucciones::{DelProyecto, ErrorInstrucciones};
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
@@ -983,6 +984,32 @@ pub fn encender_agente(taller: State<'_, Taller>, id: i64, encendido: bool) -> R
 #[tauri::command(async)]
 pub fn quitar_agente(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgentes> {
     taller.agentes.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn archivos_de_ia(taller: State<'_, Taller>, proyecto: i64) -> Result<DelProyecto, ErrorInstrucciones> {
+    taller.instrucciones.del_proyecto(proyecto)
+}
+
+/// Gasta un mensaje de esa IA. Contesta cuando acaba.
+#[tauri::command(async)]
+pub fn interpretar_archivos(taller: State<'_, Taller>, proyecto: i64, ia: Ia) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.interpretar(proyecto, ia)
+}
+
+#[tauri::command(async)]
+pub fn detener_interpretar(taller: State<'_, Taller>, proyecto: i64) {
+    taller.instrucciones.detener(proyecto);
+}
+
+#[tauri::command(async)]
+pub fn no_interpretar(taller: State<'_, Taller>, proyecto: i64, no: bool) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.decir_no(proyecto, no)
+}
+
+#[tauri::command(async)]
+pub fn encender_propuesta(taller: State<'_, Taller>, id: i64, encendida: bool) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.encender(id, encendida)
 }
 
 #[tauri::command(async)]

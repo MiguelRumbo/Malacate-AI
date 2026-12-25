@@ -57,6 +57,16 @@ fn base64(datos: &[u8]) -> String {
     salida
 }
 
+/// Los archivos que enseña un comando, si es de los que solo enseñan: `cat CLAUDE.md`. Lo demás no se adivina.
+pub(crate) fn leidos_por(comando: &str) -> Vec<PathBuf> {
+    let palabras = comando.split_whitespace().map(|p| p.trim_matches(['"', '\'']));
+    let mut palabras = palabras.take_while(|p| !p.contains(['|', ';', '&', '>', '<']));
+    if !palabras.next().is_some_and(|p| ["cat", "head", "tail", "less", "nl", "bat"].contains(&p)) {
+        return Vec::new();
+    }
+    palabras.filter(|p| !p.starts_with('-')).map(PathBuf::from).collect()
+}
+
 /// La CLI manda el texto a pedazos y después entero: se entrega una sola vez.
 #[derive(Default)]
 pub(crate) struct EnVivo(String);
@@ -225,6 +235,16 @@ mod pruebas {
         assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
         vivo.pedazo("otra cosa");
         assert_eq!(vivo.entero("Esto"), texto("Esto"));
+    }
+
+    #[test]
+    fn rf_87_solo_cuenta_lo_que_un_comando_ensena() {
+        let lee = |c: &str| leidos_por(c).iter().map(|r| r.display().to_string()).collect::<Vec<_>>();
+        assert_eq!(lee("cat CLAUDE.md 'docs/x.md' | head"), ["CLAUDE.md", "docs/x.md"]);
+        assert_eq!(lee("head -n20 AGENTS.md"), ["AGENTS.md"]);
+        for nada in ["rm CLAUDE.md", "echo cat CLAUDE.md", "", "git add AGENTS.md", "cat"] {
+            assert!(lee(nada).is_empty(), "{nada}");
+        }
     }
 
     #[test]

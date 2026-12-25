@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, Credencial, CuotaDeIa, Decision, EnTuEquipo, Entorno, Estado, EstadoBanco, Evento, Filtro, Hilo, Informe, InformeDeUsos, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
+import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, Credencial, CuotaDeIa, Decision, DelProyecto, EnTuEquipo, Entorno, Estado, EstadoBanco, Evento, Filtro, Hilo, Informe, InformeDeUsos, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -165,7 +165,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; banco?: EstadoBanco; credenciales?: Credencial[]; informes?: (filtro: Filtro, por: Por) => Informe; usos?: InformeDeUsos } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; archivosDeIa?: DelProyecto; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; banco?: EstadoBanco; credenciales?: Credencial[]; informes?: (filtro: Filtro, por: Por) => Informe; usos?: InformeDeUsos } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -303,6 +303,11 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     detenerCorrida: vi.fn<Puente["detenerCorrida"]>(async () => {}),
     dejarCorrida: vi.fn<Puente["dejarCorrida"]>(async () => corrida()),
     agentes: vi.fn<Puente["agentes"]>(async () => datos.agentes ?? []),
+    archivosDeIa: vi.fn<Puente["archivosDeIa"]>(async () => structuredClone(datos.archivosDeIa ?? { archivos: [], propuestas: [], por_interpretar: [], tokens: 0, dijo_no: false, en_marcha: null })),
+    interpretarArchivos: vi.fn<Puente["interpretarArchivos"]>(async () => {}),
+    detenerInterpretar: vi.fn<Puente["detenerInterpretar"]>(async () => {}),
+    noInterpretar: vi.fn<Puente["noInterpretar"]>(async () => {}),
+    encenderPropuesta: vi.fn<Puente["encenderPropuesta"]>(async () => {}),
     crearAgente: vi.fn<Puente["crearAgente"]>(async (de, ficha) => agente({ id: 60, proyecto: de, ficha })),
     cambiarAgente: vi.fn<Puente["cambiarAgente"]>(async (id, ficha) => agente({ id, ficha })),
     encenderAgente: vi.fn<Puente["encenderAgente"]>(async (id, encendido) => agente({ id, encendido })),

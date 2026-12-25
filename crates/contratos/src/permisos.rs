@@ -1,7 +1,7 @@
-//! Contrato de `permisos`, versión 0.11.0.
+//! Contrato de `permisos`, versión 0.12.0.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -235,6 +235,9 @@ pub trait Permisos: Send + Sync {
     fn permitir_programas(&self, id: i64) -> Result<(), ErrorPermisos>;
     fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos>;
     fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos>;
+    /// Lo mismo que `permitir_siempre`, sin que nadie lo haya pedido: la persona lo eligió de una lista. Solo un comando
+    /// que hoy preguntaría y se puede recordar; con uno que ya procede, `YaEsta`.
+    fn permitir_comando(&self, proyecto: i64, carpeta: &Path, comando: &str) -> Result<Regla, ErrorPermisos>;
     fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos>;
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos>;
     /// Vence lo pendiente de un hilo, o todo con `None`.

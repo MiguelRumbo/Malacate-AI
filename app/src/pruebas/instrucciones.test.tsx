@@ -1,0 +1,113 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { expect, test } from "vitest";
+import { App } from "../App";
+import type { ArchivoDeIa, DelProyecto, Lector, Propuesta, QueDice } from "../contratos";
+import { textos } from "../textos/es";
+import { doble, motor, proyecto } from "./doble";
+
+const t = textos.instrucciones;
+const lector = (mas: Partial<Lector> = {}): Lector => ({ ia: "Claude", carga: "Sola", solas: 0, abiertas: 0, entregadas: 0, ultima: null, ...mas });
+const archivo = (mas: Partial<ArchivoDeIa> = {}): ArchivoDeIa => ({ repositorio: "/p/Uno", ruta: "CLAUDE.md", clase: "Instrucciones", bytes: 10, estado: "Nuevo", lectores: [lector()], ...mas });
+const propuesta = (id: number, que: QueDice, mas: Partial<Propuesta> = {}): Propuesta => ({ id, proyecto: 1, repositorio: "/p/Uno", archivo: "CLAUDE.md", que, cita: "- cita", encendida: false, vieja: false, ...mas });
+const trae = (mas: Partial<DelProyecto> = {}): DelProyecto => ({ archivos: [archivo()], propuestas: [], por_interpretar: ["CLAUDE.md"], tokens: 1200, dijo_no: false, en_marcha: null, ...mas });
+
+async function abrir(datos: Parameters<typeof doble>[0] = {}) {
+  const usuario = userEvent.setup();
+  const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], archivosDeIa: trae(), ...datos });
+  render(<App puente={todo.puente} vista="instrucciones" />);
+  await screen.findByRole("heading", { name: t.titulo });
+  return { usuario, ...todo };
+}
+
+test("RF-86: rf_86_avisa_del_gasto_y_no_gasta_sin_un_si", async () => {
+  const { usuario, puente } = await abrir();
+  expect(await screen.findByText(t.gasto(1200))).toBeTruthy();
+  expect(screen.getByText(t.promesa)).toBeTruthy();
+  // Se nota desde cualquier parte del proyecto.
+  expect(screen.getByRole("button", { name: new RegExp(`^${textos.pestanas.equipo}.*${t.hay}`) })).toBeTruthy();
+  expect(puente.interpretarArchivos).not.toHaveBeenCalled();
+  puente.archivosDeIa.mockResolvedValue(trae({ dijo_no: true }));
+  await usuario.click(screen.getByRole("button", { name: t.no }));
+  expect(puente.noInterpretar).toHaveBeenCalledWith(1, true);
+  expect(await screen.findByText(t.dijoNo)).toBeTruthy();
+  expect(puente.interpretarArchivos).not.toHaveBeenCalled();
+  puente.archivosDeIa.mockResolvedValue(trae());
+  await usuario.click(screen.getByRole("button", { name: t.siempreSi }));
+  await usuario.click(await screen.findByRole("button", { name: t.si }));
+  expect(puente.interpretarArchivos).toHaveBeenCalledWith(1, "Claude");
+});
+
+test("RF-86: rf_86_mientras_lee_se_puede_detener_y_un_fallo_se_dice", async () => {
+  const { usuario, puente } = await abrir();
+  await screen.findByRole("button", { name: t.si });
+  let falla = (_: unknown) => {};
+  puente.interpretarArchivos.mockImplementationOnce(() => new Promise((_, no) => (falla = no)));
+  puente.archivosDeIa.mockResolvedValue(trae({ en_marcha: "Claude" }));
+  await usuario.click(screen.getByRole("button", { name: t.si }));
+  expect(await screen.findByText(t.leyendo("Claude"))).toBeTruthy();
+  await usuario.click(screen.getByRole("button", { name: t.detener }));
+  expect(puente.detenerInterpretar).toHaveBeenCalledWith(1);
+  puente.archivosDeIa.mockResolvedValue(trae());
+  falla({ tipo: "Detenida" });
+  expect((await screen.findByRole("alert")).textContent).toBe(t.errores.Detenida);
+  expect(await screen.findByRole("button", { name: t.si })).toBeTruthy();
+});
+
+test("RF-86: rf_86_cada_cosa_se_enciende_aparte_y_dice_si_detiene_de_verdad", async () => {
+  const propuestas = [
+    propuesta(1, { tipo: "Instruccion", dato: { texto: "En español" } }),
+    propuesta(2, { tipo: "Instruccion", dato: { texto: "Frases cortas" } }, { encendida: true, vieja: true }),
+    propuesta(3, { tipo: "Bloqueo", dato: { texto: "No publiques", freno: "npm publish" } }),
+    propuesta(4, { tipo: "Bloqueo", dato: { texto: "Cuida los precios", freno: null } }),
+    propuesta(5, { tipo: "Permiso", dato: { comando: "npm run a" } }),
+    propuesta(6, { tipo: "Permiso", dato: { comando: "npm run b" } }),
+    propuesta(7, { tipo: "Agente", dato: { nombre: "Traduce", figura: "gota", instrucciones: "Al inglés", tarea: "Implementar", modo: "Auto", ia: null } }),
+  ];
+  const { usuario, puente } = await abrir({ archivosDeIa: trae({ propuestas, por_interpretar: [] }) });
+  const interruptor = (nombre: string) => screen.getByRole("switch", { name: nombre });
+  await screen.findByRole("switch", { name: "En español" });
+  expect(screen.queryByRole("button", { name: t.si })).toBeNull();
+  expect(screen.getByText(t.conFreno("npm publish"))).toBeTruthy();
+  expect(screen.getByText(t.soloTexto)).toBeTruthy();
+  expect(screen.getByText(t.vieja)).toBeTruthy();
+  // Los permisos no se encienden en montón.
+  expect(within(screen.getByRole("region", { name: t.grupos.Permiso.titulo })).queryByRole("button")).toBeNull();
+  await usuario.click(interruptor("npm run a"));
+  expect(puente.encenderPropuesta).toHaveBeenLastCalledWith(5, true);
+  await usuario.click(interruptor("Frases cortas"));
+  expect(puente.encenderPropuesta).toHaveBeenLastCalledWith(2, false);
+  const leidos = puente.agentes.mock.calls.length;
+  await usuario.click(interruptor("Traduce"));
+  await waitFor(() => expect(puente.agentes.mock.calls.length).toBeGreaterThan(leidos));
+  // Una que falla no deja a la otra sin encender.
+  puente.encenderPropuesta.mockClear();
+  puente.encenderPropuesta.mockRejectedValueOnce({ tipo: "MuyLargo" });
+  await usuario.click(within(screen.getByRole("region", { name: t.grupos.Bloqueo.titulo })).getByRole("button", { name: t.todas(2) }));
+  expect(puente.encenderPropuesta.mock.calls).toEqual([[3, true], [4, true]]);
+  expect((await screen.findByRole("alert")).textContent).toBe(t.errores.MuyLargo);
+});
+
+test("RF-87: rf_87_lo_que_no_se_sabe_no_es_cero", async () => {
+  const lectores = [lector({ solas: 3, abiertas: 1, ultima: 5 }), lector({ ia: "Codex", carga: "No", entregadas: 2, ultima: 5 }), lector({ ia: "Antigravity", solas: null })];
+  await abrir({ archivosDeIa: trae({ archivos: [archivo({ lectores }), archivo({ ruta: "codex.md", lectores: [lector({ carga: "No" }), lector({ ia: "Codex", carga: "No" }), lector({ ia: "Antigravity", carga: "No", solas: null })] })] }) });
+  const filas = within(await screen.findByRole("table")).getAllByRole("row");
+  const [claude, codex, antigravity] = within(filas[1]!).getAllByRole("cell").map((c) => c.textContent);
+  expect(claude).toContain(t.solas(3) + t.abiertas(1));
+  expect(codex).toContain(t.carga.No + t.entregadas(2));
+  expect(antigravity).toBe(t.carga.Sola + t.noInforma);
+  expect(filas[2]!.textContent).toContain(t.nadie);
+  expect(filas[2]!.textContent).toContain(t.nunca);
+});
+
+test("RF-86: rf_86_al_agregar_un_proyecto_con_archivos_se_ensenan", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({ motores: [motor()], archivosDeIa: trae() });
+  puente.elegirCarpeta.mockResolvedValue("/p/Uno");
+  render(<App puente={puente} agregando />);
+  await usuario.click(await screen.findByRole("button", { name: textos.proyectos.elegirCarpeta }));
+  await usuario.click(screen.getByRole("checkbox"));
+  await usuario.click(within(screen.getByRole("form", { name: textos.proyectos.agregar })).getByRole("button", { name: textos.proyectos.agregar }));
+  expect(await screen.findByRole("button", { name: t.si })).toBeTruthy();
+  expect(puente.interpretarArchivos).not.toHaveBeenCalled();
+});

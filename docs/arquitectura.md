@@ -26,6 +26,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Avisar de una versión nueva e instalarla | la busca [`github`](modulos/github.md); la instala [`app`](modulos/app.md) |
 | Pull requests, issues y publicar | [`github`](modulos/github.md) |
 | Agentes con instrucciones propias | [`agentes`](modulos/agentes.md) (etapa 4) |
+| Qué archivos para IAs trae un proyecto, qué dicen y quién los lee | [`instrucciones`](modulos/instrucciones.md) |
 | Conectores (MCP) y skills | [`capacidades`](modulos/capacidades.md) (etapa 4) |
 | Trabajar por pasos, con paradas | [`pipelines`](modulos/pipelines.md) (etapa 5) |
 | Comparar dos IAs sin saber cuál es cuál | [`comparaciones`](modulos/comparaciones.md) (etapa 5) |
@@ -90,6 +91,7 @@ malacate-ai/
 │       ├── agenda/
 │       ├── agentes/
 │       ├── capacidades/
+│       ├── instrucciones/
 │       ├── pipelines/
 │       └── comparaciones/
 ├── app/
@@ -144,6 +146,13 @@ flowchart LR
   hilos --> capacidades
   hilos --> navegador
   capacidades --> permisos
+  hilos --> instrucciones
+  instrucciones --> permisos
+  instrucciones --> agentes
+  instrucciones --> motores
+  instrucciones --> cuotas
+  instrucciones --> consumo
+  instrucciones --> proyectos
 ```
 
 Las líneas punteadas son etapas posteriores.
@@ -168,6 +177,7 @@ Las líneas punteadas son etapas posteriores.
 | `github` | pull requests e issues | `git` | sí | 3 |
 | `agentes` | oficios con instrucciones, para cualquier IA | nada | uno por uno | 4 |
 | `capacidades` | conectores y skills para cualquier IA | `permisos` | sí | 4 |
+| `instrucciones` | los archivos de IA del proyecto, interpretados y contados | `proyectos`, `permisos`, `agentes`, `cuotas`, `consumo`, `motores` | sí, diciendo que no | 6 |
 | `pipelines` | pasos en orden, con paradas | `hilos` | sí | 5 |
 | `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |

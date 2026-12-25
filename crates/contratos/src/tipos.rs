@@ -22,6 +22,9 @@ use crate::equipo::{Equipo, Uso};
 use crate::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
 use crate::git::*;
 use crate::github::*;
+use crate::instrucciones::{
+    ArchivoDeIa, Carga, ClaseDeArchivo, DelProyecto, ErrorInstrucciones, EstadoDeArchivo, Lector, Propuesta, QueDice,
+};
 use crate::navegador::*;
 use crate::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use crate::pipelines::{
@@ -152,6 +155,15 @@ fn tipos_de_pantalla_al_dia() {
         Ficha,
         Agente,
         ErrorAgentes,
+        ClaseDeArchivo,
+        Carga,
+        Lector,
+        EstadoDeArchivo,
+        ArchivoDeIa,
+        QueDice,
+        Propuesta,
+        DelProyecto,
+        ErrorInstrucciones,
         FichaConector,
         EstadoConector,
         Herramienta,

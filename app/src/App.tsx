@@ -50,6 +50,8 @@ import { useCorridas } from "./modulos/pipelines/useCorridas";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
+import { ArchivosDeIa } from "./modulos/instrucciones/ArchivosDeIa";
+import { useArchivosDeIa } from "./modulos/instrucciones/useArchivosDeIa";
 import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
@@ -70,12 +72,12 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "instrucciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
-const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
+const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "instrucciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
@@ -388,14 +390,22 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
   const marchanDos = enLista.filter((c) => c.marca !== "sinVer");
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
-  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "integraciones" || vista === "aprendizaje";
+  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "integraciones" || vista === "instrucciones" || vista === "aprendizaje";
   const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
   const { datos: aprendido, error: sinAprendido } = aprendizaje;
   const memoria = useRecuerdos(puente, proyecto?.id);
   const agentes = useAgentes(puente, proyecto?.id);
+  const archivosDeIa = useArchivosDeIa(puente, proyecto?.id, vista === "instrucciones");
+  const porInterpretar = !!archivosDeIa.datos?.por_interpretar.length && !archivosDeIa.datos.dijo_no;
   const hayPregunta = !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta");
-  const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[], cual: T) =>
-    opciones.map((o) => (hayPregunta && o.id === cual ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={textos.aprendizaje.hayPregunta} /> } : o));
+  /** Lo que espera respuesta en cada parte. «Equipo» las reúne. */
+  const espera: Record<string, string | false> = { aprendizaje: hayPregunta && textos.aprendizaje.hayPregunta, instrucciones: porInterpretar && textos.instrucciones.hay };
+  espera.equipo = espera.aprendizaje || espera.instrucciones!;
+  const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[]) =>
+    opciones.map((o) => {
+      const que = espera[o.id];
+      return que ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={que} /> } : o;
+    });
   // Lo que la persona siempre elige, para el formulario de un hilo nuevo.
   const preferida =
     !aprendido || aprendido.pausa || sinAprendido
@@ -434,11 +444,16 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       .map((ia) => ({ ia, conCuota: !sinCuota(cuotas[ia], ahora) }))
       .sort((a, b) => Number(b.conCuota) - Number(a.conCuota));
 
+  /** Las que pueden trabajar sin cambiar nada. */
+  const paraLeer = (proyecto: Proyecto) =>
+    relevos(proyecto)
+      .map(({ ia }) => ia)
+      .filter((ia) => motores?.some((m) => m.ia === ia && m.modos.includes("Plan")));
+
   /** Los que traen las CLI que se pueden usar. Solo miran: van en Plan. */
   const revisores = (proyecto: Proyecto) =>
-    relevos(proyecto)
-      .filter(({ ia }) => motores?.some((m) => m.ia === ia && m.modos.includes("Plan")))
-      .flatMap(({ ia }) => REVISORES[ia].map((cual) => ({ ia, cual })));
+    paraLeer(proyecto)
+      .flatMap((ia) => REVISORES[ia].map((cual) => ({ ia, cual })));
 
   /** Lo que la tarjeta de una propuesta puede ofrecer. */
   function paraPropuesta({ ias, modo }: Proyecto["reglas"]) {
@@ -603,6 +618,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               () => {
                 setElegido(nuevo.id);
                 setFormulario(false);
+                // Si trae archivos para las IAs, es lo primero que se le enseña.
+                void puente.archivosDeIa(nuevo.id).then((d) => setVista(d.archivos.length ? "instrucciones" : "hilo"), alHilo);
               },
               (e) => {
                 setFormulario(false);
@@ -753,7 +770,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <h1 title={visible(proyecto.nombre)}>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
-          opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c)))), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
+          opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c))))).map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => {
             // «Conversación» es la del proyecto, aunque hubiera un hilo abierto.
@@ -865,11 +882,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       return (
         <>
           {cabecera}
-          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO, "aprendizaje")} valor={vista} alElegir={setVista} />
+          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO)} valor={vista} alElegir={setVista} />
           {vista === "reparto" ? (
             <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
           ) : vista === "integraciones" ? (
             <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} libre={proyecto.reglas.modo === "SinFreno"} />
+          ) : vista === "instrucciones" ? (
+            <ArchivosDeIa
+              key={proyecto.id}
+              puente={puente}
+              proyecto={proyecto}
+              leido={archivosDeIa}
+              ias={paraLeer(proyecto)}
+              ahora={ahora}
+              alCambiarAgentes={() => void agentes.releer()}
+            />
           ) : vista === "aprendizaje" ? (
             <Aprendizaje key={proyecto.id} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />
           ) : (

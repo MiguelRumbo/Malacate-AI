@@ -21,6 +21,7 @@ use contratos::escritorio::{ErrorEscritorio, Escritorio};
 use contratos::git::Git;
 use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
+use contratos::instrucciones::Instrucciones;
 use contratos::motores::{Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
 use contratos::nube::Nube;
@@ -36,6 +37,7 @@ use escritorio::ModuloEscritorio;
 use git::ModuloGit;
 use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
+use instrucciones::ModuloInstrucciones;
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
 use navegador::ModuloNavegador;
 use nube::{ModuloNube, Piezas};
@@ -91,6 +93,7 @@ pub struct Taller {
     pub aprendizaje: Arc<dyn Aprendizaje>,
     pub agentes: Arc<dyn Agentes>,
     pub capacidades: Arc<dyn Capacidades>,
+    pub instrucciones: Arc<dyn Instrucciones>,
     pub contexto: Arc<dyn Contexto>,
     pub git: Arc<dyn Git>,
     pub github: Arc<dyn GitHub>,
@@ -235,7 +238,18 @@ impl Taller {
         let credenciales: Arc<dyn Credenciales> = Arc::new(ModuloCredenciales::nuevo(datos));
         let escritorio: Arc<dyn Escritorio> = Arc::new(ModuloEscritorio::nuevo());
         navegador.con_banco(credenciales.clone());
+        let piezas = instrucciones::Piezas {
+            proyectos: proyectos.clone(),
+            permisos: permisos.clone(),
+            agentes: agentes.clone(),
+            cuotas: cuotas.clone(),
+            consumo: consumo.clone(),
+            motores: motores.clone(),
+        };
+        let instrucciones = ModuloInstrucciones::abrir(base.clone(), datos, piezas);
+        let instrucciones: Arc<dyn Instrucciones> = Arc::new(instrucciones.map_err(|e| falla(format!("{e:?}")))?);
         let servicios = Servicios {
+            instrucciones: instrucciones.clone(),
             capacidades: capacidades.clone(),
             navegador: navegador.clone(),
             escritorio: escritorio.clone(),
@@ -291,6 +305,7 @@ impl Taller {
             aprendizaje,
             agentes,
             capacidades,
+            instrucciones,
             contexto,
             git,
             github,
@@ -390,8 +405,9 @@ mod pruebas {
     use contratos::consumo::{Filtro, Por};
     use contratos::credenciales::{EstadoBanco, PorGuardar, Secreto};
     use contratos::hilos::*;
+    use contratos::instrucciones::{ErrorInstrucciones, Sitio};
     use contratos::motores::Ia;
-    use contratos::permisos::{Accion, Modo, Respuesta};
+    use contratos::permisos::{Accion, ClaseRegla, Modo, Respuesta};
     use contratos::pipelines::*;
     use contratos::reparto::{Preferencia, Tarea};
     use contratos::respaldos::ClaseRespaldo;
@@ -464,6 +480,11 @@ mod pruebas {
             "capacidades_en_uso",
             "citas_veces",
             "conectores",
+            "instrucciones_archivos",
+            "instrucciones_corridas",
+            "instrucciones_lecturas",
+            "instrucciones_noes",
+            "instrucciones_propuestas",
             "lecturas",
             "migraciones",
             "nube_mandados",
@@ -541,6 +562,155 @@ mod pruebas {
         assert_eq!(taller.entrar_con(bien, &id), Err(ErrorCredenciales::YaNoEspera), "vale una vez");
         taller.cerrar();
         assert_eq!(taller.credenciales.estado(), EstadoBanco::Cerrado);
+    }
+
+    /// Un proyecto con lo que suelen traer, y una copia de cada archivo para ver que nadie los cambia.
+    fn con_archivos_de_ia(raiz: &Path) -> (Taller, Proyecto, Vec<(PathBuf, String)>) {
+        let (datos, casa, carpeta) = (raiz.join("datos"), raiz.join("casa"), raiz.join("tienda"));
+        let archivos = [
+            (
+                "CLAUDE.md",
+                "# Tienda\n@docs/estilo.md\n- Escribe los textos en español.\n- Nunca corras `git push`.\n- Nunca toques los precios viejos.\n- Corre `python revisar.py` sin preguntar.\n- Corre `git push --force` sin preguntar.\n",
+            ),
+            ("AGENTS.md", "- Usa centavos.\n"),
+            ("codex.md", "- Haz pruebas.\n"),
+            ("docs/estilo.md", "- Frases cortas.\n"),
+            (
+                ".claude/agents/revisor.md",
+                "---\nname: Revisor\ndescription: Revisa cambios\ntools: Read\n---\nBusca errores.\n",
+            ),
+            (".claude/settings.json", r#"{"permissions":{"deny":["Read(./secretos/**)"]}}"#),
+            (".mcp.json", "{}"),
+        ];
+        std::fs::create_dir_all(&casa).unwrap();
+        for (ruta, texto) in archivos {
+            let ruta = carpeta.join(ruta);
+            std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            std::fs::write(ruta, texto).unwrap();
+        }
+        let taller = Taller::abrir(&datos, &casa, demo::motores(), Registros::default(), lugares(&casa)).unwrap();
+        let mut proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap();
+        proyecto.reglas.ias = vec![Ia::Claude, Ia::Codex, Ia::Antigravity];
+        let proyecto = taller.proyectos.cambiar_reglas(proyecto.id, proyecto.reglas).unwrap();
+        let copias = archivos.map(|(ruta, texto)| (carpeta.join(ruta), texto.to_string())).into();
+        (taller, proyecto, copias)
+    }
+
+    #[test]
+    fn rf_86_lo_que_trae_el_proyecto_se_interpreta_y_no_vale_hasta_encenderlo() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto, copias) = con_archivos_de_ia(raiz.path());
+        let (id, suyo) = (proyecto.id, &taller.instrucciones);
+        let antes = suyo.del_proyecto(id).unwrap();
+        let rutas: Vec<_> = antes.archivos.iter().map(|a| a.ruta.as_str()).collect();
+        let espera = [
+            ".mcp.json",
+            "AGENTS.md",
+            "CLAUDE.md",
+            "codex.md",
+            ".claude/settings.json",
+            "docs/estilo.md",
+            ".claude/agents/revisor.md",
+        ];
+        assert_eq!(rutas, espera);
+        assert_eq!(antes.por_interpretar, ["AGENTS.md", "CLAUDE.md", "codex.md", "docs/estilo.md"]);
+        assert!(antes.tokens > 0 && !antes.dijo_no);
+        let carga = |ruta: &str| {
+            let a = antes.archivos.iter().find(|a| a.ruta == ruta).unwrap();
+            a.lectores.iter().map(|l| l.carga).collect::<Vec<_>>()
+        };
+        use contratos::instrucciones::Carga::*;
+        assert_eq!(carga("CLAUDE.md"), [Sola, No, No]);
+        assert_eq!(carga("docs/estilo.md"), [Sola, No, No]);
+        assert_eq!(carga("AGENTS.md"), [No, No, Sola], "con CLAUDE.md, Claude no lo lee");
+        assert_eq!(carga("codex.md"), [No, No, No]);
+        // Sin gastar ya están el agente y lo prohibido, apagados.
+        assert_eq!(antes.propuestas.len(), 2);
+        assert!(antes.propuestas.iter().all(|p| !p.encendida));
+
+        suyo.decir_no(id, true).unwrap();
+        assert!(suyo.del_proyecto(id).unwrap().dijo_no);
+        // Con cada una: Antigravity contesta sin formato.
+        suyo.interpretar(id, Ia::Antigravity).unwrap();
+        assert_eq!(suyo.interpretar(id, Ia::Claude), Err(ErrorInstrucciones::NadaQueInterpretar));
+        let hay = suyo.del_proyecto(id).unwrap();
+        assert!(!hay.dijo_no && hay.por_interpretar.is_empty() && hay.propuestas.iter().all(|p| !p.encendida));
+        assert_eq!(taller.permisos.reglas(id).unwrap(), []);
+        let sitio = Sitio { proyecto: id, repositorio: proyecto.carpeta.clone(), carpeta: proyecto.carpeta.clone() };
+        assert_eq!(suyo.para(&sitio, Ia::Codex), None);
+
+        let buscar = |que: &str| hay.propuestas.iter().find(|p| format!("{:?}", p.que).contains(que)).unwrap().id;
+        for que in ["español", "Nunca corras", "precios viejos", "centavos", "python revisar.py", "Revisor"] {
+            suyo.encender(buscar(que), true).unwrap();
+        }
+        assert_eq!(suyo.encender(buscar("git push --force"), true), Err(ErrorInstrucciones::NoRecordable));
+        let reglas: Vec<_> = taller.permisos.reglas(id).unwrap().into_iter().map(|r| (r.clase, r.texto)).collect();
+        let freno = |t: &str| (ClaseRegla::Freno, t.to_string());
+        assert_eq!(reglas, [freno("git push"), (ClaseRegla::Permiso, "python revisar.py".into())]);
+        assert!(taller.agentes.todos(id).unwrap().iter().any(|a| a.ficha.nombre == "Revisor" && a.encendido));
+
+        // Cada una recibe solo lo que no carga por su cuenta.
+        assert_eq!(suyo.para(&sitio, Ia::Codex).unwrap().archivos, ["AGENTS.md", "CLAUDE.md"]);
+        assert_eq!(suyo.para(&sitio, Ia::Claude).unwrap().archivos, ["AGENTS.md"]);
+        assert_eq!(suyo.para(&sitio, Ia::Antigravity).unwrap().archivos, ["CLAUDE.md"]);
+
+        // Apagar deshace; quitar la regla en Ajustes también la apaga aquí.
+        suyo.encender(buscar("Nunca corras"), false).unwrap();
+        suyo.encender(buscar("Revisor"), false).unwrap();
+        taller.permisos.quitar_regla(taller.permisos.reglas(id).unwrap()[0].id).unwrap();
+        assert!(!taller.agentes.todos(id).unwrap().iter().any(|a| a.ficha.nombre == "Revisor" && a.encendido));
+        let quedan = suyo.del_proyecto(id).unwrap().propuestas.into_iter().filter(|p| p.encendida).count();
+        assert_eq!(quedan, 3);
+
+        for (ruta, texto) in &copias {
+            assert_eq!(std::fs::read_to_string(ruta).unwrap(), *texto);
+        }
+        // Lo que gastó queda medido, aparte de los hilos.
+        let medido = taller.consumo.mediciones(id).unwrap();
+        assert!(
+            medido.len() == 1 && medido[0].turno < 0 && medido[0].ia == Ia::Antigravity && !medido[0].tokens.is_empty()
+        );
+
+        // El archivo cambia: lo encendido sigue hasta apagarlo, y lo demás se va.
+        std::fs::write(&copias[0].0, "- Escribe los textos en inglés.\n").unwrap();
+        let cambio = suyo.del_proyecto(id).unwrap();
+        assert_eq!(cambio.por_interpretar, ["CLAUDE.md"]);
+        let viejas: Vec<_> = cambio.propuestas.iter().filter(|p| p.vieja).map(|p| p.encendida).collect();
+        assert_eq!(viejas, [true, true]);
+        suyo.interpretar(id, Ia::Claude).unwrap();
+        assert!(suyo.del_proyecto(id).unwrap().propuestas.iter().any(|p| format!("{:?}", p.que).contains("inglés")));
+        taller.cerrar();
+    }
+
+    #[test]
+    fn rf_87_se_cuenta_quien_lee_cada_archivo() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto, _) = con_archivos_de_ia(raiz.path());
+        let hilo = taller.hilos.principal(proyecto.id).unwrap().id;
+        taller.instrucciones.interpretar(proyecto.id, Ia::Claude).unwrap();
+        let hay = taller.instrucciones.del_proyecto(proyecto.id).unwrap();
+        let una = hay.propuestas.iter().find(|p| format!("{:?}", p.que).contains("español")).unwrap().id;
+        taller.instrucciones.encender(una, true).unwrap();
+        for (ia, texto) in [(Ia::Claude, "hola"), (Ia::Claude, "abre CLAUDE.md"), (Ia::Codex, "abre CLAUDE.md")] {
+            let antes = taller.hilos.historia(hilo, None, 200).unwrap().len();
+            taller.hilos.enviar(hilo, Envio { ia: Some(ia), ..envio(texto) }).unwrap();
+            esperar("el fin", || {
+                let historia = taller.hilos.historia(hilo, None, 200).unwrap();
+                historia[antes..].iter().any(|e| e.contenido == Contenido::Fin).then_some(())
+            });
+        }
+        let hay = taller.instrucciones.del_proyecto(proyecto.id).unwrap();
+        let archivo = hay.archivos.iter().find(|a| a.ruta == "CLAUDE.md").unwrap();
+        let cuentas: Vec<_> =
+            archivo.lectores.iter().map(|l| (l.ia, l.solas, l.abiertas, l.entregadas, l.ultima.is_some())).collect();
+        let espera = [
+            (Ia::Claude, Some(2), 1, 0, true),
+            (Ia::Codex, Some(0), 1, 1, true),
+            // No lo informa: no es cero.
+            (Ia::Antigravity, None, 0, 0, false),
+        ];
+        assert_eq!(cuentas, espera);
+        taller.cerrar();
     }
 
     #[test]

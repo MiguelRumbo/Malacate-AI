@@ -214,3 +214,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Una prueba que revisa avisos espera a que llegue el último, no a que cambie el estado guardado.
 - **Cómo detectarlo:** Una pausa de 20 ms antes de `publicar` la hace fallar siempre.
 - **Origen:** pull request 17 (2026-12-25) · [Claude]
+
+## L-0025 · Lo que carga una CLI se mide, no se supone
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, instrucciones
+- **Qué pasó:** Codex nunca recibió el `AGENTS.md` de ningún proyecto abierto con Malacate, y nadie lo sabía.
+- **Causa:** Malacate la abre sin confiar en la carpeta, para que el repositorio no le cambie la configuración. Con eso tampoco carga sus instrucciones.
+- **Regla:** Antes de contar con que una CLI lee algo por su cuenta, se comprueba con los argumentos exactos de Malacate y un servidor de modelo falso, que no gasta.
+- **Cómo detectarlo:** `instructionSources` en Codex y `memoryFiles` en Claude dicen qué cargaron.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]

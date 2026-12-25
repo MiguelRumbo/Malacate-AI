@@ -872,3 +872,14 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado:** con mensajes inventados de las tres CLI y en la ventana, con las IAs simuladas.
 **Sin comprobar:** las tres IAs reales, que gastan mensajes, y Windows.
 **Pendiente:** la cuenta de lecturas de los archivos de IA, que va en otra rama y tiene su lugar en esta vista. Falta el dibujo en `diseno/`.
+
+## 2026-12-25: Los archivos de IA de cada proyecto
+
+- [MiguelRumbo] Detectar `CLAUDE.md`, `GEMINI.md`, `AGENTS.md` y parecidos al agregar un proyecto, avisar que interpretarlos gasta, con un sí o un no, sin modificarlos; encender o apagar cada cosa, cargar los agentes del proyecto y contar cuántas veces los lee cada IA.
+- [Claude→MiguelRumbo] Lo que diga un archivo es una propuesta apagada, porque lo escribe cualquiera que toque el repositorio → [ADR 0040](adr/0040-archivos-de-ia-del-proyecto.md).
+
+**Hecho:** el módulo `instrucciones`, su pantalla en Equipo y las cuentas (RF-86, RF-87).
+**Qué se supo:** Codex, como la abre Malacate, no carga ningún archivo del proyecto. Ahora recibe lo que la persona encienda. Regla nueva: L-0025.
+**Comprobado en Linux, sin gastar:** qué cargan Claude Code 2.1.358 y Codex 0.180.0, con servidores de modelo falsos; y en la ventana, con IAs simuladas, el recorrido completo: los archivos quedaron idénticos.
+**Sin comprobar:** interpretar con una IA real, Antigravity de verdad y Windows.
+**Pendiente:** el dibujo en `diseno/`.

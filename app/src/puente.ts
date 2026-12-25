@@ -25,6 +25,7 @@ import type {
   Corrida,
   Credencial,
   CuotaDeIa,
+  DelProyecto,
   Decision,
   Desglose,
   Detalle,
@@ -92,6 +93,7 @@ import type {
 } from "./contratos";
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
+import { instruccionesSimuladas } from "./simulado/instrucciones";
 import { capacidadesSimuladas } from "./simulado/capacidades";
 import { agendaSimulada } from "./simulado/agenda";
 import { nubeSimulada } from "./simulado/nube";
@@ -286,6 +288,14 @@ export interface Puente {
   cambiarAgente(id: number, ficha: Ficha): Promise<Agente>;
   encenderAgente(id: number, encendido: boolean): Promise<Agente>;
   quitarAgente(id: number): Promise<void>;
+  /** Los que el proyecto trae para las IAs y lo que dicen. No gasta. */
+  archivosDeIa(proyecto: number): Promise<DelProyecto>;
+  /** Gasta un mensaje de esa IA. Contesta cuando acaba. */
+  interpretarArchivos(proyecto: number, ia: Ia): Promise<void>;
+  detenerInterpretar(proyecto: number): Promise<void>;
+  /** `false`: vuelve a preguntar. */
+  noInterpretar(proyecto: number, no: boolean): Promise<void>;
+  encenderPropuesta(id: number, encendida: boolean): Promise<void>;
   /** Con quiénes los usan en ese proyecto. */
   conectores(proyecto: number): Promise<Conector[]>;
   /** Nace apagado. */
@@ -503,6 +513,11 @@ export const puenteTauri: Puente = {
   cambiarAgente: (id, ficha) => pedir("cambiar_agente", { id, ficha }),
   encenderAgente: (id, encendido) => pedir("encender_agente", { id, encendido }),
   quitarAgente: (id) => pedir("quitar_agente", { id }),
+  archivosDeIa: (proyecto) => pedir("archivos_de_ia", { proyecto }),
+  interpretarArchivos: (proyecto, ia) => pedir("interpretar_archivos", { proyecto, ia }),
+  detenerInterpretar: (proyecto) => pedir("detener_interpretar", { proyecto }),
+  noInterpretar: (proyecto, no) => pedir("no_interpretar", { proyecto, no }),
+  encenderPropuesta: (id, encendida) => pedir("encender_propuesta", { id, encendida }),
   conectores: (proyecto) => pedir("conectores", { proyecto }),
   crearConector: (proyecto, ficha, ias) => pedir("crear_conector", { proyecto, ficha, ias }),
   cambiarConector: (id, ficha) => pedir("cambiar_conector", { id, ficha }),
@@ -580,6 +595,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   const t = textos.simulado;
   const oyentes = new Set<(aviso: Aviso) => void>();
   const avisar = (aviso: Aviso) => oyentes.forEach((cb) => cb(aviso));
+  const agentes = agentesSimulados();
   const sim = t.reparto;
   const regla = (i: number, tareas: Tarea[], usa: Ia[], otra_empresa = false): ReglaDeReparto => ({
     id: i + 1,
@@ -1013,7 +1029,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decisiones.push(nueva);
       return { ...nueva };
     },
-    ...agentesSimulados(),
+    ...agentes,
+    ...instruccionesSimuladas(agentes),
     ...capacidadesSimuladas(),
     ...terminalSimulada(),
     ...nubeSimulada(),

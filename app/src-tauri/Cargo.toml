@@ -27,6 +27,7 @@ escritorio.workspace = true
 git.workspace = true
 github.workspace = true
 hilos.workspace = true
+instrucciones.workspace = true
 motores.workspace = true
 agentes.workspace = true
 capacidades.workspace = true

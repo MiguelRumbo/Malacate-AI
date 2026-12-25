@@ -3,6 +3,7 @@ use contratos::avisos::Aviso;
 use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Regla, Respuesta, Solicitud, Veredicto};
 use nucleo::{Avisos, Base, ahora};
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 /// Letras de cada respuesta.
@@ -117,6 +118,21 @@ impl Permisos for ModuloPermisos {
     fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos> {
         let texto = reglas::freno_valido(texto)?;
         repositorio::agregar_freno(&self.base, proyecto, &texto, ahora())?.ok_or(ErrorPermisos::YaEsta)
+    }
+
+    fn permitir_comando(&self, proyecto: i64, carpeta: &Path, comando: &str) -> Result<Regla, ErrorPermisos> {
+        if comando.trim().is_empty() {
+            return Err(ErrorPermisos::TextoVacio);
+        }
+        let accion = Accion::Ejecutar { comando: comando.into(), carpeta: None };
+        let lugar = Lugar { proyecto, carpeta: carpeta.into(), ..Lugar::default() };
+        match self.evaluar(Modo::Auto, &accion, &lugar) {
+            Veredicto::Permitir => Err(ErrorPermisos::YaEsta),
+            Veredicto::Preguntar { recordable: true, .. } => {
+                repositorio::permitir_comando(&self.base, proyecto, comando, ahora())
+            }
+            _ => Err(ErrorPermisos::NoRecordable),
+        }
     }
 
     fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos> {

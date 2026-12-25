@@ -7,7 +7,8 @@ use contratos::agentes::*;
 use nucleo::{Base, ErrorBase, tapar};
 
 const NOMBRE: usize = 40;
-const INSTRUCCIONES: usize = 4_000;
+/// Los que trae un proyecto suelen ser largos.
+const INSTRUCCIONES: usize = 16_000;
 
 pub struct ModuloAgentes(Base);
 
