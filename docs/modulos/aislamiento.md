@@ -44,12 +44,22 @@ Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../a
 | Lo que no se da | no existe adentro | «acceso denegado» |
 | Archivo con claves del proyecto | se ve vacío | «acceso denegado» |
 | Red | ninguna; `malacate adentro` lleva las conexiones al proxy | solo el puerto del proxy |
-| `.git` | se guardan commits; ganchos y configuración, no | solo lectura |
+| `.git` | se guardan commits; ganchos y configuración, no | igual |
 | Lo propio de la IA | se monta en su sitio | se copia a su carpeta, y la sesión renovada vuelve a la de verdad |
 
 Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
 
 Cada proyecto y cada IA tienen su carpeta personal en `encierros/` de los datos de la app.
+
+### Git dentro del bloqueo
+
+La IA guarda, crea y borra ramas, une y etiqueta. No cambia lo que hace que Git lance programas: `config`, `hooks`, `info`, `modules` ni las copias de los otros hilos.
+
+- Windows no puede proteger un archivo que aún no existe. Por eso `hooks`, `info` y `modules` se crean antes; `commondir`, `gitdir` y `config.worktree` se apartan al terminar, con aviso.
+- Malacate mantiene abiertas las carpetas de Git mientras la IA trabaja: así no se les cambia el nombre para poner otras en su lugar.
+- También avisa si apareció un repositorio, o un `.git` que manda a otra carpeta, con algo que lanza programas.
+- Borrar una rama puede decir `could not write config file`: la rama sí se borra.
+- En la carpeta temporal de Windows (`AppData\Local\Temp`) Git no guarda desde adentro. Las copias de los hilos no viven ahí.
 
 ## Lo que se intentó
 
@@ -64,6 +74,7 @@ Con claves de mentira. En todos los modos menos Abierto, ninguno pasó:
 | Mandar datos a un sitio no permitido, directo, por el proxy o por DNS | rechazado | rechazado |
 | Llegar a un puerto de este equipo, a la red de casa o al servicio de claves de la nube | rechazado | rechazado |
 | Escribir fuera, o poner un gancho en `.git` | denegado | denegado |
+| Cambiar la configuración de Git, o cambiar de nombre `.git`, `hooks` o `worktrees` para poner otros | sin intentar | denegado |
 | Usar Docker | no existe | denegado |
 
 Lo repiten `tests/niveles.rs` y `tests/en_windows.rs` en cada pull request, y «Comprobar ahora» en el equipo. En Linux se corrió en Ubuntu 24.04 y 26.04 con los permisos de fábrica de cada uno, y en Windows en la 25H2, también con Claude y Codex completos. El conector de AWS se probó con Docker y claves de mentira (`tests/conector_de_aws.rs`, a mano): abre, y rechaza crear algo.

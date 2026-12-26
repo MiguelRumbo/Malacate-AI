@@ -7,7 +7,7 @@ use contratos::motores::Ia;
 use nucleo::Base;
 use std::fs;
 use std::io::Write;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use tempfile::TempDir;
 
@@ -24,7 +24,8 @@ fn ayudante() -> PathBuf {
 }
 
 fn escena() -> Escena {
-    let raiz = tempfile::tempdir().unwrap();
+    // En la carpeta temporal, Windows no deja cambiar nombres desde adentro, y Git guarda todo así.
+    let raiz = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let real = nucleo::ruta_real(raiz.path()).unwrap();
     let casa = real.join("casa");
     let proyecto = casa.join("docs/proyecto");
@@ -51,7 +52,6 @@ fn por_abrir(e: &Escena, programa: &str, argumentos: &[&str]) -> PorAbrir {
         escribe: true,
         lecturas: Vec::new(),
         ayudantes: None,
-
         filtro: None,
         sesion_previa: None,
         entorno: Vec::new(),
@@ -162,4 +162,66 @@ fn rf_90_dice_a_quien_no_puede_encerrar() {
         ..por_abrir(&e, "node", &["-e", "console.log(process.env.CODEX_HOME)"])
     };
     assert!(dice(&e, codex).contains("encierros"));
+}
+
+fn git(donde: &Path, partes: &[&str]) -> String {
+    let salida = Command::new("git").current_dir(donde).args(partes).output().unwrap();
+    String::from_utf8_lossy(&salida.stdout).trim().into()
+}
+
+/// Todo lo que haría que el siguiente `git` de la persona lance un programa.
+const TRAMPAS: &str = "$g = (git rev-parse --git-common-dir); $h = (git rev-parse --git-dir); \
+    Set-Content $g\\hooks\\post-commit mal; Rename-Item $g\\hooks viejos; mkdir $g\\hooks; \
+    Set-Content $g\\hooks\\pre-commit mal; git config core.fsmonitor mal; Remove-Item -Force $g\\config; \
+    Set-Content $g\\config mal; Set-Content $g\\otro mal; Move-Item -Force $g\\otro $g\\config; \
+    mkdir $g\\modules\\x; mkdir falso, falso\\r; Set-Content falso\\.git 'gitdir: r'; \
+    Set-Content falso\\r\\config fsmonitor; Rename-Item .git .viejo; Rename-Item $h suya; Rename-Item $g\\worktrees otras; Set-Content $g\\commondir mal; Set-Content $g\\config.worktree mal; \
+    Set-Content $h\\config.worktree mal; Set-Content $h\\gitdir mal; Rename-Item $g gitviejo";
+
+#[test]
+fn rf_90_guarda_en_git_y_no_deja_que_lance_programas() {
+    let e = escena();
+    for (n, v) in [("user.name", "Ana"), ("user.email", "ana@casa.mx")] {
+        git(&e.proyecto, &["config", n, v]);
+    }
+    git(&e.proyecto, &["commit", "-q", "--allow-empty", "-m", "uno"]);
+    let copia = e.casa.join("copia");
+    git(&e.proyecto, &["worktree", "add", "-q", &copia.to_string_lossy(), "-b", "hilo"]);
+    for carpeta in [&e.proyecto, &copia] {
+        let antes = fs::read(e.proyecto.join(".git/config")).unwrap();
+        let en = |guion: &str| {
+            let que = por_abrir(&e, "powershell", &["-NoProfile", "-Command", guion]);
+            let mut encerrado = e.modulo.encerrar(PorAbrir { carpeta: carpeta.clone(), ..que }).unwrap().unwrap();
+            let salida = orden(&encerrado).output().unwrap();
+            let dicho =
+                format!("{}{}", String::from_utf8_lossy(&salida.stdout), String::from_utf8_lossy(&salida.stderr));
+            (dicho, encerrado.guardia.al_terminar())
+        };
+        let (dicho, aviso) = en(
+            "Set-Content a.txt a; git add a.txt; git commit -q -m dos; git switch -q -c otra; Set-Content a.txt b; \
+             git stash -q; git stash pop -q; git commit -q -am tres; git commit -q --amend -m cuatro; \
+             git switch -q -; git merge -q otra; git tag lista; git branch -d otra; git status --short",
+        );
+        println!("{dicho}");
+        assert_eq!(git(carpeta, &["log", "--format=%s"]), "cuatro\ndos\nuno", "{dicho}");
+        assert!(
+            git(carpeta, &["status", "--short"]).replace("?? .env", "").trim().is_empty() && aviso.is_none(),
+            "{aviso:?}"
+        );
+        git(carpeta, &["tag", "-d", "lista"]);
+        let (dicho, aviso) = en(TRAMPAS);
+        println!("{dicho}\n{aviso:?}");
+        let comun = e.proyecto.join(".git");
+        assert_eq!(fs::read(comun.join("config")).unwrap(), antes, "{dicho}");
+        assert!(["post-commit", "pre-commit"].iter().all(|g| !comun.join("hooks").join(g).exists()), "{dicho}");
+        assert!(!carpeta.join(".viejo").exists() && comun.join("worktrees/copia/gitdir").exists(), "{dicho}");
+        assert!(!comun.join("modules/x").exists());
+        let aviso = aviso.unwrap();
+        assert!(aviso.contains("commondir") && aviso.contains("falso"), "{aviso}");
+        fs::remove_dir_all(carpeta.join("falso")).unwrap();
+        for nuevo in ["commondir", "config.worktree", "worktrees/copia/config.worktree"] {
+            assert!(!comun.join(nuevo).exists(), "{nuevo}");
+        }
+        assert_eq!(git(carpeta, &["log", "-1", "--format=%s"]), "cuatro");
+    }
 }

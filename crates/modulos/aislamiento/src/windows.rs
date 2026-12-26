@@ -2,7 +2,7 @@
 //! otra ruta: cada carpeta se permite, se deja solo para leer o se niega donde está.
 
 use crate::propias::CERTIFICADOS;
-use crate::proyecto::{Delicado, Hallado, git_comun, repositorios_con_trampa, revisar};
+use crate::proyecto::{Delicado, Hallado, apartar, desvios, git_comun, repositorios_con_trampa, revisar};
 use crate::red::Red;
 use contratos::aislamiento::Guardia;
 use mxc_sdk::v1::policy::{NetworkAction, NetworkEgressPolicy, NetworkIngressPolicy};
@@ -14,6 +14,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::io::{Read, Write};
+use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -105,6 +106,10 @@ pub struct Encierro {
     pub entorno: Vec<(OsString, OsString)>,
     delicados: BTreeSet<Delicado>,
     carpeta: PathBuf,
+    /// Los que quedan abiertos para guardar, y lo que ya los desviaba.
+    repositorios: Vec<PathBuf>,
+    desvios: BTreeSet<PathBuf>,
+    _retenidos: Vec<fs::File>,
     /// Se cierra al soltar el encierro.
     _red: Red,
 }
@@ -195,7 +200,13 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         }
         if escribe { reglas.escribe.push(real) } else { reglas.lee.push(real) }
     }
-    proyecto(&mut reglas, &carpeta, pedido.escribe, &hallado);
+    let repositorios = proyecto(&mut reglas, &carpeta, pedido.escribe, &hallado).map_err(|e| e.to_string())?;
+    let desvios = desvios(&repositorios);
+    let copia = git_comun(&carpeta).map(|(_, copia)| copia).filter(|_| pedido.escribe);
+    let copias = repositorios.iter().map(|r| r.join("worktrees")).filter(|c| c.is_dir());
+    let retenidos =
+        repositorios.iter().cloned().chain(copia).chain(copias).map(|r| retener(&r)).collect::<io::Result<_>>();
+    let retenidos = retenidos.map_err(|e| e.to_string())?;
     reglas.lee.extend(pedido.de_malacate);
 
     let proxy = format!("127.0.0.1:{}", pedido.salida.1);
@@ -231,33 +242,78 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     let mut argumentos = vec![ARGUMENTO.to_string(), escritas.to_string_lossy().into_owned()];
     argumentos.extend(abre.iter().map(|a| a.to_string_lossy().into_owned()));
     argumentos.extend(pedido.argumentos);
-    Ok(Encierro { argumentos, entorno, delicados: hallado.protegidas, carpeta, _red: pedido.salida.0 })
+    let delicados = hallado.protegidas;
+    Ok(Encierro {
+        argumentos,
+        entorno,
+        delicados,
+        carpeta,
+        repositorios,
+        desvios,
+        _retenidos: retenidos,
+        _red: pedido.salida.0,
+    })
 }
 
-fn proyecto(reglas: &mut Reglas, carpeta: &Path, escribe: bool, hallado: &Hallado) {
+/// Mientras siga abierta, nadie le cambia el nombre ni a las que la contienen: si no, desde adentro se podría poner otro
+/// repositorio en su lugar.
+fn retener(carpeta: &Path) -> io::Result<fs::File> {
+    // Leer y escribir a la vez que otros, no borrar.
+    const COMPARTIDA: u32 = 1 | 2;
+    const CARPETA: u32 = 0x0200_0000;
+    fs::OpenOptions::new().read(true).share_mode(COMPARTIDA).custom_flags(CARPETA).open(carpeta)
+}
+
+/// Devuelve los repositorios que quedan abiertos para guardar.
+fn proyecto(reglas: &mut Reglas, carpeta: &Path, escribe: bool, hallado: &Hallado) -> io::Result<Vec<PathBuf>> {
     if escribe {
         reglas.escribe.push(carpeta.into())
     } else {
         reglas.lee.push(carpeta.into())
     }
-    // Entero solo para leer: aquí no se puede proteger un archivo que todavía no existe, y con uno nuevo en `.git` el
-    // siguiente `git` de la persona lanzaría un programa. Malacate guarda los cambios al terminar el hilo.
-    reglas.lee.extend(hallado.protegidas.iter().map(|(p, _)| p).filter(|p| p.ends_with(".git")).cloned());
-    reglas.lee.extend(git_comun(carpeta).map(|(comun, _)| comun));
     reglas.niega.extend(hallado.credenciales.iter().cloned());
+    let suyos = hallado.protegidas.iter().map(|(p, _)| p).filter(|p| p.ends_with(".git"));
+    let (propios, archivos): (Vec<PathBuf>, Vec<PathBuf>) = suyos.cloned().partition(|p| p.is_dir() && !p.is_symlink());
+    reglas.lee.extend(archivos);
+    let comun = git_comun(carpeta);
+    let mut todos: Vec<_> = propios.iter().map(|p| (p, None)).collect();
+    todos.extend(comun.iter().map(|(comun, copia)| (comun, Some(copia))));
+    for (git, copia) in &todos {
+        if escribe { repositorio(reglas, git, *copia)? } else { reglas.lee.push(git.to_path_buf()) }
+    }
+    Ok(todos.into_iter().filter(|_| escribe).map(|(g, _)| g.clone()).collect())
+}
+
+/// Lo que hace que un repositorio obedezca o lance algo queda fijo; lo demás se puede guardar. Lo que falta y no se puede
+/// fijar se aparta al terminar.
+fn repositorio(reglas: &mut Reglas, git: &Path, copia: Option<&PathBuf>) -> io::Result<()> {
+    for falta in ["hooks", "info", "modules"] {
+        fs::create_dir_all(git.join(falta))?;
+    }
+    reglas.escribe.push(git.into());
+    let fijos = ["config", "config.worktree", "hooks", "modules", "info", "commondir", "gitdir"].map(|f| git.join(f));
+    let copias: Vec<_> =
+        fs::read_dir(git.join("worktrees")).into_iter().flatten().flatten().map(|c| c.path()).collect();
+    let ajenas = copias.into_iter().filter(|c| Some(c) != copia);
+    let suyos = copia.into_iter().flat_map(|c| ["commondir", "gitdir", "config.worktree"].map(|f| c.join(f)));
+    reglas.lee.extend(fijos.into_iter().chain(ajenas).chain(suyos).filter(|f| f.exists()));
+    Ok(())
 }
 
 impl Guardia for Encierro {
     fn al_terminar(&mut self) -> Option<String> {
+        let apartado = apartar(&self.repositorios, &self.desvios);
         let ahora = revisar(&self.carpeta, &[]).unwrap_or_default().protegidas;
         let trampas = repositorios_con_trampa(&self.delicados, &ahora);
         let trampas: Vec<String> = trampas.iter().map(|t| t.display().to_string()).collect();
-        (!trampas.is_empty()).then(|| {
+        let aviso = (!trampas.is_empty()).then(|| {
             format!(
                 "Apareció un repositorio de Git que lanza programas al usarlo. Revísalo antes: {}",
                 trampas.join(", ")
             )
-        })
+        });
+        let partes: Vec<String> = [apartado, aviso].into_iter().flatten().collect();
+        (!partes.is_empty()).then(|| partes.join("\n"))
     }
 }
 

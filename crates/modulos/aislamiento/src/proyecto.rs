@@ -142,7 +142,7 @@ pub fn revisar(carpeta: &Path, a_la_vista: &[PathBuf]) -> Option<Hallado> {
     Some(hallado)
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 /// Lo que cambia a quién obedece un repositorio, si está. En el principal ninguno es normal; `config.worktree` puede
 /// estar en una copia.
 pub fn desvios(repositorios: &[PathBuf]) -> BTreeSet<PathBuf> {
@@ -158,7 +158,7 @@ pub fn desvios(repositorios: &[PathBuf]) -> BTreeSet<PathBuf> {
     repositorios.iter().flat_map(de_uno).collect()
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 /// Los que no estaban al empezar se apartan: con uno, el siguiente `git` de la persona podría lanzar un programa.
 pub fn apartar(repositorios: &[PathBuf], antes: &BTreeSet<PathBuf>) -> Option<String> {
     let nuevos = desvios(repositorios);
@@ -193,9 +193,15 @@ pub fn repositorios_con_trampa(antes: &BTreeSet<Delicado>, ahora: &BTreeSet<Deli
         "driver",
         "worktreeconfig",
     ];
-    let nuevos = ahora.difference(antes).map(|(p, _)| p).filter(|p| p.ends_with(".git") && p.is_dir());
+    // Un `.git` que es archivo manda a otra carpeta, y esa es la que Git obedece.
+    let de_verdad = |git: &Path| {
+        let texto = fs::read_to_string(git).unwrap_or_default();
+        texto.strip_prefix("gitdir:").map_or(git.into(), |a| git.with_file_name(a.trim()))
+    };
+    let nuevos = ahora.difference(antes).map(|(p, _)| p).filter(|p| p.ends_with(".git"));
     nuevos
         .filter(|git| {
+            let git = de_verdad(git);
             let ganchos = fs::read_dir(git.join("hooks")).into_iter().flatten().flatten();
             let gancho = ganchos.into_iter().any(|g| !g.file_name().to_string_lossy().ends_with(".sample"));
             let config = fs::read_to_string(git.join("config")).unwrap_or_default().to_lowercase();

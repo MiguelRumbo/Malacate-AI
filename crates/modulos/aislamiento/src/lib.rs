@@ -278,8 +278,8 @@ impl ModuloAislamiento {
         })
         .map_err(ErrorAislamiento::Fallo)?;
         let nota = format!(
-            "{} La consola de Git (bash) no abre aquí: usa PowerShell. «.git» es solo para leer: Malacate guarda los \
-             cambios.",
+            "{} La consola de Git (bash) no abre aquí: usa PowerShell. Puedes guardar en Git; sus ganchos y su \
+             configuración no se cambian.",
             alcance(nivel, escribe, &r.sitios)
         );
         let (argumentos, entorno) = (encierro.argumentos.clone(), encierro.entorno.clone());

@@ -259,3 +259,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Al correr pruebas desde Git Bash se fijan `TEMP` y `TMP` con la ruta larga.
 - **Cómo detectarlo:** fallan muchas pruebas de rutas a la vez y el mensaje enseña `~1`.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0029 · Si el compilador se cae en Windows, compila esa pieza de una en una
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, app
+- **Qué pasó:** `rustc` se cayó una y otra vez con `mxc-sdk` y `malacate`, y una vez se quedó trabado.
+- **Causa:** Falla de `rustc` en esa PC al generar varias partes a la vez. El código estaba bien.
+- **Regla:** Si `rustc` termina con `0xc0000005` o `0xc0000409`, agrega `--config 'profile.dev.package.<pieza>.codegen-units=1'` en vez de repetir.
+- **Cómo detectarlo:** «could not compile» sin ningún error del código.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]

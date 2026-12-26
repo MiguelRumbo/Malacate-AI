@@ -33,6 +33,6 @@ Una IA que corre en el equipo alcanza lo mismo que la persona: `~/.aws/credentia
 
 - Una herramienta que guarda algo en la carpeta personal lo hace en una propia de ese proyecto: la primera vez baja otra vez sus librerías.
 - Un conector que inicia sesión en el navegador necesita que la persona lo suelte.
-- En Windows `.git` queda en solo lectura y la IA no guarda commits: lo hace Malacate al terminar el hilo. La consola de Git no abre.
+- En Windows `.git` quedaba en solo lectura. Desde el 2026-12-25, por decisión de MiguelRumbo, la IA guarda en Git como en Linux; ganchos y configuración siguen cerrados ([cómo](../modulos/aislamiento.md#git-dentro-del-bloqueo)). La consola de Git no abre.
 - **Codex** arma su propio encierro cuando consulta, y ese no cabe dentro de otro en Windows ni en un Ubuntu sin ajustar. Ahí entra solo en Sin freno. Se intentó que dejara el suyo y consultara cada comando, pero Codex ya no lo ofrece (0.180).
 - **No es una máquina virtual.** Una falla del sistema operativo lo rompe. Lo que la IA lee se manda a su servicio, y lo que deja en el proyecto lo puede correr después la persona.
