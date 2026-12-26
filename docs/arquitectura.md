@@ -12,6 +12,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 |---|---|
 | Qué carpeta o qué IAs usa un proyecto | [`proyectos`](modulos/proyectos.md) |
 | El chat, los hilos, la cola de mensajes o los resúmenes | [`hilos`](modulos/hilos.md) |
+| Hasta dónde alcanza una IA y cómo se cumple | [`aislamiento`](modulos/aislamiento.md) |
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
 | Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
 | Qué se manda a la nube de una IA y a cuál | [`nube`](modulos/nube.md) |
@@ -26,12 +27,16 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Avisar de una versión nueva e instalarla | la busca [`github`](modulos/github.md); la instala [`app`](modulos/app.md) |
 | Pull requests, issues y publicar | [`github`](modulos/github.md) |
 | Agentes con instrucciones propias | [`agentes`](modulos/agentes.md) (etapa 4) |
+| Qué archivos para IAs trae un proyecto, qué dicen y quién los lee | [`instrucciones`](modulos/instrucciones.md) |
 | Conectores (MCP) y skills | [`capacidades`](modulos/capacidades.md) (etapa 4) |
 | Trabajar por pasos, con paradas | [`pipelines`](modulos/pipelines.md) (etapa 5) |
 | Comparar dos IAs sin saber cuál es cuál | [`comparaciones`](modulos/comparaciones.md) (etapa 5) |
 | Vista previa y señalar elementos; más adelante, que una IA la controle | [`navegador`](modulos/navegador.md) (etapas 3 y 6) |
 | Trabajo que empieza solo a su hora | [`agenda`](modulos/agenda.md) |
 | Una terminal para la persona | [`terminal`](modulos/terminal.md) |
+| Qué extensiones hay y cómo agregar una | [`extensiones`](modulos/extensiones.md) |
+| Contenedores | [`docker`](modulos/docker.md) |
+| Conexiones y consultas a bases de datos | [`bases`](modulos/bases.md) |
 | Nube o escritorio | `nube`, `escritorio` (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
@@ -72,6 +77,7 @@ malacate-ai/
 │   └── modulos/
 │       ├── proyectos/
 │       ├── hilos/
+│       ├── aislamiento/
 │       ├── motores/
 │       │   └── src/adaptadores/   claude, codex, antigravity, simulado
 │       ├── credenciales/
@@ -86,10 +92,14 @@ malacate-ai/
 │       ├── github/
 │       ├── navegador/
 │       ├── nube/
+│       ├── extensiones/
+│       ├── docker/
+│       ├── bases/
 │       ├── terminal/
 │       ├── agenda/
 │       ├── agentes/
 │       ├── capacidades/
+│       ├── instrucciones/
 │       ├── pipelines/
 │       └── comparaciones/
 ├── app/
@@ -144,6 +154,19 @@ flowchart LR
   hilos --> capacidades
   hilos --> navegador
   capacidades --> permisos
+  hilos --> instrucciones
+  instrucciones --> permisos
+  instrucciones --> agentes
+  instrucciones --> motores
+  instrucciones --> cuotas
+  instrucciones --> consumo
+  instrucciones --> proyectos
+  hilos --> extensiones
+  extensiones --> docker
+  extensiones --> bases
+  motores --> aislamiento
+  capacidades --> aislamiento
+  pipelines --> aislamiento
 ```
 
 Las líneas punteadas son etapas posteriores.
@@ -153,7 +176,8 @@ Las líneas punteadas son etapas posteriores.
 | Módulo | Ofrece | Usa | Apagable | Etapa |
 |---|---|---|---|---|
 | `nucleo` | registro, eventos, configuración, base de datos | nada | no | 1 |
-| `motores` | sesiones con cada IA | nada | cada motor por separado | 0 |
+| `aislamiento` | lo que el sistema no deja hacer a una IA, un conector o un comando | nada | con el modo Abierto, por proyecto | 6 |
+| `motores` | sesiones con cada IA | `aislamiento` | cada motor por separado | 0 |
 | `proyectos` | proyectos y sus reglas | nada | no | 1 |
 | `permisos` | decidir si una acción procede | nada | no | 0–1 |
 | `contexto` | paquete de contexto y memoria | nada | no | 1 |
@@ -167,14 +191,18 @@ Las líneas punteadas son etapas posteriores.
 | `aprendizaje` | ajustes del reparto según el uso, con motivo | `hilos`, `consumo`, `cuotas`, `proyectos` | sí | 2 |
 | `github` | pull requests e issues | `git` | sí | 3 |
 | `agentes` | oficios con instrucciones, para cualquier IA | nada | uno por uno | 4 |
-| `capacidades` | conectores y skills para cualquier IA | `permisos` | sí | 4 |
+| `capacidades` | conectores y skills para cualquier IA | `permisos`, `aislamiento` | sí | 4 |
+| `instrucciones` | los archivos de IA del proyecto, interpretados y contados | `proyectos`, `permisos`, `agentes`, `cuotas`, `consumo`, `motores` | sí, diciendo que no | 6 |
 | `pipelines` | pasos en orden, con paradas | `hilos` | sí | 5 |
 | `comparaciones` | dos IAs, el mismo trabajo, elegir a ciegas | `hilos`, `permisos`, `proyectos`, `aprendizaje` | sí | 5 |
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
 | `agenda` | trabajo programado, por día y hora | `hilos`, `pipelines` | sí | 5 |
 | `terminal` | una terminal para la persona en cada hilo | nada | sí | 3 |
 | `nube` | mandar un encargo a la nube de una IA | `git`, `github`, `terminal` | sí, viene apagado | 6 |
-| `escritorio` | por definir | por definir | sí | 6 |
+| `extensiones` | prender y apagar módulos, y prestarlos a las IAs | nada; cada una se le entrega al armar la app | vienen apagadas | 6 |
+| `docker` | contenedores e imágenes | nada | sí, viene apagado | 6 |
+| `bases` | conexiones y consultas | nada | sí, viene apagado | 6 |
+| `escritorio` | una IA usa la ventana que la persona le prestó | nada | sí, viene apagado | 6 |
 
 ## Contratos
 
@@ -279,3 +307,4 @@ stateDiagram-v2
 - [0012: encerrar a Antigravity en su copia](adr/0012-encierro-de-antigravity.md)
 - [0013: relevo entre IAs](adr/0013-relevo-entre-ias.md)
 - [0014: contexto, reglas y rescate de copias](adr/0014-contexto-y-rescate.md)
+- [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

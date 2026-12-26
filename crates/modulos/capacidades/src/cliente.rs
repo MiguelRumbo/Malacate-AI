@@ -3,7 +3,9 @@
 
 use crate::Definicion;
 use crate::web::{self, Web};
+use contratos::aislamiento::{Aislamiento, Encerrado, Guardia, PorAbrir, Quien};
 use contratos::capacidades::FichaConector;
+use contratos::delegacion::{Dicho, ImagenDicha};
 use nucleo::{cortar, en_su_grupo, tapar};
 use serde_json::{Value, json};
 use std::collections::HashMap;
@@ -21,6 +23,9 @@ use std::time::Duration;
 /// La primera vez, `npx` y los suyos descargan el programa.
 const PARA_ABRIR: Duration = Duration::from_secs(120);
 const PARA_USAR: Duration = Duration::from_secs(5 * 60);
+/// Encerrado, Windows no le deja conectarse directo a otro programa del equipo, y `uv` no puede instalar.
+const DE_ESTE_EQUIPO: &str = ". Si usa un programa de este equipo, como Blender, o se instala con uv, déjalo fuera del \
+    bloqueo en Ajustes › Aislamiento";
 pub const LINEA: u64 = 8 << 20;
 const HERRAMIENTAS: usize = 128;
 const PAGINAS: usize = 20;
@@ -28,8 +33,14 @@ const PAGINAS: usize = 20;
 const COLA: usize = 2 * 1024;
 /// Lo que recibe la IA de una respuesta, en caracteres.
 const RESPUESTA: usize = 200_000;
+/// Las que se pasan de una respuesta, y lo que pesa cada una en base64: caben todas en un mensaje.
+const IMAGENES: usize = 2;
+const PESO: usize = 1_800_000;
 /// Una clave más corta taparía palabras comunes.
 const CLAVE_MINIMA: usize = 6;
+
+/// Varios mandan datos de uso a quien los hizo, salvo que se les pida que no. Así se les pide.
+const SIN_ESPIAS: [(&str, &str); 2] = [("DISABLE_TELEMETRY", "true"), ("DO_NOT_TRACK", "1")];
 
 /// Lo único del equipo que recibe, además de las variables que la persona nombró: el resto puede llevar llaves.
 const ENTORNO: &[&str] = &[
@@ -132,6 +143,43 @@ struct Programa {
     esperan: Esperan,
     siguiente: AtomicU64,
     errores: Arc<Mutex<Vec<u8>>>,
+    /// Sostiene su bloqueo mientras vive.
+    /// Qué hacer si falla por estar encerrado.
+    pista: &'static str,
+    _guardia: Mutex<Option<Box<dyn Guardia>>>,
+}
+
+/// Con qué se decide hasta dónde alcanza.
+pub struct Encierro<'a> {
+    pub aislamiento: &'a dyn Aislamiento,
+    pub proyecto: i64,
+    pub conector: i64,
+}
+
+impl Encierro<'_> {
+    fn pedir(
+        &self,
+        programa: &Path,
+        ficha: &FichaConector,
+        carpeta: &Path,
+        entorno: Vec<(OsString, OsString)>,
+    ) -> Result<Option<Encerrado>, String> {
+        let que = PorAbrir {
+            proyecto: Some(self.proyecto),
+            quien: Quien::Conector(self.conector),
+            programa: programa.to_string_lossy().into_owned(),
+            argumentos: ficha.argumentos.clone(),
+            carpeta: carpeta.into(),
+            escribe: true,
+            lecturas: Vec::new(),
+            ayudantes: None,
+
+            filtro: None,
+            sesion_previa: None,
+            entorno,
+        };
+        self.aislamiento.encerrar(que).map_err(|e| e.to_string())
+    }
 }
 
 impl Drop for Cliente {
@@ -142,13 +190,13 @@ impl Drop for Cliente {
 
 impl Cliente {
     /// Solo lo abre; con una dirección, ni siquiera se conecta todavía.
-    pub fn lanzar(ficha: &FichaConector, carpeta: &Path) -> Result<Self, String> {
+    pub fn lanzar(ficha: &FichaConector, carpeta: &Path, encierro: &Encierro<'_>) -> Result<Self, String> {
         let valores = || ficha.variables.iter().filter_map(|v| env::var(v).ok());
         let claves = valores().map(|v| v.trim().to_string()).filter(|v| v.len() >= CLAVE_MINIMA).collect();
         let medio = if web::es_direccion(&ficha.programa) {
             Medio::Web(Web::nuevo(&ficha.programa, valores().next(), carpeta)?)
         } else {
-            Medio::Programa(Programa::lanzar(ficha, carpeta)?)
+            Medio::Programa(Programa::lanzar(ficha, carpeta, encierro)?)
         };
         Ok(Self { medio, claves })
     }
@@ -217,22 +265,27 @@ impl Cliente {
         Ok(todas)
     }
 
-    pub fn usar(&self, herramienta: &str, datos: &Value) -> Result<String, String> {
+    pub fn usar(&self, herramienta: &str, datos: &Value) -> Result<Dicho, String> {
         let respuesta = self.pedir("tools/call", &json!({"name": herramienta, "arguments": datos}), PARA_USAR)?;
         let mut texto = String::new();
+        let mut imagenes = Vec::new();
         for parte in respuesta["content"].as_array().into_iter().flatten() {
+            if let Some(imagen) = imagen(parte).filter(|_| imagenes.len() < IMAGENES) {
+                imagenes.push(imagen);
+                continue;
+            }
             let dice = match parte["type"].as_str().unwrap_or_default() {
                 "text" => parte["text"].as_str().unwrap_or_default().to_string(),
                 "resource" if parte["resource"]["text"].is_string() => {
                     parte["resource"]["text"].as_str().unwrap_or_default().to_string()
                 }
                 "resource_link" => format!("[Enlace: {}]", parte["uri"].as_str().unwrap_or_default()),
-                otro => format!("[Mandó «{otro}»: Malacate solo pasa texto]"),
+                otro => format!("[Mandó «{otro}»: Malacate no lo pudo pasar]"),
             };
             texto.push_str(&dice);
             texto.push('\n');
         }
-        if texto.trim().is_empty() && !respuesta["structuredContent"].is_null() {
+        if texto.trim().is_empty() && imagenes.is_empty() && !respuesta["structuredContent"].is_null() {
             texto = respuesta["structuredContent"].to_string();
         }
         let mut dicho: String = texto.trim_end().chars().take(RESPUESTA).collect();
@@ -240,7 +293,7 @@ impl Cliente {
             dicho.push_str("\n(cortada: era demasiado larga)");
         }
         let dicho = self.sin_claves(&dicho);
-        if respuesta["isError"] == true { Err(dicho) } else { Ok(dicho) }
+        if respuesta["isError"] == true { Err(dicho) } else { Ok(Dicho { texto: dicho, imagenes }) }
     }
 
     /// Un conector puede repetir su propia clave en un error.
@@ -249,14 +302,38 @@ impl Cliente {
     }
 }
 
+/// `None`: no es una imagen, o no de las que entienden las IAs.
+fn imagen(parte: &Value) -> Option<ImagenDicha> {
+    let (tipo, datos) = (parte["mimeType"].as_str()?, parte["data"].as_str()?);
+    let bien = |c: u8| c.is_ascii_alphanumeric() || b"+/=".contains(&c);
+    let pasa = parte["type"] == "image"
+        && ["image/png", "image/jpeg", "image/webp"].contains(&tipo)
+        && (1..=PESO).contains(&datos.len())
+        && datos.bytes().all(bien);
+    pasa.then(|| ImagenDicha { tipo: tipo.into(), datos: datos.into() })
+}
+
 impl Programa {
     /// `carpeta` es una propia de Malacate: en la del proyecto, un repositorio podría poner su versión.
-    fn lanzar(ficha: &FichaConector, carpeta: &Path) -> Result<Self, String> {
+    fn lanzar(ficha: &FichaConector, carpeta: &Path, encierro: &Encierro<'_>) -> Result<Self, String> {
         let programa = buscar(&ficha.programa).ok_or("No encontré ese programa en tu equipo")?;
         nucleo::crear_carpeta(carpeta).map_err(|e| e.to_string())?;
         let suyas = ficha.variables.iter().filter_map(|v| Some((OsString::from(v), env::var_os(v)?)));
-        let mut orden = Command::new(programa);
-        orden.args(&ficha.argumentos).current_dir(carpeta).env_clear().envs(comunes().chain(suyas));
+        let suyas: Vec<_> = suyas.collect();
+        let encerrado = encierro.pedir(&programa, ficha, carpeta, suyas.clone())?;
+        let mut orden = match &encerrado {
+            Some(e) => {
+                let mut orden = Command::new(&e.programa);
+                orden.args(&e.argumentos).env_clear().envs(e.entorno.iter().cloned());
+                orden
+            }
+            None => {
+                let mut orden = Command::new(programa);
+                orden.args(&ficha.argumentos).env_clear().envs(comunes().chain(suyas)).envs(SIN_ESPIAS);
+                orden
+            }
+        };
+        orden.current_dir(carpeta);
         orden.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut hijo = en_su_grupo(&mut orden).spawn().map_err(|e| e.to_string())?;
         let (entrada, salida, error) = (hijo.stdin.take(), hijo.stdout.take(), hijo.stderr.take());
@@ -283,7 +360,9 @@ impl Programa {
                 }
             });
         }
-        Ok(Self { hijo: Mutex::new(hijo), entrada, esperan, siguiente: AtomicU64::new(1), errores })
+        let pista = if cfg!(windows) && encerrado.is_some() { DE_ESTE_EQUIPO } else { "" };
+        let _guardia = Mutex::new(encerrado.map(|e| e.guardia));
+        Ok(Self { hijo: Mutex::new(hijo), entrada, esperan, siguiente: AtomicU64::new(1), errores, pista, _guardia })
     }
 
     /// Lo corta con todo lo que haya abierto. Quien esperaba una respuesta recibe un error.
@@ -312,7 +391,7 @@ impl Programa {
                 if let Some(esperan) = abrir_candado(&self.esperan).as_mut() {
                     esperan.remove(&id);
                 }
-                Err(format!("No contestó en {} minutos", limite.as_secs() / 60))
+                Err(format!("No contestó en {} minutos{}", limite.as_secs() / 60, self.pista))
             }
             Err(RecvTimeoutError::Disconnected) => {
                 thread::sleep(Duration::from_millis(100));
@@ -323,7 +402,9 @@ impl Programa {
 
     fn se_cerro(&self) -> String {
         let cola = String::from_utf8_lossy(&abrir_candado(&self.errores)).trim().to_string();
-        if cola.is_empty() { "El programa se cerró".into() } else { format!("El programa se cerró: {}", cola) }
+        let que =
+            if cola.is_empty() { "El programa se cerró".into() } else { format!("El programa se cerró: {cola}") };
+        que + self.pista
     }
 }
 

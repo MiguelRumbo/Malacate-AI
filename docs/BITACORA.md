@@ -847,3 +847,133 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 
 **Hecho:** la llave pública va dentro de la app. La privada no la vio ninguna IA.
 **Pendiente:** poner la etiqueta `v0.1.1`, instalarla a mano y probar el botón al pasar a la 0.1.2.
+
+## 2026-12-25: Una IA usa Blender y otras apps
+
+- [MiguelRumbo] «Quiero entonces que incorpores la funcionalidad de NOCA adaptada al proyecto», para Blender con ratón y teclado, probar ventanas y usar otras apps; y que un diseño se pueda pedir también por el conector de Blender.
+- [MiguelRumbo] Dentro de Malacate, con `x11rb`, `enigo` y `xcap`; permiso una vez por ventana y otra vez antes de borrar o enviar.
+- [Claude→MiguelRumbo] Una captura por paso, comparar justo antes, y viene apagado → [ADR 0039](adr/0039-una-ia-usa-la-ventana-de-otra-app.md).
+- [Claude→MiguelRumbo] El conector de Blender es el de la comunidad, con versión fija y sin estadísticas.
+
+**Hecho:** módulo [`escritorio`](modulos/escritorio.md) (RF-72), imágenes en lo que devuelve un conector, la ficha de Blender y la [guía](guias/usar-otras-apps.md).
+**Comprobado en Linux con Blender 4.0 de verdad:** con ratón y teclado, una casa con techo y color, guardada con ñ en el nombre; por el conector, un faro de 43 objetos y su imagen de vuelta. Los pasos los dio Claude al construirlo, no una IA desde Malacate. En la ventana, con IA simulada: prestar, ver, la pregunta antes de borrar, negarla y quitar el permiso.
+**Comprobado en Windows,** en la máquina de GitHub: clic, arrastre, rueda, teclas y escribir con ñ, € y ✓ en una ventana de prueba.
+**Sin comprobar:** IAs reales, su PC, varias pantallas, imagen ampliada, GNOME, KDE y Wayland, donde no se puede.
+**Pendiente:** leer los botones por accesibilidad, para no depender de lo que diga la IA.
+**Se aprendió:** [L-0021](LECCIONES.md) y [L-0022](LECCIONES.md).
+
+## 2026-12-25: Cuánto gasta cada skill, plugin y conector
+
+- [MiguelRumbo] Pidió en las métricas el desglose por skill, en qué proyecto y quién la usó, y también plugins y MCP.
+- [Claude→MiguelRumbo] Contar las respuestas en que cada cosa intervino, sin repartir ni sumar al total, y decir «No disponible» donde la IA no lo informa → [ADR 0041](adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md).
+- [Claude→MiguelRumbo] Los subagentes van en su propia sección, porque también gastan y las CLI dicen quién usó qué.
+
+**Hecho:** la vista «Skills y MCP» en Consumo (RF-88), lo que anota cada motor y su guardado. La IA simulada las usa si el mensaje dice «skill».
+**Comprobado:** con mensajes inventados de las tres CLI y en la ventana, con las IAs simuladas.
+**Sin comprobar:** las tres IAs reales, que gastan mensajes, y Windows.
+**Pendiente:** la cuenta de lecturas de los archivos de IA, que va en otra rama y tiene su lugar en esta vista. Falta el dibujo en `diseno/`.
+
+## 2026-12-25: Los archivos de IA de cada proyecto
+
+- [MiguelRumbo] Detectar `CLAUDE.md`, `GEMINI.md`, `AGENTS.md` y parecidos al agregar un proyecto, avisar que interpretarlos gasta, con un sí o un no, sin modificarlos; encender o apagar cada cosa, cargar los agentes del proyecto y contar cuántas veces los lee cada IA.
+- [Claude→MiguelRumbo] Lo que diga un archivo es una propuesta apagada, porque lo escribe cualquiera que toque el repositorio → [ADR 0040](adr/0040-archivos-de-ia-del-proyecto.md).
+
+**Hecho:** el módulo `instrucciones`, su pantalla en Equipo y las cuentas (RF-86, RF-87).
+**Qué se supo:** Codex, como la abre Malacate, no carga ningún archivo del proyecto. Ahora recibe lo que la persona encienda. Regla nueva: L-0025.
+**Comprobado en Linux, sin gastar:** qué cargan Claude Code 2.1.358 y Codex 0.180.0, con servidores de modelo falsos; y en la ventana, con IAs simuladas, el recorrido completo: los archivos quedaron idénticos.
+**Sin comprobar:** interpretar con una IA real, Antigravity de verdad y Windows.
+**Pendiente:** el dibujo en `diseno/`.
+
+## 2026-12-25: Extensiones, Docker y bases de datos
+
+- [MiguelRumbo] Un apartado para prender y apagar módulos, administrar Docker desde Malacate, y conectarse a una base para ejecutar comandos y consultas.
+- [MiguelRumbo] Sí a la librería `sqlx`. Usa DynamoDB, y para ella: «Mejor con la AWS CLI».
+- [Claude→MiguelRumbo] Todo viene apagado, y una IA solo ve lo que se le presta, de uno en uno. Lo que cambia algo pregunta siempre, también en Sin freno → [ADR 0043](adr/0043-extensiones-y-docker.md).
+- [Claude→MiguelRumbo] Las conexiones nacen solo para leer y el candado lo pone la base; la contraseña no se guarda → [ADR 0044](adr/0044-bases-de-datos.md).
+
+**Hecho:** «Extensiones» en la barra, las pantallas de Docker y de Bases de datos, y las herramientas para las IAs (RF-92 a RF-94). [Guía para probarlo](guias/probar-las-extensiones.md).
+**Comprobado en Linux, con servidores de prueba y datos inventados:** Docker 29, PostgreSQL 17, MySQL 8.4, MariaDB 11, SQLite y DynamoDB Local. En la ventana: ejecutar, detener y encender un contenedor; consultar y cambiar datos con el sí; y una IA simulada que pide permiso para reiniciar un contenedor.
+**Se vio de paso:** `WITH … DELETE` y `EXPLAIN ANALYZE DELETE` parecen lecturas y borran; la transacción de solo lectura los detuvo.
+**Sin comprobar:** Docker Desktop y los servidores en Windows, una cuenta de AWS de verdad y una IA real.
+**Pendiente:** que MiguelRumbo lo pruebe en su PC, y su palabra para unirlo a `main`.
+
+## 2026-12-25: Un bloqueo de verdad para las IAs
+
+- [MiguelRumbo] «por texto decirle no toques o hagas esto no sirve, hay que dar un bloqueo por infraestructura real», por las claves de AWS que Claude podía leer en su PC del trabajo.
+- [MiguelRumbo] Sí a la librería `mxc-sdk` de Microsoft para Windows, y «no es solo claves. En si es restringirle y dar la opción de diferentes modos de uso».
+- [Claude→MiguelRumbo] Módulo `aislamiento`: cuatro modos por proyecto, para las tres IAs, los conectores y los comandos de los pipelines. Sin elegir, vale Protegido → [ADR 0042](adr/0042-aislamiento-por-el-sistema.md).
+- [Claude→MiguelRumbo] La IA sabe que está encerrada, para que no invente lo que no encuentra ni gaste el turno buscándolo.
+
+**Hecho:** el encierro en Linux y en Windows 11, el proxy que decide a dónde se sale, Ajustes › Aislamiento con «Comprobar ahora», el escudo del proyecto y el conector de AWS con claves de solo lectura (RF-90 y 91). [Guía](guias/aislamiento.md).
+**Comprobado, con claves de mentira y sin gastar mensajes:** Claude y Codex reales con un modelo de mentira no pudieron leer las claves ni sacar datos. Los intentos y sus resultados están en el [módulo](modulos/aislamiento.md#lo-que-se-intentó).
+**Se encontró de paso:** un programa instalado junto a la carpeta personal volvía a enseñarla completa dentro del encierro. También le pasaba al de Antigravity que ya estaba en `main`. Regla nueva: L-0024.
+**Sin comprobar:** Antigravity real detrás del proxy, y el equipo de MiguelRumbo.
+**Pendiente:** entender PowerShell en `permisos`, para que Auto no pregunte cada comando de Claude encerrado en Windows.
+
+## 2026-12-25: Los pull requests 16 a 20, juntos para probarlos
+
+- [MiguelRumbo] «Sí, júntalos»: en una sola rama de prueba, sin tocar `main`, el escritorio, el consumo por skill y MCP, los archivos de IA, las extensiones y el aislamiento.
+
+**Hecho:** `prueba/todo-junto`, con un commit de unión por cada uno, en ese orden, y una sola [guía](guias/probar-todo-junto.md).
+**Cambió al juntarlos,** y hay que llevarlo a `main` con ellos:
+
+- El contrato de `permisos` queda en 0.13.0 y `capacidades` en 0.4.0. Las lecciones repetidas pasan a L-0023 y L-0025.
+- Interpretar los archivos de IA también trabaja con el bloqueo del proyecto.
+- Extensiones enseña el interruptor de prestar una ventana, y la pantalla de aislamiento dice que lo prestado queda fuera del bloqueo.
+- `nucleo` tenía dos formas de buscar un programa. Queda la que en Windows prueba también `.cmd`.
+- Con Claude, lo que usa de Malacate se enseña por su nombre: «Docker: registros» y no `mcp__malacate__…`. Eso ya pasaba en `main` con los conectores.
+- En los checks había dos trabajos llamados `windows`.
+
+**Comprobado en Linux, en la ventana:** abrir los datos de `main` con un permiso a medias; y con una IA de mentira encerrada, que su consola no alcanza Docker, la base, la pantalla ni `.env`, y que sí usa el contenedor, la base y la ventana que se le prestaron. Consumo cuenta las tres cosas. En Solo mirar no escribe, y lo prestado sigue.
+**Comprobado en Windows,** en la máquina de GitHub: la app se arma y su ventana abre.
+**Sin comprobar:** IAs reales y las PC de MiguelRumbo.
+**Orden para `main`:** 16, 17, 18, 19 y 20. Los choques ya están resueltos aquí: lo más corto es un solo pull request con esta rama.
+
+## 2026-12-25: Permisos en dos capas, propuesta
+
+- [MiguelRumbo] Los permisos propios de cada IA, y encima una capa de Malacate que filtre antes de llegar al motor. Pidió el plan.
+- [Claude→MiguelRumbo] El filtro es un hook que corre antes de cada acción, en todos los niveles; falta su aprobación → [ADR 0045](adr/0045-permisos-en-dos-capas.md).
+
+**Hecho:** el [plan](planes/2026-12-25-permisos-en-dos-capas.md), sin código, y las [pruebas en Windows](investigacion/2026-12-25-pruebas-todo-junto-windows.md) de `prueba/todo-junto`: 13 fallas anotadas, ninguna corregida.
+**Comprobado con un modelo de mentira, sin cuota:** el filtro detiene a Claude y a Codex en acceso completo. En Codex, si el filtro falla, la acción pasa → [detalle](investigacion/2026-12-25-filtro-sobre-cada-ia.md).
+**Decidido por [MiguelRumbo]:** aprobado. Lo que Malacate no entiende lo decide la IA; Acceso completo se permite en Abierto, con aviso. También pidió arreglar las fallas que el plan no cubría.
+
+## 2026-12-25: Permisos en dos capas, construido
+
+- [MiguelRumbo] «Sí, apruebo el plan con tus dos recomendaciones y también arregla los fallos extras».
+- [Claude→MiguelRumbo] Cada IA usa sus propios permisos y Malacate revisa cada acción antes de que corra. «Sin freno» se llama «Acceso completo» y conserva el filtro.
+- [Claude] Encerrada por Malacate, Codex no arma además su bloqueo: en Windows no cabe. Así vuelve a trabajar en los cuatro modos.
+- [Claude] La herramienta de un conector pregunta la primera vez también en Acceso completo: no se sabe si envía algo.
+- [Claude] Si un proyecto trae hooks, Claude no los corre fuera de Acceso completo, y sigue leyendo su `CLAUDE.md`.
+
+**Hecho:** RF-95 y las 13 fallas de las [pruebas en Windows](investigacion/2026-12-25-pruebas-todo-junto-windows.md#qué-se-corrigió). Blender (F7) no puede trabajar dentro del bloqueo: ahora se dice cómo sacarlo.
+**Comprobado en Windows, sin gastar mensajes:** Claude y Codex de verdad con un modelo de mentira ([casos](investigacion/2026-12-25-filtro-sobre-cada-ia.md#con-malacate-completa)). De las pruebas automáticas fallan 26 en esta PC, las mismas que antes del cambio.
+**Sin comprobar:** con modelos reales, en Linux, con Antigravity y mirando las pantallas en la ventana: el equipo estaba bloqueado. Por lo mismo falló la prueba que trae una ventana al frente (`rf_72_en_windows_de_verdad`), que antes pasaba; hay que repetirla.
+**Pendiente:** la prueba real, unos 8 mensajes, con permiso de MiguelRumbo; y dejar en el repositorio la prueba con el modelo de mentira, que se corrió a mano.
+
+## 2026-12-25: Dos capas, con las IAs reales
+
+- [MiguelRumbo] Sí a gastar los 8 mensajes.
+
+**Hecho:** la prueba real en la ventana, con 4 mensajes de Claude y 4 de ChatGPT ([resultados](investigacion/2026-12-25-filtro-sobre-cada-ia.md#con-las-ias-reales)).
+**Comprobado:** trabajan sin preguntas de más, y publicar, borrar y leer una clave falsa esperan a la persona, también en Acceso completo. Un sí para leer la clave no bastó: Windows la negó. `rf_72_en_windows_de_verdad` pasa con la pantalla desbloqueada.
+**Sin comprobar:** Linux, Antigravity y, con IAs reales, los demás modos y «Abierto».
+**Pendiente:** dejar en el repositorio la prueba con el modelo de mentira. Decidir si en Windows la IA debe poder guardar commits en Protegido: hoy no puede.
+
+## 2026-12-25: La IA maneja Git
+
+- [MiguelRumbo] «Las IAs sí deben poder manejar casi todo de git, solo preguntar para los riesgosos como los force».
+- [Claude] En Windows, `.git` deja de ser solo lectura. Ganchos y configuración siguen cerrados: con ellos, el siguiente `git` de la persona lanzaría un programa.
+- [Claude] `commit --amend` y `rebase` ya no preguntan: Git conserva lo anterior y publicarlo exige forzar, que sí pregunta.
+- [Claude] Un `git push` normal sigue preguntando, porque publica fuera del equipo. Falta que MiguelRumbo diga si lo quiere distinto.
+
+**Hecho:** Git dentro del bloqueo de Windows ([cómo](modulos/aislamiento.md#git-dentro-del-bloqueo)) y las órdenes que preguntan ([lista](modulos/permisos.md)).
+**Comprobado en Windows:** los intentos de colar un programa por Git, en el proyecto y en la copia de un hilo; ninguno tuvo efecto. En la ventana, con un modelo de mentira ([resultados](investigacion/2026-12-25-filtro-sobre-cada-ia.md#git-dentro-del-bloqueo)). Las 26 pruebas que ya fallaban en esta PC siguen igual, y `rf_72_en_windows_de_verdad` falla con la pantalla bloqueada.
+**Sin comprobar:** con modelos reales, y el Auto de Claude guardando. En Linux, las órdenes nuevas.
+**Imprevisto:** el compilador se cae aquí con `mxc-sdk` y `malacate` → L-0029.
+
+**Decidido por [MiguelRumbo], después:** un `git push` normal sigue preguntando. No cambia nada en el código.
+
+**Encontrado por GitHub al subirlo:** en Linux el bloqueo no compilaba, porque faltó cambiarle un campo que en Windows no se revisa; ya está. La prueba de detener una consulta en Postgres ahora espera hasta 10 s a que el servidor la suelte.
+
+También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Windows; en `C:` sí. Queda [pendiente](modulos/aislamiento.md#pendientes-y-riesgos). La prueba se mudó a la carpeta personal y ya borra lo que crea.

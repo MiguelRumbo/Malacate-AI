@@ -1,5 +1,6 @@
 //! Decide si una acción procede, se niega o se pregunta, y guarda lo que espera a la persona.
 
+mod filtro;
 mod ordenes;
 mod reglas;
 mod repositorio;
@@ -7,9 +8,10 @@ mod rutas;
 mod separador;
 mod solicitudes;
 
+pub use filtro::filtrar;
 pub use solicitudes::ModuloPermisos;
 
-use contratos::permisos::{Accion, Lugar, Modo, PasoWeb, Veredicto};
+use contratos::permisos::{Accion, Lugar, Modo, PasoEscritorio, PasoExtension, PasoWeb, Veredicto};
 use nucleo::es_credencial;
 use ordenes::Revision;
 use rutas::{Alcanza, CREDENCIAL, Carpeta, R, RUTA_DUDOSA, sin_credenciales};
@@ -35,11 +37,18 @@ fn evaluar_con(modo: Modo, accion: &Accion, lugar: &Lugar, programas: &[String])
     if let Accion::Navegar { paso, propio, .. } = accion {
         return navegar(modo, *paso, *propio);
     }
+    if let Accion::Manejar { paso, delicado, .. } = accion {
+        return manejar(modo, *paso, *delicado);
+    }
+    if let Accion::Extension { paso, .. } = accion {
+        return de_extension(modo, *paso);
+    }
     if matches!(accion, Accion::Preguntar { .. }) {
         return pregunta("La IA espera tu respuesta para seguir");
     }
-    if modo == Modo::SinFreno {
-        return Veredicto::Permitir;
+    // No se sabe si un conector solo lee o también envía.
+    if modo == Modo::SinFreno && !matches!(accion, Accion::Conector { .. }) {
+        return filtrar(accion, lugar).map_or(Veredicto::Permitir, pregunta);
     }
     if modo == Modo::Plan && matches!(accion, Accion::Escribir { .. }) {
         return Veredicto::Negar { motivo: "En modo Plan no se cambian archivos".into() };
@@ -87,6 +96,31 @@ fn navegar(modo: Modo, paso: PasoWeb, propio: bool) -> Veredicto {
         }
         (PasoWeb::Pulsar, false) => pregunta("Pulsa algo en un sitio de internet: puede enviar, comprar o publicar"),
         (PasoWeb::Escribir, false) => pregunta("Escribe en un sitio de internet: ese texto sale de tu equipo"),
+    }
+}
+
+/// La persona presta la ventana una vez, en cualquier modo; lo delicado se pregunta también en Sin freno.
+fn manejar(modo: Modo, paso: PasoEscritorio, delicado: bool) -> Veredicto {
+    match paso {
+        PasoEscritorio::Pedir => pregunta("Lo que se vea en esa ventana se le manda a la IA"),
+        PasoEscritorio::Ver => Veredicto::Permitir,
+        _ if modo == Modo::Plan => Veredicto::Negar { motivo: "En modo Plan solo se mira la ventana".into() },
+        _ if delicado => pregunta("Puede borrar, enviar, comprar o cerrar algo"),
+        _ if modo == Modo::Preguntar => pregunta(POR_MODO),
+        _ => Veredicto::Permitir,
+    }
+}
+
+/// La persona ya eligió qué le presta a la IA y hasta dónde: leer eso no se vuelve a preguntar en Auto. Cambiar se
+/// pregunta también en Sin freno: un contenedor o una base pueden ser de otro equipo, y ahí no hay papelera.
+fn de_extension(modo: Modo, paso: PasoExtension) -> Veredicto {
+    match (paso, modo) {
+        (PasoExtension::Cambiar, Modo::Plan) => {
+            Veredicto::Negar { motivo: "En modo Plan solo se mira lo que prestaste".into() }
+        }
+        (PasoExtension::Cambiar, _) => pregunta("Puede cambiar o borrar algo que no se recupera"),
+        (PasoExtension::Leer, Modo::Preguntar) => pregunta(POR_MODO),
+        _ => Veredicto::Permitir,
     }
 }
 
@@ -158,7 +192,11 @@ fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Ve
         {
             Ok(Alcance::Cambia)
         }
-        Accion::Conector { .. } | Accion::Navegar { .. } | Accion::Preguntar { .. } => Err(DE_CONECTOR.into()),
+        Accion::Conector { .. }
+        | Accion::Navegar { .. }
+        | Accion::Manejar { .. }
+        | Accion::Extension { .. }
+        | Accion::Preguntar { .. } => Err(DE_CONECTOR.into()),
         Accion::Herramienta { .. } => Err("Usa una herramienta que Malacate no conoce".into()),
         Accion::Red { .. } => Err("Se conecta a internet".into()),
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),

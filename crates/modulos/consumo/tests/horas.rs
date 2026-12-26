@@ -54,6 +54,7 @@ fn rf_62_las_partes_suman_el_total() {
                 espera_cuota: 11,
                 // Cifras chicas: cada línea redondea, y el total tiene que seguir cuadrando.
                 tokens: vec![linea("claude-sonnet-5-6", 7), linea("claude-haiku-5-5", 3), linea("raro", 1)],
+                usos: None,
             })
             .unwrap();
     }

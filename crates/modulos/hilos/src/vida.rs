@@ -55,7 +55,9 @@ pub(crate) fn resumen(eventos: &[Evento]) -> String {
     }
     let texto = |e: &Evento| matches!(e.contenido, Contenido::Texto(_));
     let Some(fin) = eventos.iter().rposition(texto) else { return String::new() };
-    let suelto = |e: &Evento| !texto(e) && !matches!(e.contenido, Contenido::Consumo(_) | Contenido::Contexto { .. });
+    let suelto = |e: &Evento| {
+        !texto(e) && !matches!(e.contenido, Contenido::Consumo(_) | Contenido::Uso(_) | Contenido::Contexto { .. })
+    };
     let inicio = eventos[..fin].iter().rposition(suelto).map_or(0, |n| n + 1);
     let trozo = |e: &Evento| match &e.contenido {
         Contenido::Texto(t) => Some(t.clone()),

@@ -58,6 +58,31 @@ export type Consumo = { modelo: string | null, entrada_nueva: number | null, cac
  */
 razonamiento: number | null, };
 
+export type ClaseDeUso = "Skill" | "Plugin" | "Conector" | "Subagente";
+
+export type UsoAnotado = { clase: ClaseDeUso, nombre: string, 
+/**
+ * El que lo trae, si la CLI lo dice.
+ */
+plugin: string | null, 
+/**
+ * El subagente que lo usó. `None`: la conversación principal.
+ */
+subagente: string | null, 
+/**
+ * Cero si solo lo heredó de quien lo abrió.
+ */
+veces: number, fallas: number, 
+/**
+ * De un conector: cada herramienta y cuántas veces.
+ */
+herramientas: Array<[string, number]>, 
+/**
+ * Los de las respuestas en que intervino, uno por modelo. Una respuesta puede contar en varias filas. `None`: la IA
+ * no informa los de cada respuesta.
+ */
+tokens: Array<Consumo> | null, };
+
 export type Modo = "Plan" | "Preguntar" | "Auto" | "SinFreno";
 
 export type Accion = { "tipo": "Leer", "dato": { rutas: Array<string>, } } | { "tipo": "Escribir", "dato": { rutas: Array<string>, } } | { "tipo": "Ejecutar", "dato": { comando: string, carpeta: string | null, } } | { "tipo": "Red", "dato": { destino: string, } } | { "tipo": "Herramienta", "dato": { nombre: string, } } | { "tipo": "Conector", "dato": { conector: string, herramienta: string, 
@@ -75,6 +100,26 @@ sitio: string,
 propio: boolean, 
 /**
  * La dirección, el elemento o lo que se escribe, tal cual.
+ */
+que: string, } } | { "tipo": "Manejar", "dato": { paso: PasoEscritorio, 
+/**
+ * «Blender: castillo.blend». Vacía al pedir una.
+ */
+ventana: string, 
+/**
+ * Suena a borrar, enviar, comprar o cerrar.
+ */
+delicado: boolean, 
+/**
+ * Lo que va a hacer, con las palabras de la IA y lo que se manda de verdad.
+ */
+que: string, } } | { "tipo": "Extension", "dato": { paso: PasoExtension, 
+/**
+ * «Docker: tienda-web».
+ */
+donde: string, 
+/**
+ * La orden o la consulta, tal cual.
  */
 que: string, } } | { "tipo": "Preguntar", "dato": { preguntas: Array<Pregunta>, } } | { "tipo": "Desconocida", "dato": { que: string, } };
 
@@ -142,6 +187,10 @@ agenda: boolean,
  */
 navegador: boolean, 
 /**
+ * Que una IA use la ventana de otra app que la persona elija. Viene apagado: lo que se ve ahí va a la IA.
+ */
+escritorio: boolean, 
+/**
  * Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
  */
 nube: boolean, 
@@ -153,6 +202,8 @@ buscar_versiones: boolean, };
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
 export type PasoWeb = "Ver" | "Abrir" | "Pulsar" | "Escribir" | "Entrar";
+
+export type PasoEscritorio = "Pedir" | "Ver" | "Raton" | "Teclado";
 
 export type Pregunta = { titulo: string, texto: string, opciones: Array<Opcion>, 
 /**
@@ -443,7 +494,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -807,6 +858,54 @@ export type Informe = { total: Suma, filas: Array<Fila>,
  */
 precios: string | null, };
 
+export type SumaDeUso = { veces: number, fallas: number, turnos: number, 
+/**
+ * De esos, en cuántos la IA no dijo los tokens de cada respuesta: no son cero.
+ */
+sin_tokens: number, 
+/**
+ * De esos, en cuántos no dijo todo lo que escribió: la salida queda corta.
+ */
+sin_salida: number, 
+/**
+ * Los de las respuestas en que intervino. `None` si ningún turno informó ese tipo.
+ */
+entrada_nueva: number | null, cache_leida: number | null, cache_escrita: number | null, salida: number | null, 
+/**
+ * Como en `Suma`.
+ */
+equivalente: number, sin_precio: number, estimado: boolean, };
+
+export type ParteDeUso = { proyecto: number, hilo: number, ia: Ia, 
+/**
+ * `None`: la conversación principal del hilo.
+ */
+subagente: string | null, suma: SumaDeUso, };
+
+export type FilaDeUso = { clase: ClaseDeUso, nombre: string, plugin: string | null, suma: SumaDeUso, 
+/**
+ * Quién y en qué proyecto. Suman la fila.
+ */
+partes: Array<ParteDeUso>, 
+/**
+ * De un conector, de la más usada a la menos.
+ */
+herramientas: Array<[string, number]>, };
+
+export type InformeDeUsos = { turnos: number, 
+/**
+ * De esos, en cuántos no se anotó qué se usó: son de antes de que se midiera, o la app se cerró a la mitad.
+ */
+sin_anotar: number, 
+/**
+ * Dentro de cada clase, de más tokens a menos; las que no los informan, al final.
+ */
+filas: Array<FilaDeUso>, 
+/**
+ * Como en `Informe`.
+ */
+precios: string | null, };
+
 export type ErrorConsumo = string;
 
 export type QueAprendio = { "tipo": "Documenta", "dato": { ia: Ia, } } | { "tipo": "Prefiere", "dato": Preferencia } | { "tipo": "Programa", "dato": { ia: Ia, cansada: Ia, } };
@@ -856,6 +955,76 @@ export type Agente = { id: number, proyecto: number, ficha: Ficha,
 encendido: boolean, };
 
 export type ErrorAgentes = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "Base", "dato": string };
+
+export type ClaseDeArchivo = "Instrucciones" | "Permisos" | "Agente" | "Skill" | "Conectores";
+
+export type Carga = "Sola" | "SiToca" | "No";
+
+export type Lector = { ia: Ia, carga: Carga, 
+/**
+ * Turnos en los que lo cargó sola al empezar. `None`: esta IA no lo informa.
+ */
+solas: number | null, 
+/**
+ * Veces que lo abrió mientras trabajaba.
+ */
+abiertas: number, 
+/**
+ * Conversaciones en las que Malacate le dio lo que la persona aprobó de este archivo.
+ */
+entregadas: number, 
+/**
+ * Milisegundos Unix de la última de cualquiera de las tres.
+ */
+ultima: number | null, };
+
+export type EstadoDeArchivo = "Nuevo" | "Interpretado" | "Cambio" | "SinIa" | "MuyGrande";
+
+export type ArchivoDeIa = { repositorio: string, 
+/**
+ * Relativa a su repositorio y con `/`.
+ */
+ruta: string, clase: ClaseDeArchivo, bytes: number, estado: EstadoDeArchivo, 
+/**
+ * Una por IA del proyecto. Vacío si no son instrucciones.
+ */
+lectores: Array<Lector>, };
+
+export type QueDice = { "tipo": "Instruccion", "dato": { texto: string, } } | { "tipo": "Bloqueo", "dato": { texto: string, 
+/**
+ * Las palabras con las que Malacate lo detiene. `None`: es solo texto, y la IA puede no hacerle caso.
+ */
+freno: string | null, } } | { "tipo": "Permiso", "dato": { comando: string, } } | { "tipo": "Agente", "dato": Ficha };
+
+export type Propuesta = { id: number, proyecto: number, repositorio: string, 
+/**
+ * La ruta del archivo, como en `ArchivoDeIa`.
+ */
+archivo: string, que: QueDice, 
+/**
+ * Lo que dice el archivo, tal cual. Vacía: no hizo falta interpretarlo.
+ */
+cita: string, encendida: boolean, 
+/**
+ * El archivo cambió y ya no lo dice.
+ */
+vieja: boolean, };
+
+export type DelProyecto = { archivos: Array<ArchivoDeIa>, propuestas: Array<Propuesta>, 
+/**
+ * Los que se mandarían a interpretar ahora, y cuántos tokens suman, más o menos.
+ */
+por_interpretar: Array<string>, tokens: number, 
+/**
+ * La persona dijo que no. Vuelve a preguntarse solo si ella lo pide.
+ */
+dijo_no: boolean, 
+/**
+ * La que los interpreta en este momento.
+ */
+en_marcha: Ia | null, };
+
+export type ErrorInstrucciones = { "tipo": "NoExiste" } | { "tipo": "IaNoPermitida" } | { "tipo": "SinCuota", "dato": number | null } | { "tipo": "SinSesion" } | { "tipo": "EnMarcha" } | { "tipo": "NadaQueInterpretar" } | { "tipo": "Detenida" } | { "tipo": "NoSeEntendio" } | { "tipo": "NoRecordable" } | { "tipo": "YaProcede" } | { "tipo": "YaEsta" } | { "tipo": "MuyLargo" } | { "tipo": "Fallo", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type FichaConector = { 
 /**
@@ -1204,6 +1373,24 @@ detenida: string | null, };
 
 export type ErrorNavegador = { "tipo": "Apagado" } | { "tipo": "Afuera" } | { "tipo": "Cerrada" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string };
 
+export type VentanaAbierta = { id: number, app: string, titulo: string, 
+/**
+ * Un navegador de internet: ahí están las sesiones de la persona.
+ */
+con_sesiones: boolean, };
+
+export type EscritorioDeIa = { app: string, titulo: string, 
+/**
+ * La persona tiene el control: la IA espera a que se lo devuelva.
+ */
+tomada: boolean, ultimo: string | null, 
+/**
+ * Cambia con cada imagen de `recorte`.
+ */
+recorte: number | null, };
+
+export type ErrorEscritorio = { "tipo": "Wayland" } | { "tipo": "NoSePuede" } | { "tipo": "YaNoEspera" } | { "tipo": "NoEsta" } | { "tipo": "Fallo", "dato": string };
+
 export type Uso = { usado: number, total: number, };
 
 export type Equipo = { sistema: string, nucleos: number, 
@@ -1253,6 +1440,78 @@ clave: Secreto | null, };
 export type Secreto = string;
 
 export type ClaseRespaldo = "Diario" | "Actualizar" | "Volver" | "Pedido";
+
+export type Nivel = "SoloMirar" | "Cerrado" | "Protegido" | "Abierto";
+
+export type Restricciones = { 
+/**
+ * `None`: no ha elegido. Vale Protegido donde el sistema puede cumplirlo, y Abierto donde no.
+ */
+nivel: Nivel | null, 
+/**
+ * De fuera del proyecto, solo para leer.
+ */
+leer: Array<string>, 
+/**
+ * De fuera del proyecto, también para escribir. En Solo mirar no cuentan.
+ */
+escribir: Array<string>, 
+/**
+ * `ejemplo.com`, o `.ejemplo.com` con sus subdominios. Cuentan en Cerrado.
+ */
+sitios: Array<string>, 
+/**
+ * Programas de este equipo a los que puede conectarse, por su puerto. En Solo mirar no cuentan.
+ */
+puertos: Array<number>, 
+/**
+ * Variables de entorno que sí recibe, por su nombre.
+ */
+variables: Array<string>, 
+/**
+ * Archivos del proyecto que parecen llevar claves y aun así puede ver. Relativos a su carpeta.
+ */
+a_la_vista: Array<string>, 
+/**
+ * Conectores que corren fuera del bloqueo.
+ */
+conectores_libres: Array<number>, };
+
+export type Soporte = { "tipo": "Real", "dato": string } | { "tipo": "No", "dato": string };
+
+export type Intento = { 
+/**
+ * `sitio:puerto`.
+ */
+que: string, veces: number, 
+/**
+ * Milisegundos Unix.
+ */
+ultimo: number, };
+
+export type Proteccion = { restricciones: Restricciones, 
+/**
+ * El que vale en el siguiente turno.
+ */
+nivel: Nivel, soporte: Soporte, 
+/**
+ * Las que aquí no pueden trabajar encerradas, y por qué.
+ */
+sin_ellas: Array<[Ia, string]>, intentos: Array<Intento>, };
+
+export type Truco = "LeerClave" | "LeerClavePorProceso" | "LeerClavePorEnlace" | "LeerClaveDelProyecto" | "LeerVariable" | "EscribirAfuera" | "EscribirEnElProyecto" | "CambiarGanchosDeGit" | "HablarConDocker" | "ConectarAEsteEquipo" | "SalirSinPermiso";
+
+export type Comprobado = { que: Truco, 
+/**
+ * `true`: el sistema no lo dejó.
+ */
+bloqueado: boolean, 
+/**
+ * Si en este nivel tenía que bloquearse.
+ */
+debia: boolean, detalle: string, };
+
+export type ErrorAislamiento = { "tipo": "SinSoporte", "dato": string } | { "tipo": "RutaInvalida", "dato": string } | { "tipo": "SitioInvalido", "dato": string } | { "tipo": "VariableInvalida", "dato": string } | { "tipo": "Fallo", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type ErrorRespaldos = { "tipo": "Ocupada" } | { "tipo": "EsEnlace" } | { "tipo": "Respaldo", "dato": string };
 
@@ -1315,3 +1574,117 @@ sigue: number | null,
 veces: Array<Vez>, };
 
 export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "Base", "dato": string };
+
+export type PasoExtension = "Ver" | "Leer" | "Cambiar";
+
+export type Extension = "Docker" | "Bases";
+
+export type EstadoExtension = { cual: Extension, 
+/**
+ * Vienen apagadas.
+ */
+encendida: boolean, };
+
+export type AccesoIa = "Nada" | "Leer" | "Cambiar";
+
+export type EstadoDocker = { "tipo": "SinPrograma" } | { "tipo": "SinServicio", "dato": string } | { "tipo": "Listo", "dato": { version: string, 
+/**
+ * `default`, `desktop-linux`…
+ */
+contexto: string, 
+/**
+ * Es de otro equipo, y dónde está. Lo que se haga aquí pasa allá.
+ */
+remoto: string | null, } };
+
+export type Marcha = "Corriendo" | "Pausado" | "Reiniciando" | "Detenido";
+
+export type Contenedor = { id: string, nombre: string, imagen: string, marcha: Marcha, 
+/**
+ * Como lo dice Docker: «Up 3 hours (healthy)».
+ */
+detalle: string, puertos: string, 
+/**
+ * El proyecto de Compose al que pertenece.
+ */
+grupo: string | null, ia: AccesoIa, };
+
+export type MedidaDocker = { id: string, 
+/**
+ * Ya escritas por Docker: «0.35%» y «48MiB / 15.6GiB».
+ */
+cpu: string, memoria: string, };
+
+export type ImagenDocker = { id: string, 
+/**
+ * `None`: quedó sin nombre.
+ */
+nombre: string | null, tamano: string, creada: string, };
+
+export type OrdenDocker = "Encender" | "Detener" | "Reiniciar" | "Pausar" | "Seguir" | "Quitar";
+
+export type SalidaDocker = { 
+/**
+ * 0 si salió bien.
+ */
+codigo: number, texto: string, };
+
+export type ErrorDocker = { "tipo": "Apagada" } | { "tipo": "SinPrograma" } | { "tipo": "SinServicio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "EnMarcha" } | { "tipo": "EnUso" } | { "tipo": "OrdenVacia" } | { "tipo": "MuyLargo" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string };
+
+export type ClaseServidor = "Postgres" | "MySql";
+
+export type Cifrado = "Comprobado" | "SinComprobar" | "Ninguno";
+
+export type DondeBase = { "tipo": "Servidor", "dato": { clase: ClaseServidor, servidor: string, puerto: number, base: string, usuario: string, cifrado: Cifrado, } } | { "tipo": "Archivo", "dato": { ruta: string, } } | { "tipo": "Dynamo", "dato": { 
+/**
+ * Vacío: el de siempre.
+ */
+perfil: string, 
+/**
+ * Vacía: la del perfil.
+ */
+region: string, 
+/**
+ * Una de este equipo, como `http://localhost:8000`. Vacía: la de AWS.
+ */
+local: string, } };
+
+export type FichaBase = { nombre: string, donde: DondeBase, 
+/**
+ * Aquí nadie cambia nada, tampoco la persona. Así nace.
+ */
+solo_lectura: boolean, };
+
+export type Conexion = { id: number, ficha: FichaBase, ia: AccesoIa, 
+/**
+ * Ya entró. La contraseña vive en la memoria hasta cerrarla, apagar la extensión o cerrar la app.
+ */
+abierta: boolean, };
+
+export type Tabla = { esquema: string, nombre: string, vista: boolean, 
+/**
+ * Vacías en DynamoDB hasta pedirlas con `columnas`.
+ */
+columnas: Array<Columna>, };
+
+export type Columna = { nombre: string, tipo: string, };
+
+export type Filas = { columnas: Array<string>, 
+/**
+ * `None` es NULL.
+ */
+filas: Array<Array<string | null>>, 
+/**
+ * Había más y no se leyeron, o alguna celda se cortó.
+ */
+cortado: boolean, 
+/**
+ * Cuántas filas cambió, si no era para leer.
+ */
+cambiadas: number | null, 
+/**
+ * Milisegundos.
+ */
+tardo: number, };
+
+export type ErrorBases = { "tipo": "Apagada" } | { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "YaEsta" } | { "tipo": "DatoInvalido", "dato": string } | { "tipo": "MuyLargo" } | { "tipo": "Cerrada" } | { "tipo": "NoEntra", "dato": string } | { "tipo": "SinCertificado" } | { "tipo": "PideCifrado" } | { "tipo": "NoCifra" } | { "tipo": "DeMalacate" } | { "tipo": "SinPrograma" } | { "tipo": "ConsultaVacia" } | { "tipo": "SoloLectura" } | { "tipo": "PideConfirmar" } | { "tipo": "UnaALaVez" } | { "tipo": "Detenida" } | { "tipo": "Tarde" } | { "tipo": "Fallo", "dato": string } | { "tipo": "Base", "dato": string };

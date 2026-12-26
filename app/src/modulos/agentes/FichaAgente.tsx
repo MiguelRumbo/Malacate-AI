@@ -48,7 +48,7 @@ export function FichaAgente({ inicial = NUEVA, ias, ocupado, error, alGuardar, a
       </fieldset>
       <label className="campo">
         <span>{t.instrucciones}</span>
-        <textarea rows={7} maxLength={4000} placeholder={t.ejemploInstrucciones} value={ficha.instrucciones} onChange={(e) => cambiar({ instrucciones: e.target.value })} />
+        <textarea rows={7} maxLength={16000} placeholder={t.ejemploInstrucciones} value={ficha.instrucciones} onChange={(e) => cambiar({ instrucciones: e.target.value })} />
       </label>
       <div className="campo">
         <span>{t.tarea}</span>

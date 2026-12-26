@@ -89,8 +89,10 @@ pub fn correr(motor: &dyn Motor, pedido: Pedido, limite: Duration) -> Turno {
                 Some(
                     EventoMotor::AccionTermina { .. }
                     | EventoMotor::Cuota(_)
+                    | EventoMotor::Uso(_)
                     | EventoMotor::ConFormato(_)
-                    | EventoMotor::ImagenesSinVer,
+                    | EventoMotor::ImagenesSinVer
+                    | EventoMotor::Leyo { .. },
                 )
                 | None => {}
             }

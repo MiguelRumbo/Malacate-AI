@@ -1,15 +1,18 @@
 //! Antigravity: `agy acp`, Agent Client Protocol (JSON-RPC por líneas).
 //! Formato: <https://agentclientprotocol.com/protocol/v1/>
 
-use super::{es_limite, imagenes, segundos_unix, texto_de};
-use crate::encierro::{self, SesionEncerrada, encerrar};
+use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
+use super::{es_limite, imagenes, leidos_por, segundos_unix, texto_de};
+use crate::encerrada::{self, por_abrir};
 use crate::proceso::{Arranque, ejecutar};
-use crate::sesion::{Paso, SesionCli, Traductor as Formato};
+use crate::sesion::{Paso, Traductor as Formato};
+use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
 use serde_json::{Map, Value, json};
 use std::collections::HashMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 
 const PROGRAMA: &str = "agy";
@@ -17,36 +20,17 @@ const LIMITE: Duration = Duration::from_secs(30);
 /// De menor a mayor, como los escribe `agy models` al final del id.
 const ESFUERZOS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
 
-/// Donde guarda sus conversaciones.
-const PROPIA: &str = ".gemini/antigravity-cli";
-/// Con qué datos busca su sesión en el llavero.
-const CLAVE: &[(&str, &str)] = &[("service", "gemini"), ("username", "antigravity")];
-/// Su configuración: le da permisos y lanza programas también fuera de Malacate.
-const PROPIAS_FIJAS: &[&str] = &[
-    ".gemini/settings.json",
-    ".gemini/config",
-    ".gemini/antigravity-cli/settings.json",
-    ".gemini/antigravity-cli/bin",
-    ".gemini/antigravity-cli/builtin",
-    ".gemini/antigravity-cli/updater",
-];
-
 pub struct MotorAntigravity {
-    /// Aquí queda una carpeta por proyecto con las conversaciones de la CLI.
-    pub datos: PathBuf,
-}
-
-impl MotorAntigravity {
-    /// Repite la ruta del proyecto: dos proyectos nunca comparten carpeta.
-    fn guarda(&self, carpeta: &Path) -> PathBuf {
-        self.datos.join(carpeta.strip_prefix("/").unwrap_or(carpeta)).join(".agy")
-    }
+    pub aislamiento: Arc<dyn Aislamiento>,
 }
 
 fn consultar_cli(argumentos: &[&str]) -> Result<String, ErrorMotor> {
     let carpeta = std::env::temp_dir();
     let argumentos = argumentos.iter().map(|a| a.to_string()).collect();
-    ejecutar(&Arranque { programa: PROGRAMA, argumentos, carpeta: &carpeta, quitar_entorno: &[] }, LIMITE)
+    ejecutar(
+        &Arranque { programa: PROGRAMA, argumentos, carpeta: &carpeta, quitar_entorno: &[], entorno: None },
+        LIMITE,
+    )
 }
 
 impl Motor for MotorAntigravity {
@@ -56,7 +40,7 @@ impl Motor for MotorAntigravity {
     fn modos(&self) -> Vec<Modo> {
         // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira. Sin freno también lo sería:
         // sigue encerrada (ADR 0012).
-        if encierro::disponible() { vec![Modo::Plan, Modo::Auto] } else { Vec::new() }
+        if self.aislamiento.puede(Ia::Antigravity).is_ok() { vec![Modo::Plan, Modo::Auto] } else { Vec::new() }
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -72,27 +56,10 @@ impl Motor for MotorAntigravity {
         if !self.modos().contains(&pedido.modo) {
             return Err(ErrorMotor::NoDisponible(format!("Antigravity en modo {:?}", pedido.modo)));
         }
-        let casa = std::env::home_dir().ok_or_else(|| ErrorMotor::Falla("No encuentro la carpeta personal".into()))?;
-        let (carpeta, escribe) = (pedido.carpeta.clone(), pedido.modo != Modo::Plan);
-        let lecturas = pedido.lecturas.clone();
-        let ayudantes = pedido.ayudantes.clone();
+        let mut que = por_abrir(Ia::Antigravity, PROGRAMA, &pedido);
         let traductor = Traductor::nuevo(pedido);
-        let mut encierro = encerrar(&encierro::Pedido {
-            programa: PROGRAMA,
-            argumentos: traductor.argumentos(),
-            carpeta: &carpeta,
-            lecturas: &lecturas,
-            casa: &casa,
-            escribe,
-            propia: PROPIA,
-            guarda: &self.guarda(&carpeta),
-            propias_fijas: PROPIAS_FIJAS,
-            clave: CLAVE,
-            ayudantes: ayudantes.as_ref(),
-        })?;
-        let argumentos = std::mem::take(&mut encierro.argumentos);
-        let sesion = SesionCli::abrir_con(encierro::BWRAP, argumentos, &carpeta, &[], traductor)?;
-        Ok(Box::new(SesionEncerrada::nueva(Box::new(sesion), encierro)))
+        que.argumentos = traductor.argumentos();
+        encerrada::abrir(&*self.aislamiento, que, &[], traductor, |_, traductor| traductor)
     }
 }
 
@@ -177,6 +144,7 @@ struct Traductor {
     interrumpido: bool,
     falta_sesion: bool,
     ve_imagenes: bool,
+    usos: Usos,
 }
 
 fn pedir(id: u64, metodo: &str, parametros: Value) -> Value {
@@ -208,6 +176,7 @@ impl Traductor {
             interrumpido: false,
             falta_sesion: false,
             ve_imagenes: false,
+            usos: Usos::default(),
         }
     }
 
@@ -485,6 +454,25 @@ impl Traductor {
         Some((id, sabido.clone()))
     }
 
+    /// De un conector dice el servidor y la herramienta; una skill se reconoce porque lee su `SKILL.md`. Los tokens solo
+    /// los da por turno.
+    fn anotar_uso(&mut self, id: &str, llamada: &Value) {
+        if let Some(Accion::Herramienta { nombre }) = herramienta(&llamada["rawInput"]) {
+            let (servidor, suya) = nombre.split_once('/').unwrap_or((&nombre, ""));
+            let (cual, suya) = if self.pedido.ayudantes.as_ref().is_some_and(|a| a.nombre == servidor) {
+                de_malacate(suya, &self.pedido.ofrecidas)
+            } else {
+                (Cual::nuevo(ClaseDeUso::Conector, servidor, None), suya.to_string())
+            };
+            self.usos.usa(PRINCIPAL, id, cual, Some(&suya));
+        } else if llamada["kind"] == "read" {
+            let rutas = rutas_de(llamada).into_iter().map(|r| self.pedido.carpeta.join(r));
+            if let Some(cual) = rutas.filter_map(|r| skill_de(&r, &self.pedido.skills, true)).next() {
+                self.usos.lee_skill(PRINCIPAL, id, cual);
+            }
+        }
+    }
+
     fn accion(&mut self, dato: &Value) -> Vec<EventoMotor> {
         let termino = |v: Option<&Value>| v.is_some_and(|v| v == "completed" || v == "failed");
         let Some(id) = dato["toolCallId"].as_str() else { return Vec::new() };
@@ -494,6 +482,7 @@ impl Traductor {
         }
         let nueva = !antes.is_some_and(|l| l.contains_key("sessionUpdate"));
         let Some((id, llamada)) = self.recordar(dato) else { return Vec::new() };
+        self.anotar_uso(&id, &Value::Object(llamada.clone()));
         let mut eventos = Vec::new();
         if nueva {
             let que = llamada.get("title").or_else(|| llamada.get("kind")).and_then(Value::as_str).unwrap_or("acción");
@@ -512,7 +501,15 @@ impl Traductor {
             } else {
                 contenido.join("\n")
             };
-            eventos.push(EventoMotor::AccionTermina { id, bien: llamada["status"] == "completed", salida });
+            let bien = llamada["status"] == "completed";
+            self.usos.termina(&id, bien);
+            eventos.push(EventoMotor::AccionTermina { id, bien, salida });
+            let rutas = match traducir(&Value::Object(llamada)) {
+                Accion::Leer { rutas } => rutas,
+                Accion::Ejecutar { comando, .. } => leidos_por(&comando),
+                _ => Vec::new(),
+            };
+            eventos.extend((bien && !rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: false }));
         }
         eventos
     }
@@ -541,30 +538,30 @@ impl Traductor {
     }
 }
 
-/// Cualquier duda da `Desconocida`: el título lo escribe la IA y nunca se usa como comando.
-fn traducir(llamada: &Value) -> Accion {
-    let entrada = &llamada["rawInput"];
-    let textos = |claves: &[&str]| {
-        let mut hallados: Vec<&str> =
-            claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
-        hallados.dedup();
-        hallados
-    };
+fn textos<'a>(entrada: &'a Value, claves: &[&str]) -> Vec<&'a str> {
+    let mut hallados: Vec<&str> =
+        claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
+    hallados.dedup();
+    hallados
+}
+
+fn rutas_de(llamada: &Value) -> Vec<PathBuf> {
     let mut rutas: Vec<PathBuf> = Vec::new();
     let lista = |campo: &str| llamada[campo].as_array().into_iter().flatten().filter_map(|x| x["path"].as_str());
-    for ruta in lista("locations").chain(lista("content")).chain(textos(&[
-        "path",
-        "file_path",
-        "filePath",
-        "AbsolutePath",
-        "TargetFile",
-        "DirectoryPath",
-        "SearchPath",
-    ])) {
+    let claves = ["path", "file_path", "filePath", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath"];
+    for ruta in lista("locations").chain(lista("content")).chain(textos(&llamada["rawInput"], &claves)) {
         if !rutas.iter().any(|r| r.as_os_str() == ruta) {
             rutas.push(ruta.into());
         }
     }
+    rutas
+}
+
+/// Cualquier duda da `Desconocida`: el título lo escribe la IA y nunca se usa como comando.
+fn traducir(llamada: &Value) -> Accion {
+    let entrada = &llamada["rawInput"];
+    let textos = |claves: &[&str]| textos(entrada, claves);
+    let rutas = rutas_de(llamada);
     let tipo = llamada["kind"].as_str().unwrap_or("other");
     let dudosa = || {
         let titulo = llamada["title"].as_str().unwrap_or_default();
@@ -661,7 +658,7 @@ impl Formato for Traductor {
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         let consumo = self.consumo.take().map(EventoMotor::Consumo);
-        consumo.into_iter().collect()
+        consumo.into_iter().chain(self.usos.sacar()).collect()
     }
 }
 
@@ -672,6 +669,7 @@ mod pruebas {
 
     fn pedido(modo: Modo) -> Pedido {
         Pedido {
+            proyecto: None,
             carpeta: "/proyecto".into(),
             mensaje: "haz la tarea".into(),
             modo,
@@ -679,10 +677,14 @@ mod pruebas {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+
+            filtro: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
+            skills: Vec::new(),
+            ofrecidas: Vec::new(),
         }
     }
 
@@ -789,6 +791,8 @@ mod pruebas {
             programa: "/bin/ensayo".into(),
             argumentos: vec!["ayudante".into()],
             llave: None,
+
+            web: None,
         });
         let mut t = Traductor::nuevo(p);
         t.abrir();
@@ -1163,44 +1167,34 @@ mod pruebas {
     #[test]
     #[ignore = "consulta la CLI instalada, sin enviar mensajes"]
     fn consulta_la_cli_instalada() {
-        let motor = MotorAntigravity { datos: PathBuf::new() };
+        let motor = MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
         assert!(!motor.version().unwrap().is_empty());
         assert!(!motor.modelos().unwrap().is_empty());
         assert!(!motor.cuota().unwrap().is_empty());
     }
 
     #[test]
-    #[ignore = "abre la CLI instalada dentro del encierro, sin enviar mensajes"]
-    fn abre_sesion_encerrada() {
-        let (casa, proyecto) = (std::env::home_dir().unwrap(), tempfile::tempdir().unwrap());
-        let (carpeta, datos) = (proyecto.path(), tempfile::tempdir().unwrap());
-        let pedido = encierro::Pedido {
-            programa: PROGRAMA,
-            argumentos: vec!["acp".into()],
-            carpeta,
-            lecturas: &[],
-            casa: &casa,
-            escribe: true,
-            propia: PROPIA,
-            guarda: datos.path(),
-            propias_fijas: PROPIAS_FIJAS,
-            clave: CLAVE,
-            ayudantes: None,
+    fn rf_88_cuenta_lo_que_usa_sin_inventar_tokens() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        let mut t = en_turno(pedido(Modo::Auto));
+        let llama = |id: &str, kind: &str, entrada: Value| {
+            nuevo(json!({"sessionUpdate":"tool_call","toolCallId":id,"title":"x","kind":kind,"rawInput":entrada}))
         };
-        let encierro = encerrar(&pedido).unwrap();
-        let arranque = Arranque {
-            programa: encierro::BWRAP,
-            argumentos: encierro.argumentos.clone(),
-            carpeta,
-            quitar_entorno: &[],
-        };
-        let preguntas = [
-            json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}),
-            json!({"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":carpeta,"mcpServers":[]}}),
-        ];
-        let sesion = crate::proceso::consultar(&arranque, &preguntas, LIMITE, |m| {
-            (m["id"] == 2).then(|| Ok(m["result"]["sessionId"].as_str().map(str::to_string)))
-        });
-        assert!(sesion.unwrap().is_some());
+        let acaba =
+            |id: &str, como: &str| nuevo(json!({"sessionUpdate":"tool_call_update","toolCallId":id,"status":como}));
+        t.leer(&llama("a", "read", json!({"AbsolutePath":"/proyecto/.agents/skills/recibos/SKILL.md"})));
+        t.leer(&acaba("a", "completed"));
+        t.leer(&llama("b", "other", json!({"ServerName":"tienda","ToolName":"buscar","Arguments":{}})));
+        t.leer(&acaba("b", "failed"));
+        t.leer(&llama("c", "read", json!({"AbsolutePath":"/proyecto/docs/SKILL.md"})));
+        let eventos = t.leer(&fin("end_turn")).eventos;
+        assert_eq!(eventos.last(), Some(&E::Fin));
+        assert_eq!(
+            cortas(&de(eventos)),
+            [
+                (ClaseDeUso::Skill, "recibos".into(), None, 1, 0, None),
+                (ClaseDeUso::Conector, "tienda".into(), None, 1, 1, None),
+            ]
+        );
     }
 }

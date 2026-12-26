@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import type { Ajustes as Valores, VersionNueva } from "../../contratos";
 import type { Puente } from "../../puente";
-import { explicar, textos } from "../../textos/es";
+import { explicar, explicarEscritorio, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Pestanas } from "../../ui/Pestanas";
@@ -10,7 +10,7 @@ import { Version } from "./Version";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "hilos", "github", "apariencia", "contrasenas", "datos", "version"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["permisos", "aislamiento", "hilos", "github", "apariencia", "contrasenas", "datos", "version"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
@@ -23,14 +23,16 @@ type Props = {
   alCambiar: (ajustes: Valores) => void;
   /** Los permisos del proyecto elegido. */
   permisos: ReactNode;
+  aislamiento: ReactNode;
+  empieza?: "permisos" | "aislamiento";
   contrasenas: ReactNode;
   /** Lo que dio «Buscar ahora». */
   alEncontrar: (version: VersionNueva | null) => void;
   alVerVersion: () => void;
 };
 
-export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas, alEncontrar, alVerVersion }: Props) {
-  const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>("permisos");
+export function Ajustes({ puente, alVolver, alCambiar, permisos, aislamiento, empieza = "permisos", contrasenas, alEncontrar, alVerVersion }: Props) {
+  const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>(empieza);
   return (
     <div className="ajustes">
       <div>
@@ -39,9 +41,10 @@ export function Ajustes({ puente, alVolver, alCambiar, permisos, contrasenas, al
       <h1>{t.titulo}</h1>
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
       {parte === "permisos" && (permisos ?? <p>{t.sinProyecto}</p>)}
+      {parte === "aislamiento" && (aislamiento ?? <p>{t.sinProyecto}</p>)}
       {parte === "contrasenas" && contrasenas}
       {parte === "datos" && <Respaldos puente={puente} />}
-      {parte !== "permisos" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} alEncontrar={alEncontrar} alVerVersion={alVerVersion} />}
+      {parte !== "permisos" && parte !== "aislamiento" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} alEncontrar={alEncontrar} alVerVersion={alVerVersion} />}
     </div>
   );
 }
@@ -56,6 +59,17 @@ function Generales({
 }: Pick<Props, "puente" | "alCambiar" | "alEncontrar" | "alVerVersion"> & { parte: "hilos" | "github" | "apariencia" | "version" }) {
   const [valor, setValor] = useState<Valores | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sinEscritorio, setSinEscritorio] = useState<string | null>(null);
+
+  // Si este equipo no se puede manejar, se dice al encenderlo y no a la mitad de un trabajo.
+  const conEscritorio = parte === "github" && !!valor?.escritorio;
+  useEffect(() => {
+    setSinEscritorio(null);
+    if (!conEscritorio) return;
+    let vivo = true;
+    puente.ventanasAbiertas().catch((e) => vivo && setSinEscritorio(explicarEscritorio(e)));
+    return () => void (vivo = false);
+  }, [puente, conEscritorio]);
 
   useEffect(() => {
     let vivo = true;
@@ -112,6 +126,13 @@ function Generales({
             <span>{t.navegador}</span>
           </div>
           <p>{t.navegadorDetalle}</p>
+          <h2>{t.escritorioTitulo}</h2>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.escritorio} encendido={valor.escritorio} alCambiar={() => void guardar({ escritorio: !valor.escritorio })} />
+            <span>{t.escritorio}</span>
+          </div>
+          <p>{t.escritorioDetalle}</p>
+          {sinEscritorio && <p role="alert">{sinEscritorio}</p>}
           <h2>{t.nubeTitulo}</h2>
           <div className="ajustes-interruptor">
             <Interruptor etiqueta={t.nube} encendido={valor.nube} alCambiar={() => void guardar({ nube: !valor.nube })} />

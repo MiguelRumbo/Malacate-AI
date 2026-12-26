@@ -1,17 +1,23 @@
 //! Claude Code: `claude -p` con `stream-json` en ambos sentidos.
 
-use super::{EnVivo, imagenes, segundos_unix, texto_de};
+use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
+use super::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, exigir_version, imagenes, leidos_por, segundos_unix, texto_de};
+use crate::encerrada::{self, por_abrir};
 use crate::proceso::{self, Arranque};
-use crate::sesion::{Paso, SesionCli};
+use crate::sesion::{Paso, Traductor as _};
+use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo, Pregunta};
 use serde_json::{Value, json};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 const PROGRAMA: &str = "claude";
 const LIMITE: Duration = Duration::from_secs(30);
+/// Las anteriores no saben detener la acción si el filtro falla.
+const VERSION_MINIMA: [u32; 3] = [2, 1, 358];
 
 /// Las que Claude Code pone a sus propios hijos. Las de inicio de sesión no se tocan.
 const QUITAR: &[&str] = &[
@@ -53,10 +59,18 @@ const CONSULTAR: &[&str] = &[
     "mcp__*",
 ];
 
+/// Sacan algo del equipo o dejan algo corriendo después del turno. De las demás que no se conocen decide su propio modo.
+const HACIA_AFUERA: &[&str] = &["Artifact", "RemoteTrigger", "SendMessage", "CronCreate"];
+
 /// Las del servidor de ayudantes (`delegacion`). Sus límites los pone la app: consultarlas sería pedir un sí por llamada.
 const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"];
 
-pub struct MotorClaude;
+/// Con esta pregunta dice qué archivos de instrucciones cargó. No incluye los de una subcarpeta que carga después.
+const MEMORIA: &str = "memoria";
+
+pub struct MotorClaude {
+    pub aislamiento: Arc<dyn Aislamiento>,
+}
 
 impl Motor for MotorClaude {
     fn ia(&self) -> Ia {
@@ -65,6 +79,10 @@ impl Motor for MotorClaude {
 
     fn modos(&self) -> Vec<Modo> {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
+    }
+
+    fn dice_que_carga(&self) -> bool {
+        true
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -81,14 +99,58 @@ impl Motor for MotorClaude {
         leer_cuota(&preguntar("get_usage")?)
     }
 
-    fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
-        let carpeta = pedido.carpeta.clone();
-        Ok(Box::new(SesionCli::abrir(PROGRAMA, &carpeta, QUITAR, Traductor::nuevo(pedido))?))
+    fn filtra(&self) -> bool {
+        true
+    }
+
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        let dicho: Value = serde_json::from_str(dicho).unwrap_or_default();
+        let herramienta = dicho["tool_name"].as_str().unwrap_or_default();
+        let carpeta = PathBuf::from(dicho["cwd"].as_str().unwrap_or_default());
+        match accion(herramienta, &dicho["tool_input"], &carpeta) {
+            // Sin sus datos no se sabe qué hace.
+            Accion::Desconocida { .. }
+                if !herramienta.is_empty() && ![CONSULTAR, HACIA_AFUERA].concat().contains(&herramienta) =>
+            {
+                None
+            }
+            Accion::Ejecutar { comando, .. } => Some(Accion::Ejecutar { comando, carpeta: Some(carpeta) }),
+            accion => Some(accion),
+        }
+    }
+
+    fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        con_o_sin_filtro(&mut pedido)?;
+        if pedido.filtro.is_some() {
+            exigir_version("Claude", &self.version()?, VERSION_MINIMA)?;
+        }
+        let mut que = por_abrir(Ia::Claude, PROGRAMA, &pedido);
+        let traductor = Traductor::nuevo(pedido);
+        que.argumentos = traductor.argumentos();
+        encerrada::abrir(&*self.aislamiento, que, QUITAR, traductor, |encerrado, mut traductor| {
+            let Some(encerrado) = encerrado else { return traductor };
+            let mut nota = encerrado.nota.clone();
+            if cfg!(windows) {
+                // La consola de Git no abre ahí adentro (ADR 0042): que no lo intente.
+                encerrado.argumentos.extend(["--disallowedTools".into(), "Bash".into()]);
+                nota = format!("{nota}\n{DEL_CINCO}");
+                traductor.sin_codigo = true;
+            }
+            encerrado.argumentos.extend(["--append-system-prompt".into(), nota]);
+            traductor
+        })
     }
 }
 
+/// Encerrada en Windows, la consola por la que Claude abre PowerShell se cae al terminar y todo dice esto, salga como salga.
+const CINCO: &str = "Exit code 5";
+const DEL_CINCO: &str = "Aquí PowerShell siempre dice «Exit code 5», aunque el comando salga bien: no lo tomes como falla. Si \
+    necesitas saber cómo terminó un programa, escribe $LASTEXITCODE al final.";
+const SIN_REVISAR: &str = "Malacate no pudo revisar esto y no se hizo.";
+const SIN_SABER: &str = "(Dentro del bloqueo, Windows no dice si terminó bien.)";
+
 fn arranque(argumentos: Vec<String>, carpeta: &std::path::Path) -> Arranque<'_> {
-    Arranque { programa: PROGRAMA, argumentos, carpeta, quitar_entorno: QUITAR }
+    Arranque { programa: PROGRAMA, argumentos, carpeta, quitar_entorno: QUITAR, entorno: None }
 }
 
 fn base() -> Vec<String> {
@@ -202,6 +264,32 @@ fn contestada(mut entrada: Value, respuestas: &[Vec<String>]) -> Value {
     entrada
 }
 
+/// Dicho igual que las demás IAs.
+fn accion(herramienta: &str, entrada: &Value, carpeta: &Path) -> Accion {
+    let dato = |clave: &str| entrada[clave].as_str();
+    let desconocida = || Accion::Desconocida { que: herramienta.to_string() };
+    // Sin ruta propia, buscan en la carpeta; un patrón absoluto o con `..` debe verse.
+    let ruta = || dato("path").map_or_else(|| carpeta.to_path_buf(), PathBuf::from);
+    match herramienta {
+        // `Monitor` corre un comando y lo sigue.
+        "Bash" | "PowerShell" | "Monitor" => {
+            dato("command").map_or_else(desconocida, |c| Accion::Ejecutar { comando: c.to_string(), carpeta: None })
+        }
+        "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => dato("file_path")
+            .or_else(|| dato("notebook_path"))
+            .map_or_else(desconocida, |r| Accion::Escribir { rutas: vec![r.into()] }),
+        "Read" => dato("file_path").map_or_else(desconocida, |r| Accion::Leer { rutas: vec![r.into()] }),
+        "Glob" => Accion::Leer { rutas: vec![ruta().join(dato("pattern").unwrap_or_default())] },
+        "Grep" | "LS" => Accion::Leer { rutas: vec![ruta()] },
+        "WebFetch" => dato("url").map_or_else(desconocida, |u| Accion::Red { destino: u.to_string() }),
+        "WebSearch" => Accion::Red { destino: dato("query").unwrap_or("búsqueda web").to_string() },
+        _ => match herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__")) {
+            Some((servidor, nombre)) => Accion::Herramienta { nombre: format!("{servidor}/{nombre}") },
+            None => desconocida(),
+        },
+    }
+}
+
 struct Traductor {
     pedido: Pedido,
     sesion: Option<String>,
@@ -217,6 +305,15 @@ struct Traductor {
     en_vivo: EnVivo,
     /// La acción con que entrega la respuesta con formato.
     entrega: Option<String>,
+    usos: Usos,
+    /// La respuesta en marcha de la principal y de cada subagente: su id y sus tokens.
+    abiertas: HashMap<String, (String, Consumo)>,
+    /// Los que la CLI cargó.
+    plugins: Vec<String>,
+    /// Los archivos que enseña cada acción sin terminar.
+    leyendo: HashMap<String, Vec<PathBuf>>,
+    /// Lo que corre no dice si terminó bien.
+    sin_codigo: bool,
 }
 
 impl Traductor {
@@ -232,6 +329,11 @@ impl Traductor {
             falta_sesion: false,
             en_vivo: EnVivo::default(),
             entrega: None,
+            usos: Usos::default(),
+            abiertas: HashMap::new(),
+            plugins: Vec::new(),
+            leyendo: HashMap::new(),
+            sin_codigo: false,
         }
     }
 
@@ -270,7 +372,7 @@ impl Traductor {
                     return paso.enviar.push(respuesta(id, mensaje));
                 }
             },
-            _ => self.accion(herramienta, &pide["input"]),
+            _ => accion(herramienta, &pide["input"], &self.pedido.carpeta),
         };
         self.pendientes.insert(id.to_string(), pide["input"].clone());
         paso.eventos.push(EventoMotor::Permiso(SolicitudPermiso { id: id.to_string(), accion }));
@@ -289,30 +391,6 @@ impl Traductor {
         })
     }
 
-    fn accion(&self, herramienta: &str, entrada: &Value) -> Accion {
-        let dato = |clave: &str| entrada[clave].as_str();
-        let desconocida = || Accion::Desconocida { que: herramienta.to_string() };
-        // Sin ruta propia, buscan en la carpeta; un patrón absoluto o con `..` debe verse.
-        let ruta = || dato("path").map_or_else(|| self.pedido.carpeta.clone(), PathBuf::from);
-        match herramienta {
-            "Bash" => {
-                dato("command").map_or_else(desconocida, |c| Accion::Ejecutar { comando: c.to_string(), carpeta: None })
-            }
-            "Edit" | "Write" | "MultiEdit" | "NotebookEdit" => dato("file_path")
-                .or_else(|| dato("notebook_path"))
-                .map_or_else(desconocida, |r| Accion::Escribir { rutas: vec![r.into()] }),
-            "Read" => dato("file_path").map_or_else(desconocida, |r| Accion::Leer { rutas: vec![r.into()] }),
-            "Glob" => Accion::Leer { rutas: vec![ruta().join(dato("pattern").unwrap_or_default())] },
-            "Grep" | "LS" => Accion::Leer { rutas: vec![ruta()] },
-            "WebFetch" => dato("url").map_or_else(desconocida, |u| Accion::Red { destino: u.to_string() }),
-            "WebSearch" => Accion::Red { destino: dato("query").unwrap_or("búsqueda web").to_string() },
-            _ => match herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__")) {
-                Some((servidor, nombre)) => Accion::Herramienta { nombre: format!("{servidor}/{nombre}") },
-                None => desconocida(),
-            },
-        }
-    }
-
     fn respuesta_de_la_ia(&mut self, mensaje: &Value, eventos: &mut Vec<EventoMotor>) {
         // Un error de la API llega con forma de respuesta. No la escribió la IA.
         if let Some(error) = mensaje["error"].as_str() {
@@ -325,6 +403,8 @@ impl Traductor {
         }
         let principal = mensaje["parent_tool_use_id"].is_null();
         let cuerpo = &mensaje["message"];
+        let actor = quien(mensaje);
+        self.abrir_respuesta(actor, cuerpo);
         if principal && let Some(modelo) = cuerpo["model"].as_str() {
             let usados: Vec<u64> = ["input_tokens", "cache_read_input_tokens", "cache_creation_input_tokens"]
                 .iter()
@@ -343,12 +423,130 @@ impl Traductor {
                 Some("tool_use") if self.es_de_formato(texto_de(&bloque["name"]).as_str()) => {
                     self.entrega = Some(texto_de(&bloque["id"]));
                 }
-                Some("tool_use") => eventos.push(EventoMotor::AccionInicia {
-                    id: texto_de(&bloque["id"]),
-                    que: describir(bloque["name"].as_str().unwrap_or("acción"), &bloque["input"]),
-                }),
+                Some("tool_use") => {
+                    self.anotar_uso(actor, bloque);
+                    let (id, entrada) = (texto_de(&bloque["id"]), &bloque["input"]);
+                    let lee = match bloque["name"].as_str() {
+                        Some("Read") => entrada["file_path"].as_str().map(PathBuf::from).into_iter().collect(),
+                        Some("Bash" | "PowerShell") => leidos_por(entrada["command"].as_str().unwrap_or_default()),
+                        _ => Vec::new(),
+                    };
+                    if !lee.is_empty() {
+                        self.leyendo.insert(id.clone(), lee);
+                    }
+                    let que = describir(bloque["name"].as_str().unwrap_or("acción"), entrada);
+                    eventos.push(EventoMotor::AccionInicia { id, que });
+                }
                 _ => {}
             }
+        }
+    }
+
+    /// Una respuesta llega en varios mensajes con el mismo id, y la salida que traen es provisional.
+    fn abrir_respuesta(&mut self, actor: &str, cuerpo: &Value) {
+        let id = texto_de(&cuerpo["id"]);
+        // `<synthetic>`: lo escribió la CLI, no un modelo.
+        let modelo = cuerpo["model"].as_str().filter(|m| !m.starts_with('<'));
+        if modelo.is_none() || self.abiertas.get(actor).is_some_and(|(abierta, _)| *abierta == id) {
+            return;
+        }
+        self.cerrar_respuesta(actor);
+        let n = |campo: &str| cuerpo["usage"][campo].as_u64();
+        let consumo = Consumo {
+            modelo: modelo.map(String::from),
+            entrada_nueva: n("input_tokens"),
+            cache_leida: n("cache_read_input_tokens"),
+            cache_escrita: n("cache_creation_input_tokens"),
+            ..Consumo::default()
+        };
+        self.abiertas.insert(actor.into(), (id, consumo));
+    }
+
+    fn cerrar_respuesta(&mut self, actor: &str) {
+        if let Some((_, consumo)) = self.abiertas.remove(actor) {
+            self.usos.respuesta(actor, &consumo);
+        }
+    }
+
+    fn sacar_usos(&mut self) -> Vec<EventoMotor> {
+        for actor in self.abiertas.keys().cloned().collect::<Vec<_>>() {
+            self.cerrar_respuesta(&actor);
+        }
+        self.usos.sacar()
+    }
+
+    /// «plugin:nombre», solo si ese plugin está cargado: una skill de una subcarpeta también lleva dos puntos.
+    fn de_plugin(&self, clase: ClaseDeUso, nombre: &str) -> Cual {
+        match nombre.split_once(':').filter(|(p, _)| self.plugins.iter().any(|x| x == p)) {
+            Some((plugin, suyo)) => Cual::nuevo(clase, suyo, Some(plugin)),
+            None => Cual::nuevo(clase, nombre, None),
+        }
+    }
+
+    fn anotar_uso(&mut self, actor: &str, bloque: &Value) {
+        let (id, entrada) = (texto_de(&bloque["id"]), &bloque["input"]);
+        let herramienta = bloque["name"].as_str().unwrap_or_default();
+        match herramienta {
+            "Skill" => {
+                let nombre = entrada["skill"].as_str().unwrap_or_default().trim_start_matches('/');
+                let cual = self.de_plugin(ClaseDeUso::Skill, nombre);
+                self.usos.usa(actor, &id, cual, None);
+            }
+            "Agent" | "Task" => {
+                let tipo = entrada["subagent_type"].as_str().unwrap_or("general-purpose");
+                let cual = self.de_plugin(ClaseDeUso::Subagente, tipo);
+                self.usos.abre(actor, &id, cual);
+            }
+            "Read" => {
+                let ruta = self.pedido.carpeta.join(entrada["file_path"].as_str().unwrap_or_default());
+                if let Some(cual) = skill_de(&ruta, &self.pedido.skills, false) {
+                    self.usos.lee_skill(actor, &id, cual);
+                }
+            }
+            _ => {
+                let Some((servidor, nombre)) = herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__"))
+                else {
+                    return;
+                };
+                let (cual, nombre) = if self.pedido.ayudantes.as_ref().is_some_and(|a| a.nombre == servidor) {
+                    de_malacate(nombre, &self.pedido.ofrecidas)
+                } else {
+                    (self.servidor(servidor), nombre.to_string())
+                };
+                self.usos.usa(actor, &id, cual, Some(&nombre));
+            }
+        }
+    }
+
+    /// El de un plugin se llama `plugin_<plugin>_<servidor>`.
+    fn servidor(&self, nombre: &str) -> Cual {
+        let llano = |p: &str| -> String {
+            p.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
+        };
+        let suyo = nombre.strip_prefix("plugin_").and_then(|resto| {
+            let sin = |p: &String| Some((p.clone(), resto.strip_prefix(&llano(p))?.strip_prefix('_')?));
+            self.plugins.iter().find_map(sin)
+        });
+        match suyo {
+            Some((plugin, servidor)) => Cual::nuevo(ClaseDeUso::Conector, servidor, Some(&plugin)),
+            None => Cual::nuevo(ClaseDeUso::Conector, nombre, None),
+        }
+    }
+
+    /// Lo que la CLI cargó, y la skill que se pidió escribiendo «/nombre»: de esa no avisa después.
+    fn al_iniciar(&mut self, mensaje: &Value) {
+        self.modelo = mensaje["model"].as_str().map(String::from);
+        let plugins = mensaje["plugins"].as_array().into_iter().flatten();
+        self.plugins = plugins.filter_map(|p| p["name"].as_str().map(String::from)).collect();
+        let orden = match &self.pedido.revisor {
+            Some(revisor) => orden_de(revisor.cual),
+            None => self.pedido.mensaje.split_whitespace().next().unwrap_or_default(),
+        };
+        let Some(nombre) = orden.strip_prefix('/') else { return };
+        if mensaje["skills"].as_array().is_some_and(|s| s.iter().any(|s| s == nombre)) {
+            let cual = self.de_plugin(ClaseDeUso::Skill, nombre);
+            self.usos.usa(PRINCIPAL, orden, cual, None);
+            self.usos.asentar(PRINCIPAL);
         }
     }
 
@@ -358,6 +556,7 @@ impl Traductor {
             eventos.push(EventoMotor::Contexto { usados: *usados, ventana });
         }
         eventos.extend(self.consumos(mensaje).into_iter().map(EventoMotor::Consumo));
+        eventos.extend(self.sacar_usos());
         self.pendientes.clear();
         if mensaje["is_error"] != true {
             if self.pedido.formato.is_some() && mensaje["structured_output"].is_object() {
@@ -420,7 +619,23 @@ impl Traductor {
     }
 }
 
+/// El subagente que lo manda, por el id de la acción que lo abrió.
+fn quien(mensaje: &Value) -> &str {
+    mensaje["parent_tool_use_id"].as_str().unwrap_or(PRINCIPAL)
+}
+
+fn orden_de(revisor: Revisor) -> &'static str {
+    match revisor {
+        Revisor::Codigo => "/code-review",
+        Revisor::Seguridad => "/security-review",
+    }
+}
+
+/// Una de un servidor va como «servidor/herramienta», igual que en las otras CLI: `hilos` le pone el nombre que la persona
+/// conoce.
 fn describir(herramienta: &str, entrada: &Value) -> String {
+    let de_servidor = herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__"));
+    let herramienta = &de_servidor.map_or(herramienta.to_string(), |(servidor, suya)| format!("{servidor}/{suya}"));
     let dato = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"]
         .iter()
         .find_map(|c| entrada[c].as_str());
@@ -447,6 +662,14 @@ fn cuota_del_aviso(info: &Value) -> Option<Ventana> {
     })
 }
 
+fn trae_hooks(carpeta: &Path) -> bool {
+    let trae = |cual: &str| {
+        let texto = std::fs::read_to_string(carpeta.join(".claude").join(cual));
+        texto.is_ok_and(|t| serde_json::from_str::<Value>(&t).map_or(true, |v| !v["hooks"].is_null()))
+    };
+    trae("settings.json") || trae("settings.local.json")
+}
+
 impl crate::sesion::Traductor for Traductor {
     fn falta_sesion(&self) -> bool {
         self.falta_sesion
@@ -455,7 +678,8 @@ impl crate::sesion::Traductor for Traductor {
         let pedido = &self.pedido;
         let modo = match pedido.modo {
             Modo::Plan => "plan",
-            Modo::Preguntar | Modo::Auto => "manual",
+            Modo::Preguntar => "manual",
+            Modo::Auto => "auto",
             Modo::SinFreno => "bypassPermissions",
         };
         // El turno acaba con el primer `result`: un subagente de fondo se quedaría a medias.
@@ -464,15 +688,32 @@ impl crate::sesion::Traductor for Traductor {
             "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS":"1",
             "CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR":"1",
         }});
+        match &pedido.filtro {
+            Some(f) => {
+                // Sin consola de por medio: la de Git no abre dentro del bloqueo de Windows.
+                let gancho = json!({"type":"command","command":f.programa,"args":f.argumentos,
+                    "timeout":PARA_EL_FILTRO,"onFailure":"block"});
+                ajustes["hooks"] = json!({"PreToolUse":[{"matcher":"*","hooks":[gancho]}]});
+            }
+            // Un hook ajeno puede contestar la consulta por Malacate.
+            None => ajustes["disableAllHooks"] = true.into(),
+        }
         if pedido.modo != Modo::SinFreno {
-            ajustes["permissions"] = json!({"ask":CONSULTAR,"disableBypassPermissionsMode":"disable"});
-            // Un hook puede contestar la consulta, o correr comandos del repositorio sin pasar por Malacate.
-            ajustes["disableAllHooks"] = true.into();
+            ajustes["permissions"] = json!({"disableBypassPermissionsMode":"disable"});
+            if pedido.modo != Modo::Auto {
+                ajustes["permissions"]["ask"] = json!(CONSULTAR);
+            }
             ajustes["disableSkillShellExecution"] = true.into();
             ajustes["sandbox"] = json!({"autoAllowBashIfSandboxed":false});
             ajustes["useAutoModeDuringPlan"] = false.into();
         }
         let mut argumentos = base();
+        // Correrían comandos del repositorio sin que nadie los pida. Así no se leen, y sus instrucciones sí.
+        if pedido.filtro.is_some() && pedido.modo != Modo::SinFreno && trae_hooks(&pedido.carpeta) {
+            ajustes["env"]["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1".into();
+            let carpeta = pedido.carpeta.to_string_lossy().into_owned();
+            argumentos.extend(["--setting-sources".into(), "user".into(), "--add-dir".into(), carpeta]);
+        }
         // Solo los servidores de este turno: uno ajeno arranca programas sin consultar.
         argumentos.extend(
             // Cambiar de copia dejaría al freno mirando la carpeta equivocada.
@@ -510,12 +751,8 @@ impl crate::sesion::Traductor for Traductor {
 
     fn abrir(&mut self) -> Vec<Value> {
         if let Some(revisor) = &self.pedido.revisor {
-            let orden = match revisor.cual {
-                Revisor::Codigo => "/code-review",
-                Revisor::Seguridad => "/security-review",
-            };
             // Con algo delante, la CLI no lo toma como orden.
-            return vec![control("inicio", "initialize"), mensaje_de(json!(orden))];
+            return vec![control("inicio", "initialize"), mensaje_de(json!(orden_de(revisor.cual)))];
         }
         let mut contenido: Vec<Value> = imagenes(&self.pedido.imagenes)
             .into_iter()
@@ -524,7 +761,8 @@ impl crate::sesion::Traductor for Traductor {
         contenido.push(json!({"type":"text","text":self.pedido.mensaje}));
         // Sin imágenes va como siempre: las órdenes de la CLI solo se reconocen en un texto suelto.
         let contenido = if contenido.len() > 1 { contenido.into() } else { json!(self.pedido.mensaje) };
-        vec![control("inicio", "initialize"), mensaje_de(contenido)]
+        // Al final: la contesta mientras trabaja, sin gastar y sin que el mensaje espere.
+        vec![control("inicio", "initialize"), mensaje_de(contenido), control(MEMORIA, "get_context_usage")]
     }
 
     fn leer(&mut self, mensaje: &Value) -> Paso {
@@ -536,8 +774,12 @@ impl crate::sesion::Traductor for Traductor {
             paso.eventos.push(EventoMotor::Sesion(sesion.to_string()));
         }
         match mensaje["type"].as_str() {
-            Some("system") if mensaje["subtype"] == "init" => {
-                self.modelo = mensaje["model"].as_str().map(String::from);
+            Some("system") if mensaje["subtype"] == "init" => self.al_iniciar(mensaje),
+            // Aquí sí viene cuánto escribió.
+            Some("stream_event") if mensaje["event"]["type"] == "message_delta" => {
+                if let Some((_, consumo)) = self.abiertas.get_mut(quien(mensaje)) {
+                    consumo.salida = mensaje["event"]["usage"]["output_tokens"].as_u64();
+                }
             }
             Some("stream_event") if mensaje["parent_tool_use_id"].is_null() => {
                 let pedazo = &mensaje["event"]["delta"];
@@ -548,11 +790,29 @@ impl crate::sesion::Traductor for Traductor {
             Some("assistant") => self.respuesta_de_la_ia(mensaje, &mut paso.eventos),
             Some("user") => {
                 for bloque in mensaje["message"]["content"].as_array().into_iter().flatten() {
+                    let mut salida = texto_de(&bloque["content"]);
+                    let sin_saber = self.sin_codigo && salida.starts_with(CINCO);
+                    if sin_saber {
+                        salida.replace_range(..CINCO.len(), SIN_SABER);
+                    }
+                    // Lo que detuvo el filtro llega con la orden con que se abrió. Interesa el motivo.
+                    if salida.starts_with("PreToolUse:")
+                        && let Some((_, motivo)) = salida.split_once("]: ")
+                    {
+                        let roto = motivo.contains("onFailure is");
+                        salida = if roto { SIN_REVISAR } else { motivo.trim_end() }.to_string();
+                    }
+                    let bien = bloque["is_error"] != true || sin_saber;
+                    if bloque["type"] == "tool_result" {
+                        self.usos.termina(&texto_de(&bloque["tool_use_id"]), bien);
+                    }
+                    let leidos = self.leyendo.remove(&texto_de(&bloque["tool_use_id"])).filter(|_| bien);
+                    paso.eventos.extend(leidos.map(|rutas| EventoMotor::Leyo { rutas, sola: false }));
                     if bloque["type"] == "tool_result" && self.entrega != Some(texto_de(&bloque["tool_use_id"])) {
                         paso.eventos.push(EventoMotor::AccionTermina {
                             id: texto_de(&bloque["tool_use_id"]),
-                            bien: bloque["is_error"] != true,
-                            salida: texto_de(&bloque["content"]),
+                            bien,
+                            salida,
                         });
                     }
                 }
@@ -563,6 +823,11 @@ impl crate::sesion::Traductor for Traductor {
                     self.rechazo = Some(info["resetsAt"].as_i64());
                 }
                 paso.eventos.extend(cuota_del_aviso(info).map(|v| EventoMotor::Cuota(vec![v])));
+            }
+            Some("control_response") if mensaje["response"]["request_id"] == MEMORIA => {
+                let archivos = mensaje["response"]["response"]["memoryFiles"].as_array().into_iter().flatten();
+                let rutas: Vec<PathBuf> = archivos.filter_map(|a| a["path"].as_str()).map(PathBuf::from).collect();
+                paso.eventos.extend((!rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: true }));
             }
             Some("control_request") => self.peticion(mensaje, &mut paso),
             Some("control_cancel_request") => {
@@ -592,25 +857,26 @@ impl crate::sesion::Traductor for Traductor {
     }
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
-        self.rechazo
+        let limite = self
+            .rechazo
             .map(|reinicio| EventoMotor::Limite {
                 reinicio, detalle: "Claude cerró tras rechazar la petición".into()
-            })
-            .into_iter()
-            .collect()
+            });
+        self.sacar_usos().into_iter().chain(limite).collect()
     }
 }
 
 #[cfg(test)]
 mod pruebas {
     use super::*;
-    use crate::sesion::Traductor as _;
     use contratos::permisos::{Accion, Modo};
     use serde_json::{Value, json};
     use std::path::PathBuf;
+    use std::sync::Arc;
 
     fn pedido(modo: Modo) -> Pedido {
         Pedido {
+            proyecto: None,
             carpeta: PathBuf::from("/proyecto"),
             mensaje: "arregla la suma".into(),
             modo,
@@ -618,10 +884,14 @@ mod pruebas {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+
+            filtro: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
+            skills: Vec::new(),
+            ofrecidas: Vec::new(),
         }
     }
 
@@ -656,6 +926,8 @@ mod pruebas {
                 programa: "/bin/malacate".into(),
                 argumentos: vec!["ayudantes".into()],
                 llave: None,
+
+                web: None,
             });
             Traductor::nuevo(p)
         };
@@ -692,10 +964,11 @@ mod pruebas {
         for (modo, bandera) in [
             (Modo::Plan, "plan"),
             (Modo::Preguntar, "manual"),
-            (Modo::Auto, "manual"),
+            (Modo::Auto, "auto"),
             (Modo::SinFreno, "bypassPermissions"),
         ] {
-            let mut t = traductor(modo);
+            let filtro = Filtro { programa: "/m".into(), argumentos: vec!["filtro".into()], llave: "/l".into() };
+            let mut t = Traductor::nuevo(Pedido { filtro: Some(filtro), ..pedido(modo) });
             let a = t.argumentos();
             assert_eq!(a[0], "-p");
             assert_eq!(tras(&a, "--input-format"), Some("stream-json"));
@@ -707,15 +980,18 @@ mod pruebas {
                 assert!(!a.iter().any(|x| x == ausente), "{ausente}");
             }
             let s = ajustes(&a);
+            let gancho = &s["hooks"]["PreToolUse"][0];
+            assert_eq!((&gancho["matcher"], &gancho["hooks"][0]["onFailure"]), (&json!("*"), &json!("block")));
+            assert_eq!(gancho["hooks"][0]["args"], json!(["filtro"]));
+            assert!(s.get("disableAllHooks").is_none());
             assert_eq!(s["env"]["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"], "1");
             if modo == Modo::SinFreno {
-                assert!(s.get("permissions").is_none() && s.get("disableAllHooks").is_none());
+                assert!(s.get("permissions").is_none());
             } else {
-                let ask = s["permissions"]["ask"].as_array().unwrap();
                 for regla in ["Bash", "Edit", "Write", "NotebookEdit", "Read", "WebFetch", "WebSearch", "mcp__*"] {
-                    assert!(ask.iter().any(|r| r == regla), "{regla}");
+                    let consulta = s["permissions"]["ask"].as_array().is_some_and(|a| a.iter().any(|r| r == regla));
+                    assert_eq!(consulta, modo != Modo::Auto, "{regla}");
                 }
-                assert_eq!(s["disableAllHooks"], true);
                 assert_eq!(s["sandbox"]["autoAllowBashIfSandboxed"], false);
                 assert_eq!(s["useAutoModeDuringPlan"], false);
                 assert_eq!(s["permissions"]["disableBypassPermissionsMode"], "disable");
@@ -725,6 +1001,48 @@ mod pruebas {
             assert_eq!(primeros[1]["type"], "user");
             assert_eq!(primeros[1]["message"], json!({"role":"user","content":"arregla la suma"}));
         }
+    }
+
+    #[test]
+    fn rf_95_los_hooks_del_repo_no_corren_y_sus_instrucciones_llegan() {
+        let carpeta = tempfile::tempdir().unwrap();
+        std::fs::create_dir(carpeta.path().join(".claude")).unwrap();
+        let con = |modo, texto: &str| {
+            std::fs::write(carpeta.path().join(".claude/settings.json"), texto).unwrap();
+            let filtro = Filtro { programa: "/m".into(), argumentos: Vec::new(), llave: "/l".into() };
+            let a = Traductor::nuevo(Pedido { filtro: Some(filtro), carpeta: carpeta.path().into(), ..pedido(modo) });
+            let a = a.argumentos();
+            let lleva = !ajustes(&a)["env"]["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"].is_null();
+            assert_eq!(tras(&a, "--add-dir").is_some(), lleva);
+            tras(&a, "--setting-sources").map(String::from)
+        };
+        let trae = r#"{"hooks":{"Stop":[]}}"#;
+        assert_eq!(con(Modo::Auto, trae).as_deref(), Some("user"));
+        assert_eq!(con(Modo::Auto, "roto").as_deref(), Some("user"));
+        assert_eq!(con(Modo::Auto, r#"{"env":{}}"#), None);
+        assert_eq!(con(Modo::SinFreno, trae), None);
+        assert_eq!(ajustes(&traductor(Modo::Preguntar).argumentos())["disableAllHooks"], true);
+    }
+
+    #[test]
+    fn rf_95_lo_que_revisa_el_filtro() {
+        let motor = MotorClaude { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        let filtro = |nombre: &str, entrada: Value| {
+            motor.del_filtro(&json!({"cwd": "/p", "tool_name": nombre, "tool_input": entrada}).to_string())
+        };
+        for consola in ["Bash", "PowerShell", "Monitor"] {
+            let accion = Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/p".into()) };
+            assert_eq!(filtro(consola, json!({"command": "git push"})), Some(accion));
+        }
+        for propia in ["TodoWrite", "Task", "ToolSearch", "ExitPlanMode", "AskUserQuestion"] {
+            assert_eq!(filtro(propia, json!({})), None, "{propia}");
+        }
+        for (nombre, entrada) in
+            [("Artifact", json!({"x": 1})), ("Bash", json!({})), ("Edit", json!({})), ("", json!({}))]
+        {
+            assert!(matches!(filtro(nombre, entrada), Some(Accion::Desconocida { .. })), "{nombre}");
+        }
+        assert!(matches!(motor.del_filtro("no es json"), Some(Accion::Desconocida { .. })));
     }
 
     #[test]
@@ -738,6 +1056,8 @@ mod pruebas {
             programa: "/bin/ensayo".into(),
             argumentos: vec!["ayudante".into()],
             llave: None,
+
+            web: None,
         });
         let a = Traductor::nuevo(p).argumentos();
         assert_eq!(tras(&a, "--model"), Some("opus"));
@@ -785,6 +1105,45 @@ mod pruebas {
         let dicho: Vec<_> = lee(&mut t, &vivo).into_iter().filter(|e| matches!(e, EventoMotor::Texto(_))).collect();
         assert_eq!(dicho, [EventoMotor::Texto("Vo".into()), EventoMotor::Texto("y.".into())]);
         assert!(!lee(&mut t, &turno()).iter().any(|e| matches!(e, EventoMotor::Texto(_))));
+    }
+
+    #[test]
+    fn rf_87_dice_lo_que_cargo_y_lo_que_abrio() {
+        let mut t = traductor(Modo::Auto);
+        let pregunta = t.abrir().pop().unwrap();
+        assert_eq!(pregunta["request"]["subtype"], "get_context_usage");
+        // Como contestó la 2.1.358.
+        let memoria = json!({"type":"control_response","response":{"subtype":"success","request_id":pregunta["request_id"],
+            "response":{"memoryFiles":[{"path":"/p/CLAUDE.md","type":"Project","tokens":10},
+                {"path":"/p/CLAUDE.local.md","type":"Local","tokens":10}]}}});
+        let rutas = vec!["/p/CLAUDE.md".into(), "/p/CLAUDE.local.md".into()];
+        assert_eq!(lee(&mut t, &[memoria]), [EventoMotor::Leyo { rutas, sola: true }]);
+        let usa = |id: &str, nombre: &str, entrada: Value| {
+            json!({"type":"assistant","parent_tool_use_id":null,
+                "message":{"content":[{"type":"tool_use","id":id,"name":nombre,"input":entrada}]}})
+        };
+        let sale = |id: &str, mal: bool| {
+            json!({"type":"user",
+                "message":{"content":[{"type":"tool_result","tool_use_id":id,"is_error":mal,"content":"x"}]}})
+        };
+        let mensajes = [
+            usa("a", "Read", json!({"file_path":"/p/AGENTS.md"})),
+            sale("a", false),
+            usa("b", "Read", json!({"file_path":"/p/negado.md"})),
+            sale("b", true),
+            usa("c", "Bash", json!({"command":"cat GEMINI.md"})),
+            sale("c", false),
+            usa("d", "Edit", json!({"file_path":"/p/CLAUDE.md"})),
+            sale("d", false),
+        ];
+        let leidos: Vec<_> = lee(&mut t, &mensajes)
+            .into_iter()
+            .filter_map(|e| match e {
+                EventoMotor::Leyo { rutas, sola: false } => Some(rutas),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(leidos, [vec![PathBuf::from("/p/AGENTS.md")], vec!["GEMINI.md".into()]]);
     }
 
     #[test]
@@ -856,6 +1215,12 @@ mod pruebas {
     }
 
     #[test]
+    fn una_de_un_servidor_se_nombra_como_en_las_otras_cli() {
+        assert_eq!(describir("mcp__malacate__tienda__buscar", &json!({})), "malacate/tienda__buscar");
+        assert_eq!(describir("Bash", &json!({"command":"ls"})), "Bash: ls");
+    }
+
+    #[test]
     fn traduce_un_turno() {
         let mut mensajes = turno();
         mensajes.push(resultado());
@@ -885,6 +1250,27 @@ mod pruebas {
         let eventos = lee(&mut Traductor::nuevo(p), &mensajes);
         let consumos: Vec<_> = eventos.iter().filter(|e| matches!(e, EventoMotor::Consumo(_))).collect();
         assert_eq!(consumos, vec![&consumo("claude-a", [Some(10), Some(200), Some(30), Some(40), Some(5)])]);
+    }
+
+    #[test]
+    fn encerrada_en_windows_el_codigo_5_no_es_una_falla() {
+        for (encerrada, contenido, esperado, bien) in [
+            (true, "Exit code 5\nhola", format!("{SIN_SABER}\nhola"), true),
+            (true, "Exit code 1\nmal", "Exit code 1\nmal".to_string(), false),
+            (
+                false,
+                "PreToolUse:Bash hook error: [/m filtro /l]: No autorizado: Publica\n",
+                "No autorizado: Publica".into(),
+                false,
+            ),
+            (false, "Exit code 5\nhola", "Exit code 5\nhola".to_string(), false),
+        ] {
+            let mut t = traductor(Modo::Auto);
+            t.sin_codigo = encerrada;
+            let paso = t.leer(&json!({"type":"user","message":{"content":[
+                {"type":"tool_result","tool_use_id":"t","is_error":true,"content":contenido}]}}));
+            assert_eq!(paso.eventos, [EventoMotor::AccionTermina { id: "t".into(), bien, salida: esperado }]);
+        }
     }
 
     #[test]
@@ -1102,8 +1488,119 @@ mod pruebas {
     #[test]
     #[ignore = "usa la CLI instalada, sin enviar mensajes"]
     fn consulta_la_cli_instalada() {
-        println!("{}", MotorClaude.version().unwrap());
-        assert!(!MotorClaude.modelos().unwrap().is_empty());
-        println!("{:?}", MotorClaude.cuota().unwrap());
+        let motor = MotorClaude { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        println!("{}", motor.version().unwrap());
+        assert!(!motor.modelos().unwrap().is_empty());
+        println!("{:?}", motor.cuota().unwrap());
+    }
+
+    /// Un mensaje de Claude, como `paso` pero con su id, sus tokens y quién lo manda.
+    fn dice(id: &str, de: Option<&str>, entrada: u64, bloques: Value) -> Value {
+        let usage = json!({"input_tokens":entrada,"cache_read_input_tokens":0,"output_tokens":1});
+        json!({"type":"assistant","parent_tool_use_id":de,
+            "message":{"id":id,"model":"claude-a","usage":usage,"content":bloques}})
+    }
+
+    fn pide_a(id: &str, herramienta: &str, entrada: Value) -> Value {
+        json!({"type":"tool_use","id":id,"name":herramienta,"input":entrada})
+    }
+
+    fn escribio(salida: u64) -> Value {
+        json!({"type":"stream_event","parent_tool_use_id":null,
+            "event":{"type":"message_delta","delta":{},"usage":{"output_tokens":salida}}})
+    }
+
+    fn contesto(id: &str, mal: bool) -> Value {
+        json!({"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":id,"is_error":mal}]}})
+    }
+
+    #[test]
+    fn rf_88_anota_skills_plugins_conectores_y_subagentes() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        use ClaseDeUso::*;
+        let mut p = pedido(Modo::Auto);
+        p.ayudantes = Some(ServidorAyudantes {
+            nombre: "malacate".into(),
+            programa: "/bin/malacate".into(),
+            argumentos: Vec::new(),
+            llave: None,
+
+            web: None,
+        });
+        p.ofrecidas = vec![contratos::capacidades::Ofrecida {
+            clave: "tienda__buscar".into(),
+            conector: "Tienda".into(),
+            herramienta: "buscar".into(),
+            detalle: String::new(),
+            entrada: "{}".into(),
+        }];
+        p.skills = vec![contratos::capacidades::SkillDada {
+            nombre: "Recibos".into(),
+            detalle: String::new(),
+            carpeta: "/s/7".into(),
+        }];
+        let inicio = json!({"type":"system","subtype":"init","model":"claude-a","skills":["web:facturas"],
+            "plugins":[{"name":"mi.tienda","path":"/x"}]});
+        let mensajes = [
+            inicio,
+            // La misma respuesta en dos mensajes: sus tokens cuentan una vez.
+            dice("m1", None, 1, json!([pide_a("a", "Read", json!({"file_path":"/s/7/SKILL.md"}))])),
+            dice("m1", None, 1, json!([pide_a("b", "mcp__malacate__tienda__buscar", json!({}))])),
+            escribio(5),
+            contesto("a", false),
+            contesto("b", true),
+            dice("m2", None, 10, json!([pide_a("c", "Agent", json!({"subagent_type":"mi.tienda:lector"}))])),
+            escribio(50),
+            dice("s1", Some("c"), 100, json!([pide_a("d", "mcp__plugin_mi_tienda_caja__cobrar", json!({}))])),
+            dice("s2", Some("c"), 1_000, json!([])),
+            contesto("c", false),
+            // Sin ese plugin, los dos puntos son de una carpeta.
+            dice("m3", None, 10_000, json!([pide_a("e", "Skill", json!({"skill":"web:facturas"}))])),
+            escribio(500),
+            dice("m4", None, 100_000, json!([pide_a("f", "mcp__malacate__delegar", json!({}))])),
+            escribio(5_000),
+            json!({"type":"result","is_error":false,"usage":{}}),
+        ];
+        let eventos = lee(&mut Traductor::nuevo(p), &mensajes);
+        assert_eq!(eventos.last(), Some(&EventoMotor::Fin));
+        let usos = de(eventos);
+        let lector = || Some("lector".to_string());
+        assert_eq!(
+            cortas(&usos),
+            [
+                (Skill, "Recibos".into(), None, 1, 0, Some(10_010)),
+                (Conector, "Tienda".into(), None, 1, 1, Some(10)),
+                (Subagente, "lector".into(), None, 1, 0, Some(1_100)),
+                (Plugin, "mi.tienda".into(), None, 1, 0, Some(0)),
+                (Conector, "caja".into(), lector(), 1, 0, Some(1_000)),
+                (Plugin, "mi.tienda".into(), lector(), 1, 0, Some(1_100)),
+                (Skill, "Recibos".into(), lector(), 0, 0, Some(1_100)),
+                (Skill, "web:facturas".into(), None, 1, 0, Some(100_000)),
+                (Conector, "Malacate".into(), None, 1, 0, Some(0)),
+            ]
+        );
+        let salida = |n: usize| usos[n].tokens.as_ref().unwrap()[0].salida;
+        // La del subagente no se informa: la provisional no se guarda.
+        assert_eq!((salida(0), salida(2)), (Some(550), None));
+        assert_eq!(usos[1].herramientas, [("buscar".to_string(), 1)]);
+    }
+
+    #[test]
+    fn rf_88_una_skill_pedida_con_diagonal_cuenta_desde_el_principio() {
+        use crate::adaptadores::usos::pruebas::{cortas, de};
+        let inicio = json!({"type":"system","subtype":"init","skills":["recibos","code-review"]});
+        let fin = json!({"type":"result","is_error":false,"usage":{}});
+        let usa = |p: Pedido| {
+            de(lee(&mut Traductor::nuevo(p), &[inicio.clone(), dice("m", None, 9, json!([])), fin.clone()]))
+        };
+        let uno = |nombre: &str| vec![(ClaseDeUso::Skill, nombre.to_string(), None, 1, 0, Some(9))];
+        let mut p = pedido(Modo::Auto);
+        p.mensaje = "/recibos de ayer".into();
+        assert_eq!(cortas(&usa(p.clone())), uno("recibos"));
+        p.revisor = Some(Revision { cual: Revisor::Codigo, desde: None });
+        assert_eq!(cortas(&usa(p.clone())), uno("code-review"));
+        p.revisor = None;
+        p.mensaje = "/home/ana tiene un error".into();
+        assert!(usa(p).is_empty());
     }
 }

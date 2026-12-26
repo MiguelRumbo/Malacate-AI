@@ -1,7 +1,7 @@
 //! Habla con cada IA y traduce su idioma al de la app.
 
 mod adaptadores;
-mod encierro;
+mod encerrada;
 mod proceso;
 mod sesion;
 

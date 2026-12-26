@@ -217,6 +217,20 @@ pub fn agregar_freno(base: &Base, proyecto: i64, texto: &str, cuando: i64) -> R<
     .map_err(fallo)
 }
 
+pub fn permitir_comando(base: &Base, proyecto: i64, comando: &str, cuando: i64) -> R<Regla> {
+    base.con(|c| {
+        c.query_row(
+            &format!(
+                "INSERT INTO reglas_de_permiso (proyecto, freno, texto, creada) VALUES (?1, 0, ?2, ?3)
+                 ON CONFLICT DO UPDATE SET texto = texto RETURNING {REGLA}"
+            ),
+            (proyecto, comando, cuando),
+            leer_regla,
+        )
+    })
+    .map_err(fallo)
+}
+
 /// `false` si no había tal regla.
 pub fn quitar_regla(base: &Base, id: i64) -> R<bool> {
     base.con(|c| Ok(c.execute("DELETE FROM reglas_de_permiso WHERE id = ?1", [id])? > 0)).map_err(fallo)

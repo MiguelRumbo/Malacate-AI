@@ -2,7 +2,7 @@
 
 use crate::comun::*;
 use contratos::capacidades::{Ofrecida, SkillDada};
-use contratos::delegacion::{Alcance, Ayudantes};
+use contratos::delegacion::{Alcance, Ayudantes, Dicho};
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Permisos, Respuesta, Veredicto};
@@ -33,7 +33,7 @@ fn en_turno(mundo: &Mundo) -> Llave {
     llave
 }
 
-fn pedir(mundo: &Mundo) -> thread::JoinHandle<Result<String, String>> {
+fn pedir(mundo: &Mundo) -> thread::JoinHandle<Result<Dicho, String>> {
     let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
     thread::spawn(move || hilos.usar(hilo, CLAVE, r#"{"texto":"ayer"}"#))
 }
@@ -55,7 +55,7 @@ fn rf_50_nada_se_usa_sin_preguntar() {
     esperar("que se vea", || mundo.estado() == Estado::EsperaPermiso);
     assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
     mundo.permisos.resolver(solicitud.id, true).unwrap();
-    assert_eq!(pide.join().unwrap(), Ok("3 pedidos".into()));
+    assert_eq!(pide.join().unwrap(), Ok("3 pedidos".to_string().into()));
 
     let pide = pedir(&mundo);
     esperar("otra pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
@@ -169,7 +169,7 @@ fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
     assert_eq!(solicitud.accion, accion);
     assert!(mundo.navegador.usadas.lock().unwrap().is_empty());
     mundo.permisos.resolver(solicitud.id, true).unwrap();
-    assert_eq!(pide.join().unwrap(), Ok("la página".into()));
+    assert_eq!(pide.join().unwrap(), Ok("la página".to_string().into()));
     assert_eq!(*mundo.navegador.usadas.lock().unwrap(), [(hilo, "navegador_abrir".into(), accion)]);
     assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
     llave.abrir();
@@ -185,6 +185,54 @@ fn rf_70_el_navegador_pregunta_lo_que_de_verdad_va_a_hacer() {
     mundo.enviar("sigue");
     esperar("el turno", || mundo.estado() == Estado::Trabajando);
     assert!(mundo.hilos.ofrecidas(hilo).is_empty());
+    llave.abrir();
+}
+
+#[test]
+fn rf_72_el_escritorio_viene_apagado_y_su_captura_llega_a_la_ia() {
+    let mundo = Mundo::nuevo();
+    let hilo = mundo.hilo;
+    let ofrece = |mundo: &Mundo| mundo.hilos.ofrecidas(hilo).iter().any(|o| o.clave == "escritorio_ver");
+    let mut ajustes = nucleo::leer_ajustes(&mundo.base).unwrap();
+    ofrecer(&mundo, Ia::Claude);
+    let llave = en_turno(&mundo);
+    assert!(!ofrece(&mundo));
+    llave.abrir();
+    esperar("el fin", || mundo.estado() == Estado::Listo);
+
+    ajustes.escritorio = true;
+    nucleo::guardar_ajustes(&mundo.base, &ajustes).unwrap();
+    let llave = en_turno(&mundo);
+    assert!(ofrece(&mundo));
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    let dicho = mundo.hilos.usar(hilo, "escritorio_ver", "{}").unwrap();
+    assert_eq!((&*dicho.texto, dicho.imagenes.len()), ("la ventana", 1));
+    let usadas = mundo.escritorio.usadas.lock().unwrap().clone();
+    assert!(matches!(&usadas[..], [(de, _, Accion::Manejar { .. })] if *de == hilo));
+    let antes = mundo.escritorio.terminados.lock().unwrap().len();
+    mundo.hilos.detener(hilo).unwrap();
+    esperar("que la suelte", || mundo.escritorio.terminados.lock().unwrap().len() > antes);
+    llave.abrir();
+}
+
+#[test]
+fn rf_92_una_extension_pregunta_lo_que_de_verdad_va_a_hacer() {
+    let mundo = Mundo::nuevo();
+    mundo.extensiones.ofrece.store(true, Ordering::SeqCst);
+    let llave = en_turno(&mundo);
+    let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
+    assert_eq!(hilos.usar(hilo, "extension_docker_mover", "{}"), Err("Falta el contenedor".into()));
+    let pide = thread::spawn(move || hilos.usar(hilo, "extension_docker_mover", "x"));
+    esperar("la pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    let solicitud = mundo.permisos.pendientes().unwrap().remove(0);
+    let paso = contratos::permisos::PasoExtension::Cambiar;
+    let accion = Accion::Extension { paso, donde: "Docker: web".into(), que: "x".into() };
+    assert_eq!(solicitud.accion, accion);
+    assert!(mundo.extensiones.usadas.lock().unwrap().is_empty());
+    mundo.permisos.resolver(solicitud.id, true).unwrap();
+    assert_eq!(pide.join().unwrap(), Ok(Dicho::from("Hecho.".to_string())));
+    assert_eq!(*mundo.extensiones.usadas.lock().unwrap(), [("extension_docker_mover".into(), accion)]);
+    assert!(mundo.capacidades.usadas.lock().unwrap().is_empty());
     llave.abrir();
 }
 
@@ -218,4 +266,78 @@ fn rf_77_lo_contestado_llega_a_la_ia_y_queda_sin_secretos() {
     });
     assert_eq!(guardado, Some(vec![vec!["con [secreto tapado]".to_string()]]));
     llave.abrir();
+}
+
+#[test]
+fn rf_88_la_ia_recibe_los_nombres_y_lo_que_uso_llega_al_consumo() {
+    let mundo = Mundo::nuevo();
+    ofrecer(&mundo, Ia::Claude);
+    let skill = SkillDada { nombre: "Recibos".into(), detalle: "x".into(), carpeta: "/s/1".into() };
+    mundo.capacidades.skills.lock().unwrap().push(skill.clone());
+    let uso = UsoAnotado {
+        clase: ClaseDeUso::Conector,
+        nombre: "Tienda".into(),
+        plugin: None,
+        subagente: None,
+        veces: 1,
+        fallas: 0,
+        herramientas: vec![("buscar".into(), 1)],
+        tokens: None,
+    };
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Uso(uso.clone())), Paso::Emite(EventoMotor::Fin)]);
+    mundo.enviar("busca");
+    esperar("la medición", || !mundo.consumo.0.lock().unwrap().is_empty());
+    assert_eq!(mundo.consumo.0.lock().unwrap()[0].usos, Some(vec![uso]));
+    let pedido = mundo.claude.registro.recibidos.lock().unwrap()[0].clone();
+    assert_eq!(pedido.skills, [skill]);
+    assert_eq!(pedido.ofrecidas.iter().map(|o| o.clave.as_str()).collect::<Vec<_>>(), [CLAVE]);
+}
+
+#[test]
+fn rf_95_lo_que_detiene_el_filtro_se_pregunta_una_sola_vez() {
+    let mundo = Mundo::nuevo();
+    ofrecer(&mundo, Ia::Claude);
+    assert!(mundo.hilos.filtrar(mundo.hilo, "ls").is_err(), "sin turno no procede nada");
+    let (primera, segunda) = (Llave::default(), Llave::default());
+    let despues = SolicitudPermiso {
+        id: "suya".into(),
+        accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/otra".into()) },
+    };
+    mundo.claude.guion(vec![
+        Paso::Emite(EventoMotor::Sesion("s".into())),
+        Paso::Espera(primera.clone()),
+        Paso::Emite(EventoMotor::Permiso(despues)),
+        Paso::Espera(segunda.clone()),
+        Paso::Emite(EventoMotor::Fin),
+    ]);
+    mundo.enviar("publica");
+    esperar("el turno", || !mundo.hilos.ofrecidas(mundo.hilo).is_empty());
+    for pasa in ["", "ls"] {
+        assert_eq!(mundo.hilos.filtrar(mundo.hilo, pasa), Ok(()));
+    }
+    let publica = || {
+        let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
+        thread::spawn(move || hilos.filtrar(hilo, "git push"))
+    };
+    let pide = publica();
+    esperar("la pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    assert_eq!(mundo.permisos.pendientes().unwrap()[0].motivo, "Publica");
+    mundo.permisos.resolver(1, false).unwrap();
+    assert!(pide.join().unwrap().unwrap_err().contains("No autorizado"));
+
+    let pide = publica();
+    esperar("otra pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    mundo.permisos.resolver(2, true).unwrap();
+    assert_eq!(pide.join().unwrap(), Ok(()));
+    // La IA lo consulta otra vez por su cuenta: ya está contestado.
+    primera.abrir();
+    esperar("la respuesta", || !mundo.claude.registro.respuestas.lock().unwrap().is_empty());
+    assert_eq!(mundo.claude.registro.respuestas.lock().unwrap()[0], ("suya".into(), Decision::Permitir));
+    assert!(mundo.permisos.pendientes().unwrap().is_empty());
+
+    // Si el turno acaba sin respuesta, no procede.
+    let pide = publica();
+    esperar("la última", || !mundo.permisos.pendientes().unwrap().is_empty());
+    segunda.abrir();
+    assert!(pide.join().unwrap().is_err());
 }

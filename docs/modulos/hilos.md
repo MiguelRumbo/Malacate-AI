@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.20.0 (además cumple `delegacion::Ayudantes`, 0.4.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.21.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -55,7 +55,7 @@ Errores nuevos: `EsAyudante` (terminar un ayudante, borrar uno que comparte carp
 ## Dependencias
 
 - Del núcleo: base de datos, avisos, reloj.
-- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo`, `delegacion` y `capacidades`.
+- De otros contratos: `proyectos`, `motores`, `permisos`, `cuotas`, `reparto`, `contexto`, `git`, `consumo`, `delegacion`, `capacidades` y `extensiones`.
 - Del núcleo también `tapar`, que quita los secretos.
 
 ## Cómo apagarlo
@@ -168,6 +168,10 @@ RNF-09, medido el 2026-12-24 en la ventana de Linux, compilada para desarrollo, 
 | Desplazarse, por cuadro (95 %) | 57 ms | 24 ms |
 
 Al abrir solo se cargan los últimos 200. Los turnos que no cambian no se vuelven a dibujar, y una respuesta solo se vuelve a leer como Markdown si cambió su texto. `content-visibility` no mejoró nada en WebKitGTK, así que no se usa.
+
+## Archivos de IA del proyecto
+
+Al abrir una sesión nueva, `hilos` pide a [`instrucciones`](instrucciones.md) lo que la persona encendió y esa IA no carga sola, y lo pone al principio del mensaje. En la misma sesión solo se repite si cambió. También le avisa de cada archivo que la IA leyó.
 
 ## Decisiones de diseño
 

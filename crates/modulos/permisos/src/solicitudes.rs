@@ -3,6 +3,7 @@ use contratos::avisos::Aviso;
 use contratos::permisos::{Accion, ErrorPermisos, Lugar, Modo, Permisos, Regla, Respuesta, Solicitud, Veredicto};
 use nucleo::{Avisos, Base, ahora};
 use std::collections::HashMap;
+use std::path::Path;
 use std::sync::{Mutex, PoisonError};
 
 /// Letras de cada respuesta.
@@ -26,6 +27,17 @@ impl ModuloPermisos {
 }
 
 impl Permisos for ModuloPermisos {
+    fn filtrar(&self, accion: &Accion, lugar: &Lugar) -> Option<String> {
+        let motivo = crate::filtrar(accion, lugar);
+        let suyo = match self.reglas(lugar.proyecto) {
+            Ok(reglas) => reglas::freno_de(accion, lugar, &reglas),
+            // Pudo haber un freno que no se alcanzó a leer.
+            Err(_) => Some("No pude leer tus reglas de este proyecto".into()),
+        };
+        let juntos: Vec<String> = motivo.into_iter().chain(suyo).collect();
+        (!juntos.is_empty()).then(|| juntos.join("; "))
+    }
+
     fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
         let permitidos = self.programas.lock().unwrap_or_else(PoisonError::into_inner);
         let suyos = permitidos.get(&lugar.hilo).cloned().unwrap_or_default();
@@ -34,7 +46,7 @@ impl Permisos for ModuloPermisos {
         match self.reglas(lugar.proyecto) {
             Ok(reglas) => reglas::aplicar(modo, accion, lugar, &reglas, veredicto),
             // Pudo haber un freno que no se alcanzó a leer.
-            Err(_) if modo != Modo::SinFreno && veredicto == Veredicto::Permitir => {
+            Err(_) if veredicto == Veredicto::Permitir => {
                 let motivo = "No pude leer tus reglas de este proyecto".into();
                 Veredicto::Preguntar { motivo, recordable: false, programas: Vec::new() }
             }
@@ -117,6 +129,21 @@ impl Permisos for ModuloPermisos {
     fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos> {
         let texto = reglas::freno_valido(texto)?;
         repositorio::agregar_freno(&self.base, proyecto, &texto, ahora())?.ok_or(ErrorPermisos::YaEsta)
+    }
+
+    fn permitir_comando(&self, proyecto: i64, carpeta: &Path, comando: &str) -> Result<Regla, ErrorPermisos> {
+        if comando.trim().is_empty() {
+            return Err(ErrorPermisos::TextoVacio);
+        }
+        let accion = Accion::Ejecutar { comando: comando.into(), carpeta: None };
+        let lugar = Lugar { proyecto, carpeta: carpeta.into(), ..Lugar::default() };
+        match self.evaluar(Modo::Auto, &accion, &lugar) {
+            Veredicto::Permitir => Err(ErrorPermisos::YaEsta),
+            Veredicto::Preguntar { recordable: true, .. } => {
+                repositorio::permitir_comando(&self.base, proyecto, comando, ahora())
+            }
+            _ => Err(ErrorPermisos::NoRecordable),
+        }
     }
 
     fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos> {

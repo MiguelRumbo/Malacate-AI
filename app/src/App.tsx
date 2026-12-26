@@ -1,7 +1,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, Fondo, Hilo, Ia, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Fondo, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Actualizacion } from "./modulos/ajustes/Actualizacion";
+import { Aislamiento, Escudo } from "./modulos/aislamiento/Aislamiento";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
@@ -10,6 +11,9 @@ import { Credenciales } from "./modulos/credenciales/Credenciales";
 import { Entrar } from "./modulos/credenciales/Entrar";
 import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Ensayar } from "./modulos/comparaciones/Ensayar";
+import { Bases } from "./modulos/bases/Bases";
+import { Docker } from "./modulos/docker/Docker";
+import { Extensiones, ICONOS } from "./modulos/extensiones/Extensiones";
 import { Contexto } from "./modulos/contexto/Contexto";
 import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
 import { Integraciones } from "./modulos/capacidades/Integraciones";
@@ -41,6 +45,8 @@ import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/eleccion";
 import { Relevo } from "./modulos/motores/Relevo";
 import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
+import { ElegirVentana } from "./modulos/escritorio/ElegirVentana";
+import { EscritorioIa } from "./modulos/escritorio/EscritorioIa";
 import { PaginaIa } from "./modulos/navegador/PaginaIa";
 import { VerCorrida } from "./modulos/pipelines/VerCorrida";
 import { Pipelines } from "./modulos/pipelines/Pipelines";
@@ -48,11 +54,13 @@ import { useCorridas } from "./modulos/pipelines/useCorridas";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
 import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
+import { ArchivosDeIa } from "./modulos/instrucciones/ArchivosDeIa";
+import { useArchivosDeIa } from "./modulos/instrucciones/useArchivosDeIa";
 import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Blocks, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -68,12 +76,14 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "instrucciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "extensiones", "docker", "bases", "motores", "consumo", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
 const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
-const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
+const VISTA_DE: Record<Extension, Vista> = { Docker: "docker", Bases: "bases" };
+
+const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "instrucciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
@@ -111,6 +121,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [formulario, setFormulario] = useState(agregando);
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
+  const [proteccion, setProteccion] = useState<{ proyecto: number; es: Proteccion } | null>(null);
+  const [aAislamiento, setAAislamiento] = useState(false);
   const [cuotas, setCuotas] = useState<Cuotas>({});
   // En una ventana angosta taparía la conversación.
   const [panel, setPanel] = useState(() => window.innerWidth >= ANCHO_CON_PANEL);
@@ -126,6 +138,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [conTerminal, setConTerminal] = useState(true);
   const [conNube, setConNube] = useState(false);
   const [conAgenda, setConAgenda] = useState(true);
+  const [extensiones, setExtensiones] = useState<EstadoExtension[]>([]);
   const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
@@ -211,6 +224,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     revisarIas();
     // Lo que ya llegó por aviso es más nuevo. Sin cuotas, lo demás sigue funcionando.
     void puente.ajustes().then(alAjustar, () => {});
+    void puente.extensiones().then(setExtensiones, () => {});
     void puente.cuotas().then((lista) => setCuotas((c) => ({ ...porIa(lista), ...c })), () => {});
     try {
       const [proyectos] = await Promise.all([puente.proyectos(), releerPendientes()]);
@@ -278,6 +292,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const hilos = proyecto ? hilosDe(proyecto) : [];
   const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id] && h.situacion !== "EnPapelera") ?? hilos.find(esPrincipal);
 
+  const deProyecto = proyecto?.id;
+  useEffect(() => {
+    if (deProyecto === undefined) return;
+    let vivo = true;
+    puente.aislamiento(deProyecto).then((es) => vivo && setProteccion({ proyecto: deProyecto, es }), () => undefined);
+    return () => void (vivo = false);
+  }, [puente, deProyecto]);
+
   // Lo que la persona tiene delante ya no está «sin ver».
   const sinVer = vista === "hilo" && !formulario && hilo?.sin_ver ? hilo.id : null;
   useEffect(() => {
@@ -314,6 +336,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       puente={puente}
       solicitudes={solicitudes}
       releer={releerPendientes}
+      elegirVentana={(s, para, alNegar) => <ElegirVentana puente={puente} solicitud={s} para={para} alNegar={alNegar} releer={releerPendientes} />}
       entrar={(s, dato, alNegar) => <Entrar puente={puente} solicitud={s} {...dato} alNegar={alNegar} releer={releerPendientes} />}
     />
   );
@@ -385,14 +408,22 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
   const marchanDos = enLista.filter((c) => c.marca !== "sinVer");
   const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
-  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "integraciones" || vista === "aprendizaje";
+  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "integraciones" || vista === "instrucciones" || vista === "aprendizaje";
   const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
   const { datos: aprendido, error: sinAprendido } = aprendizaje;
   const memoria = useRecuerdos(puente, proyecto?.id);
   const agentes = useAgentes(puente, proyecto?.id);
+  const archivosDeIa = useArchivosDeIa(puente, proyecto?.id, vista === "instrucciones");
+  const porInterpretar = !!archivosDeIa.datos?.por_interpretar.length && !archivosDeIa.datos.dijo_no;
   const hayPregunta = !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta");
-  const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[], cual: T) =>
-    opciones.map((o) => (hayPregunta && o.id === cual ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={textos.aprendizaje.hayPregunta} /> } : o));
+  /** Lo que espera respuesta en cada parte. «Equipo» las reúne. */
+  const espera: Record<string, string | false> = { aprendizaje: hayPregunta && textos.aprendizaje.hayPregunta, instrucciones: porInterpretar && textos.instrucciones.hay };
+  espera.equipo = espera.aprendizaje || espera.instrucciones!;
+  const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[]) =>
+    opciones.map((o) => {
+      const que = espera[o.id];
+      return que ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={que} /> } : o;
+    });
   // Lo que la persona siempre elige, para el formulario de un hilo nuevo.
   const preferida =
     !aprendido || aprendido.pausa || sinAprendido
@@ -409,7 +440,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const elegida = puesto ? { ...sugerida, ...suya } : suya;
     // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
     if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null, puesto };
-    // Sin freno solo se ofrece donde la persona lo encendió, en Ajustes.
+    // Acceso completo solo se ofrece donde la persona lo encendió, en Ajustes.
     const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
     const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const controles = motor && eleccion && (
@@ -431,15 +462,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       .map((ia) => ({ ia, conCuota: !sinCuota(cuotas[ia], ahora) }))
       .sort((a, b) => Number(b.conCuota) - Number(a.conCuota));
 
+  /** Las que pueden trabajar sin cambiar nada. */
+  const paraLeer = (proyecto: Proyecto) =>
+    relevos(proyecto)
+      .map(({ ia }) => ia)
+      .filter((ia) => motores?.some((m) => m.ia === ia && m.modos.includes("Plan")));
+
   /** Los que traen las CLI que se pueden usar. Solo miran: van en Plan. */
   const revisores = (proyecto: Proyecto) =>
-    relevos(proyecto)
-      .filter(({ ia }) => motores?.some((m) => m.ia === ia && m.modos.includes("Plan")))
-      .flatMap(({ ia }) => REVISORES[ia].map((cual) => ({ ia, cual })));
+    paraLeer(proyecto)
+      .flatMap((ia) => REVISORES[ia].map((cual) => ({ ia, cual })));
 
   /** Lo que la tarjeta de una propuesta puede ofrecer. */
   function paraPropuesta({ ias, modo }: Proyecto["reglas"]) {
-    // Sin freno solo se ofrece donde la persona lo encendió.
+    // Acceso completo solo se ofrece donde la persona lo encendió.
     const ofrecidos = (motores ?? []).map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno" || modo === "SinFreno") }));
     const usables = ias.filter((ia) => ofrecidos.some((m) => m.ia === ia && usable(m)));
     return {
@@ -561,10 +597,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alCambiar={alAjustar}
           alEncontrar={setVersionNueva}
           alVerVersion={() => setViendoVersion(true)}
+          empieza={aAislamiento ? "aislamiento" : "permisos"}
+          aislamiento={proyecto && <Aislamiento key={proyecto.id} puente={puente} proyecto={proyecto} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />}
           contrasenas={<Credenciales puente={puente} />}
-          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
+          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} abierto={proteccion?.proyecto === proyecto.id && proteccion.es.nivel === "Abierto"} alGuardado={alGuardado} />}
         />
       );
+    if (vista === "extensiones") return <Extensiones puente={puente} lista={extensiones} alCambiar={setExtensiones} alAjustar={alAjustar} alAbrir={(cual) => setVista(VISTA_DE[cual])} />;
+    if (vista === "docker") return <Docker puente={puente} />;
+    if (vista === "bases") return <Bases puente={puente} />;
     if (vista === "motores")
       return (
         <Motores
@@ -600,6 +641,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               () => {
                 setElegido(nuevo.id);
                 setFormulario(false);
+                // Si trae archivos para las IAs, es lo primero que se le enseña.
+                void puente.archivosDeIa(nuevo.id).then((d) => setVista(d.archivos.length ? "instrucciones" : "hilo"), alHilo);
               },
               (e) => {
                 setFormulario(false);
@@ -750,7 +793,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <h1 title={visible(proyecto.nombre)}>{proyecto.nombre}</h1>
         <Pestanas
           etiqueta={textos.pestanas.etiqueta}
-          opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c)))), "equipo").map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
+          opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c))))).map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
           valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
           alElegir={(v) => {
             // «Conversación» es la del proyecto, aunque hubiera un hilo abierto.
@@ -758,6 +801,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             setVista(v === "equipo" ? "reparto" : v);
           }}
         />
+        {proteccion?.proyecto === proyecto.id && (
+          <Escudo
+            proteccion={proteccion.es}
+            alAbrir={() => {
+              setAAislamiento(true);
+              setVista("ajustes");
+            }}
+          />
+        )}
         <Boton className="app-nuevo" onClick={() => nuevoHilo()}>
           <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
         </Boton>
@@ -862,11 +914,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       return (
         <>
           {cabecera}
-          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO, "aprendizaje")} valor={vista} alElegir={setVista} />
+          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO)} valor={vista} alElegir={setVista} />
           {vista === "reparto" ? (
             <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
           ) : vista === "integraciones" ? (
-            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} libre={proyecto.reglas.modo === "SinFreno"} />
+            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} />
+          ) : vista === "instrucciones" ? (
+            <ArchivosDeIa
+              key={proyecto.id}
+              puente={puente}
+              proyecto={proyecto}
+              leido={archivosDeIa}
+              ias={paraLeer(proyecto)}
+              ahora={ahora}
+              alCambiarAgentes={() => void agentes.releer()}
+            />
           ) : vista === "aprendizaje" ? (
             <Aprendizaje key={proyecto.id} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />
           ) : (
@@ -972,6 +1034,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               permisos={
                 <>
                   <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
+                  <EscritorioIa key={`e${hilo.id}`} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
                   {pedir(delHilo)}
                   {corridas.lista.filter((c) => c.hilo === hilo.id && pide(c)).map(verCorrida)}
                 </>
@@ -1078,6 +1141,21 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             <Plug size={16} aria-hidden="true" />
             {textos.equipo.integraciones}
           </button>
+          <button type="button" aria-current={vista === "extensiones" ? "page" : undefined} onClick={() => setVista("extensiones")}>
+            <Blocks size={16} aria-hidden="true" />
+            {textos.extensiones.titulo}
+          </button>
+          {extensiones
+            .filter((e) => e.encendida)
+            .map(({ cual }) => {
+              const Icono = ICONOS[cual];
+              return (
+                <button key={cual} type="button" className="app-extension" aria-current={vista === VISTA_DE[cual] ? "page" : undefined} onClick={() => setVista(VISTA_DE[cual])}>
+                  <Icono size={16} aria-hidden="true" />
+                  {textos.extensiones.nombres[cual]}
+                </button>
+              );
+            })}
         </nav>
         <BarraProyectos
           proyectos={(datos?.proyectos ?? []).map((p) => {
@@ -1128,7 +1206,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <ChartColumn size={16} aria-hidden="true" />
           {textos.consumo.titulo}
         </button>
-        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => setVista("ajustes")}>
+        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => {
+            setAAislamiento(false);
+            setVista("ajustes");
+          }}>
           <Settings size={16} aria-hidden="true" />
           {textos.ajustes.titulo}
         </button>

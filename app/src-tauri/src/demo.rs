@@ -102,6 +102,75 @@ fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     Some(pasos)
 }
 
+/// Separa los renglones de los archivos como lo haría una IA, pero solo por unas palabras. `None`: no se le pide eso.
+fn interpretar(ia: Ia, mensaje: &str) -> Option<Vec<EventoMotor>> {
+    let (encargo, datos) = mensaje.split_once("\n<archivos>\n")?;
+    if !encargo.starts_with("Clasifica") {
+        return None;
+    }
+    let archivos: Value = serde_json::from_str(datos.split("\n</archivos>").next()?).ok()?;
+    let renglones = archivos.as_array()?.iter().flat_map(|a| {
+        let texto = a["contenido"].as_str().unwrap_or_default();
+        let sueltos = texto.lines().map(str::trim).filter_map(|l| l.strip_prefix("- "));
+        sueltos.map(|l| (a["archivo"].clone(), l.to_string())).collect::<Vec<_>>()
+    });
+    let hallazgos: Vec<Value> = renglones
+        .map(|(archivo, linea)| {
+            let baja = linea.to_lowercase();
+            let hay = |claves: &[&str]| claves.iter().any(|c| baja.contains(c));
+            let patron = linea.split('`').nth(1).unwrap_or_default();
+            let clase = if hay(&["nunca", "never", "prohibido", "no toques"]) {
+                "bloqueo"
+            } else if hay(&["sin preguntar", "without asking"]) && !patron.is_empty() {
+                "permiso"
+            } else {
+                "instruccion"
+            };
+            json!({"archivo": archivo, "clase": clase, "cita": linea, "texto": linea.replace('`', ""), "patron": patron})
+        })
+        .collect();
+    let respuesta = json!({ "hallazgos": hallazgos }).to_string();
+    let consumo = Consumo {
+        modelo: Some("grande".into()),
+        entrada_nueva: Some(mensaje.len() as u64 / 4),
+        cache_leida: Some(14_000),
+        salida: Some(respuesta.len() as u64 / 4),
+        ..Consumo::default()
+    };
+    // Antigravity contesta con texto, como la de verdad.
+    let dicho = match ia {
+        Ia::Antigravity => texto(&format!("```json\n{respuesta}\n```")),
+        _ => EventoMotor::ConFormato(respuesta),
+    };
+    // Unos segundos, para que se vea trabajar.
+    let piensa = (0..12).map(|_| texto(" "));
+    Some(piensa.chain([dicho, EventoMotor::Consumo(consumo)]).collect())
+}
+
+/// Lo que la de verdad diría que cargó, y con «abre CLAUDE.md», lo que abre.
+fn leer_archivos(ia: Ia, pedido: &Pedido) -> Vec<EventoMotor> {
+    let hay = |ruta: &&str| pedido.carpeta.join(ruta).is_file();
+    let mut pasos = Vec::new();
+    if ia == Ia::Claude {
+        let suyos: Vec<_> = ["CLAUDE.md", "CLAUDE.local.md"].into_iter().filter(hay).collect();
+        let suyos = if suyos.is_empty() { ["AGENTS.md"].into_iter().filter(hay).collect() } else { suyos };
+        let mut rutas: Vec<_> = suyos.into_iter().map(|r| pedido.carpeta.join(r)).collect();
+        let textos: String = rutas.iter().filter_map(|r| std::fs::read_to_string(r).ok()).collect();
+        rutas.extend(
+            textos.split_whitespace().filter_map(|p| p.strip_prefix('@')).filter(hay).map(|r| pedido.carpeta.join(r)),
+        );
+        pasos.extend((!rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: true }));
+    }
+    let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
+    let pedida = mensaje.split_whitespace().skip_while(|p| !p.eq_ignore_ascii_case("abre")).nth(1).unwrap_or_default();
+    if pedida.ends_with(".md") && hay(&pedida) {
+        pasos.push(EventoMotor::AccionInicia { id: "l1".into(), que: format!("Read: {pedida}") });
+        pasos.push(EventoMotor::AccionTermina { id: "l1".into(), bien: true, salida: "Leído".into() });
+        pasos.push(EventoMotor::Leyo { rutas: vec![pedida.into()], sola: false });
+    }
+    pasos
+}
+
 fn guion(ia: Ia, mensaje: &str) -> Vec<EventoMotor> {
     // Lo de antes es el paquete: habla de lo que pasó, no de lo que se pide.
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
@@ -315,6 +384,116 @@ fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
     avisar(vec![texto("Listo, ya hice eso en la página.\n")]);
 }
 
+/// «ventana pulsa 200 300 teclas s,x,2,Enter escribe hola borra»: pide una ventana y hace eso, en ese orden.
+fn con_escritorio(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    const NADA: &str = "No me prestaste ninguna ventana, o esto está apagado en **Ajustes**. Sigo sin ella.\n";
+    let numero = |dice: &str| dice.split("Captura ").nth(1)?.split(',').next()?.parse::<u64>().ok();
+    let hacer = |cual: &str, datos: Value| {
+        let (bien, pasos) = usar(servidor, &format!("escritorio_{cual}"), &datos);
+        let dice = pasos.iter().find_map(|p| match p {
+            EventoMotor::AccionTermina { salida, .. } if bien => numero(salida),
+            _ => None,
+        });
+        avisar(pasos);
+        dice
+    };
+    let Some(mut captura) = hacer("pedir", json!({"para": "La app que quieras, para probar esto"})) else {
+        return avisar(vec![texto(NADA)]);
+    };
+    let mut palabras = mensaje.split_whitespace().skip_while(|p| !p.to_lowercase().contains("ventana")).skip(1);
+    while let Some(que) = palabras.next() {
+        let mut dato = || palabras.next().unwrap_or_default().to_string();
+        let mut punto = || dato().parse::<f64>().unwrap_or(0.0);
+        let (cual, mut datos) = match que {
+            "pulsa" => ("pulsar", json!({"x": punto(), "y": punto(), "que": "Pulsar donde me dijiste"})),
+            "borra" => ("teclas", json!({"teclas": ["Supr"], "que": "Borrar lo elegido"})),
+            "teclas" => {
+                let teclas: Vec<String> = dato().split(',').map(String::from).collect();
+                ("teclas", json!({"teclas": teclas, "que": "Pulsar las teclas que me dijiste"}))
+            }
+            "escribe" => ("escribir", json!({"texto": dato(), "que": "Escribir lo que me dijiste"})),
+            _ => continue,
+        };
+        datos["captura"] = captura.into();
+        match hacer(cual, datos) {
+            Some(nueva) => captura = nueva,
+            None => return avisar(vec![texto("No pude seguir en la ventana.\n")]),
+        }
+    }
+    avisar(vec![texto("Listo, ya hice eso en la ventana.\n")]);
+}
+
+/// «usa tus skills»: como si hubiera usado una skill suelta, una de un plugin y un conector. Antigravity no dice los
+/// tokens de cada respuesta.
+fn con_skills(ia: Ia, pedido: &Pedido) -> Vec<EventoMotor> {
+    let consumo = |entrada_nueva, cache_leida, salida| Consumo {
+        modelo: Some("grande".into()),
+        entrada_nueva: Some(entrada_nueva),
+        cache_leida: Some(cache_leida),
+        salida,
+        ..Consumo::default()
+    };
+    let uso = |clase, nombre: &str, tokens| UsoAnotado {
+        clase,
+        nombre: nombre.into(),
+        plugin: None,
+        subagente: None,
+        veces: 1,
+        fallas: 0,
+        herramientas: Vec::new(),
+        tokens: (ia != Ia::Antigravity).then(|| vec![tokens]),
+    };
+    let suya = pedido.skills.first().map_or("recibos", |s| &s.nombre);
+    let mut usos = vec![
+        uso(ClaseDeUso::Skill, suya, consumo(9_000, 180_000, Some(4_000))),
+        UsoAnotado {
+            plugin: Some("tienda".into()),
+            ..uso(ClaseDeUso::Skill, "facturas", consumo(3_000, 60_000, Some(1_500)))
+        },
+        uso(ClaseDeUso::Plugin, "tienda", consumo(3_000, 60_000, Some(1_500))),
+        UsoAnotado {
+            veces: 3,
+            fallas: 1,
+            herramientas: vec![("buscar".into(), 2), ("apartar".into(), 1)],
+            ..uso(ClaseDeUso::Conector, "Inventario", consumo(2_000, 40_000, Some(700)))
+        },
+    ];
+    if ia == Ia::Claude {
+        usos.push(uso(ClaseDeUso::Subagente, "lector", consumo(5_000, 20_000, None)));
+        let heredada = uso(ClaseDeUso::Skill, suya, consumo(5_000, 20_000, None));
+        usos.push(UsoAnotado { subagente: Some("lector".into()), veces: 0, ..heredada });
+    }
+    let mut pasos = vec![texto("Uso una skill, un plugin y un conector, de mentira.\n")];
+    pasos.push(EventoMotor::Consumo(consumo(21_000, 320_000, Some(8_000))));
+    pasos.extend(usos.into_iter().map(EventoMotor::Uso));
+    pasos
+}
+
+/// «docker web registros», «docker web reiniciar», «docker web ls /», «consulta Tienda SELECT 1»: usa lo prestado.
+fn con_extension(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &dyn Fn(Vec<EventoMotor>)) {
+    let mut partes = mensaje.trim().splitn(3, ' ');
+    let (que, nombre, resto) = (partes.next().unwrap_or_default(), partes.next(), partes.next().unwrap_or_default());
+    let Some(nombre) = nombre else {
+        return avisar(vec![texto("Dime con cuál: por ejemplo, «docker web registros».\n")]);
+    };
+    let (herramienta, datos) = if que.eq_ignore_ascii_case("docker") {
+        match resto.trim() {
+            "" | "registros" => ("extension_docker_registros", json!({"contenedor": nombre})),
+            orden @ ("encender" | "detener" | "reiniciar") => {
+                ("extension_docker_mover", json!({"contenedor": nombre, "orden": orden}))
+            }
+            comando => ("extension_docker_ejecutar", json!({"contenedor": nombre, "comando": comando})),
+        }
+    } else {
+        let lee = resto.trim_start().get(..6).is_some_and(|p| p.eq_ignore_ascii_case("select"));
+        let cual = if lee { "extension_bases_consultar" } else { "extension_bases_cambiar" };
+        (cual, json!({"conexion": nombre, "consulta": resto}))
+    };
+    let (bien, mut pasos) = usar(servidor, herramienta, &datos);
+    pasos.push(texto(if bien { "Listo, eso contestó.\n" } else { "No lo pude usar. Sigo sin eso.\n" }));
+    avisar(pasos);
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -355,6 +534,9 @@ impl Motor for Simulada {
             vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
         }
     }
+    fn dice_que_carga(&self) -> bool {
+        self.0 != Ia::Antigravity
+    }
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("simulada".into())
     }
@@ -388,20 +570,33 @@ impl Motor for Simulada {
         })
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        if let Some(pasos) = interpretar(self.0, &pedido.mensaje) {
+            return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: None }));
+        }
         cambiar(self.0, &pedido);
         let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
-        let navega = mensaje.to_lowercase().contains("navega");
-        if navega || mensaje.to_lowercase().contains("conector") {
+        let pide = mensaje.to_lowercase();
+        let primera = pide.split_whitespace().next().unwrap_or_default();
+        let extension = ["docker", "consulta"].contains(&primera);
+        let (navega, ventana) = (pide.contains("navega"), pide.contains("ventana"));
+        if extension || navega || ventana || pide.contains("conector") {
             // Aparte: la respuesta espera a la persona, y a ella se le pregunta desde el turno.
             let (enviar, vienen) = mpsc::channel();
             std::thread::spawn(move || {
                 let avisar = |pasos| drop(enviar.send(pasos));
-                match navega {
-                    true => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
-                    false => con_conector(pedido.ayudantes.as_ref(), &avisar),
+                match (extension, navega, ventana) {
+                    (true, ..) => con_extension(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    (_, true, _) => con_navegador(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    (_, _, true) => con_escritorio(pedido.ayudantes.as_ref(), &mensaje, &avisar),
+                    _ => con_conector(pedido.ayudantes.as_ref(), &avisar),
                 }
             });
-            let dice = if navega { "Abro la página.\n\n" } else { "Busco en tus conectores.\n\n" };
+            let dice = match (extension, navega, ventana) {
+                (true, ..) => "Uso lo que me prestaste.\n\n",
+                (_, true, _) => "Abro la página.\n\n",
+                (_, _, true) => "Te pido la ventana.\n\n",
+                _ => "Busco en tus conectores.\n\n",
+            };
             let pasos = [EventoMotor::Sesion("simulada".into()), texto(dice)];
             return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) }));
         }
@@ -411,12 +606,17 @@ impl Motor for Simulada {
             pasos.extend([texto(&que), EventoMotor::Fin]);
             return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
         }
+        pasos.extend(leer_archivos(self.0, &pedido));
         if !pedido.imagenes.is_empty() {
             let pesan = pedido.imagenes.iter().filter_map(|r| std::fs::metadata(r).ok()).map(|m| m.len()).sum::<u64>();
             let varias = pedido.imagenes.len();
             pasos.push_back(texto(&format!(
                 "Imágenes que recibí: {varias} ({pesan} bytes). De mentira, no las veo.\n\n"
             )));
+        }
+        if mensaje.to_lowercase().contains("skill") {
+            pasos.extend(con_skills(self.0, &pedido));
+            return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
         }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
         let pasos_de = || veredicto(self.0, &pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));

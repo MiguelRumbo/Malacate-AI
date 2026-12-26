@@ -3,18 +3,24 @@
 use crate::taller::Taller;
 use contratos::agenda::{Cita, ErrorAgenda, Programa};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
+use contratos::aislamiento::{Comprobado, ErrorAislamiento, Proteccion, Restricciones};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
+use contratos::bases::{Columna, Conexion, ErrorBases, FichaBase, Filas, Tabla};
 use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
-use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, Por};
+use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, InformeDeUsos, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
 use contratos::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
+use contratos::docker::{Contenedor, ErrorDocker, EstadoDocker, ImagenDocker, MedidaDocker, OrdenDocker, SalidaDocker};
 use contratos::equipo::Equipo;
+use contratos::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
+use contratos::extensiones::{AccesoIa, EstadoExtension, Extension};
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
+use contratos::instrucciones::{DelProyecto, ErrorInstrucciones};
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
@@ -647,6 +653,42 @@ pub fn borrar_banco(taller: State<'_, Taller>) -> Result<(), ErrorCredenciales> 
 }
 
 #[tauri::command(async)]
+pub fn aislamiento(taller: State<'_, Taller>, proyecto: i64) -> Result<Proteccion, ErrorAislamiento> {
+    taller.aislamiento.leer(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn cambiar_aislamiento(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    restricciones: Restricciones,
+) -> Result<Proteccion, ErrorAislamiento> {
+    taller.aislamiento.cambiar(proyecto, restricciones)
+}
+
+/// Prueba de verdad en este equipo, con una clave de mentira.
+#[tauri::command(async)]
+pub fn comprobar_aislamiento(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Comprobado>, ErrorAislamiento> {
+    taller.aislamiento.comprobar(proyecto)
+}
+
+/// Con la última carpeta que la persona eligió en el diálogo del sistema.
+#[tauri::command(async)]
+pub fn contenedor_de_aws(taller: State<'_, Taller>, region: String) -> Result<Vec<String>, ErrorAislamiento> {
+    let elegida = taller.elegida.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let elegida = elegida.ok_or_else(|| ErrorAislamiento::Fallo("elige primero la carpeta de las claves".into()))?;
+    taller.aislamiento.contenedor_de_aws(&elegida, &region)
+}
+
+/// Los archivos del proyecto que una IA encerrada ve vacíos.
+#[tauri::command(async)]
+pub fn archivos_tapados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<PathBuf>, ErrorAislamiento> {
+    let suyo = taller.proyectos.listar().ok().and_then(|p| p.into_iter().find(|p| p.id == proyecto));
+    let suyo = suyo.ok_or_else(|| ErrorAislamiento::Fallo("ese proyecto ya no está".into()))?;
+    taller.aislamiento.tapados(proyecto, &suyo.carpeta)
+}
+
+#[tauri::command(async)]
 pub fn credenciales(taller: State<'_, Taller>) -> Result<Vec<Credencial>, ErrorCredenciales> {
     taller.credenciales.lista()
 }
@@ -666,6 +708,37 @@ pub fn borrar_credencial(taller: State<'_, Taller>, id: String) -> Result<(), Er
 #[tauri::command(async)]
 pub fn entrar_con(taller: State<'_, Taller>, solicitud: i64, credencial: String) -> Result<(), ErrorCredenciales> {
     taller.entrar_con(solicitud, &credencial)
+}
+
+#[tauri::command(async)]
+pub fn ventanas_abiertas(taller: State<'_, Taller>) -> Result<Vec<VentanaAbierta>, ErrorEscritorio> {
+    taller.escritorio.ventanas()
+}
+
+#[tauri::command(async)]
+pub fn prestar_ventana(taller: State<'_, Taller>, solicitud: i64, ventana: u32) -> Result<(), ErrorEscritorio> {
+    taller.prestar_ventana(solicitud, ventana)
+}
+
+#[tauri::command(async)]
+pub fn escritorio_de_ia(taller: State<'_, Taller>, hilo: i64) -> Option<EscritorioDeIa> {
+    taller.escritorio.de_ia(hilo)
+}
+
+/// Vacío si ya no hay.
+#[tauri::command(async)]
+pub fn recorte_de_ia(taller: State<'_, Taller>, hilo: i64) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(taller.escritorio.recorte(hilo).unwrap_or_default())
+}
+
+#[tauri::command(async)]
+pub fn tomar_escritorio(taller: State<'_, Taller>, hilo: i64, tomada: bool) {
+    taller.escritorio.tomar(hilo, tomada);
+}
+
+#[tauri::command(async)]
+pub fn quitar_ventana(taller: State<'_, Taller>, hilo: i64) {
+    taller.escritorio.quitar(hilo);
 }
 
 fn no_respaldo(e: impl std::fmt::Display) -> ErrorRespaldos {
@@ -723,6 +796,11 @@ pub fn equipo(taller: State<'_, Taller>) -> Equipo {
 #[tauri::command(async)]
 pub fn consumo(taller: State<'_, Taller>, filtro: Filtro, por: Por) -> Result<Informe, ErrorConsumo> {
     taller.consumo.informe(filtro, por)
+}
+
+#[tauri::command(async)]
+pub fn usos(taller: State<'_, Taller>, filtro: Filtro) -> Result<InformeDeUsos, ErrorConsumo> {
+    taller.consumo.usos(filtro)
 }
 
 /// La persona elige dónde. `false`: cerró el diálogo.
@@ -949,6 +1027,32 @@ pub fn quitar_agente(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorAgen
 }
 
 #[tauri::command(async)]
+pub fn archivos_de_ia(taller: State<'_, Taller>, proyecto: i64) -> Result<DelProyecto, ErrorInstrucciones> {
+    taller.instrucciones.del_proyecto(proyecto)
+}
+
+/// Gasta un mensaje de esa IA. Contesta cuando acaba.
+#[tauri::command(async)]
+pub fn interpretar_archivos(taller: State<'_, Taller>, proyecto: i64, ia: Ia) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.interpretar(proyecto, ia)
+}
+
+#[tauri::command(async)]
+pub fn detener_interpretar(taller: State<'_, Taller>, proyecto: i64) {
+    taller.instrucciones.detener(proyecto);
+}
+
+#[tauri::command(async)]
+pub fn no_interpretar(taller: State<'_, Taller>, proyecto: i64, no: bool) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.decir_no(proyecto, no)
+}
+
+#[tauri::command(async)]
+pub fn encender_propuesta(taller: State<'_, Taller>, id: i64, encendida: bool) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.encender(id, encendida)
+}
+
+#[tauri::command(async)]
 pub fn conectores(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Conector>, ErrorCapacidades> {
     taller.capacidades.conectores(proyecto)
 }
@@ -970,8 +1074,13 @@ pub fn cambiar_conector(taller: State<'_, Taller>, id: i64, ficha: FichaConector
 
 /// `visto` es la ficha que la persona tenía delante al aprobar.
 #[tauri::command(async)]
-pub fn encender_conector(taller: State<'_, Taller>, id: i64, visto: FichaConector) -> Result<(), ErrorCapacidades> {
-    taller.capacidades.encender(id, &visto)
+pub fn encender_conector(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    id: i64,
+    visto: FichaConector,
+) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.encender(proyecto, id, &visto)
 }
 
 #[tauri::command(async)]
@@ -1153,4 +1262,130 @@ pub fn nube_olvidar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube>
 #[tauri::command(async)]
 pub fn nube_ver(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
     taller.nube.ver(id)
+}
+
+#[tauri::command(async)]
+pub fn extensiones(taller: State<'_, Taller>) -> Result<Vec<EstadoExtension>, String> {
+    taller.extensiones.lista()
+}
+
+#[tauri::command(async)]
+pub fn poner_extension(taller: State<'_, Taller>, cual: Extension, encendida: bool) -> Result<(), String> {
+    taller.extensiones.poner(cual, encendida)
+}
+
+#[tauri::command(async)]
+pub fn docker_estado(taller: State<'_, Taller>) -> Result<EstadoDocker, ErrorDocker> {
+    taller.docker.estado()
+}
+
+#[tauri::command(async)]
+pub fn docker_contenedores(taller: State<'_, Taller>) -> Result<Vec<Contenedor>, ErrorDocker> {
+    taller.docker.contenedores()
+}
+
+#[tauri::command(async)]
+pub fn docker_medidas(taller: State<'_, Taller>) -> Result<Vec<MedidaDocker>, ErrorDocker> {
+    taller.docker.medidas()
+}
+
+#[tauri::command(async)]
+pub fn docker_mover(taller: State<'_, Taller>, contenedor: String, orden: OrdenDocker) -> Result<(), ErrorDocker> {
+    taller.docker.mover(&contenedor, orden)
+}
+
+#[tauri::command(async)]
+pub fn docker_registros(taller: State<'_, Taller>, contenedor: String, lineas: u32) -> Result<String, ErrorDocker> {
+    taller.docker.registros(&contenedor, lineas)
+}
+
+#[tauri::command(async)]
+pub fn docker_correr(
+    taller: State<'_, Taller>,
+    contenedor: String,
+    orden: String,
+) -> Result<SalidaDocker, ErrorDocker> {
+    taller.docker.correr(&contenedor, &orden)
+}
+
+#[tauri::command(async)]
+pub fn docker_imagenes(taller: State<'_, Taller>) -> Result<Vec<ImagenDocker>, ErrorDocker> {
+    taller.docker.imagenes()
+}
+
+#[tauri::command(async)]
+pub fn docker_quitar_imagen(taller: State<'_, Taller>, imagen: String) -> Result<(), ErrorDocker> {
+    taller.docker.quitar_imagen(&imagen)
+}
+
+#[tauri::command(async)]
+pub fn docker_prestar(taller: State<'_, Taller>, contenedor: String, acceso: AccesoIa) -> Result<(), ErrorDocker> {
+    taller.docker.prestar(&contenedor, acceso)
+}
+
+#[tauri::command(async)]
+pub fn bases_conexiones(taller: State<'_, Taller>) -> Result<Vec<Conexion>, ErrorBases> {
+    taller.bases.conexiones()
+}
+
+#[tauri::command(async)]
+pub fn bases_guardar(taller: State<'_, Taller>, id: Option<i64>, ficha: FichaBase) -> Result<i64, ErrorBases> {
+    taller.bases.guardar(id, &ficha)
+}
+
+#[tauri::command(async)]
+pub fn bases_quitar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorBases> {
+    taller.bases.quitar(id)
+}
+
+#[tauri::command(async)]
+pub fn bases_prestar(taller: State<'_, Taller>, id: i64, acceso: AccesoIa) -> Result<(), ErrorBases> {
+    taller.bases.prestar(id, acceso)
+}
+
+#[tauri::command(async)]
+pub fn bases_abrir(taller: State<'_, Taller>, id: i64, clave: Option<Secreto>) -> Result<(), ErrorBases> {
+    taller.bases.abrir(id, clave)
+}
+
+#[tauri::command(async)]
+pub fn bases_cerrar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorBases> {
+    taller.bases.cerrar(id)
+}
+
+#[tauri::command(async)]
+pub fn bases_estructura(taller: State<'_, Taller>, id: i64) -> Result<Vec<Tabla>, ErrorBases> {
+    taller.bases.estructura(id)
+}
+
+#[tauri::command(async)]
+pub fn bases_columnas(taller: State<'_, Taller>, id: i64, tabla: String) -> Result<Vec<Columna>, ErrorBases> {
+    taller.bases.columnas(id, &tabla)
+}
+
+#[tauri::command(async)]
+pub fn bases_consultar(
+    taller: State<'_, Taller>,
+    id: i64,
+    texto: String,
+    confirmada: bool,
+) -> Result<Filas, ErrorBases> {
+    taller.bases.consultar(id, &texto, confirmada)
+}
+
+#[tauri::command(async)]
+pub fn bases_detener(taller: State<'_, Taller>, id: i64) {
+    taller.bases.detener(id);
+}
+
+#[tauri::command(async)]
+pub fn bases_perfiles(taller: State<'_, Taller>) -> Result<Vec<String>, ErrorBases> {
+    taller.bases.perfiles()
+}
+
+/// El archivo de una base SQLite. Al guardar la conexión se revisa otra vez.
+#[tauri::command(async)]
+pub fn bases_elegir_archivo(app: AppHandle) -> Option<String> {
+    let archivo = app.dialog().file().blocking_pick_file()?.into_path().ok()?;
+    Some(archivo.display().to_string())
 }

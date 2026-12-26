@@ -56,8 +56,12 @@ impl Ayudantes for ModuloHilos {
         self.0.ofrecidas(hilo)
     }
 
-    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<String, String> {
+    fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, String> {
         self.0.usar(hilo, clave, datos)
+    }
+
+    fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String> {
+        self.0.filtrar(hilo, dicho)
     }
 
     fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar> {

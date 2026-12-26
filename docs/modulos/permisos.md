@@ -1,46 +1,70 @@
 # Módulo `permisos`
 
 - Estado: construido, con pantalla y reglas por proyecto (corte 1C)
-- Contrato: `crates/contratos/src/permisos.rs` · versión 0.10.0
+- Contrato: `crates/contratos/src/permisos.rs` · versión 0.14.0
 - Código: `crates/modulos/permisos/` · pantalla: `app/src/modulos/permisos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación
 
 ## Propósito
 
-Decide si una acción procede, se niega o se pregunta. Reúne en una lista todo lo que espera a la persona.
+Es la capa de Malacate sobre los permisos propios de cada IA: decide qué acciones esperan a la persona. Reúne en una lista todo lo que espera a la persona.
 
-## Modos
+## Dos capas
 
-Se llaman igual en toda la app; cada adaptador de [`motores`](motores.md) los traduce a su CLI ([ADR 0006](../adr/0006-permisos-automaticos.md)).
+[ADR 0045](../adr/0045-permisos-en-dos-capas.md), RF-95.
+
+1. **La de la IA:** decide lo cotidiano con su propio modo ([traducción](motores.md#traducción-de-modos)).
+2. **La de Malacate** (`filtro.rs`): mira cada acción antes de que corra, en los cuatro modos. Solo detiene la lista de abajo y los frenos de la persona. No se apaga.
 
 | Modo | Qué significa |
 |---|---|
-| **Plan** | La IA planea antes de actuar |
-| **Preguntar** | La IA consulta antes de actuar. En Codex no consulta cada comando |
-| **Auto** (inicial) | Trabaja sola: lee, edita en su copia, prueba e instala librerías del proyecto. Todo queda registrado |
-| **Sin freno** | No se detiene ante nada, tampoco ante la lista de abajo. Se enciende desde Ajustes, por proyecto y con aviso. Todo queda registrado |
+| **Plan** | La IA planea y no cambia el proyecto |
+| **Preguntar** | La IA consulta antes de actuar |
+| **Auto** (inicial) | La IA trabaja sola y usa su propio criterio para preguntar |
+| **Acceso completo** (antes «Sin freno») | La IA no pregunta nada; el filtro sí. Se enciende desde Ajustes, por proyecto y con aviso |
+
+En el código el último se sigue llamando `Modo::SinFreno`: así los datos guardados no cambian.
 
 ### Lo que en Auto siempre se detiene
 
+Y en los demás modos también.
 No admite «recordar»:
 
 - Publicar: `push`, pull request, despliegue o envío de mensajes.
-- Borrar algo que no se pueda recuperar, o reescribir la historia de Git.
+- Borrar algo que no se pueda recuperar.
+- En Git, solo lo riesgoso: forzar (`push --force`, `branch -D`, `rm -f`, `checkout -f`), tirar cambios sin guardar (`reset --hard`, `clean`, `restore`, `stash drop`), reescribir toda la historia (`filter-branch`) y lo que lanza programas (`rebase --exec`, ganchos y alias). Todo lo demás corre solo, también `commit --amend`, `rebase`, `merge`, `pull` y etiquetas (decisión de MiguelRumbo).
 - Tocar archivos fuera de la copia del hilo.
 - Usar permisos de administrador o cambiar el sistema.
 - Leer credenciales.
 - Gastar dinero.
 - Cambiar sus propios permisos.
+- Correr algo que esconde lo que hace: codificado, armado al vuelo o bajado y corrido al momento.
+- Abrir otra IA por su cuenta.
 
-Si una CLI no permite interceptar una de estas acciones, la app lo dice y no ofrece Auto con ese motor hasta resolverlo.
+**Lo que el filtro no entiende pasa,** y lo decide la IA (decisión de MiguelRumbo). Lee Bash y PowerShell. Una herramienta que nadie reconoce sí pregunta, y la de un conector también, salvo que la persona la haya permitido siempre.
 
 ## Preguntas de la IA
 
 Una IA puede preguntar algo con opciones (`Accion::Preguntar`). Espera a la persona **en todos los modos**. `contestar` guarda la respuesta y `contestado` la entrega una sola vez; aprobar sin contestar devuelve `FaltaContestar`. No crea reglas ni admite «recordar».
 
+## La ventana de otra app
+
+`Accion::Manejar` es un paso en la ventana que la persona prestó ([ADR 0039](../adr/0039-una-ia-usa-la-ventana-de-otra-app.md)). Nunca se recuerda.
+
+| Paso | Qué pasa |
+|---|---|
+| Pedir la ventana | Pregunta siempre |
+| Mirarla | Procede |
+| Usarla | Procede; en Preguntar pregunta y en Plan se niega |
+| Algo delicado: borrar, enviar, comprar, cerrar | Pregunta siempre, también en Acceso completo |
+
+## Extensiones
+
+`Accion::Extension` dice el paso, dónde y qué. **Ver** qué se prestó siempre procede. **Leer** pregunta solo en Preguntar. **Cambiar** pregunta en todos los modos, también en Acceso completo, no admite «recordar» y en Plan se niega ([ADR 0043](../adr/0043-extensiones-y-docker.md)).
+
 ## El freno construido
 
-En Auto solo procede lo que se reconoce por completo como seguro. Si una parte del comando no se entiende, se pregunta por todo el comando. Los motivos de la lista de arriba sirven para explicar la pregunta, no para decidir.
+Es la segunda mirada: solo se usa cuando la propia IA pide permiso, en Plan, Preguntar y Auto. Evita molestar por lo que se sabe seguro. En Auto solo procede lo que se reconoce por completo. Si una parte del comando no se entiende, se pregunta por todo el comando. Los motivos de la lista de arriba sirven para explicar la pregunta, no para decidir.
 
 | Procede solo en Auto | Pregunta aunque parezca normal |
 |---|---|
@@ -49,7 +73,7 @@ En Auto solo procede lo que se reconoce por completo como seguro. Si una parte d
 | `cargo`, `npm`, `pnpm`, `yarn`, `pytest`, `go` y `make` para probar, compilar o revisar | Ejecutar un programa suelto (`python x.py`, `./x.sh`): su nombre no dice si publica o borra |
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
 | Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo; usar después, en el mismo comando, una ruta que aún no existe |
-| Git local: ver, agregar, guardar cambios y crear una rama | `--amend`, `--no-verify`, cambiar de rama, `fetch`, `pull`, `push` |
+| Git: ver, guardar, `--amend`, ramas, unir, `rebase`, `cherry-pick`, `revert`, `stash`, etiquetas, `fetch` y `pull` del remoto ya configurado | `push`, forzar, tirar cambios, `--no-verify`, `rebase -i`, traer de una dirección escrita en la orden, y `git checkout <archivo>`, que tira lo no guardado |
 | `malacate/delegar`, `malacate/estado`, `malacate/resultado` y `malacate/proponer_recuerdo`, que solo deja una propuesta | Toda conexión a internet y cualquier otra herramienta |
 
 También pregunta por:
@@ -83,7 +107,7 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 - **Ningún permiso alcanza la lista fija.** Solo se puede recordar un comando cuya única pega es que no se entiende. Se vuelve a comprobar cada vez: una regla escrita a mano en la base tampoco sirve.
 - No se recuerda un comando que mañana pueda decir otra cosa (variables, comodines, otro comando dentro, segundo plano) ni uno con una contraseña.
 - Recordar y permitir se guardan juntos: una respuesta tardía no deja regla.
-- Si las reglas no se pueden leer, se pregunta. En Sin freno no se aplica ninguna.
+- Si las reglas no se pueden leer, se pregunta. Valen en todos los modos.
 - **Límite:** si el comando abre un archivo del proyecto (`python revisar.py`), la IA puede cambiar ese archivo después. La pantalla lo dice. Un freno no ve una búsqueda en toda la carpeta (`grep -r x .`).
 
 ### Un programa durante un hilo
@@ -92,8 +116,8 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 
 ### Lo que el freno no puede ver
 
-- **Lo que hace por dentro** una prueba, una compilación, una instalación o un gancho de Git. La IA puede editar una prueba y después correrla. Aceptarlo es el costo de no preguntar; contenerlo pide aislar el proceso.
-- Lo que la CLI no consulta.
+- **Lo que hace por dentro** una prueba, una compilación, una instalación o un gancho de Git. La IA puede editar una prueba y después correrla. Aceptarlo es el costo de no preguntar; lo contiene [`aislamiento`](aislamiento.md).
+- Lo que la CLI no consulta: lo que Codex escribe en una consola que ya estaba abierta. Por eso se le apaga, y si aun así lo hace el turno se corta.
 - Cambios en el disco entre la decisión y la ejecución, hechos por otro proceso.
 - La configuración personal del shell, de Git y de cada herramienta: alias, `PATH`, programas externos.
 - Enlaces duros a archivos de fuera, y contraseñas en archivos con nombres comunes o ya guardadas en la historia de Git.
@@ -108,6 +132,7 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
 | `evaluar` | modo, `Accion`, `Lugar` (proyecto, hilo, carpeta, lecturas) | `Veredicto`: permitir, negar o preguntar, si se puede recordar y qué programas bastaría permitir | ninguno: ante un fallo, pregunta |
+| `filtrar` | `Accion`, `Lugar` | por qué debe decidirlo la persona; `None`: sigue el modo de la IA | ninguno: ante un fallo, da un motivo |
 | `pedir` | hilo, proyecto, `Accion`, motivo, si se puede recordar, programas | `Solicitud` ya guardada | `Base` |
 | `respuesta` | id | `None` mientras espera; después `Permitida`, `Negada` o `Vencida` | `NoExiste`, `Base` |
 | `resolver` | id, permitir o no | nada | `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
@@ -115,6 +140,7 @@ La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquie
 | `permitir_programas` | id | nada: la solicitud queda permitida y sus programas valen en ese hilo hasta cerrar la app | `NoRecordable`, `YaResuelta`, `Vencida`, `NoExiste`, `Base` |
 | `reglas` | proyecto | lista de `Regla` | `Base` |
 | `agregar_freno` | proyecto, texto | `Regla` | `TextoVacio`, `MuyLargo`, `ConSecreto`, `YaEsta`, `Base` |
+| `permitir_comando` | proyecto, carpeta, comando exacto | `Regla`; vale desde ahora sin una solicitud | `NoRecordable` si es de la lista fija, tiene variables o lo detiene un freno; `YaEsta` si ya procede; `TextoVacio`, `MuyLargo`, `ConSecreto`, `Base` |
 | `quitar_regla` | id | nada | `NoExiste`, `Base` |
 | `olvidar` | un conector y, si se quiere, cuáles de sus herramientas | nada: borra lo permitido en todos los proyectos | `Base` |
 | `vencer_una` | id | nada | `Base` |
@@ -149,15 +175,16 @@ No se apaga: es parte del corazón de la app.
 
 ## Flujo principal
 
-1. Clasifica la acción: leer, escribir, ejecutar, red, publicar o borrar.
-2. En Auto, si no se reconoce por completo como segura, pregunta.
-3. Si no, en Auto procede; en los demás modos manda el modo.
+1. La CLI consulta antes de actuar y `filtrar` mira la acción. Si la detiene, se pregunta; un sí vale para esa acción y no se vuelve a preguntar.
+2. Si pasa, sigue el modo de la IA.
+3. Si la IA pide permiso, `evaluar` contesta por la persona lo que se reconoce como seguro.
 4. Si hay que preguntar, `pedir` guarda la solicitud y avisa.
 5. La persona responde una sola vez, o la solicitud vence con el turno o al volver a abrir la app.
 
 
 ## Decisiones de diseño
 
+- Dos capas: el criterio de cada IA abajo y un filtro corto arriba (2026-12-25, [ADR 0045](../adr/0045-permisos-en-dos-capas.md)).
 - Automático por defecto con un freno propio, igual para todas las IAs (2026-12-23, [ADR 0006](../adr/0006-permisos-automaticos.md)).
 - Fallo cerrado para las acciones de la lista y ante un error o tiempo agotado: equivalen a no.
 - La primera respuesta es definitiva: la base solo cambia una solicitud que sigue esperando, aunque lleguen dos a la vez (2026-12-23, plan de la etapa 1).
@@ -170,7 +197,7 @@ No se apaga: es parte del corazón de la app.
 
 ## Cómo probarlo
 
-`cargo test --offline -p permisos`. `tests/freno.rs` cubre cada freno, sus formas indirectas y lo que debe proceder. `tests/solicitudes.rs` cubre respuestas repetidas, simultáneas y vencidas, errores de la base y el orden de los avisos. `tests/reglas.rs` cubre las reglas: comando casi igual, acciones de la lista, contradicción, base ilegible y respuestas tardías.
+`cargo test --offline -p permisos`. `tests/filtro.rs` es la batería del filtro: lo que debe parar y lo cotidiano que debe pasar, en Bash y PowerShell. `tests/freno.rs` cubre cada freno, sus formas indirectas y lo que debe proceder. `tests/solicitudes.rs` cubre respuestas repetidas, simultáneas y vencidas, errores de la base y el orden de los avisos. `tests/reglas.rs` cubre las reglas: comando casi igual, acciones de la lista, contradicción, base ilegible y respuestas tardías.
 
 RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida, comando compuesto, ruta fuera del proyecto y cada acción de la lista en modo Auto.
 
@@ -178,5 +205,5 @@ RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida
 
 - La pantalla escribe como `\u{…}` los caracteres invisibles, de control y de dirección de la acción y del motivo (`visible`, en `app/src/ui/BloqueGrana.tsx`). Un salto de línea en un comando se ve como salto; dentro de una ruta, como `\n`.
 - Una acción cuya ruta no es texto válido no se puede guardar: `pedir` devuelve error y la acción no procede.
-- El freno depende de lo que cada CLI deje interceptar. La etapa 0 debe comprobarlo con acciones reales.
+- El filtro depende de los hooks de cada CLI: hay que repetir la prueba al subir de versión.
 - Instalar librerías sin preguntar acepta cierto riesgo; se puede cambiar por proyecto.

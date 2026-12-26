@@ -187,3 +187,84 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Toda ruta se resuelve con `nucleo::ruta_real`. La que escribe otro programa, como Git con `C:/…`, se reescribe con el separador del sistema antes de darla a la pantalla.
 - **Cómo detectarlo:** `clippy.toml` rechaza `canonicalize`. Correr `cargo test -p hilos` en Windows antes de publicar.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0021 · Una pantalla se mira cuando ya terminó de cambiar
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** escritorio
+- **Qué pasó:** Tras un clic en Blender, la captura enseñaba el menú de antes y el paso siguiente caía en otro lugar. Las pruebas estaban en verde.
+- **Causa:** El programa tarda en empezar a dibujar. «Dos capturas iguales» se cumplía antes de que cambiara nada.
+- **Regla:** Después de actuar, primero se le da tiempo de reaccionar y luego se espera a que se quede quieto.
+- **Cómo detectarlo:** Abrir un submenú en un programa pesado y ver si la captura que vuelve ya lo trae.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0022 · La ventana no enseña imágenes escritas como texto
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** La vista de lo que ve la IA salía en blanco, y en las pruebas sí estaba.
+- **Causa:** La política de seguridad de la ventana solo acepta imágenes propias o `blob:`, no `data:`. Las pruebas no la aplican.
+- **Regla:** Una imagen llega a la pantalla como bytes, por un comando, y se dibuja con `ui/Imagen`.
+- **Cómo detectarlo:** Verla en la ventana de verdad.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0023 · Un aviso llega después de lo que anuncia
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Qué pasó:** `rf_12_guarda_la_respuesta_conforme_llega` falló en GitHub tras un cambio de documentos: faltaba el aviso de `Fin`.
+- **Causa:** La app guarda y luego avisa. La prueba esperaba a ver «Listo» en la base y vaciaba los avisos en ese hueco.
+- **Regla:** Una prueba que revisa avisos espera a que llegue el último, no a que cambie el estado guardado.
+- **Cómo detectarlo:** Una pausa de 20 ms antes de `publicar` la hace fallar siempre.
+- **Origen:** pull request 17 (2026-12-25) · [Claude]
+
+## L-0024 · Un encierro se prueba desde adentro, no leyendo sus argumentos
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, motores
+- **Qué pasó:** Dentro del encierro se veía la carpeta personal completa, con las pruebas en verde.
+- **Causa:** Se montaba la carpeta del programa que se abre, y si esa contenía la personal la volvía a enseñar. Las pruebas revisaban lo que se tapaba, no lo que quedaba a la vista.
+- **Regla:** Cada cosa nueva que se deja ver adentro pasa por `abre_de_mas`, y el encierro se comprueba intentando leer una clave de mentira desde adentro.
+- **Cómo detectarlo:** `rf_90_cada_forma_de_saltarselo…` en Linux y en Windows, y «Comprobar ahora» en el equipo.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0025 · Lo que carga una CLI se mide, no se supone
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, instrucciones
+- **Qué pasó:** Codex nunca recibió el `AGENTS.md` de ningún proyecto abierto con Malacate, y nadie lo sabía.
+- **Causa:** Malacate la abre sin confiar en la carpeta, para que el repositorio no le cambie la configuración. Con eso tampoco carga sus instrucciones.
+- **Regla:** Antes de contar con que una CLI lee algo por su cuenta, se comprueba con los argumentos exactos de Malacate y un servidor de modelo falso, que no gasta.
+- **Cómo detectarlo:** `instructionSources` en Codex y `memoryFiles` en Claude dicen qué cargaron.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0026 · Un aviso de la CLI no es un no
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, permisos
+- **Qué pasó:** El filtro sobre Codex parecía puesto y la acción corría igual: sin marca de confianza no corre, y si falla se ignora. En PowerShell, un programa de ventana ni siquiera se espera.
+- **Causa:** Se dio por hecho que un hook que falla detiene. Cada CLI y cada consola lo resuelven distinto, y casi siempre a favor de seguir.
+- **Regla:** Todo control que dependa de una CLI se prueba también roto, ausente y tarde, con la orden exacta que corre Malacate. Solo un sí explícito deja pasar.
+- **Cómo detectarlo:** las pruebas `rf_95_…` de `motores`, que corren la orden de verdad.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0027 · Dentro del bloqueo de Windows, un error puede no ser del programa
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, motores
+- **Qué pasó:** Todo comando de Claude «fallaba» con 5 aunque saliera bien, y Codex no abría.
+- **Causa:** `cmd` se cae al terminar ahí dentro (`0xC0000005`, que recortado es 5), y Node no puede recorrer `AppData`.
+- **Regla:** Antes de creer un código de salida desde adentro, se compara con el mismo programa afuera. Las CLI se abren por su ejecutable, no por el guion que las busca.
+- **Cómo detectarlo:** un comando que hace su trabajo y aun así dice que falló.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0028 · En Windows, las pruebas necesitan la carpeta temporal con su nombre largo
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Qué pasó:** Unas 150 pruebas de `hilos` fallaron sin que nada estuviera roto.
+- **Causa:** Git Bash da `TEMP` con el nombre corto (`MIGUEL~1`), y no coincide con la ruta real.
+- **Regla:** Al correr pruebas desde Git Bash se fijan `TEMP` y `TMP` con la ruta larga.
+- **Cómo detectarlo:** fallan muchas pruebas de rutas a la vez y el mensaje enseña `~1`.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0029 · Si el compilador se cae en Windows, compila esa pieza de una en una
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, app
+- **Qué pasó:** `rustc` se cayó una y otra vez con `mxc-sdk` y `malacate`, y una vez se quedó trabado.
+- **Causa:** Falla de `rustc` en esa PC al generar varias partes a la vez. El código estaba bien.
+- **Regla:** Si `rustc` termina con `0xc0000005` o `0xc0000409`, agrega `--config 'profile.dev.package.<pieza>.codegen-units=1'` en vez de repetir.
+- **Cómo detectarlo:** «could not compile» sin ningún error del código.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]

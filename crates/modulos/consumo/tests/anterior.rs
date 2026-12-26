@@ -185,6 +185,7 @@ fn rf_65_no_cuenta_dos_veces_lo_que_abrio_malacate() {
         espera_permiso: 0,
         espera_cuota: 0,
         tokens: vec![Consumo::default()],
+        usos: None,
     };
     m.consumo.anotar(&propio).unwrap();
     assert_eq!((m.total().turnos, m.total().anteriores), (2, 1));

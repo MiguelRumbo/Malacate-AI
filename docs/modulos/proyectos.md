@@ -61,7 +61,7 @@ No se apaga: es parte del corazón de la app.
 ## Decisiones de diseño
 
 - Un proyecto puede tener varios repositorios; cada carpeta pertenece a un solo proyecto.
-- Sin freno se enciende por proyecto, con aviso ([ADR 0006](../adr/0006-permisos-automaticos.md)).
+- Acceso completo se enciende por proyecto, con aviso ([ADR 0006](../adr/0006-permisos-automaticos.md)).
 - Las [reglas de reparto](reparto.md) del proyecto se guardan aquí; las de fábrica se pueden editar, ordenar o apagar.
 - La ruta real es única en la base de datos, no solo en la pantalla: dos proyectos sobre la misma carpeta permitirían saltarse la lista de IAs.
 - Archivar nunca borra archivos del proyecto.

@@ -1,0 +1,77 @@
+name: Prueba
+
+# Una rama `prueba/**` no es un pull request: aquí se arma la app completa en los dos sistemas y se deja para abrirla.
+# No publica nada ni usa la llave que firma las versiones.
+on:
+  push:
+    branches: ["prueba/**"]
+    paths-ignore: ["docs/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prueba-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  app:
+    name: App (${{ matrix.sistema }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { sistema: Linux, maquina: ubuntu-24.04, programa: malacate }
+          - { sistema: Windows, maquina: windows-2025, programa: malacate.exe }
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: matrix.sistema == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm --prefix app ci --ignore-scripts
+      - run: npm --prefix app run build
+      - run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm exec -- tauri build --ci --no-bundle -- --locked
+        working-directory: app
+      # La ventana, con IAs simuladas: que abra, y una foto de cómo se ve.
+      - if: matrix.sistema == 'Windows'
+        shell: pwsh
+        run: |
+          $env:MALACATE_DATOS = "$env:RUNNER_TEMP\datos"; $env:MALACATE_SIMULADO = "1"
+          $app = Start-Process target\release\malacate.exe -PassThru
+          Start-Sleep 25
+          $app.Refresh()
+          "Título: $($app.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $lado = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $foto = New-Object System.Drawing.Bitmap $lado.Width, $lado.Height
+          [System.Drawing.Graphics]::FromImage($foto).CopyFromScreen(0, 0, 0, 0, $lado.Size)
+          $foto.Save("$PWD\ventana.png")
+          if ($app.HasExited -or $app.MainWindowTitle -notlike '*Malacate*') { exit 1 }
+          Stop-Process $app
+      - if: always() && matrix.sistema == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ventana-en-Windows
+          path: ventana.png
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: malacate-de-prueba-${{ matrix.sistema }}
+          path: target/release/${{ matrix.programa }}
+          if-no-files-found: error
+          retention-days: 14

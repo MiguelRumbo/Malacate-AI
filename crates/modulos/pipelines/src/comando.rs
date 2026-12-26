@@ -1,5 +1,6 @@
 //! Corre el comando que escribió la persona, con hora límite, y corta todo lo que abrió.
 
+use contratos::aislamiento::{Aislamiento, Encerrado, PorAbrir, Quien};
 use contratos::pipelines::Causa;
 use nucleo::{cortar, en_su_grupo, tapar};
 use std::fs::File;
@@ -17,14 +18,44 @@ const COLA: u64 = 6 * 1024;
 /// Un comando que escribe sin parar llenaría el disco.
 const TOPE: u64 = 64 * 1024 * 1024;
 
-pub fn correr(orden: &str, carpeta: &Path, corta: &AtomicBool) -> Result<(), Causa> {
-    correr_hasta(orden, carpeta, corta, LIMITE)
+/// Corre lo que la persona escribió, pero sobre código que una IA cambió: alcanza lo mismo que ella.
+pub fn correr(
+    aislamiento: &dyn Aislamiento,
+    proyecto: i64,
+    orden: &str,
+    carpeta: &Path,
+    corta: &AtomicBool,
+) -> Result<(), Causa> {
+    let (programa, argumentos) =
+        if cfg!(windows) { ("cmd", vec!["/D", "/S", "/C", orden]) } else { ("/bin/sh", vec!["-c", orden]) };
+    let que = PorAbrir {
+        proyecto: Some(proyecto),
+        quien: Quien::Comando,
+        programa: programa.into(),
+        argumentos: argumentos.into_iter().map(String::from).collect(),
+        carpeta: carpeta.into(),
+        escribe: true,
+        lecturas: Vec::new(),
+        ayudantes: None,
+
+        filtro: None,
+        sesion_previa: None,
+        entorno: Vec::new(),
+    };
+    let encerrado = aislamiento.encerrar(que).map_err(|e| Causa::Comando { salida: e.to_string() })?;
+    correr_hasta(orden, encerrado.as_ref(), carpeta, corta, LIMITE)
 }
 
-fn correr_hasta(orden: &str, carpeta: &Path, corta: &AtomicBool, limite: Duration) -> Result<(), Causa> {
+fn correr_hasta(
+    orden: &str,
+    encerrado: Option<&Encerrado>,
+    carpeta: &Path,
+    corta: &AtomicBool,
+    limite: Duration,
+) -> Result<(), Causa> {
     let falla = |e: std::io::Error| Causa::Comando { salida: format!("No se pudo abrir: {e}") };
     let salida = Salida::nueva().map_err(falla)?;
-    let mut hijo = abrir(orden, carpeta, &salida.archivo).map_err(falla)?;
+    let mut hijo = abrir(orden, encerrado, carpeta, &salida.archivo).map_err(falla)?;
     let inicio = Instant::now();
     let fin = loop {
         match hijo.try_wait() {
@@ -43,19 +74,14 @@ fn correr_hasta(orden: &str, carpeta: &Path, corta: &AtomicBool, limite: Duratio
     if fin? { Ok(()) } else { Err(Causa::Comando { salida: salida.cola() }) }
 }
 
-fn abrir(orden: &str, carpeta: &Path, salida: &File) -> std::io::Result<Child> {
-    #[cfg(unix)]
-    let mut programa = {
-        let mut programa = Command::new("/bin/sh");
-        programa.args(["-c", orden]);
-        programa
-    };
-    #[cfg(windows)]
-    let mut programa = {
-        use std::os::windows::process::CommandExt;
-        let mut programa = Command::new("cmd");
-        programa.raw_arg("/D /S /C ").raw_arg(format!("\"{orden}\""));
-        programa
+fn abrir(orden: &str, encerrado: Option<&Encerrado>, carpeta: &Path, salida: &File) -> std::io::Result<Child> {
+    let mut programa = match encerrado {
+        Some(encerrado) => {
+            let mut programa = Command::new(&encerrado.programa);
+            programa.args(&encerrado.argumentos).env_clear().envs(encerrado.entorno.iter().cloned());
+            programa
+        }
+        None => suelta(orden),
     };
     en_su_grupo(&mut programa)
         .current_dir(carpeta)
@@ -66,6 +92,21 @@ fn abrir(orden: &str, carpeta: &Path, salida: &File) -> std::io::Result<Child> {
         .stdout(salida.try_clone()?)
         .stderr(salida.try_clone()?)
         .spawn()
+}
+
+#[cfg(unix)]
+fn suelta(orden: &str) -> Command {
+    let mut programa = Command::new("/bin/sh");
+    programa.args(["-c", orden]);
+    programa
+}
+
+#[cfg(windows)]
+fn suelta(orden: &str) -> Command {
+    use std::os::windows::process::CommandExt;
+    let mut programa = Command::new("cmd");
+    programa.raw_arg("/D /S /C ").raw_arg(format!("\"{orden}\""));
+    programa
 }
 
 /// Un archivo pasajero: así un tubo lleno no congela el comando.
@@ -111,7 +152,7 @@ mod pruebas {
     fn rf_60_un_comando_que_falla_dice_por_que_y_no_deja_nada_corriendo() {
         let carpeta = tempfile::tempdir().unwrap();
         let corre = |orden: &str, corta: bool, ms| {
-            correr_hasta(orden, carpeta.path(), &AtomicBool::new(corta), Duration::from_millis(ms))
+            correr_hasta(orden, None, carpeta.path(), &AtomicBool::new(corta), Duration::from_millis(ms))
         };
         assert_eq!(corre("test \"$CI\" = 1 && echo hola > uno.txt", false, 9_000), Ok(()));
         assert!(carpeta.path().join("uno.txt").exists());

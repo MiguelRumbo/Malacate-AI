@@ -801,28 +801,114 @@ impl<'a> Revision<'a> {
             }
             "commit" => {
                 self.cambia = true;
-                let a =
-                    opciones(resto, "aqvs", "m", &["message:", "all", "quiet", "verbose", "signoff", "allow-empty"])?;
+                let a = opciones(
+                    resto,
+                    "aqvs",
+                    "m",
+                    &["message:", "all", "quiet", "verbose", "signoff", "allow-empty", "amend", "no-edit"],
+                )?;
                 // Sin mensaje abriría un editor.
-                exige(a.tiene(&["m", "message"]))?;
+                exige(a.tiene(&["m", "message", "no-edit"]))?;
                 a.sueltos
             }
             "branch" => {
                 let a = opciones(
                     resto,
-                    "arvl",
+                    "arvldm",
                     "",
-                    &["all", "remotes", "list", "show-current", "verbose", "sort=", "format="],
+                    &[
+                        "all",
+                        "remotes",
+                        "list",
+                        "delete",
+                        "move",
+                        "merged",
+                        "no-merged",
+                        "show-current",
+                        "verbose",
+                        "sort=",
+                        "format=",
+                    ],
                 )?;
-                exige(a.sueltos.is_empty() || a.tiene(&["l", "list"]))?;
-                return Ok(());
+                self.cambia = !a.sueltos.is_empty() && !a.tiene(&["l", "list"]);
+                return exige(a.sueltos.iter().all(|s| !s.contains(':')));
             }
             "switch" | "checkout" => {
                 self.cambia = true;
                 let crear = if orden == "switch" { "-c" } else { "-b" };
-                return exige(matches!(resto, [o, nombre] if *o == crear && !nombre.starts_with('-')));
+                let (nueva, nombres) = match resto {
+                    [o, nombres @ ..] if *o == crear => (true, nombres),
+                    _ => (false, resto),
+                };
+                exige(matches!(nombres.len(), 1 | 2) && (nueva || nombres.len() == 1))?;
+                exige(nombres.iter().all(|n| *n == "-" || !n.starts_with(['-', '.']) && !n.contains(':')))?;
+                // `git checkout nota.txt` no cambia de rama: tira lo que no se guardó de ese archivo.
+                let archivo = |n: &str| self.bases.iter().any(|b| b.join(n).symlink_metadata().is_ok());
+                return exige(nueva || orden == "switch" || !archivo(nombres[0]));
             }
-            "stash" => return exige(resto == ["list"]),
+            "stash" => {
+                let (verbo, resto) = resto.split_first().map_or(("push", resto), |(v, r)| (*v, r));
+                self.cambia = !["list", "show"].contains(&verbo);
+                exige(["push", "pop", "apply", "list", "show"].contains(&verbo))?;
+                opciones(resto, "uqp", "m", &["include-untracked", "quiet", "message:", "index", "patch", "stat"])?
+                    .sueltos
+            }
+            "merge" | "rebase" | "cherry-pick" | "revert" => {
+                self.cambia = true;
+                let largas = [
+                    "abort",
+                    "continue",
+                    "skip",
+                    "quit",
+                    "ff",
+                    "no-ff",
+                    "ff-only",
+                    "squash",
+                    "no-commit",
+                    "no-edit",
+                    "message:",
+                    "onto:",
+                    "autostash",
+                    "quiet",
+                    "stat",
+                ];
+                let a = opciones(resto, "nqx", "m", &largas)?;
+                // En `rebase`, `-x` corre un programa.
+                exige(orden != "rebase" || !a.tiene(&["x"]))?;
+                a.sueltos
+            }
+            "tag" => {
+                let a = opciones(resto, "aldn", "m", &["annotate", "list", "delete", "message:", "sort=", "contains"])?;
+                self.cambia = !a.sueltos.is_empty();
+                exige(!a.tiene(&["a", "annotate"]) || a.tiene(&["m", "message"]))?;
+                a.sueltos
+            }
+            "reset" => {
+                self.cambia = true;
+                opciones(resto, "q", "", &["soft", "mixed", "quiet"])?.sueltos
+            }
+            "restore" => {
+                self.cambia = true;
+                let a = opciones(resto, "Sq", "", &["staged", "quiet"])?;
+                exige(a.tiene(&["S", "staged"]))?;
+                a.sueltos
+            }
+            "rm" => {
+                self.cambia = true;
+                opciones(resto, "rqn", "", &["cached", "dry-run", "quiet"])?.sueltos
+            }
+            "fetch" | "pull" => {
+                self.cambia = true;
+                let a = opciones(
+                    resto,
+                    "aptqv",
+                    "",
+                    &["all", "prune", "tags", "quiet", "verbose", "ff-only", "no-rebase", "rebase"],
+                )?;
+                // Con dos puntos puede ser otra dirección, o un programa.
+                exige(a.sueltos.iter().all(|s| !s.contains(':')))?;
+                a.sueltos
+            }
             "worktree" => return exige(matches!(resto, ["list"] | ["list", "--porcelain" | "-v"])),
             "merge-base" => opciones(resto, "a", "", &["all", "is-ancestor"])?.sueltos,
             "ls-files" => {

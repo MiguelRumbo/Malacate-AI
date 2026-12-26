@@ -3,22 +3,34 @@
 use crate::actualizaciones::{ErrorActualizar, VersionNueva};
 use crate::agenda::*;
 use crate::agentes::*;
+use crate::aislamiento::{Comprobado, ErrorAislamiento, Intento, Nivel, Proteccion, Restricciones, Soporte, Truco};
 use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
+use crate::bases::{Cifrado, ClaseServidor, Columna, Conexion, DondeBase, ErrorBases, FichaBase, Filas, Tabla};
 use crate::capacidades::{
     Capacidad, ClaseDeHallazgo, Conector, EnTuEquipo, ErrorCapacidades, EstadoConector, FichaConector, Herramienta,
     Skill,
 };
 use crate::comparaciones::*;
-use crate::consumo::{Anterior, ErrorConsumo, Fila, Filtro, Hallazgo, Informe, Por, Suma};
+use crate::consumo::{
+    Anterior, ErrorConsumo, Fila, FilaDeUso, Filtro, Hallazgo, Informe, InformeDeUsos, ParteDeUso, Por, Suma, SumaDeUso,
+};
 use crate::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Origen, Paquete, Prueba, Recuerdo};
 use crate::credenciales::{Credencial, ErrorCredenciales, EstadoBanco, PorGuardar, Secreto};
 use crate::cuotas::{CuotaDeIa, ErrorCuotas};
+use crate::docker::{
+    Contenedor, ErrorDocker, EstadoDocker, ImagenDocker, Marcha, MedidaDocker, OrdenDocker, SalidaDocker,
+};
 use crate::equipo::{Equipo, Uso};
+use crate::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
+use crate::extensiones::{AccesoIa, EstadoExtension, Extension};
 use crate::git::*;
 use crate::github::*;
+use crate::instrucciones::{
+    ArchivoDeIa, Carga, ClaseDeArchivo, DelProyecto, ErrorInstrucciones, EstadoDeArchivo, Lector, Propuesta, QueDice,
+};
 use crate::navegador::*;
 use crate::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use crate::pipelines::{
@@ -51,6 +63,8 @@ fn tipos_de_pantalla_al_dia() {
         Ia,
         Modelo,
         Consumo,
+        ClaseDeUso,
+        UsoAnotado,
         Modo,
         Accion,
         Solicitud,
@@ -61,6 +75,7 @@ fn tipos_de_pantalla_al_dia() {
         Ajustes,
         ClaseRegla,
         PasoWeb,
+        PasoEscritorio,
         Pregunta,
         Opcion,
         Regla,
@@ -133,6 +148,10 @@ fn tipos_de_pantalla_al_dia() {
         Hallazgo,
         Fila,
         Informe,
+        SumaDeUso,
+        ParteDeUso,
+        FilaDeUso,
+        InformeDeUsos,
         ErrorConsumo,
         QueAprendio,
         SituacionDeAjuste,
@@ -142,6 +161,15 @@ fn tipos_de_pantalla_al_dia() {
         Ficha,
         Agente,
         ErrorAgentes,
+        ClaseDeArchivo,
+        Carga,
+        Lector,
+        EstadoDeArchivo,
+        ArchivoDeIa,
+        QueDice,
+        Propuesta,
+        DelProyecto,
+        ErrorInstrucciones,
         FichaConector,
         EstadoConector,
         Herramienta,
@@ -195,6 +223,9 @@ fn tipos_de_pantalla_al_dia() {
         PaginaDeIa,
         Vista,
         ErrorNavegador,
+        VentanaAbierta,
+        EscritorioDeIa,
+        ErrorEscritorio,
         Uso,
         Equipo,
         Respaldo,
@@ -204,6 +235,14 @@ fn tipos_de_pantalla_al_dia() {
         PorGuardar,
         Secreto,
         ClaseRespaldo,
+        Nivel,
+        Restricciones,
+        Soporte,
+        Intento,
+        Proteccion,
+        Truco,
+        Comprobado,
+        ErrorAislamiento,
         ErrorRespaldos,
         Tamano,
         Tramo,
@@ -215,6 +254,27 @@ fn tipos_de_pantalla_al_dia() {
         Vez,
         Cita,
         ErrorAgenda,
+        PasoExtension,
+        Extension,
+        EstadoExtension,
+        AccesoIa,
+        EstadoDocker,
+        Marcha,
+        Contenedor,
+        MedidaDocker,
+        ImagenDocker,
+        OrdenDocker,
+        SalidaDocker,
+        ErrorDocker,
+        ClaseServidor,
+        Cifrado,
+        DondeBase,
+        FichaBase,
+        Conexion,
+        Tabla,
+        Columna,
+        Filas,
+        ErrorBases,
     ];
     let nuevo = format!("// Generado desde crates/contratos con MALACATE_TIPOS=1. No editar.\n\n{tipos}");
     let archivo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../app/src/contratos.ts");

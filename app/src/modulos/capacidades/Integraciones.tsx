@@ -18,12 +18,11 @@ type Props = {
   /** Las que el proyecto permite. */
   ias: Ia[];
   apagadas: boolean;
-  libre: boolean;
 };
 type Panel = { que: "nuevo"; ficha?: FichaConector } | { que: "editar"; id: number } | { que: "conector"; id: number } | { que: "skill"; id: number } | { que: "equipo" };
 
 /** Se usa con `key` del proyecto. */
-export function Integraciones({ puente, proyecto, ias, apagadas, libre }: Props) {
+export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
   const [conectores, setConectores] = useState<Conector[] | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [hallado, setHallado] = useState<EnTuEquipo[] | null>(null);
@@ -152,7 +151,6 @@ export function Integraciones({ puente, proyecto, ias, apagadas, libre }: Props)
           />
         </header>
         {apagadas && <p role="status">{t.apagadas}</p>}
-        {libre && <p role="status">{t.libre}</p>}
         {/* Con un panel abierto, el error se dice ahí. */}
         {error && !panel && <p role="alert">{error}</p>}
         {conectores && (
@@ -210,7 +208,7 @@ export function Integraciones({ puente, proyecto, ias, apagadas, libre }: Props)
           key={conector.id}
           conector={conector}
           {...comun}
-          alEncender={() => void pedir(t.abriendo, () => puente.encenderConector(conector.id, conector.ficha))}
+          alEncender={() => void pedir(t.abriendo, () => puente.encenderConector(proyecto, conector.id, conector.ficha))}
           alApagar={() => void pedir(t.guardando, () => puente.apagarConector(conector.id))}
           alEditar={() => ver({ que: "editar", id: conector.id })}
           alQuitar={() => quitar({ tipo: "Conector", dato: conector.id })}

@@ -2,6 +2,20 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
+  AccesoIa,
+  Columna,
+  Conexion,
+  Contenedor,
+  EstadoDocker,
+  EstadoExtension,
+  Extension,
+  FichaBase,
+  Filas,
+  ImagenDocker,
+  MedidaDocker,
+  OrdenDocker,
+  SalidaDocker,
+  Tabla,
   Agente,
   AComparar,
   Abierto,
@@ -18,12 +32,15 @@ import type {
   Capacidad,
   Conector,
   Cita,
+  ClaseDeUso,
   Comparacion,
   Contenido,
   Copia,
   Corrida,
+  Comprobado,
   Credencial,
   CuotaDeIa,
+  DelProyecto,
   Decision,
   Desglose,
   Detalle,
@@ -44,6 +61,7 @@ import type {
   Hilo,
   Ia,
   Informe,
+  InformeDeUsos,
   Letra,
   Quedo,
   Receta,
@@ -65,6 +83,7 @@ import type {
   Por,
   PorGuardar,
   Programa,
+  Proteccion,
   Proyecto,
   Prueba,
   Pull,
@@ -74,21 +93,28 @@ import type {
   Reglas,
   Respaldo,
   Repositorio,
+  Restricciones,
   Resultado,
   Salida,
   Sobre,
   Skill,
   Solicitud,
   Suma,
+  SumaDeUso,
   Tarea,
   Tamano,
   Tramo,
   Vista,
+  EscritorioDeIa,
+  VentanaAbierta,
 } from "./contratos";
 import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
+import { instruccionesSimuladas } from "./simulado/instrucciones";
 import { capacidadesSimuladas } from "./simulado/capacidades";
+import { simularAislamiento } from "./simulado/aislamiento";
 import { agendaSimulada } from "./simulado/agenda";
+import { extensionesSimuladas } from "./simulado/extensiones";
 import { nubeSimulada } from "./simulado/nube";
 import { terminalSimulada } from "./simulado/terminal";
 import { githubSimulado } from "./simulado/github";
@@ -100,6 +126,34 @@ import { textos } from "./textos/es";
 export type Motor = { ia: Ia; version: string | null; problema: string | null; modelos: Modelo[]; modos: Modo[] };
 
 export interface Puente {
+  extensiones(): Promise<EstadoExtension[]>;
+  ponerExtension(cual: Extension, encendida: boolean): Promise<void>;
+  // Los contenedores. Falla con `ErrorDocker`.
+  dockerEstado(): Promise<EstadoDocker>;
+  dockerContenedores(): Promise<Contenedor[]>;
+  /** Tarda unos dos segundos. */
+  dockerMedidas(): Promise<MedidaDocker[]>;
+  dockerMover(contenedor: string, orden: OrdenDocker): Promise<void>;
+  dockerRegistros(contenedor: string, lineas: number): Promise<string>;
+  dockerCorrer(contenedor: string, orden: string): Promise<SalidaDocker>;
+  dockerImagenes(): Promise<ImagenDocker[]>;
+  dockerQuitarImagen(imagen: string): Promise<void>;
+  dockerPrestar(contenedor: string, acceso: AccesoIa): Promise<void>;
+  // Las conexiones a bases de datos. Falla con `ErrorBases`.
+  basesConexiones(): Promise<Conexion[]>;
+  basesGuardar(id: number | null, ficha: FichaBase): Promise<number>;
+  basesQuitar(id: number): Promise<void>;
+  basesPrestar(id: number, acceso: AccesoIa): Promise<void>;
+  /** La contraseña no se guarda en ningún archivo. */
+  basesAbrir(id: number, clave: string | null): Promise<void>;
+  basesCerrar(id: number): Promise<void>;
+  basesEstructura(id: number): Promise<Tabla[]>;
+  basesColumnas(id: number, tabla: string): Promise<Columna[]>;
+  /** Con `PideConfirmar` no hizo nada: hay que preguntarle a la persona y repetirla con `confirmada`. */
+  basesConsultar(id: number, texto: string, confirmada: boolean): Promise<Filas>;
+  basesDetener(id: number): Promise<void>;
+  basesPerfiles(): Promise<string[]>;
+  basesElegirArchivo(): Promise<string | null>;
   proyectos(): Promise<Proyecto[]>;
   elegirCarpeta(): Promise<string | null>;
   /** La carpeta es la última que devolvió `elegirCarpeta`. */
@@ -232,6 +286,14 @@ export interface Puente {
   paginaDeIa(hilo: number): Promise<PaginaDeIa | null>;
   tomarPagina(hilo: number, tomada: boolean): Promise<void>;
   cerrarPagina(hilo: number): Promise<void>;
+  /** Las de otras apps que se pueden prestar a una IA. */
+  ventanasAbiertas(): Promise<VentanaAbierta[]>;
+  /** Contesta la solicitud: esa IA puede ver y usar esa ventana. */
+  prestarVentana(solicitud: number, ventana: number): Promise<void>;
+  escritorioDeIa(hilo: number): Promise<EscritorioDeIa | null>;
+  recorteDeIa(hilo: number): Promise<ArrayBuffer>;
+  tomarEscritorio(hilo: number, tomada: boolean): Promise<void>;
+  quitarVentana(hilo: number): Promise<void>;
   /** Los archivos que hicieron las IAs y siguen ahí, del más nuevo al más viejo. */
   resultados(proyecto: number): Promise<Resultado[]>;
   /** `null`: la IA no ha informado cuánto ocupa. */
@@ -273,13 +335,21 @@ export interface Puente {
   cambiarAgente(id: number, ficha: Ficha): Promise<Agente>;
   encenderAgente(id: number, encendido: boolean): Promise<Agente>;
   quitarAgente(id: number): Promise<void>;
+  /** Los que el proyecto trae para las IAs y lo que dicen. No gasta. */
+  archivosDeIa(proyecto: number): Promise<DelProyecto>;
+  /** Gasta un mensaje de esa IA. Contesta cuando acaba. */
+  interpretarArchivos(proyecto: number, ia: Ia): Promise<void>;
+  detenerInterpretar(proyecto: number): Promise<void>;
+  /** `false`: vuelve a preguntar. */
+  noInterpretar(proyecto: number, no: boolean): Promise<void>;
+  encenderPropuesta(id: number, encendida: boolean): Promise<void>;
   /** Con quiénes los usan en ese proyecto. */
   conectores(proyecto: number): Promise<Conector[]>;
   /** Nace apagado. */
   crearConector(proyecto: number, ficha: FichaConector, ias: Ia[]): Promise<number>;
   cambiarConector(id: number, ficha: FichaConector): Promise<void>;
   /** `visto`: la ficha que se tiene delante. Lo abre una vez y puede tardar. */
-  encenderConector(id: number, visto: FichaConector): Promise<void>;
+  encenderConector(proyecto: number, id: number, visto: FichaConector): Promise<void>;
   apagarConector(id: number): Promise<void>;
   skills(proyecto: number): Promise<Skill[]>;
   /** Abre el diálogo del sistema. `null`: la persona lo cerró. */
@@ -324,6 +394,14 @@ export interface Puente {
   cambiarMaestra(vieja: string, nueva: string): Promise<void>;
   borrarBanco(): Promise<void>;
   /** Nunca traen la contraseña. */
+  /** Hasta dónde alcanza lo que corre en ese proyecto. */
+  aislamiento(proyecto: number): Promise<Proteccion>;
+  cambiarAislamiento(proyecto: number, restricciones: Restricciones): Promise<Proteccion>;
+  /** Intenta saltárselo de verdad, con una clave de mentira. */
+  comprobarAislamiento(proyecto: number): Promise<Comprobado[]>;
+  archivosTapados(proyecto: number): Promise<string[]>;
+  /** Los argumentos de Docker, con las claves de la última carpeta que devolvió `elegirCarpeta`. */
+  contenedorDeAws(region: string): Promise<string[]>;
   credenciales(): Promise<Credencial[]>;
   guardarCredencial(una: PorGuardar): Promise<Credencial>;
   borrarCredencial(id: string): Promise<void>;
@@ -338,6 +416,7 @@ export interface Puente {
   /** Cierra Malacate y la vuelve a abrir. */
   volverARespaldo(nombre: string): Promise<void>;
   consumo(filtro: Filtro, por: Por): Promise<Informe>;
+  usos(filtro: Filtro): Promise<InformeDeUsos>;
   /** `false`: la persona cerró el diálogo. */
   exportarConsumo(filtro: Filtro): Promise<boolean>;
   /** Lee los números de los registros de las IAs. No guarda nada. */
@@ -413,6 +492,29 @@ export const puenteTauri: Puente = {
   escribirTerminal: (hilo, texto) => pedir("escribir_terminal", { hilo, texto }),
   ajustarTerminal: (hilo, tamano) => pedir("ajustar_terminal", { hilo, tamano }),
   cerrarTerminal: (hilo) => pedir("cerrar_terminal", { hilo }),
+  extensiones: () => pedir("extensiones"),
+  ponerExtension: (cual, encendida) => pedir("poner_extension", { cual, encendida }),
+  dockerEstado: () => pedir("docker_estado"),
+  dockerContenedores: () => pedir("docker_contenedores"),
+  dockerMedidas: () => pedir("docker_medidas"),
+  dockerMover: (contenedor, orden) => pedir("docker_mover", { contenedor, orden }),
+  dockerRegistros: (contenedor, lineas) => pedir("docker_registros", { contenedor, lineas }),
+  dockerCorrer: (contenedor, orden) => pedir("docker_correr", { contenedor, orden }),
+  dockerImagenes: () => pedir("docker_imagenes"),
+  dockerQuitarImagen: (imagen) => pedir("docker_quitar_imagen", { imagen }),
+  dockerPrestar: (contenedor, acceso) => pedir("docker_prestar", { contenedor, acceso }),
+  basesConexiones: () => pedir("bases_conexiones"),
+  basesGuardar: (id, ficha) => pedir("bases_guardar", { id, ficha }),
+  basesQuitar: (id) => pedir("bases_quitar", { id }),
+  basesPrestar: (id, acceso) => pedir("bases_prestar", { id, acceso }),
+  basesAbrir: (id, clave) => pedir("bases_abrir", { id, clave }),
+  basesCerrar: (id) => pedir("bases_cerrar", { id }),
+  basesEstructura: (id) => pedir("bases_estructura", { id }),
+  basesColumnas: (id, tabla) => pedir("bases_columnas", { id, tabla }),
+  basesConsultar: (id, texto, confirmada) => pedir("bases_consultar", { id, texto, confirmada }),
+  basesDetener: (id) => pedir("bases_detener", { id }),
+  basesPerfiles: () => pedir("bases_perfiles"),
+  basesElegirArchivo: () => pedir("bases_elegir_archivo"),
   nubeRevisar: (proyecto, hilo) => pedir("nube_revisar", { proyecto, hilo }),
   nubePermitir: (proyecto, ia, si) => pedir("nube_permitir", { proyecto, ia, si }),
   nubeMandar: (proyecto, hilo, que, tamano) => pedir("nube_mandar", { proyecto, hilo, que, tamano }),
@@ -452,6 +554,12 @@ export const puenteTauri: Puente = {
   paginaDeIa: (hilo) => pedir("pagina_de_ia", { hilo }),
   tomarPagina: (hilo, tomada) => pedir("tomar_pagina", { hilo, tomada }),
   cerrarPagina: (hilo) => pedir("cerrar_pagina", { hilo }),
+  ventanasAbiertas: () => pedir("ventanas_abiertas"),
+  prestarVentana: (solicitud, ventana) => pedir("prestar_ventana", { solicitud, ventana }),
+  escritorioDeIa: (hilo) => pedir("escritorio_de_ia", { hilo }),
+  recorteDeIa: (hilo) => pedir("recorte_de_ia", { hilo }),
+  tomarEscritorio: (hilo, tomada) => pedir("tomar_escritorio", { hilo, tomada }),
+  quitarVentana: (hilo) => pedir("quitar_ventana", { hilo }),
   resultados: (proyecto) => pedir("resultados", { proyecto }),
   desglose: (hilo, ia) => pedir("desglose", { hilo, ia }),
   liberar: (hilo, ia) => pedir("liberar", { hilo, ia }),
@@ -483,10 +591,15 @@ export const puenteTauri: Puente = {
   cambiarAgente: (id, ficha) => pedir("cambiar_agente", { id, ficha }),
   encenderAgente: (id, encendido) => pedir("encender_agente", { id, encendido }),
   quitarAgente: (id) => pedir("quitar_agente", { id }),
+  archivosDeIa: (proyecto) => pedir("archivos_de_ia", { proyecto }),
+  interpretarArchivos: (proyecto, ia) => pedir("interpretar_archivos", { proyecto, ia }),
+  detenerInterpretar: (proyecto) => pedir("detener_interpretar", { proyecto }),
+  noInterpretar: (proyecto, no) => pedir("no_interpretar", { proyecto, no }),
+  encenderPropuesta: (id, encendida) => pedir("encender_propuesta", { id, encendida }),
   conectores: (proyecto) => pedir("conectores", { proyecto }),
   crearConector: (proyecto, ficha, ias) => pedir("crear_conector", { proyecto, ficha, ias }),
   cambiarConector: (id, ficha) => pedir("cambiar_conector", { id, ficha }),
-  encenderConector: (id, visto) => pedir("encender_conector", { id, visto }),
+  encenderConector: (proyecto, id, visto) => pedir("encender_conector", { proyecto, id, visto }),
   apagarConector: (id) => pedir("apagar_conector", { id }),
   skills: (proyecto) => pedir("skills", { proyecto }),
   elegirSkill: (proyecto, ias) => pedir("elegir_skill", { proyecto, ias }),
@@ -519,6 +632,11 @@ export const puenteTauri: Puente = {
   cerrarBanco: () => pedir("cerrar_banco"),
   cambiarMaestra: (vieja, nueva) => pedir("cambiar_maestra", { vieja, nueva }),
   borrarBanco: () => pedir("borrar_banco"),
+  aislamiento: (proyecto) => pedir("aislamiento", { proyecto }),
+  cambiarAislamiento: (proyecto, restricciones) => pedir("cambiar_aislamiento", { proyecto, restricciones }),
+  comprobarAislamiento: (proyecto) => pedir("comprobar_aislamiento", { proyecto }),
+  archivosTapados: (proyecto) => pedir("archivos_tapados", { proyecto }),
+  contenedorDeAws: (region) => pedir("contenedor_de_aws", { region }),
   credenciales: () => pedir("credenciales"),
   guardarCredencial: (una) => pedir("guardar_credencial", { una }),
   borrarCredencial: (id) => pedir("borrar_credencial", { id }),
@@ -529,6 +647,7 @@ export const puenteTauri: Puente = {
   guardarRespaldoEn: (nombre) => pedir("guardar_respaldo_en", { nombre }),
   volverARespaldo: (nombre) => pedir("volver_a_respaldo", { nombre }),
   consumo: (filtro, por) => pedir("consumo", { filtro, por }),
+  usos: (filtro) => pedir("usos", { filtro }),
   exportarConsumo: (filtro) => pedir("exportar_consumo", { filtro }),
   buscarConsumoAnterior: (proyecto) => pedir("buscar_consumo_anterior", { proyecto }),
   sumarConsumoAnterior: (proyecto) => pedir("sumar_consumo_anterior", { proyecto }),
@@ -559,6 +678,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   const t = textos.simulado;
   const oyentes = new Set<(aviso: Aviso) => void>();
   const avisar = (aviso: Aviso) => oyentes.forEach((cb) => cb(aviso));
+  const agentes = agentesSimulados();
   const sim = t.reparto;
   const regla = (i: number, tareas: Tarea[], usa: Ia[], otra_empresa = false): ReglaDeReparto => ({
     id: i + 1,
@@ -645,6 +765,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   ];
   let candidatos: Candidato[] = [];
   // Las escenas del relevo no la traen: taparía lo que enseñan.
+  const prestadas = new Map<number, EscritorioDeIa>();
   let pendientes: Solicitud[] = escena === "relevo" || escena === "espera" ? [] : [
     { id: 1, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false, programas: [] },
   ];
@@ -652,7 +773,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -737,6 +858,11 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       anotar(id, { tipo: "Mensaje", dato: titulo });
       anotar(id, inicio(ia));
     });
+  }
+  if (escena === "ventana") {
+    const accion = { tipo: "Manejar" as const, dato: { paso: "Pedir" as const, ventana: "", delicado: false, que: t.pideVentana } };
+    pendientes = [{ id: 9, hilo: 1, accion, motivo: t.motivoVentana, creada: Date.now(), recordable: false, programas: [] }];
+    hiloDe(1).estado = { tipo: "EsperaPermiso" };
   }
   if (escena === "permiso") {
     pendientes.push({ id: 2, hilo: 1, accion: { tipo: "Ejecutar", dato: { comando: t.comandoDudoso, carpeta: null } }, motivo: t.motivoDudoso, creada: Date.now(), recordable: true, programas: [] });
@@ -986,10 +1112,12 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       decisiones.push(nueva);
       return { ...nueva };
     },
-    ...agentesSimulados(),
+    ...agentes,
+    ...instruccionesSimuladas(agentes),
     ...capacidadesSimuladas(),
     ...terminalSimulada(),
     ...nubeSimulada(),
+    ...extensionesSimuladas(escena === "docker" || escena === "bases"),
     ...agendaSimulada(avisar),
     ...pipelinesSimulados(avisar),
     permisosPendientes: async () => [...pendientes],
@@ -1037,6 +1165,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async borrarBanco() {
       [banco, credenciales] = ["SinCrear", []];
     },
+    ...simularAislamiento(),
     credenciales: async () => [...credenciales],
     async guardarCredencial({ id, sitio, usuario, nota }) {
       const una: Credencial = { id: id ?? String(Date.now()), sitio, usuario, nota, cambiada: Date.now() };
@@ -1047,6 +1176,20 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       credenciales = credenciales.filter((c) => c.id !== id);
     },
     entrarCon: async (solicitud) => resolver(solicitud, true),
+    ventanasAbiertas: async () => t.ventanas.map(([app, titulo], i) => ({ id: i + 1, app: app!, titulo: titulo!, con_sesiones: app === "Firefox" })),
+    prestarVentana: async (solicitud, ventana) => {
+      const hilo = pendientes.find((s) => s.id === solicitud)?.hilo;
+      const [app, titulo] = t.ventanas[ventana - 1]!;
+      if (hilo !== undefined) prestadas.set(hilo, { app: app!, titulo: titulo!, tomada: false, ultimo: null, recorte: null });
+      await resolver(solicitud, true);
+    },
+    escritorioDeIa: async (hilo) => prestadas.get(hilo) ?? null,
+    recorteDeIa: async () => new ArrayBuffer(0),
+    tomarEscritorio: async (hilo, tomada) => {
+      const suya = prestadas.get(hilo);
+      if (suya) prestadas.set(hilo, { ...suya, tomada });
+    },
+    quitarVentana: async (hilo) => void prestadas.delete(hilo),
     respaldos: async () => [...respaldos],
     async respaldar() {
       const nuevo: Respaldo = { nombre: `${Date.now()}-pedido.sqlite`, cuando: Date.now(), clase: "Pedido", tamano: 4_300_000 };
@@ -1182,6 +1325,33 @@ function consumoSimulado(vacio: boolean) {
         filas: [...grupos].sort(([a], [b]) => a.localeCompare(b)).map(([clave, suyos]) => ({ clave, suma: sumar(suyos) })),
         precios: lista.some((t) => t.precio) ? "2026-12-23" : null,
       };
+    },
+    async usos(filtro: Filtro): Promise<InformeDeUsos> {
+      const lista = dentro(filtro);
+      // Qué se usó, en uno de cada cuántos turnos, y qué parte de sus tokens le toca.
+      const cosas: { clase: ClaseDeUso; nombre: string; plugin: string | null; cada: number; parte: number; subagente?: string; herramientas?: [string, number][] }[] = [
+        { clase: "Skill", nombre: textos.simulado.nombreSkill, plugin: null, cada: 2, parte: 0.6 },
+        { clase: "Skill", nombre: "facturas", plugin: "tienda", cada: 3, parte: 0.3 },
+        { clase: "Plugin", nombre: "tienda", plugin: null, cada: 3, parte: 0.4 },
+        { clase: "Conector", nombre: "Inventario", plugin: null, cada: 3, parte: 0.2, herramientas: [["buscar_pedidos", 31], ["crear_pedido", 9]] },
+        { clase: "Conector", nombre: "Malacate", plugin: null, cada: 7, parte: 0.1, herramientas: [["delegar", 13]] },
+        { clase: "Subagente", nombre: "Explore", plugin: null, cada: 4, parte: 0.2, subagente: "Explore" },
+      ];
+      const medir = (suyos: Turno[], parte: number): SumaDeUso => {
+        const con = suyos.filter((t) => t.ia !== "Antigravity");
+        const s = sumar(con);
+        const de = (n: number | null) => (con.length && n !== null ? Math.round(n * parte) : null);
+        return { veces: suyos.reduce((n, t) => n + Math.ceil(t.peso / 2), 0), fallas: 0, turnos: suyos.length, sin_tokens: suyos.length - con.length, sin_salida: 0, entrada_nueva: de(s.entrada_nueva), cache_leida: de(s.cache_leida), cache_escrita: de(s.cache_escrita), salida: de(s.salida), equivalente: Math.round(s.equivalente * parte), sin_precio: 0, estimado: s.estimado };
+      };
+      const filas = cosas.flatMap(({ clase, nombre, plugin, cada, parte, subagente = null, herramientas = [] }) => {
+        const suyos = lista.filter((t, i) => i % cada === 0 && (clase !== "Subagente" || t.ia === "Claude"));
+        if (!suyos.length) return [];
+        const quienes = new Map<string, Turno[]>();
+        for (const t of suyos) quienes.set(`${t.hilo} ${t.ia}`, [...(quienes.get(`${t.hilo} ${t.ia}`) ?? []), t]);
+        const partes = [...quienes.values()].map((de) => ({ proyecto: de[0]!.proyecto, hilo: de[0]!.hilo, ia: de[0]!.ia, subagente, suma: medir(de, parte) }));
+        return [{ clase, nombre, plugin, suma: medir(suyos, parte), partes, herramientas }];
+      });
+      return { turnos: lista.length, sin_anotar: lista.length ? 4 : 0, filas, precios: lista.some((t) => t.precio) ? "2026-12-23" : null };
     },
     exportarConsumo: async (_filtro: Filtro) => true,
     buscarConsumoAnterior: async () => ({ ...anterior, sumados: sumado }),

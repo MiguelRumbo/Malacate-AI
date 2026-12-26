@@ -147,6 +147,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: true,
             agenda: true,
             navegador: true,
+            escritorio: false,
             nube: false,
             buscar_versiones: true,
         }
@@ -166,6 +167,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: true,
             agenda: true,
             navegador: true,
+            escritorio: false,
             nube: false,
             buscar_versiones: true,
         },
@@ -186,6 +188,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: false,
             agenda: false,
             navegador: false,
+            escritorio: true,
             nube: true,
             buscar_versiones: false,
         },
@@ -208,6 +211,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             terminal: false,
             agenda: false,
             navegador: false,
+            escritorio: true,
             nube: true,
             buscar_versiones: false,
         }

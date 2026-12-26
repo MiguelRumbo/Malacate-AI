@@ -1,7 +1,7 @@
-//! Contrato de `permisos`, versión 0.10.0.
+//! Contrato de `permisos`, versión 0.14.0.
 
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -63,6 +63,24 @@ pub enum Accion {
         /// La dirección, el elemento o lo que se escribe, tal cual.
         que: String,
     },
+    /// En la ventana de otra app que la persona prestó. La pregunta la hace la app.
+    Manejar {
+        paso: PasoEscritorio,
+        /// «Blender: castillo.blend». Vacía al pedir una.
+        ventana: String,
+        /// Suena a borrar, enviar, comprar o cerrar.
+        delicado: bool,
+        /// Lo que va a hacer, con las palabras de la IA y lo que se manda de verdad.
+        que: String,
+    },
+    /// Con algo que la persona prestó desde una extensión. La pregunta la hace la app.
+    Extension {
+        paso: PasoExtension,
+        /// «Docker: tienda-web».
+        donde: String,
+        /// La orden o la consulta, tal cual.
+        que: String,
+    },
     /// No pide hacer nada: espera lo que la persona conteste.
     Preguntar {
         preguntas: Vec<Pregunta>,
@@ -101,6 +119,29 @@ pub enum PasoWeb {
     Escribir,
     /// Malacate escribe el usuario y la contraseña que elija la persona. La IA no los ve.
     Entrar,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum PasoEscritorio {
+    /// La persona elige qué ventana presta.
+    Pedir,
+    Ver,
+    /// Mover el ratón, pulsar, arrastrar o girar la rueda.
+    Raton,
+    /// Escribir o pulsar teclas.
+    Teclado,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum PasoExtension {
+    /// Qué le prestó la persona y cómo está.
+    Ver,
+    /// Registros o filas: su contenido le llega a la IA.
+    Leer,
+    /// Puede cambiar o borrar algo.
+    Cambiar,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -190,6 +231,9 @@ pub enum ErrorPermisos {
 }
 
 pub trait Permisos: Send + Sync {
+    /// La capa de Malacate, igual en todos los modos: por qué debe decidirlo la persona. `None`: que siga el modo de la
+    /// IA.
+    fn filtrar(&self, accion: &Accion, lugar: &Lugar) -> Option<String>;
     fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto;
     fn pedir(
         &self,
@@ -213,6 +257,9 @@ pub trait Permisos: Send + Sync {
     fn permitir_programas(&self, id: i64) -> Result<(), ErrorPermisos>;
     fn reglas(&self, proyecto: i64) -> Result<Vec<Regla>, ErrorPermisos>;
     fn agregar_freno(&self, proyecto: i64, texto: &str) -> Result<Regla, ErrorPermisos>;
+    /// Lo mismo que `permitir_siempre`, sin que nadie lo haya pedido: la persona lo eligió de una lista. Solo un comando
+    /// que hoy preguntaría y se puede recordar; con uno que ya procede, `YaEsta`.
+    fn permitir_comando(&self, proyecto: i64, carpeta: &Path, comando: &str) -> Result<Regla, ErrorPermisos>;
     fn quitar_regla(&self, id: i64) -> Result<(), ErrorPermisos>;
     fn pendientes(&self) -> Result<Vec<Solicitud>, ErrorPermisos>;
     /// Vence lo pendiente de un hilo, o todo con `None`.

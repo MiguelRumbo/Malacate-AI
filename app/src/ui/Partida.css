@@ -1,0 +1,158 @@
+/* Una lista a la izquierda y lo elegido a la derecha. */
+.partida {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 280px minmax(0, 1fr);
+  min-height: 0;
+  container: partida / inline-size;
+}
+
+.partida-lista {
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  padding: 12px 12px 24px;
+  border-right: 1px solid var(--linea-suave);
+}
+
+.partida-lista > .boton {
+  align-self: flex-start;
+  margin: 4px 12px 8px;
+}
+
+.partida-lista h2 {
+  margin: 16px 12px 6px;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.partida-lista ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.partida-lista > p {
+  margin: 8px 12px;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.partida-lista li button {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.partida-lista li button:hover,
+.partida-lista li button[aria-current] {
+  background: var(--hundido);
+}
+
+.partida-lista li button[aria-current] > span {
+  font-weight: 700;
+}
+
+.partida small {
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.partida-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 24px 32px 40px;
+}
+
+.partida-detalle h2,
+.partida-detalle h3 {
+  margin: 0;
+}
+
+.partida-detalle h2 {
+  font-size: 22px;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+}
+
+.partida-detalle h3 {
+  font-size: 15px;
+}
+
+.partida-detalle p {
+  max-width: var(--columna);
+  margin: 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.partida [role="alert"] {
+  color: var(--grana-texto);
+  overflow-wrap: anywhere;
+}
+
+.partida-botones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.partida-datos {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 16px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.partida-datos dt {
+  color: var(--tinta3);
+  font-weight: 400;
+}
+
+.partida-datos dd {
+  margin: 0;
+}
+
+.partida-seguro {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: var(--columna);
+  padding: 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+}
+
+.partida pre {
+  max-height: 420px;
+  margin: 0;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: var(--radio-boton);
+  background: var(--hundido);
+  font-size: 12.5px;
+  line-height: 19px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@container (max-width: 640px) {
+  .partida {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}

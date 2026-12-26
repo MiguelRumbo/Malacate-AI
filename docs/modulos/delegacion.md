@@ -1,7 +1,7 @@
 # Módulo `delegacion`
 
 - Estado: construido, etapa 2 (corte 2B), con IAs simuladas. Falta probarlo con las reales y en Windows 11
-- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.6.0
 - Código: `crates/modulos/delegacion/` · sin pantalla propia
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23 ([ADR 0007](../adr/0007-reparto-y-delegacion.md), [ADR 0016](../adr/0016-servidor-de-ayudantes.md))
 
@@ -14,7 +14,8 @@ Deja que la IA de un hilo pida ayuda a otras IAs, con una herramienta local por 
 | Expone (`Delegacion`) | Qué hace |
 |---|---|
 | `abrir(hilo, alcance)` | Crea la llave del turno; la anterior de ese hilo deja de servir. `None` si no se pudo |
-| `cerrar(hilo)` | La llave deja de servir y su archivo se borra |
+| `filtro(hilo)` | Con qué consulta la CLI antes de cada acción. `None` si no se pudo |
+| `cerrar(hilo)` | Las llaves dejan de servir y sus archivos se borran |
 | `conectar(ayudantes)` | A quién le pide las cosas; una vez, al arrancar |
 
 Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contrato expone `ModuloDelegacion::abrir(datos, programa)` y `puente(archivo, entrada, salida)`, que `app` usa al arrancar.
@@ -29,7 +30,7 @@ Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contr
 | `proponer_recuerdo` | `texto`, hasta 2,000 caracteres | que quedó propuesta; la persona decide. En cualquier hilo que no sea ayudante |
 | `proponer_hilos` | `partes`: de 1 a 8 con `titulo`, `objetivo` y `tarea` | que quedó guardada; la persona decide. Solo en el chat principal |
 
-Además, las de los [conectores](capacidades.md) que la persona encendió para esa IA. Con `Alcance::Nada`, solo esas: así llegan aunque los ayudantes estén apagados.
+Además, las de los [conectores](capacidades.md) que la persona encendió para esa IA. También las del [navegador](navegador.md) y las del [escritorio](escritorio.md), si están encendidos. Con `Alcance::Nada`, solo esas: así llegan aunque los ayudantes estén apagados.
 
 `delegar` responde al instante porque Codex corta una herramienta a los 60 segundos. Un fallo llega como resultado con `isError` y un texto que dice qué hacer. Las instrucciones del servidor explican el uso e incluyen los consejos del proyecto. De cada [agente](agentes.md) encendido se dicen su nombre y las primeras 160 letras de lo que hace.
 
@@ -42,7 +43,15 @@ La CLI abre el propio programa de Malacate con `ayudantes <archivo>`. El archivo
 3. La app contesta una línea, o nada si era notificación, y cierra.
 4. Si la app no contesta y el mensaje llevaba `id`, el puente devuelve un error con ese `id`.
 
-Límites: 1 MB por mensaje; 2 s para presentar la llave y 10 s para el mensaje y para la respuesta, contados en total y no por lectura; un conector tiene hasta 28 minutos, porque puede esperar a la persona; 64 conexiones a la vez; la respuesta de un ayudante se corta a 200 000 caracteres.
+Límites: 1 MB por mensaje; 2 s para presentar la llave y 10 s para el mensaje y para la respuesta, contados en total y no por lectura; un conector tiene hasta 28 minutos, porque puede esperar a la persona; 64 conexiones a la vez; la respuesta de un ayudante se corta a 200 000 caracteres. Una respuesta puede llevar imágenes (`Dicho`), y entonces la línea llega hasta 5 MB.
+
+### El filtro
+
+Es la misma puerta con otra llave, que solo sirve para consultar ([ADR 0045](../adr/0045-permisos-en-dos-capas.md)). La CLI abre `malacate filtro <archivo>` antes de cada acción y le pasa lo que va a hacer; `Ayudantes::filtrar` contesta. **Solo sale con 0 si procede.** Sin app, con respuesta rota, tarde o con la llave vencida, no procede.
+
+### Por dirección web
+
+Codex encerrado en Windows no puede abrir programas para sus herramientas. Ahí recibe las mismas por HTTP en `127.0.0.1`, con la llave en la cabecera y nunca en la dirección.
 
 ## Amenazas y controles
 

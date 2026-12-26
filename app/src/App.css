@@ -206,6 +206,10 @@
   font-weight: 400;
 }
 
+.app-accesos .app-extension {
+  padding-left: 24px;
+}
+
 .app-accesos .urge svg {
   color: var(--grana-texto);
 }

@@ -36,7 +36,7 @@ export function capacidadesSimuladas(): Suyo {
     async cambiarConector(id, ficha) {
       Object.assign(suyo(id), { ficha: structuredClone(ficha), estado: { tipo: "Apagado" } });
     },
-    async encenderConector(id) {
+    async encenderConector(_, id) {
       Object.assign(suyo(id), { estado: { tipo: "Listo" }, herramientas: textos.simulado.herramientas.map(([nombre, detalle]) => ({ nombre, detalle })) });
     },
     async apagarConector(id) {

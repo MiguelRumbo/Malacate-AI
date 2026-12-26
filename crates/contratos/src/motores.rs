@@ -1,5 +1,6 @@
-//! Contrato de `motores`, versión 0.7.0.
+//! Contrato de `motores`, versión 0.9.0.
 
+use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -50,10 +51,37 @@ pub struct ServidorAyudantes {
     pub argumentos: Vec<String>,
     /// El archivo con la llave del turno. Una IA encerrada también tiene que poder leerlo.
     pub llave: Option<PathBuf>,
+    /// El mismo servidor por HTTP, para la CLI que encerrada no puede abrir programas.
+    pub web: Option<PorWeb>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct PorWeb {
+    pub url: String,
+    pub llave: String,
+}
+
+/// Sin la llave: esto llega a los registros.
+impl fmt::Debug for PorWeb {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "PorWeb({})", self.url)
+    }
+}
+
+/// El programa con que la CLI consulta a Malacate antes de cada acción (ADR 0045). Sale con 0 si procede; con cualquier
+/// otra cosa, no.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Filtro {
+    pub programa: PathBuf,
+    pub argumentos: Vec<String>,
+    /// El archivo con su llave, que solo sirve para consultar.
+    pub llave: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pedido {
+    /// De quién es, para saber qué puede alcanzar. `None`: no es de ninguno.
+    pub proyecto: Option<i64>,
     pub carpeta: PathBuf,
     pub mensaje: String,
     pub modo: Modo,
@@ -62,6 +90,10 @@ pub struct Pedido {
     /// Id que entregó antes `EventoMotor::Sesion` de la misma IA.
     pub sesion_previa: Option<String>,
     pub ayudantes: Option<ServidorAyudantes>,
+    pub filtro: Option<Filtro>,
+    /// Las skills y las herramientas que le da Malacate: con sus nombres se anota lo que use.
+    pub skills: Vec<SkillDada>,
+    pub ofrecidas: Vec<Ofrecida>,
     /// Carpetas de fuera que puede leer, nunca cambiar.
     pub lecturas: Vec<PathBuf>,
     /// PNG, JPEG o WebP, que la persona mandó con el mensaje.
@@ -99,6 +131,38 @@ pub struct Consumo {
     pub razonamiento: Option<u64>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ClaseDeUso {
+    Skill,
+    /// Junta lo de sus skills, conectores y subagentes, sin contar dos veces una misma respuesta.
+    Plugin,
+    /// Un servidor MCP.
+    Conector,
+    /// Uno que la CLI abre por dentro. Los ayudantes de Malacate son hilos.
+    Subagente,
+}
+
+/// Algo que una IA usó en un turno. Una fila por cada cosa y por quién la usó.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct UsoAnotado {
+    pub clase: ClaseDeUso,
+    pub nombre: String,
+    /// El que lo trae, si la CLI lo dice.
+    pub plugin: Option<String>,
+    /// El subagente que lo usó. `None`: la conversación principal.
+    pub subagente: Option<String>,
+    /// Cero si solo lo heredó de quien lo abrió.
+    pub veces: u32,
+    pub fallas: u32,
+    /// De un conector: cada herramienta y cuántas veces.
+    pub herramientas: Vec<(String, u32)>,
+    /// Los de las respuestas en que intervino, uno por modelo. Una respuesta puede contar en varias filas. `None`: la IA
+    /// no informa los de cada respuesta.
+    pub tokens: Option<Vec<Consumo>>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SolicitudPermiso {
     pub id: String,
@@ -123,6 +187,12 @@ pub enum EventoMotor {
         bien: bool,
         salida: String,
     },
+    /// Archivos que la CLI dice haber leído. `sola`: los cargó al empezar, sin que nadie se lo pidiera. La que no lo
+    /// informa no manda nada.
+    Leyo {
+        rutas: Vec<PathBuf>,
+        sola: bool,
+    },
     /// El turno queda detenido hasta `Sesion::responder`.
     Permiso(SolicitudPermiso),
     Cuota(Vec<Ventana>),
@@ -132,6 +202,8 @@ pub enum EventoMotor {
     },
     /// Uno por modelo, justo antes de terminar.
     Consumo(Consumo),
+    /// Todo lo que usó en el turno, justo antes de terminar.
+    Uso(UsoAnotado),
     Limite {
         reinicio: Option<i64>,
         detalle: String,
@@ -187,9 +259,18 @@ pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
     /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
     fn modos(&self) -> Vec<Modo>;
-    /// En ese modo, lo que corre no puede salir a internet aunque la persona lo permita.
-    fn sin_internet(&self, _: Modo) -> bool {
+    /// Dice qué archivos de instrucciones carga al empezar.
+    fn dice_que_carga(&self) -> bool {
         false
+    }
+    /// Consulta a `Pedido.filtro` antes de cada acción. Sin él no se abre en Sin freno.
+    fn filtra(&self) -> bool {
+        false
+    }
+    /// Qué quiere hacer, según lo que su CLI le mandó al filtro. `None`: nada que le toque a Malacate, como anotar sus
+    /// pendientes.
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        Some(Accion::Desconocida { que: dicho.chars().take(200).collect() })
     }
     fn version(&self) -> Result<String, ErrorMotor>;
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;

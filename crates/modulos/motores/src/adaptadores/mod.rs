@@ -4,11 +4,48 @@ pub mod antigravity;
 pub mod claude;
 pub mod codex;
 pub mod simulado;
+mod usos;
 
-use contratos::motores::EventoMotor;
-use contratos::permisos::{Opcion, Pregunta};
+use contratos::motores::{ErrorMotor, EventoMotor, Pedido};
+use contratos::permisos::{Modo, Opcion, Pregunta};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+
+/// Lo que la CLI espera al filtro, en segundos. Más que lo que Malacate se da para contestar: al agotarse, Codex deja
+/// pasar la acción.
+pub(crate) const PARA_EL_FILTRO: u64 = contratos::delegacion::ESPERA_MAXIMA.as_secs() + 5 * 60;
+
+/// Sin filtro, el modo propio de la IA no basta: Auto consulta todo a Malacate, y Sin freno no se abre (ADR 0045).
+pub(crate) fn con_o_sin_filtro(pedido: &mut Pedido) -> Result<(), ErrorMotor> {
+    match pedido.modo {
+        _ if pedido.filtro.is_some() => {}
+        Modo::Auto => pedido.modo = Modo::Preguntar,
+        Modo::SinFreno => {
+            return Err(ErrorMotor::Falla(
+                "No pude poner el filtro de Malacate, y sin él no se abre en Acceso completo. Cierra y vuelve a abrir la \
+                 app"
+                    .into(),
+            ));
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Una versión que no se entiende se acepta: será más nueva que este código.
+pub(crate) fn exigir_version(cual: &str, dicha: &str, minima: [u32; 3]) -> Result<(), ErrorMotor> {
+    let numero = dicha.split_whitespace().find(|p| p.starts_with(|c: char| c.is_ascii_digit())).unwrap_or_default();
+    let partes: Vec<u32> = numero.split(['.', '-']).take(3).map_while(|p| p.parse().ok()).collect();
+    if partes.len() < 2 || partes >= minima[..].to_vec() {
+        return Ok(());
+    }
+    let [a, b, c] = minima;
+    Err(ErrorMotor::Falla(format!(
+        "Actualiza {cual}: tienes la {numero} y hace falta la {a}.{b}.{c} o una posterior. En las anteriores Malacate no \
+         puede revisar lo que hace. Se actualiza con «{} update»",
+        cual.to_lowercase()
+    )))
+}
 
 /// Señales de cuota agotada. Solo se busca en mensajes de error de la CLI.
 pub(crate) fn es_limite(error: &str) -> bool {
@@ -54,6 +91,16 @@ fn base64(datos: &[u8]) -> String {
         }
     }
     salida
+}
+
+/// Los archivos que enseña un comando, si es de los que solo enseñan: `cat CLAUDE.md`. Lo demás no se adivina.
+pub(crate) fn leidos_por(comando: &str) -> Vec<PathBuf> {
+    let palabras = comando.split_whitespace().map(|p| p.trim_matches(['"', '\'']));
+    let mut palabras = palabras.take_while(|p| !p.contains(['|', ';', '&', '>', '<']));
+    if !palabras.next().is_some_and(|p| ["cat", "head", "tail", "less", "nl", "bat"].contains(&p)) {
+        return Vec::new();
+    }
+    palabras.filter(|p| !p.starts_with('-')).map(PathBuf::from).collect()
 }
 
 /// La CLI manda el texto a pedazos y después entero: se entrega una sola vez.
@@ -224,6 +271,16 @@ mod pruebas {
         assert_eq!((vivo.entero("A"), vivo.entero("B"), vivo.entero("  ")), (None, None, None));
         vivo.pedazo("otra cosa");
         assert_eq!(vivo.entero("Esto"), texto("Esto"));
+    }
+
+    #[test]
+    fn rf_87_solo_cuenta_lo_que_un_comando_ensena() {
+        let lee = |c: &str| leidos_por(c).iter().map(|r| r.display().to_string()).collect::<Vec<_>>();
+        assert_eq!(lee("cat CLAUDE.md 'docs/x.md' | head"), ["CLAUDE.md", "docs/x.md"]);
+        assert_eq!(lee("head -n20 AGENTS.md"), ["AGENTS.md"]);
+        for nada in ["rm CLAUDE.md", "echo cat CLAUDE.md", "", "git add AGENTS.md", "cat"] {
+            assert!(lee(nada).is_empty(), "{nada}");
+        }
     }
 
     #[test]

@@ -54,37 +54,38 @@ fn nombres(accion: &Accion, lugar: &Lugar) -> Vec<String> {
             vec![llano(&format!("{conector}/{herramienta}")), llano(datos)]
         }
         Accion::Navegar { sitio, que, .. } => vec![llano(sitio), llano(que)],
+        Accion::Manejar { ventana, que, .. } => vec![llano(ventana), llano(que)],
+        Accion::Extension { donde, que, .. } => vec![llano(donde), llano(que)],
         // Contestar no hace nada: ningún freno le toca.
         Accion::Preguntar { .. } => Vec::new(),
         Accion::Desconocida { que } => vec![llano(que)],
     }
 }
 
-/// Un freno siempre gana, menos en Sin freno. Un permiso no vale en Plan ni en Preguntar, y solo donde el freno fijo no encontró nada más que la duda.
+/// Lo que la persona quiso que siempre se le pregunte.
+pub fn freno_de(accion: &Accion, lugar: &Lugar, reglas: &[Regla]) -> Option<String> {
+    let nombres = nombres(accion, lugar);
+    let frenos = reglas.iter().filter(|r| r.clase == ClaseRegla::Freno);
+    let suyo = |r: &&Regla| nombres.iter().any(|n| n.contains(llano(&r.texto).trim_end_matches('/')));
+    frenos.into_iter().find(suyo).map(|r| format!("Lo detiene tu freno «{}»", r.texto))
+}
+
+/// Un freno siempre gana. Un permiso no vale en Plan ni en Preguntar, y solo donde el freno fijo no encontró nada más que la duda.
 pub fn aplicar(modo: Modo, accion: &Accion, lugar: &Lugar, reglas: &[Regla], veredicto: Veredicto) -> Veredicto {
     let permitido =
         permiso_de(accion).is_some_and(|(clase, texto)| reglas.iter().any(|r| r.clase == clase && r.texto == texto));
     let recordada = permitido && matches!(veredicto, Veredicto::Preguntar { recordable: true, .. });
-    if modo == Modo::SinFreno {
-        return if recordada { Veredicto::Permitir } else { veredicto };
-    }
     if matches!(veredicto, Veredicto::Negar { .. }) {
         return veredicto;
     }
-    let nombres = nombres(accion, lugar);
-    let freno = reglas
-        .iter()
-        .filter(|r| r.clase == ClaseRegla::Freno)
-        .find(|r| nombres.iter().any(|n| n.contains(llano(&r.texto).trim_end_matches('/'))));
-    if let Some(freno) = freno {
-        let suyo = format!("Lo detiene tu freno «{}»", freno.texto);
+    if let Some(suyo) = freno_de(accion, lugar, reglas) {
         let motivo = match veredicto {
             Veredicto::Preguntar { motivo, .. } => format!("{motivo}; {suyo}"),
             _ => suyo,
         };
         return Veredicto::Preguntar { motivo, recordable: false, programas: Vec::new() };
     }
-    if modo == Modo::Auto && recordada { Veredicto::Permitir } else { veredicto }
+    if matches!(modo, Modo::Auto | Modo::SinFreno) && recordada { Veredicto::Permitir } else { veredicto }
 }
 
 /// Cómo se guarda el permiso de una acción que se puede recordar.

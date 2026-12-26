@@ -14,11 +14,13 @@ Oficios con instrucciones propias, que hace la IA que toque.
 |---|---|---|
 | `todos` | Los del proyecto. La primera vez pone los ocho de fábrica | |
 | `uno` | Uno, también apagado | `NoExiste` |
-| `crear`, `cambiar` | Guarda la ficha. Nombre único en el proyecto, hasta 40 letras; instrucciones hasta 4,000 | `NombreVacio`, `TextoVacio`, `MuyLargo`, `YaEsta`, `ConSecreto` |
+| `crear`, `cambiar` | Guarda la ficha. Nombre único en el proyecto, hasta 40 letras; instrucciones hasta 16,000 | `NombreVacio`, `TextoVacio`, `MuyLargo`, `YaEsta`, `ConSecreto` |
 | `encender` | Apagado, ni la persona ni una IA lo pueden pedir | `NoExiste` |
 | `quitar` | Sus hilos siguen, sin sus instrucciones | `NoExiste` |
 
 El módulo solo guarda fichas. `hilos` las aplica al abrir un hilo o un ayudante, y `delegacion` se las enseña a las IAs.
+
+Los que trae un proyecto llegan por [`instrucciones`](instrucciones.md), apagados.
 
 ## Dependencias
 

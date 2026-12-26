@@ -11,7 +11,9 @@ mod portapapeles;
 mod taller;
 mod vista;
 
+use contratos::avisos::Aviso;
 use contratos::hilos::Estado;
+use contratos::permisos::{Accion, Solicitud};
 use contratos::respaldos::Respaldo;
 use std::error::Error;
 use std::ffi::OsString;
@@ -24,6 +26,10 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuil
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 fn main() -> ExitCode {
+    // Así se abre a sí misma para encerrar a una IA (ADR 0042).
+    if let Some(codigo) = aislamiento::atender(std::env::args_os().skip(1)) {
+        return codigo;
+    }
     // Así lo abre la CLI de una IA para pedir ayudantes: sin ventana, solo pasa mensajes a la app (ADR 0016).
     let mut argumentos = std::env::args_os().skip(1);
     let primero = argumentos.next();
@@ -34,6 +40,17 @@ fn main() -> ExitCode {
     if primero.as_ref().is_some_and(|a| a == demo_conector::ARGUMENTO) {
         demo_conector::atender();
         return ExitCode::SUCCESS;
+    }
+    // Y así lo abre antes de cada acción, para saber si procede (ADR 0045).
+    if primero.as_ref().is_some_and(|a| a == "filtro") {
+        let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
+        return match delegacion::filtro(llave.as_ref(), std::io::stdin().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(por_que) => {
+                eprintln!("{por_que}");
+                ExitCode::from(2)
+            }
+        };
     }
     if primero.is_some_and(|a| a == "ayudantes") {
         let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
@@ -97,6 +114,11 @@ fn main() -> ExitCode {
             comandos::cambiar_agente,
             comandos::encender_agente,
             comandos::quitar_agente,
+            comandos::archivos_de_ia,
+            comandos::interpretar_archivos,
+            comandos::detener_interpretar,
+            comandos::no_interpretar,
+            comandos::encender_propuesta,
             comandos::conectores,
             comandos::crear_conector,
             comandos::cambiar_conector,
@@ -159,6 +181,11 @@ fn main() -> ExitCode {
             comandos::quitar_regla,
             comandos::ajustes,
             comandos::cambiar_ajustes,
+            comandos::aislamiento,
+            comandos::cambiar_aislamiento,
+            comandos::comprobar_aislamiento,
+            comandos::archivos_tapados,
+            comandos::contenedor_de_aws,
             comandos::banco,
             comandos::crear_banco,
             comandos::abrir_banco,
@@ -186,7 +213,31 @@ fn main() -> ExitCode {
             comandos::nube_mandados,
             comandos::nube_olvidar,
             comandos::nube_ver,
+            comandos::extensiones,
+            comandos::poner_extension,
+            comandos::docker_estado,
+            comandos::docker_contenedores,
+            comandos::docker_medidas,
+            comandos::docker_mover,
+            comandos::docker_registros,
+            comandos::docker_correr,
+            comandos::docker_imagenes,
+            comandos::docker_quitar_imagen,
+            comandos::docker_prestar,
+            comandos::bases_conexiones,
+            comandos::bases_guardar,
+            comandos::bases_quitar,
+            comandos::bases_prestar,
+            comandos::bases_abrir,
+            comandos::bases_cerrar,
+            comandos::bases_estructura,
+            comandos::bases_columnas,
+            comandos::bases_consultar,
+            comandos::bases_detener,
+            comandos::bases_perfiles,
+            comandos::bases_elegir_archivo,
             comandos::consumo,
+            comandos::usos,
             comandos::exportar_consumo,
             comandos::buscar_consumo_anterior,
             comandos::sumar_consumo_anterior,
@@ -223,6 +274,12 @@ fn main() -> ExitCode {
             vista::pagina_de_ia,
             vista::tomar_pagina,
             vista::cerrar_pagina,
+            comandos::ventanas_abiertas,
+            comandos::prestar_ventana,
+            comandos::escritorio_de_ia,
+            comandos::recorte_de_ia,
+            comandos::tomar_escritorio,
+            comandos::quitar_ventana,
         ]))
         .setup(|app| {
             if let Err(error) = preparar(app.handle()) {
@@ -293,11 +350,12 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let datos = carpeta_de_datos(std::env::var_os("MALACATE_DATOS"), || app.path().app_data_dir())?;
     let datos = if simulado { datos.join("simulado") } else { datos };
     let casa = app.path().home_dir()?;
-    let (motores, registros, lugares) = if simulado {
-        (demo::motores(), demo::registros(&datos), taller::lugares(&demo_conector::casa(&datos)))
+    let (registros, lugares) = if simulado {
+        (demo::registros(&datos), taller::lugares(&demo_conector::casa(&datos)))
     } else {
-        (taller::motores(&datos), taller::registros(&casa), taller::lugares(&casa))
+        (taller::registros(&casa), taller::lugares(&casa))
     };
+    let motores = |aislamiento| if simulado { demo::motores() } else { taller::motores(aislamiento) };
     let mut taller = Taller::abrir(&datos, &casa, motores, registros, lugares)?;
     if simulado {
         demo_conector::poner(&*taller.capacidades);
@@ -324,6 +382,13 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let pantalla = app.clone();
     std::thread::spawn(move || {
         for aviso in avisos {
+            // La otra app quedó adelante y tapa la pregunta.
+            if let Aviso::Permiso(Solicitud { accion: Accion::Manejar { .. }, .. }) = &aviso
+                && let Some(ventana) = pantalla.get_webview_window("principal")
+            {
+                let _ = ventana.set_focus();
+                let _ = ventana.request_user_attention(Some(tauri::UserAttentionType::Critical));
+            }
             let _ = pantalla.emit_to("principal", "aviso", aviso);
         }
     });

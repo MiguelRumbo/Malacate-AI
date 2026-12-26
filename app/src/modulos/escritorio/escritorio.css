@@ -1,0 +1,55 @@
+.escritorio-elegir {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+}
+
+.escritorio-elegir legend {
+  padding: 0 0 4px;
+}
+
+.escritorio-elegir label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0;
+  overflow-wrap: anywhere;
+}
+
+.escritorio-elegir span {
+  font-weight: 400;
+}
+
+.escritorio-ia {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  background: var(--alzado);
+}
+
+.escritorio-ia .imagen:not(.grande) img {
+  max-width: 160px;
+}
+
+.escritorio-ia > div {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.escritorio-ia span {
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

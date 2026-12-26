@@ -16,7 +16,7 @@
 | Función | Nota | Por qué | Qué la sube |
 |---|---|---|---|
 | Relevo entre IAs | 7 | Claude → Codex → Antigravity continuaron una tarea real | Ver un límite que se agota de verdad |
-| Motor de las tres IAs | 7 | 11 mensajes reales; detener, negar y retomar funcionan | «Sin freno» y archivos adjuntos con las reales; Antigravity solo trabaja en Linux |
+| Motor de las tres IAs | 7 | 11 mensajes reales; detener, negar y retomar funcionan | «Acceso completo» y archivos adjuntos con las reales; Antigravity solo trabaja en Linux |
 | Permisos | 7 | Negar frenó pruebas y publicaciones reales | Una IA que no pida permiso sigue siendo un riesgo: medir cuáles acciones no avisa cada una |
 | Cambios y copias de Git | 7 | Se prueba con Git de verdad, también con repositorios hostiles | Un proyecto grande suyo y Windows |
 | Terminal | 7 | Una de verdad por hilo, vista en la ventana | Windows y macOS |
@@ -24,6 +24,7 @@
 | Vista previa con notas | 6 | Señalar, juntar notas o pedir el cambio en el momento, y la página se recarga al terminar la IA. En Linux la nota lleva cómo se ve | Que una IA real la aproveche; la imagen en Windows y macOS |
 | Navegador que la IA controla | 5 | Abre, lee, pulsa y escribe en su ventana vacía; en internet pregunta cada paso y se puede tomar el control. Resistió una página hostil | Un sitio de internet de verdad, IAs reales y sitios que rechazan ventanas incrustadas |
 | Banco de contraseñas | 5 | La IA pide entrar y Malacate escribe la clave; se buscó en la conversación, la base y los registros y no está. Con páginas y claves de mentira | Un sitio de verdad, y que otra persona revise el cifrado |
+| Usar otras apps | 5 | En Blender de verdad hizo y guardó una casa con ratón y teclado, y un faro por su conector. Quien daba los pasos era Claude al construirlo o una IA simulada, en Linux con X11. En Windows, solo una ventana de prueba | Las tres IAs desde Malacate, su Windows y leer los botones |
 | Lo que ofrecen las CLI | 5 | Preguntas con botones, texto en vivo, imágenes, formato fijo, seguir por otro camino y sus revisores, con IAs simuladas | Que las reales contesten como dice su documentación |
 | Agenda | 5 | Dos trabajos empezaron solos a su hora | IAs reales y computadora dormida; no funciona con la app cerrada |
 | Hilos en paralelo | 5 | Es lo más probado (145 pruebas), pero con IAs simuladas | Varios hilos reales a la vez |
@@ -41,13 +42,12 @@
 | Rapidez | 6 | Con 93 hilos casi todo contesta en 40 ms; el mapa, en 1.4 s ([medidas](investigacion/2026-12-24-rendimiento.md)) | Medirla en su PC con sus proyectos |
 | Windows y macOS | 2 | El código encaja en Windows; nadie la ha abierto | Abrirla ahí |
 
-Promedio: 5.4, con 25 funciones. La primera vuelta dio 5.4 con 20 y la segunda, 5.4 con 23: lo nuevo entra abajo, porque tampoco se ha visto con lo real. Casi todo se queda en 5 por la misma razón: falta usarlo con IAs reales.
+Promedio: 5.4, con 26 funciones. La primera vuelta dio 5.4 con 20 y la segunda, 5.4 con 23: lo nuevo entra abajo, porque tampoco se ha visto con lo real. Casi todo se queda en 5 por la misma razón: falta usarlo con IAs reales.
 
 ## Lo que no existe
 
 | Función | Qué hay hoy |
 |---|---|
-| Escritorio | Solo el [alcance](planes/2026-12-24-etapa-6-alcance.md): falta un ejemplo real de para qué se quiere |
 | Teléfono | Va al final; falta decidir si se abre la red de casa |
 | Sincronizar con una nube | Decidido qué viajaría y qué no ([ADR 0034](adr/0034-respaldos-y-que-viajaria.md)); falta elegir la nube |
 
@@ -61,5 +61,4 @@ Promedio: 5.4, con 25 funciones. La primera vuelta dio 5.4 con 20 y la segunda, 
 
 1. **Con la persona:** validar en su PC, y después pull request, IAs reales y GitHub real. Es lo que más sube la calificación: casi todo lo que está en 5 espera eso.
 2. **Una mirada ajena** al cifrado del banco, antes de guardar claves de verdad.
-3. **Escritorio,** cuando haya un ejemplo real de para qué.
-4. **Al final:** teléfono.
+3. **Al final:** teléfono.

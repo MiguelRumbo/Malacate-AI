@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
 import type { Regla } from "../contratos";
+import { Reglas } from "../modulos/permisos/Reglas";
 import { textos } from "../textos/es";
 import { doble, proyecto, solicitud } from "./doble";
 
@@ -49,9 +50,9 @@ test("RF-21: solo se ofrece recordar lo que se puede recordar", async () => {
   expect(puente.resolverPermiso).not.toHaveBeenCalled();
 });
 
-test("RF-29: Sin freno pide confirmación, se enciende por proyecto y se apaga de un toque", async () => {
+test("RF-29: Acceso completo pide confirmación, se enciende por proyecto y se apaga de un toque", async () => {
   const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
-  const interruptor = () => screen.getByRole("switch", { name: "Sin freno" });
+  const interruptor = () => screen.getByRole("switch", { name: "Acceso completo" });
   await usuario.click(interruptor());
   expect(puente.cambiarReglas).not.toHaveBeenCalled();
   await usuario.click(boton(t.libreNo));
@@ -68,11 +69,11 @@ test("RF-29: Sin freno pide confirmación, se enciende por proyecto y se apaga d
   expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, { ...proyecto(1, "").reglas, modo: "Auto" });
 });
 
-test("RF-29: el menú de modo no trae Sin freno si no se encendió", async () => {
+test("RF-29: el menú de modo no trae Acceso completo si no se encendió", async () => {
   const usuario = userEvent.setup();
   const motores = [{ ia: "Claude" as const, version: "1", problema: null, modelos: [], modos: ["Plan" as const, "Auto" as const, "SinFreno" as const] }];
   const con = (modo: "Auto" | "SinFreno") => ({ ...proyecto(1, "Uno"), reglas: { ...proyecto(1, "").reglas, modo } });
-  for (const [modo, esperado] of [["Auto", ["Plan", "Auto"]], ["SinFreno", ["Plan", "Auto", "Sin freno"]]] as const) {
+  for (const [modo, esperado] of [["Auto", ["Plan", "Auto"]], ["SinFreno", ["Plan", "Auto", "Acceso completo"]]] as const) {
     const { unmount } = render(<App puente={doble({ motores, proyectos: [con(modo)] }).puente} />);
     await usuario.click(await screen.findByRole("button", { name: /^Modo/ }));
     expect(screen.getAllByRole("menuitemradio").map((o) => o.querySelector(".menu-texto")!.firstChild!.textContent)).toEqual(esperado);
@@ -81,19 +82,19 @@ test("RF-29: el menú de modo no trae Sin freno si no se encendió", async () =>
 });
 
 test("RF-32: se elige cuántos hilos trabajan a la vez sin tocar los colores", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true } });
   await usuario.click(boton(textos.ajustes.partes.hilos));
   expect((await screen.findByRole("button", { name: "3" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("5"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true });
 });
 
 test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true } });
   await usuario.click(boton(textos.ajustes.partes.apariencia));
   expect((await screen.findByRole("button", { name: "Claros" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("Oscuros"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, nube: false, buscar_versiones: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true });
   puente.cambiarAjustes.mockRejectedValueOnce("sin disco");
   await usuario.click(boton("Los del equipo"));
   expect(await screen.findByRole("alert")).toBeTruthy();
@@ -128,4 +129,21 @@ test("RF-21: rf_21_un_programa_se_permite_en_un_hilo_solo_si_se_ofrece", async (
   await usuario.click(screen.getByRole("button", { name: new RegExp(`^${textos.necesita.titulo}`) }));
   await usuario.click(await screen.findByRole("button", { name: e.nombre("«npx tsc»") }));
   expect(puente.permitirProgramas).toHaveBeenCalledWith(7);
+});
+
+test("RF-95: sin aislamiento, Acceso completo lo avisa; el menú dice cómo lo llama cada IA", async () => {
+  const usuario = userEvent.setup();
+  const regla = (abierto: boolean) => <Reglas puente={doble().puente} proyecto={proyecto(1, "Uno")} abierto={abierto} alGuardado={() => {}} />;
+  const { rerender, unmount } = render(regla(false));
+  await usuario.click(screen.getByRole("switch", { name: "Acceso completo" }));
+  expect(screen.queryByText(t.libreAbierto)).toBeNull();
+  rerender(regla(true));
+  expect(screen.getByText(t.libreAbierto)).toBeTruthy();
+  unmount();
+
+  const motores = [{ ia: "Codex" as const, version: "1", problema: null, modelos: [], modos: ["Plan" as const, "Auto" as const] }];
+  const uno = { ...proyecto(1, "Uno"), reglas: { ...proyecto(1, "").reglas, ias: ["Codex" as const], modo: "Auto" as const } };
+  render(<App puente={doble({ motores, proyectos: [uno] }).puente} />);
+  await usuario.click(await screen.findByRole("button", { name: /^Modo/ }));
+  expect(screen.getByRole("menuitemradio", { name: /Aprobar por mí/ })).toBeTruthy();
 });

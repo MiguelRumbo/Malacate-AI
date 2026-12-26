@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.7.0 (`sin_internet(modo)` dice si lo que corre no sale a internet: Codex, salvo en Sin freno)
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.9.0 ([ADR 0045](../adr/0045-permisos-en-dos-capas.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -19,7 +19,9 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 | `version` | nada | versión instalada | `NoInstalado` |
 | `modelos` | nada | lista de `Modelo`: id, nombre y esfuerzos que admite | `NoInstalado`, `SinSesion`, `NoDisponible` |
 | `cuota` | nada | lista de `Ventana`: grupo, duración, porcentaje usado y reinicio | `NoDisponible` |
-| `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes | `Sesion` | `NoInstalado`, `Falla` |
+| `filtra` | nada | si consulta a Malacate antes de cada acción; sin eso no se abre en Acceso completo | ninguno |
+| `del_filtro` | lo que la CLI le mandó al filtro | la `Accion`, o `None` si no le toca a Malacate | ninguno |
+| `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes y filtro | `Sesion` | `NoInstalado`, `Falla` |
 
 Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 
@@ -55,13 +57,14 @@ Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 
 1. Comprueba que la CLI existe, su versión y su sesión, sin leer credenciales.
 2. La ejecuta en la carpeta del hilo.
-3. Traduce cada línea a `EventoMotor`: texto, acción, permiso, límite, uso de contexto, consumo del turno, error o fin. El consumo sale ya en la [forma común](consumo.md#la-medición).
+3. Traduce cada línea a `EventoMotor`: texto, acción, permiso, límite, uso de contexto, consumo del turno, qué usó, error o fin. El consumo sale ya en la [forma común](consumo.md#la-medición).
 4. Al terminar o detener, cierra el proceso y todos sus hijos.
 
 ## Modelos, esfuerzo y modo
 
 - Las listas de modelos y esfuerzos las informa cada CLI; no se fijan en el código.
 - Se pueden elegir en cada turno.
+- `Uso` dice cada skill, plugin, conector y subagente del turno, con los tokens de las respuestas en que intervino. Lo lleva `adaptadores/usos.rs`, igual para las tres; cada adaptador solo le avisa qué empezó, qué terminó y cuándo llegó una respuesta.
 - El **uso de contexto** (cuánto de la memoria de la conversación va lleno) es distinto de la cuota.
 
 ### Traducción de modos
@@ -70,22 +73,35 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 
 | Malacate | Claude | Codex (`app-server`) | Antigravity (ACP) |
 |---|---|---|---|
-| Plan | `plan` | modo `plan`, perfil propio | `plan` |
-| Preguntar | `manual` y reglas `ask` | perfil propio, `on-request`, revisa `user` | `default` |
-| Auto | igual que Preguntar; contesta `permisos` | igual que Preguntar; contesta `permisos` | `default`; contesta `permisos` |
-| Sin freno | `bypassPermissions` | acceso total, `never` | no se ofrece: sigue encerrada |
+| Plan | `plan` | modo `plan`, `read-only` | `plan` |
+| Preguntar | `manual` y reglas `ask` | `untrusted`, revisa la persona | `default` |
+| Auto | `auto`: su clasificador decide | `on-request` con `auto_review`; encerrada por Malacate, `never` | `default`; contesta `permisos` |
+| Acceso completo | `bypassPermissions` | `danger-full-access`, `never` | no se ofrece |
 
-Sin freno se enciende en Ajustes desde el corte 1C. Falta probarlo con las CLIs reales.
+Es la capa de la IA. El modo decide qué se pregunta. Hasta dónde alcanza lo que la IA ejecuta lo decide [`aislamiento`](aislamiento.md), y vale en todos los modos: cada adaptador le pide a él el programa que abre (`encerrada.rs`) y le dice a la IA que está encerrada. Encerrada por Malacate, Codex no arma además su propio bloqueo: no cabe uno dentro de otro.
 
-### Lo que se apaga para que el freno valga
+### El filtro de Malacate en cada CLI
 
-Con cualquier modo que no sea Sin freno, y solo durante el turno:
+Las dos corren un programa antes de cada acción (`PreToolUse`), también en Acceso completo.
 
-- **Claude:** hooks y servidores MCP personales. Conserva la sesión y el `CLAUDE.md`.
-- **Codex:** hooks, complementos, conectores, servidores MCP personales y su búsqueda web. El perfil propio solo le deja leer el proyecto, sin contraseñas ni llaves, y el sistema básico. Todo cambio se consulta. En cada turno se le explica ese límite y que los archivos se escriben con `apply_patch`, o confunde «no lo veo» con «no existe» y se rinde.
-- **Antigravity:** nada. No se encontró cómo ignorar sus permisos guardados en una ejecución.
+| | Claude | Codex |
+|---|---|---|
+| Si el filtro falla | no corre: `onFailure: "block"` | la orden se envuelve para que cualquier cosa que no sea un sí salga con 2 y un motivo |
+| Que esté puesto | se comprueba la versión mínima | `hooks/list` antes del turno: sin su marca de confianza, no empieza |
+| Que nada se lo salte | — | lo que empieza sin haber pasado corta el turno |
+| Versión mínima | la de `claude.rs` | 0.180 |
+
+- **Claude:** la regla `ask` propia no basta: su clasificador puede pasarla por alto. Quien pregunta es el filtro.
+- **Hooks del repositorio.** Correrían programas sin que nadie los pida. En Claude, si el proyecto los trae, no se lee su configuración, pero sí su `CLAUDE.md`. En Codex se apagan. En Acceso completo sí corren.
+- **Lo demás que se apaga** fuera de Acceso completo: servidores MCP personales y, en Codex, complementos y conectores.
+- **Antigravity:** no tiene filtro; sigue como antes, siempre encerrada.
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
+
+### Dentro del bloqueo de Windows
+
+- **Codex** se abre con su `codex.exe`, no con el guion de Node de `npm`: Node no puede recorrer `AppData` desde adentro.
+- **Claude** cree que todo comando de PowerShell falla con 5. Lo lanza con `cmd`, que adentro se cae al terminar (`0xC0000005`, del que solo llega el 5). Se le avisa a la IA y la conversación dice que no se sabe si terminó bien.
 
 ## Preguntas, texto en vivo, imágenes y formato
 
@@ -99,6 +115,16 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 
 Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba ([ADR 0033](../adr/0033-lo-que-ya-ofrecen-las-cli.md)).
 
+## Qué archivos de IA lee cada una
+
+`EventoMotor::Leyo` dice qué archivos leyó, y si los cargó sola al empezar o los abrió trabajando. `dice_que_carga` es falso si la CLI no informa lo primero ([ADR 0040](../adr/0040-archivos-de-ia-del-proyecto.md)).
+
+| IA | Al empezar | Trabajando |
+|---|---|---|
+| Claude | pregunta `get_context_usage`, que no gasta: `memoryFiles` | herramienta `Read` |
+| Codex | `instructionSources` al abrir la conversación; vacío, porque se abre sin confiar en la carpeta | `commandActions` de tipo `read` |
+| Antigravity | no lo informa | lecturas que pide por ACP |
+
 ## Servidor de ayudantes
 
 `Pedido.ayudantes` es el servidor MCP de [`delegacion`](delegacion.md), solo para ese turno. Por ahí llegan también los [conectores](capacidades.md): las CLIs no los abren. Codex espera una herramienta hasta 29 minutos.
@@ -106,7 +132,7 @@ Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba
 | IA | Cómo lo recibe | ¿Pregunta antes de usar sus herramientas? | En Plan |
 |---|---|---|---|
 | Claude | `--mcp-config`, con `--strict-mcp-config` | No: el adaptador contesta «sí» | Debería funcionar; sin comprobar con la real |
-| Codex | configuración del hilo, `default_tools_approval_mode = "approve"` | No | Debería funcionar; sin comprobar con la real |
+| Codex | configuración del hilo, `default_tools_approval_mode = "approve"`; encerrada en Windows, por dirección web | No | Debería funcionar; sin comprobar con la real |
 | Antigravity | `mcpServers` por ACP | Sí | Sí, con el mismo permiso |
 
 - En Claude el «sí» automático exige que el servidor vaya en ese pedido y que el nombre sea exactamente `mcp__<servidor>__<herramienta>`, con `delegar`, `estado`, `resultado`, `proponer_hilos` o `proponer_recuerdo`. `--strict-mcp-config` deja fuera cualquier otro servidor con ese nombre.
@@ -139,7 +165,7 @@ Codex tiene dos caminos para escribir un archivo. Con `apply_patch` pide permiso
 
 El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 
-- **Versión mínima: 0.179.** Las anteriores a menudo no informan de un comando bloqueado. En Preguntar y Auto el turno no empieza y se pide actualizar.
+- **Versión mínima: 0.180.** Con una anterior el turno no empieza y se pide actualizar.
 - El aviso va en `additionalContext` de `turn/start`. Las instrucciones de `thread/resume` no le llegan al modelo.
 - Puede quedar interrumpido un turno que sí acabó, si Codex decidió que lo bloqueado no hacía falta. Se prefiere eso a dar por hecho algo que falta.
 - El reconocimiento se comprobó en Linux. En macOS y Windows falta ver qué texto deja un comando lento que se bloquea.
@@ -147,9 +173,10 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 
 ## Pendientes y riesgos
 
+- `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
 - **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.
-- **Antigravity trabaja encerrada** (`encierro.rs`, solo Linux): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
+- **Antigravity trabaja siempre encerrada** (solo Linux, [`aislamiento`](aislamiento.md)): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
 - **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
 - El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.
 - En Claude, al retomar una sesión, el consumo no incluye a sus subagentes.

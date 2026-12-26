@@ -2,6 +2,7 @@
 
 use contratos::motores::ErrorMotor;
 use serde_json::Value;
+use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -20,6 +21,8 @@ pub struct Arranque<'a> {
     pub carpeta: &'a Path,
     /// Variables que confundirían a la CLI si Malacate corre dentro de otra IA.
     pub quitar_entorno: &'a [&'a str],
+    /// `None`: el de Malacate. Lo encerrado trae el suyo y no recibe nada más.
+    pub entorno: Option<&'a [(OsString, OsString)]>,
 }
 
 pub enum Llegada {
@@ -56,6 +59,9 @@ impl Proceso {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
+        if let Some(entorno) = arranque.entorno {
+            orden.env_clear().envs(entorno.iter().map(|(n, v)| (n, v)));
+        }
         for variable in arranque.quitar_entorno {
             orden.env_remove(variable);
         }
@@ -292,18 +298,6 @@ fn ultimas_lineas(mut tubo: impl Read) -> String {
     lineas[lineas.len().saturating_sub(3)..].join(" | ")
 }
 
-/// En Windows prueba también `.cmd`: Rust solo encuentra `.exe` por sí mismo.
 pub fn buscar(nombre: &str) -> Result<PathBuf, ErrorMotor> {
-    let ruta = Path::new(nombre);
-    if ruta.is_absolute() && ruta.is_file() {
-        return Ok(ruta.to_path_buf());
-    }
-    let extensiones: &[&str] = if cfg!(windows) { &[".exe", ".cmd", ".bat"] } else { &[""] };
-    std::env::var_os("PATH")
-        .iter()
-        .flat_map(std::env::split_paths)
-        .filter(|carpeta| carpeta.is_absolute())
-        .flat_map(|carpeta| extensiones.iter().map(move |e| carpeta.join(format!("{nombre}{e}"))))
-        .find(|candidato| candidato.is_file())
-        .ok_or_else(|| ErrorMotor::NoInstalado(nombre.to_string()))
+    nucleo::buscar_programa(nombre).ok_or_else(|| ErrorMotor::NoInstalado(nombre.to_string()))
 }

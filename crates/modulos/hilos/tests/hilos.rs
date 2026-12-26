@@ -3,6 +3,7 @@ mod cambios;
 mod comun;
 mod conectores;
 mod imagenes;
+mod instrucciones;
 mod relevo;
 mod vida;
 
@@ -65,10 +66,13 @@ fn rf_12_guarda_la_respuesta_conforme_llega() {
     assert!(matches!(contenidos[7], Contenido::Consumo(Consumo { salida: Some(3), .. })));
     assert_eq!(contenidos[8], Contenido::Fin);
 
-    let avisados: Vec<Evento> = avisos
-        .try_iter()
-        .filter_map(|a| if let Aviso::HiloEvento { evento, .. } = a { Some(evento) } else { None })
-        .collect();
+    // Se avisa después de guardar: «Listo» se ve antes que el último aviso.
+    let mut avisados: Vec<Evento> = Vec::new();
+    let evento = |a| if let Aviso::HiloEvento { evento, .. } = a { Some(evento) } else { None };
+    esperar("el aviso del fin", || {
+        avisados.extend(avisos.try_iter().filter_map(evento));
+        avisados.last().is_some_and(|e| e.contenido == Contenido::Fin)
+    });
     assert_eq!(avisados, mundo.hilos.historia(mundo.hilo, None, 500).unwrap());
     assert_eq!(mundo.abiertas(), 0);
 }

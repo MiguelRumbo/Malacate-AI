@@ -63,7 +63,11 @@ export function Controles({ motores, ias, motor, eleccion, alElegir }: Props) {
         haciaArriba
         icono={<ShieldCheck size={15} aria-hidden="true" />}
         valor={eleccion.modo}
-        opciones={motor.modos.map((id) => ({ id, ...textos.modos[id] }))}
+        opciones={motor.modos.map((id) => {
+          const suyo = textos.modosPropios[motor.ia]?.[id];
+          const { nombre, detalle } = textos.modos[id];
+          return { id, nombre, detalle: suyo ? `${detalle}. ${textos.enSuIa(textos.ias[motor.ia], suyo)}` : detalle };
+        })}
         alElegir={(modo) => alElegir({ modo: modo as Modo })}
       />
     </>

@@ -7,6 +7,9 @@ import "../../ui/Campo.css";
 const t = textos.integraciones;
 const NUEVA: FichaConector = { nombre: "", para_que: "", programa: "", argumentos: [], variables: [] };
 
+/** El de la comunidad, con su versión fija. Falta poner su complemento en Blender: lo dice la guía. */
+const BLENDER: FichaConector = { nombre: "Blender", para_que: t.paraBlender, programa: "uvx", argumentos: ["mcp-for-blender@2.7.0"], variables: [] };
+
 type Props = { inicial?: FichaConector; ocupado: string | null; error: string | null; alGuardar: (ficha: FichaConector) => void; alCancelar: () => void };
 
 /** Vive en internet, o en un puerto de este equipo. */
@@ -23,6 +26,13 @@ export function FormularioConector({ inicial = NUEVA, ocupado, error, alGuardar,
   const web = esDireccion(programa);
   const listo = nombre.trim() !== "" && programa.trim() !== "";
 
+  function llenar(ficha: FichaConector) {
+    setNombre(ficha.nombre);
+    setParaQue(ficha.para_que);
+    setPrograma(ficha.programa);
+    setArgumentos(ficha.argumentos.join("\n"));
+  }
+
   function enviar(e: FormEvent) {
     e.preventDefault();
     if (listo && !ocupado) alGuardar({ nombre, para_que: paraQue, programa, argumentos: web ? [] : lineas(argumentos), variables: lineas(variables).map((v) => v.trim()) });
@@ -30,6 +40,11 @@ export function FormularioConector({ inicial = NUEVA, ocupado, error, alGuardar,
 
   return (
     <form onSubmit={enviar}>
+      {inicial === NUEVA && (
+        <div className="integraciones-botones">
+          <Boton onClick={() => llenar(BLENDER)}>{t.deBlender}</Boton>
+        </div>
+      )}
       <label className="campo">
         <span>{t.nombre}</span>
         <input type="text" autoFocus maxLength={40} placeholder={t.ejemploNombre} value={nombre} onChange={(e) => setNombre(e.target.value)} />

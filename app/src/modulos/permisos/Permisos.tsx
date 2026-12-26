@@ -19,9 +19,11 @@ type Props = {
   releer: () => Promise<void>;
   /** Cómo se elige con qué contraseña entrar. */
   entrar: (solicitud: Solicitud, dato: { sitio: string; propio: boolean; que: string }, alNegar: () => void) => ReactNode;
+  /** Cómo se elige qué ventana prestar. */
+  elegirVentana: (solicitud: Solicitud, para: string, alNegar: () => void) => ReactNode;
 };
 
-export function Permisos({ puente, solicitudes, releer, entrar }: Props) {
+export function Permisos({ puente, solicitudes, releer, entrar, elegirVentana }: Props) {
   const [aviso, setAviso] = useState<string | null>(null);
 
   /** Devuelve si la solicitud ya quedó fuera de las manos de la persona. */
@@ -50,6 +52,8 @@ export function Permisos({ puente, solicitudes, releer, entrar }: Props) {
       {solicitudes.map((s) =>
         s.accion.tipo === "Navegar" && s.accion.dato.paso === "Entrar" ? (
           <Fragment key={s.id}>{entrar(s, s.accion.dato, () => void resolver(s.id, "no"))}</Fragment>
+        ) : s.accion.tipo === "Manejar" && s.accion.dato.paso === "Pedir" ? (
+          <Fragment key={s.id}>{elegirVentana(s, s.accion.dato.que, () => void resolver(s.id, "no"))}</Fragment>
         ) : (
           <Pendiente key={s.id} solicitud={s} resolver={resolver} />
         ),
@@ -74,7 +78,7 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
   const siempre = t.siempre[accion.tipo === "Conector" || accion.tipo === "Navegar" ? accion.tipo : "Ejecutar"];
   return (
     <BloqueGrana
-      titulo={accion.tipo === "Navegar" ? t.navegar[accion.dato.paso] : t.titulos[accion.tipo]}
+      titulo={accion.tipo === "Navegar" ? t.navegar[accion.dato.paso] : accion.tipo === "Extension" ? t.extension[accion.dato.paso] : t.titulos[accion.tipo]}
       comando={valorDe(solicitud.accion)}
       nota={visible(solicitud.motivo)}
       acciones={
