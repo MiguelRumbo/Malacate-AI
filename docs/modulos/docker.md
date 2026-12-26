@@ -1,6 +1,6 @@
 # Módulo `docker`
 
-- Estado: construido, probado con Docker de verdad en Linux; en Windows solo compila y pasan las pruebas que no lo necesitan. Viene apagado
+- Estado: construido, probado con Docker de verdad en Linux; y en Windows con Docker Desktop ([prueba](../investigacion/2026-12-25-pruebas-todo-junto-windows.md)). Viene apagado
 - Contrato: `crates/contratos/src/docker.rs` · versión 0.1.0
 - Código: `crates/modulos/docker/` · pantalla: `app/src/modulos/docker/`
 
@@ -36,5 +36,4 @@ En Extensiones. Viene apagado.
 
 ## Pendientes
 
-- Probarlo en Windows con Docker Desktop.
 - Crear contenedores, levantar un `compose.yaml` y una consola dentro de un contenedor.
