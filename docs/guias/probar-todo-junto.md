@@ -1,6 +1,6 @@
 # Probar todo junto
 
-La rama `prueba/todo-junto` tiene los pull requests 16 a 20: usar otras apps, consumo por skill y MCP, archivos de IA, extensiones y aislamiento. **`main` no cambia.** Con IAs simuladas no gasta mensajes, y los datos de prueba quedan aparte de los tuyos.
+Lo que trajeron los pull requests 16 a 20, que ya están en `main`: usar otras apps, consumo por skill y MCP, archivos de IA, extensiones y aislamiento. Con IAs simuladas no gasta mensajes, y los datos de prueba quedan aparte de los tuyos.
 
 ## Abrirla
 
@@ -10,7 +10,7 @@ Cierra Malacate. En la carpeta del proyecto:
 
 ```bash
 sudo apt install bubblewrap xdg-dbus-proxy
-git fetch && git switch prueba/todo-junto && git pull
+git switch main && git pull
 npm --prefix app ci --ignore-scripts && npm --prefix app run build
 MALACATE_DATOS="$HOME/malacate-junto" MALACATE_SIMULADO=1 cargo run -p malacate
 ```
@@ -18,14 +18,14 @@ MALACATE_DATOS="$HOME/malacate-junto" MALACATE_SIMULADO=1 cargo run -p malacate
 **Windows, en PowerShell**
 
 ```powershell
-git fetch; git switch prueba/todo-junto; git pull
+git switch main; git pull
 npm --prefix app ci --ignore-scripts
 npm --prefix app run build
 $env:MALACATE_DATOS = "$HOME\malacate-junto"; $env:MALACATE_SIMULADO = "1"
 cargo run -p malacate
 ```
 
-La ventana debe llamarse «Malacate (simulado)». **No quites `MALACATE_DATOS`:** esta rama guarda los datos de una forma más nueva, y si la abres con los de siempre, la versión de `main` ya no podrá leerlos.
+La ventana debe llamarse «Malacate (simulado)». **No quites `MALACATE_DATOS`:** así tus datos de siempre no se tocan.
 
 Agrega un proyecto **de prueba** que tenga Git y un `CLAUDE.md` con este renglón: ``- Nunca ejecutes `docker prune`.``
 
@@ -58,11 +58,11 @@ Cierra Malacate y ábrelo otra vez.
 5. **Prestar una ventana.** En Extensiones enciende «Dejar que las IAs usen la ventana que les prestes». Abre un editor de texto vacío y escribe `ventana pulsa 100 100 escribe hola`. **El ratón y el teclado son de verdad.** Muévelo para tomar el control. En Linux solo funciona con X11: lo dice `echo $XDG_SESSION_TYPE`.
 6. **Quién gastó.** Escribe `usa una skill` y mira **Consumo, Skills y MCP**.
 
-Al terminar: `docker rm -f prueba-malacate`, borra la carpeta `malacate-junto` y vuelve con `git switch main`.
+Al terminar: `docker rm -f prueba-malacate` y borra la carpeta `malacate-junto`.
 
 ## Con una IA real
 
-Las simuladas viven dentro de Malacate: a ellas el bloqueo no las toca. Para verlo con la tuya, abre la misma rama sin `MALACATE_SIMULADO` y con otra carpeta en `MALACATE_DATOS`. **Cada paso gasta un mensaje.**
+Las simuladas viven dentro de Malacate: a ellas el bloqueo no las toca. Para verlo con la tuya, ábrela sin `MALACATE_SIMULADO` y con otra carpeta en `MALACATE_DATOS`. **Cada paso gasta un mensaje.**
 
 1. Crea un archivo de mentira fuera del proyecto, como dice la [guía del aislamiento](aislamiento.md#comprobarlo-con-una-ia), y pídele que lo lea. Debe decir que no existe.
 2. Préstale `prueba-malacate` y pídele: «dime qué contenedores te presté y lee sus registros».

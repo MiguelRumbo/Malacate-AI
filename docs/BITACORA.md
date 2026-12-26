@@ -977,3 +977,11 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Encontrado por GitHub al subirlo:** en Linux el bloqueo no compilaba, porque faltó cambiarle un campo que en Windows no se revisa; ya está. La prueba de detener una consulta en Postgres ahora espera hasta 10 s a que el servidor la suelte.
 
 También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Windows; en `C:` sí. Queda [pendiente](modulos/aislamiento.md#pendientes-y-riesgos). La prueba se mudó a la carpeta personal y ya borra lo que crea.
+
+## 2026-12-26: README nuevo y versión 0.2.0
+
+- [MiguelRumbo] Publicar una versión nueva y rehacer el README con el estilo de los proyectos populares de GitHub.
+- [Claude→MiguelRumbo] Es la 0.2.0 y no la 0.1.1: esa nunca se publicó, y desde entonces entraron los pull requests 16 a 21. Sus notas pasan a [v0.2.0](versiones/v0.2.0.md).
+- [Claude] El README enseña capturas de la pantalla real con datos inventados, no las láminas de diseño. Están en `docs/imagenes/`; salen de `npm --prefix app run dev` con `?escena=`.
+
+**Pendiente:** instalarla sobre la 0.1.0, usarla en Ubuntu con IAs reales y probar el botón de actualizar con la versión que siga. Decidir la licencia.
