@@ -80,8 +80,12 @@ fn recorrido(clase: ClaseServidor, puerto: u16, cifrado: Cifrado, espera: &str, 
             "SELECT count(*) FROM information_schema.processlist WHERE info LIKE '%sleep(40)%' AND id <> connection_id()"
         }
     };
-    std::thread::sleep(Duration::from_millis(500));
-    assert_eq!(celdas(&bases.consultar(id, procesos, false).unwrap()), [["0"]]);
+    // El servidor puede tardar en soltar lo que ya había juntado. Sola tardaría mucho más que esto.
+    let hasta = Instant::now() + Duration::from_secs(10);
+    while celdas(&bases.consultar(id, procesos, false).unwrap()) != [["0"]] {
+        assert!(Instant::now() < hasta, "sigue corriendo en el servidor");
+        std::thread::sleep(Duration::from_millis(200));
+    }
     bases.consultar(id, &format!("DROP TABLE {tabla}"), true).unwrap();
 }
 
