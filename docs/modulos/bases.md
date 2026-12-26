@@ -1,6 +1,6 @@
 # Módulo `bases`
 
-- Estado: construido, probado en Linux con PostgreSQL 17, MySQL 8.4, MariaDB 11, SQLite y DynamoDB Local; en Windows, solo SQLite. Viene apagado
+- Estado: construido, probado en Linux con PostgreSQL 17, MySQL 8.4, MariaDB 11, SQLite y DynamoDB Local; en Windows, PostgreSQL y SQLite ([prueba](../investigacion/2026-12-25-pruebas-todo-junto-windows.md)). Viene apagado
 - Contrato: `crates/contratos/src/bases.rs` · versión 0.1.0
 - Código: `crates/modulos/bases/` · pantalla: `app/src/modulos/bases/`
 
@@ -44,6 +44,6 @@ En Extensiones. Viene apagado; al apagarlo se olvidan las contraseñas.
 
 ## Pendientes
 
-- Una cuenta de AWS de verdad y Windows con cada servidor.
+- Una cuenta de AWS de verdad y, en Windows, MySQL, MariaDB y DynamoDB.
 - Guardar la contraseña en el banco, cuando otra persona revise su cifrado.
 - Túnel SSH, certificado propio (RDS), SQL Server y MongoDB.

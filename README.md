@@ -128,10 +128,12 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 | Antigravity | ❌ | ✅ |
 | Hilos, Git y permisos | ✅ | ✅ |
 | Aislamiento | ✅ | ✅ |
-| Docker y bases de datos | ✅ | ✅ |
+| Docker | ✅ | ✅ |
+| PostgreSQL y SQLite | ✅ | ✅ |
+| MySQL, MariaDB y DynamoDB | 🧪 | ✅ |
 | Terminal para ti | ⚠️ Puede quedar en negro | ✅ |
 
-✅ Funciona en nuestras pruebas · ⚠️ Con fallas conocidas · ❌ No disponible
+✅ Funciona en nuestras pruebas · 🧪 Construido, sin probar ahí · ⚠️ Con fallas conocidas · ❌ No disponible
 
 En Ubuntu, las IAs reales se probaron con una versión anterior; la 0.2.0 solo ha pasado ahí las pruebas automáticas. Los pipelines, los agentes y las comparaciones se han probado sobre todo con IAs simuladas. En la [documentación](docs/README.md#módulos) está el estado de cada módulo. No hay versión para macOS.
 

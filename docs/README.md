@@ -46,8 +46,8 @@
 | nube | construido con una nube simulada, corte 6B; viene apagado | 0.1.0 | [modulos/nube.md](modulos/nube.md) |
 | escritorio | construido, corte 6C; viene apagado | 0.1.0 | [modulos/escritorio.md](modulos/escritorio.md) |
 | extensiones | construido con IAs simuladas | 0.1.0 | [modulos/extensiones.md](modulos/extensiones.md) |
-| docker | construido, en Linux; viene apagado | 0.1.0 | [modulos/docker.md](modulos/docker.md) |
-| bases | construido, en Linux; viene apagado | 0.1.0 | [modulos/bases.md](modulos/bases.md) |
+| docker | construido, Linux y Windows; viene apagado | 0.1.0 | [modulos/docker.md](modulos/docker.md) |
+| bases | construido, Linux; en Windows, PostgreSQL y SQLite; viene apagado | 0.1.0 | [modulos/bases.md](modulos/bases.md) |
 
 Estados: `planeado` · `activo` · `apagado` · `deprecado`
 
