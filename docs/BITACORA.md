@@ -909,3 +909,21 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Se encontró de paso:** un programa instalado junto a la carpeta personal volvía a enseñarla completa dentro del encierro. También le pasaba al de Antigravity que ya estaba en `main`. Regla nueva: L-0024.
 **Sin comprobar:** Antigravity real detrás del proxy, y el equipo de MiguelRumbo.
 **Pendiente:** entender PowerShell en `permisos`, para que Auto no pregunte cada comando de Claude encerrado en Windows.
+
+## 2026-12-25: Los pull requests 16 a 20, juntos para probarlos
+
+- [MiguelRumbo] «Sí, júntalos»: en una sola rama de prueba, sin tocar `main`, el escritorio, el consumo por skill y MCP, los archivos de IA, las extensiones y el aislamiento.
+
+**Hecho:** `prueba/todo-junto`, con un commit de unión por cada uno, en ese orden, y una sola [guía](guias/probar-todo-junto.md).
+**Cambió al juntarlos,** y hay que llevarlo a `main` con ellos:
+
+- El contrato de `permisos` queda en 0.13.0 y `capacidades` en 0.4.0. Las lecciones repetidas pasan a L-0023 y L-0025.
+- Interpretar los archivos de IA también trabaja con el bloqueo del proyecto.
+- Extensiones enseña el interruptor de prestar una ventana, y la pantalla de aislamiento dice que lo prestado queda fuera del bloqueo.
+- `nucleo` tenía dos formas de buscar un programa. Queda la que en Windows prueba también `.cmd`.
+- Con Claude, lo que usa de Malacate se enseña por su nombre: «Docker: registros» y no `mcp__malacate__…`. Eso ya pasaba en `main` con los conectores.
+- En los checks había dos trabajos llamados `windows`.
+
+**Comprobado en Linux, en la ventana:** abrir los datos de `main` con un permiso a medias; y con una IA de mentira encerrada, que su consola no alcanza Docker, la base, la pantalla ni `.env`, y que sí usa el contenedor, la base y la ventana que se le prestaron. Consumo cuenta las tres cosas. En Solo mirar no escribe, y lo prestado sigue.
+**Sin comprobar:** IAs reales y las PC de MiguelRumbo.
+**Orden para `main`:** 16, 17, 18, 19 y 20. Los choques ya están resueltos aquí: lo más corto es un solo pull request con esta rama.

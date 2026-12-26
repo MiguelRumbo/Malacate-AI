@@ -19,6 +19,7 @@ const PROPIAS = {
   terminal: textos.ajustes.terminal,
   vista: textos.ajustes.vista,
   navegador: textos.ajustes.navegador,
+  escritorio: textos.ajustes.escritorio,
   github: textos.ajustes.github,
   nube: textos.ajustes.nube,
 } satisfies Partial<Record<keyof Ajustes, string>>;

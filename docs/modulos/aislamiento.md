@@ -74,7 +74,7 @@ Lo repiten `tests/niveles.rs` y `tests/en_windows.rs` en cada pull request, y «
 - **La sesión de la propia IA.** La necesita para contestar.
 - **Lo que lee va a su servicio.** Por ahí también puede salir lo que haya en el proyecto; en Protegido, además, por cualquier sitio público.
 - **En Windows, los nombres y valores de las variables fijas** de la persona y del equipo: están en el registro, y ese no se puede cerrar. La comprobación dice cuáles parecen claves.
-- **El mouse y el teclado,** si la persona los presta: lo que se hace en la pantalla lo hace el sistema de fuera.
+- **Lo que la persona presta:** la ventana de otra app ([`escritorio`](escritorio.md)), un contenedor ([`docker`](docker.md)) o una base ([`bases`](bases.md)). La IA encerrada se lo pide a Malacate, que lo hace desde fuera después de pasar por `permisos`. Vale en todos los modos, también en Solo mirar: ahí el proyecto no cambia, pero lo prestado puede cambiar con un sí. La IA sigue sin alcanzar por su cuenta Docker, los puertos ni la pantalla.
 - **La terminal de la persona** y lo que ella corra después: una prueba que la IA dejó escrita ya no va encerrada.
 - **Un conector suelto** o que solo es una dirección de internet: corre fuera.
 

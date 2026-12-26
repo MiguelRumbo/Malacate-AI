@@ -5,6 +5,7 @@ name: Prueba
 on:
   push:
     branches: ["prueba/**"]
+    paths-ignore: ["docs/**"]
 
 permissions:
   contents: read
@@ -46,6 +47,28 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: npm exec -- tauri build --ci --no-bundle -- --locked
         working-directory: app
+      # La ventana, con IAs simuladas: que abra, y una foto de cómo se ve.
+      - if: matrix.sistema == 'Windows'
+        shell: pwsh
+        run: |
+          $env:MALACATE_DATOS = "$env:RUNNER_TEMP\datos"; $env:MALACATE_SIMULADO = "1"
+          $app = Start-Process target\release\malacate.exe -PassThru
+          Start-Sleep 25
+          $app.Refresh()
+          "Título: $($app.MainWindowTitle)"
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $lado = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $foto = New-Object System.Drawing.Bitmap $lado.Width, $lado.Height
+          [System.Drawing.Graphics]::FromImage($foto).CopyFromScreen(0, 0, 0, 0, $lado.Size)
+          $foto.Save("$PWD\ventana.png")
+          if ($app.HasExited -or $app.MainWindowTitle -notlike '*Malacate*') { exit 1 }
+          Stop-Process $app
+      - if: always() && matrix.sistema == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ventana-en-Windows
+          path: ventana.png
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: malacate-de-prueba-${{ matrix.sistema }}

@@ -587,7 +587,11 @@ fn orden_de(revisor: Revisor) -> &'static str {
     }
 }
 
+/// Una de un servidor va como «servidor/herramienta», igual que en las otras CLI: `hilos` le pone el nombre que la persona
+/// conoce.
 fn describir(herramienta: &str, entrada: &Value) -> String {
+    let de_servidor = herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__"));
+    let herramienta = &de_servidor.map_or(herramienta.to_string(), |(servidor, suya)| format!("{servidor}/{suya}"));
     let dato = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"]
         .iter()
         .find_map(|c| entrada[c].as_str());
@@ -1074,6 +1078,12 @@ mod pruebas {
             salida,
             razonamiento: razon,
         })
+    }
+
+    #[test]
+    fn una_de_un_servidor_se_nombra_como_en_las_otras_cli() {
+        assert_eq!(describir("mcp__malacate__tienda__buscar", &json!({})), "malacate/tienda__buscar");
+        assert_eq!(describir("Bash", &json!({"command":"ls"})), "Bash: ls");
     }
 
     #[test]

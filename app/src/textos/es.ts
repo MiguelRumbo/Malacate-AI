@@ -1429,7 +1429,7 @@ export const textos = {
       "La sesión de la propia IA: la necesita para contestar. No ve la de las otras.",
       "Lo que lee se manda a su servicio: así funcionan las IAs. El bloqueo no cambia eso.",
       "En Windows, las variables fijas de tu cuenta: están en el registro y no se pueden tapar. No guardes claves ahí.",
-      "Si le permites usar el mouse y el teclado, lo que se ve en la pantalla queda fuera de este bloqueo.",
+      "Lo que le prestes: un contenedor, una base de datos o la ventana de otra app. Lo usa Malacate por ella, fuera de este bloqueo y con los permisos de siempre.",
       "La terminal que abres tú en un hilo es tuya y no lleva bloqueo.",
     ],
     aws: {

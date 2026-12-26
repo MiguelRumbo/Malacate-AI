@@ -74,6 +74,8 @@ test("rf_92_tambien_apaga_lo_que_ya_venia_con_malacate", async () => {
   await usuario.click(await screen.findByRole("button", { name: t.titulo }));
   await usuario.click(await screen.findByRole("switch", { name: textos.ajustes.pipelines }));
   expect(puente.cambiarAjustes).toHaveBeenCalledWith(expect.objectContaining({ pipelines: false, agenda: true }));
+  // Viene apagado.
+  expect((await screen.findByRole("switch", { name: textos.ajustes.escritorio })).getAttribute("aria-checked")).toBe("false");
 });
 
 test("rf_93_se_ven_por_grupo_y_se_detiene_uno", async () => {

@@ -215,15 +215,6 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Cómo detectarlo:** Una pausa de 20 ms antes de `publicar` la hace fallar siempre.
 - **Origen:** pull request 17 (2026-12-25) · [Claude]
 
-## L-0025 · Lo que carga una CLI se mide, no se supone
-- **Estado:** activa
-- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, instrucciones
-- **Qué pasó:** Codex nunca recibió el `AGENTS.md` de ningún proyecto abierto con Malacate, y nadie lo sabía.
-- **Causa:** Malacate la abre sin confiar en la carpeta, para que el repositorio no le cambie la configuración. Con eso tampoco carga sus instrucciones.
-- **Regla:** Antes de contar con que una CLI lee algo por su cuenta, se comprueba con los argumentos exactos de Malacate y un servidor de modelo falso, que no gasta.
-- **Cómo detectarlo:** `instructionSources` en Codex y `memoryFiles` en Claude dicen qué cargaron.
-- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
-
 ## L-0024 · Un encierro se prueba desde adentro, no leyendo sus argumentos
 - **Estado:** activa
 - **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, motores
@@ -231,4 +222,13 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Causa:** Se montaba la carpeta del programa que se abre, y si esa contenía la personal la volvía a enseñar. Las pruebas revisaban lo que se tapaba, no lo que quedaba a la vista.
 - **Regla:** Cada cosa nueva que se deja ver adentro pasa por `abre_de_mas`, y el encierro se comprueba intentando leer una clave de mentira desde adentro.
 - **Cómo detectarlo:** `rf_90_cada_forma_de_saltarselo…` en Linux y en Windows, y «Comprobar ahora» en el equipo.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0025 · Lo que carga una CLI se mide, no se supone
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, instrucciones
+- **Qué pasó:** Codex nunca recibió el `AGENTS.md` de ningún proyecto abierto con Malacate, y nadie lo sabía.
+- **Causa:** Malacate la abre sin confiar en la carpeta, para que el repositorio no le cambie la configuración. Con eso tampoco carga sus instrucciones.
+- **Regla:** Antes de contar con que una CLI lee algo por su cuenta, se comprueba con los argumentos exactos de Malacate y un servidor de modelo falso, que no gasta.
+- **Cómo detectarlo:** `instructionSources` en Codex y `memoryFiles` en Claude dicen qué cargaron.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
