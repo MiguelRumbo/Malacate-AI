@@ -3,6 +3,7 @@
 
 use crate::Definicion;
 use crate::web::{self, Web};
+use contratos::aislamiento::{Aislamiento, Encerrado, Guardia, PorAbrir, Quien};
 use contratos::capacidades::FichaConector;
 use contratos::delegacion::{Dicho, ImagenDicha};
 use nucleo::{cortar, en_su_grupo, tapar};
@@ -139,6 +140,40 @@ struct Programa {
     esperan: Esperan,
     siguiente: AtomicU64,
     errores: Arc<Mutex<Vec<u8>>>,
+    /// Sostiene su bloqueo mientras vive.
+    _guardia: Mutex<Option<Box<dyn Guardia>>>,
+}
+
+/// Con qué se decide hasta dónde alcanza.
+pub struct Encierro<'a> {
+    pub aislamiento: &'a dyn Aislamiento,
+    pub proyecto: i64,
+    pub conector: i64,
+}
+
+impl Encierro<'_> {
+    fn pedir(
+        &self,
+        programa: &Path,
+        ficha: &FichaConector,
+        carpeta: &Path,
+        entorno: Vec<(OsString, OsString)>,
+    ) -> Result<Option<Encerrado>, String> {
+        let que = PorAbrir {
+            proyecto: Some(self.proyecto),
+            quien: Quien::Conector(self.conector),
+            programa: programa.to_string_lossy().into_owned(),
+            argumentos: ficha.argumentos.clone(),
+            carpeta: carpeta.into(),
+            escribe: true,
+            lecturas: Vec::new(),
+            ayudantes: None,
+            sesion_previa: None,
+            encierro_propio: false,
+            entorno,
+        };
+        self.aislamiento.encerrar(que).map_err(|e| e.to_string())
+    }
 }
 
 impl Drop for Cliente {
@@ -149,13 +184,13 @@ impl Drop for Cliente {
 
 impl Cliente {
     /// Solo lo abre; con una dirección, ni siquiera se conecta todavía.
-    pub fn lanzar(ficha: &FichaConector, carpeta: &Path) -> Result<Self, String> {
+    pub fn lanzar(ficha: &FichaConector, carpeta: &Path, encierro: &Encierro<'_>) -> Result<Self, String> {
         let valores = || ficha.variables.iter().filter_map(|v| env::var(v).ok());
         let claves = valores().map(|v| v.trim().to_string()).filter(|v| v.len() >= CLAVE_MINIMA).collect();
         let medio = if web::es_direccion(&ficha.programa) {
             Medio::Web(Web::nuevo(&ficha.programa, valores().next(), carpeta)?)
         } else {
-            Medio::Programa(Programa::lanzar(ficha, carpeta)?)
+            Medio::Programa(Programa::lanzar(ficha, carpeta, encierro)?)
         };
         Ok(Self { medio, claves })
     }
@@ -274,12 +309,25 @@ fn imagen(parte: &Value) -> Option<ImagenDicha> {
 
 impl Programa {
     /// `carpeta` es una propia de Malacate: en la del proyecto, un repositorio podría poner su versión.
-    fn lanzar(ficha: &FichaConector, carpeta: &Path) -> Result<Self, String> {
+    fn lanzar(ficha: &FichaConector, carpeta: &Path, encierro: &Encierro<'_>) -> Result<Self, String> {
         let programa = buscar(&ficha.programa).ok_or("No encontré ese programa en tu equipo")?;
         nucleo::crear_carpeta(carpeta).map_err(|e| e.to_string())?;
         let suyas = ficha.variables.iter().filter_map(|v| Some((OsString::from(v), env::var_os(v)?)));
-        let mut orden = Command::new(programa);
-        orden.args(&ficha.argumentos).current_dir(carpeta).env_clear().envs(comunes().chain(suyas)).envs(SIN_ESPIAS);
+        let suyas: Vec<_> = suyas.collect();
+        let encerrado = encierro.pedir(&programa, ficha, carpeta, suyas.clone())?;
+        let mut orden = match &encerrado {
+            Some(e) => {
+                let mut orden = Command::new(&e.programa);
+                orden.args(&e.argumentos).env_clear().envs(e.entorno.iter().cloned());
+                orden
+            }
+            None => {
+                let mut orden = Command::new(programa);
+                orden.args(&ficha.argumentos).env_clear().envs(comunes().chain(suyas)).envs(SIN_ESPIAS);
+                orden
+            }
+        };
+        orden.current_dir(carpeta);
         orden.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
         let mut hijo = en_su_grupo(&mut orden).spawn().map_err(|e| e.to_string())?;
         let (entrada, salida, error) = (hijo.stdin.take(), hijo.stdout.take(), hijo.stderr.take());
@@ -306,7 +354,8 @@ impl Programa {
                 }
             });
         }
-        Ok(Self { hijo: Mutex::new(hijo), entrada, esperan, siguiente: AtomicU64::new(1), errores })
+        let _guardia = Mutex::new(encerrado.map(|e| e.guardia));
+        Ok(Self { hijo: Mutex::new(hijo), entrada, esperan, siguiente: AtomicU64::new(1), errores, _guardia })
     }
 
     /// Lo corta con todo lo que haya abierto. Quien esperaba una respuesta recibe un error.

@@ -896,3 +896,16 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Se vio de paso:** `WITH … DELETE` y `EXPLAIN ANALYZE DELETE` parecen lecturas y borran; la transacción de solo lectura los detuvo.
 **Sin comprobar:** Docker Desktop y los servidores en Windows, una cuenta de AWS de verdad y una IA real.
 **Pendiente:** que MiguelRumbo lo pruebe en su PC, y su palabra para unirlo a `main`.
+
+## 2026-12-25: Un bloqueo de verdad para las IAs
+
+- [MiguelRumbo] «por texto decirle no toques o hagas esto no sirve, hay que dar un bloqueo por infraestructura real», por las claves de AWS que Claude podía leer en su PC del trabajo.
+- [MiguelRumbo] Sí a la librería `mxc-sdk` de Microsoft para Windows, y «no es solo claves. En si es restringirle y dar la opción de diferentes modos de uso».
+- [Claude→MiguelRumbo] Módulo `aislamiento`: cuatro modos por proyecto, para las tres IAs, los conectores y los comandos de los pipelines. Sin elegir, vale Protegido → [ADR 0042](adr/0042-aislamiento-por-el-sistema.md).
+- [Claude→MiguelRumbo] La IA sabe que está encerrada, para que no invente lo que no encuentra ni gaste el turno buscándolo.
+
+**Hecho:** el encierro en Linux y en Windows 11, el proxy que decide a dónde se sale, Ajustes › Aislamiento con «Comprobar ahora», el escudo del proyecto y el conector de AWS con claves de solo lectura (RF-90 y 91). [Guía](guias/aislamiento.md).
+**Comprobado, con claves de mentira y sin gastar mensajes:** Claude y Codex reales con un modelo de mentira no pudieron leer las claves ni sacar datos. Los intentos y sus resultados están en el [módulo](modulos/aislamiento.md#lo-que-se-intentó).
+**Se encontró de paso:** un programa instalado junto a la carpeta personal volvía a enseñarla completa dentro del encierro. También le pasaba al de Antigravity que ya estaba en `main`. Regla nueva: L-0024.
+**Sin comprobar:** Antigravity real detrás del proxy, y el equipo de MiguelRumbo.
+**Pendiente:** entender PowerShell en `permisos`, para que Auto no pregunte cada comando de Claude encerrado en Windows.

@@ -4,11 +4,14 @@ mod ayudante;
 mod pruebas;
 mod turno;
 
+use aislamiento::ModuloAislamiento;
+use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
 use motores::{MotorAntigravity, MotorClaude, MotorCodex};
+use nucleo::Base;
 use pruebas::{Opciones, Resultado};
 use std::process::ExitCode;
-use std::sync::LazyLock;
+use std::sync::{Arc, LazyLock};
 use std::thread;
 use std::time::Duration;
 
@@ -20,6 +23,10 @@ const AYUDA: &str = "Uso:
        [--textos]                  muestra también lo que contestó cada IA";
 
 fn main() -> ExitCode {
+    // Encerrada, la IA sale por aquí.
+    if let Some(codigo) = aislamiento::atender(std::env::args_os().skip(1)) {
+        return codigo;
+    }
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
     let resultado = match argumentos.first().map(String::as_str) {
         Some("consultar") if argumentos.len() == 1 => {
@@ -45,9 +52,21 @@ fn main() -> ExitCode {
 }
 
 fn motores() -> [&'static dyn Motor; 3] {
-    static ANTIGRAVITY: LazyLock<MotorAntigravity> =
-        LazyLock::new(|| MotorAntigravity { datos: std::env::temp_dir().join("malacate-ensayo") });
-    [&MotorClaude, &MotorCodex, &*ANTIGRAVITY]
+    static MOTORES: LazyLock<(MotorClaude, MotorCodex, MotorAntigravity)> = LazyLock::new(|| {
+        let datos = std::env::temp_dir().join("malacate-ensayo");
+        let casa = std::env::home_dir().expect("hay carpeta personal");
+        let yo = std::env::current_exe().expect("sé dónde estoy");
+        std::fs::create_dir_all(&datos).expect("se puede escribir en la carpeta temporal");
+        let base = Base::abrir(&datos.join("ensayo.db")).expect("abre la base");
+        let modulo = ModuloAislamiento::abrir(base, &datos, &casa, yo).expect("abre el aislamiento");
+        let aislamiento: Arc<dyn Aislamiento> = Arc::new(modulo);
+        (
+            MotorClaude { aislamiento: aislamiento.clone() },
+            MotorCodex { aislamiento: aislamiento.clone() },
+            MotorAntigravity { aislamiento },
+        )
+    });
+    [&MOTORES.0, &MOTORES.1, &MOTORES.2]
 }
 
 fn consultar() {

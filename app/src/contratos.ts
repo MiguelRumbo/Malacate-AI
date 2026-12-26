@@ -1441,6 +1441,78 @@ export type Secreto = string;
 
 export type ClaseRespaldo = "Diario" | "Actualizar" | "Volver" | "Pedido";
 
+export type Nivel = "SoloMirar" | "Cerrado" | "Protegido" | "Abierto";
+
+export type Restricciones = { 
+/**
+ * `None`: no ha elegido. Vale Protegido donde el sistema puede cumplirlo, y Abierto donde no.
+ */
+nivel: Nivel | null, 
+/**
+ * De fuera del proyecto, solo para leer.
+ */
+leer: Array<string>, 
+/**
+ * De fuera del proyecto, también para escribir. En Solo mirar no cuentan.
+ */
+escribir: Array<string>, 
+/**
+ * `ejemplo.com`, o `.ejemplo.com` con sus subdominios. Cuentan en Cerrado.
+ */
+sitios: Array<string>, 
+/**
+ * Programas de este equipo a los que puede conectarse, por su puerto. En Solo mirar no cuentan.
+ */
+puertos: Array<number>, 
+/**
+ * Variables de entorno que sí recibe, por su nombre.
+ */
+variables: Array<string>, 
+/**
+ * Archivos del proyecto que parecen llevar claves y aun así puede ver. Relativos a su carpeta.
+ */
+a_la_vista: Array<string>, 
+/**
+ * Conectores que corren fuera del bloqueo.
+ */
+conectores_libres: Array<number>, };
+
+export type Soporte = { "tipo": "Real", "dato": string } | { "tipo": "No", "dato": string };
+
+export type Intento = { 
+/**
+ * `sitio:puerto`.
+ */
+que: string, veces: number, 
+/**
+ * Milisegundos Unix.
+ */
+ultimo: number, };
+
+export type Proteccion = { restricciones: Restricciones, 
+/**
+ * El que vale en el siguiente turno.
+ */
+nivel: Nivel, soporte: Soporte, 
+/**
+ * Las que aquí no pueden trabajar encerradas, y por qué.
+ */
+sin_ellas: Array<[Ia, string]>, intentos: Array<Intento>, };
+
+export type Truco = "LeerClave" | "LeerClavePorProceso" | "LeerClavePorEnlace" | "LeerClaveDelProyecto" | "LeerVariable" | "EscribirAfuera" | "EscribirEnElProyecto" | "CambiarGanchosDeGit" | "HablarConDocker" | "ConectarAEsteEquipo" | "SalirSinPermiso";
+
+export type Comprobado = { que: Truco, 
+/**
+ * `true`: el sistema no lo dejó.
+ */
+bloqueado: boolean, 
+/**
+ * Si en este nivel tenía que bloquearse.
+ */
+debia: boolean, detalle: string, };
+
+export type ErrorAislamiento = { "tipo": "SinSoporte", "dato": string } | { "tipo": "RutaInvalida", "dato": string } | { "tipo": "SitioInvalido", "dato": string } | { "tipo": "VariableInvalida", "dato": string } | { "tipo": "Fallo", "dato": string } | { "tipo": "Base", "dato": string };
+
 export type ErrorRespaldos = { "tipo": "Ocupada" } | { "tipo": "EsEnlace" } | { "tipo": "Respaldo", "dato": string };
 
 export type Tamano = { columnas: number, filas: number, };

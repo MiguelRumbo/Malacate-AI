@@ -37,6 +37,7 @@ import type {
   Contenido,
   Copia,
   Corrida,
+  Comprobado,
   Credencial,
   CuotaDeIa,
   DelProyecto,
@@ -82,6 +83,7 @@ import type {
   Por,
   PorGuardar,
   Programa,
+  Proteccion,
   Proyecto,
   Prueba,
   Pull,
@@ -91,6 +93,7 @@ import type {
   Reglas,
   Respaldo,
   Repositorio,
+  Restricciones,
   Resultado,
   Salida,
   Sobre,
@@ -109,6 +112,7 @@ import { comparacionesSimuladas } from "./simulado/comparaciones";
 import { agentesSimulados } from "./simulado/agentes";
 import { instruccionesSimuladas } from "./simulado/instrucciones";
 import { capacidadesSimuladas } from "./simulado/capacidades";
+import { simularAislamiento } from "./simulado/aislamiento";
 import { agendaSimulada } from "./simulado/agenda";
 import { extensionesSimuladas } from "./simulado/extensiones";
 import { nubeSimulada } from "./simulado/nube";
@@ -345,7 +349,7 @@ export interface Puente {
   crearConector(proyecto: number, ficha: FichaConector, ias: Ia[]): Promise<number>;
   cambiarConector(id: number, ficha: FichaConector): Promise<void>;
   /** `visto`: la ficha que se tiene delante. Lo abre una vez y puede tardar. */
-  encenderConector(id: number, visto: FichaConector): Promise<void>;
+  encenderConector(proyecto: number, id: number, visto: FichaConector): Promise<void>;
   apagarConector(id: number): Promise<void>;
   skills(proyecto: number): Promise<Skill[]>;
   /** Abre el diálogo del sistema. `null`: la persona lo cerró. */
@@ -390,6 +394,14 @@ export interface Puente {
   cambiarMaestra(vieja: string, nueva: string): Promise<void>;
   borrarBanco(): Promise<void>;
   /** Nunca traen la contraseña. */
+  /** Hasta dónde alcanza lo que corre en ese proyecto. */
+  aislamiento(proyecto: number): Promise<Proteccion>;
+  cambiarAislamiento(proyecto: number, restricciones: Restricciones): Promise<Proteccion>;
+  /** Intenta saltárselo de verdad, con una clave de mentira. */
+  comprobarAislamiento(proyecto: number): Promise<Comprobado[]>;
+  archivosTapados(proyecto: number): Promise<string[]>;
+  /** Los argumentos de Docker, con las claves de la última carpeta que devolvió `elegirCarpeta`. */
+  contenedorDeAws(region: string): Promise<string[]>;
   credenciales(): Promise<Credencial[]>;
   guardarCredencial(una: PorGuardar): Promise<Credencial>;
   borrarCredencial(id: string): Promise<void>;
@@ -587,7 +599,7 @@ export const puenteTauri: Puente = {
   conectores: (proyecto) => pedir("conectores", { proyecto }),
   crearConector: (proyecto, ficha, ias) => pedir("crear_conector", { proyecto, ficha, ias }),
   cambiarConector: (id, ficha) => pedir("cambiar_conector", { id, ficha }),
-  encenderConector: (id, visto) => pedir("encender_conector", { id, visto }),
+  encenderConector: (proyecto, id, visto) => pedir("encender_conector", { proyecto, id, visto }),
   apagarConector: (id) => pedir("apagar_conector", { id }),
   skills: (proyecto) => pedir("skills", { proyecto }),
   elegirSkill: (proyecto, ias) => pedir("elegir_skill", { proyecto, ias }),
@@ -620,6 +632,11 @@ export const puenteTauri: Puente = {
   cerrarBanco: () => pedir("cerrar_banco"),
   cambiarMaestra: (vieja, nueva) => pedir("cambiar_maestra", { vieja, nueva }),
   borrarBanco: () => pedir("borrar_banco"),
+  aislamiento: (proyecto) => pedir("aislamiento", { proyecto }),
+  cambiarAislamiento: (proyecto, restricciones) => pedir("cambiar_aislamiento", { proyecto, restricciones }),
+  comprobarAislamiento: (proyecto) => pedir("comprobar_aislamiento", { proyecto }),
+  archivosTapados: (proyecto) => pedir("archivos_tapados", { proyecto }),
+  contenedorDeAws: (region) => pedir("contenedor_de_aws", { region }),
   credenciales: () => pedir("credenciales"),
   guardarCredencial: (una) => pedir("guardar_credencial", { una }),
   borrarCredencial: (id) => pedir("borrar_credencial", { id }),
@@ -1148,6 +1165,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async borrarBanco() {
       [banco, credenciales] = ["SinCrear", []];
     },
+    ...simularAislamiento(),
     credenciales: async () => [...credenciales],
     async guardarCredencial({ id, sitio, usuario, nota }) {
       const una: Credencial = { id: id ?? String(Date.now()), sitio, usuario, nota, cambiada: Date.now() };

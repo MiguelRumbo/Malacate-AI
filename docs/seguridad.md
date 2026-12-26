@@ -99,6 +99,10 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Conversación guardada | Un secreto queda escrito en el historial | Se tapan las formas conocidas al guardar y otra vez al armar el paquete; no se guarda un texto a medio secreto; lo borrado se sobrescribe en la base | RNF-02 |
 | Procesos | Una IA sigue trabajando tras detenerla o cerrar | Cerrar el árbol de procesos; en Linux la CLI muere si la app muere de golpe | RF-14, RF-24 |
 | IA encerrada | Prepara en un turno algo que le abra más en el siguiente | Lo que decide el encierro no se puede escribir desde adentro; se prueba en dos turnos seguidos | RF-20 |
+| Claves del equipo | Una IA, o un programa que lanza, lee `~/.aws/credentials`, una llave SSH, un `.env` o una variable | Corre encerrada por el sistema operativo: solo existe lo que se le da. Se comprueba en el equipo de la persona | RF-90 |
+| Salida a internet | Manda datos a un sitio ajeno, o llega a la red de casa o al servicio de claves de la nube | Sin red propia; un proxy de Malacate revisa la dirección ya resuelta y anota lo que rechaza | RF-90 |
+| Docker | Monta el equipo entero desde un contenedor | Adentro no existe. Un conector en Docker se abre solo si su contenedor no monta el equipo ni pide privilegios | RF-90 |
+| Aislamiento | Parece encerrada y no lo está | Sin soporte no se puede elegir; lo que ya trabajó encerrado no se abre suelto; el escudo dice a quién no cubre | RF-90 |
 | Llavero del sistema | Una IA lee las claves de otros programas | Solo pasa la ruta exacta de su propia clave | RF-20 |
 | Conversaciones de una CLI | Un proyecto lee o altera las de otro | Una carpeta por proyecto en Antigravity | RF-11 |
 | Carpeta registrada | Se cambia por un enlace a otro lugar | Se comprueba al abrir cada turno | RF-10 |
@@ -134,7 +138,11 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - Nada limita cuánto puede escribir una IA en total durante un turno muy largo.
 - El pull request no corre `cargo audit`; se corre a mano al cerrar cada corte.
 - **Codex** cumple las reglas personales de `~/.codex/rules` sin consultar. Falta avisar si existen.
-- **Lo que corre por dentro** una prueba, compilación o instalación no se ve. Contenerlo pide aislar el proceso.
+- **Lo que corre por dentro** una prueba, compilación o instalación no se ve. Lo contiene el [aislamiento](modulos/aislamiento.md), salvo en Abierto.
+- **El aislamiento no es una máquina virtual.** Comparte el sistema: una falla de este lo rompe. Lo que la IA deja en el proyecto lo puede correr después la persona, ya sin bloqueo.
+- **Lo que una IA lee se manda a su servicio.** Una clave dentro del código sale por ahí.
+- En Windows, las variables fijas de la persona están en el registro y se leen también desde adentro. La comprobación lo dice.
+- Con el mouse y el teclado prestados, lo que se hace en la pantalla queda fuera del aislamiento.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.
 - **El comando de un pipeline** corre con los permisos de la persona y sin preguntar. Lo escribe ella, pero puede ejecutar un script que la IA acaba de cambiar.
 - **El programa de un conector** corre con los permisos de la persona y con internet: no se encierra. Puede cambiar lo que hace por dentro sin cambiar su descripción, y con `npx` sin versión fija puede bajar otra.

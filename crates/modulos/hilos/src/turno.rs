@@ -618,6 +618,7 @@ impl Interno {
             lecturas.extend(copias.filter_map(|c| nucleo::ruta_real(std::path::Path::new(&c)).ok()));
         }
         let pedido = Pedido {
+            proyecto: Some(antes.proyecto),
             carpeta,
             mensaje,
             modo,

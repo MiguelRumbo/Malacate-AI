@@ -222,6 +222,7 @@ impl ModuloInstrucciones {
     fn preguntar(
         &self,
         motor: &dyn Motor,
+        proyecto: i64,
         carpeta: PathBuf,
         mensaje: String,
         parar: &AtomicBool,
@@ -232,6 +233,8 @@ impl ModuloInstrucciones {
             otro => ErrorInstrucciones::Fallo(otro.to_string()),
         };
         let pedido = Pedido {
+            // Trabaja con el mismo bloqueo que las demás de ese proyecto.
+            proyecto: Some(proyecto),
             carpeta,
             mensaje,
             modo: Modo::Plan,
@@ -439,7 +442,7 @@ impl Instrucciones for ModuloInstrucciones {
         let lista = crear_carpeta(&carpeta).and_then(|()| ruta_real(&carpeta));
         let carpeta = lista.map_err(|e| ErrorInstrucciones::Base(e.to_string()))?;
         let (inicio, mut gastado) = (ahora(), Vec::new());
-        let dicho = self.preguntar(&**motor, carpeta, interprete::mensaje(&faltan), &parar, &mut gastado);
+        let dicho = self.preguntar(&**motor, id, carpeta, interprete::mensaje(&faltan), &parar, &mut gastado);
         if dicho.is_ok() || !gastado.is_empty() {
             self.medir(id, ia, inicio, gastado);
         }

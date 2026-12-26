@@ -55,7 +55,7 @@ test("RF-50: rf_50_se_ve_lo_que_abre_antes_de_encender", async () => {
   expect(document.activeElement).toBe(boton(t.todaviaNo));
   puente.encenderConector.mockRejectedValueOnce({ tipo: "Cambio" });
   await usuario.click(boton(t.siEncender));
-  expect(puente.encenderConector).toHaveBeenCalledWith(8, conector().ficha);
+  expect(puente.encenderConector).toHaveBeenCalledWith(1, 8, conector().ficha);
   expect((await within(detalle).findByRole("alert")).textContent).toBe(t.errores.Cambio);
 });
 
@@ -134,7 +134,7 @@ test("RF-50: rf_50_un_conector_de_internet_no_pide_argumentos_y_dice_a_donde_va"
   expect(screen.getByRole("group", { name: t.aprobarWeb })).toBeTruthy();
   expect(screen.getByText(t.conecta)).toBeTruthy();
   await usuario.click(boton(t.siConectar));
-  expect(puente.encenderConector).toHaveBeenCalledWith(8, web);
+  expect(puente.encenderConector).toHaveBeenCalledWith(1, 8, web);
   await usuario.click(await screen.findByRole("button", { name: t.todaviaNo }));
 
   await usuario.click(boton(t.cambiar));

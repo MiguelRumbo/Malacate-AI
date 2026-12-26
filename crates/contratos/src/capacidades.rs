@@ -1,4 +1,4 @@
-//! Contrato de `capacidades`, versión 0.3.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
+//! Contrato de `capacidades`, versión 0.4.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
 
 use crate::delegacion::Dicho;
 use crate::motores::Ia;
@@ -156,7 +156,7 @@ pub trait Capacidades: Send + Sync {
     /// Si cambia lo que se abre, se apaga y olvida sus permisos.
     fn cambiar(&self, id: i64, ficha: &FichaConector) -> Result<(), ErrorCapacidades>;
     /// `visto` es lo que la persona tuvo delante al aprobar. Lo abre una vez para saber qué ofrece: puede tardar.
-    fn encender(&self, id: i64, visto: &FichaConector) -> Result<(), ErrorCapacidades>;
+    fn encender(&self, proyecto: i64, id: i64, visto: &FichaConector) -> Result<(), ErrorCapacidades>;
     fn apagar(&self, id: i64) -> Result<(), ErrorCapacidades>;
     fn skills(&self, proyecto: i64) -> Result<Vec<Skill>, ErrorCapacidades>;
     /// Copia la carpeta: lo que cambie después en el original no llega.

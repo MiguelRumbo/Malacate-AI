@@ -3,6 +3,7 @@
 pub mod actualizaciones;
 pub mod agenda;
 pub mod agentes;
+pub mod aislamiento;
 pub mod ajustes;
 pub mod aprendizaje;
 pub mod avisos;

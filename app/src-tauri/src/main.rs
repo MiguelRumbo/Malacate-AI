@@ -26,6 +26,10 @@ use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindowBuil
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
 fn main() -> ExitCode {
+    // Así se abre a sí misma para encerrar a una IA (ADR 0042).
+    if let Some(codigo) = aislamiento::atender(std::env::args_os().skip(1)) {
+        return codigo;
+    }
     // Así lo abre la CLI de una IA para pedir ayudantes: sin ventana, solo pasa mensajes a la app (ADR 0016).
     let mut argumentos = std::env::args_os().skip(1);
     let primero = argumentos.next();
@@ -166,6 +170,11 @@ fn main() -> ExitCode {
             comandos::quitar_regla,
             comandos::ajustes,
             comandos::cambiar_ajustes,
+            comandos::aislamiento,
+            comandos::cambiar_aislamiento,
+            comandos::comprobar_aislamiento,
+            comandos::archivos_tapados,
+            comandos::contenedor_de_aws,
             comandos::banco,
             comandos::crear_banco,
             comandos::abrir_banco,
@@ -330,11 +339,12 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     let datos = carpeta_de_datos(std::env::var_os("MALACATE_DATOS"), || app.path().app_data_dir())?;
     let datos = if simulado { datos.join("simulado") } else { datos };
     let casa = app.path().home_dir()?;
-    let (motores, registros, lugares) = if simulado {
-        (demo::motores(), demo::registros(&datos), taller::lugares(&demo_conector::casa(&datos)))
+    let (registros, lugares) = if simulado {
+        (demo::registros(&datos), taller::lugares(&demo_conector::casa(&datos)))
     } else {
-        (taller::motores(&datos), taller::registros(&casa), taller::lugares(&casa))
+        (taller::registros(&casa), taller::lugares(&casa))
     };
+    let motores = |aislamiento| if simulado { demo::motores() } else { taller::motores(aislamiento) };
     let mut taller = Taller::abrir(&datos, &casa, motores, registros, lugares)?;
     if simulado {
         demo_conector::poner(&*taller.capacidades);

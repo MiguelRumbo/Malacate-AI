@@ -5,6 +5,7 @@ mod comando;
 mod recetas;
 mod repositorio;
 
+use contratos::aislamiento::Aislamiento;
 use contratos::avisos::Aviso;
 use contratos::hilos::*;
 use contratos::permisos::Modo;
@@ -36,6 +37,7 @@ struct Interno {
     base: Base,
     avisos: Avisos,
     hilos: Arc<dyn Hilos>,
+    aislamiento: Arc<dyn Aislamiento>,
     /// Mover una corrida, de una en una. Lo que protege está en disco.
     turno: Mutex<()>,
     /// Los comandos en marcha, por corrida, con su señal para cortarlos.
@@ -279,10 +281,11 @@ impl Interno {
         };
         fila.datos.fase = Fase::Comprueba;
         self.guardar(fila)?;
-        let (yo, id, corta) = (self.clone(), fila.id, Arc::new(AtomicBool::new(false)));
+        let (yo, id, proyecto) = (self.clone(), fila.id, fila.proyecto);
+        let corta = Arc::new(AtomicBool::new(false));
         libre(&self.comandos).insert(id, corta.clone());
         thread::spawn(move || {
-            let fin = comando::correr(&orden, &carpeta, &corta);
+            let fin = comando::correr(&*yo.aislamiento, proyecto, &orden, &carpeta, &corta);
             let _turno = libre(&yo.turno);
             // Antes de seguir: el paso que viene puede ser otro comando.
             libre(&yo.comandos).remove(&id);
@@ -405,11 +408,16 @@ impl Interno {
 }
 
 impl ModuloPipelines {
-    pub fn abrir(base: Base, avisos: Avisos, hilos: Arc<dyn Hilos>) -> Result<Self, ErrorPipelines> {
+    pub fn abrir(
+        base: Base,
+        avisos: Avisos,
+        hilos: Arc<dyn Hilos>,
+        aislamiento: Arc<dyn Aislamiento>,
+    ) -> Result<Self, ErrorPipelines> {
         repositorio::migrar(&base).map_err(de_base)?;
         let escucha = avisos.escuchar();
         let (turno, comandos) = Default::default();
-        let interno = Arc::new(Interno { base, avisos, hilos, turno, comandos });
+        let interno = Arc::new(Interno { base, avisos, hilos, aislamiento, turno, comandos });
         interno.recuperar()?;
         let debil = Arc::downgrade(&interno);
         thread::spawn(move || {

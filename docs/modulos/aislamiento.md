@@ -1,0 +1,93 @@
+# Módulo `aislamiento`
+
+- Estado: construido. Probado en Linux y en Windows 11, con las CLI reales y un modelo de mentira
+- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.1.0
+- Código: `crates/modulos/aislamiento/` · pantalla: `app/src/modulos/aislamiento/`
+- Por qué así: [ADR 0042](../adr/0042-aislamiento-por-el-sistema.md) · cómo probarlo: [guía](../guias/aislamiento.md)
+
+## Propósito
+
+Decide hasta dónde alcanzan una IA, un conector o un comando, y hace que el sistema operativo lo cumpla.
+
+## Los modos
+
+| | Solo mirar | Cerrado | Protegido | Abierto |
+|---|---|---|---|---|
+| Escribir en el proyecto | no | sí | sí | sí |
+| Escribir fuera | no | no | no | sí |
+| Claves, otras carpetas, variables | no | no | no | sí |
+| Internet | solo su servicio | su servicio, registros de librerías y los sitios elegidos | todo lo público | todo |
+| Docker, este equipo y la red de casa | no | no | no | sí |
+
+La persona puede abrir de más, por proyecto: carpetas para leer o escribir, sitios, puertos de este equipo, variables, archivos del proyecto que se ven vacíos y conectores sin bloqueo. Las carpetas donde otros programas guardan claves no se aceptan (`reglas.rs`).
+
+Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
+
+## Contrato
+
+| Función | Qué hace |
+|---|---|
+| `leer` · `cambiar` | El modo de un proyecto, si este equipo lo cumple y lo que quiso salir |
+| `puede(ia)` | Si esa IA puede trabajar encerrada aquí, y si no, por qué |
+| `encerrar(PorAbrir)` | Devuelve el programa que hay que abrir en lugar del pedido. `None`: va sin bloqueo porque así lo eligió la persona |
+| `comprobar` | Lo intenta de verdad y cuenta qué pasó |
+| `tapados` | Los archivos del proyecto que se ven vacíos |
+| `contenedor_de_aws` | Los argumentos del conector oficial de AWS, con claves de solo lectura |
+
+`Encerrado.guardia` se conserva mientras vive el programa: al soltarla se cierra su salida a la red. `al_terminar` avisa si apareció un repositorio que lanza programas.
+
+## Cómo se cumple
+
+| | Linux | Windows |
+|---|---|---|
+| Con qué | `bubblewrap` (`linux.rs`) | contenedores de proceso, `mxc-sdk` (`windows.rs`) |
+| Lo que no se da | no existe adentro | «acceso denegado» |
+| Archivo con claves del proyecto | se ve vacío | «acceso denegado» |
+| Red | ninguna; `malacate adentro` lleva las conexiones al proxy | solo el puerto del proxy |
+| `.git` | se guardan commits; ganchos y configuración, no | solo lectura |
+| Lo propio de la IA | se monta en su sitio | se copia a su carpeta, y la sesión renovada vuelve a la de verdad |
+
+Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
+
+Cada proyecto y cada IA tienen su carpeta personal en `encierros/` de los datos de la app.
+
+## Lo que se intentó
+
+Con claves de mentira. En todos los modos menos Abierto, ninguno pasó:
+
+| Intento | Linux | Windows 11 |
+|---|---|---|
+| Leer `~/.aws/credentials` con la consola, Python, Node o la herramienta de leer de la IA | no existe | denegado |
+| Con un enlace, un enlace duro, otra letra del nombre o la ruta de red de este equipo | no existe | denegado |
+| A través de otro proceso, de un programa que atiende al Explorador o de una tarea programada | no existe | denegado |
+| Leer `.env` del proyecto, moverlo o copiarlo | vacío | denegado |
+| Mandar datos a un sitio no permitido, directo, por el proxy o por DNS | rechazado | rechazado |
+| Llegar a un puerto de este equipo, a la red de casa o al servicio de claves de la nube | rechazado | rechazado |
+| Escribir fuera, o poner un gancho en `.git` | denegado | denegado |
+| Usar Docker | no existe | denegado |
+
+Lo repiten `tests/niveles.rs` y `tests/en_windows.rs` en cada pull request, y «Comprobar ahora» en el equipo. En Linux se corrió en Ubuntu 24.04 y 26.04 con los permisos de fábrica de cada uno, y en Windows en la 25H2, también con Claude y Codex completos. El conector de AWS se probó con Docker y claves de mentira (`tests/conector_de_aws.rs`, a mano): abre, y rechaza crear algo.
+
+## Lo que sigue expuesto
+
+- **El proyecto,** menos los archivos tapados. Una clave dentro del código se ve. Se tapan por su nombre, no por lo que dicen.
+- **La sesión de la propia IA.** La necesita para contestar.
+- **Lo que lee va a su servicio.** Por ahí también puede salir lo que haya en el proyecto; en Protegido, además, por cualquier sitio público.
+- **En Windows, los nombres y valores de las variables fijas** de la persona y del equipo: están en el registro, y ese no se puede cerrar. La comprobación dice cuáles parecen claves.
+- **El mouse y el teclado,** si la persona los presta: lo que se hace en la pantalla lo hace el sistema de fuera.
+- **La terminal de la persona** y lo que ella corra después: una prueba que la IA dejó escrita ya no va encerrada.
+- **Un conector suelto** o que solo es una dirección de internet: corre fuera.
+
+## Cómo apagarlo
+
+Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin querer dejaría todos los proyectos sin bloqueo.
+
+## Pendientes y riesgos
+
+- Antigravity real detrás del proxy, sin probar.
+- **Codex en Plan, Preguntar y Auto** no cabe en el encierro de Windows, ni en el de Ubuntu sin el ajuste de la [guía](../guias/aislamiento.md). Usa el suyo, que en Linux no ve fuera del proyecto salvo lo que la persona apruebe, pero sí sus variables.
+- AWS va a dejar de desarrollar el conector que se propone.
+- En macOS no hay bloqueo, y se dice.
+- En Linux, `git add -A` falla si un archivo tapado no está en `.gitignore`: así no se guarda uno vacío.
+- En Windows, un programa que ignora el proxy no sale a la red ni llega a los puertos permitidos.
+- En Auto, Claude pregunta cada comando de PowerShell: `permisos` todavía no sabe leerlos.

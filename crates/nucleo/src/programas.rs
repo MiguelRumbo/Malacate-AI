@@ -2,7 +2,6 @@
 
 use crate::{cortar, en_su_grupo};
 use std::io::{PipeReader, Read};
-use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver};
@@ -22,13 +21,6 @@ pub enum NoCorrio {
     /// Lo pidió la persona.
     Detenido,
     Demasiado,
-}
-
-/// Solo en carpetas absolutas del PATH: uno puesto en el proyecto no se ejecuta.
-pub fn buscar_programa(nombre: &str) -> Option<PathBuf> {
-    let nombre = if cfg!(windows) { format!("{nombre}.exe") } else { nombre.into() };
-    let rutas = std::env::var_os("PATH")?;
-    std::env::split_paths(&rutas).filter(|c| c.is_absolute()).map(|c| c.join(&nombre)).find(|c| c.is_file())
 }
 
 /// `juntas`: errores y salida en el orden en que salieron, todo en `salida`.
@@ -89,6 +81,7 @@ fn leer(tubo: PipeReader, tope: u64) -> Receiver<Vec<u8>> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use crate::buscar_programa;
 
     fn dormido() -> Command {
         let mut orden = Command::new(if cfg!(windows) { "ping" } else { "sleep" });

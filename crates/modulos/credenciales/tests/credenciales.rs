@@ -127,16 +127,17 @@ fn rf_84_la_maestra_se_cambia_y_la_vieja_deja_de_abrir() {
 #[test]
 fn rf_84_se_cierra_solo_sin_uso() {
     let dir = tempfile::tempdir().unwrap();
-    let banco = ModuloCredenciales::con_plazo(dir.path(), Duration::from_millis(600));
+    // Cifrar tarda, y en un equipo ocupado pasa de medio segundo: el plazo tiene que ser holgado.
+    let banco = ModuloCredenciales::con_plazo(dir.path(), Duration::from_secs(2));
     banco.crear(secreto(MAESTRA)).unwrap();
     let id = banco.guardar(ficha("ejemplo.com", CLAVE)).unwrap().id;
     let desde = Instant::now();
-    while desde.elapsed() < Duration::from_millis(900) {
+    while desde.elapsed() < Duration::from_millis(2_600) {
         banco.lista().expect("usarlo lo mantiene abierto");
         std::thread::sleep(Duration::from_millis(50));
     }
     banco.elegir(1, "ejemplo.com", &id).unwrap();
-    std::thread::sleep(Duration::from_millis(800));
+    std::thread::sleep(Duration::from_millis(2_300));
     assert_eq!(banco.estado(), EstadoBanco::Cerrado);
     assert_eq!(banco.tomar(1, "ejemplo.com"), None);
 }

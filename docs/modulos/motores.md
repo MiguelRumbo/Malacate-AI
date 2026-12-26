@@ -76,6 +76,8 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 | Auto | igual que Preguntar; contesta `permisos` | igual que Preguntar; contesta `permisos` | `default`; contesta `permisos` |
 | Sin freno | `bypassPermissions` | acceso total, `never` | no se ofrece: sigue encerrada |
 
+El modo decide qué se pregunta. Hasta dónde alcanza lo que la IA ejecuta lo decide [`aislamiento`](aislamiento.md), y vale en todos los modos: cada adaptador le pide a él el programa que abre (`encerrada.rs`) y le dice a la IA que está encerrada.
+
 Sin freno se enciende en Ajustes desde el corte 1C. Falta probarlo con las CLIs reales.
 
 ### Lo que se apaga para que el freno valga
@@ -161,7 +163,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
 - **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.
-- **Antigravity trabaja encerrada** (`encierro.rs`, solo Linux): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
+- **Antigravity trabaja siempre encerrada** (solo Linux, [`aislamiento`](aislamiento.md)): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
 - **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
 - El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.
 - En Claude, al retomar una sesión, el consumo no incluye a sus subagentes.
