@@ -86,6 +86,12 @@ fn entender(error: sqlx::Error) -> ErrorBases {
             // sqlx no les da un tipo propio. Si cambia sus palabras, se enseñan tal cual.
             if texto.contains("invalid peer certificate") {
                 ErrorBases::SinCertificado
+            } else if matches!(otro, sqlx::Error::Io(_)) {
+                ErrorBases::Fallo(
+                    "Nada contesta en ese servidor y ese puerto. Revisa que la base esté encendida y que los datos sean \
+                     correctos."
+                        .into(),
+                )
             } else if texto.contains("RSA auth backend disabled") {
                 ErrorBases::PideCifrado
             } else if texto.contains("server does not support TLS") {
@@ -204,11 +210,20 @@ where
     salida
 }
 
+/// Windows tarda unos 2 s en dar por cerrada la dirección que `localhost` prueba primero, en cada consulta.
+fn mas_directo(servidor: &str, puerto: u16) -> &str {
+    const AQUI: std::net::Ipv4Addr = std::net::Ipv4Addr::LOCALHOST;
+    let contesta = || std::net::TcpStream::connect_timeout(&(AQUI, puerto).into(), Duration::from_millis(300)).is_ok();
+    if servidor.eq_ignore_ascii_case("localhost") && contesta() { "127.0.0.1" } else { servidor }
+}
+
 /// En un hilo aparte: quien llama puede estar dentro de otro motor de tareas, y ahí no se puede esperar.
 pub fn consultar(donde: &DondeBase, clave: Option<&str>, pedido: &Pedido) -> Result<Filas, ErrorBases> {
     let DondeBase::Servidor { clase, servidor, puerto, base, usuario, cifrado } = donde else {
         return Err(ErrorBases::DatoInvalido("servidor".into()));
     };
+    // Con el certificado comprobado el nombre importa.
+    let servidor = if *cifrado == Cifrado::Comprobado { servidor.as_str() } else { mas_directo(servidor, *puerto) };
     let tarea = async {
         match clase {
             ClaseServidor::Postgres => {
@@ -277,4 +292,25 @@ pub fn estructura(donde: &DondeBase, clave: Option<&str>) -> Result<Vec<Tabla>, 
         suya.into_iter().for_each(|c| c.push(Columna { nombre: columna.clone(), tipo: tipo.clone() }));
     }
     Ok(tablas)
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rf_94_una_base_apagada_se_dice_claro() {
+        let apagada = sqlx::Error::Io(std::io::Error::from_raw_os_error(10061));
+        assert!(matches!(entender(apagada), ErrorBases::Fallo(d) if d.starts_with("Nada contesta")));
+    }
+
+    #[test]
+    fn rf_94_localhost_va_directo_solo_si_ahi_contesta() {
+        let oye = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let puerto = oye.local_addr().unwrap().port();
+        assert_eq!(mas_directo("localhost", puerto), "127.0.0.1");
+        assert_eq!(mas_directo("otra.casa", puerto), "otra.casa");
+        drop(oye);
+        assert_eq!(mas_directo("localhost", puerto), "localhost");
+    }
 }
