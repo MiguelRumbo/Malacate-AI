@@ -282,6 +282,15 @@ fn rf_72_si_la_persona_mueve_el_raton_la_ia_suelta_todo_y_espera() {
 }
 
 #[test]
+fn rf_72_si_la_persona_ya_lo_estaba_moviendo_la_ia_no_empieza() {
+    let (de_ia, falsa) = prestada();
+    falsa.mano.store(3, Ordering::SeqCst);
+    let pulsa = json!({"captura": 1, "x": 50, "y": 60, "que": "x"});
+    assert_eq!(pide(&de_ia, 1, "pulsar", pulsa).unwrap_err(), LA_TOMO);
+    assert!(de_ia.estado(1).unwrap().tomada && falsa.quitar_hecho().is_empty());
+}
+
+#[test]
 fn rf_72_un_salto_del_raton_que_hace_el_programa_no_cuenta_como_la_persona() {
     let (de_ia, falsa) = prestada();
     *falsa.al_gesto.lock().unwrap() = Some(Box::new(|falsa, g| {

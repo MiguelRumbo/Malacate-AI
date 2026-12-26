@@ -26,6 +26,8 @@ const REACCION: Duration = Duration::from_millis(400);
 const CALMA: Duration = Duration::from_millis(1500);
 /// La persona soltó el ratón, y cuánto se le espera.
 const QUIETO: Duration = Duration::from_millis(500);
+/// Quien lo mueve todo este rato lo está usando: se le deja el control.
+const LO_USA: Duration = Duration::from_secs(1);
 const PACIENCIA: Duration = Duration::from_secs(60);
 const MUESTRA: Duration = Duration::from_millis(12);
 /// Lado de lo que se compara donde se va a pulsar, y cuánto puede haber cambiado.
@@ -724,12 +726,17 @@ impl DeIa {
             return Ok(());
         }
         let (hasta, mut quieto) = (Instant::now() + PACIENCIA, Instant::now());
+        let mut desde = None;
         while quieto.elapsed() < QUIETO {
             sleep(Duration::from_millis(50));
             self.sigue(hilo)?;
             let ahora = self.manejador.raton()?;
             if ahora != antes {
                 (antes, quieto) = (ahora, Instant::now());
+                if desde.get_or_insert(quieto).elapsed() >= LO_USA {
+                    self.tomar(hilo, true);
+                    return Err(LA_TOMO.into());
+                }
             }
             if Instant::now() > hasta {
                 return Err("La persona está usando el ratón. Espera e inténtalo de nuevo.".into());
