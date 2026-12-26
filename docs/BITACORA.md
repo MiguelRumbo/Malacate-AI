@@ -971,3 +971,5 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado en Windows:** los intentos de colar un programa por Git, en el proyecto y en la copia de un hilo; ninguno tuvo efecto. En la ventana, con un modelo de mentira ([resultados](investigacion/2026-12-25-filtro-sobre-cada-ia.md#git-dentro-del-bloqueo)). Las 26 pruebas que ya fallaban en esta PC siguen igual, y `rf_72_en_windows_de_verdad` falla con la pantalla bloqueada.
 **Sin comprobar:** con modelos reales, y el Auto de Claude guardando. En Linux, las órdenes nuevas.
 **Imprevisto:** el compilador se cae aquí con `mxc-sdk` y `malacate` → L-0029.
+
+**Decidido por [MiguelRumbo], después:** un `git push` normal sigue preguntando. No cambia nada en el código.
