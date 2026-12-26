@@ -985,3 +985,11 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 - [Claude] El README enseña capturas de la pantalla real con datos inventados, no las láminas de diseño. Están en `docs/imagenes/`; salen de `npm --prefix app run dev` con `?escena=`.
 
 **Pendiente:** instalarla sobre la 0.1.0, usarla en Ubuntu con IAs reales y probar el botón de actualizar con la versión que siga. Decidir la licencia.
+
+## 2026-12-26: Antigravity en Windows, investigado
+
+- [MiguelRumbo] Investigar si puede funcionar.
+- [Claude→MiguelRumbo] Propone usarla con el filtro de Malacate y sin su bloqueo, solo en proyectos en Abierto. Sin decidir.
+
+**Comprobado:** desde el bloqueo de Windows no se leen, listan ni guardan claves del Administrador de credenciales. Por eso, encerrada, no tendría sesión ([detalle](investigacion/2026-12-26-antigravity-en-windows.md)).
+**Pendiente:** probar sus ganchos con el programa real y un modelo de mentira. Hay que instalarlo, con permiso.
