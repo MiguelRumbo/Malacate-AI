@@ -387,9 +387,24 @@ fn sin_consola(comando: &str) -> String {
         // Una comilla dentro: PowerShell la dobla y Bash la saca.
         Some(d) if powershell => (!d.replace("''", "").contains('\'')).then(|| d.replace("''", "'")),
         Some(d) => (!d.replace(r"'\''", "").contains('\'')).then(|| d.replace(r"'\''", "'")),
+        None if dentro.starts_with('"') => entre_dobles(dentro),
         None => (!dentro.contains(['\'', '"', ' '])).then(|| dentro.to_string()),
     };
     entero.unwrap_or_else(|| comando.into())
+}
+
+/// Así lo escribe Codex si lleva comillas simples: con una barra antes de `"`, `\`, `$` y la comilla invertida.
+fn entre_dobles(dentro: &str) -> Option<String> {
+    let mut letras = dentro.strip_prefix('"')?.strip_suffix('"')?.chars();
+    let mut entero = String::new();
+    while let Some(letra) = letras.next() {
+        entero.push(match letra {
+            '\\' => letras.next().filter(|l| ['"', '\\', '$', '`'].contains(l))?,
+            '"' => return None,
+            otra => otra,
+        });
+    }
+    Some(entero)
 }
 
 fn accion_de_comando(p: &Value) -> Accion {
@@ -1423,6 +1438,7 @@ mod pruebas {
         for (pedido, dentro) in [
             (format!("{powershell}'git push'"), "git push"),
             (format!("{powershell}'echo ''a'''"), "echo 'a'"),
+            (format!(r#"{powershell}"type 'C:\\a b' \"c\"""#), r#"type 'C:\a b' "c""#),
             ("/bin/bash -lc 'git push'".into(), "git push"),
             (r"bash -lc 'echo '\''a'\'''".into(), "echo 'a'"),
             ("/bin/zsh -lc ls".into(), "ls"),

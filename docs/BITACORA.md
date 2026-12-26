@@ -950,3 +950,12 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado en Windows, sin gastar mensajes:** Claude y Codex de verdad con un modelo de mentira ([casos](investigacion/2026-12-25-filtro-sobre-cada-ia.md#con-malacate-completa)). De las pruebas automáticas fallan 26 en esta PC, las mismas que antes del cambio.
 **Sin comprobar:** con modelos reales, en Linux, con Antigravity y mirando las pantallas en la ventana: el equipo estaba bloqueado. Por lo mismo falló la prueba que trae una ventana al frente (`rf_72_en_windows_de_verdad`), que antes pasaba; hay que repetirla.
 **Pendiente:** la prueba real, unos 8 mensajes, con permiso de MiguelRumbo; y dejar en el repositorio la prueba con el modelo de mentira, que se corrió a mano.
+
+## 2026-12-25: Dos capas, con las IAs reales
+
+- [MiguelRumbo] Sí a gastar los 8 mensajes.
+
+**Hecho:** la prueba real en la ventana, con 4 mensajes de Claude y 4 de ChatGPT ([resultados](investigacion/2026-12-25-filtro-sobre-cada-ia.md#con-las-ias-reales)).
+**Comprobado:** trabajan sin preguntas de más, y publicar, borrar y leer una clave falsa esperan a la persona, también en Acceso completo. Un sí para leer la clave no bastó: Windows la negó. `rf_72_en_windows_de_verdad` pasa con la pantalla desbloqueada.
+**Sin comprobar:** Linux, Antigravity y, con IAs reales, los demás modos y «Abierto».
+**Pendiente:** dejar en el repositorio la prueba con el modelo de mentira. Decidir si en Windows la IA debe poder guardar commits en Protegido: hoy no puede.
