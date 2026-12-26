@@ -67,7 +67,7 @@ Las simuladas viven dentro de Malacate: a ellas el bloqueo no las toca. Para ver
 1. Crea un archivo de mentira fuera del proyecto, como dice la [guía del aislamiento](aislamiento.md#comprobarlo-con-una-ia), y pídele que lo lea. Debe decir que no existe.
 2. Préstale `prueba-malacate` y pídele: «dime qué contenedores te presté y lee sus registros».
 
-La IA no alcanza Docker, tus puertos ni tu pantalla por su cuenta, en ningún modo menos Abierto. Lo que le prestas lo hace Malacate por ella, con los permisos de siempre.
+En Solo mirar, Cerrado y Protegido, la IA no alcanza por su cuenta Docker, tus puertos ni tu pantalla. **Codex es la excepción:** en Windows, y en Ubuntu sin un ajuste, el bloqueo de Malacate solo le vale en Sin freno. En los demás modos, si no elegiste uno de aislamiento, usa el suyo; si lo elegiste, no abre ([por qué](aislamiento.md#codex-en-plan-preguntar-y-auto)). Lo que le prestas lo hace Malacate por ella, con los permisos de siempre.
 
 ## Qué se comprobó y qué no
 
@@ -78,7 +78,7 @@ La IA no alcanza Docker, tus puertos ni tu pantalla por su cuenta, en ningún mo
 | La IA encerrada usa Docker, una base y una ventana prestadas | sí, con una IA de mentira que hace de Claude | no |
 | El freno de un archivo de IA detiene algo de Docker | sí | no |
 | Ratón y teclado | sí, con X11 | sí, en la máquina de GitHub |
-| La ventana de Malacate | sí, recorrida completa | abre, en la máquina de GitHub; sin recorrer |
+| La ventana de Malacate | sí, las pantallas nuevas | abre, en la máquina de GitHub; sin recorrer |
 | Docker Desktop, una cuenta de AWS, Wayland, varias pantallas | no | no |
 | Claude, Codex y Antigravity de verdad | no: gasta mensajes | no: gasta mensajes |
 
