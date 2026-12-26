@@ -925,5 +925,6 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 - En los checks había dos trabajos llamados `windows`.
 
 **Comprobado en Linux, en la ventana:** abrir los datos de `main` con un permiso a medias; y con una IA de mentira encerrada, que su consola no alcanza Docker, la base, la pantalla ni `.env`, y que sí usa el contenedor, la base y la ventana que se le prestaron. Consumo cuenta las tres cosas. En Solo mirar no escribe, y lo prestado sigue.
+**Comprobado en Windows,** en la máquina de GitHub: la app se arma y su ventana abre.
 **Sin comprobar:** IAs reales y las PC de MiguelRumbo.
 **Orden para `main`:** 16, 17, 18, 19 y 20. Los choques ya están resueltos aquí: lo más corto es un solo pull request con esta rama.

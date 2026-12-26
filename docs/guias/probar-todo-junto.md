@@ -78,7 +78,7 @@ La IA no alcanza Docker, tus puertos ni tu pantalla por su cuenta, en ningún mo
 | La IA encerrada usa Docker, una base y una ventana prestadas | sí, con una IA de mentira que hace de Claude | no |
 | El freno de un archivo de IA detiene algo de Docker | sí | no |
 | Ratón y teclado | sí, con X11 | sí, en la máquina de GitHub |
-| La ventana de Malacate | sí, recorrida completa | por comprobar |
+| La ventana de Malacate | sí, recorrida completa | abre, en la máquina de GitHub; sin recorrer |
 | Docker Desktop, una cuenta de AWS, Wayland, varias pantallas | no | no |
 | Claude, Codex y Antigravity de verdad | no: gasta mensajes | no: gasta mensajes |
 

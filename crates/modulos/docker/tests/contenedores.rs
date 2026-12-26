@@ -61,7 +61,8 @@ fn rf_93_se_administra_un_contenedor_de_principio_a_fin() {
     let (modulo, _) = abrir(&carpeta);
     assert!(matches!(modulo.estado().unwrap(), EstadoDocker::Listo { remoto: None, .. }));
     let etiqueta = "com.docker.compose.project=tienda";
-    let orden = "echo hola; echo falla >&2; trap 'exit 0' TERM; while true; do sleep 0.2; done";
+    // Docker lleva cada salida por su lado: sin la espera, a veces llegan al revés.
+    let orden = "echo hola; sleep 0.2; echo falla >&2; trap 'exit 0' TERM; while true; do sleep 0.2; done";
     let prueba = Prueba::nueva("vida", &["--label", etiqueta, "-p", "127.0.0.1::80"], orden);
     let suyo = de(&modulo, &prueba.0).unwrap();
     assert_eq!((suyo.marcha, suyo.imagen.as_str(), suyo.grupo.as_deref()), (Marcha::Corriendo, IMAGEN, Some("tienda")));
@@ -69,7 +70,7 @@ fn rf_93_se_administra_un_contenedor_de_principio_a_fin() {
 
     std::thread::sleep(std::time::Duration::from_millis(500));
     assert_eq!(modulo.registros(&suyo.id, 100).unwrap(), "hola\nfalla\n");
-    let salida = modulo.correr(&suyo.id, "echo $((2 + 3)); echo mal >&2; exit 4").unwrap();
+    let salida = modulo.correr(&suyo.id, "echo $((2 + 3)); sleep 0.2; echo mal >&2; exit 4").unwrap();
     assert_eq!(salida, SalidaDocker { codigo: 4, texto: "5\nmal\n".into() });
     assert!(modulo.medidas().unwrap().iter().any(|m| m.id == suyo.id && m.cpu.ends_with('%')));
 
