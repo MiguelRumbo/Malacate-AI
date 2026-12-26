@@ -4,11 +4,11 @@
 use crate::Interno;
 use contratos::capacidades::{FalloAlUsar, Ofrecida, SkillDada};
 use contratos::delegacion::{Dicho, ESPERA_MAXIMA};
-use contratos::motores::{Decision, Ia};
-use contratos::permisos::Accion;
+use contratos::motores::{Decision, Ia, Motor};
+use contratos::permisos::{Accion, Lugar};
 use std::collections::HashMap;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
-use std::sync::{MutexGuard, PoisonError};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::Duration;
 
 /// Lo que la persona tiene para contestar. Quedan 6 minutos para que el conector trabaje.
@@ -19,16 +19,22 @@ pub(crate) enum Quien {
     /// La CLI, con el id de su petición.
     Ia(String),
     Conector(Sender<Decision>),
+    /// La CLI, antes de actuar: todavía le toca a su propio modo.
+    Filtro(Sender<Decision>),
 }
 
-/// Una IA quiere usar una herramienta de un conector y espera la respuesta.
+/// Una IA quiere usar una herramienta de un conector, o hacer algo que detuvo el filtro, y espera la respuesta.
 pub(crate) struct Consulta {
     pub accion: Accion,
+    /// Por qué lo detuvo el filtro.
+    pub motivo: Option<String>,
     pub contesta: Sender<Decision>,
 }
 
 /// Lo que se le dio a la IA de un turno y por dónde se le consulta.
 pub(crate) struct Ventanilla {
+    motor: Arc<dyn Motor>,
+    lugar: Lugar,
     ofrecidas: Vec<Ofrecida>,
     consultas: Sender<Consulta>,
 }
@@ -60,8 +66,13 @@ impl Abierta<'_> {
 
 /// La acción de la CLI, con el nombre que la persona conoce.
 pub(crate) fn con_su_nombre(que: &str, nombres: &[Nombrada]) -> String {
-    let suya = |palabra: &str| nombres.iter().find(|n| n.clave == palabra);
-    que.split(' ').map(|p| suya(p).map_or(p, |n| &n.visible)).collect::<Vec<_>>().join(" ")
+    let suya = |palabra: &str| match nombres.iter().find(|n| n.clave == palabra) {
+        Some(n) => n.visible.clone(),
+        None if palabra.starts_with("malacate/extension_docker_") => "Docker, que está apagado".into(),
+        None if palabra.starts_with("malacate/extension_bases_") => "Bases de datos, que está apagada".into(),
+        None => palabra.into(),
+    };
+    que.split(' ').map(suya).collect::<Vec<_>>().join(" ")
 }
 
 impl Drop for Abierta<'_> {
@@ -70,6 +81,17 @@ impl Drop for Abierta<'_> {
         self.interno.servicios.capacidades.terminar(self.hilo);
         self.interno.servicios.navegador.terminar(self.hilo);
         self.interno.servicios.escritorio.terminar(self.hilo);
+    }
+}
+
+/// `None`: ya no hay turno que pregunte, o la persona no contestó.
+fn consultar(consultas: &Sender<Consulta>, accion: Accion, motivo: Option<String>) -> Option<Result<(), String>> {
+    let (contesta, respuesta) = mpsc::channel();
+    consultas.send(Consulta { accion, motivo, contesta }).ok()?;
+    // Un poco más que el turno: así es él quien da por vencida la pregunta.
+    match respuesta.recv_timeout(PLAZO + Duration::from_secs(30)).ok()? {
+        Decision::Permitir | Decision::Contestar(_) => Some(Ok(())),
+        Decision::Negar { motivo } => Some(Err(motivo)),
     }
 }
 
@@ -82,7 +104,8 @@ impl Interno {
         self.repo.ajustes().is_ok_and(|a| a.capacidades)
     }
 
-    pub(crate) fn abrir_ventanilla(&self, hilo: i64, proyecto: i64, ia: Ia, ciego: bool) -> Abierta<'_> {
+    pub(crate) fn abrir_ventanilla(&self, motor: Arc<dyn Motor>, lugar: Lugar, ciego: bool) -> Abierta<'_> {
+        let (hilo, proyecto, ia) = (lugar.hilo, lugar.proyecto, motor.ia());
         let mut ofrecidas = if ciego || !self.con_capacidades() {
             Vec::new()
         } else {
@@ -104,14 +127,25 @@ impl Interno {
             visible: format!("{}: {}", o.conector, o.herramienta),
         };
         let nombres = ofrecidas.iter().map(nombrada).collect();
-        if !ofrecidas.is_empty() {
-            self.ventanillas().insert(hilo, Ventanilla { ofrecidas, consultas });
-        }
+        self.ventanillas().insert(hilo, Ventanilla { motor, lugar, ofrecidas, consultas });
         Abierta { interno: self, hilo, nombres, consultas: recibe }
     }
 
     pub(crate) fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida> {
         self.ventanillas().get(&hilo).map(|v| v.ofrecidas.clone()).unwrap_or_default()
+    }
+
+    /// Antes de cada acción de la CLI. Lo llama quien la atiende, no el turno: puede esperar a la persona.
+    pub(crate) fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String> {
+        const YA_NO: &str = "El turno ya terminó: no se hizo.";
+        let (motor, lugar, consultas) = {
+            let ventanillas = self.ventanillas();
+            let suya = ventanillas.get(&hilo).ok_or(YA_NO)?;
+            (suya.motor.clone(), suya.lugar.clone(), suya.consultas.clone())
+        };
+        let Some(accion) = motor.del_filtro(dicho) else { return Ok(()) };
+        let Some(motivo) = self.servicios.permisos.filtrar(&accion, &lugar) else { return Ok(()) };
+        consultar(&consultas, accion, Some(motivo)).unwrap_or_else(|| Err(YA_NO.into()))
     }
 
     /// Lo llama quien atiende a la CLI, no el turno: puede esperar a la persona.
@@ -137,15 +171,7 @@ impl Interno {
             Accion::Conector { conector: suya.conector, herramienta: suya.herramienta, datos: datos.to_string() }
         };
         let permitida = accion.clone();
-        let (contesta, respuesta) = mpsc::channel();
-        consultas.send(Consulta { accion, contesta }).map_err(|_| YA_NO)?;
-        drop(consultas);
-        // Un poco más que el turno: así es él quien da por vencida la pregunta.
-        match respuesta.recv_timeout(PLAZO + Duration::from_secs(30)) {
-            Ok(Decision::Permitir | Decision::Contestar(_)) => {}
-            Ok(Decision::Negar { motivo }) => return Err(motivo),
-            Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => return Err(YA_NO.into()),
-        }
+        consultar(&consultas, accion, None).unwrap_or_else(|| Err(YA_NO.into()))?;
         if de_extension {
             return self.servicios.extensiones.usar(clave, datos, &permitida).map(Dicho::from);
         }
@@ -203,5 +229,12 @@ mod pruebas {
         assert!(texto.unwrap().starts_with("Ya no tienes") && nada.is_empty());
         assert_eq!(presentar(&[], Some("")), (None, String::new()));
         assert_eq!(presentar(&[], None), (None, String::new()));
+    }
+
+    #[test]
+    fn rf_92_lo_de_una_extension_apagada_no_sale_con_su_nombre_interno() {
+        let dicho = con_su_nombre("herramienta: malacate/extension_docker_registros", &[]);
+        assert_eq!(dicho, "herramienta: Docker, que está apagado");
+        assert_eq!(con_su_nombre("Bash: ls -la", &[]), "Bash: ls -la");
     }
 }

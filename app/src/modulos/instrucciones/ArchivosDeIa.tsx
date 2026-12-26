@@ -151,7 +151,6 @@ export function ArchivosDeIa({ puente, proyecto, leido, ias, ahora, alCambiarAge
               )}
             </header>
             <p>{t.grupos[grupo].detalle}</p>
-            {grupo === "Bloqueo" && proyecto.reglas.modo === "SinFreno" && <p role="status">{t.sinFreno}</p>}
             <ul>{suyas.map(fila)}</ul>
           </section>
         );

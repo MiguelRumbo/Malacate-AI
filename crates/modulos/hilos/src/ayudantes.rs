@@ -60,6 +60,10 @@ impl Ayudantes for ModuloHilos {
         self.0.usar(hilo, clave, datos)
     }
 
+    fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String> {
+        self.0.filtrar(hilo, dicho)
+    }
+
     fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar> {
         let interno = &self.0;
         let datos = interno.repo.hilo(hilo).map_err(delegando)?;

@@ -292,3 +292,52 @@ fn rf_88_la_ia_recibe_los_nombres_y_lo_que_uso_llega_al_consumo() {
     assert_eq!(pedido.skills, [skill]);
     assert_eq!(pedido.ofrecidas.iter().map(|o| o.clave.as_str()).collect::<Vec<_>>(), [CLAVE]);
 }
+
+#[test]
+fn rf_95_lo_que_detiene_el_filtro_se_pregunta_una_sola_vez() {
+    let mundo = Mundo::nuevo();
+    ofrecer(&mundo, Ia::Claude);
+    assert!(mundo.hilos.filtrar(mundo.hilo, "ls").is_err(), "sin turno no procede nada");
+    let (primera, segunda) = (Llave::default(), Llave::default());
+    let despues = SolicitudPermiso {
+        id: "suya".into(),
+        accion: Accion::Ejecutar { comando: "git push".into(), carpeta: Some("/otra".into()) },
+    };
+    mundo.claude.guion(vec![
+        Paso::Emite(EventoMotor::Sesion("s".into())),
+        Paso::Espera(primera.clone()),
+        Paso::Emite(EventoMotor::Permiso(despues)),
+        Paso::Espera(segunda.clone()),
+        Paso::Emite(EventoMotor::Fin),
+    ]);
+    mundo.enviar("publica");
+    esperar("el turno", || !mundo.hilos.ofrecidas(mundo.hilo).is_empty());
+    for pasa in ["", "ls"] {
+        assert_eq!(mundo.hilos.filtrar(mundo.hilo, pasa), Ok(()));
+    }
+    let publica = || {
+        let (hilos, hilo) = (mundo.hilos.clone(), mundo.hilo);
+        thread::spawn(move || hilos.filtrar(hilo, "git push"))
+    };
+    let pide = publica();
+    esperar("la pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    assert_eq!(mundo.permisos.pendientes().unwrap()[0].motivo, "Publica");
+    mundo.permisos.resolver(1, false).unwrap();
+    assert!(pide.join().unwrap().unwrap_err().contains("No autorizado"));
+
+    let pide = publica();
+    esperar("otra pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    mundo.permisos.resolver(2, true).unwrap();
+    assert_eq!(pide.join().unwrap(), Ok(()));
+    // La IA lo consulta otra vez por su cuenta: ya está contestado.
+    primera.abrir();
+    esperar("la respuesta", || !mundo.claude.registro.respuestas.lock().unwrap().is_empty());
+    assert_eq!(mundo.claude.registro.respuestas.lock().unwrap()[0], ("suya".into(), Decision::Permitir));
+    assert!(mundo.permisos.pendientes().unwrap().is_empty());
+
+    // Si el turno acaba sin respuesta, no procede.
+    let pide = publica();
+    esperar("la última", || !mundo.permisos.pendientes().unwrap().is_empty());
+    segunda.abrir();
+    assert!(pide.join().unwrap().is_err());
+}

@@ -23,6 +23,9 @@ use std::time::Duration;
 /// La primera vez, `npx` y los suyos descargan el programa.
 const PARA_ABRIR: Duration = Duration::from_secs(120);
 const PARA_USAR: Duration = Duration::from_secs(5 * 60);
+/// Encerrado, Windows no le deja conectarse directo a otro programa del equipo, y `uv` no puede instalar.
+const DE_ESTE_EQUIPO: &str = ". Si usa un programa de este equipo, como Blender, o se instala con uv, déjalo fuera del \
+    bloqueo en Ajustes › Aislamiento";
 pub const LINEA: u64 = 8 << 20;
 const HERRAMIENTAS: usize = 128;
 const PAGINAS: usize = 20;
@@ -141,6 +144,8 @@ struct Programa {
     siguiente: AtomicU64,
     errores: Arc<Mutex<Vec<u8>>>,
     /// Sostiene su bloqueo mientras vive.
+    /// Qué hacer si falla por estar encerrado.
+    pista: &'static str,
     _guardia: Mutex<Option<Box<dyn Guardia>>>,
 }
 
@@ -168,8 +173,9 @@ impl Encierro<'_> {
             escribe: true,
             lecturas: Vec::new(),
             ayudantes: None,
+
+            filtro: None,
             sesion_previa: None,
-            encierro_propio: false,
             entorno,
         };
         self.aislamiento.encerrar(que).map_err(|e| e.to_string())
@@ -354,8 +360,9 @@ impl Programa {
                 }
             });
         }
+        let pista = if cfg!(windows) && encerrado.is_some() { DE_ESTE_EQUIPO } else { "" };
         let _guardia = Mutex::new(encerrado.map(|e| e.guardia));
-        Ok(Self { hijo: Mutex::new(hijo), entrada, esperan, siguiente: AtomicU64::new(1), errores, _guardia })
+        Ok(Self { hijo: Mutex::new(hijo), entrada, esperan, siguiente: AtomicU64::new(1), errores, pista, _guardia })
     }
 
     /// Lo corta con todo lo que haya abierto. Quien esperaba una respuesta recibe un error.
@@ -384,7 +391,7 @@ impl Programa {
                 if let Some(esperan) = abrir_candado(&self.esperan).as_mut() {
                     esperan.remove(&id);
                 }
-                Err(format!("No contestó en {} minutos", limite.as_secs() / 60))
+                Err(format!("No contestó en {} minutos{}", limite.as_secs() / 60, self.pista))
             }
             Err(RecvTimeoutError::Disconnected) => {
                 thread::sleep(Duration::from_millis(100));
@@ -395,7 +402,9 @@ impl Programa {
 
     fn se_cerro(&self) -> String {
         let cola = String::from_utf8_lossy(&abrir_candado(&self.errores)).trim().to_string();
-        if cola.is_empty() { "El programa se cerró".into() } else { format!("El programa se cerró: {}", cola) }
+        let que =
+            if cola.is_empty() { "El programa se cerró".into() } else { format!("El programa se cerró: {cola}") };
+        que + self.pista
     }
 }
 

@@ -1,9 +1,9 @@
 //! Codex: `codex app-server`, JSON-RPC por líneas.
 
 use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
-use crate::adaptadores::{EnVivo, es_limite, texto_de};
+use crate::adaptadores::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, es_limite, exigir_version, texto_de};
 use crate::encerrada::{self, por_abrir};
-use crate::proceso::{Arranque, consultar, ejecutar};
+use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
@@ -18,8 +18,12 @@ const PROGRAMA: &str = "codex";
 /// Si Malacate corre dentro de otro Codex, estas le harían creer que ya está encerrado.
 const QUITAR: &[&str] = &["CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED", "CODEX_THREAD_ID", "CODEX_CI"];
 const LIMITE: Duration = Duration::from_secs(30);
-/// Las anteriores a menudo callan cuando su encierro bloquea un comando.
-const VERSION_MINIMA: (u32, u32) = (0, 179);
+/// Las anteriores a menudo callan cuando su encierro bloquea un comando, y no se probó el filtro en ellas.
+const VERSION_MINIMA: [u32; 3] = [0, 180, 0];
+/// Lo que se dice si el filtro no se pudo abrir. Codex solo se detiene si se le da un motivo. Sin acentos: los pierde.
+const SIN_REVISAR: &str = "Malacate no pudo revisar esto y no se hizo. Avisa a la persona.";
+/// Con ella recibe el conector su llave. Su nombre hace que Codex no se la pase a lo que corre.
+const LLAVE: &str = "MALACATE_TOKEN";
 
 pub struct MotorCodex {
     pub aislamiento: Arc<dyn Aislamiento>,
@@ -32,10 +36,6 @@ impl Motor for MotorCodex {
 
     fn modos(&self) -> Vec<Modo> {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
-    }
-
-    fn sin_internet(&self, modo: Modo) -> bool {
-        modo != Modo::SinFreno
     }
 
     fn dice_que_carga(&self) -> bool {
@@ -74,20 +74,54 @@ impl Motor for MotorCodex {
         preguntar("account/rateLimits/read", Value::Null, leer_cuota)
     }
 
+    fn filtra(&self) -> bool {
+        true
+    }
+
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        let dicho: Value = serde_json::from_str(dicho).unwrap_or_default();
+        let dato = &dicho["tool_input"];
+        let carpeta = PathBuf::from(dicho["cwd"].as_str().unwrap_or_default());
+        let desconocida = |que: &str| Accion::Desconocida { que: que.to_string() };
+        Some(match dicho["tool_name"].as_str().unwrap_or_default() {
+            "" => desconocida("una acción sin nombre"),
+            "Bash" => match dato["command"].as_str() {
+                Some(c) => Accion::Ejecutar { comando: c.into(), carpeta: Some(carpeta) },
+                None => desconocida("un comando que no se puede leer"),
+            },
+            "apply_patch" => de_parche(dato["command"].as_str().unwrap_or_default(), &carpeta),
+            "view_image" => match dato["path"].as_str() {
+                Some(ruta) => Accion::Leer { rutas: vec![carpeta.join(ruta)] },
+                None => desconocida("abrir una imagen"),
+            },
+            otra => {
+                let (servidor, nombre) = otra.strip_prefix("mcp__")?.split_once("__")?;
+                Accion::Herramienta { nombre: format!("{servidor}/{nombre}") }
+            }
+        })
+    }
+
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
-        if escribe(pedido.modo) {
-            exigir_version(&self.version()?)?;
+        con_o_sin_filtro(&mut pedido)?;
+        if pedido.filtro.is_some() || escribe(pedido.modo) {
+            exigir_version("Codex", &self.version()?, VERSION_MINIMA)?;
         }
         // Codex busca la confianza del proyecto por la ruta real.
         pedido.carpeta = nucleo::ruta_real(&pedido.carpeta)
             .map_err(|e| ErrorMotor::Falla(format!("No pude abrir la carpeta: {e}")))?;
-        let mut que = por_abrir(Ia::Codex, PROGRAMA, &pedido);
+        let propio = buscar(PROGRAMA).ok().filter(|_| cfg!(windows)).and_then(|guion| el_de_npm(&guion));
+        let programa = propio.map_or(PROGRAMA.into(), |p| p.to_string_lossy().into_owned());
+        let mut que = por_abrir(Ia::Codex, &programa, &pedido);
         que.lecturas.extend(pedido.imagenes.iter().cloned());
-        que.encierro_propio = pedido.modo != Modo::SinFreno;
-        let traductor = Traductor::nuevo(pedido);
+        if let Some(web) = pedido.ayudantes.as_ref().and_then(|a| a.web.as_ref()) {
+            que.entorno.push((LLAVE.into(), web.llave.clone().into()));
+        }
+        let mut traductor = Traductor::nuevo(pedido);
+        // Los argumentos de encerrada. Si no lo queda, se vuelven a pedir.
+        traductor.nota = Some(String::new());
         que.argumentos = traductor.argumentos();
         encerrada::abrir(&*self.aislamiento, que, QUITAR, traductor, |encerrado, mut traductor| {
-            traductor.nota = Some(encerrado.nota.clone());
+            traductor.nota = encerrado.map(|e| e.nota.clone());
             traductor
         })
     }
@@ -98,19 +132,42 @@ fn escribe(modo: Modo) -> bool {
     matches!(modo, Modo::Preguntar | Modo::Auto)
 }
 
-/// Una versión que no se entiende se acepta: será más nueva que este código.
-fn exigir_version(version: &str) -> Result<(), ErrorMotor> {
-    let numero = version.split_whitespace().last().unwrap_or_default();
-    let mut partes = numero.split('.').map(str::parse::<u32>);
-    let (Some(Ok(mayor)), Some(Ok(menor))) = (partes.next(), partes.next()) else { return Ok(()) };
-    if (mayor, menor) >= VERSION_MINIMA {
-        return Ok(());
+/// Con `npm`, lo que se abre es un guion de Node que busca el programa. Encerrado en Windows no llega a encontrarlo.
+fn el_de_npm(guion: &Path) -> Option<PathBuf> {
+    let paquetes = guion.parent()?.join("node_modules/@openai");
+    let dentro = |c: PathBuf| std::fs::read_dir(c).into_iter().flatten().flatten().map(|e| e.path());
+    [paquetes.join("codex/node_modules/@openai"), paquetes]
+        .into_iter()
+        .flat_map(dentro)
+        .filter(|p| p.file_name().is_some_and(|n| n.to_string_lossy().starts_with("codex-win32-")))
+        .flat_map(|p| dentro(p.join("vendor")))
+        .map(|p| p.join("bin/codex.exe"))
+        .find(|p| p.is_file())
+}
+
+/// Codex la corre en su consola. Solo un 0 del filtro deja pasar; si no se pudo abrir, sale con 2 y un motivo, que es lo
+/// único que Codex toma como un no.
+fn orden_del_filtro(f: &Filtro) -> String {
+    if cfg!(windows) {
+        let cita = |t: &str| format!("'{}'", t.replace('\'', "''"));
+        let argumentos: Vec<String> = f.argumentos.iter().map(|a| cita(a)).collect();
+        // Sin `Out-Null` no se espera a un programa de ventana, como es Malacate instalada.
+        return format!(
+            "$ErrorActionPreference='Stop'; $LASTEXITCODE=1; try{{ & {} {} | Out-Null }}catch{{}}; if($LASTEXITCODE -eq 0){{exit 0}}; \
+             if($LASTEXITCODE -ne 2){{[Console]::Error.WriteLine({})}}; exit 2",
+            cita(&f.programa.to_string_lossy()),
+            argumentos.join(" "),
+            cita(SIN_REVISAR)
+        );
     }
-    let (a, b) = VERSION_MINIMA;
-    Err(ErrorMotor::Falla(format!(
-        "Actualiza Codex: tienes la {numero} y hace falta la {a}.{b}.0 o una posterior. Las anteriores pueden dejar un \
-         archivo sin escribir y no decirlo. Se actualiza con «codex update»"
-    )))
+    let cita = |t: &str| format!("'{}'", t.replace('\'', r"'\''"));
+    let argumentos: Vec<String> = f.argumentos.iter().map(|a| cita(a)).collect();
+    format!(
+        "{} {}; c=$?; [ $c -eq 0 ] && exit 0; [ $c -eq 2 ] || echo {} >&2; exit 2",
+        cita(&f.programa.to_string_lossy()),
+        argumentos.join(" "),
+        cita(SIN_REVISAR)
+    )
 }
 
 fn saludo() -> [Value; 2] {
@@ -216,7 +273,7 @@ fn toml(valor: &str) -> String {
 fn que_hace(item: &Value) -> Option<String> {
     let t = |campo: &str| item[campo].as_str().unwrap_or_default();
     Some(match item["type"].as_str()? {
-        "commandExecution" => format!("comando: {}", t("command").chars().take(400).collect::<String>()),
+        "commandExecution" => format!("comando: {}", sin_consola(t("command")).chars().take(400).collect::<String>()),
         "fileChange" => {
             let cambios: Vec<String> = lista(&item["changes"])
                 .iter()
@@ -237,30 +294,6 @@ fn que_hace(item: &Value) -> Option<String> {
     })
 }
 
-/// Solo deja leer el proyecto y el sistema. Todo cambio y toda otra lectura se consultan.
-const PERFIL: &str = "malacate";
-const NEGADOS: &[&str] = &[
-    "**/.env",
-    "**/.env.*",
-    "**/*.env",
-    "**/*.pem",
-    "**/*.key",
-    "**/*.p12",
-    "**/*.pfx",
-    "**/id_rsa*",
-    "**/id_dsa*",
-    "**/id_ecdsa*",
-    "**/id_ed25519*",
-    "**/.npmrc",
-    "**/.netrc",
-    "**/.pypirc",
-    "**/.pgpass",
-    "**/.git-credentials",
-    "**/credentials",
-    "**/credentials.json",
-    "**/terraform.tfstate*",
-];
-
 /// Sin esto cree que lo que no ve no existe, y se rinde en vez de pedir permiso.
 const AVISO: &str = "Tu entorno solo deja leer este proyecto. Para crear, cambiar o borrar archivos usa siempre \
     `apply_patch`: pide el permiso por ti. No los escribas con comandos ni con programas, porque el entorno los bloquea. \
@@ -275,6 +308,9 @@ const EMPUJE: &str = "Aviso de Malacate, no de la persona: tu entorno bloqueó e
     encargo lo necesita, pídelo ahora: los archivos con `apply_patch`; lo demás, repitiendo el comando con permiso de \
     ejecutarlo fuera del entorno. No lo repitas si era para leer una contraseña o una llave.";
 
+const SALTADO: &str = "Codex hizo algo sin pasar por el filtro de Malacate y detuve el turno. Mira la última acción antes \
+    de continuar";
+
 const SIN_PEDIR: &str = "Codex terminó con algo pendiente: su entorno le bloqueó una acción y no pidió permiso para hacerla. \
     Es la última que falló aquí arriba. Con «Continuar» lo intenta otra vez";
 
@@ -288,33 +324,72 @@ fn bloqueado(item: &Value, salida: &str) -> bool {
         && (salida == "Command denied by sandbox" || salida.to_lowercase().contains(": read-only file system"))
 }
 
-/// Instalado con npm, lo que se abre es un guion y el programa de verdad está en otro paquete de `@openai`.
-fn instalacion(programa: &Path) -> Option<&Path> {
-    programa.ancestors().find(|a| a.ends_with("node_modules/@openai")).or(programa.parent())
-}
-
-fn archivos_del_perfil(lecturas: &[PathBuf]) -> String {
-    let negados: Vec<String> = NEGADOS.iter().map(|n| format!(r#"{}="deny""#, toml(n))).collect();
-    // Codex se lanza a sí mismo dentro de su encierro.
-    let propia = crate::proceso::buscar(PROGRAMA)
-        .and_then(|p| nucleo::ruta_real(&p).map_err(|e| ErrorMotor::Falla(e.to_string())));
-    let propia = propia
-        .ok()
-        .and_then(|p| Some(format!(r#"{}="read","#, toml(&instalacion(&p)?.to_string_lossy()))))
-        .unwrap_or_default();
-    let negados = negados.join(",");
-    let lecturas: String =
-        lecturas.iter().map(|l| format!(r#"{}={{"."="read",{negados}}},"#, toml(&l.to_string_lossy()))).collect();
-    format!(r#"{{":minimal"="read",{propia}{lecturas}":project_roots"={{"."="read",{negados}}}}}"#)
-}
-
-/// Rutas de un cambio. Vacío si borra o mueve: eso no es solo escribir.
-fn rutas_de(cambios: &Value) -> Vec<PathBuf> {
-    let cambios = lista(cambios);
-    if cambios.iter().any(|c| c["kind"]["type"] == "delete" || !c["kind"]["move_path"].is_null()) {
-        return Vec::new();
+/// Un cambio de archivos, dicho igual al filtro y al pedir permiso. `borra` lleva también lo que se mueve de ahí.
+fn cambio(borra: &[PathBuf], escribe: Vec<PathBuf>) -> Accion {
+    let lista = |r: &[PathBuf]| r.iter().map(|r| r.display().to_string()).collect::<Vec<_>>().join(", ");
+    match (borra, &escribe[..]) {
+        ([], []) => Accion::Desconocida { que: "un cambio que no dice sus archivos".into() },
+        ([], _) => Accion::Escribir { rutas: escribe },
+        (_, []) => Accion::Desconocida { que: format!("borra {}", lista(borra)) },
+        _ => Accion::Desconocida { que: format!("borra {} y escribe {}", lista(borra), lista(&escribe)) },
     }
-    cambios.iter().filter_map(|c| c["path"].as_str().map(PathBuf::from)).collect()
+}
+
+fn de_cambios(cambios: &Value) -> Accion {
+    let (mut borra, mut escribe) = (Vec::new(), Vec::new());
+    for c in lista(cambios) {
+        let Some(ruta) = c["path"].as_str().map(PathBuf::from) else { return cambio(&[], Vec::new()) };
+        match c["kind"]["move_path"].as_str() {
+            Some(nueva) => {
+                borra.push(ruta);
+                escribe.push(nueva.into());
+            }
+            None if c["kind"]["type"] == "delete" => borra.push(ruta),
+            None => escribe.push(ruta),
+        }
+    }
+    cambio(&borra, escribe)
+}
+
+fn de_parche(parche: &str, carpeta: &Path) -> Accion {
+    let (mut borra, mut escribe) = (Vec::new(), Vec::new());
+    for linea in parche.lines() {
+        let dice = |que: &str| linea.strip_prefix(que).map(|r| carpeta.join(r.trim()));
+        if let Some(nueva) = dice("*** Move to: ") {
+            borra.extend(escribe.pop());
+            escribe.push(nueva);
+        } else if let Some(ruta) = dice("*** Delete File: ") {
+            borra.push(ruta);
+        } else {
+            escribe.extend(dice("*** Add File: ").or_else(|| dice("*** Update File: ")));
+        }
+    }
+    cambio(&borra, escribe)
+}
+
+/// Pide permiso con la consola por delante: `"C:\…\powershell.exe" -Command 'git push'`. Lo que importa es lo de dentro, y
+/// así lo dijo al filtro. Si no se reconoce, queda entero.
+fn sin_consola(comando: &str) -> String {
+    let (consola, resto) = match comando.strip_prefix('"') {
+        Some(resto) => resto.split_once('"').unwrap_or_default(),
+        None => comando.split_once(' ').unwrap_or_default(),
+    };
+    let nombre = consola.rsplit(['/', '\\']).next().unwrap_or_default().to_lowercase();
+    let powershell = ["powershell.exe", "powershell", "pwsh.exe", "pwsh"].contains(&nombre.as_str());
+    let banderas: &[&str] = match nombre.as_str() {
+        _ if powershell => &["-Command ", "-NoProfile -Command "],
+        "bash" | "sh" | "zsh" => &["-lc ", "-c "],
+        _ => return comando.into(),
+    };
+    let dentro = banderas.iter().find_map(|b| resto.trim_start().strip_prefix(b)).map(str::trim);
+    let Some(dentro) = dentro else { return comando.into() };
+    let entero = match dentro.strip_prefix('\'').and_then(|d| d.strip_suffix('\'')) {
+        // Una comilla dentro: PowerShell la dobla y Bash la saca.
+        Some(d) if powershell => (!d.replace("''", "").contains('\'')).then(|| d.replace("''", "'")),
+        Some(d) => (!d.replace(r"'\''", "").contains('\'')).then(|| d.replace(r"'\''", "'")),
+        None => (!dentro.contains(['\'', '"', ' '])).then(|| dentro.to_string()),
+    };
+    entero.unwrap_or_else(|| comando.into())
 }
 
 fn accion_de_comando(p: &Value) -> Accion {
@@ -326,7 +401,7 @@ fn accion_de_comando(p: &Value) -> Accion {
     let extra = &p["additionalPermissions"];
     match p["command"].as_str() {
         Some(comando) if extra.is_null() && p["kind"] != "writeStdin" => {
-            Accion::Ejecutar { comando: comando.to_string(), carpeta: p["cwd"].as_str().map(PathBuf::from) }
+            Accion::Ejecutar { comando: sin_consola(comando), carpeta: p["cwd"].as_str().map(PathBuf::from) }
         }
         comando => Accion::Desconocida {
             que: format!("comando «{}» {} {}", comando.unwrap_or("?"), texto_de(&p["kind"]), texto_de(extra)),
@@ -358,9 +433,13 @@ struct Traductor {
     en_vivo: HashMap<String, EnVivo>,
     /// Su último mensaje entero.
     ultimo: String,
-    /// Rutas de cada cambio de archivos, por hilo e item.
-    cambios: HashMap<(String, String), Vec<PathBuf>>,
+    /// Lo que hace cada cambio de archivos, por hilo e item.
+    cambios: HashMap<(String, String), Accion>,
     iniciadas: HashSet<String>,
+    /// Lo que ya pasó por el filtro de Malacate.
+    filtradas: HashSet<String>,
+    /// Lo que se le pasa a la conversación al abrirla.
+    config: Map<String, Value>,
     /// El encierro bloqueó algo y Codex todavía no pide permiso.
     bloqueo: bool,
     empujado: bool,
@@ -391,6 +470,8 @@ impl Traductor {
             ultimo: String::new(),
             cambios: HashMap::new(),
             iniciadas: HashSet::new(),
+            filtradas: HashSet::new(),
+            config: Map::new(),
             bloqueo: false,
             empujado: false,
             ventanas: Vec::new(),
@@ -404,15 +485,26 @@ impl Traductor {
         self.pedido.modo != Modo::SinFreno
     }
 
-    fn aprobacion(&self) -> &'static str {
-        if self.frenado() { "on-request" } else { "never" }
+    /// El bloqueo de Malacate, si lo hay, reemplaza al de Codex.
+    fn encerrada(&self) -> bool {
+        self.nota.is_some()
     }
 
-    fn encerrar(&self, params: &mut Value, sin_freno: &str, politica: Value) {
-        if self.frenado() {
-            params["permissions"] = json!(PERFIL);
-        } else {
-            params[sin_freno] = politica;
+    /// Cuándo pregunta, a quién y con qué encierro propio: los niveles de Codex con sus mismos nombres.
+    fn nivel(&self) -> [&'static str; 3] {
+        let encierro = match self.pedido.modo {
+            _ if self.encerrada() => "danger-full-access",
+            Modo::Plan | Modo::Preguntar => "read-only",
+            Modo::Auto => "workspace-write",
+            Modo::SinFreno => "danger-full-access",
+        };
+        match self.pedido.modo {
+            Modo::SinFreno => ["never", "user", encierro],
+            // Ya está encerrada, y Malacate revisa cada acción.
+            Modo::Plan | Modo::Auto if self.encerrada() => ["never", "user", encierro],
+            Modo::Preguntar => ["untrusted", "user", encierro],
+            Modo::Plan => ["on-request", "user", encierro],
+            Modo::Auto => ["on-request", "auto_review", encierro],
         }
     }
 
@@ -475,7 +567,8 @@ impl Traductor {
         }
         let resultado = &m["result"];
         match m["id"].as_u64() {
-            Some(1) => self.abrir_hilo(&resultado["config"]),
+            Some(1) => self.apagar_ajenos(&resultado["config"]),
+            Some(6) => self.confiar(resultado),
             Some(2) => self.abrir_turno(resultado),
             Some(3) => self.turno_abierto(&resultado["turn"]["id"]),
             _ => Paso::default(),
@@ -483,8 +576,7 @@ impl Traductor {
     }
 
     /// Los servidores MCP personales pueden tener herramientas que se aprueban solas.
-    fn abrir_hilo(&mut self, config: &Value) -> Paso {
-        let mut apagar = Map::new();
+    fn apagar_ajenos(&mut self, config: &Value) -> Paso {
         let propio = self.pedido.ayudantes.as_ref().map(|a| nombre_mcp(&a.nombre));
         if let Some(servidores) = config["mcp_servers"].as_object().filter(|_| self.frenado()) {
             for nombre in servidores.keys().filter(|n| Some(*n) != propio.as_ref()) {
@@ -492,20 +584,52 @@ impl Traductor {
                 if nombre.contains('.') {
                     return self.error(format!("No pude desactivar el servidor MCP «{nombre}»; cambia su nombre"));
                 }
-                apagar.insert(format!("mcp_servers.{nombre}.enabled"), false.into());
+                self.config.insert(format!("mcp_servers.{nombre}.enabled"), false.into());
             }
         }
+        if self.pedido.filtro.is_none() {
+            return self.abrir_hilo();
+        }
+        let params = json!({"cwds": [self.pedido.carpeta]});
+        Paso { eventos: Vec::new(), enviar: vec![json!({"id": 6, "method": "hooks/list", "params": params})] }
+    }
+
+    /// Codex salta los hooks que nadie aprobó. Se aprueba el de Malacate y, con frenos, se apagan los demás: podrían
+    /// actuar solos.
+    fn confiar(&mut self, resultado: &Value) -> Paso {
+        let mia = self.pedido.filtro.as_ref().map(orden_del_filtro).unwrap_or_default();
+        let hooks = lista(&resultado["data"]).iter().flat_map(|d| lista(&d["hooks"]));
+        let mut estado = Map::new();
+        let mut puesto = false;
+        for h in hooks {
+            let (Some(clave), Some(huella)) = (h["key"].as_str(), h["currentHash"].as_str()) else { continue };
+            if h["command"] == mia.as_str() && h["source"] == "sessionFlags" {
+                puesto = true;
+                estado.insert(clave.into(), json!({"trusted_hash": huella}));
+            } else if self.frenado() {
+                estado.insert(clave.into(), json!({"enabled": false}));
+            }
+        }
+        if !puesto {
+            return self.error("Codex no aceptó el filtro de Malacate, así que no empezó");
+        }
+        self.config.insert("hooks.state".into(), estado.into());
+        self.abrir_hilo()
+    }
+
+    fn abrir_hilo(&mut self) -> Paso {
+        let [aprobacion, revisor, encierro] = self.nivel();
         let mut params = json!({
             "cwd": self.pedido.carpeta,
-            "approvalPolicy": self.aprobacion(),
-            "approvalsReviewer": "user",
+            "approvalPolicy": aprobacion,
+            "approvalsReviewer": revisor,
+            "sandbox": encierro,
         });
         if let Some(modelo) = &self.pedido.modelo {
             params["model"] = json!(modelo);
         }
-        self.encerrar(&mut params, "sandbox", json!("danger-full-access"));
-        if !apagar.is_empty() {
-            params["config"] = apagar.into();
+        if !self.config.is_empty() {
+            params["config"] = std::mem::take(&mut self.config).into();
         }
         let metodo = match &self.pedido.sesion_previa {
             Some(sesion) => {
@@ -532,10 +656,13 @@ impl Traductor {
         let cargo: Vec<EventoMotor> =
             (!cargo.is_empty()).then_some(EventoMotor::Leyo { rutas: cargo, sola: true }).into_iter().collect();
         // Una política administrada puede cambiar lo pedido sin avisar.
-        if self.frenado() && (hilo["approvalsReviewer"] != "user" || hilo["approvalPolicy"] != self.aprobacion()) {
-            return self.error("Codex no aceptó consultar los permisos a Malacate");
+        let [aprobacion, revisor, encierro] = self.nivel();
+        if self.frenado() && (hilo["approvalsReviewer"] != revisor || hilo["approvalPolicy"] != aprobacion) {
+            return self.error("Codex no aceptó el modo de permisos elegido");
         }
-        if self.frenado() && hilo["activePermissionProfile"]["id"] != PERFIL {
+        // Lo pide «read-only» y lo contesta «readOnly».
+        let dado = hilo["sandbox"]["type"].as_str().unwrap_or_default().to_lowercase();
+        if self.frenado() && dado != encierro.replace('-', "") {
             return self.error("Codex no aceptó limitarse al proyecto");
         }
         self.hilo = Some(id.clone());
@@ -562,11 +689,11 @@ impl Traductor {
             "input": entrada,
             "cwd": self.pedido.carpeta,
             "model": modelo,
-            "approvalPolicy": self.aprobacion(),
-            "approvalsReviewer": "user",
+            "approvalPolicy": aprobacion,
+            "approvalsReviewer": revisor,
         });
-        self.encerrar(&mut params, "sandboxPolicy", json!({"type": "dangerFullAccess"}));
-        let avisos: Vec<&str> = self.frenado().then_some(AVISO).into_iter().chain(self.nota.as_deref()).collect();
+        let avisos: Vec<&str> =
+            (encierro == "read-only").then_some(AVISO).into_iter().chain(self.nota.as_deref()).collect();
         if !avisos.is_empty() {
             // En cada turno: las instrucciones de la conversación no llegan al modelo cuando se retoma.
             params["additionalContext"] = json!({"malacate": {"value": avisos.join("\n\n"), "kind": "application"}});
@@ -601,11 +728,9 @@ impl Traductor {
             "item/fileChange/requestApproval" => {
                 let clave = (texto_de(&p["threadId"]), texto_de(&p["itemId"]));
                 let accion = match self.cambios.get(&clave) {
-                    Some(rutas) if !rutas.is_empty() && p["grantRoot"].is_null() => {
-                        Accion::Escribir { rutas: rutas.clone() }
-                    }
+                    Some(accion) if p["grantRoot"].is_null() => accion.clone(),
                     _ => Accion::Desconocida {
-                        que: format!("cambio que borra, mueve o no dice sus archivos {}", texto_de(&p["grantRoot"])),
+                        que: format!("un cambio que no dice sus archivos {}", texto_de(&p["grantRoot"])),
                     },
                 };
                 (accion, Respuesta::Decision)
@@ -650,10 +775,10 @@ impl Traductor {
         let clave = |item: &Value| (texto_de(&p["threadId"]), texto_de(item));
         match metodo {
             "item/started" | "item/completed" if p["item"]["type"] == "fileChange" => {
-                self.cambios.insert(clave(&p["item"]["id"]), rutas_de(&p["item"]["changes"]));
+                self.cambios.insert(clave(&p["item"]["id"]), de_cambios(&p["item"]["changes"]));
             }
             "item/fileChange/patchUpdated" => {
-                self.cambios.insert(clave(&p["itemId"]), rutas_de(&p["changes"]));
+                self.cambios.insert(clave(&p["itemId"]), de_cambios(&p["changes"]));
             }
             "account/rateLimits/updated" => {
                 for nueva in ventanas_de(&p["rateLimits"]) {
@@ -663,6 +788,9 @@ impl Traductor {
                 return solo(vec![EventoMotor::Cuota(self.ventanas.clone())]);
             }
             _ => {}
+        }
+        if let Some(paso) = self.vigilar(metodo, p) {
+            return paso;
         }
         // Lo demás de otros hilos, como los subagentes, no es de este turno.
         if p["threadId"].as_str().is_some_and(|h| self.hilo.as_deref() != Some(h)) {
@@ -740,9 +868,37 @@ impl Traductor {
         Paso::default()
     }
 
+    /// Codex sigue de largo si no pudo abrir el filtro: lo que empieza sin haber pasado por él corta el turno, también en
+    /// un subagente. Escribir en una consola abierta no pasa por el filtro nunca.
+    fn vigilar(&mut self, metodo: &str, p: &Value) -> Option<Paso> {
+        self.pedido.filtro.as_ref()?;
+        let (item, run) = (&p["item"], &p["run"]);
+        match metodo {
+            "hook/completed" if run["eventName"] == "preToolUse" && run["source"] == "sessionFlags" => {
+                // Termina con el id de la acción.
+                let id = run["id"].as_str().and_then(|id| id.rsplit(':').next()).unwrap_or_default();
+                if run["status"] == "completed" {
+                    self.filtradas.insert(id.into());
+                }
+                return None;
+            }
+            "item/started" | "item/completed"
+                if matches!(item["type"].as_str(), Some("commandExecution" | "fileChange"))
+                    && !matches!(item["status"].as_str(), Some("failed" | "declined"))
+                    && !self.filtradas.contains(item["id"].as_str().unwrap_or_default()) => {}
+            "item/commandExecution/terminalInteraction" if p["stdin"].as_str().is_some_and(|s| !s.is_empty()) => {}
+            _ => return None,
+        }
+        let mut paso = self.error(SALTADO);
+        // Cerrar la sesión la corta con todo lo que abrió; esto la detiene antes.
+        paso.enviar = self.interrumpir();
+        Some(paso)
+    }
+
     /// En Plan no se espera que escriba: ahí un bloqueo no deja nada pendiente.
     fn anotar_bloqueo(&mut self) -> Vec<Value> {
-        self.bloqueo = escribe(self.pedido.modo);
+        // Con el bloqueo de Malacate no hay a quién pedirle salir.
+        self.bloqueo = escribe(self.pedido.modo) && !self.encerrada();
         if !self.bloqueo || self.empujado || self.interrumpido {
             return Vec::new();
         }
@@ -830,26 +986,43 @@ impl crate::sesion::Traductor for Traductor {
         // Sin confianza no se cargan la configuración ni las reglas del repo, y Codex no la guarda.
         let carpeta = toml(&self.pedido.carpeta.to_string_lossy());
         let mut ajustes = vec![format!(r#"projects={{{carpeta}={{trust_level="untrusted"}}}}"#)];
+        let mut apagadas = Vec::new();
         if self.frenado() {
-            // Los hooks, conectores y complementos personales podrían aprobar o actuar solos.
-            for funcion in ["hooks", "apps", "plugins"] {
-                argumentos.extend(["--disable".into(), funcion.into()]);
+            // Los conectores y complementos personales podrían aprobar o actuar solos.
+            apagadas.extend(["apps", "plugins"]);
+            // Su búsqueda web no consulta.
+            ajustes.push(r#"web_search="disabled""#.into());
+            if !self.encerrada() {
+                // El que no pide permisos de administrador.
+                ajustes.push(r#"windows.sandbox="unelevated""#.into());
             }
-            ajustes.extend([
-                r#"approval_policy="on-request""#.into(),
-                r#"approvals_reviewer="user""#.into(),
-                format!("default_permissions={}", toml(PERFIL)),
-                format!("permissions.{PERFIL}.filesystem={}", archivos_del_perfil(&self.pedido.lecturas)),
-                // Su búsqueda web no consulta.
-                r#"web_search="disabled""#.into(),
-            ]);
         }
+        match &self.pedido.filtro {
+            Some(f) => {
+                // Lo que se escribe en una consola que quedó abierta no pasa por el filtro.
+                apagadas.push("unified_exec_tty");
+                let orden = toml(&orden_del_filtro(f));
+                let gancho = format!(r#"{{type="command",command={orden},timeout={PARA_EL_FILTRO}}}"#);
+                ajustes.push(format!(r#"hooks.PreToolUse=[{{matcher=".*",hooks=[{gancho}]}}]"#));
+            }
+            None => apagadas.push("hooks"),
+        }
+        argumentos.extend(apagadas.into_iter().flat_map(|a| ["--disable".to_string(), a.into()]));
         if let Some(a) = &self.pedido.ayudantes {
             let clave = format!("mcp_servers.{}", nombre_mcp(&a.nombre));
             let lista: Vec<String> = a.argumentos.iter().map(|x| toml(x)).collect();
+            match a.web.as_ref().filter(|_| cfg!(windows) && self.encerrada()) {
+                // Encerrado en Windows, Codex no puede abrir programas para sus conectores.
+                Some(web) => ajustes.extend([
+                    format!("{clave}.url={}", toml(&web.url)),
+                    format!("{clave}.bearer_token_env_var={}", toml(LLAVE)),
+                ]),
+                None => ajustes.extend([
+                    format!("{clave}.command={}", toml(&a.programa.to_string_lossy())),
+                    format!("{clave}.args=[{}]", lista.join(",")),
+                ]),
+            }
             ajustes.extend([
-                format!("{clave}.command={}", toml(&a.programa.to_string_lossy())),
-                format!("{clave}.args=[{}]", lista.join(",")),
                 // Una herramienta de un conector espera a que la persona la permita.
                 format!("{clave}.tool_timeout_sec={}", contratos::delegacion::ESPERA_MAXIMA.as_secs() + 60),
                 // Es el servidor de Malacate: delegar no necesita otra pregunta.
@@ -929,6 +1102,8 @@ mod pruebas {
             esfuerzo: Some("high".into()),
             sesion_previa: None,
             ayudantes: None,
+
+            filtro: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
@@ -938,20 +1113,44 @@ mod pruebas {
         }
     }
 
+    fn con_filtro(modo: Modo) -> Pedido {
+        let argumentos = vec!["filtro".into(), "/datos/l'lave".into()];
+        let filtro = Filtro { programa: "/opt/mi app/malacate".into(), argumentos, llave: "/datos/l'lave".into() };
+        Pedido { filtro: Some(filtro), ..pedido(modo) }
+    }
+
+    /// Codex acepta todo lo que se le pidió.
+    fn acepta(pedido: &Value) -> Value {
+        let p = &pedido["params"];
+        let encierro = match p["sandbox"].as_str().unwrap() {
+            "read-only" => "readOnly",
+            "workspace-write" => "workspaceWrite",
+            _ => "dangerFullAccess",
+        };
+        json!({"id": 2, "result": {"thread": {"id": "h1"}, "model": "modelo-x", "approvalPolicy": p["approvalPolicy"],
+            "approvalsReviewer": p["approvalsReviewer"], "sandbox": {"type": encierro}}})
+    }
+
     fn hilo_abierto() -> Value {
-        json!({"id": 2, "result": {"thread": {"id": "h1"}, "model": "modelo-x",
-            "approvalPolicy": "on-request", "approvalsReviewer": "user",
-            "activePermissionProfile": {"id": "malacate"}}})
+        acepta(&json!({"params": {"approvalPolicy": "on-request", "approvalsReviewer": "auto_review",
+            "sandbox": "workspace-write"}}))
+    }
+
+    fn lista_de_hooks(t: &Traductor) -> Value {
+        let mia = orden_del_filtro(t.pedido.filtro.as_ref().unwrap());
+        json!({"id": 6, "result": {"data": [{"hooks": [
+            {"key": "suyo", "command": mia, "source": "user", "currentHash": "h0"},
+            {"key": "mio", "command": mia, "source": "sessionFlags", "currentHash": "h1"}]}]}})
     }
 
     #[test]
-    fn sin_el_perfil_el_turno_no_empieza() {
-        for perfil in [Value::Null, json!({"id": ":workspace"})] {
+    fn con_otro_encierro_el_turno_no_empieza() {
+        for encierro in [Value::Null, json!({"type": "dangerFullAccess"})] {
             let mut t = Traductor::nuevo(pedido(Modo::Auto));
             t.abrir();
             t.leer(&json!({"id": 1, "result": {"config": {}}}));
             let mut abierto = hilo_abierto();
-            abierto["result"]["activePermissionProfile"] = perfil;
+            abierto["result"]["sandbox"] = encierro;
             let paso = t.leer(&abierto);
             assert!(paso.enviar.is_empty());
             assert!(matches!(&paso.eventos[..], [EventoMotor::Error(_)]));
@@ -974,8 +1173,8 @@ mod pruebas {
             let revisor = Some(Revision { cual, desde: desde.map(String::from) });
             let mut t = Traductor::nuevo(Pedido { revisor, ..pedido(Modo::Plan) });
             t.abrir();
-            t.leer(&json!({"id": 1, "result": {"config": {}}}));
-            let enviar = t.leer(&hilo_abierto()).enviar.remove(0);
+            let paso = t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            let enviar = t.leer(&acepta(&paso.enviar[0])).enviar.remove(0);
             (t, enviar)
         };
         let (_, enviar) = abre(Revisor::Codigo, Some("abc"));
@@ -1061,8 +1260,12 @@ mod pruebas {
         let mut t = Traductor::nuevo(pedido);
         t.abrir();
         t.leer(&json!({"id": 0, "result": {}}));
-        t.leer(&json!({"id": 1, "result": {"config": {}}}));
-        t.leer(&hilo_abierto());
+        let mut paso = t.leer(&json!({"id": 1, "result": {"config": {}}}));
+        if t.pedido.filtro.is_some() {
+            let hooks = lista_de_hooks(&t);
+            paso = t.leer(&hooks);
+        }
+        t.leer(&acepta(&paso.enviar[0]));
         t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
         t
     }
@@ -1090,25 +1293,30 @@ mod pruebas {
     }
 
     #[test]
-    fn arranque_en_los_cuatro_modos() {
+    fn rf_95_arranque_en_los_cuatro_modos_con_y_sin_bloqueo() {
+        let (nadie, persona, revisor) = (["never", "user"], ["on-request", "user"], ["on-request", "auto_review"]);
         let casos = [
-            (Modo::Plan, "on-request", "plan"),
-            (Modo::Preguntar, "on-request", "default"),
-            (Modo::Auto, "on-request", "default"),
-            (Modo::SinFreno, "never", "default"),
+            (Modo::Plan, false, persona, "read-only", "plan"),
+            (Modo::Preguntar, false, ["untrusted", "user"], "read-only", "default"),
+            (Modo::Auto, false, revisor, "workspace-write", "default"),
+            (Modo::SinFreno, false, nadie, "danger-full-access", "default"),
+            (Modo::Plan, true, nadie, "danger-full-access", "plan"),
+            (Modo::Preguntar, true, ["untrusted", "user"], "danger-full-access", "default"),
+            (Modo::Auto, true, nadie, "danger-full-access", "default"),
+            (Modo::SinFreno, true, nadie, "danger-full-access", "default"),
         ];
-        for (modo, aprobacion, colaboracion) in casos {
-            let mut t = Traductor::nuevo(pedido(modo));
+        for (modo, encerrada, [aprobacion, quien], encierro, colaboracion) in casos {
+            let mut t = Traductor::nuevo(con_filtro(modo));
+            t.nota = encerrada.then(|| "Estás en un bloqueo".into());
             let args = t.argumentos();
             assert_eq!(args[0], "app-server");
             let lleva = |a: &str| args.iter().any(|x| x == a);
             assert!(lleva(r#"projects={"/tmp/proyecto"={trust_level="untrusted"}}"#), "{args:?}");
             let frenado = modo != Modo::SinFreno;
-            assert_eq!(lleva("hooks"), frenado);
-            assert_eq!(lleva(r#"approvals_reviewer="user""#), frenado);
-            assert_eq!(lleva(r#"default_permissions="malacate""#), frenado);
-            assert_eq!(args.iter().any(|a| a.contains(r#""."="read","**/.env"="deny""#)), frenado);
-            let perfil = if frenado { json!("malacate") } else { Value::Null };
+            assert!(!lleva("hooks") && lleva("unified_exec_tty"));
+            assert_eq!(lleva("apps") && lleva("plugins") && lleva(r#"web_search="disabled""#), frenado);
+            assert_eq!(lleva(r#"windows.sandbox="unelevated""#), frenado && !encerrada);
+            assert!(args.iter().any(|a| a.starts_with("hooks.PreToolUse=[{matcher=\".*\"") && a.contains("timeout=")));
 
             let abrir = t.abrir();
             assert_eq!(abrir[0]["method"], "initialize");
@@ -1117,21 +1325,23 @@ mod pruebas {
             assert_eq!(abrir[2]["method"], "config/read");
 
             let paso = t.leer(&json!({"id": 1, "result": {"config": {}}}));
-            let hilo = &paso.enviar[0];
+            assert_eq!(paso.enviar[0]["method"], "hooks/list");
+            let hooks = lista_de_hooks(&t);
+            let hilo = t.leer(&hooks).enviar.remove(0);
             assert_eq!(hilo["method"], "thread/start");
             assert_eq!(hilo["params"]["cwd"], "/tmp/proyecto");
             assert_eq!(hilo["params"]["model"], "modelo-x");
-            assert_eq!(hilo["params"]["permissions"], perfil);
+            let estado = &hilo["params"]["config"]["hooks.state"];
+            assert_eq!(estado["mio"], json!({"trusted_hash": "h1"}));
+            assert_eq!(estado["suyo"] == json!({"enabled": false}), frenado);
             // Las de la persona las pone el propio Codex; las de Malacate van en cada turno.
             assert!(hilo["params"].get("developerInstructions").is_none());
-            assert_eq!(hilo["params"]["sandbox"] == "danger-full-access", !frenado);
+            assert_eq!(hilo["params"]["sandbox"], encierro);
             assert_eq!(hilo["params"]["approvalPolicy"], aprobacion);
-            assert_eq!(hilo["params"]["approvalsReviewer"], "user");
+            assert_eq!(hilo["params"]["approvalsReviewer"], quien);
 
-            let mut abierto = hilo_abierto();
-            abierto["result"]["approvalPolicy"] = json!(aprobacion);
-            let paso = t.leer(&abierto);
-            assert!(paso.eventos.is_empty());
+            let paso = t.leer(&acepta(&hilo));
+            assert!(paso.eventos.is_empty(), "{paso:?}");
             let turno = &paso.enviar[0];
             assert_eq!(turno["method"], "turn/start");
             let p = &turno["params"];
@@ -1140,14 +1350,155 @@ mod pruebas {
             assert_eq!(p["model"], "modelo-x");
             assert_eq!(p["effort"], "high");
             assert_eq!(p["approvalPolicy"], aprobacion);
-            assert_eq!(p["permissions"], perfil);
-            assert_eq!(p["sandboxPolicy"]["type"] == "dangerFullAccess", !frenado);
-            assert_eq!(p["additionalContext"]["malacate"]["value"] == AVISO, frenado);
+            assert_eq!(p["additionalContext"]["malacate"]["value"] == AVISO, encierro == "read-only");
             assert_eq!(p["collaborationMode"]["mode"], colaboracion);
             assert_eq!(p["collaborationMode"]["settings"], json!({"model": "modelo-x", "reasoning_effort": "high"}));
             let abierto = t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
             assert_eq!(abierto.eventos, vec![EventoMotor::Sesion("h1".into())]);
         }
+    }
+
+    #[test]
+    fn rf_95_sin_el_filtro_no_empieza() {
+        let mut t = Traductor::nuevo(con_filtro(Modo::SinFreno));
+        t.leer(&json!({"id": 1, "result": {"config": {}}}));
+        let ajeno = json!({"key": "k", "command": "otro", "source": "sessionFlags", "currentHash": "h"});
+        let paso = t.leer(&json!({"id": 6, "result": {"data": [{"hooks": [ajeno]}]}}));
+        assert!(paso.enviar.is_empty() && matches!(&paso.eventos[..], [EventoMotor::Error(_)]));
+
+        let mut libre = pedido(Modo::SinFreno);
+        assert!(con_o_sin_filtro(&mut libre).is_err());
+        let mut auto = pedido(Modo::Auto);
+        assert!(con_o_sin_filtro(&mut auto).is_ok() && auto.modo == Modo::Preguntar);
+        let args = Traductor::nuevo(auto).argumentos();
+        assert!(args.iter().any(|a| a == "hooks") && !args.iter().any(|a| a.contains("PreToolUse")));
+    }
+
+    #[test]
+    fn rf_95_lo_que_no_paso_por_el_filtro_corta_el_turno() {
+        let accion = |clase: &str, estado: &str| json!({"item": {"type": clase, "id": "c1", "status": estado}});
+        let filtrada = |estado: &str, fuente: &str| {
+            json!({"run": {"id": "pre-tool-use:1:C:\\<session-flags>\\config.toml:c1", "eventName": "preToolUse",
+                "source": fuente, "status": estado}})
+        };
+        let sigue = |t: &mut Traductor, e: &[EventoMotor]| {
+            !e.iter().any(EventoMotor::termina) && !t.terminado && !t.interrumpido
+        };
+        let mut t = en_turno(con_filtro(Modo::Auto));
+        aviso(&mut t, "hook/completed", filtrada("completed", "sessionFlags"));
+        for metodo in ["item/started", "item/completed"] {
+            let e = aviso(&mut t, metodo, accion("commandExecution", "completed"));
+            assert!(sigue(&mut t, &e));
+        }
+        for clase in ["commandExecution", "fileChange"] {
+            // Ni otro hook ni uno que falló valen.
+            for antes in [None, Some(filtrada("failed", "sessionFlags")), Some(filtrada("completed", "user"))] {
+                let mut t = en_turno(con_filtro(Modo::SinFreno));
+                antes.map(|h| aviso(&mut t, "hook/completed", h));
+                let e = aviso(&mut t, "item/completed", accion(clase, "declined"));
+                assert!(sigue(&mut t, &e));
+                let empieza = json!({"method": "item/started", "params": {"threadId": "de-un-subagente",
+                    "item": accion(clase, "inProgress")["item"]}});
+                let paso = t.leer(&empieza);
+                assert_eq!(paso.eventos.last(), Some(&EventoMotor::Error(SALTADO.into())));
+                assert_eq!(paso.enviar[0]["method"], "turn/interrupt");
+            }
+        }
+        let mut t = en_turno(con_filtro(Modo::Auto));
+        let e = aviso(&mut t, "item/commandExecution/terminalInteraction", json!({"stdin": ""}));
+        assert!(sigue(&mut t, &e));
+        let e = aviso(&mut t, "item/commandExecution/terminalInteraction", json!({"stdin": "rm x\n"}));
+        assert!(!sigue(&mut t, &e));
+    }
+
+    #[test]
+    fn rf_95_dice_lo_mismo_al_filtro_y_al_pedir_permiso() {
+        let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        let filtro = |nombre: &str, entrada: Value| {
+            motor.del_filtro(&json!({"cwd": "/p", "tool_name": nombre, "tool_input": entrada}).to_string())
+        };
+        let corre = |comando: &str| Accion::Ejecutar { comando: comando.into(), carpeta: Some("/p".into()) };
+        assert_eq!(filtro("Bash", json!({"command": "git push"})), Some(corre("git push")));
+        let powershell = r#""C:\WINDOWS\System32\WindowsPowerShell\v1.0\powershell.exe" -Command "#;
+        for (pedido, dentro) in [
+            (format!("{powershell}'git push'"), "git push"),
+            (format!("{powershell}'echo ''a'''"), "echo 'a'"),
+            ("/bin/bash -lc 'git push'".into(), "git push"),
+            (r"bash -lc 'echo '\''a'\'''".into(), "echo 'a'"),
+            ("/bin/zsh -lc ls".into(), "ls"),
+            ("git push".into(), "git push"),
+            // Dos partes: no es una sola orden entre comillas.
+            ("bash -c 'a' 'b'".into(), "bash -c 'a' 'b'"),
+        ] {
+            assert_eq!(accion_de_comando(&json!({"command": pedido, "cwd": "/p"})), corre(dentro));
+        }
+        let parche = "*** Begin Patch\n*** Add File: a.txt\n+*** Delete File: no.txt\n*** Update File: b.txt\n@@\n-x\n+y\n\
+                      *** End Patch";
+        let rutas = ["a.txt", "b.txt"].map(|r| Path::new("/p").join(r)).to_vec();
+        assert_eq!(filtro("apply_patch", json!({"command": parche})), Some(Accion::Escribir { rutas: rutas.clone() }));
+        let cambios =
+            json!([{"path": rutas[0], "kind": {"type": "add"}}, {"path": rutas[1], "kind": {"type": "update"}}]);
+        assert_eq!(de_cambios(&cambios), Accion::Escribir { rutas });
+        let borra =
+            "*** Begin Patch\n*** Delete File: a.txt\n*** Update File: b.txt\n*** Move to: c.txt\n*** End Patch";
+        let dicho = filtro("apply_patch", json!({"command": borra})).unwrap();
+        let r = |n: &str| Path::new("/p").join(n);
+        let cambios = json!([{"path": r("a.txt"), "kind": {"type": "delete"}},
+            {"path": r("b.txt"), "kind": {"type": "update", "move_path": r("c.txt")}}]);
+        assert_eq!(dicho, de_cambios(&cambios));
+        assert!(matches!(dicho, Accion::Desconocida { que } if que.starts_with("borra ")));
+        assert_eq!(
+            filtro("mcp__correo__enviar", json!({})),
+            Some(Accion::Herramienta { nombre: "correo/enviar".into() })
+        );
+        assert_eq!(filtro("update_plan", json!({})), None);
+        for raro in ["", "{}", "no es json"] {
+            assert!(matches!(motor.del_filtro(raro), Some(Accion::Desconocida { .. })), "{raro}");
+        }
+        for (nombre, entrada) in [("Bash", json!({})), ("apply_patch", json!({"command": "basura"}))] {
+            assert!(matches!(filtro(nombre, entrada), Some(Accion::Desconocida { .. })), "{nombre}");
+        }
+    }
+
+    #[test]
+    fn encuentra_el_programa_que_instalo_npm() {
+        let npm = tempfile::tempdir().unwrap();
+        let guion = npm.path().join("codex.cmd");
+        assert_eq!(el_de_npm(&guion), None);
+        for donde in ["", "codex/node_modules/@openai/"] {
+            let bin = npm.path().join(format!("node_modules/@openai/{donde}codex-win32-x64/vendor/x86_64/bin"));
+            std::fs::create_dir_all(&bin).unwrap();
+            std::fs::write(bin.join("codex.exe"), "").unwrap();
+            assert_eq!(
+                nucleo::ruta_real(el_de_npm(&guion).unwrap()).unwrap(),
+                nucleo::ruta_real(bin.join("codex.exe")).unwrap()
+            );
+        }
+    }
+
+    /// Lo que Codex corre de verdad: solo un sí del filtro da 0.
+    #[test]
+    fn rf_95_si_el_filtro_no_abre_no_procede() {
+        let sale = |programa: &str, argumentos: &[&str]| {
+            let argumentos = argumentos.iter().map(|a| a.to_string()).collect();
+            let orden = orden_del_filtro(&Filtro { programa: programa.into(), argumentos, llave: "x".into() });
+            let mut consola = if cfg!(windows) {
+                let mut c = std::process::Command::new("powershell.exe");
+                c.args(["-NoProfile", "-Command"]);
+                c
+            } else {
+                let mut c = std::process::Command::new("sh");
+                c.arg("-c");
+                c
+            };
+            let hecho = consola.arg(orden).stdin(std::process::Stdio::null()).output().unwrap();
+            (hecho.status.code(), String::from_utf8_lossy(&hecho.stderr).contains("Malacate no pudo revisar"))
+        };
+        let (consola, bandera) = if cfg!(windows) { ("cmd.exe", "/c") } else { ("/bin/sh", "-c") };
+        assert_eq!(sale(consola, &[bandera, "exit 0"]), (Some(0), false));
+        assert_eq!(sale(consola, &[bandera, "exit 2"]), (Some(2), false));
+        assert_eq!(sale(consola, &[bandera, "exit 1"]), (Some(2), true));
+        assert_eq!(sale("/no/existe/malacate", &["filtro"]), (Some(2), true));
     }
 
     #[test]
@@ -1159,6 +1510,8 @@ mod pruebas {
             programa: "/opt/mi app/ensayo".into(),
             argumentos: vec!["ayudante".into(), "con \"comillas\"\u{7f}".into()],
             llave: None,
+
+            web: None,
         });
         let mut t = Traductor::nuevo(p);
         let args = t.argumentos();
@@ -1189,7 +1542,7 @@ mod pruebas {
             assert!(matches!(&paso.eventos[..], [EventoMotor::Error(_)]), "{paso:?}");
         }
         let mut abierto = hilo_abierto();
-        abierto["result"]["approvalsReviewer"] = json!("auto_review");
+        abierto["result"]["approvalsReviewer"] = json!("user");
         let paso = Traductor::nuevo(pedido(Modo::Auto)).leer(&abierto);
         assert!(paso.enviar.is_empty());
         assert!(matches!(&paso.eventos[..], [EventoMotor::Error(_)]), "{paso:?}");
@@ -1512,25 +1865,15 @@ mod pruebas {
     }
 
     #[test]
-    fn deja_leer_la_instalacion_de_codex_y_nada_mas() {
-        for (programa, carpeta) in [
-            ("/usr/lib/node_modules/@openai/codex/bin/codex.js", "/usr/lib/node_modules/@openai"),
-            ("/home/ana/.codex/packages/codex", "/home/ana/.codex/packages"),
-        ] {
-            assert_eq!(instalacion(Path::new(programa)), Some(Path::new(carpeta)));
-        }
-    }
-
-    #[test]
     fn pide_una_version_que_avise_de_los_bloqueos() {
-        for vieja in ["codex-cli 0.172.0", "codex-cli 0.178.3"] {
+        for vieja in ["codex-cli 0.172.0", "codex-cli 0.179.3"] {
             assert!(
-                matches!(exigir_version(vieja), Err(ErrorMotor::Falla(d)) if d.contains("codex update")),
+                matches!(exigir_version("Codex", vieja, VERSION_MINIMA), Err(ErrorMotor::Falla(d)) if d.contains("codex update")),
                 "{vieja}"
             );
         }
-        for sirve in ["codex-cli 0.179.0", "codex-cli 0.180.0-alpha.2", "codex-cli 1.0.0", "otra cosa", ""] {
-            assert_eq!(exigir_version(sirve), Ok(()), "{sirve}");
+        for sirve in ["codex-cli 0.180.0", "codex-cli 0.180.0-alpha.2", "codex-cli 1.0.0", "otra cosa", ""] {
+            assert_eq!(exigir_version("Codex", sirve, VERSION_MINIMA), Ok(()), "{sirve}");
         }
     }
 

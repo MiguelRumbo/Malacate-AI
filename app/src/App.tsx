@@ -440,7 +440,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const elegida = puesto ? { ...sugerida, ...suya } : suya;
     // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
     if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null, puesto };
-    // Sin freno solo se ofrece donde la persona lo encendió, en Ajustes.
+    // Acceso completo solo se ofrece donde la persona lo encendió, en Ajustes.
     const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
     const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const controles = motor && eleccion && (
@@ -475,7 +475,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
 
   /** Lo que la tarjeta de una propuesta puede ofrecer. */
   function paraPropuesta({ ias, modo }: Proyecto["reglas"]) {
-    // Sin freno solo se ofrece donde la persona lo encendió.
+    // Acceso completo solo se ofrece donde la persona lo encendió.
     const ofrecidos = (motores ?? []).map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno" || modo === "SinFreno") }));
     const usables = ias.filter((ia) => ofrecidos.some((m) => m.ia === ia && usable(m)));
     return {
@@ -600,7 +600,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           empieza={aAislamiento ? "aislamiento" : "permisos"}
           aislamiento={proyecto && <Aislamiento key={proyecto.id} puente={puente} proyecto={proyecto} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />}
           contrasenas={<Credenciales puente={puente} />}
-          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
+          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} abierto={proteccion?.proyecto === proyecto.id && proteccion.es.nivel === "Abierto"} alGuardado={alGuardado} />}
         />
       );
     if (vista === "extensiones") return <Extensiones puente={puente} lista={extensiones} alCambiar={setExtensiones} alAjustar={alAjustar} alAbrir={(cual) => setVista(VISTA_DE[cual])} />;
@@ -918,7 +918,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           {vista === "reparto" ? (
             <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
           ) : vista === "integraciones" ? (
-            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} libre={proyecto.reglas.modo === "SinFreno"} />
+            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} />
           ) : vista === "instrucciones" ? (
             <ArchivosDeIa
               key={proyecto.id}

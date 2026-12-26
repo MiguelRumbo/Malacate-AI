@@ -2,7 +2,7 @@
 
 [MiguelRumbo] pidió dos capas: los permisos propios de cada IA, y encima una de Malacate que filtre antes de llegar al motor.
 
-**Estado:** aprobado por MiguelRumbo el 2026-12-25, con las dos recomendaciones. También pidió arreglar las demás fallas de las [pruebas en Windows](../investigacion/2026-12-25-pruebas-todo-junto-windows.md). Decisión: [ADR 0045](../adr/0045-permisos-en-dos-capas.md). Requisito nuevo: RF-95.
+**Estado:** construido; falta la prueba real (tarea 8), que gasta cuota. Aprobado por MiguelRumbo el 2026-12-25, con las dos recomendaciones. También pidió arreglar las demás fallas de las [pruebas en Windows](../investigacion/2026-12-25-pruebas-todo-junto-windows.md). Decisión: [ADR 0045](../adr/0045-permisos-en-dos-capas.md). Requisito nuevo: RF-95.
 
 ## Qué verá la persona
 

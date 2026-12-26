@@ -16,12 +16,8 @@ const ESPERA: Duration = Duration::from_secs(60);
 const DE_HERRAMIENTA: Duration = Duration::from_secs(ESPERA_MAXIMA.as_secs() + 30);
 
 pub fn puente(archivo: &Path, mut entrada: impl BufRead, salida: impl Write + Send) -> io::Result<()> {
-    let secreto = fs::read_to_string(archivo)?;
-    let (puerto, llave) = secreto
-        .split_once('\n')
-        .and_then(|(puerto, llave)| Some((puerto.parse::<u16>().ok()?, llave.trim_end())))
-        .ok_or_else(|| io::Error::other("el archivo de los ayudantes no sirve"))?;
-    let app = SocketAddr::from(([127, 0, 0, 1], puerto));
+    let (app, llave) = leer_llave(archivo)?;
+    let llave = llave.as_str();
     let salida = Mutex::new(salida);
     let escribir = |respuesta: String| {
         let mut salida = salida.lock().unwrap_or_else(PoisonError::into_inner);
@@ -61,6 +57,21 @@ pub fn puente(archivo: &Path, mut entrada: impl BufRead, salida: impl Write + Se
             }
         }
     })
+}
+
+/// Dónde está la app y con qué se presenta quien le habla.
+pub(crate) fn leer_llave(archivo: &Path) -> io::Result<(SocketAddr, String)> {
+    let secreto = fs::read_to_string(archivo)?;
+    let (puerto, llave) = secreto
+        .split_once('\n')
+        .and_then(|(puerto, llave)| Some((puerto.parse::<u16>().ok()?, llave.trim_end())))
+        .ok_or_else(|| io::Error::other("el archivo de los ayudantes no sirve"))?;
+    Ok((SocketAddr::from(([127, 0, 0, 1], puerto)), llave.into()))
+}
+
+/// Puede tardar lo que la persona.
+pub(crate) fn preguntar(app: &SocketAddr, llave: &str, mensaje: &[u8]) -> Option<String> {
+    enviar(app, llave, mensaje, DE_HERRAMIENTA)
 }
 
 fn error(id: Value, codigo: i32, mensaje: &str) -> String {

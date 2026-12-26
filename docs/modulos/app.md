@@ -41,7 +41,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Panel: Archivos | Los de la copia, por carpeta o buscando, solo para leer | `modulos/git/ArchivosHilo.tsx` |
 | Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `comandos.ts` |
 | Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
-| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Sin freno solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
+| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Acceso completo solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
 | Extensiones, Docker, Bases de datos | Los interruptores; contenedores e imágenes; conexiones, tablas y consultas. Las dos últimas salen en la barra solo prendidas. La lista de contenedores se relee cada 4 segundos, solo a la vista | `modulos/extensiones/`, `modulos/docker/`, `modulos/bases/` |
 | Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |
 | Hilos en la barra | Bajo cada proyecto, que se pliega: marca, estado en palabras, tiempo y color de la IA (dos si hubo relevo). Primero lo que urge; el orden solo cambia con el cursor fuera. Los terminados se pliegan | `modulos/proyectos/BarraProyectos.tsx`, `ui/estados.ts` |
@@ -51,9 +51,9 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
 | Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
 | Ajustes: Aislamiento | Del proyecto elegido: modo de uso, comprobarlo en este equipo, lo que se abre de más, lo que quiso salir y el conector de AWS. El escudo junto al nombre del proyecto lleva aquí | `modulos/aislamiento/Aislamiento.tsx` |
-| Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Sin freno, que pide confirmación | `modulos/permisos/Reglas.tsx` |
+| Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Acceso completo, que pide confirmación | `modulos/permisos/Reglas.tsx` |
 | Ajustes: Hilos | Cuántos trabajan a la vez en toda la app, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
-| Propuesta en el chat | Cada parte se cambia (nombre, objetivo, IA, modo) o se quita; «Abrir N hilos» la abre una sola vez y dice por título lo que falló. Sin freno solo si el proyecto lo encendió | `modulos/hilos/Propuesta.tsx` |
+| Propuesta en el chat | Cada parte se cambia (nombre, objetivo, IA, modo) o se quita; «Abrir N hilos» la abre una sola vez y dice por título lo que falló. Acceso completo solo si el proyecto lo encendió | `modulos/hilos/Propuesta.tsx` |
 | Ayudante en el chat | Una línea con nombre, tipo de trabajo y motivo, que lleva a verlo. La regla que eligió la IA se ve bajo su nombre | `modulos/hilos/LineaAyudante.tsx`, `Turno.tsx` |
 | Equipo: Agentes | Por quien los pidió, cada ayudante con IA, modelo, motivo, estado, Detener, Cambiar de IA (detiene y continúa con otra del proyecto) y Abrir. Si están apagados, ofrece encenderlos | `modulos/delegacion/Agentes.tsx` |
 | Consumo | Desde la barra, o desde el Entorno de un hilo. Alcance (todo, proyecto, hilo) y periodo (hoy, 7 días, 30 días, todo), en cuatro vistas; abajo, pausar por proyecto, qué se guarda y borrar | `modulos/consumo/` |

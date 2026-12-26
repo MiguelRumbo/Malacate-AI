@@ -40,7 +40,7 @@ test("RF-30: rf_30_la_propuesta_se_cambia_y_se_abre_una_sola_vez", async () => {
   await usuario.click(await screen.findByRole("button", { name: new RegExp(`^${p.ia(2)}`) }));
   await usuario.click(screen.getByRole("menuitemradio", { name: /Codex/ }));
   await usuario.click(boton(new RegExp(`^${p.modo(1)}`)));
-  expect(screen.queryByRole("menuitemradio", { name: /Sin freno/ })).toBeNull();
+  expect(screen.queryByRole("menuitemradio", { name: /Acceso completo/ })).toBeNull();
   await usuario.click(screen.getByRole("menuitemradio", { name: /Plan/ }));
 
   let terminar!: () => void;

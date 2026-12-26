@@ -5,7 +5,6 @@ use crate::propias::CERTIFICADOS;
 use crate::proyecto::{Delicado, Hallado, git_comun, repositorios_con_trampa, revisar};
 use crate::red::Red;
 use contratos::aislamiento::Guardia;
-use contratos::motores::ServidorAyudantes;
 use mxc_sdk::v1::policy::{NetworkAction, NetworkEgressPolicy, NetworkIngressPolicy};
 use mxc_sdk::v1::{
     self, BackendCapability, ContainerRequest, FilesystemPolicy, NetworkPolicy, NetworkRuntimeConfig, SpawnOptions,
@@ -96,7 +95,7 @@ pub struct Pedido<'a> {
     pub casa_propia: &'a Path,
     pub escribe: bool,
     pub guarda: &'a Path,
-    pub ayudantes: Option<&'a ServidorAyudantes>,
+    pub de_malacate: Vec<PathBuf>,
     pub salida: (Red, u16),
     pub entorno: Vec<(OsString, OsString)>,
 }
@@ -197,7 +196,7 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         if escribe { reglas.escribe.push(real) } else { reglas.lee.push(real) }
     }
     proyecto(&mut reglas, &carpeta, pedido.escribe, &hallado);
-    reglas.lee.extend(pedido.ayudantes.iter().flat_map(|a| [Some(a.programa.clone()), a.llave.clone()]).flatten());
+    reglas.lee.extend(pedido.de_malacate);
 
     let proxy = format!("127.0.0.1:{}", pedido.salida.1);
     let propia = pedido.casa_propia.as_os_str().to_os_string();
@@ -210,6 +209,8 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         ("TEMP".into(), temporal.clone().into()),
         ("TMP".into(), temporal.into()),
         ("RUSTUP_HOME".into(), rustup.into()),
+        // Encerrada, Windows no le dice a PowerShell dónde queda y la deja en la copia del hilo.
+        ("PSModuleAnalysisCachePath".into(), pedido.casa_propia.join(LOCAL).join("modulos-de-powershell").into()),
         (SALIDA.into(), (&proxy).into()),
         ("NODE_USE_ENV_PROXY".into(), "1".into()),
     ];

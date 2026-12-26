@@ -25,7 +25,7 @@
 | RF-17 | Mostrar qué recibió la IA que entra | contexto | Desde el nudo se abre el paquete exacto que se envió |
 | RF-18 | Esperar si ninguna IA permitida tiene cuota | reparto | Se ve la hora del reinicio y el hilo sigue solo |
 | RF-19 | Mostrar cuota por cuenta, ventana y grupo de modelos | cuotas | Distingue dato informado, estimado y no disponible, y dice su antigüedad |
-| RF-20 | Trabajar en Auto por defecto y detenerse siempre en las acciones delicadas de la [lista](modulos/permisos.md#lo-que-en-auto-siempre-se-detiene) | permisos | En Auto, cada acción de la lista no ocurre hasta que se aprueba y no ofrece «recordar»; el resto sigue sin preguntar |
+| RF-20 | Trabajar en Auto por defecto y detenerse siempre, en todos los modos, en las acciones delicadas de la [lista](modulos/permisos.md#lo-que-en-auto-siempre-se-detiene) | permisos | Cada acción de la lista no ocurre hasta que se aprueba y no ofrece «recordar»; el resto lo decide la IA con su modo |
 | RF-21 | Guardar reglas de permiso por proyecto: más frenos o comandos permitidos | permisos | Aplican igual a cualquier IA; se ven y se quitan; ninguna permite algo de la lista |
 | RF-22 | Guardar decisiones que toda IA debe conocer | contexto | Aparecen en cada paquete y se pueden editar |
 | RF-23 | Encontrar y retomar worktrees a medias | git | Los lista con su estado y abre un hilo sobre el elegido |
@@ -119,9 +119,10 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 
 | Código | Requisito | Módulo | Se cumple cuando… |
 |---|---|---|---|
-| RF-92 | Prender y apagar extensiones, y decidir qué puede usar una IA | extensiones, permisos | Vienen apagadas; apagada no hace nada aunque se le pida; una IA solo ve lo prestado, y todo cambio pregunta, también en Sin freno |
+| RF-92 | Prender y apagar extensiones, y decidir qué puede usar una IA | extensiones, permisos | Vienen apagadas; apagada no hace nada aunque se le pida; una IA solo ve lo prestado, y todo cambio pregunta, también en Acceso completo |
 | RF-93 | Administrar los contenedores de Docker | docker | Se ven, encienden, detienen y leen, y se ejecuta un comando dentro; quitar pregunta y nunca borra volúmenes; sin Docker, dice qué falta |
 | RF-94 | Conectarse a una base de datos y ejecutar consultas | bases | PostgreSQL, MySQL, MariaDB, SQLite y DynamoDB; en «solo leer» la base impide cambiar algo aunque la consulta lo disimule; la contraseña no queda en ningún archivo |
+| RF-95 | Dejar que cada IA use sus propios permisos y poner encima un filtro que no se apaga | permisos, motores, delegacion | Con la CLI de verdad y un modelo de mentira: publicar y leer una clave no ocurren en ningún modo sin un sí; crear un archivo en Auto no pregunta; con el filtro roto, nada corre |
 
 ## Cómo debe comportarse
 

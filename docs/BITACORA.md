@@ -937,3 +937,16 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Hecho:** el [plan](planes/2026-12-25-permisos-en-dos-capas.md), sin código, y las [pruebas en Windows](investigacion/2026-12-25-pruebas-todo-junto-windows.md) de `prueba/todo-junto`: 13 fallas anotadas, ninguna corregida.
 **Comprobado con un modelo de mentira, sin cuota:** el filtro detiene a Claude y a Codex en acceso completo. En Codex, si el filtro falla, la acción pasa → [detalle](investigacion/2026-12-25-filtro-sobre-cada-ia.md).
 **Decidido por [MiguelRumbo]:** aprobado. Lo que Malacate no entiende lo decide la IA; Acceso completo se permite en Abierto, con aviso. También pidió arreglar las fallas que el plan no cubría.
+
+## 2026-12-25: Permisos en dos capas, construido
+
+- [MiguelRumbo] «Sí, apruebo el plan con tus dos recomendaciones y también arregla los fallos extras».
+- [Claude→MiguelRumbo] Cada IA usa sus propios permisos y Malacate revisa cada acción antes de que corra. «Sin freno» se llama «Acceso completo» y conserva el filtro.
+- [Claude] Encerrada por Malacate, Codex no arma además su bloqueo: en Windows no cabe. Así vuelve a trabajar en los cuatro modos.
+- [Claude] La herramienta de un conector pregunta la primera vez también en Acceso completo: no se sabe si envía algo.
+- [Claude] Si un proyecto trae hooks, Claude no los corre fuera de Acceso completo, y sigue leyendo su `CLAUDE.md`.
+
+**Hecho:** RF-95 y las 13 fallas de las [pruebas en Windows](investigacion/2026-12-25-pruebas-todo-junto-windows.md#qué-se-corrigió). Blender (F7) no puede trabajar dentro del bloqueo: ahora se dice cómo sacarlo.
+**Comprobado en Windows, sin gastar mensajes:** Claude y Codex de verdad con un modelo de mentira ([casos](investigacion/2026-12-25-filtro-sobre-cada-ia.md#con-malacate-completa)). De las pruebas automáticas fallan 26 en esta PC, las mismas que antes del cambio.
+**Sin comprobar:** con modelos reales, en Linux, con Antigravity y mirando las pantallas en la ventana: el equipo estaba bloqueado. Por lo mismo falló la prueba que trae una ventana al frente (`rf_72_en_windows_de_verdad`), que antes pasaba; hay que repetirla.
+**Pendiente:** la prueba real, unos 8 mensajes, con permiso de MiguelRumbo; y dejar en el repositorio la prueba con el modelo de mentira, que se corrió a mano.

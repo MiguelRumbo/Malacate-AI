@@ -242,6 +242,8 @@ impl ModuloInstrucciones {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+
+            filtro: None,
             skills: Vec::new(),
             ofrecidas: Vec::new(),
             lecturas: Vec::new(),

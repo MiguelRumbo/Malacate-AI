@@ -37,8 +37,9 @@ pub fn correr(
         escribe: true,
         lecturas: Vec::new(),
         ayudantes: None,
+
+        filtro: None,
         sesion_previa: None,
-        encierro_propio: false,
         entorno: Vec::new(),
     };
     let encerrado = aislamiento.encerrar(que).map_err(|e| Causa::Comando { salida: e.to_string() })?;

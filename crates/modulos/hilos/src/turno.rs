@@ -116,8 +116,22 @@ struct Pendiente {
     quien: Quien,
     motivo: String,
     desde: Instant,
+    accion: Accion,
+}
+
+impl Pendiente {
     /// La IA no pide permiso: espera una respuesta.
-    pregunta: bool,
+    fn es_pregunta(&self) -> bool {
+        matches!(self.accion, Accion::Preguntar { .. })
+    }
+}
+
+/// La CLI dice la misma acción de dos formas: al filtro y al pedir permiso.
+fn es_la_misma(a: &Accion, b: &Accion) -> bool {
+    match (a, b) {
+        (Accion::Ejecutar { comando: a, .. }, Accion::Ejecutar { comando: b, .. }) => a == b,
+        _ => a == b,
+    }
 }
 
 /// Lo que ya se guardó y todavía no recibe la IA.
@@ -160,6 +174,8 @@ struct Curso<'a> {
     pendientes: &'a mut Vec<Pendiente>,
     /// Las herramientas de conectores que se le dieron.
     de_conectores: Vec<Nombrada>,
+    /// Lo que la persona permitió en el filtro. Si la IA lo consulta después por su cuenta, ya está contestado.
+    aprobadas: Vec<Accion>,
     /// Lo hace un revisor, en una sesión que no se guarda.
     aparte: bool,
     sitio: Sitio,
@@ -171,20 +187,6 @@ pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
         ErrorHilos::IaNoPermitida => "El proyecto no permite ninguna IA".into(),
         ErrorHilos::ModoNoDisponible => "La IA del proyecto no ofrece ese modo".into(),
         otro => format!("{otro:?}"),
-    })
-}
-
-const SIN_INTERNET: &str = "Codex trabaja sin internet: aunque lo permitas, lo más probable es que falle. Si faltan las librerías, instálalas tú con el botón que aparece arriba del hilo o en su Terminal";
-
-/// Lo que corre baja algo de internet. Solo sirve para avisar: no decide nada.
-fn descarga(accion: &Accion) -> bool {
-    let Accion::Ejecutar { comando, .. } = accion else { return false };
-    let palabras: Vec<&str> = comando.split(|c: char| c.is_whitespace() || "'\";&|()".contains(c)).collect();
-    palabras.windows(2).any(|p| match p[0] {
-        "npm" | "pnpm" | "yarn" | "bun" => matches!(p[1], "install" | "i" | "ci" | "add"),
-        "pip" | "pip3" => p[1] == "install",
-        "cargo" => matches!(p[1], "add" | "install" | "fetch"),
-        programa => matches!(programa, "curl" | "wget"),
     })
 }
 
@@ -274,7 +276,7 @@ fn responder(sesion: &mut dyn Sesion, quien: Quien, decision: Decision) -> Resul
     let peticion = match quien {
         Quien::Ia(peticion) => peticion,
         // Si ya nadie espera, el turno sigue igual.
-        Quien::Conector(contesta) => {
+        Quien::Conector(contesta) | Quien::Filtro(contesta) => {
             let _ = contesta.send(decision);
             return Ok(());
         }
@@ -626,6 +628,8 @@ impl Interno {
             esfuerzo: esfuerzo.clone(),
             sesion_previa: sesion.map(|(id, _)| id),
             ayudantes: None,
+
+            filtro: None,
             skills,
             ofrecidas: Vec::new(),
             lecturas,
@@ -707,15 +711,17 @@ impl Interno {
         }
         let mut pedido = listo.pedido;
         // Antes que la sesión: se sueltan después de ella.
-        let abierta = self.abrir_ventanilla(hilo, listo.proyecto, listo.ia, listo.ciego);
+        let abierta = self.abrir_ventanilla(listo.motor.clone(), lugar.clone(), listo.ciego);
         let de_conectores = abierta.nombres();
-        let mut _llave = None;
+        let delegacion = self.servicios.delegacion.clone();
+        let _llave = Llave(delegacion.clone(), hilo);
         let propio = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes));
         if let Some(alcance) = propio.or((!de_conectores.is_empty()).then_some(Alcance::Nada)) {
-            let delegacion = self.servicios.delegacion.clone();
-            _llave = Some(Llave(delegacion.clone(), hilo));
             pedido.ayudantes = delegacion.abrir(hilo, alcance);
             pedido.ofrecidas = self.ofrecidas(hilo);
+        }
+        if listo.motor.filtra() {
+            pedido.filtro = delegacion.filtro(hilo);
         }
         let aparte = pedido.revisor.is_some();
         let mut sesion = listo.motor.iniciar(pedido).map_err(motivo_motor)?;
@@ -729,6 +735,7 @@ impl Interno {
             llego: Instant::now(),
             pendientes,
             de_conectores,
+            aprobadas: Vec::new(),
             aparte,
             sitio: listo.sitio,
         };
@@ -741,9 +748,17 @@ impl Interno {
                 return Err(self.por_que_para());
             }
             self.contestar(&mut *sesion, &mut curso)?;
-            while let Some(Consulta { accion, contesta }) = abierta.siguiente() {
+            while let Some(Consulta { accion, motivo, contesta }) = abierta.siguiente() {
                 self.volcar(&mut curso)?;
-                self.decidir(&mut *sesion, &accion, Quien::Conector(contesta), modo, &lugar, &mut curso)?;
+                match motivo {
+                    Some(motivo) => {
+                        let quien = Quien::Filtro(contesta);
+                        self.preguntar(&mut *sesion, &accion, quien, (motivo, false, Vec::new()), &lugar, &mut curso)?;
+                    }
+                    None => {
+                        self.decidir(&mut *sesion, &accion, Quien::Conector(contesta), modo, &lugar, &mut curso)?;
+                    }
+                }
             }
             if curso.desde.elapsed() >= CADA_CUANTO_SE_GUARDA {
                 self.volcar_parte(&mut curso)?;
@@ -891,25 +906,39 @@ impl Interno {
         if matches!(accion, Accion::Herramienta { nombre } if curso.de_conectores.iter().any(|n| n.clave == *nombre)) {
             return responder(sesion, quien, Decision::Permitir);
         }
+        if matches!(quien, Quien::Ia(_))
+            && let Some(donde) = curso.aprobadas.iter().position(|a| es_la_misma(a, accion))
+        {
+            curso.aprobadas.remove(donde);
+            return responder(sesion, quien, Decision::Permitir);
+        }
         match self.servicios.permisos.evaluar(modo, accion, lugar) {
             Veredicto::Permitir => responder(sesion, quien, Decision::Permitir),
             Veredicto::Negar { motivo } => responder(sesion, quien, negar(&motivo)),
             Veredicto::Preguntar { motivo, recordable, programas } => {
-                let sin_internet = |m: &Arc<dyn Motor>| m.ia() == curso.ia && m.sin_internet(modo);
-                let avisa = descarga(accion) && self.servicios.motores.iter().any(sin_internet);
-                let visto = if avisa { format!("{motivo}. {SIN_INTERNET}") } else { motivo.clone() };
-                let permisos = &self.servicios.permisos;
-                let pedida = permisos.pedir(curso.hilo, lugar.proyecto, accion, &visto, recordable, &programas);
-                let Ok(solicitud) = pedida else {
-                    return responder(sesion, quien, negar(&motivo));
-                };
-                let pregunta = matches!(accion, Accion::Preguntar { .. });
-                let desde = Instant::now();
-                curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde, pregunta });
-                let contenido = Contenido::Permiso(solicitud);
-                self.guardar(curso.hilo, curso.turno, &[contenido], Some(Estado::EsperaPermiso)).map_err(fallo)
+                self.preguntar(sesion, accion, quien, (motivo, recordable, programas), lugar, curso)
             }
         }
+    }
+
+    fn preguntar(
+        &self,
+        sesion: &mut dyn Sesion,
+        accion: &Accion,
+        quien: Quien,
+        (motivo, recordable, programas): (String, bool, Vec<String>),
+        lugar: &Lugar,
+        curso: &mut Curso,
+    ) -> Result<(), Motivo> {
+        let permisos = &self.servicios.permisos;
+        let pedida = permisos.pedir(curso.hilo, lugar.proyecto, accion, &motivo, recordable, &programas);
+        let Ok(solicitud) = pedida else {
+            return responder(sesion, quien, negar(&motivo));
+        };
+        let accion = accion.clone();
+        curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde: Instant::now(), accion });
+        let contenido = Contenido::Permiso(solicitud);
+        self.guardar(curso.hilo, curso.turno, &[contenido], Some(Estado::EsperaPermiso)).map_err(fallo)
     }
 
     /// Pasa a la IA lo que ya se decidió, después de guardarlo.
@@ -918,7 +947,7 @@ impl Interno {
         while indice < curso.pendientes.len() {
             let Pendiente { solicitud, quien, desde, .. } = &curso.pendientes[indice];
             // La CLI deja de esperar a su herramienta: un sí más tarde ya no haría nada.
-            if matches!(quien, Quien::Conector(_)) && desde.elapsed() > PLAZO {
+            if matches!(quien, Quien::Conector(_) | Quien::Filtro(_)) && desde.elapsed() > PLAZO {
                 let _ = self.servicios.permisos.vencer_una(*solicitud);
             }
             let respuesta = match self.servicios.permisos.respuesta(curso.pendientes[indice].solicitud) {
@@ -933,7 +962,7 @@ impl Interno {
             let solicitud = curso.pendientes[indice].solicitud;
             let estado = (curso.pendientes.len() == 1).then_some(Estado::Trabajando);
             let mut dicho = None;
-            if curso.pendientes[indice].pregunta && respuesta == Respuesta::Permitida {
+            if curso.pendientes[indice].es_pregunta() && respuesta == Respuesta::Permitida {
                 let leido = self.servicios.permisos.contestado(solicitud);
                 dicho = Some(leido.map_err(|e| Motivo::Error(format!("No pude leer tu respuesta: {e:?}")))?);
             }
@@ -950,9 +979,12 @@ impl Interno {
             let decision = match (respuesta, dicho) {
                 (Respuesta::Permitida, Some(dicho)) => Decision::Contestar(dicho),
                 (Respuesta::Permitida, None) => Decision::Permitir,
-                _ if pendiente.pregunta => Decision::Negar { motivo: SIN_CONTESTAR.into() },
+                _ if pendiente.es_pregunta() => Decision::Negar { motivo: SIN_CONTESTAR.into() },
                 (Respuesta::Negada | Respuesta::Vencida, _) => negar(&pendiente.motivo),
             };
+            if decision == Decision::Permitir && matches!(pendiente.quien, Quien::Filtro(_)) {
+                curso.aprobadas.push(pendiente.accion);
+            }
             responder(sesion, pendiente.quien, decision)?;
         }
         Ok(())
@@ -980,17 +1012,6 @@ impl Interno {
 #[cfg(test)]
 mod pruebas {
     use super::*;
-
-    #[test]
-    fn reconoce_lo_que_baja_de_internet() {
-        let baja = |comando: &str| descarga(&Accion::Ejecutar { comando: comando.into(), carpeta: None });
-        for si in ["npm ci", "/bin/bash -lc 'cd app && npm install zod'", "pip install x", "curl https://x.test"] {
-            assert!(baja(si), "{si}");
-        }
-        for no in ["npm test", "npm run install-local", "cat curl.md", "cargo test"] {
-            assert!(!baja(no), "{no}");
-        }
-    }
 
     #[test]
     fn tope_de_turnos_sin_la_persona() {

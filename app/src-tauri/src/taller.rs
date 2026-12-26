@@ -28,7 +28,7 @@ use contratos::git::Git;
 use contratos::github::GitHub;
 use contratos::hilos::{Estado, Hilos};
 use contratos::instrucciones::Instrucciones;
-use contratos::motores::{Motor, ServidorAyudantes};
+use contratos::motores::{Filtro, Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
 use contratos::nube::Nube;
 use contratos::permisos::{Accion, PasoEscritorio, PasoWeb, Permisos};
@@ -138,6 +138,9 @@ struct SinAyudantes;
 
 impl Delegacion for SinAyudantes {
     fn abrir(&self, _: i64, _: Alcance) -> Option<ServidorAyudantes> {
+        None
+    }
+    fn filtro(&self, _: i64) -> Option<Filtro> {
         None
     }
     fn cerrar(&self, _: i64) {}

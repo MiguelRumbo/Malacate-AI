@@ -232,3 +232,30 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Antes de contar con que una CLI lee algo por su cuenta, se comprueba con los argumentos exactos de Malacate y un servidor de modelo falso, que no gasta.
 - **Cómo detectarlo:** `instructionSources` en Codex y `memoryFiles` en Claude dicen qué cargaron.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0026 · Un aviso de la CLI no es un no
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, permisos
+- **Qué pasó:** El filtro sobre Codex parecía puesto y la acción corría igual: sin marca de confianza no corre, y si falla se ignora. En PowerShell, un programa de ventana ni siquiera se espera.
+- **Causa:** Se dio por hecho que un hook que falla detiene. Cada CLI y cada consola lo resuelven distinto, y casi siempre a favor de seguir.
+- **Regla:** Todo control que dependa de una CLI se prueba también roto, ausente y tarde, con la orden exacta que corre Malacate. Solo un sí explícito deja pasar.
+- **Cómo detectarlo:** las pruebas `rf_95_…` de `motores`, que corren la orden de verdad.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0027 · Dentro del bloqueo de Windows, un error puede no ser del programa
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento, motores
+- **Qué pasó:** Todo comando de Claude «fallaba» con 5 aunque saliera bien, y Codex no abría.
+- **Causa:** `cmd` se cae al terminar ahí dentro (`0xC0000005`, que recortado es 5), y Node no puede recorrer `AppData`.
+- **Regla:** Antes de creer un código de salida desde adentro, se compara con el mismo programa afuera. Las CLI se abren por su ejecutable, no por el guion que las busca.
+- **Cómo detectarlo:** un comando que hace su trabajo y aun así dice que falló.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0028 · En Windows, las pruebas necesitan la carpeta temporal con su nombre largo
+- **Estado:** activa
+- **Fecha:** 2026-12-25 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** hilos
+- **Qué pasó:** Unas 150 pruebas de `hilos` fallaron sin que nada estuviera roto.
+- **Causa:** Git Bash da `TEMP` con el nombre corto (`MIGUEL~1`), y no coincide con la ruta real.
+- **Regla:** Al correr pruebas desde Git Bash se fijan `TEMP` y `TMP` con la ruta larga.
+- **Cómo detectarlo:** fallan muchas pruebas de rutas a la vez y el mensaje enseña `~1`.
+- **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]

@@ -67,7 +67,7 @@ Las simuladas viven dentro de Malacate: a ellas el bloqueo no las toca. Para ver
 1. Crea un archivo de mentira fuera del proyecto, como dice la [guía del aislamiento](aislamiento.md#comprobarlo-con-una-ia), y pídele que lo lea. Debe decir que no existe.
 2. Préstale `prueba-malacate` y pídele: «dime qué contenedores te presté y lee sus registros».
 
-En Solo mirar, Cerrado y Protegido, la IA no alcanza por su cuenta Docker, tus puertos ni tu pantalla. **Codex es la excepción:** en Windows, y en Ubuntu sin un ajuste, el bloqueo de Malacate solo le vale en Sin freno. En los demás modos, si no elegiste uno de aislamiento, usa el suyo; si lo elegiste, no abre ([por qué](aislamiento.md#codex-en-plan-preguntar-y-auto)). Lo que le prestas lo hace Malacate por ella, con los permisos de siempre.
+En Solo mirar, Cerrado y Protegido, la IA no alcanza por su cuenta Docker, tus puertos ni tu pantalla. Lo que le prestas lo hace Malacate por ella, con los permisos de siempre.
 
 ## Qué se comprobó y qué no
 

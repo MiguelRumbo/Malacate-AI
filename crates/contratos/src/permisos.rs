@@ -1,4 +1,4 @@
-//! Contrato de `permisos`, versión 0.13.0.
+//! Contrato de `permisos`, versión 0.14.0.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -231,6 +231,9 @@ pub enum ErrorPermisos {
 }
 
 pub trait Permisos: Send + Sync {
+    /// La capa de Malacate, igual en todos los modos: por qué debe decidirlo la persona. `None`: que siga el modo de la
+    /// IA.
+    fn filtrar(&self, accion: &Accion, lugar: &Lugar) -> Option<String>;
     fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto;
     fn pedir(
         &self,

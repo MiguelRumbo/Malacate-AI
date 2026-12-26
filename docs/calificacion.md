@@ -16,7 +16,7 @@
 | Función | Nota | Por qué | Qué la sube |
 |---|---|---|---|
 | Relevo entre IAs | 7 | Claude → Codex → Antigravity continuaron una tarea real | Ver un límite que se agota de verdad |
-| Motor de las tres IAs | 7 | 11 mensajes reales; detener, negar y retomar funcionan | «Sin freno» y archivos adjuntos con las reales; Antigravity solo trabaja en Linux |
+| Motor de las tres IAs | 7 | 11 mensajes reales; detener, negar y retomar funcionan | «Acceso completo» y archivos adjuntos con las reales; Antigravity solo trabaja en Linux |
 | Permisos | 7 | Negar frenó pruebas y publicaciones reales | Una IA que no pida permiso sigue siendo un riesgo: medir cuáles acciones no avisa cada una |
 | Cambios y copias de Git | 7 | Se prueba con Git de verdad, también con repositorios hostiles | Un proyecto grande suyo y Windows |
 | Terminal | 7 | Una de verdad por hilo, vista en la ventana | Windows y macOS |

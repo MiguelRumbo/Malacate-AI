@@ -18,26 +18,26 @@ pub fn por_abrir(ia: Ia, programa: &str, pedido: &Pedido) -> PorAbrir {
         escribe: pedido.modo != Modo::Plan,
         lecturas: pedido.lecturas.clone(),
         ayudantes: pedido.ayudantes.clone(),
+        filtro: pedido.filtro.clone(),
         sesion_previa: pedido.sesion_previa.clone(),
-        encierro_propio: false,
         entorno: Vec::new(),
     }
 }
 
-/// `avisar`: cómo se le dice a esa IA lo que no alcanza. Si el bloqueo falla, no se abre nada.
+/// `avisar`: la última palabra sobre cómo abrirla, ya sabiendo si queda encerrada. Si el bloqueo falla, no se abre nada.
 pub fn abrir<T: Traductor + 'static>(
     aislamiento: &dyn Aislamiento,
     que: PorAbrir,
     quitar_entorno: &[&str],
     traductor: T,
-    avisar: impl FnOnce(&mut Encerrado, T) -> T,
+    avisar: impl FnOnce(Option<&mut Encerrado>, T) -> T,
 ) -> Result<Box<dyn Sesion>, ErrorMotor> {
     let (programa, carpeta) = (que.programa.clone(), que.carpeta.clone());
     let encerrado = aislamiento.encerrar(que).map_err(|e| ErrorMotor::Falla(e.to_string()))?;
     let Some(mut encerrado) = encerrado else {
-        return Ok(Box::new(SesionCli::abrir(&programa, &carpeta, quitar_entorno, traductor)?));
+        return Ok(Box::new(SesionCli::abrir(&programa, &carpeta, quitar_entorno, avisar(None, traductor))?));
     };
-    let traductor = if encerrado.nota.is_empty() { traductor } else { avisar(&mut encerrado, traductor) };
+    let traductor = avisar(Some(&mut encerrado), traductor);
     let arranque = Arranque {
         programa: &encerrado.programa.to_string_lossy(),
         argumentos: std::mem::take(&mut encerrado.argumentos),

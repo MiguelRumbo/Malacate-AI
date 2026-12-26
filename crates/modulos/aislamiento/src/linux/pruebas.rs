@@ -53,6 +53,8 @@ fn pedido<'a>(e: &'a Escena, carpeta: &'a Path, escribe: bool, guion: &str) -> P
         git: ComoGit::Fijo,
         clave: &[],
         ayudantes: None,
+
+        filtro: None,
         salida: None,
         entorno: Vec::new(),
     }
@@ -329,6 +331,7 @@ fn rf_37_encerrada_llega_a_los_ayudantes_y_a_nada_mas_de_malacate() {
         programa: programa.clone(),
         argumentos: vec!["ayudantes".into(), llave.display().to_string()],
         llave: Some(llave.clone()),
+        web: None,
     };
     let escucha = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let puerto = escucha.local_addr().unwrap().port();

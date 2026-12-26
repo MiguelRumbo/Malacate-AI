@@ -52,8 +52,9 @@ fn por_abrir(e: &Escena, guion: &str) -> PorAbrir {
         escribe: true,
         lecturas: Vec::new(),
         ayudantes: None,
+
+        filtro: None,
         sesion_previa: None,
-        encierro_propio: false,
         entorno: Vec::new(),
     }
 }

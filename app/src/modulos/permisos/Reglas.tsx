@@ -13,10 +13,11 @@ import "./permisos.css";
 const t = textos.reglas;
 const MODOS = (["Plan", "Preguntar", "Auto"] as const).map((id) => ({ id, nombre: textos.modos[id].nombre }));
 
-type Props = { puente: Puente; proyecto: Proyecto; alGuardado: (proyecto: Proyecto) => void };
+/** `abierto`: el proyecto no tiene aislamiento. */
+type Props = { puente: Puente; proyecto: Proyecto; abierto?: boolean; alGuardado: (proyecto: Proyecto) => void };
 
 /** Qué pueden hacer las IAs en un proyecto. Se usa con `key` del proyecto. */
-export function Reglas({ puente, proyecto, alGuardado }: Props) {
+export function Reglas({ puente, proyecto, abierto = false, alGuardado }: Props) {
   const [reglas, setReglas] = useState<Regla[] | null>(null);
   const [nuevo, setNuevo] = useState("");
   const [avisando, setAvisando] = useState(false);
@@ -91,7 +92,7 @@ export function Reglas({ puente, proyecto, alGuardado }: Props) {
       <section className="reglas-modo">
         <div>
           <h2>{t.empieza}</h2>
-          <p>{libre ? t.modoLibre : textos.modos[modo].detalle}.</p>
+          <p>{textos.modos[modo].detalle}.</p>
         </div>
         <Pestanas juntas etiqueta={t.empieza} opciones={MODOS} valor={modo as (typeof MODOS)[number]["id"]} alElegir={cambiarModo} />
       </section>
@@ -143,6 +144,7 @@ export function Reglas({ puente, proyecto, alGuardado }: Props) {
         <div>
           <h2>{libre ? t.libreEncendido : t.libreApagado}</h2>
           <p>{t.libreDetalle(proyecto.nombre)}</p>
+          {abierto && (libre || avisando) && <p role="status">{t.libreAbierto}</p>}
           {avisando && (
             <div className="reglas-seguro" role="alertdialog" aria-label={t.libreSeguro}>
               <strong>{t.libreSeguro}</strong>

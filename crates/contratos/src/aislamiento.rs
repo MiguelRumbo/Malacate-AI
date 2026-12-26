@@ -1,6 +1,6 @@
-//! Contrato de `aislamiento`, versión 0.1.0. Lo que el sistema no deja hacer a una IA, aunque lo intente (ADR 0042).
+//! Contrato de `aislamiento`, versión 0.2.0. Lo que el sistema no deja hacer a una IA, aunque lo intente (ADR 0042 y 0045).
 
-use crate::motores::{Ia, ServidorAyudantes};
+use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -157,10 +157,9 @@ pub struct PorAbrir {
     /// Carpetas y archivos de fuera, solo para leer.
     pub lecturas: Vec<PathBuf>,
     pub ayudantes: Option<ServidorAyudantes>,
+    pub filtro: Option<Filtro>,
     /// La conversación que se retoma, para que la CLI la encuentre.
     pub sesion_previa: Option<String>,
-    /// La CLI arma su propio encierro dentro de este, como Codex cuando consulta.
-    pub encierro_propio: bool,
     /// Lo que se le agrega a su entorno.
     pub entorno: Vec<(OsString, OsString)>,
 }

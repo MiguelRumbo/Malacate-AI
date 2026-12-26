@@ -3,6 +3,7 @@
 use contratos::agentes::*;
 use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
 use contratos::capacidades::*;
+use contratos::consumo::Filtro;
 use contratos::consumo::*;
 use contratos::contexto::{self, Adjunto, Candidato, Contexto, ErrorContexto, Material, Paquete};
 use contratos::cuotas::*;
@@ -97,6 +98,13 @@ impl Motor for MotorDoble {
     }
     fn modos(&self) -> Vec<Modo> {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
+    }
+    fn filtra(&self) -> bool {
+        true
+    }
+    /// El texto es el comando.
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        (!dicho.is_empty()).then(|| Accion::Ejecutar { comando: dicho.into(), carpeta: None })
     }
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("doble".into())
@@ -250,6 +258,9 @@ pub struct PermisosDoble {
 }
 
 impl Permisos for PermisosDoble {
+    fn filtrar(&self, accion: &Accion, _: &Lugar) -> Option<String> {
+        matches!(accion, Accion::Ejecutar { comando, .. } if comando == "git push").then(|| "Publica".into())
+    }
     fn evaluar(&self, _: Modo, _: &Accion, _: &Lugar) -> Veredicto {
         self.veredicto.lock().unwrap().clone()
     }
@@ -426,7 +437,16 @@ impl Delegacion for DelegacionDoble {
             return None;
         }
         self.abiertas.lock().unwrap().insert(hilo, alcance);
-        Some(ServidorAyudantes { nombre: "malacate".into(), programa: "m".into(), argumentos: Vec::new(), llave: None })
+        Some(ServidorAyudantes {
+            nombre: "malacate".into(),
+            programa: "m".into(),
+            argumentos: Vec::new(),
+            llave: None,
+            web: None,
+        })
+    }
+    fn filtro(&self, _: i64) -> Option<contratos::motores::Filtro> {
+        Some(contratos::motores::Filtro { programa: "m".into(), argumentos: Vec::new(), llave: "l".into() })
     }
     fn cerrar(&self, hilo: i64) {
         self.abiertas.lock().unwrap().remove(&hilo);

@@ -51,8 +51,9 @@ fn por_abrir(e: &Escena, programa: &str, argumentos: &[&str]) -> PorAbrir {
         escribe: true,
         lecturas: Vec::new(),
         ayudantes: None,
+
+        filtro: None,
         sesion_previa: None,
-        encierro_propio: false,
         entorno: Vec::new(),
     }
 }
@@ -154,13 +155,11 @@ fn rf_90_conversa_y_los_guiones_de_npm_abren_con_sus_argumentos() {
 fn rf_90_dice_a_quien_no_puede_encerrar() {
     let e = escena();
     assert!(e.modulo.puede(Ia::Claude).is_ok());
-    assert!(e.modulo.puede(Ia::Codex).is_err() && e.modulo.puede(Ia::Antigravity).is_err());
+    assert!(e.modulo.puede(Ia::Codex).is_ok() && e.modulo.puede(Ia::Antigravity).is_err());
     e.modulo.cambiar(1, con(Nivel::Protegido)).unwrap();
-    let codex = |propio| PorAbrir {
+    let codex = PorAbrir {
         quien: Quien::Ia(Ia::Codex),
-        encierro_propio: propio,
         ..por_abrir(&e, "node", &["-e", "console.log(process.env.CODEX_HOME)"])
     };
-    assert!(matches!(e.modulo.encerrar(codex(true)), Err(ErrorAislamiento::SinSoporte(_))));
-    assert!(dice(&e, codex(false)).contains("encierros"));
+    assert!(dice(&e, codex).contains("encierros"));
 }

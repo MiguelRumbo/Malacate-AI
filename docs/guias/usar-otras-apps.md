@@ -37,7 +37,8 @@ Usa [MCP for Blender](https://github.com/ahujasid/blender-mcp), un proyecto de l
 3. Abre Blender. En **Edit, Preferences, Add-ons**, enciende «Interface: MCP for Blender».
 4. En la vista 3D pulsa la tecla **N**, abre la pestaña **MCP for Blender** y pulsa **Connect to MCP server**. Se hace cada vez que abres Blender.
 5. En Malacate: **Conectores y skills, Agregar, Conector, Llenar con el de Blender**. Guarda, enciéndelo y elige qué IAs lo usan.
-6. Pídelo: «hazme este diseño en Blender», con tu imagen.
+6. **Solo en Windows:** en **Ajustes, Aislamiento**, deja el conector de Blender fuera del bloqueo. Adentro, Windows no le permite hablar con Blender. Afuera alcanza lo mismo que tú; las IAs siguen encerradas y cada uso se te pregunta.
+7. Pídelo: «hazme este diseño en Blender», con tu imagen.
 
 La IA manda a Blender código de Python, que corre **con tus permisos**, y Malacate te enseña cada uso hasta que lo permitas para ese proyecto. Guarda tu archivo antes. Mientras ese botón esté encendido, otro programa de tu equipo también podría mandarle órdenes a Blender: apágalo al terminar.
 
@@ -47,6 +48,7 @@ Malacate le pide que no mande estadísticas a sus autores.
 
 | Pasa… | Qué hacer |
 |---|---|
+| En Windows: «No contestó en 2 minutos» o «El programa se cerró» | Falta el paso 6 |
 | No se pudo abrir | Falta `uv`, o Malacate se abrió antes de instalarlo: ciérralo y ábrelo |
 | Dice que no puede hablar con Blender | Falta pulsar **Connect to MCP server** |
 | El complemento no enciende, en un Blender instalado con `apt` | `sudo apt install python3-requests python3-numpy`. El de blender.org ya los trae |

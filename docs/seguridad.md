@@ -28,7 +28,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Espera de cuota | El trabajo sigue solo con más libertad de la que el proyecto tiene hoy | Vale el modo con menos libertad entre el pedido y el actual | RF-20 |
 | Relevo | Se quita una IA o cambia el modo mientras se arma su paquete | Las reglas se leen otra vez justo antes de abrirla | RF-11 |
 | Paquete de contexto | Un archivo o una IA mete instrucciones falsas | Todo lo externo va delimitado como dato y no puede escribir la marca de cierre | RF-17 |
-| Acciones de la IA | Borra, publica o sale de la carpeta | En Auto, la lista de frenos siempre pregunta; ante un error no se ejecuta | RF-20 |
+| Acciones de la IA | Borra, publica o sale de la carpeta | La lista de frenos siempre pregunta, en todos los modos; ante un error no se ejecuta | RF-20, RF-95 |
 | Comandos en Auto | Un archivo recién creado se vuelve opción, o una instalación enlaza hacia afuera | Se pregunta ante comodines tras un cambio y rutas que aún no existen | RF-20 |
 | Permisos | Se aprueba una acción distinta de la que se ejecuta | Un permiso repetido o ajeno no hereda datos de otro; sin datos propios es desconocido | RF-20 |
 | Permisos | Se aprueba una solicitud ya respondida o de un turno que terminó | Una respuesta no se cambia; al terminar el turno o abrir la app, lo pendiente vence | RF-20 |
@@ -61,13 +61,13 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Unir | Alguien sube otra cosa entre que se ve y se une | GitHub solo une el commit que se vio | RF-45 |
 | Textos de GitHub | Un comentario da órdenes a la IA | Va en una cerca que no puede cerrar y la persona lo lee antes de enviarlo | RF-45 |
 | Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app: ventana aparte, sin permisos, y solo páginas de este equipo. Probado en Linux con una página hostil | RF-46 |
-| Página de una IA | La página compra, publica o se lleva datos | En internet se pregunta abrir, pulsar y escribir, también en Sin freno; la ventana no sale de lo que se permitió | RF-70 |
+| Página de una IA | La página compra, publica o se lleva datos | En internet se pregunta abrir, pulsar y escribir, también en Acceso completo; la ventana no sale de lo que se permitió | RF-70 |
 | Página de una IA | El botón cambia entre que se aprueba y se pulsa | Se lee otra vez justo antes; si cambió, no se pulsa | RF-70 |
 | Página de una IA | Usa las sesiones de la persona, o llega a la red de casa | Nace vacía; en internet solo `https` y con nombre | RF-70 |
 | Página de una IA | Da órdenes a la IA o toca Malacate | Llega marcada como información; sin acceso a la app, probado en Linux con una página hostil | RF-70 |
 | Otra app | La IA ve o toca algo que no se le prestó | Solo recibe esa ventana; lo que tenga encima va en gris y no se pulsa. No se prestan terminales, contraseñas, ajustes ni Malacate | RF-72 |
 | Otra app | Pulsa en algo que cambió desde que lo vio | Una captura sirve para un paso, y se compara la zona justo antes | RF-72 |
-| Otra app | Borra, envía o compra | Se pregunta aparte, también en Sin freno. **Queda un hueco:** depende de lo que diga la IA y de las teclas; no se leen los botones | RF-72 |
+| Otra app | Borra, envía o compra | Se pregunta aparte, también en Acceso completo. **Queda un hueco:** depende de lo que diga la IA y de las teclas; no se leen los botones | RF-72 |
 | Otra app | Escribe una contraseña | Se le prohíbe y no se prestan esos programas. **Queda un hueco:** no se distingue ese campo | RF-72 |
 | Otra app | No se la puede detener, o deja una tecla apretada | Mover el ratón la detiene; al terminar, fallar o cerrarse suelta todo | RF-72 |
 | Conector de Blender | Ejecuta código con los permisos de la persona; otro programa del equipo le habla | Se pregunta al usarlo; la guía dice guardar antes y apagarlo al terminar | RF-50 |
@@ -79,14 +79,14 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Conectores | Su respuesta da órdenes a la IA | Viaja marcada como información; cada uso pregunta con los datos a la vista | RF-50 |
 | Conectores | Una herramienta permitida cambia lo que hace | Si cambia su descripción, se olvida el permiso y se rechaza ese uso | RF-50 |
 | Skills | Un enlace lleva a la IA a leer otra parte del equipo | Se copia sin enlaces ni credenciales, y la IA solo la puede leer | RF-50 |
-| Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; el de un repositorio llega apagado, con sus instrucciones a la vista, y nunca en Sin freno | RF-51, RF-86 |
+| Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; el de un repositorio llega apagado, con sus instrucciones a la vista, y nunca en Acceso completo | RF-51, RF-86 |
 | Archivos de IA del proyecto | Un repositorio se da permisos escribiéndolos en su `CLAUDE.md` | Todo llega apagado; un permiso se enciende de uno en uno, con el comando exacto que está en el archivo, y nada de la lista fija se puede encender | RF-86 |
 | Archivos de IA del proyecto | El archivo le da órdenes a la IA que lo interpreta, o ella inventa algo | Trabaja en una carpeta vacía, en Plan y con todo negado; se descarta lo que no cite el archivo | RF-86 |
 | Archivos de IA del proyecto | Un enlace o un `@` lleva a leer una clave o algo de afuera | Se resuelve la ruta real; lo que sale del proyecto o parece una credencial no se abre, y los secretos se tapan antes de mandarlos | RF-86 |
 | Pipelines | Se aprueba una cosa y sigue otra | El visto bueno lleva una huella de lo que se vio; si cambió, se rechaza | RF-60 |
 | Pipelines | Publica solo, o una revisión da vueltas y gasta la cuota | Publicar siempre lo hace la persona; dos vueltas y pregunta | RF-60 |
 | Pipelines | Un comando no termina, llena el disco o deja algo corriendo | 15 minutos, 64 MB y se corta todo su grupo | RF-60 |
-| Agenda | Gasta la cuota o publica sin nadie delante | Una vez al día por cita, ninguna si la anterior sigue; no hay Sin freno y lo delicado espera a la persona | RF-76 |
+| Agenda | Gasta la cuota o publica sin nadie delante | Una vez al día por cita, ninguna si la anterior sigue; no hay Acceso completo y lo delicado espera a la persona | RF-76 |
 | Imagen de un mensaje | Enseña algo privado, trae el lugar donde se tomó o no es una imagen | Se avisa que sale del equipo; se vuelve a dibujar sin sus datos ocultos, y el motor solo acepta PNG, JPEG o WebP por su contenido | RF-79 |
 | Nube de una IA | Se va código del trabajo, otras ramas o lo que no está guardado | Viene apagada y cada proyecto dice quién lo recibe; se ve antes; la CLI corre en una copia que solo tiene la rama ya publicada | RF-71 |
 | Nube de una IA | El encargo se vuelve una opción de la CLI, o su salida enseña un enlace falso | Es un solo argumento, y solo se guardan enlaces del sitio de esa IA | RF-71 |
@@ -113,7 +113,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Versión nueva de Malacate | Alguien cambia el instalador, o hace pasar uno viejo por nuevo | Va firmado junto con su número; la app comprueba las dos cosas antes de instalar y nunca vuelve a una anterior. La llave vive solo en GitHub y en la copia de MiguelRumbo; los pull requests ensayan con otra de un solo uso | RF-85 |
 | Extensiones | Una IA usa un contenedor o una base que la persona no le dio | Apagadas de fábrica; se prestan de una en una y se comprueba en cada uso | RF-92 |
 | Extensiones | Se aprueba una cosa y se hace otra | Se vuelve a preparar justo antes; si cambió, se rechaza | RF-92 |
-| Docker | Una IA borra datos o sale del contenedor por una carpeta montada | No puede crear ni quitar; encender, detener y ejecutar siempre preguntan, también en Sin freno | RF-93 |
+| Docker | Una IA borra datos o sale del contenedor por una carpeta montada | No puede crear ni quitar; encender, detener y ejecutar siempre preguntan, también en Acceso completo | RF-93 |
 | Docker | Un nombre se vuelve opción del programa, o este no termina | Solo pasan identificadores; hora límite y tope de salida | RF-93 |
 | Bases de datos | Una consulta que parece leer borra | La transacción es de solo lectura en la base, con una sola orden | RF-94 |
 | Bases de datos | La contraseña queda guardada o la ve una IA | Solo en la memoria; se tapa en los errores y no viaja a las IAs | RF-94 |
@@ -132,7 +132,9 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - Quitar una IA del proyecto no detiene un turno que ya está en marcha.
 - El mensaje original queda intacto en la base hasta que una IA lo recibe.
 - Una espera continúa sola, aunque la persona no esté.
-- Alguna CLI podría no dejar interceptar una acción delicada, o actuar sin consultar a la app según su propia configuración. Se comprueba en la etapa 0; mientras no se resuelva, no se ofrece Auto con ese motor ([ADR 0006](adr/0006-permisos-automaticos.md)).
+- **El filtro de Malacate** ([ADR 0045](adr/0045-permisos-en-dos-capas.md)) lee el comando, no lo que un programa hace por dentro. Lo que no reconoce lo decide la IA: un comando raro podría publicar sin que se note. En Protegido hay internet, así que el aislamiento no lo impide.
+- El filtro depende de los hooks de cada CLI. Codex sigue de largo si uno falla: se envuelve para que un fallo sea un no, y si algo corre sin pasar por él se corta el turno, **después** de que esa acción empezó.
+- En Acceso completo corren también los hooks y servidores propios de la persona y del proyecto. Con «Abierto» no queda la pared del sistema; la pantalla lo avisa.
 - **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)); en otros sistemas no se ofrece. Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
 - Si la app muere de golpe, un comando que Claude o Codex ya habían abierto puede seguir hasta terminar.
 - Nada limita cuánto puede escribir una IA en total durante un turno muy largo.

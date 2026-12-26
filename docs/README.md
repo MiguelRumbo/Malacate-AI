@@ -23,13 +23,13 @@
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | construido, corte 3C | 0.5.0 | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | construido con IAs simuladas, corte 5B | 0.21.0 | [modulos/hilos.md](modulos/hilos.md) |
-| aislamiento | construido, Linux y Windows 11 | 0.1.0 | [modulos/aislamiento.md](modulos/aislamiento.md) |
-| motores | en construcción, etapa 0–1 | 0.8.0 | [modulos/motores.md](modulos/motores.md) |
+| aislamiento | construido, Linux y Windows 11 | 0.2.0 | [modulos/aislamiento.md](modulos/aislamiento.md) |
+| motores | en construcción, etapa 0–1 | 0.9.0 | [modulos/motores.md](modulos/motores.md) |
 | credenciales | construido, probado con claves de mentira | 0.1.0 | [modulos/credenciales.md](modulos/credenciales.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | construido, corte 2B | 0.2.0 | [modulos/reparto.md](modulos/reparto.md) |
 | agentes | construido con IAs simuladas, corte 4C | 0.2.0 | [modulos/agentes.md](modulos/agentes.md) |
-| delegacion | construido con IAs simuladas, cortes 2B y 4A a 4C | 0.5.0 | [modulos/delegacion.md](modulos/delegacion.md) |
+| delegacion | construido con IAs simuladas, cortes 2B y 4A a 4C | 0.6.0 | [modulos/delegacion.md](modulos/delegacion.md) |
 | capacidades | construido con IAs simuladas, corte 4B | 0.4.0 | [modulos/capacidades.md](modulos/capacidades.md) |
 | instrucciones | construido con IAs simuladas, en Linux | 0.1.0 | [modulos/instrucciones.md](modulos/instrucciones.md) |
 | agenda | construido con IAs simuladas | 0.1.0 | [modulos/agenda.md](modulos/agenda.md) |
@@ -37,7 +37,7 @@
 | consumo | construido, corte 3E | 0.5.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | construido, corte 2C | 0.2.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | construido, corte 4A | 0.4.0 | [modulos/contexto.md](modulos/contexto.md) |
-| permisos | en construcción, corte 4B | 0.13.0 | [modulos/permisos.md](modulos/permisos.md) |
+| permisos | en construcción, corte 4B | 0.14.0 | [modulos/permisos.md](modulos/permisos.md) |
 | git | en construcción, corte 3B | 0.8.0 | [modulos/git.md](modulos/git.md) |
 | github | en construcción, corte 3B | 0.2.0 | [modulos/github.md](modulos/github.md) |
 | comparaciones | construido con IAs simuladas, corte 5B | 0.2.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |

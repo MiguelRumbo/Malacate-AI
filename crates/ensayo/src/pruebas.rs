@@ -37,6 +37,8 @@ impl Opciones {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+
+            filtro: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
@@ -172,6 +174,8 @@ pub fn ayudante(motor: &dyn Motor, opciones: &Opciones, carpeta: &Path, programa
         programa: programa.to_path_buf(),
         argumentos: vec!["ayudante".into(), senal.clone()],
         llave: None,
+
+        web: None,
     });
     let turno = correr(motor, pedido, opciones.limite);
     let bien = match turno.cierre {

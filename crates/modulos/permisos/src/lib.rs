@@ -1,5 +1,6 @@
 //! Decide si una acción procede, se niega o se pregunta, y guarda lo que espera a la persona.
 
+mod filtro;
 mod ordenes;
 mod reglas;
 mod repositorio;
@@ -7,6 +8,7 @@ mod rutas;
 mod separador;
 mod solicitudes;
 
+pub use filtro::filtrar;
 pub use solicitudes::ModuloPermisos;
 
 use contratos::permisos::{Accion, Lugar, Modo, PasoEscritorio, PasoExtension, PasoWeb, Veredicto};
@@ -44,8 +46,9 @@ fn evaluar_con(modo: Modo, accion: &Accion, lugar: &Lugar, programas: &[String])
     if matches!(accion, Accion::Preguntar { .. }) {
         return pregunta("La IA espera tu respuesta para seguir");
     }
-    if modo == Modo::SinFreno {
-        return Veredicto::Permitir;
+    // No se sabe si un conector solo lee o también envía.
+    if modo == Modo::SinFreno && !matches!(accion, Accion::Conector { .. }) {
+        return filtrar(accion, lugar).map_or(Veredicto::Permitir, pregunta);
     }
     if modo == Modo::Plan && matches!(accion, Accion::Escribir { .. }) {
         return Veredicto::Negar { motivo: "En modo Plan no se cambian archivos".into() };

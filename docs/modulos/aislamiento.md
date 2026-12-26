@@ -1,7 +1,7 @@
 # Módulo `aislamiento`
 
 - Estado: construido. Probado en Linux y en Windows 11, con las CLI reales y un modelo de mentira
-- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.2.0
 - Código: `crates/modulos/aislamiento/` · pantalla: `app/src/modulos/aislamiento/`
 - Por qué así: [ADR 0042](../adr/0042-aislamiento-por-el-sistema.md) · cómo probarlo: [guía](../guias/aislamiento.md)
 
@@ -85,9 +85,10 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 ## Pendientes y riesgos
 
 - Antigravity real detrás del proxy, sin probar.
-- **Codex en Plan, Preguntar y Auto** no cabe en el encierro de Windows, ni en el de Ubuntu sin el ajuste de la [guía](../guias/aislamiento.md). Usa el suyo, que en Linux no ve fuera del proyecto salvo lo que la persona apruebe, pero sí sus variables.
+- Codex ya no arma su propio bloqueo dentro de este: trabaja encerrada por Malacate en los cuatro modos. En Linux falta probarlo.
 - AWS va a dejar de desarrollar el conector que se propone.
 - En macOS no hay bloqueo, y se dice.
 - En Linux, `git add -A` falla si un archivo tapado no está en `.gitignore`: así no se guarda uno vacío.
 - En Windows, un programa que ignora el proxy no sale a la red ni llega a los puertos permitidos.
-- En Auto, Claude pregunta cada comando de PowerShell: `permisos` todavía no sabe leerlos.
+- En Windows, un conector que habla directo con un programa del equipo, como Blender, o que se instala con `uv`, no funciona encerrado: el error dice cómo dejarlo fuera.
+- En Windows, dentro de una carpeta que cuelga de `AppData`, Claude no puede crear archivos ni lee el `CLAUDE.md` del proyecto.

@@ -677,6 +677,8 @@ mod pruebas {
             esfuerzo: None,
             sesion_previa: None,
             ayudantes: None,
+
+            filtro: None,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: None,
@@ -789,6 +791,8 @@ mod pruebas {
             programa: "/bin/ensayo".into(),
             argumentos: vec!["ayudante".into()],
             llave: None,
+
+            web: None,
         });
         let mut t = Traductor::nuevo(p);
         t.abrir();

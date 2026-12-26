@@ -1,6 +1,6 @@
 # Pruebas de `prueba/todo-junto` en Windows 11
 
-Rama `fb836a5`, Windows 11 26H2 (26300.10075), i9-14900KF, una pantalla, Docker Desktop 29.10.2. IAs simuladas, y Claude y Codex reales donde se dice. [Plan](../planes/2026-12-25-pruebas-todo-junto-windows.md). Nada se corrigió: elige MiguelRumbo.
+Rama `fb836a5`, Windows 11 26H2 (26300.10075), i9-14900KF, una pantalla, Docker Desktop 29.10.2. IAs simuladas, y Claude y Codex reales donde se dice. [Plan](../planes/2026-12-25-pruebas-todo-junto-windows.md). Durante las pruebas no se corrigió nada; [después, sí](#qué-se-corrigió).
 
 ## Fallas de Malacate
 
@@ -81,3 +81,21 @@ Pedido de [MiguelRumbo]: primero los permisos propios de cada IA y encima un fil
 Hoy la primera capa casi no se usa: Malacate apaga el criterio propio de cada IA y decide todo con su lista de comandos conocidos. Por eso en Windows pregunta tanto (F8 y F10). En Sin freno pasa al revés: su lista fija también se apaga.
 
 El filtro sobre cada IA se comprobó después: [detalle](2026-12-25-filtro-sobre-cada-ia.md) y [plan](../planes/2026-12-25-permisos-en-dos-capas.md).
+
+## Qué se corrigió
+
+MiguelRumbo pidió arreglar todo. Comprobado sin gastar cuota.
+
+| # | Cómo quedó |
+|---|---|
+| F1 | Corregido: el tubo se suelta a tiempo |
+| F2 | Corregido: si la base contesta en `127.0.0.1`, se va directo. Con el certificado comprobado no, porque ahí importa el nombre |
+| F3 | El aviso ya es claro. Sigue «Abierta» a propósito: significa que Malacate tiene su contraseña a la mano, y al encender la base se vuelve a consultar sin escribirla |
+| F4 | Dice «Docker, que está apagado» |
+| F5 | Los dos textos coinciden |
+| F6 | Un segundo de mover el mouse basta para tomar el control |
+| F7 | **No tiene arreglo dentro del bloqueo:** Windows no deja que un programa encerrado se conecte directo a Blender. Ahora el error dice cómo dejarlo fuera, y la guía también |
+| F8, F9, F10 | Corregidos con los [permisos en dos capas](../adr/0045-permisos-en-dos-capas.md) |
+| F11 | El 5 no es el resultado del comando: `cmd` se cae al terminar dentro del bloqueo. La IA lo sabe y ya no cuenta como falla. No se puede saber si el comando terminó bien |
+| F12 | Corregido: la caché va a la carpeta propia de la IA |
+| F13 | Corregido: Codex recibe conectores y ayudantes por una dirección web local |

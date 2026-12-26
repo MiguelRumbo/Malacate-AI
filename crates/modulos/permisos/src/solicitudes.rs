@@ -27,6 +27,17 @@ impl ModuloPermisos {
 }
 
 impl Permisos for ModuloPermisos {
+    fn filtrar(&self, accion: &Accion, lugar: &Lugar) -> Option<String> {
+        let motivo = crate::filtrar(accion, lugar);
+        let suyo = match self.reglas(lugar.proyecto) {
+            Ok(reglas) => reglas::freno_de(accion, lugar, &reglas),
+            // Pudo haber un freno que no se alcanzó a leer.
+            Err(_) => Some("No pude leer tus reglas de este proyecto".into()),
+        };
+        let juntos: Vec<String> = motivo.into_iter().chain(suyo).collect();
+        (!juntos.is_empty()).then(|| juntos.join("; "))
+    }
+
     fn evaluar(&self, modo: Modo, accion: &Accion, lugar: &Lugar) -> Veredicto {
         let permitidos = self.programas.lock().unwrap_or_else(PoisonError::into_inner);
         let suyos = permitidos.get(&lugar.hilo).cloned().unwrap_or_default();
@@ -35,7 +46,7 @@ impl Permisos for ModuloPermisos {
         match self.reglas(lugar.proyecto) {
             Ok(reglas) => reglas::aplicar(modo, accion, lugar, &reglas, veredicto),
             // Pudo haber un freno que no se alcanzó a leer.
-            Err(_) if modo != Modo::SinFreno && veredicto == Veredicto::Permitir => {
+            Err(_) if veredicto == Veredicto::Permitir => {
                 let motivo = "No pude leer tus reglas de este proyecto".into();
                 Veredicto::Preguntar { motivo, recordable: false, programas: Vec::new() }
             }

@@ -15,7 +15,7 @@ mod trucos;
 mod windows;
 
 use contratos::aislamiento::*;
-use contratos::motores::{Ia, ServidorAyudantes};
+use contratos::motores::Ia;
 use nucleo::{Base, ErrorBase, ruta_real};
 use red::{Registro, Reglas};
 use repositorio::Repositorio;
@@ -86,9 +86,16 @@ fn ficha(quien: Quien) -> String {
     }
 }
 
+/// Lo de Malacate que se abre adentro: sus programas y sus llaves.
+fn de_malacate(que: &PorAbrir) -> Vec<PathBuf> {
+    let ayudantes = que.ayudantes.iter().flat_map(|a| [Some(a.programa.clone()), a.llave.clone()]).flatten();
+    let filtro = que.filtro.iter().flat_map(|f| [f.programa.clone(), f.llave.clone()]);
+    ayudantes.chain(filtro).collect()
+}
+
 /// La primera línea del archivo que recibe el puente.
-fn puerto_de(ayudantes: &ServidorAyudantes) -> Option<u16> {
-    fs::read_to_string(ayudantes.llave.as_ref()?).ok()?.lines().next()?.trim().parse().ok()
+fn puerto_de(llave: &Path) -> Option<u16> {
+    fs::read_to_string(llave).ok()?.lines().next()?.trim().parse().ok()
 }
 
 fn alcance(nivel: Nivel, escribe: bool, sitios: &[String]) -> String {
@@ -128,15 +135,12 @@ impl ModuloAislamiento {
         return Err("en este sistema Malacate todavía no puede cerrar nada de verdad".into());
     }
 
-    fn alcanza(quien: Quien, encierro_propio: bool) -> Result<(), String> {
+    fn alcanza(quien: Quien) -> Result<(), String> {
         Self::soporte()?;
         #[cfg(target_os = "linux")]
         {
             if quien == Quien::Ia(Ia::Antigravity) {
                 linux::con_llavero()?;
-            }
-            if encierro_propio {
-                linux::anidado()?;
             }
         }
         #[cfg(windows)]
@@ -144,13 +148,8 @@ impl ModuloAislamiento {
             if quien == Quien::Ia(Ia::Antigravity) {
                 return Err("Malacate todavía no encierra a Antigravity en Windows".into());
             }
-            if encierro_propio {
-                return Err(
-                    "Windows no deja que Codex arme su propio bloqueo dentro de este. En Sin freno sí puede".into()
-                );
-            }
         }
-        let _ = (quien, encierro_propio);
+        let _ = quien;
         Ok(())
     }
 
@@ -208,6 +207,7 @@ impl ModuloAislamiento {
             Some(Salida { red, ayudante: &self.ayudante, puertos })
         };
         let entorno = self.suyo(r, &que);
+        let de_malacate = de_malacate(&que);
         let lecturas = [que.lecturas, self.vigentes(&r.leer, false)].concat();
         let encierro = linux::encerrar(Pedido {
             programa: &que.programa,
@@ -223,7 +223,7 @@ impl ModuloAislamiento {
             guarda: &pasajera.0,
             git: if es_agy { ComoGit::Fijo } else { ComoGit::Guardar },
             clave: suyas.clave,
-            ayudantes: que.ayudantes.as_ref(),
+            de_malacate,
             salida,
             entorno,
         })
@@ -259,6 +259,7 @@ impl ModuloAislamiento {
         }
         let (reglas, _) = self.reglas(nivel, r, &que);
         let salida = red::Red::abrir_en_puerto(reglas, self.anotar(que.proyecto)).map_err(fallo)?;
+        let de_malacate = de_malacate(&que);
         let lecturas = [que.lecturas, self.vigentes(&r.leer, false)].concat();
         let encierro = windows::encerrar(windows::Pedido {
             programa: &que.programa,
@@ -271,7 +272,7 @@ impl ModuloAislamiento {
             casa_propia: &casa_propia,
             escribe,
             guarda: &pasajera.0,
-            ayudantes: que.ayudantes.as_ref(),
+            de_malacate,
             salida,
             entorno,
         })
@@ -311,7 +312,8 @@ impl ModuloAislamiento {
     fn reglas(&self, nivel: Nivel, r: &Restricciones, que: &PorAbrir) -> (Reglas, Vec<u16>) {
         let ia = if let Quien::Ia(ia) = que.quien { Some(ia) } else { None };
         let mut reglas = Reglas::de(nivel, ia.map_or(&[], propias::sitios), &r.sitios, &r.puertos);
-        reglas.puertos.extend(que.ayudantes.as_ref().and_then(puerto_de));
+        let llaves = [que.ayudantes.as_ref().and_then(|a| a.llave.as_deref()), que.filtro.as_ref().map(|f| &*f.llave)];
+        reglas.puertos.extend(llaves.into_iter().flatten().filter_map(puerto_de));
         if let Some((sitio, puerto)) = ia.and_then(propias::servidor_propio) {
             if sitio == "localhost" || sitio.starts_with("127.") {
                 reglas.puertos.insert(puerto);
@@ -381,7 +383,7 @@ impl Drop for Con {
 
 impl Aislamiento for ModuloAislamiento {
     fn puede(&self, ia: Ia) -> Result<(), String> {
-        Self::alcanza(Quien::Ia(ia), ia == Ia::Codex)
+        Self::alcanza(Quien::Ia(ia))
     }
 
     fn leer(&self, proyecto: i64) -> Result<Proteccion, ErrorAislamiento> {
@@ -424,7 +426,7 @@ impl Aislamiento for ModuloAislamiento {
             }
         }
         let suya = ficha(que.quien);
-        let nivel = match (r.nivel, Self::alcanza(que.quien, que.encierro_propio)) {
+        let nivel = match (r.nivel, Self::alcanza(que.quien)) {
             (Some(nivel), Ok(())) => nivel,
             (None, Ok(())) => Nivel::Protegido,
             (None, Err(_))
@@ -477,8 +479,8 @@ impl Aislamiento for ModuloAislamiento {
             escribe: true,
             lecturas: Vec::new(),
             ayudantes: None,
+            filtro: None,
             sesion_previa: None,
-            encierro_propio: false,
             entorno: Vec::new(),
         };
         let argumentos = que.argumentos.clone();

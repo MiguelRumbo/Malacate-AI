@@ -1044,8 +1044,12 @@ fn cada_modo_hace_lo_suyo() {
     let escribir = Accion::Escribir { rutas: vec!["a.txt".into()] };
     let push = Accion::Ejecutar { comando: "git push".into(), carpeta: None };
 
-    for a in [&leer, &secreto, &fuera, &escribir, &push, &Accion::Desconocida { que: "x".into() }] {
+    // Con acceso completo solo queda el filtro (RF-95).
+    for a in [&leer, &fuera, &escribir] {
         assert_eq!(evaluar(Modo::SinFreno, a, &e.carpeta), Veredicto::Permitir);
+    }
+    for a in [&secreto, &push, &Accion::Desconocida { que: "x".into() }] {
+        motivo(evaluar(Modo::SinFreno, a, &e.carpeta));
     }
     for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto] {
         assert_eq!(evaluar(modo, &leer, &e.carpeta), Veredicto::Permitir);

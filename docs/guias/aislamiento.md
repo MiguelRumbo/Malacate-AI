@@ -21,26 +21,6 @@ sudo apparmor_parser -r /etc/apparmor.d/bwrap-userns-restrict
 
 Cierra Malacate y ábrelo otra vez.
 
-### Codex en Plan, Preguntar y Auto
-
-En esos modos Codex arma su propio bloqueo, y Ubuntu no permite uno dentro de otro. Sin hacer nada, Codex trabaja encerrada por Malacate solo en Sin freno. En los demás, un proyecto donde no elegiste modo la abre solo con el suyo, y el escudo lo dice; si elegiste uno, no la abre.
-
-Para que quepan los dos, cambia ese permiso por uno más amplio. Vale para todo lo que use `bubblewrap` en tu equipo, así que es decisión tuya:
-
-```bash
-sudo tee /etc/apparmor.d/bwrap-malacate <<'FIN'
-abi <abi/4.0>,
-include <tunables/global>
-profile bwrap /usr/bin/bwrap flags=(unconfined) {
-  userns,
-}
-FIN
-sudo ln -sf /etc/apparmor.d/bwrap-userns-restrict /etc/apparmor.d/disable/
-sudo systemctl reload apparmor
-```
-
-Para volver atrás, borra `/etc/apparmor.d/bwrap-malacate` y el enlace en `disable/`, y repite la última línea.
-
 ## Comprobarlo sin gastar mensajes
 
 1. Abre **Ajustes › Aislamiento** y pulsa **Comprobar ahora**.
@@ -80,7 +60,6 @@ AWS avisa que dejará de desarrollar este conector y recomienda otro que corre e
 | No llega a un sitio | Mira «Lo que quiso salir y no salió» y agrégalo a los sitios |
 | No llega a tu base de datos local | Agrega su puerto |
 | Un conector pide iniciar sesión en el navegador | Déjalo sin bloqueo en esa pantalla |
-| Codex no abre en Preguntar o Auto | En Ubuntu, mira arriba. En Windows no hay forma: úsala en Sin freno, donde la limita Malacate, o pasa el proyecto a Abierto |
 
 En Windows, no dejes claves en las variables fijas de tu cuenta: cualquier programa las lee del registro, también encerrado.
 

@@ -1,8 +1,8 @@
-//! Contrato de `delegacion`, versión 0.5.0. Ver los ADR 0016, 0027 y 0039.
+//! Contrato de `delegacion`, versión 0.6.0. Ver los ADR 0016, 0027, 0039 y 0045.
 
 use crate::capacidades::Ofrecida;
 use crate::hilos::{Hilo, Parte};
-use crate::motores::{Ia, ServidorAyudantes};
+use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use crate::reparto::Tarea;
 use std::sync::Weak;
 use std::time::Duration;
@@ -26,7 +26,9 @@ pub trait Delegacion: Send + Sync {
     /// Crea la llave de este turno; la anterior del hilo deja de servir. `None`: apagado, o no se pudo; el turno sigue
     /// sin herramientas.
     fn abrir(&self, hilo: i64, alcance: Alcance) -> Option<ServidorAyudantes>;
-    /// La llave deja de servir y su archivo se borra. Se puede llamar de más.
+    /// Con qué consulta la CLI de este turno antes de cada acción. `None`: no se pudo.
+    fn filtro(&self, hilo: i64) -> Option<Filtro>;
+    /// Las llaves dejan de servir y sus archivos se borran. Se puede llamar de más.
     fn cerrar(&self, hilo: i64);
     /// A quién le pide las cosas. Se llama una vez, al arrancar. Es débil: `hilos` ya guarda a este módulo.
     fn conectar(&self, ayudantes: Weak<dyn Ayudantes>);
@@ -50,6 +52,8 @@ pub trait Ayudantes: Send + Sync {
     fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida>;
     /// Pregunta a la persona si hace falta y la usa: puede tardar hasta `ESPERA_MAXIMA`.
     fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, String>;
+    /// Si procede lo que la CLI va a hacer, dicho como ella lo dice. El error es el motivo. Puede esperar a la persona.
+    fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String>;
     /// Deja una decisión para que la persona diga si toda IA del proyecto debe saberla.
     fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar>;
 }

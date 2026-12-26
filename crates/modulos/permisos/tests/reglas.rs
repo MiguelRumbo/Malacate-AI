@@ -155,7 +155,10 @@ fn rf_21_un_freno_detiene_comandos_y_rutas() {
     let otro = Lugar { proyecto: 2, ..mesa.lugar.clone() };
     let leer = ejecutar("cat precios/lista.csv");
     assert_eq!(mesa.permisos.evaluar(Modo::Auto, &leer, &otro), Veredicto::Permitir);
-    assert_eq!(mesa.permisos.evaluar(Modo::SinFreno, &leer, &mesa.lugar), Veredicto::Permitir);
+    // Los frenos de la persona valen en todos los modos, y también en el filtro (RF-95).
+    motivo(mesa.permisos.evaluar(Modo::SinFreno, &leer, &mesa.lugar));
+    assert_eq!(mesa.permisos.filtrar(&leer, &mesa.lugar).as_deref(), Some("Lo detiene tu freno «precios/»"));
+    assert_eq!(mesa.permisos.filtrar(&leer, &otro), None);
 }
 
 #[test]

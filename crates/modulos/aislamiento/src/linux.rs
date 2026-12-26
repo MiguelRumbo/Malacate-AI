@@ -5,7 +5,6 @@ use crate::proyecto::{
 };
 use crate::red::Red;
 use contratos::aislamiento::Guardia;
-use contratos::motores::ServidorAyudantes;
 use nucleo::{buscar_programa, es_credencial};
 use std::collections::BTreeSet;
 use std::env;
@@ -156,23 +155,6 @@ pub fn disponible() -> Result<(), String> {
                 "/dev",
                 "true",
             ])
-        })
-        .clone()
-}
-
-/// Codex arma su propio encierro dentro de este.
-pub fn anidado() -> Result<(), String> {
-    static PRUEBA: OnceLock<Result<(), String>> = OnceLock::new();
-    const DENTRO: &[&str] = &["--ro-bind", "/", "/", "--unshare-user", "--unshare-pid", "--unshare-net", "true"];
-    PRUEBA
-        .get_or_init(|| {
-            disponible()?;
-            let bwrap = buscar_programa(BWRAP).ok_or("falta bubblewrap")?;
-            let bwrap = bwrap.to_string_lossy();
-            let fuera =
-                ["--ro-bind", "/", "/", "--unshare-pid", "--unshare-net", "--proc", "/proc", "--dev", "/dev", &bwrap];
-            corre(&[&fuera, DENTRO].concat())
-                .map_err(|_| "su propio bloqueo no cabe dentro de este. En Sin freno sí trabaja; para los demás modos, mira docs/guias/aislamiento.md".to_string())
         })
         .clone()
 }
@@ -344,8 +326,7 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     let repositorios = montar_proyecto(&mut m, &pedido, &carpeta, &hallado)?;
 
     // Al final: nada de lo anterior los tapa ni deja escribirlos.
-    let ayudantes = pedido.ayudantes.iter().flat_map(|a| [Some(&a.programa), a.llave.as_ref()]);
-    ayudantes.flatten().for_each(|ruta| m.leer(ruta));
+    pedido.de_malacate.iter().for_each(|ruta| m.leer(ruta));
 
     let llavero = match buscar_clave(pedido.clave) {
         Some(clave) => abrir_llavero(&clave)?,

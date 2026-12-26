@@ -41,6 +41,17 @@ fn main() -> ExitCode {
         demo_conector::atender();
         return ExitCode::SUCCESS;
     }
+    // Y así lo abre antes de cada acción, para saber si procede (ADR 0045).
+    if primero.as_ref().is_some_and(|a| a == "filtro") {
+        let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
+        return match delegacion::filtro(llave.as_ref(), std::io::stdin().lock()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(por_que) => {
+                eprintln!("{por_que}");
+                ExitCode::from(2)
+            }
+        };
+    }
     if primero.is_some_and(|a| a == "ayudantes") {
         let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
         return match delegacion::puente(llave.as_ref(), std::io::stdin().lock(), std::io::stdout()) {

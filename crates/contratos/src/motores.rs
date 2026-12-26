@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.8.0.
+//! Contrato de `motores`, versión 0.9.0.
 
 use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
@@ -51,6 +51,31 @@ pub struct ServidorAyudantes {
     pub argumentos: Vec<String>,
     /// El archivo con la llave del turno. Una IA encerrada también tiene que poder leerlo.
     pub llave: Option<PathBuf>,
+    /// El mismo servidor por HTTP, para la CLI que encerrada no puede abrir programas.
+    pub web: Option<PorWeb>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct PorWeb {
+    pub url: String,
+    pub llave: String,
+}
+
+/// Sin la llave: esto llega a los registros.
+impl fmt::Debug for PorWeb {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "PorWeb({})", self.url)
+    }
+}
+
+/// El programa con que la CLI consulta a Malacate antes de cada acción (ADR 0045). Sale con 0 si procede; con cualquier
+/// otra cosa, no.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Filtro {
+    pub programa: PathBuf,
+    pub argumentos: Vec<String>,
+    /// El archivo con su llave, que solo sirve para consultar.
+    pub llave: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -65,6 +90,7 @@ pub struct Pedido {
     /// Id que entregó antes `EventoMotor::Sesion` de la misma IA.
     pub sesion_previa: Option<String>,
     pub ayudantes: Option<ServidorAyudantes>,
+    pub filtro: Option<Filtro>,
     /// Las skills y las herramientas que le da Malacate: con sus nombres se anota lo que use.
     pub skills: Vec<SkillDada>,
     pub ofrecidas: Vec<Ofrecida>,
@@ -233,13 +259,18 @@ pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
     /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
     fn modos(&self) -> Vec<Modo>;
-    /// En ese modo, lo que corre no puede salir a internet aunque la persona lo permita.
-    fn sin_internet(&self, _: Modo) -> bool {
-        false
-    }
     /// Dice qué archivos de instrucciones carga al empezar.
     fn dice_que_carga(&self) -> bool {
         false
+    }
+    /// Consulta a `Pedido.filtro` antes de cada acción. Sin él no se abre en Sin freno.
+    fn filtra(&self) -> bool {
+        false
+    }
+    /// Qué quiere hacer, según lo que su CLI le mandó al filtro. `None`: nada que le toque a Malacate, como anotar sus
+    /// pendientes.
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        Some(Accion::Desconocida { que: dicho.chars().take(200).collect() })
     }
     fn version(&self) -> Result<String, ErrorMotor>;
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;

@@ -35,7 +35,7 @@ Mira hasta 6 carpetas de hondo y 4,000 en total, y se salta librerías y carpeta
 | Clase | Encendida | ¿Detiene de verdad? |
 |---|---|---|
 | Instrucción | Malacate se la da a la IA que no lee ese archivo | No, es texto |
-| Bloqueo con freno | Agrega un freno al proyecto | Sí, pregunta antes; menos en Sin freno |
+| Bloqueo con freno | Agrega un freno al proyecto | Sí, pregunta antes en todos los modos |
 | Bloqueo sin freno | Se da como texto | No, y la pantalla lo dice |
 | Permiso | Ese comando exacto deja de preguntar | |
 | Agente | Se suma a Agentes, en Plan o Auto según sus herramientas | |
