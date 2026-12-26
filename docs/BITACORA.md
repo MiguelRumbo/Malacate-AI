@@ -973,3 +973,5 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Imprevisto:** el compilador se cae aquí con `mxc-sdk` y `malacate` → L-0029.
 
 **Decidido por [MiguelRumbo], después:** un `git push` normal sigue preguntando. No cambia nada en el código.
+
+**Encontrado por GitHub al subirlo:** en Linux el bloqueo no compilaba, porque faltó cambiarle un campo que en Windows no se revisa; ya está. La prueba de detener una consulta en Postgres ahora espera hasta 10 s a que el servidor la suelte.

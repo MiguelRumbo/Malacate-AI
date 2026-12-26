@@ -87,8 +87,8 @@ pub struct Pedido<'a> {
     pub git: ComoGit,
     /// Cómo se busca su sesión en el llavero.
     pub clave: &'a [(&'a str, &'a str)],
-    /// El puente y su llave: de los datos de Malacate es lo único que entra, y solo para leer.
-    pub ayudantes: Option<&'a ServidorAyudantes>,
+    /// Sus programas y sus llaves: de los datos de Malacate es lo único que entra, y solo para leer.
+    pub de_malacate: Vec<PathBuf>,
     pub salida: Option<Salida<'a>>,
     pub entorno: Vec<(OsString, OsString)>,
 }

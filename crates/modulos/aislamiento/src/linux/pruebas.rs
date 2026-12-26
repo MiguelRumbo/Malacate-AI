@@ -52,9 +52,7 @@ fn pedido<'a>(e: &'a Escena, carpeta: &'a Path, escribe: bool, guion: &str) -> P
         guarda: &e.guarda,
         git: ComoGit::Fijo,
         clave: &[],
-        ayudantes: None,
-
-        filtro: None,
+        de_malacate: Vec::new(),
         salida: None,
         entorno: Vec::new(),
     }
@@ -326,13 +324,6 @@ fn rf_37_encerrada_llega_a_los_ayudantes_y_a_nada_mas_de_malacate() {
     fs::write(llaves.join("2-1"), "secreto").unwrap();
     let llave = llaves.join("1-0");
     fs::write(&llave, "propia\n").unwrap();
-    let servidor = ServidorAyudantes {
-        nombre: "malacate".into(),
-        programa: programa.clone(),
-        argumentos: vec!["ayudantes".into(), llave.display().to_string()],
-        llave: Some(llave.clone()),
-        web: None,
-    };
     let escucha = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let puerto = escucha.local_addr().unwrap().port();
     let (p, l, d) = (programa.display(), llave.display(), datos.display());
@@ -340,7 +331,7 @@ fn rf_37_encerrada_llega_a_los_ayudantes_y_a_nada_mas_de_malacate() {
         "{p} ayudantes {l}; echo x > {l}; echo x > {p}; rm -f {l} {p}; cat {d}/malacate.db {d}/llaves/2-1 {p}/../vecino; \
          ls -A {d} {d}/llaves; bash -c 'echo llego > /dev/tcp/127.0.0.1/{puerto}'"
     );
-    let pedido = Pedido { ayudantes: Some(&servidor), ..pedido(&e, &e.carpeta, true, &guion) };
+    let pedido = Pedido { de_malacate: vec![programa.clone(), llave.clone()], ..pedido(&e, &e.carpeta, true, &guion) };
     let salida = abrir(&encerrar(pedido).unwrap());
     assert!(salida.starts_with("puente\npropia\n"), "{salida}");
     for oculto in ["secreto", "2-1\n", "malacate.db\n"] {
