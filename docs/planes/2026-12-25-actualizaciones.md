@@ -34,14 +34,14 @@ Si la firma no coincide, o es de otra versión, no se instala nada. No se vuelve
 | 3 | Verificar e instalar; cerrar los hilos antes, como al cerrar la ventana | app | Rechaza un archivo cambiado, una firma ajena y una versión anterior |
 | 4 | Aviso, novedades y Ajustes, con su dibujo en `diseno/` | app | Pruebas de pantalla, teclado y contraste |
 | 5 | Firmar y crear `latest.json` al publicar | CI | El pull request arma `latest.json` con una llave de prueba |
-| 6 | Publicar la 0.1.1 y después la 0.1.2 | CI | **En la computadora de MiguelRumbo, pasar de la 0.1.1 a la 0.1.2 con el botón** |
+| 6 | Publicar la 0.2.0 (la 0.1.1 nunca salió) y después la que siga | CI | **En la computadora de MiguelRumbo, pasar de la 0.2.0 a la que siga con el botón** |
 
 ## Lo que hace falta de MiguelRumbo
 
 1. Unir antes el [pull request de Windows](https://github.com/MiguelRumbo/Malacate-AI/pull/14): sin él, la versión nueva saldría con Git roto.
 2. Iniciar sesión en `gh`.
 3. Crear la llave de firma y guardarla en GitHub, con los comandos que se le darán. **Guardar una copia fuera de la computadora:** si se pierde, las apps instaladas ya no se podrán actualizar.
-4. Instalar la 0.1.1 a mano. Es la última vez.
+4. Instalar la 0.2.0 a mano. Es la última vez.
 
 ## Límites
 
