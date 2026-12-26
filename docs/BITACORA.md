@@ -959,3 +959,15 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado:** trabajan sin preguntas de más, y publicar, borrar y leer una clave falsa esperan a la persona, también en Acceso completo. Un sí para leer la clave no bastó: Windows la negó. `rf_72_en_windows_de_verdad` pasa con la pantalla desbloqueada.
 **Sin comprobar:** Linux, Antigravity y, con IAs reales, los demás modos y «Abierto».
 **Pendiente:** dejar en el repositorio la prueba con el modelo de mentira. Decidir si en Windows la IA debe poder guardar commits en Protegido: hoy no puede.
+
+## 2026-12-25: La IA maneja Git
+
+- [MiguelRumbo] «Las IAs sí deben poder manejar casi todo de git, solo preguntar para los riesgosos como los force».
+- [Claude] En Windows, `.git` deja de ser solo lectura. Ganchos y configuración siguen cerrados: con ellos, el siguiente `git` de la persona lanzaría un programa.
+- [Claude] `commit --amend` y `rebase` ya no preguntan: Git conserva lo anterior y publicarlo exige forzar, que sí pregunta.
+- [Claude] Un `git push` normal sigue preguntando, porque publica fuera del equipo. Falta que MiguelRumbo diga si lo quiere distinto.
+
+**Hecho:** Git dentro del bloqueo de Windows ([cómo](modulos/aislamiento.md#git-dentro-del-bloqueo)) y las órdenes que preguntan ([lista](modulos/permisos.md)).
+**Comprobado en Windows:** los intentos de colar un programa por Git, en el proyecto y en la copia de un hilo; ninguno tuvo efecto. En la ventana, con un modelo de mentira ([resultados](investigacion/2026-12-25-filtro-sobre-cada-ia.md#git-dentro-del-bloqueo)). Las 26 pruebas que ya fallaban en esta PC siguen igual, y `rf_72_en_windows_de_verdad` falla con la pantalla bloqueada.
+**Sin comprobar:** con modelos reales, y el Auto de Claude guardando. En Linux, las órdenes nuevas.
+**Imprevisto:** el compilador se cae aquí con `mxc-sdk` y `malacate` → L-0029.

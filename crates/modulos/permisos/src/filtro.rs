@@ -650,12 +650,12 @@ impl Revision<'_> {
             "branch" => self.si(corta('D') || hay(&["--delete"]) && hay(&["--force"]), BORRA),
             "stash" => self.si(["drop", "clear"].contains(&verbo), BORRA),
             "worktree" => self.si(verbo == "remove" && (hay(&["--force"]) || corta('f')), BORRA),
-            "rm" => self.si(!hay(&["--cached", "--dry-run", "-n"]), BORRA),
+            // Sin forzar, Git se niega a borrar lo que no está guardado.
+            "rm" => self.si(!hay(&["--cached", "--dry-run", "-n"]) && (hay(&["--force"]) || corta('f')), BORRA),
             "update-ref" | "reflog" | "gc" | "prune" => {
                 self.si(hay(&["-d", "expire", "delete", "--prune=now"]) || orden == "prune", BORRA)
             }
-            "commit" => self.si(hay(&["--amend"]), HISTORIA),
-            "rebase" => self.si(!hay(&["--abort", "--show-current-patch"]), HISTORIA),
+            "rebase" => self.si(corta('x') || r.iter().any(|x| x.starts_with("--exec")), ESCONDE),
             "filter-branch" | "filter-repo" | "replace" => self.si(true, HISTORIA),
             "config" => {
                 let global = hay(&["--global", "--system"]) && !hay(&["--get", "--list", "-l", "get", "list"]);

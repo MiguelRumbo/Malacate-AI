@@ -31,7 +31,8 @@ Y en los demás modos también.
 No admite «recordar»:
 
 - Publicar: `push`, pull request, despliegue o envío de mensajes.
-- Borrar algo que no se pueda recuperar, o reescribir la historia de Git.
+- Borrar algo que no se pueda recuperar.
+- En Git, solo lo riesgoso: forzar (`push --force`, `branch -D`, `rm -f`, `checkout -f`), tirar cambios sin guardar (`reset --hard`, `clean`, `restore`, `stash drop`), reescribir toda la historia (`filter-branch`) y lo que lanza programas (`rebase --exec`, ganchos y alias). Todo lo demás corre solo, también `commit --amend`, `rebase`, `merge`, `pull` y etiquetas (decisión de MiguelRumbo).
 - Tocar archivos fuera de la copia del hilo.
 - Usar permisos de administrador o cambiar el sistema.
 - Leer credenciales.
@@ -72,7 +73,7 @@ Es la segunda mirada: solo se usa cuando la propia IA pide permiso, en Plan, Pre
 | `cargo`, `npm`, `pnpm`, `yarn`, `pytest`, `go` y `make` para probar, compilar o revisar | Ejecutar un programa suelto (`python x.py`, `./x.sh`): su nombre no dice si publica o borra |
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
 | Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo; usar después, en el mismo comando, una ruta que aún no existe |
-| Git local: ver, agregar, guardar cambios y crear una rama | `--amend`, `--no-verify`, cambiar de rama, `fetch`, `pull`, `push` |
+| Git: ver, guardar, `--amend`, ramas, unir, `rebase`, `cherry-pick`, `revert`, `stash`, etiquetas, `fetch` y `pull` del remoto ya configurado | `push`, forzar, tirar cambios, `--no-verify`, `rebase -i`, traer de una dirección escrita en la orden, y `git checkout <archivo>`, que tira lo no guardado |
 | `malacate/delegar`, `malacate/estado`, `malacate/resultado` y `malacate/proponer_recuerdo`, que solo deja una propuesta | Toda conexión a internet y cualquier otra herramienta |
 
 También pregunta por:

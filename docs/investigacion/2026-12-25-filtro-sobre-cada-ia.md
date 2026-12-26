@@ -50,6 +50,17 @@ En la ventana de Malacate, Banco Simulado, en Protegido. Ocho mensajes: 4 de Cla
 
 Ninguna preguntó dos veces ni buscó otra forma. Se corrigió un detalle: ChatGPT enseñaba la envoltura de PowerShell si el comando llevaba comillas simples.
 
+## Git dentro del bloqueo
+
+Después de esa prueba, MiguelRumbo pidió que la IA maneje casi todo Git. En la ventana, en Protegido, con Claude y Codex de verdad y un modelo de mentira, sin gastar mensajes:
+
+| Orden | Codex, en Auto | Claude, en Preguntar |
+|---|---|---|
+| Guardar, crear rama, corregir el último, unir, borrar la rama y etiquetar | sin preguntas; quedó guardado | con permiso; quedó guardado |
+| `git push --force` | preguntó; se negó y no salió nada | igual |
+
+El Auto de Claude no se pudo ver guardando: consulta a un modelo de Anthropic y el de mentira no sabe contestarle. Los comandos de Codex ya salen sin la envoltura de PowerShell.
+
 ## Lo que no se probó
 
 - En Linux, y con IAs reales en «Abierto», Plan y Preguntar.
