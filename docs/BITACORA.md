@@ -928,3 +928,12 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Comprobado en Windows,** en la máquina de GitHub: la app se arma y su ventana abre.
 **Sin comprobar:** IAs reales y las PC de MiguelRumbo.
 **Orden para `main`:** 16, 17, 18, 19 y 20. Los choques ya están resueltos aquí: lo más corto es un solo pull request con esta rama.
+
+## 2026-12-25: Permisos en dos capas, propuesta
+
+- [MiguelRumbo] Los permisos propios de cada IA, y encima una capa de Malacate que filtre antes de llegar al motor. Pidió el plan.
+- [Claude→MiguelRumbo] El filtro es un hook que corre antes de cada acción, en todos los niveles; falta su aprobación → [ADR 0045](adr/0045-permisos-en-dos-capas.md).
+
+**Hecho:** el [plan](planes/2026-12-25-permisos-en-dos-capas.md), sin código, y las [pruebas en Windows](investigacion/2026-12-25-pruebas-todo-junto-windows.md) de `prueba/todo-junto`: 13 fallas anotadas, ninguna corregida.
+**Comprobado con un modelo de mentira, sin cuota:** el filtro detiene a Claude y a Codex en acceso completo. En Codex, si el filtro falla, la acción pasa → [detalle](investigacion/2026-12-25-filtro-sobre-cada-ia.md).
+**Decidido por [MiguelRumbo]:** aprobado. Lo que Malacate no entiende lo decide la IA; Acceso completo se permite en Abierto, con aviso. También pidió arreglar las fallas que el plan no cubría.

@@ -1,0 +1,32 @@
+# ¿Puede Malacate frenar a cada IA en su modo de acceso completo?
+
+Sí, a Claude y a Codex, con un *hook* `PreToolUse`: un programa que la CLI corre antes de cada acción. Probado en Windows 11 con Claude 2.1.358 y Codex 0.180.0, y un modelo de mentira en el equipo que pedía crear un archivo. No gastó cuota.
+
+| Caso | Claude, `bypassPermissions` y `auto` | Codex, `danger-full-access` y `never` |
+|---|---|---|
+| Sin filtro | Crea el archivo sin preguntar | Crea el archivo sin preguntar |
+| El filtro niega | No lo crea | No lo crea. También con `apply_patch` y en el modo código del modelo real |
+| El filtro pregunta | Sí: `ask` llega a Malacate en los dos modos | No sabe preguntar, pero **espera** la respuesta del filtro (probado con 6 s) |
+| El filtro falla, no existe o tarda de más | Pasa, salvo con `onFailure: "block"`: ahí no pasa | **Pasa siempre** |
+| El filtro no está marcado de confianza | No aplica | **No corre, y no avisa** |
+
+En Claude, cada fila se probó en los dos modos, salvo que el filtro falle sin `onFailure`: eso solo en `bypassPermissions`.
+
+## Codex: la confianza
+
+- `--dangerously-bypass-hook-trust` sirve en `codex exec`. `codex app-server`, que es el que usa Malacate, lo rechaza o lo ignora.
+- `hooks/list` da la huella (`currentHash`) y el estado (`trustStatus`). Al reabrir con `-c hooks.state={"<clave>"={trusted_hash="…"}}`, queda `trusted` y corre.
+- Avisa cada vez: `hook/started` y `hook/completed`, con `blocked` si negó.
+- A los hooks sí les pasa las variables del entorno. A los servidores MCP, no (F13 de las [pruebas en Windows](2026-12-25-pruebas-todo-junto-windows.md)).
+
+## Lo que no se probó
+
+- Dentro del encierro de Windows, ni en Linux.
+- El `workspace-write` propio de Codex en Windows, que es el de «Aprobar por mí». Puede pedir permiso de administrador.
+- Herramientas MCP y `write_stdin`, que le escribe a un programa ya abierto. La documentación dice que MCP pasa por el filtro y la búsqueda web de OpenAI no.
+- Antigravity: no está instalado.
+- Qué manda el modo `auto` de Claude a su revisor, y si cuenta en un plan Pro o Max. La documentación no lo dice.
+
+## Fuentes
+
+[Hooks de Codex](https://learn.chatgpt.com/docs/hooks.md) · [Aprobaciones de Codex](https://learn.chatgpt.com/docs/agent-approvals-security.md) · [Hooks de Claude](https://code.claude.com/docs/en/hooks) · [Modos de Claude](https://code.claude.com/docs/en/permission-modes)
