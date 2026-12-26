@@ -34,7 +34,13 @@ pub fn correr_programa(
     let no_abre = |e: std::io::Error| NoCorrio::NoAbre(e.to_string());
     let (de_salida, salida) = std::io::pipe().map_err(no_abre)?;
     let (de_errores, errores) = std::io::pipe().map_err(no_abre)?;
-    let errores = if juntas { salida.try_clone().map_err(no_abre)? } else { errores };
+    let errores = if juntas {
+        // Abierto, quien lee los errores esperaría hasta agotar su plazo.
+        drop(errores);
+        salida.try_clone().map_err(no_abre)?
+    } else {
+        errores
+    };
     orden.stdin(Stdio::null()).stdout(salida).stderr(errores);
     let mut hijo = en_su_grupo(orden).spawn().map_err(no_abre)?;
     // El `Command` guarda su lado de los tubos: sin soltarlo, nunca se acabarían.
@@ -101,6 +107,14 @@ mod pruebas {
         assert_eq!(dicho.codigo, 0);
         assert!(String::from_utf8_lossy(&dicho.salida).starts_with("cargo "));
         assert_eq!(buscar_programa("no-existe-ninguno-asi"), None);
+    }
+
+    #[test]
+    fn rf_93_con_las_dos_salidas_juntas_no_espera_de_mas() {
+        let antes = Instant::now();
+        let mut orden = Command::new(buscar_programa("git").unwrap());
+        let dicho = correr_programa(orden.arg("--version"), true, Duration::from_secs(20), 1000, None).unwrap();
+        assert!(dicho.codigo == 0 && antes.elapsed() < Duration::from_millis(1500), "{:?}", antes.elapsed());
     }
 
     #[test]
