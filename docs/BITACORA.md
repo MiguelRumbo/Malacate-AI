@@ -975,3 +975,5 @@ Cuando supere ~2000 líneas, archivar en `bitacora/<año>-Q<n>.md` y dejar aquí
 **Decidido por [MiguelRumbo], después:** un `git push` normal sigue preguntando. No cambia nada en el código.
 
 **Encontrado por GitHub al subirlo:** en Linux el bloqueo no compilaba, porque faltó cambiarle un campo que en Windows no se revisa; ya está. La prueba de detener una consulta en Postgres ahora espera hasta 10 s a que el servidor la suelte.
+
+También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Windows; en `C:` sí. Queda [pendiente](modulos/aislamiento.md#pendientes-y-riesgos). La prueba se mudó a la carpeta personal y ya borra lo que crea.

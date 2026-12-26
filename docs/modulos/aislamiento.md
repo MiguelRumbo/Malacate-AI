@@ -95,6 +95,7 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 
 ## Pendientes y riesgos
 
+- **Proyectos en otro disco de Windows.** En el `D:` de la máquina de GitHub, Git no abrió dentro del bloqueo: «Unable to read current working directory». En `C:` sí. Falta saber la causa y probarlo en un equipo con dos discos.
 - Antigravity real detrás del proxy, sin probar.
 - Codex ya no arma su propio bloqueo dentro de este: trabaja encerrada por Malacate en los cuatro modos. En Linux falta probarlo.
 - AWS va a dejar de desarrollar el conector que se propone.

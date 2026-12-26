@@ -12,10 +12,11 @@ use std::process::{Command, Stdio};
 use tempfile::TempDir;
 
 struct Escena {
-    _raiz: TempDir,
     casa: PathBuf,
     proyecto: PathBuf,
     modulo: ModuloAislamiento,
+    /// Al final: con la base abierta, Windows no deja borrarla.
+    _raiz: TempDir,
 }
 
 fn ayudante() -> PathBuf {
@@ -25,7 +26,8 @@ fn ayudante() -> PathBuf {
 
 fn escena() -> Escena {
     // En la carpeta temporal, Windows no deja cambiar nombres desde adentro, y Git guarda todo así.
-    let raiz = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+    // En el disco `D:` de GitHub, Git no pudo leer su carpeta: por eso va en la personal.
+    let raiz = tempfile::tempdir_in(std::env::var_os("USERPROFILE").unwrap()).unwrap();
     let real = nucleo::ruta_real(raiz.path()).unwrap();
     let casa = real.join("casa");
     let proyecto = casa.join("docs/proyecto");
