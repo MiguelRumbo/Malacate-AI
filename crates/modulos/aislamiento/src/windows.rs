@@ -234,9 +234,6 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     entorno.extend(env::vars_os().filter(|(nombre, _)| deja(nombre)));
     entorno.extend(certificados);
     entorno.extend(pedido.entorno);
-    // Los demás puertos de este equipo se alcanzan por el proxy, también el del modelo local.
-    entorno.retain(|(nombre, _)| !nombre.eq_ignore_ascii_case("NO_PROXY"));
-    entorno.push(("NO_PROXY".into(), CONSIGO.into()));
     for carpeta in ["AppData\\Roaming", LOCAL] {
         fs::create_dir_all(pedido.casa_propia.join(carpeta)).map_err(|e| e.to_string())?;
     }
@@ -375,6 +372,8 @@ pub fn dentro(mut argumentos: impl Iterator<Item = OsString>) -> ExitCode {
     let (casa, mut orden) = (PathBuf::from(casa), Command::new(&programa));
     orden.raw_arg(linea).env("LOCALAPPDATA", casa.join(LOCAL));
     orden.env("TEMP", casa.join("tmp")).env("TMP", casa.join("tmp"));
+    // La librería la borra. No abre nada: lo demás de este equipo lo sigue cerrando el sistema.
+    orden.env("NO_PROXY", CONSIGO);
     match nucleo::en_su_grupo(&mut orden).status() {
         Ok(termino) => salida(termino.code().unwrap_or(1)),
         Err(error) => {
