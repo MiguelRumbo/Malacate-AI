@@ -48,7 +48,7 @@ fn a_mano(hechos: &[Hecho]) -> impl Iterator<Item = &Preferencia> {
         let elegida = h.a_mano.as_ref()?;
         let antes = || hechos[..i].iter().rev().take_while(|a| a.cuando > h.cuando - SEMANA);
         let agotada = |ia: Ia| antes().find(|a| a.ia == ia).is_some_and(|a| a.resultado == Final::SinCuota);
-        let por_necesidad = [Ia::Claude, Ia::Codex, Ia::Antigravity].into_iter().any(|ia| ia != h.ia && agotada(ia));
+        let por_necesidad = Ia::TODAS.into_iter().any(|ia| ia != h.ia && agotada(ia));
         (!por_necesidad).then_some(elegida)
     })
 }

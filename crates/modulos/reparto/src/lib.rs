@@ -244,7 +244,12 @@ mod pruebas {
     }
 
     fn modelo(id: &str, nombre: &str, esfuerzos: &[&str]) -> Modelo {
-        Modelo { id: id.into(), nombre: nombre.into(), esfuerzos: esfuerzos.iter().map(|e| e.to_string()).collect() }
+        Modelo {
+            id: id.into(),
+            nombre: nombre.into(),
+            esfuerzos: esfuerzos.iter().map(|e| e.to_string()).collect(),
+            local: false,
+        }
     }
 
     fn modelos() -> Vec<(Ia, Vec<Modelo>)> {

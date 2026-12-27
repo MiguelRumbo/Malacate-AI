@@ -16,6 +16,8 @@ pub struct Lugares {
     pub claude: PathBuf,
     pub codex: PathBuf,
     pub gemini: PathBuf,
+    pub opencode: PathBuf,
+    pub copilot: PathBuf,
     /// Skills que comparten varias.
     pub agentes: PathBuf,
 }
@@ -29,7 +31,7 @@ fn leer(ruta: &Path) -> Option<String> {
 }
 
 fn leer_json(ruta: &Path) -> Value {
-    leer(ruta).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default()
+    leer(ruta).and_then(|t| serde_json::from_str(&nucleo::sin_comentarios(&t)).ok()).unwrap_or_default()
 }
 
 pub fn buscar(l: &Lugares) -> Vec<Hallado> {
@@ -42,9 +44,15 @@ pub fn buscar(l: &Lugares) -> Vec<Hallado> {
         (Ia::Claude, l.claude_json.clone()),
         (Ia::Antigravity, l.gemini.join("config/mcp_config.json")),
         (Ia::Antigravity, l.gemini.join("settings.json")),
+        (Ia::Copilot, l.copilot.join("mcp-config.json")),
     ] {
         for (nombre, datos) in leer_json(&archivo)["mcpServers"].as_object().into_iter().flatten() {
             sumar(ia, ClaseDeHallazgo::Conector, nombre, de_json(nombre, datos), None);
+        }
+    }
+    for archivo in ["config.json", "opencode.json", "opencode.jsonc"] {
+        for (nombre, datos) in leer_json(&l.opencode.join(archivo))["mcp"].as_object().into_iter().flatten() {
+            sumar(Ia::OpenCode, ClaseDeHallazgo::Conector, nombre, de_opencode(nombre, datos), None);
         }
     }
     for (nombre, si) in leer_json(&l.claude.join("settings.json"))["enabledPlugins"].as_object().into_iter().flatten() {
@@ -60,6 +68,9 @@ pub fn buscar(l: &Lugares) -> Vec<Hallado> {
         (Ia::Codex, l.codex.join("skills")),
         (Ia::Codex, l.agentes.join("skills")),
         (Ia::Antigravity, l.gemini.join("config/skills")),
+        (Ia::OpenCode, l.opencode.join("skill")),
+        (Ia::OpenCode, l.opencode.join("skills")),
+        (Ia::Copilot, l.copilot.join("skills")),
     ] {
         let mut suyas: Vec<PathBuf> = fs::read_dir(carpeta).into_iter().flatten().flatten().map(|e| e.path()).collect();
         suyas.sort();
@@ -101,6 +112,17 @@ fn de_json(nombre: &str, datos: &Value) -> Option<FichaConector> {
     let argumentos = if datos["args"].is_null() { Vec::new() } else { textos(&datos["args"])? };
     let variables = datos["env"].as_object().into_iter().flat_map(|e| e.keys().cloned()).collect();
     ficha(nombre, datos["command"].as_str()?, argumentos, variables)
+}
+
+/// Escribe el programa y sus argumentos en una sola lista, y las variables con otro nombre.
+fn de_opencode(nombre: &str, datos: &Value) -> Option<FichaConector> {
+    if datos["type"] == "remote" {
+        return de_json(nombre, datos);
+    }
+    let mut orden = textos(&datos["command"])?;
+    let programa = (!orden.is_empty()).then(|| orden.remove(0))?;
+    let variables = datos["environment"].as_object().into_iter().flat_map(|e| e.keys().cloned()).collect();
+    ficha(nombre, &programa, orden, variables)
 }
 
 /// Lo justo de TOML para leer sus tablas `mcp_servers` y `plugins`. Lo que no se entiende queda solo con su nombre.

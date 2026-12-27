@@ -2,6 +2,7 @@
 
 #[cfg(target_os = "linux")]
 use crate::linux::{Propio, fijos};
+use contratos::aislamiento::PorAbrir;
 use contratos::motores::Ia;
 use nucleo::escribir_privado;
 use serde_json::Value;
@@ -16,13 +17,13 @@ use std::process::Command;
 pub struct Propias {
     pub propios: Vec<Propio>,
     /// Cómo se busca su sesión en el llavero.
-    pub clave: &'static [(&'static str, &'static str)],
+    pub clave: Vec<(&'static str, String)>,
 }
 
 #[cfg(target_os = "linux")]
 impl Propias {
     pub fn ninguna() -> Self {
-        Self { propios: Vec::new(), clave: &[] }
+        Self { propios: Vec::new(), clave: Vec::new() }
     }
 }
 
@@ -49,7 +50,20 @@ fn variables(ia: Ia) -> &'static [&'static str] {
             "CLAUDE_CODE_OAUTH_TOKEN",
         ],
         Ia::Codex => &["OPENAI_API_KEY", "CODEX_API_KEY", "CODEX_ACCESS_TOKEN", "OPENAI_BASE_URL"],
-        Ia::Antigravity => &[],
+        Ia::Copilot => &[
+            "COPILOT_GITHUB_TOKEN",
+            "COPILOT_MODEL",
+            "COPILOT_OFFLINE",
+            "COPILOT_PROVIDER_BASE_URL",
+            "COPILOT_PROVIDER_TYPE",
+            "COPILOT_PROVIDER_API_KEY",
+            "COPILOT_PROVIDER_BEARER_TOKEN",
+            "COPILOT_PROVIDER_WIRE_API",
+            "COPILOT_PROVIDER_MODEL_ID",
+            "COPILOT_PROVIDER_WIRE_MODEL",
+        ],
+        // La de OpenCode depende del proveedor que se elija: la pone quien lo abre.
+        Ia::OpenCode | Ia::Antigravity => &[],
     }
 }
 
@@ -63,6 +77,9 @@ pub fn sitios(ia: Ia) -> &'static [&'static str] {
         Ia::Claude => &[".anthropic.com", ".claude.com", "claude.ai"],
         Ia::Codex => &["chatgpt.com", ".chatgpt.com", ".openai.com"],
         Ia::Antigravity => &[".googleapis.com", "accounts.google.com", ".antigravity.google"],
+        Ia::Copilot => &[".githubcopilot.com", "api.github.com"],
+        // Los de cada modelo vienen en `PorAbrir::servicios`.
+        Ia::OpenCode => &[],
     }
 }
 
@@ -71,7 +88,8 @@ pub fn servidor_propio(ia: Ia) -> Option<(String, u16)> {
     let dicho = match ia {
         Ia::Claude => env::var("ANTHROPIC_BASE_URL"),
         Ia::Codex => env::var("OPENAI_BASE_URL"),
-        Ia::Antigravity => return None,
+        Ia::Copilot => env::var("COPILOT_PROVIDER_BASE_URL"),
+        Ia::OpenCode | Ia::Antigravity => return None,
     };
     let dicho = dicho.ok()?;
     let (seguro, resto) = dicho.split_once("://")?;
@@ -88,12 +106,18 @@ pub fn de(
     guarda: &Path,
     de_agy: &Path,
     carpeta: &Path,
-    sesion_previa: Option<&str>,
+    que: &PorAbrir,
 ) -> io::Result<Propias> {
+    let sesion_previa = que.sesion_previa.as_deref();
     match ia {
         Ia::Claude => claude(casa, casa_propia, guarda, carpeta),
         Ia::Codex => codex(casa, casa_propia, guarda, sesion_previa),
         Ia::Antigravity => antigravity(casa, guarda, de_agy),
+        Ia::OpenCode => {
+            opencode(casa, casa_propia, &que.entorno)?;
+            Ok(Propias::ninguna())
+        }
+        Ia::Copilot => copilot(casa, casa_propia, guarda, sesion_previa),
     }
 }
 
@@ -153,7 +177,7 @@ fn claude(casa: &Path, casa_propia: &Path, guarda: &Path, carpeta: &Path) -> io:
         fs::create_dir_all(&suya)?;
         propios.push(Propio::Escribe { real: suya, dentro: dentro.join("projects").join(nombre) });
     }
-    Ok(Propias { propios, clave: &[] })
+    Ok(Propias { propios, clave: Vec::new() })
 }
 
 /// Ese archivo junta todos los proyectos y los servidores con sus claves. Entra solo lo de este.
@@ -196,7 +220,7 @@ fn codex(casa: &Path, casa_propia: &Path, guarda: &Path, sesion_previa: Option<&
     {
         traer_conversacion(&real.join("sessions"), &suya.join("sessions"), previa)?;
     }
-    Ok(Propias { propios, clave: &[] })
+    Ok(Propias { propios, clave: Vec::new() })
 }
 
 /// Una conversación que empezó antes del encierro está con las demás: se copia solo esa.
@@ -207,7 +231,7 @@ fn traer_conversacion(de: &Path, a: &Path, id: &str) -> io::Result<()> {
             let ruta = entrada.path();
             if entrada.file_type().is_ok_and(|t| t.is_dir()) {
                 pendientes.push(ruta);
-            } else if entrada.file_name().to_string_lossy().contains(id) {
+            } else if ruta.strip_prefix(de).is_ok_and(|r| r.to_string_lossy().contains(id)) {
                 let destino = a.join(ruta.strip_prefix(de).map_err(io::Error::other)?);
                 let edad = |r: &Path| r.metadata().and_then(|m| m.modified()).ok();
                 if edad(&destino) < edad(&ruta) {
@@ -254,8 +278,177 @@ fn antigravity(casa: &Path, guarda: &Path, de_agy: &Path) -> io::Result<Propias>
     fs::create_dir_all(&datos)?;
     let mut propios = vec![Propio::Escribe { real: datos, dentro: casa.join(PROPIA) }];
     propios.extend(fijos(casa, casa, guarda, FIJAS)?);
-    let clave = &[("service", "gemini"), ("username", "antigravity")];
+    let clave = vec![("service", "gemini".into()), ("username", "antigravity".into())];
     Ok(Propias { propios, clave })
+}
+
+/// Deja en la carpeta de la IA lo suyo de la persona, sin lo que lanza programas ni lo de otros proveedores.
+fn opencode(casa: &Path, casa_propia: &Path, entorno: &[(OsString, OsString)]) -> io::Result<()> {
+    const GUSTOS: &[&str] = &["AGENTS.md", "agent", "agents", "command", "commands", "skill", "skills"];
+    /// OpenCode baja 64 MB para los plugins en cada carpeta nueva, y los de Malacate no los usan. Si parece que ya
+    /// están, sigue.
+    const YA_BAJADO: &str = r#"{"dependencies":{"@opencode-ai/plugin":"*"}}"#;
+    let proveedor = proveedor_de(entorno);
+    let real = de_su_lugar("XDG_CONFIG_HOME", casa, ".config").join("opencode");
+    let propia = casa_propia.join(".config/opencode");
+    // Lo que dejó el turno anterior no manda en este.
+    quitar(&propia);
+    nucleo::crear_carpeta(&propia.join("node_modules"))?;
+    fs::write(propia.join("package.json"), YA_BAJADO)?;
+    fs::write(propia.join("package-lock.json"), format!(r#"{{"packages":{{"":{YA_BAJADO}}}}}"#))?;
+    let _ = fs::remove_dir_all(casa_propia.join(".opencode"));
+    let mut quedan = ARCHIVOS;
+    for nombre in GUSTOS {
+        copiar(&real.join(nombre), &propia.join(nombre), &mut quedan)?;
+    }
+    for nombre in ["config.json", "opencode.json", "opencode.jsonc"] {
+        let Ok(texto) = fs::read_to_string(real.join(nombre)) else { continue };
+        let Ok(datos) = serde_json::from_str(&nucleo::sin_comentarios(&texto)) else { continue };
+        // Sin comentarios también es `.jsonc`.
+        escribir_privado(&propia.join(nombre), de_un_proveedor(datos, &proveedor).to_string().as_bytes())?;
+    }
+    let (real, propia) = sesiones_de_opencode(casa, casa_propia);
+    let suya = fs::read(real).ok().and_then(|d| serde_json::from_slice::<Value>(&d).ok()).unwrap_or_default();
+    let mut solo = serde_json::Map::new();
+    if let Some(sesion) = suya.get(&proveedor) {
+        solo.insert(proveedor, sesion.clone());
+    }
+    escribir_privado(&propia, Value::Object(solo).to_string().as_bytes())?;
+    let conocidos = Path::new(".cache/opencode/models.json");
+    let (real, propia) = (casa.join(conocidos), casa_propia.join(conocidos));
+    if real.is_file() {
+        fs::create_dir_all(propia.parent().unwrap_or(casa_propia))?;
+        fs::copy(real, propia)?;
+    }
+    Ok(())
+}
+
+/// Del modelo que pide quien lo abre: `proveedor/modelo`.
+fn proveedor_de(entorno: &[(OsString, OsString)]) -> String {
+    let config = entorno.iter().find(|(n, _)| n == "OPENCODE_CONFIG_CONTENT").and_then(|(_, v)| v.to_str());
+    let config: Value = config.and_then(|c| serde_json::from_str(c).ok()).unwrap_or_default();
+    config["model"].as_str().and_then(|m| m.split('/').next()).unwrap_or_default().to_string()
+}
+
+fn de_un_proveedor(mut datos: Value, proveedor: &str) -> Value {
+    if let Some(todo) = datos.as_object_mut() {
+        for ajeno in ["mcp", "plugin", "formatter", "lsp", "$schema"] {
+            todo.remove(ajeno);
+        }
+        if let Some(suyos) = todo.get_mut("provider").and_then(Value::as_object_mut) {
+            suyos.retain(|nombre, _| nombre == proveedor);
+        }
+    }
+    datos
+}
+
+fn sesiones_de_opencode(casa: &Path, casa_propia: &Path) -> (PathBuf, PathBuf) {
+    const SESIONES: &str = "opencode/auth.json";
+    let real = de_su_lugar("XDG_DATA_HOME", casa, ".local/share");
+    (real.join(SESIONES), casa_propia.join(".local/share").join(SESIONES))
+}
+
+/// La que se renovó adentro deja sin valor a la de afuera: se devuelve. Una clave no cambia sola.
+pub fn devolver_sesion_de_opencode(casa: &Path, casa_propia: &Path) -> io::Result<()> {
+    let (real, propia) = sesiones_de_opencode(casa, casa_propia);
+    let leer = |r: &Path| fs::read(r).ok().and_then(|d| serde_json::from_slice::<Value>(&d).ok());
+    let (Some(mut suyas), Some(copia)) = (leer(&real), leer(&propia)) else { return Ok(()) };
+    let mut cambio = false;
+    for (nombre, nueva) in copia.as_object().into_iter().flatten() {
+        // Si la persona la cerró entretanto, la copia no la revive.
+        let Some(vieja) = suyas.get_mut(nombre) else { continue };
+        if nueva["type"] == "oauth" && nueva["expires"].as_u64() > vieja["expires"].as_u64() {
+            *vieja = nueva.clone();
+            cambio = true;
+        }
+    }
+    if cambio { escribir_privado(&real, suyas.to_string().as_bytes()) } else { Ok(()) }
+}
+
+/// Su configuración: le da permisos y lanza programas también fuera de Malacate. Adentro no hay.
+#[cfg(any(windows, target_os = "linux"))]
+const AJENAS_DE_COPILOT: &[&str] =
+    &["settings.json", "mcp-config.json", "lsp-config.json", "hooks", "installed-plugins", "extensions", "plugin-data"];
+#[cfg(any(windows, target_os = "linux"))]
+const GUSTOS_DE_COPILOT: &[&str] = &["copilot-instructions.md", "instructions", "agents", "skills"];
+
+#[cfg(target_os = "linux")]
+fn copilot(casa: &Path, casa_propia: &Path, guarda: &Path, sesion_previa: Option<&str>) -> io::Result<Propias> {
+    let real = de_su_lugar("COPILOT_HOME", casa, ".copilot");
+    let dentro = casa.join(".copilot");
+    let suya = casa_propia.join(".copilot");
+    fs::create_dir_all(suya.join("session-state"))?;
+    let mut propios = fijos(&real, &dentro, guarda, GUSTOS_DE_COPILOT)?;
+    propios.extend(fijos(Path::new("/dev/null/no"), &dentro, guarda, AJENAS_DE_COPILOT)?);
+    let datos = cuenta_de_copilot(&real, &suya)?;
+    if let Some(previa) = sesion_previa.filter(|s| es_id(s)) {
+        traer_conversacion(&real.join("session-state"), &suya.join("session-state"), previa)?;
+    }
+    // Lo que Copilot desempaca la primera vez son cientos de megas: se usa el que ya está.
+    let paquete = cache_de_copilot(casa);
+    if paquete.is_dir() {
+        propios.push(Propio::Lee { real: paquete, dentro: casa.join(".cache/copilot") });
+    }
+    let quien = &datos["lastLoggedInUser"];
+    let quien = if quien.is_null() { &datos["loggedInUsers"][0] } else { quien };
+    let clave = match (quien["host"].as_str(), quien["login"].as_str()) {
+        (Some(sitio), Some(nombre)) => {
+            vec![("service", "copilot-cli".into()), ("username", format!("{sitio}:{nombre}"))]
+        }
+        _ => Vec::new(),
+    };
+    Ok(Propias { propios, clave })
+}
+
+/// Quién es la persona en Copilot, sin las carpetas en que confía: son sus otros proyectos.
+#[cfg(any(windows, target_os = "linux"))]
+fn cuenta_de_copilot(real: &Path, propia: &Path) -> io::Result<Value> {
+    let texto = fs::read_to_string(real.join("config.json")).unwrap_or_default();
+    let mut datos: Value = serde_json::from_str(&nucleo::sin_comentarios(&texto)).unwrap_or_default();
+    if let Some(datos) = datos.as_object_mut() {
+        datos.retain(|n, _| !["trustedFolders", "trusted_folders", "hooks", "disableAllHooks"].contains(&n.as_str()));
+        escribir_privado(&propia.join("config.json"), serde_json::to_string(datos)?.as_bytes())?;
+    } else {
+        let _ = fs::remove_file(propia.join("config.json"));
+    }
+    Ok(datos)
+}
+
+pub fn cache_de_copilot(casa: &Path) -> PathBuf {
+    if let Some(dada) = env::var_os("COPILOT_CACHE_HOME").filter(|v| !v.is_empty()) {
+        return dada.into();
+    }
+    if cfg!(windows) {
+        return de_su_lugar("LOCALAPPDATA", casa, "AppData\\Local").join("copilot");
+    }
+    de_su_lugar("XDG_CACHE_HOME", casa, ".cache").join("copilot")
+}
+
+fn es_id(id: &str) -> bool {
+    id.len() >= 8 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
+/// Cuántos archivos de gustos de la persona se copian como mucho.
+const ARCHIVOS: usize = 2_000;
+
+fn quitar(ruta: &Path) {
+    let carpeta = ruta.symlink_metadata().is_ok_and(|m| m.is_dir());
+    let _ = if carpeta { fs::remove_dir_all(ruta) } else { fs::remove_file(ruta) };
+}
+
+/// Sin seguir enlaces: podrían traer algo de otra parte.
+fn copiar(de: &Path, a: &Path, quedan: &mut usize) -> io::Result<()> {
+    let Ok(datos) = de.symlink_metadata() else { return Ok(()) };
+    if datos.is_file() && *quedan > 0 {
+        *quedan -= 1;
+        fs::copy(de, a)?;
+    } else if datos.is_dir() {
+        fs::create_dir_all(a)?;
+        for entrada in fs::read_dir(de)?.flatten() {
+            copiar(&entrada.path(), &a.join(entrada.file_name()), quedan)?;
+        }
+    }
+    Ok(())
 }
 
 /// Donde guarda sus conversaciones y su sesión, en la carpeta personal de verdad y en la de mentira.
@@ -263,25 +456,31 @@ fn lugares(ia: Ia, casa: &Path, casa_propia: &Path) -> Option<(PathBuf, PathBuf)
     match ia {
         Ia::Claude => Some((de_su_lugar("CLAUDE_CONFIG_DIR", casa, ".claude"), casa_propia.join(".claude"))),
         Ia::Codex => Some((de_su_lugar("CODEX_HOME", casa, ".codex"), casa_propia.join(".codex"))),
-        Ia::Antigravity => None,
+        Ia::Copilot => Some((de_su_lugar("COPILOT_HOME", casa, ".copilot"), casa_propia.join(".copilot"))),
+        // OpenCode las tiene todas en una base: una sola no se puede llevar.
+        Ia::OpenCode | Ia::Antigravity => None,
     }
 }
 
 /// Una conversación que siguió encerrada, para retomarla sin bloqueo.
 pub fn devolver_conversacion(ia: Ia, casa: &Path, casa_propia: &Path, id: &str) -> io::Result<()> {
-    let limpia = id.len() >= 8 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    let Some((real, propia)) = lugares(ia, casa, casa_propia).filter(|_| limpia) else { return Ok(()) };
-    let donde = if ia == Ia::Codex { "sessions" } else { "projects" };
+    let Some((real, propia)) = lugares(ia, casa, casa_propia).filter(|_| es_id(id)) else { return Ok(()) };
+    let donde = conversaciones(ia);
     traer_conversacion(&propia.join(donde), &real.join(donde), id)
+}
+
+fn conversaciones(ia: Ia) -> &'static str {
+    match ia {
+        Ia::Codex => "sessions",
+        Ia::Copilot => "session-state",
+        _ => "projects",
+    }
 }
 
 /// Lo que en Windows no se puede montar en otra ruta: la IA trabaja con una carpeta suya, y su sesión va y viene.
 #[cfg(any(windows, all(test, target_os = "linux")))]
 pub mod copiada {
     use super::*;
-
-    /// Cuántos archivos de gustos de la persona se copian como mucho.
-    const ARCHIVOS: usize = 2_000;
 
     fn sesion(ia: Ia) -> &'static str {
         if ia == Ia::Codex { "auth.json" } else { ".credentials.json" }
@@ -296,6 +495,12 @@ pub mod copiada {
 
     /// La CLI la renueva, y al renovarla la anterior deja de servir: la más nueva queda en los dos lados.
     pub fn igualar_sesion(ia: Ia, casa: &Path, casa_propia: &Path) -> io::Result<()> {
+        match ia {
+            Ia::OpenCode => return devolver_sesion_de_opencode(casa, casa_propia),
+            // La suya no se renueva, y suele estar en el llavero.
+            Ia::Copilot => return Ok(()),
+            _ => {}
+        }
         let Some((real, propia)) = lugares(ia, casa, casa_propia) else { return Ok(()) };
         let (real, propia) = (real.join(sesion(ia)), propia.join(sesion(ia)));
         let (suya, copia) = (cuando(&real), cuando(&propia));
@@ -316,29 +521,35 @@ pub mod copiada {
         casa: &Path,
         casa_propia: &Path,
         carpeta: &Path,
-        sesion_previa: Option<&str>,
+        que: &PorAbrir,
     ) -> io::Result<Vec<(OsString, OsString)>> {
+        let sesion_previa = que.sesion_previa.as_deref();
+        if ia == Ia::OpenCode {
+            opencode(casa, casa_propia, &que.entorno)?;
+            let lugares = [("XDG_CONFIG_HOME", ".config"), ("XDG_DATA_HOME", ".local/share")];
+            let otros = [("XDG_STATE_HOME", ".local/state"), ("XDG_CACHE_HOME", ".cache")];
+            return Ok(lugares.iter().chain(&otros).map(|(n, l)| (n.into(), casa_propia.join(l).into())).collect());
+        }
         let Some((real, propia)) = lugares(ia, casa, casa_propia) else { return Ok(Vec::new()) };
         nucleo::crear_carpeta(&propia)?;
         igualar_sesion(ia, casa, casa_propia)?;
-        let (gustos, ajenos, conversaciones, variable): (&[&str], &[&str], _, _) = match ia {
+        let conversaciones = conversaciones(ia);
+        let (gustos, ajenos, variable): (&[&str], &[&str], _) = match ia {
             Ia::Claude => (
                 &["CLAUDE.md", "commands", "agents", "skills", "rules", "output-styles"],
                 &["settings.json", "settings.local.json", "hooks", "plugins"],
-                "projects",
                 "CLAUDE_CONFIG_DIR",
             ),
+            Ia::Copilot => (GUSTOS_DE_COPILOT, AJENAS_DE_COPILOT, "COPILOT_HOME"),
             _ => (
                 &["AGENTS.md", "AGENTS.override.md", "prompts", "skills"],
                 &["rules", "hooks.json", "plugins"],
-                "sessions",
                 "CODEX_HOME",
             ),
         };
         // Lo que dejó el turno anterior no manda en este.
         for nombre in gustos.iter().chain(ajenos) {
-            let suyo = propia.join(nombre);
-            let _ = if suyo.is_dir() { fs::remove_dir_all(suyo) } else { fs::remove_file(suyo) };
+            quitar(&propia.join(nombre));
         }
         let mut quedan = ARCHIVOS;
         for nombre in gustos {
@@ -350,6 +561,12 @@ pub mod copiada {
             let datos = fs::read(general).ok().and_then(|d| serde_json::from_slice(&d).ok());
             let limpio = sin_lo_ajeno(datos.unwrap_or(serde_json::json!({})), carpeta).to_string();
             escribir_privado(&propia.join(".claude.json"), limpio.as_bytes())?;
+        } else if ia == Ia::Copilot {
+            cuenta_de_copilot(&real, &propia)?;
+            return Ok(vec![
+                (variable.into(), propia.into()),
+                ("COPILOT_CACHE_HOME".into(), cache_de_copilot(casa).into()),
+            ]);
         } else {
             let config = fs::read_to_string(real.join("config.toml")).unwrap_or_default();
             escribir_privado(&propia.join("config.toml"), sin_servidores(&config).as_bytes())?;
@@ -359,26 +576,29 @@ pub mod copiada {
         }
         Ok(vec![(variable.into(), propia.into())])
     }
-
-    /// Sin seguir enlaces: podrían traer algo de otra parte.
-    fn copiar(de: &Path, a: &Path, quedan: &mut usize) -> io::Result<()> {
-        let Ok(datos) = de.symlink_metadata() else { return Ok(()) };
-        if datos.is_file() && *quedan > 0 {
-            *quedan -= 1;
-            fs::copy(de, a)?;
-        } else if datos.is_dir() {
-            fs::create_dir_all(a)?;
-            for entrada in fs::read_dir(de)?.flatten() {
-                copiar(&entrada.path(), &a.join(entrada.file_name()), quedan)?;
-            }
-        }
-        Ok(())
-    }
 }
 
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use contratos::aislamiento::Quien;
+
+    fn por_abrir(ia: Ia) -> PorAbrir {
+        PorAbrir {
+            proyecto: None,
+            quien: Quien::Ia(ia),
+            programa: String::new(),
+            argumentos: Vec::new(),
+            carpeta: PathBuf::new(),
+            escribe: true,
+            lecturas: Vec::new(),
+            ayudantes: None,
+            filtro: None,
+            sesion_previa: None,
+            entorno: Vec::new(),
+            servicios: Vec::new(),
+        }
+    }
 
     #[test]
     fn rf_90_de_la_configuracion_de_claude_entra_solo_lo_de_este_proyecto() {
@@ -404,7 +624,8 @@ mod pruebas {
         fs::create_dir_all(real.parent().unwrap()).unwrap();
         let con = |dia: u8, llave: &str| format!("{{\"last_refresh\":\"2026-01-{dia:02}\",\"k\":\"{llave}\"}}");
         fs::write(&real, con(1, "vieja")).unwrap();
-        let preparar = || copiada::preparar(Ia::Codex, &casa, &propia, Path::new("/p"), None).unwrap();
+        let que = por_abrir(Ia::Codex);
+        let preparar = || copiada::preparar(Ia::Codex, &casa, &propia, Path::new("/p"), &que).unwrap();
         preparar();
         assert_eq!(fs::read_to_string(&copia).unwrap(), con(1, "vieja"));
         // La CLI la renovó adentro, y además se dejó una regla que la aprobaría sola.

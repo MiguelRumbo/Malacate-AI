@@ -173,6 +173,8 @@ impl Mundo {
             claude: casa.join(".claude"),
             codex: casa.join(".codex"),
             gemini: casa.join(".gemini"),
+            opencode: casa.join(".config/opencode"),
+            copilot: casa.join(".copilot"),
             agentes: casa.join(".agents"),
         };
         let modulo =

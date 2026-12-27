@@ -180,8 +180,10 @@ impl<'a> Vista<'a> {
         match ia {
             Ia::Claude => self.claude(ruta),
             // Malacate lo abre sin confiar en la carpeta, y así no carga ninguno del proyecto.
-            Ia::Codex => Carga::No,
+            // OpenCode tampoco: la configuración del repositorio puede traer programas, y va junta con sus instrucciones.
+            Ia::Codex | Ia::OpenCode => Carga::No,
             Ia::Antigravity => self.antigravity(ruta),
+            Ia::Copilot => self.copilot(ruta),
         }
     }
 
@@ -218,6 +220,19 @@ impl<'a> Vista<'a> {
             // Sin decir cuándo, la CLI la descarta sin avisar.
             _ => Carga::No,
         }
+    }
+
+    fn copilot(&self, ruta: &str) -> Carga {
+        const SUYAS: &[&str] =
+            &["AGENTS.md", "CLAUDE.md", "GEMINI.md", ".claude/CLAUDE.md", ".github/copilot-instructions.md"];
+        if SUYAS.contains(&ruta) {
+            return Carga::Sola;
+        }
+        if !ruta.starts_with(".github/instructions/") || !ruta.ends_with(".instructions.md") {
+            return Carga::No;
+        }
+        let donde = campo(&cabecera(&leer(self.raiz, ruta).unwrap_or_default()).0, "applyTo");
+        if donde.is_none_or(|d| d.trim_matches(['"', '\'']) == "**") { Carga::Sola } else { Carga::SiToca }
     }
 
     fn tiene(&self, ruta: &str, nombre: &str) -> bool {

@@ -21,6 +21,7 @@ pub fn por_abrir(ia: Ia, programa: &str, pedido: &Pedido) -> PorAbrir {
         filtro: pedido.filtro.clone(),
         sesion_previa: pedido.sesion_previa.clone(),
         entorno: Vec::new(),
+        servicios: Vec::new(),
     }
 }
 
@@ -32,10 +33,14 @@ pub fn abrir<T: Traductor + 'static>(
     traductor: T,
     avisar: impl FnOnce(Option<&mut Encerrado>, T) -> T,
 ) -> Result<Box<dyn Sesion>, ErrorMotor> {
-    let (programa, carpeta) = (que.programa.clone(), que.carpeta.clone());
+    let (programa, carpeta, suyo) = (que.programa.clone(), que.carpeta.clone(), que.entorno.clone());
     let encerrado = aislamiento.encerrar(que).map_err(|e| ErrorMotor::Falla(e.to_string()))?;
     let Some(mut encerrado) = encerrado else {
-        return Ok(Box::new(SesionCli::abrir(&programa, &carpeta, quitar_entorno, avisar(None, traductor))?));
+        let traductor = avisar(None, traductor);
+        let argumentos = traductor.argumentos();
+        let abierta = Arranque::nuevo(&programa, &carpeta);
+        let arranque = Arranque { argumentos, quitar_entorno, agregar_entorno: &suyo, ..abierta };
+        return Ok(Box::new(SesionCli::abrir_con(&arranque, traductor)?));
     };
     let traductor = avisar(Some(&mut encerrado), traductor);
     let arranque = Arranque {
@@ -44,6 +49,8 @@ pub fn abrir<T: Traductor + 'static>(
         carpeta: &carpeta,
         quitar_entorno,
         entorno: Some(&encerrado.entorno),
+        agregar_entorno: &[],
+        salida: None,
     };
     let sesion = Box::new(SesionCli::abrir_con(&arranque, traductor)?);
     Ok(Box::new(SesionEncerrada::nueva(sesion, encerrado.guardia)))

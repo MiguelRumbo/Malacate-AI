@@ -305,7 +305,7 @@ impl Aprendizaje for ModuloAprendizaje {
             let otra = comparados.iter().filter(|(_, otra)| otra == ia).count() as u32;
             Preferida { ia: *ia, elegida, de: elegida + otra }
         };
-        let a_ciegas = [Ia::Claude, Ia::Codex, Ia::Antigravity].iter().map(preferida).filter(|p| p.de > 0).collect();
+        let a_ciegas = Ia::TODAS.iter().map(preferida).filter(|p| p.de > 0).collect();
         Ok(Aprendido { pausa, ajustes, por_saber, hacen_falta: HACEN_FALTA, a_ciegas })
     }
 

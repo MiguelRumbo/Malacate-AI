@@ -24,7 +24,7 @@ struct Turno {
 }
 
 pub fn motores() -> Motores {
-    [Ia::Claude, Ia::Codex, Ia::Antigravity].map(|ia| Arc::new(Simulada(ia)) as Arc<dyn Motor>).into()
+    Ia::TODAS.map(|ia| Arc::new(Simulada(ia)) as Arc<dyn Motor>).into()
 }
 
 /// Aparte de los de verdad, que en modo simulado no se tocan.
@@ -88,8 +88,8 @@ fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
         "No encontré nada que rompa algo.\n\nVEREDICTO: BIEN\n"
     };
     let mut pasos = vec![texto("Leo los cambios de esta copia.\n\n")];
-    // Antigravity contesta con texto, como la de verdad.
-    if pedido.formato.is_some() && ia != Ia::Antigravity {
+    // Las que hablan ACP contestan con texto, como las de verdad.
+    if pedido.formato.is_some() && matches!(ia, Ia::Claude | Ia::Codex) {
         let corrige = dicho.contains("CORREGIR");
         let dictamen = serde_json::json!({
             "veredicto": if corrige { "CORREGIR" } else { "BIEN" },
@@ -137,10 +137,10 @@ fn interpretar(ia: Ia, mensaje: &str) -> Option<Vec<EventoMotor>> {
         salida: Some(respuesta.len() as u64 / 4),
         ..Consumo::default()
     };
-    // Antigravity contesta con texto, como la de verdad.
+    // Las que hablan ACP contestan con texto, como las de verdad.
     let dicho = match ia {
-        Ia::Antigravity => texto(&format!("```json\n{respuesta}\n```")),
-        _ => EventoMotor::ConFormato(respuesta),
+        Ia::Claude | Ia::Codex => EventoMotor::ConFormato(respuesta),
+        _ => texto(&format!("```json\n{respuesta}\n```")),
     };
     // Unos segundos, para que se vea trabajar.
     let piensa = (0..12).map(|_| texto(" "));
@@ -441,7 +441,7 @@ fn con_skills(ia: Ia, pedido: &Pedido) -> Vec<EventoMotor> {
         veces: 1,
         fallas: 0,
         herramientas: Vec::new(),
-        tokens: (ia != Ia::Antigravity).then(|| vec![tokens]),
+        tokens: matches!(ia, Ia::Claude | Ia::Codex).then(|| vec![tokens]),
     };
     let suya = pedido.skills.first().map_or("recibos", |s| &s.nombre);
     let mut usos = vec![
@@ -535,7 +535,7 @@ impl Motor for Simulada {
         }
     }
     fn dice_que_carga(&self) -> bool {
-        self.0 != Ia::Antigravity
+        matches!(self.0, Ia::Claude | Ia::Codex)
     }
     fn version(&self) -> Result<String, ErrorMotor> {
         Ok("simulada".into())
@@ -545,7 +545,14 @@ impl Motor for Simulada {
             id: id.into(),
             nombre: nombre.into(),
             esfuerzos: esfuerzos.iter().map(|e| e.to_string()).collect(),
+            local: id.starts_with("ollama/"),
         };
+        if self.0 == Ia::OpenCode {
+            return Ok(vec![
+                modelo("ollama/de-prueba:7b", "De prueba 7B · Ollama", &[]),
+                modelo("openrouter/abierto", "Abierto · openrouter", &["low", "high"]),
+            ]);
+        }
         Ok(vec![modelo("grande", "Grande", &["low", "medium", "high"]), modelo("ligero", "Ligero", &[])])
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
@@ -567,6 +574,7 @@ impl Motor for Simulada {
                 ventana(Some("Gemini"), 10_080, 8.0),
                 ventana(Some("Claude y GPT"), 300, 0.0),
             ],
+            Ia::OpenCode | Ia::Copilot => return Err(ErrorMotor::NoDisponible("no informa su cuota".into())),
         })
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {

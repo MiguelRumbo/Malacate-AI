@@ -1,4 +1,4 @@
-//! Contrato de `aislamiento`, versión 0.2.0. Lo que el sistema no deja hacer a una IA, aunque lo intente (ADR 0042 y 0045).
+//! Contrato de `aislamiento`, versión 0.3.0. Lo que el sistema no deja hacer a una IA, aunque lo intente (ADR 0042, 0045 y 0046).
 
 use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use serde::{Deserialize, Serialize};
@@ -162,6 +162,9 @@ pub struct PorAbrir {
     pub sesion_previa: Option<String>,
     /// Lo que se le agrega a su entorno.
     pub entorno: Vec<(OsString, OsString)>,
+    /// Los servidores del modelo que se eligió, por su nombre y su puerto. Cuentan en todos los niveles: sin ellos no
+    /// contesta.
+    pub servicios: Vec<(String, u16)>,
 }
 
 /// Vive mientras corre lo encerrado. Al soltarla se cierra lo que se abrió para ello.

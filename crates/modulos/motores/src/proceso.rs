@@ -3,6 +3,7 @@
 use contratos::motores::ErrorMotor;
 use serde_json::Value;
 use std::ffi::OsString;
+use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -14,6 +15,8 @@ use std::time::{Duration, Instant};
 const DESPEDIDA: Duration = Duration::from_secs(3);
 const RESPIRO: Duration = Duration::from_millis(20);
 const LINEA_MAXIMA: u64 = 16 * 1024 * 1024;
+/// La clave con que llega una línea de su salida de errores. Las CLI no la usan.
+pub const AVISO: &str = "malacate_aviso";
 
 pub struct Arranque<'a> {
     pub programa: &'a str,
@@ -23,6 +26,25 @@ pub struct Arranque<'a> {
     pub quitar_entorno: &'a [&'a str],
     /// `None`: el de Malacate. Lo encerrado trae el suyo y no recibe nada más.
     pub entorno: Option<&'a [(OsString, OsString)]>,
+    /// Se suma al que tenga.
+    pub agregar_entorno: &'a [(OsString, OsString)],
+    /// A dónde va su salida, si no se lee mientras trabaja: hay CLI que al cerrar pierden lo que un tubo no alcanzó a
+    /// llevarse.
+    pub salida: Option<&'a File>,
+}
+
+impl<'a> Arranque<'a> {
+    pub fn nuevo(programa: &'a str, carpeta: &'a Path) -> Self {
+        Self {
+            programa,
+            argumentos: Vec::new(),
+            carpeta,
+            quitar_entorno: &[],
+            entorno: None,
+            agregar_entorno: &[],
+            salida: None,
+        }
+    }
 }
 
 pub enum Llegada {
@@ -40,6 +62,11 @@ pub struct Proceso {
 
 impl Proceso {
     pub fn abrir(arranque: &Arranque<'_>) -> Result<Self, ErrorMotor> {
+        Self::abrir_con(arranque, false)
+    }
+
+    /// `con_avisos`: lo que escribe como error llega también como mensajes, línea por línea.
+    pub fn abrir_con(arranque: &Arranque<'_>, con_avisos: bool) -> Result<Self, ErrorMotor> {
         let programa = buscar(arranque.programa)?;
         // Si la app muere de golpe, la CLI muere con ella. Vale para el hilo que la abre: debe vivir tanto como ella.
         #[cfg(target_os = "linux")]
@@ -57,7 +84,10 @@ impl Proceso {
             .args(&arranque.argumentos)
             .current_dir(arranque.carpeta)
             .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
+            .stdout(match arranque.salida {
+                Some(archivo) => archivo.try_clone().map(Stdio::from).map_err(|e| ErrorMotor::Falla(e.to_string()))?,
+                None => Stdio::piped(),
+            })
             .stderr(Stdio::piped());
         if let Some(entorno) = arranque.entorno {
             orden.env_clear().envs(entorno.iter().map(|(n, v)| (n, v)));
@@ -65,6 +95,7 @@ impl Proceso {
         for variable in arranque.quitar_entorno {
             orden.env_remove(variable);
         }
+        orden.envs(arranque.agregar_entorno.iter().map(|(n, v)| (n, v)));
         // En su propio grupo, para poder cerrar también lo que la CLI abra.
         #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut orden, 0);
@@ -83,9 +114,11 @@ impl Proceso {
                 }
             }
         });
-        let salida = hijo.stdout.take().expect("salida pedida");
         let (enviar, lineas) = mpsc::sync_channel::<String>(1024);
+        let de_avisos = con_avisos.then(|| enviar.clone());
+        let salida = hijo.stdout.take();
         thread::spawn(move || {
+            let Some(salida) = salida else { return };
             let mut lector = BufReader::new(salida);
             let mut linea = Vec::new();
             while lector.by_ref().take(LINEA_MAXIMA).read_until(b'\n', &mut linea).is_ok_and(|n| n > 0) {
@@ -101,7 +134,10 @@ impl Proceso {
         });
         let avisos = hijo.stderr.take().expect("errores pedidos");
         let (avisar, errores) = mpsc::channel();
-        thread::spawn(move || avisar.send(ultimas_lineas(avisos)));
+        thread::spawn(move || {
+            let aparte = Aparte { tubo: avisos, linea: Vec::new(), enviar: de_avisos };
+            avisar.send(ultimas_lineas(aparte))
+        });
         Ok(Self { hijo, entrada: Some(entrada), lineas, errores })
     }
 
@@ -278,6 +314,31 @@ pub fn ejecutar(arranque: &Arranque<'_>, limite: Duration) -> Result<String, Err
             Ok(None) => return Err(ErrorMotor::NoDisponible(format!("{} no terminó", arranque.programa))),
             _ => return Err(ErrorMotor::NoDisponible(proceso.motivo())),
         }
+    }
+}
+
+/// Pasa cada línea conforme se lee. Si nadie las recoge se pierden: la CLI no debe esperar por esto.
+struct Aparte<R> {
+    tubo: R,
+    linea: Vec<u8>,
+    enviar: Option<mpsc::SyncSender<String>>,
+}
+
+impl<R: Read> Read for Aparte<R> {
+    fn read(&mut self, donde: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.tubo.read(donde)?;
+        let Some(enviar) = &self.enviar else { return Ok(n) };
+        for letra in &donde[..n] {
+            if *letra != b'\n' {
+                if self.linea.len() < 8_192 {
+                    self.linea.push(*letra);
+                }
+                continue;
+            }
+            let linea = String::from_utf8_lossy(&std::mem::take(&mut self.linea)).into_owned();
+            let _ = enviar.try_send(serde_json::json!({ AVISO: linea }).to_string());
+        }
+        Ok(n)
     }
 }
 

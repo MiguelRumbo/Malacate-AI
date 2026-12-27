@@ -90,8 +90,8 @@ pub struct Reglas {
     pub sitios: Vec<String>,
     /// De este equipo.
     pub puertos: HashSet<u16>,
-    /// El servidor que la persona le puso a su IA: puede estar en su red.
-    pub servidor: Option<(String, u16)>,
+    /// Los servidores que la persona le puso a su IA: pueden estar en su red.
+    pub servidores: Vec<(String, u16)>,
 }
 
 impl Reglas {
@@ -102,7 +102,7 @@ impl Reglas {
             todos.extend(sitios.iter().cloned());
         }
         let puertos = if nivel == Nivel::SoloMirar { HashSet::new() } else { puertos.iter().copied().collect() };
-        Self { todo_internet: nivel == Nivel::Protegido, sitios: todos, puertos, servidor: None }
+        Self { todo_internet: nivel == Nivel::Protegido, sitios: todos, puertos, servidores: Vec::new() }
     }
 
     fn en_la_lista(&self, sitio: &str) -> bool {
@@ -123,7 +123,7 @@ impl Reglas {
                 Err("es un programa de este equipo")
             };
         }
-        let suyo = self.servidor.as_ref().is_some_and(|(s, p)| *s == sitio && *p == puerto);
+        let suyo = self.servidores.iter().any(|(s, p)| *s == sitio && *p == puerto);
         if !suyo && !self.todo_internet && !self.en_la_lista(&sitio) {
             return Err("no está entre los sitios permitidos");
         }

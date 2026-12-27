@@ -41,8 +41,12 @@ pub fn valorar(ia: Ia, modelo: Option<&str>, dia: &str, c: &Consumo) -> Valor {
     if [nueva, leida, escrita, salida] == [0; 4] {
         return Valor::default();
     }
+    // Lo que corre en este equipo no tiene precio, y no es que falte.
+    if ia == Ia::OpenCode && modelo.is_some_and(en_casa) {
+        return Valor::default();
+    }
     let modelo = modelo.map(|m| en_la_lista(ia, m));
-    let filas = || PRECIOS.iter().filter(|p| Some(p.modelo.as_str()) == modelo);
+    let filas = || PRECIOS.iter().filter(|p| Some(p.modelo.as_str()) == modelo.as_deref());
     let vigente = filas().map(|p| p.vigente_desde.as_str()).filter(|desde| *desde <= dia).max();
     let Some(desde) = vigente.or_else(|| filas().map(|p| p.vigente_desde.as_str()).min()) else {
         return Valor { sin_precio: true, ..Valor::default() };
@@ -61,7 +65,12 @@ pub fn valorar(ia: Ia, modelo: Option<&str>, dia: &str, c: &Consumo) -> Valor {
         + salida * i128::from(precio.salida);
     let sin_cache = (nueva + leida + escrita) * i128::from(precio.entrada) + salida * i128::from(precio.salida);
     // Antigravity no publica precio por token: lo de Anthropic es una lista de referencia.
-    let prestado = ia == Ia::Antigravity && precio.modelo.starts_with("claude-");
+    let prestado = match ia {
+        Ia::Antigravity => precio.modelo.starts_with("claude-"),
+        // Copilot cobra por créditos, y con OpenCode depende de cada proveedor.
+        Ia::OpenCode | Ia::Copilot => true,
+        Ia::Claude | Ia::Codex => false,
+    };
     let otra_escritura = escrita > 0 && precio.escritura_larga.is_some();
     Valor {
         equivalente: redondear(costo),
@@ -72,8 +81,25 @@ pub fn valorar(ia: Ia, modelo: Option<&str>, dia: &str, c: &Consumo) -> Valor {
     }
 }
 
+fn en_la_lista(ia: Ia, modelo: &str) -> String {
+    // «openrouter/anthropic/claude-x»: de quien lo ofrece solo importa el modelo. Copilot escribe «claude-x-4.5».
+    let suyo = match ia {
+        Ia::OpenCode => modelo.rsplit('/').next().unwrap_or(modelo),
+        _ => modelo,
+    };
+    if ia == Ia::Copilot && suyo.starts_with("claude-") {
+        return sin_adornos(ia, &suyo.replace('.', "-")).to_string();
+    }
+    sin_adornos(ia, suyo).to_string()
+}
+
+/// Con estos programas OpenCode usa los modelos de este equipo. Los de Ollama que terminan en `cloud` corren en internet.
+fn en_casa(modelo: &str) -> bool {
+    ["ollama/", "lmstudio/", "llama.cpp/"].iter().any(|p| modelo.starts_with(p)) && !modelo.ends_with("cloud")
+}
+
 /// Solo quita lo que no cambia el precio; cualquier otra diferencia deja al modelo sin precio.
-fn en_la_lista(ia: Ia, modelo: &str) -> &str {
+fn sin_adornos(ia: Ia, modelo: &str) -> &str {
     if modelo.starts_with("claude-") {
         let modelo = modelo.strip_suffix("[1m]").unwrap_or(modelo);
         let fecha = |f: &str| f.len() == 8 && f.bytes().all(|b| b.is_ascii_digit());

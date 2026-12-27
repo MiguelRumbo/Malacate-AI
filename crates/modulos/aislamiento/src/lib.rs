@@ -176,7 +176,8 @@ impl ModuloAislamiento {
     #[cfg(target_os = "linux")]
     fn armar(&self, nivel: Nivel, r: &Restricciones, que: PorAbrir) -> Result<Encerrado, ErrorAislamiento> {
         use linux::{ComoGit, Pedido, Propio, Salida};
-        let es_agy = que.quien == Quien::Ia(Ia::Antigravity);
+        let quien = que.quien;
+        let es_agy = quien == Quien::Ia(Ia::Antigravity);
         let pasajera = Pasajera::nueva(&self.datos.join("encierros/pasajeras")).map_err(fallo)?;
         let casa = ruta_real(&self.casa).map_err(fallo)?;
         let carpeta = ruta_real(&que.carpeta).map_err(fallo)?;
@@ -189,8 +190,7 @@ impl ModuloAislamiento {
                 // Repite la ruta del proyecto: dos proyectos nunca comparten sus conversaciones.
                 let de_agy =
                     self.datos.join("antigravity").join(carpeta.strip_prefix("/").unwrap_or(&carpeta)).join(".agy");
-                let previa = que.sesion_previa.as_deref();
-                propias::de(ia, &casa, &casa_propia, &pasajera.0, &de_agy, &carpeta, previa).map_err(fallo)?
+                propias::de(ia, &casa, &casa_propia, &pasajera.0, &de_agy, &carpeta, &que).map_err(fallo)?
             }
             _ => propias::Propias::ninguna(),
         };
@@ -222,7 +222,7 @@ impl ModuloAislamiento {
             escribe,
             guarda: &pasajera.0,
             git: if es_agy { ComoGit::Fijo } else { ComoGit::Guardar },
-            clave: suyas.clave,
+            clave: &suyas.clave,
             de_malacate,
             salida,
             entorno,
@@ -231,7 +231,9 @@ impl ModuloAislamiento {
         let nota = if nivel == Nivel::Abierto { String::new() } else { alcance(nivel, escribe, &r.sitios) };
         let programa = nucleo::buscar_programa(linux::BWRAP).ok_or_else(|| fallo("falta bubblewrap"))?;
         let (argumentos, entorno) = (encierro.argumentos.clone(), encierro.entorno.clone());
-        let guardia = Box::new(Con { encierro, _pasajera: pasajera });
+        // Lo demás de cada IA se monta; la sesión de OpenCode se copia, porque junta las de todos sus proveedores.
+        let copiada = (quien == Quien::Ia(Ia::OpenCode)).then_some((casa, casa_propia));
+        let guardia = Box::new(Con { encierro, copiada, _pasajera: pasajera });
         Ok(Encerrado { programa, argumentos, entorno, nota, guardia })
     }
 
@@ -250,8 +252,7 @@ impl ModuloAislamiento {
         let mut entorno = self.suyo(r, &que);
         let ia = if let Quien::Ia(ia) = que.quien { Some(ia) } else { None };
         if let Some(ia) = ia {
-            let previa = que.sesion_previa.as_deref();
-            entorno.extend(propias::copiada::preparar(ia, &casa, &casa_propia, &carpeta, previa).map_err(fallo)?);
+            entorno.extend(propias::copiada::preparar(ia, &casa, &casa_propia, &carpeta, &que).map_err(fallo)?);
         }
         if ia == Some(Ia::Claude) {
             // La consola de Git no abre dentro del bloqueo de Windows: Claude usa PowerShell.
@@ -259,7 +260,10 @@ impl ModuloAislamiento {
         }
         let (reglas, _) = self.reglas(nivel, r, &que);
         let salida = red::Red::abrir_en_puerto(reglas, self.anotar(que.proyecto)).map_err(fallo)?;
-        let de_malacate = de_malacate(&que);
+        let mut de_malacate = de_malacate(&que);
+        if ia == Some(Ia::Copilot) {
+            de_malacate.push(propias::cache_de_copilot(&casa));
+        }
         let lecturas = [que.lecturas, self.vigentes(&r.leer, false)].concat();
         let encierro = windows::encerrar(windows::Pedido {
             programa: &que.programa,
@@ -314,11 +318,11 @@ impl ModuloAislamiento {
         let mut reglas = Reglas::de(nivel, ia.map_or(&[], propias::sitios), &r.sitios, &r.puertos);
         let llaves = [que.ayudantes.as_ref().and_then(|a| a.llave.as_deref()), que.filtro.as_ref().map(|f| &*f.llave)];
         reglas.puertos.extend(llaves.into_iter().flatten().filter_map(puerto_de));
-        if let Some((sitio, puerto)) = ia.and_then(propias::servidor_propio) {
+        for (sitio, puerto) in ia.and_then(propias::servidor_propio).into_iter().chain(que.servicios.iter().cloned()) {
             if sitio == "localhost" || sitio.starts_with("127.") {
                 reglas.puertos.insert(puerto);
             } else {
-                reglas.servidor = Some((sitio, puerto));
+                reglas.servidores.push((sitio, puerto));
             }
         }
         let puertos = reglas.puertos.iter().copied().collect();
@@ -331,11 +335,10 @@ impl ModuloAislamiento {
             Ok(con) => Soporte::Real(con),
             Err(por_que) => Soporte::No(por_que),
         };
-        let todas = [Ia::Claude, Ia::Codex, Ia::Antigravity];
         Ok(Proteccion {
             nivel: restricciones.nivel.unwrap_or_else(Self::sin_elegir),
             soporte,
-            sin_ellas: todas.into_iter().filter_map(|ia| Some((ia, self.puede(ia).err()?))).collect(),
+            sin_ellas: Ia::TODAS.into_iter().filter_map(|ia| Some((ia, self.puede(ia).err()?))).collect(),
             intentos: self.registro.de(proyecto),
             restricciones,
         })
@@ -346,6 +349,7 @@ impl ModuloAislamiento {
 #[cfg(target_os = "linux")]
 struct Con {
     encierro: linux::Encierro,
+    copiada: Option<(PathBuf, PathBuf)>,
     _pasajera: Pasajera,
 }
 
@@ -353,6 +357,15 @@ struct Con {
 impl Guardia for Con {
     fn al_terminar(&mut self) -> Option<String> {
         self.encierro.al_terminar()
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Con {
+    fn drop(&mut self) {
+        if let Some((casa, propia)) = &self.copiada {
+            let _ = propias::devolver_sesion_de_opencode(casa, propia);
+        }
     }
 }
 
@@ -482,6 +495,7 @@ impl Aislamiento for ModuloAislamiento {
             filtro: None,
             sesion_previa: None,
             entorno: Vec::new(),
+            servicios: Vec::new(),
         };
         let argumentos = que.argumentos.clone();
         let encerrado = self.encerrar(que)?;

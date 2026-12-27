@@ -49,25 +49,29 @@ pub enum Tarea {
     Otra,
 }
 
-/// Quién hizo el modelo, no el programa: Antigravity también ofrece Claude.
+/// Quién hizo el modelo, no el programa: Antigravity y Copilot también ofrecen Claude.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Empresa {
     Anthropic,
     OpenAi,
     Google,
+    /// Los modelos abiertos, o uno que elige la propia CLI.
+    Otra,
 }
 
 impl Empresa {
     pub fn de(ia: Ia, modelo: Option<&str>) -> Self {
         let modelo = modelo.unwrap_or_default().to_lowercase();
+        let dice = |partes: &[&str]| partes.iter().any(|m| modelo.contains(m));
         match ia {
             Ia::Claude => Self::Anthropic,
             Ia::Codex => Self::OpenAi,
-            Ia::Antigravity if ["claude", "opus", "sonnet", "haiku"].iter().any(|m| modelo.contains(m)) => {
-                Self::Anthropic
-            }
-            Ia::Antigravity if modelo.contains("gpt") => Self::OpenAi,
+            _ if dice(&["claude", "opus", "sonnet", "haiku"]) => Self::Anthropic,
+            // `gpt-oss` es abierto, pero lo hizo la misma empresa.
+            _ if dice(&["gpt"]) => Self::OpenAi,
             Ia::Antigravity => Self::Google,
+            _ if dice(&["gemini", "gemma"]) => Self::Google,
+            _ => Self::Otra,
         }
     }
 }

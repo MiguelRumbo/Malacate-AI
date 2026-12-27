@@ -41,6 +41,7 @@ pub fn correr(
         filtro: None,
         sesion_previa: None,
         entorno: Vec::new(),
+        servicios: Vec::new(),
     };
     let encerrado = aislamiento.encerrar(que).map_err(|e| Causa::Comando { salida: e.to_string() })?;
     correr_hasta(orden, encerrado.as_ref(), carpeta, corta, LIMITE)
