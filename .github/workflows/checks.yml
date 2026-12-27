@@ -90,11 +90,41 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test -p aislamiento --locked
 
+  # OpenCode y Copilot de verdad, contra un modelo de mentira en la misma máquina: sin cuentas y sin gastar (ADR 0046).
+  ias:
+    name: OpenCode y Copilot (${{ matrix.maquina }})
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [ubuntu-24.04, windows-11-arm]
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      COPILOT_PROVIDER_BASE_URL: http://127.0.0.1:11434/v1
+      COPILOT_MODEL: mentira:1b
+      COPILOT_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Las versiones con que se probó. Al subirlas aquí se ve si cambió lo que Malacate espera de ellas.
+      - run: npm install --global opencode-ai@1.19.6 @github/copilot@1.0.129
+      - run: cargo test -p motores --locked -- --ignored --nocapture opencode:: copilot::
+      - run: cargo test -p ensayo --locked --test encerradas -- --ignored --nocapture
+
   # El ruleset de main exige solo este. Un trabajo nuevo se agrega a `needs`.
   listo:
     name: Todo en verde
     if: always()
-    needs: [rust, windows, aislamiento, pantalla]
+    needs: [rust, windows, aislamiento, ias, pantalla]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
