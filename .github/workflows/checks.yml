@@ -121,7 +121,9 @@ jobs:
       - run: npm install --prefix "$HOME/.config/opencode" @opencode-ai/plugin@1.19.6
         shell: bash
       - run: "cargo test -p motores --locked -- --ignored --nocapture opencode:: copilot::"
-      - run: cargo test -p ensayo --locked --test encerradas -- --ignored --nocapture
+      # Aunque lo anterior falle: son fallas distintas.
+      - if: ${{ !cancelled() }}
+        run: cargo test -p ensayo --locked --test encerradas -- --ignored --nocapture
 
   # El ruleset de main exige solo este. Un trabajo nuevo se agrega a `needs`.
   listo:

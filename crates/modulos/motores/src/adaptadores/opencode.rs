@@ -697,8 +697,9 @@ mod pruebas {
         assert_eq!(gastado(&eventos).iter().map(sin_escrita).collect::<Vec<_>>(), [sin_escrita(&uno)]);
 
         // Un comando que no lleva programa también se consulta, y con el nombre que tiene.
-        let vacia = "usa bash {\"command\":\"> a.txt\",\"description\":\"x\"}";
-        let espera = Accion::Ejecutar { comando: "> a.txt".into(), carpeta: Some(carpeta.clone()) };
+        let comando = if cfg!(windows) { "[IO.File]::WriteAllText('a.txt','')" } else { "> a.txt" };
+        let vacia = &format!("usa bash {}", json!({"command": comando, "description": "x"}));
+        let espera = Accion::Ejecutar { comando: comando.into(), carpeta: Some(carpeta.clone()) };
         consultado(&carpeta);
         let (eventos, pedidas) = turno(&motor, pedido(Modo::Preguntar, vacia), |_| false);
         assert_eq!(pedidas, std::slice::from_ref(&espera), "{eventos:?}");
@@ -706,7 +707,7 @@ mod pruebas {
         assert_eq!(std::fs::read_to_string(carpeta.join("a.txt")).unwrap(), "hola\n");
         assert_eq!(eventos.last(), Some(&E::Fin));
         assert!(
-            eventos.iter().any(|e| matches!(e, E::AccionInicia { que, .. } if que == "bash: > a.txt")),
+            eventos.iter().any(|e| matches!(e, E::AccionInicia { que, .. } if *que == format!("bash: {comando}"))),
             "{eventos:?}"
         );
         assert!(eventos.iter().any(|e| matches!(e, E::AccionTermina { bien: false, .. })));
