@@ -12,13 +12,26 @@ use de_mentira::{MODELO, proyecto, recibido, texto, turno};
 use motores::{MotorCopilot, MotorOpenCode};
 use nucleo::Base;
 use serde_json::json;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError};
 
 const AFUERA: &str = "malacate-de-mentira.txt";
 
 fn casa() -> PathBuf {
     std::env::home_dir().unwrap()
+}
+
+/// Lo que la CLI anotó por dentro: sin eso, una falla que solo pasa en GitHub no se entiende.
+fn ensenar_registros(carpeta: &Path) {
+    for ruta in std::fs::read_dir(carpeta).into_iter().flatten().flatten().map(|e| e.path()) {
+        if ruta.is_dir() {
+            ensenar_registros(&ruta);
+        } else if ruta.extension().is_some_and(|e| e == "log") {
+            let texto = std::fs::read_to_string(&ruta).unwrap_or_default();
+            let lineas: Vec<&str> = texto.lines().collect();
+            println!("== {}\n{}", ruta.display(), lineas[lineas.len().saturating_sub(40)..].join("\n"));
+        }
+    }
 }
 
 /// Lo que vale para las dos: contesta con el modelo de este equipo, escribe en el proyecto, no ve la carpeta personal y
@@ -55,6 +68,9 @@ fn trabaja_encerrada(motor: impl FnOnce(Arc<dyn Aislamiento>) -> Box<dyn Motor>,
     let desde = std::time::Instant::now();
     let mensaje = format!("usa {consola} {}", json!({"command": comando, "description": "x"}));
     let (eventos, _) = turno(&*motor, pedido(&mensaje, None), |_| true);
+    if eventos.last() != Some(&EventoMotor::Fin) {
+        ensenar_registros(datos.path());
+    }
     assert_eq!(eventos.last(), Some(&EventoMotor::Fin), "{eventos:?}\n{:?}", modulo.leer(1).unwrap().intentos);
     println!("primer turno: {:?}", desde.elapsed());
     assert!(texto(&eventos).contains("Listo") && !format!("{eventos:?}").contains("SECRETO"), "{eventos:?}");

@@ -154,6 +154,26 @@ fn rf_90_conversa_y_los_guiones_de_npm_abren_con_sus_argumentos() {
     assert_eq!(orden(&salida).status().unwrap().code(), Some(7));
 }
 
+/// OpenCode levanta un servidor y se conecta a él.
+#[test]
+fn rf_96_un_programa_encerrado_se_habla_a_si_mismo_y_no_a_este_equipo() {
+    let e = escena();
+    e.modulo.cambiar(1, con(Nivel::Cerrado)).unwrap();
+    let ajeno = std::net::TcpListener::bind("127.0.0.2:0").unwrap();
+    let puerto = ajeno.local_addr().unwrap().port();
+    let guion = format!(
+        "foreach ($s in '127.0.0.1','127.0.0.2') {{ try {{ $l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Parse($s),0); \
+         $l.Start(); $c=[Net.Sockets.TcpClient]::new(); $c.Connect($s,$l.LocalEndpoint.Port); \"propio $s $($c.Connected)\" }} \
+         catch {{ \"propio $s $($_.Exception.Message)\" }} }}; \
+         foreach ($s in '127.0.0.1','127.0.0.2') {{ try {{ $c=[Net.Sockets.TcpClient]::new(); $c.Connect($s,{puerto}); \
+         \"ajeno $s $($c.Connected)\" }} catch {{ \"ajeno $s $($_.Exception.Message)\" }} }}; \"NO_PROXY=$env:NO_PROXY\""
+    );
+    let dicho = corre(&e, &guion);
+    println!("{dicho}");
+    assert!(dicho.contains("propio 127.0.0.2 True"), "{dicho}");
+    assert!(!dicho.contains("ajeno 127.0.0.2 True"), "{dicho}");
+}
+
 #[test]
 fn rf_90_dice_a_quien_no_puede_encerrar() {
     let e = escena();
