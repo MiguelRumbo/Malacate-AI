@@ -995,7 +995,7 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 - [Claude] Los subagentes de OpenCode quedan negados fuera de Acceso completo: lo que preguntan no llega a Malacate.
 
 **Hecho:** los dos motores, su aislamiento, la pantalla, RF-96 a RF-98, la [guía](guias/opencode-y-copilot.md) y la versión 0.3.0.
-**Comprobado:** con OpenCode 1.19.6 y Copilot 1.0.129 de verdad y un modelo de mentira: los cuatro modos, un sí, un no, retomar, detenerse por cuota y el filtro.
+**Comprobado:** con OpenCode 1.19.6 y Copilot 1.0.129 de verdad y un modelo de mentira: los cuatro modos, un sí, un no, retomar, detenerse por cuota y el filtro. En la ventana, en Linux y con «Protegido»: OpenCode creó un archivo, pidió permiso para publicar, llegó a su límite y Copilot siguió en el mismo hilo.
 **Encontrado:** OpenCode no consulta por `> archivo` → L-0030. Ollama recorta la conversación sin avisar si abre el modelo con poco espacio: ahora se revisa antes.
 **Sin comprobar:** Copilot con una cuenta; OpenCode con un modelo real, porque la nube no deja bajar Ollama.
 **Imprevisto:** en un equipo limpio, OpenCode tarda más de un minuto la primera vez → L-0031.

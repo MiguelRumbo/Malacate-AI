@@ -3,7 +3,7 @@ import type { Ia, QueDice } from "../contratos";
 /** Todo el texto que ve la persona vive aquí. */
 export const textos = {
   app: "Malacate",
-  ias: { Claude: "Claude", Codex: "Codex", Antigravity: "Antigravity", OpenCode: "OpenCode", Copilot: "GitHub Copilot" },
+  ias: { Claude: "Claude", Codex: "Codex", Antigravity: "Antigravity", OpenCode: "OpenCode", Copilot: "Copilot" },
   accion: {
     enMarcha: "En marcha",
     fallo: "Falló",
