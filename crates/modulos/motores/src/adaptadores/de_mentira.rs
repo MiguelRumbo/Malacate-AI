@@ -179,7 +179,9 @@ pub fn filtro(carpeta: &Path, pasa: bool) -> Filtro {
             anota.display()
         );
         (
-            "powershell.exe".into(),
+            // Encerrada, solo vale con su ruta entera.
+            PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default())
+                .join("System32\\WindowsPowerShell\\v1.0\\powershell.exe"),
             dice,
             vec!["-NoProfile".into(), "-ExecutionPolicy".into(), "Bypass".into(), "-File".into()],
         )
