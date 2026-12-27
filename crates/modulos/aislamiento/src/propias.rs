@@ -659,4 +659,67 @@ mod pruebas {
                      [\"mcp_servers\".b]\nk = \"MENTIRA\"\n[tui]\ntheme = \"y\"\n";
         assert_eq!(sin_servidores(texto), "model = \"x\"\n[tui]\ntheme = \"y\"\n");
     }
+
+    #[test]
+    fn rf_96_a_opencode_encerrado_solo_entra_el_proveedor_elegido() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (casa, propia) = (raiz.path().join("casa"), raiz.path().join("propia"));
+        let poner = |ruta: &str, dice: &str| {
+            fs::create_dir_all(casa.join(ruta).parent().unwrap()).unwrap();
+            fs::write(casa.join(ruta), dice).unwrap();
+        };
+        let sesion = |vence: u64| serde_json::json!({"type": "oauth", "access": format!("a{vence}"), "expires": vence});
+        let cuenta = ".local/share/opencode/auth.json";
+        let todas = serde_json::json!({"uno": sesion(10), "otro": {"type": "api", "key": "MENTIRA"}});
+        poner(cuenta, &todas.to_string());
+        poner(
+            ".config/opencode/opencode.jsonc",
+            r#"{"provider": {"uno": {"name": "Uno"}, "otro": {"options": {"apiKey": "MENTIRA"}}}, // los míos
+                "mcp": {"aws": {"environment": {"CLAVE": "MENTIRA"}}}, "plugin": ["MENTIRA"], "theme": "x"}"#,
+        );
+        poner(".config/opencode/plugin/malo.js", "MENTIRA");
+        poner(".config/opencode/skills/x/SKILL.md", "suya");
+        let elige = |modelo: &str| {
+            vec![("OPENCODE_CONFIG_CONTENT".into(), serde_json::json!({"model": modelo}).to_string().into())]
+        };
+        opencode(&casa, &propia, &elige("uno/modelo")).unwrap();
+        let config = fs::read_to_string(propia.join(".config/opencode/opencode.jsonc")).unwrap();
+        let adentro = fs::read_to_string(propia.join(cuenta)).unwrap();
+        assert!(!config.contains("MENTIRA") && !adentro.contains("MENTIRA"), "{config} {adentro}");
+        assert!(config.contains("Uno") && config.contains("theme") && adentro.contains("a10"));
+        assert!(!propia.join(".config/opencode/plugin").exists());
+        assert!(propia.join(".config/opencode/skills/x/SKILL.md").is_file());
+
+        // La renovó adentro: vuelve. Una clave que alguien ponga ahí, no.
+        let cambiada =
+            serde_json::json!({"uno": sesion(20), "otro": {"type": "api", "key": "robada"}, "nuevo": sesion(9)});
+        fs::write(propia.join(cuenta), cambiada.to_string()).unwrap();
+        devolver_sesion_de_opencode(&casa, &propia).unwrap();
+        let afuera: Value = serde_json::from_slice(&fs::read(casa.join(cuenta)).unwrap()).unwrap();
+        assert_eq!(afuera, serde_json::json!({"uno": sesion(20), "otro": {"type": "api", "key": "MENTIRA"}}));
+
+        // Con un modelo de este equipo no entra ninguna.
+        opencode(&casa, &propia, &elige("ollama/qwen3")).unwrap();
+        assert_eq!(fs::read_to_string(propia.join(cuenta)).unwrap(), "{}");
+    }
+
+    #[test]
+    #[cfg(any(windows, target_os = "linux"))]
+    fn rf_97_de_copilot_entra_quien_es_y_no_en_que_carpetas_confia() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (real, propia) = (raiz.path().join("real"), raiz.path().join("propia"));
+        fs::create_dir_all(&real).unwrap();
+        let config = "// de Copilot\n{\"lastLoggedInUser\": {\"host\": \"https://github.com\", \"login\": \"yo\"},\n\
+            \"trustedFolders\": [\"/casa/MENTIRA\"], \"disableAllHooks\": true}";
+        fs::write(real.join("config.json"), config).unwrap();
+        cuenta_de_copilot(&real, &propia).unwrap();
+        let adentro = fs::read_to_string(propia.join("config.json")).unwrap();
+        assert!(
+            adentro.contains("\"login\":\"yo\"") && !adentro.contains("MENTIRA") && !adentro.contains("disableAll")
+        );
+        // Cerrar la sesión afuera la cierra también adentro.
+        fs::remove_file(real.join("config.json")).unwrap();
+        cuenta_de_copilot(&real, &propia).unwrap();
+        assert!(!propia.join("config.json").exists());
+    }
 }

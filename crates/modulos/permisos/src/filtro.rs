@@ -481,7 +481,9 @@ impl Revision<'_> {
             | "serverless" | "sls-deploy" | "surge" | "supabase" | "ansible-playbook" => {
                 self.si(!hay(&["--version", "version", "--help", "help"]), GASTA);
             }
-            "claude" | "codex" | "agy" | "gemini" => self.si(!hay(&["--version", "--help"]), OTRA_IA),
+            "claude" | "codex" | "agy" | "gemini" | "opencode" | "copilot" => {
+                self.si(!hay(&["--version", "--help"]), OTRA_IA)
+            }
             "apt"
             | "apt-get"
             | "dnf"

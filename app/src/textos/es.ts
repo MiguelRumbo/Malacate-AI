@@ -2047,10 +2047,10 @@ export const textos = {
       queDice: "Qué dice cada IA y qué no",
       queDiceColumnas: ["Dato", "Claude", "Codex", "Antigravity", "OpenCode", "GitHub Copilot"],
       queDiceFilas: [
-        ["Skills", "Avisa cuando carga una", "No avisa: se cuenta cuando lee el archivo de la skill", "No avisa: se cuenta cuando lee el archivo de la skill", "Avisa cuando carga una", "Avisa cuando carga una"],
+        ["Skills", "Avisa cuando carga una", "No avisa: se cuenta cuando lee el archivo de la skill", "No avisa: se cuenta cuando lee el archivo de la skill", "Avisa cuando carga una", "No avisa: se cuenta cuando lee el archivo de la skill"],
         ["Conectores (MCP)", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló"],
         ["Plugins", "De qué plugin es cada cosa", "Solo el de los conectores", "No lo dice", "No lo dice", "No lo dice"],
-        ["Subagentes", "Cuál y sus tokens", "Cuántas veces, sin nombre ni tokens", "No lo dice", "Cuál y sus tokens", "No lo dice"],
+        ["Subagentes", "Cuál y sus tokens", "Cuántas veces, sin nombre ni tokens", "No lo dice", "Trabaja sin ellos, salvo en Acceso completo; ahí no lo dice", "No lo dice"],
         ["Tokens", "Los de cada respuesta; de los subagentes falta lo que escriben", "Los de cada respuesta, calculados por diferencia", "Solo el total del turno: aquí no se pueden repartir", "Los de cada modelo en el turno", "Solo el total del turno: aquí no se pueden repartir"],
       ],
       fuera: "Ninguna IA dice cuánto ocupan las skills y los conectores solo por estar instalados. Eso no se cuenta aquí.",

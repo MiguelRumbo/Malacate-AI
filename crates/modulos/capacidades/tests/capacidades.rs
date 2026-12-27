@@ -479,6 +479,16 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
         ),
     );
     skill(&casa.join(".claude/skills/recibos"), "Recibos");
+    poner(
+        ".config/opencode/opencode.jsonc",
+        format!(
+            r#"{{"mcp": {{ // los míos
+                "local": {{"type": "local", "command": ["npx", "servidor"], "environment": {{"UNA_LLAVE": "{llave}"}}}},
+                "lejano": {{"type": "remote", "url": "https://ejemplo.test/mcp"}}, "roto": {{"command": []}}}}}}"#
+        ),
+    );
+    poner(".copilot/mcp-config.json", json!({"mcpServers": {"suyo": {"command": "uvx", "args": ["x"]}}}).to_string());
+    skill(&casa.join(".copilot/skills/notas"), "Notas");
 
     let todo = mundo.modulo.en_tu_equipo();
     assert!(!format!("{todo:?}").contains("a1B2"));
@@ -496,6 +506,13 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     assert_eq!((docs.argumentos.len(), &docs.variables[..]), (2, &["DOCS_KEY".to_string()][..]));
     let con_punto = de(Ia::Codex, "con.punto").ficha.clone().unwrap();
     assert_eq!((con_punto.programa.as_str(), con_punto.variables.len()), ("https://x.test", 1));
+    let local = de(Ia::OpenCode, "local").ficha.clone().unwrap();
+    assert_eq!((local.programa.as_str(), &local.argumentos[..]), ("npx", &["servidor".to_string()][..]));
+    assert_eq!(local.variables, ["UNA_LLAVE"]);
+    assert_eq!(de(Ia::OpenCode, "lejano").ficha.clone().unwrap().programa, "https://ejemplo.test/mcp");
+    assert!(de(Ia::OpenCode, "roto").ficha.is_none());
+    assert_eq!(de(Ia::Copilot, "suyo").ficha.clone().unwrap().programa, "uvx");
+    assert_eq!(de(Ia::Copilot, "Notas").clase, ClaseDeHallazgo::Skill);
     assert_eq!(de(Ia::Claude, "dev@tienda").clase, ClaseDeHallazgo::Plugin);
     assert_eq!(de(Ia::Codex, "figma@codex").clase, ClaseDeHallazgo::Plugin);
     assert!(!todo.iter().any(|h| h.nombre == "viejo@tienda"));

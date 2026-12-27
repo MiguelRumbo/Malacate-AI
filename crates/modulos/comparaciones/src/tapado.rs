@@ -1,6 +1,6 @@
 //! Quita de un texto los nombres que dirían quién lo escribió.
 
-const NOMBRES: [&str; 12] = [
+const NOMBRES: [&str; 14] = [
     "claude",
     "anthropic",
     "opus",
@@ -13,6 +13,8 @@ const NOMBRES: [&str; 12] = [
     "gpt",
     "antigravity",
     "gemini",
+    "opencode",
+    "copilot",
 ];
 const TAPA: &str = "▒▒▒";
 

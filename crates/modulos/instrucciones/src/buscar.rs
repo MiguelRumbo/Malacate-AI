@@ -363,6 +363,25 @@ mod pruebas {
     }
 
     #[test]
+    fn rf_86_copilot_lee_las_de_todas_y_opencode_ninguna_del_proyecto() {
+        use Carga::*;
+        let casos = [
+            ("AGENTS.md", "", Sola),
+            ("CLAUDE.md", "", Sola),
+            (".github/copilot-instructions.md", "", Sola),
+            (".github/instructions/todo.instructions.md", "---\napplyTo: \"**\"\n---\nSí", Sola),
+            (".github/instructions/api.instructions.md", "---\napplyTo: api/**\n---\nAquí", SiToca),
+            ("api/AGENTS.md", "", No),
+        ];
+        let (_queda, raiz) = con(&casos.map(|(ruta, texto, _)| (ruta, texto)));
+        let vista = Vista::de(&raiz);
+        for (ruta, _, espera) in casos {
+            assert_eq!(vista.carga(Ia::Copilot, ruta), espera, "{ruta}");
+            assert_eq!(vista.carga(Ia::OpenCode, ruta), No, "{ruta}");
+        }
+    }
+
+    #[test]
     fn rf_86_no_sale_de_la_carpeta_ni_abre_llaves() {
         let (_fuera, fuera) = con(&[("AGENTS.md", "de otro")]);
         let (_queda, raiz) = con(&[

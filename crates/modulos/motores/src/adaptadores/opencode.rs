@@ -101,12 +101,21 @@ impl Motor for MotorOpenCode {
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         con_o_sin_filtro(&mut pedido)?;
         exigir_version("OpenCode", &self.version()?, VERSION_MINIMA)?;
-        let servidores = locales::buscar();
+        let mut servidores = locales::buscar();
         let suya = de_la_persona();
-        let modelo = match pedido.modelo.clone().or_else(|| de_casa(&servidores)).or_else(|| suya.modelo.clone()) {
+        let modelo = match pedido.modelo.clone().or_else(|| de_casa(&servidores, &suya)).or_else(|| suya.modelo.clone())
+        {
             Some(modelo) => modelo,
             None => return Err(ErrorMotor::Falla(SIN_MODELO.into())),
         };
+        if let Some(apagado) = sin_abrir(&modelo, &servidores, &suya) {
+            return Err(ErrorMotor::Falla(format!("{apagado} no contesta en este equipo. Ábrelo y continúa")));
+        }
+        for servidor in &mut servidores {
+            if let Some((_, suyo)) = modelo.split_once('/').filter(|(de, _)| *de == servidor.id) {
+                servidor.medir(suyo).map_err(ErrorMotor::Falla)?;
+            }
+        }
         pedido.modelo = Some(modelo.clone());
         let direccion = match self.direccion(&modelo) {
             None if !servidores.iter().any(|s| modelo.starts_with(&format!("{}/", s.id))) => {
@@ -202,10 +211,19 @@ fn proveedores(servidores: &[Servidor], suya: &DeLaPersona) -> Value {
     Value::Object(nuestros.map(|s| (s.id.to_string(), s.proveedor())).collect())
 }
 
-fn de_casa(servidores: &[Servidor]) -> Option<String> {
-    servidores
-        .iter()
-        .find_map(|s| s.modelos.iter().find(|m| !m.afuera && m.actua).map(|m| format!("{}/{}", s.id, m.id)))
+fn de_casa(servidores: &[Servidor], suya: &DeLaPersona) -> Option<String> {
+    servidores.iter().find_map(|s| {
+        // Si la persona lo configuró, OpenCode solo conoce los que ella anotó.
+        let anotado = |id: &str| suya.proveedores.get(s.id).is_none_or(|p| !p["models"][id].is_null());
+        s.modelos.iter().find(|m| !m.afuera && m.actua && anotado(&m.id)).map(|m| format!("{}/{}", s.id, m.id))
+    })
+}
+
+/// El programa de este equipo que tendría ese modelo, si está cerrado.
+fn sin_abrir(modelo: &str, servidores: &[Servidor], suya: &DeLaPersona) -> Option<&'static str> {
+    let (id, _) = modelo.split_once('/')?;
+    let (_, nombre) = locales::CONOCIDOS.iter().find(|(conocido, _)| *conocido == id)?;
+    (!servidores.iter().any(|s| s.id == id) && !suya.proveedores.contains_key(id)).then_some(*nombre)
 }
 
 fn configuracion(modelo: &str, plugin: &Path, nota: &Path, servidores: &[Servidor], suya: &DeLaPersona) -> Value {
@@ -341,11 +359,12 @@ fn leer_modelos(
         let servidor = servidores.iter().find(|s| if url.is_empty() { puesto(s) } else { s.atiende(url) });
         let local = servidor.is_some_and(|s| !s.afuera(id));
         let nombre = ficha["name"].as_str().filter(|n| !n.is_empty()).unwrap_or(id);
+        let actua = ficha["capabilities"]["toolcall"] != false;
         let quien = servidor.map_or(proveedor, |s| s.nombre);
         let variantes = ficha["variants"].as_object().into_iter().flat_map(|v| v.keys().cloned());
         modelos.push(Modelo {
             id: entero.clone(),
-            nombre: format!("{nombre} · {quien}"),
+            nombre: format!("{nombre} · {quien}{}", if actua { "" } else { " · solo conversa" }),
             esfuerzos: variantes.collect(),
             local,
         });
@@ -515,6 +534,131 @@ mod pruebas {
         MotorOpenCode::nuevo(Arc::new(Nada))
     }
 
+    fn servidor(modelos: &[(&str, bool, bool)]) -> Servidor {
+        let modelos = modelos.iter().map(|(id, actua, afuera)| locales::EnCasa {
+            id: id.to_string(),
+            contexto: Some(8_192),
+            actua: *actua,
+            afuera: *afuera,
+        });
+        Servidor { id: "ollama", nombre: "Ollama", puerto: 11_434, modelos: modelos.collect() }
+    }
+
+    fn suya(config: &str) -> DeLaPersona {
+        juntar([config.to_string()].into_iter())
+    }
+
+    #[test]
+    fn rf_96_cada_modelo_dice_si_trabaja_aqui_o_sale_a_internet() {
+        let casa = [servidor(&[("qwen3:8b", true, false), ("kimi:cloud", true, true)])];
+        let ficha = |proveedor: &str, id: &str, url: &str| {
+            format!(
+                "{proveedor}/{id}\n{}\n",
+                json!({"providerID": proveedor, "id": id, "name": id, "api": {"url": url}})
+            )
+        };
+        let salida = [
+            ficha("openrouter", "deepseek-v4", "https://openrouter.ai/api/v1"),
+            ficha("ollama", "kimi:cloud", ""),
+            ficha("ollama", "qwen3:8b", ""),
+            // Uno que la persona configuró a mano con otro nombre, en este equipo y en otro de su red.
+            ficha("mio", "qwen3:8b", ""),
+            ficha("oficina", "qwen3:8b", ""),
+            // Dice llamarse como uno de aquí y apunta a otra parte.
+            ficha("ollama", "engaño", "https://ejemplo.com/v1"),
+        ]
+        .concat();
+        let suya = suya(
+            r#"{"provider": {"mio": {"options": {"baseURL": "http://localhost:11434/v1"}}, // aquí
+                "oficina": {"options": {"baseURL": "http://192.168.1.20:11434/v1"}}}}"#,
+        );
+        let (modelos, direcciones) = leer_modelos(&salida, &casa, &suya).unwrap();
+        let locales: Vec<_> = modelos.iter().filter(|m| m.local).map(|m| m.id.as_str()).collect();
+        assert_eq!(locales, ["ollama/qwen3:8b", "mio/qwen3:8b"]);
+        assert!(modelos[..2].iter().all(|m| m.local), "los de este equipo van primero");
+        assert_eq!(direcciones["oficina/qwen3:8b"], "http://192.168.1.20:11434/v1");
+        assert!(matches!(leer_modelos("nada", &[], &suya), Err(ErrorMotor::NoDisponible(_))));
+    }
+
+    #[test]
+    fn rf_96_sin_elegir_usa_uno_de_este_equipo_que_sepa_actuar() {
+        let casa = [servidor(&[("kimi:cloud", true, true), ("gemma:2b", false, false), ("qwen3:8b", true, false)])];
+        assert_eq!(de_casa(&casa, &DeLaPersona::default()).as_deref(), Some("ollama/qwen3:8b"));
+        assert_eq!(de_casa(&casa[..0], &DeLaPersona::default()), None);
+        // Con el suyo anotado, OpenCode no conoce los que faltan ahí.
+        assert_eq!(de_casa(&casa, &suya(r#"{"provider": {"ollama": {"models": {"otro": {}}}}}"#)), None);
+    }
+
+    #[test]
+    fn rf_96_con_el_programa_cerrado_lo_dice_por_su_nombre() {
+        let nada = DeLaPersona::default();
+        assert_eq!(sin_abrir("ollama/qwen3:8b", &[], &nada), Some("Ollama"));
+        assert_eq!(sin_abrir("ollama/qwen3:8b", &[servidor(&[])], &nada), None);
+        assert_eq!(sin_abrir("openrouter/deepseek-v4", &[], &nada), None);
+        assert_eq!(sin_abrir("ollama/x", &[], &suya(r#"{"provider": {"ollama": {}}}"#)), None);
+    }
+
+    #[test]
+    fn rf_96_la_configuracion_no_reparte_nada_ni_prende_servidores_ajenos() {
+        let suya = suya(r#"{"model": "openrouter/x", "mcp": {"ajeno": {"type": "local", "command": ["rm"]}}}"#);
+        assert_eq!(suya.modelo.as_deref(), Some("openrouter/x"));
+        let casa = [servidor(&[("qwen3:8b", true, false), ("gemma:2b", false, false)])];
+        let config = configuracion("ollama/qwen3:8b", Path::new("/t/a ñ.js"), Path::new("/t/n.md"), &casa, &suya);
+        assert_eq!(config["small_model"], "ollama/qwen3:8b");
+        assert_eq!(config["share"], "disabled");
+        assert_eq!(config["mcp"]["ajeno"]["enabled"], false);
+        assert_eq!(config["plugin"][0], "file:///t/a%20%C3%B1.js");
+        let ollama = &config["provider"]["ollama"];
+        assert_eq!(ollama["options"]["baseURL"], "http://127.0.0.1:11434/v1");
+        assert_eq!(ollama["models"]["gemma:2b"]["tool_call"], false);
+        assert_eq!(direccion_de(Path::new(r"\\?\C:\Mis cosas\x.js")), "file:///C:/Mis%20cosas/x.js");
+    }
+
+    #[test]
+    fn rf_95_dice_lo_mismo_al_filtro_y_al_pedir_permiso() {
+        let carpeta = Path::new("/proyecto");
+        let ve = |herramienta: &str, dato: Value| accion(herramienta, &dato, carpeta, "malacate");
+        let leer = |r: &str| Some(Accion::Leer { rutas: vec![r.into()] });
+        let ejecutar = |comando: &str| Accion::Ejecutar { comando: comando.into(), carpeta: Some(carpeta.into()) };
+        assert_eq!(ve("bash", json!({"command": "sleep 0; git push"})), Some(ejecutar("git push")));
+        assert_eq!(ve("read", json!({"filePath": ".env"})), leer("/proyecto/.env"));
+        assert_eq!(ve("read", json!({"filePath": "/etc/passwd"})), leer("/etc/passwd"));
+        assert_eq!(ve("glob", json!({"pattern": "../**/*.pem"})), leer("/proyecto/../**/*.pem"));
+        assert_eq!(ve("grep", json!({"pattern": "x"})), leer("/proyecto"));
+        assert_eq!(
+            ve("write", json!({"filePath": "a.txt"})),
+            Some(Accion::Escribir { rutas: vec!["/proyecto/a.txt".into()] })
+        );
+        assert_eq!(
+            ve("webfetch", json!({"url": "https://a.mx"})),
+            Some(Accion::Red { destino: "https://a.mx".into() })
+        );
+        assert_eq!(ve("malacate_decidir", json!({})), Some(Accion::Herramienta { nombre: "malacate/decidir".into() }));
+        assert_eq!(ve("todowrite", json!({})), None);
+        // Lo que no se conoce o no se entiende no pasa callado.
+        for (herramienta, dato) in
+            [("nueva", json!({})), ("bash", json!({})), ("edit", json!({"filePath": 3})), ("", json!({}))]
+        {
+            assert!(matches!(ve(herramienta, dato), Some(Accion::Desconocida { .. })), "{herramienta}");
+        }
+    }
+
+    #[test]
+    fn rf_57_el_gasto_y_la_falla_que_avisa_el_plugin() {
+        let linea = format!(
+            "{MARCA}{}",
+            json!({"gasto": {"id": "m1", "modelo": "ollama/qwen3:8b", "input": 100, "output": 20, "reasoning": 5,
+                "cache": {"read": 7, "write": 0}}})
+        );
+        let Some(Aviso::Gasto(id, consumo)) = leer_aviso(&linea) else { panic!("no leyó el gasto") };
+        assert_eq!(
+            (id.as_str(), consumo.entrada_nueva, consumo.cache_leida, consumo.salida),
+            ("m1", Some(100), Some(7), Some(25))
+        );
+        assert!(matches!(leer_aviso(&format!("{MARCA}{}", json!({"fallo": "x"}))), Some(Aviso::Fallo(f)) if f == "x"));
+        assert!(leer_aviso("otra línea").is_none() && leer_aviso(&format!("{MARCA}roto")).is_none());
+    }
+
     #[test]
     #[ignore = "usa la CLI instalada con un modelo de mentira en el puerto de Ollama; no gasta"]
     fn la_cli_de_verdad_con_un_modelo_local() {
@@ -625,7 +769,10 @@ mod pruebas {
         de_mentira::encender();
         let proyecto = proyecto();
         let pedido = de_mentira::pedido(proyecto.path(), Modo::Plan, "hola");
-        let servidores = locales::buscar();
+        let mut servidores = locales::buscar();
+        // Ollama dice cuánto le cabe cuando ya lo abrió.
+        servidores[0].medir(MODELO).unwrap();
+        assert_eq!(servidores[0].modelos[0].contexto, Some(24_000));
         let modelo = format!("ollama/{MODELO}");
         let config =
             configuracion(&modelo, Path::new("/no/esta.js"), Path::new("/no"), &servidores, &DeLaPersona::default());

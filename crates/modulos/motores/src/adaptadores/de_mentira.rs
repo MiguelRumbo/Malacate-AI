@@ -7,10 +7,12 @@ use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
 
+static ABIERTO: AtomicBool = AtomicBool::new(false);
 pub const MODELO: &str = "mentira:1b";
 /// Lo que recibió, para mirar qué le mandó la CLI.
 static RECIBIDO: Mutex<Vec<Value>> = Mutex::new(Vec::new());
@@ -70,6 +72,16 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
         "/api/show" => {
             let ficha = json!({"capabilities": ["completion", "tools"], "model_info": {"x.context_length": 32_768}});
             return json(ficha);
+        }
+        // Como Ollama: hasta que lo abren no dice con cuánto espacio.
+        "/api/ps" => {
+            let abiertos =
+                if ABIERTO.load(SeqCst) { json!([{"name": MODELO, "context_length": 24_000}]) } else { json!([]) };
+            return json(json!({"models": abiertos}));
+        }
+        "/api/generate" => {
+            ABIERTO.store(true, SeqCst);
+            return json(json!({"model": MODELO, "done": true, "done_reason": "load"}));
         }
         r if r.ends_with("/models") => return json(json!({"data": [{"id": MODELO, "object": "model"}]})),
         r if r.ends_with("/chat/completions") => {}

@@ -180,7 +180,12 @@ fn apaga_el_filtro(carpeta: &Path) -> Option<String> {
     let suyos = su_carpeta()
         .into_iter()
         .flat_map(|c| ["settings.json", "config.json"].map(|n| (format!(".copilot/{n}"), c.join(n))));
-    del_proyecto.chain(suyos).find(|(_, r)| leer_json(r).is_some_and(|d| d["disableAllHooks"] == true)).map(|(n, _)| n)
+    // Uno que aquí no se entiende y lo nombra cuenta: Copilot tal vez sí lo entienda.
+    let apaga = |r: &Path| {
+        std::fs::read_to_string(r).is_ok_and(|t| t.contains("disableAllHooks"))
+            && leer_json(r).is_none_or(|d| d["disableAllHooks"] == true)
+    };
+    del_proyecto.chain(suyos).find(|(_, r)| apaga(r)).map(|(n, _)| n)
 }
 
 fn trae_ganchos(carpeta: &Path) -> Option<String> {
@@ -383,6 +388,84 @@ mod pruebas {
     use crate::encerrada::pruebas::Nada;
     use contratos::motores::EventoMotor as E;
     use std::sync::PoisonError;
+
+    fn con(archivo: &str, dice: &str) -> tempfile::TempDir {
+        let carpeta = tempfile::tempdir().unwrap();
+        let ruta = carpeta.path().join(archivo);
+        std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+        std::fs::write(ruta, dice).unwrap();
+        carpeta
+    }
+
+    #[test]
+    fn rf_97_lo_que_apaga_el_filtro_se_detecta() {
+        for archivo in DEL_PROYECTO {
+            for dice in
+                [r#"{"disableAllHooks": true}"#, "{\"disableAllHooks\": true, // a\n}", r#"{disableAllHooks: true"#]
+            {
+                assert_eq!(apaga_el_filtro(con(archivo, dice).path()).as_deref(), Some(archivo), "{dice}");
+            }
+            assert_eq!(apaga_el_filtro(con(archivo, r#"{"disableAllHooks": false}"#).path()), None);
+            assert_eq!(apaga_el_filtro(con(archivo, "{}").path()), None);
+        }
+    }
+
+    #[test]
+    fn rf_97_los_ganchos_del_proyecto_se_detectan() {
+        let hay = |archivo: &str, dice: &str| trae_ganchos(con(archivo, dice).path());
+        assert_eq!(hay(".github/hooks/x.json", "{}").as_deref(), Some(".github/hooks/x.json"));
+        for archivo in DEL_PROYECTO {
+            assert_eq!(hay(archivo, r#"{"hooks": {"sessionStart": []}}"#).as_deref(), Some(archivo));
+            assert_eq!(hay(archivo, "{roto").as_deref(), Some(archivo));
+            assert_eq!(hay(archivo, r#"{"model": "x"}"#), None);
+        }
+        assert_eq!(hay(".github/hooks/LEEME.md", "x"), None);
+    }
+
+    #[test]
+    fn rf_95_dice_lo_mismo_al_filtro_y_al_pedir_permiso() {
+        let carpeta = Path::new("/proyecto");
+        let ve = |herramienta: &str, dato: Value| accion(herramienta, &dato, carpeta);
+        let leer = |rutas: &[&str]| Some(Accion::Leer { rutas: rutas.iter().map(PathBuf::from).collect() });
+        for consola in ["bash", "powershell"] {
+            let esperado = Accion::Ejecutar { comando: "git push".into(), carpeta: Some(carpeta.into()) };
+            assert_eq!(ve(consola, json!({"command": "git push"})), Some(esperado));
+        }
+        assert_eq!(ve("view", json!({"path": ".env"})), leer(&["/proyecto/.env"]));
+        assert_eq!(ve("rg", json!({"pattern": "x"})), leer(&["/proyecto"]));
+        assert_eq!(ve("grep", json!({"paths": ["a", "/etc"]})), leer(&["/proyecto/a", "/etc"]));
+        assert_eq!(ve("create", json!({"path": "a"})), Some(Accion::Escribir { rutas: vec!["/proyecto/a".into()] }));
+        assert_eq!(ve("malacate-decidir", json!({})), Some(Accion::Herramienta { nombre: "malacate/decidir".into() }));
+        assert_eq!(ve("report_intent", json!({})), None);
+        for (herramienta, dato) in
+            [("nueva", json!({})), ("bash", json!({})), ("edit", json!({"path": 3})), ("", json!({}))]
+        {
+            assert!(matches!(ve(herramienta, dato), Some(Accion::Desconocida { .. })), "{herramienta}");
+        }
+    }
+
+    #[test]
+    fn rf_97_los_modelos_que_su_plan_permite() {
+        let dicho = json!({
+            "models": {"currentModelId": "b", "availableModels": [
+                {"modelId": "a", "name": "A", "_meta": {"copilotEnablement": "disabled"}},
+                {"modelId": "b", "name": "B"}, {"modelId": "c"}]},
+            "configOptions": [{"category": "thought_level", "options": [{"value": "low"}, {"value": "high"}]}]
+        });
+        let modelos = leer_modelos(&dicho).unwrap();
+        let vistos: Vec<_> =
+            modelos.iter().map(|m| (m.id.as_str(), m.nombre.as_str(), m.esfuerzos.len(), m.local)).collect();
+        assert_eq!(vistos, [("b", "B", 2, false), ("c", "c", 0, false)]);
+        assert!(leer_modelos(&json!({})).is_err());
+    }
+
+    #[test]
+    fn rf_57_la_cache_no_se_cuenta_dos_veces() {
+        let uso = json!({"inputTokens": 100, "cachedReadTokens": 60, "cachedWriteTokens": 10, "outputTokens": 5});
+        let consumo = (DIALECTO.consumo)(&uso);
+        assert_eq!((consumo.entrada_nueva, consumo.cache_leida, consumo.cache_escrita), (Some(30), Some(60), Some(10)));
+        assert_eq!((DIALECTO.consumo)(&json!({})).entrada_nueva, None);
+    }
 
     /// Sin cuenta: `COPILOT_PROVIDER_BASE_URL`, `COPILOT_MODEL` y `COPILOT_OFFLINE` apuntan al modelo de mentira.
     #[test]

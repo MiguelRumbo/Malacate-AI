@@ -90,6 +90,25 @@ fn rf_58_solo_con_totales_se_usa_el_tramo_bajo() {
 }
 
 #[test]
+fn rf_58_con_opencode_y_copilot() {
+    let turno = |ia, modelo| total(medicion(1, ia, DIC_24, vec![tokens(modelo, [M, 0, 0, M])]));
+    // Lo que trabaja en este equipo no cuesta, y no es que falte su precio.
+    for local in ["ollama/qwen3:8b", "lmstudio/gemma", "llama.cpp/x"] {
+        let suma = turno(Ia::OpenCode, local);
+        assert_eq!((suma.equivalente, suma.sin_precio, suma.estimado), (0, 0, false), "{local}");
+        assert_eq!(suma.entrada_nueva, Some(M));
+    }
+    // Los que Ollama presta desde internet sí cuestan, y no se sabe cuánto.
+    for ajeno in ["ollama/kimi-k2:cloud", "ollama/gpt-oss:120b-cloud", "openrouter/deepseek/deepseek-v4"] {
+        assert_eq!(turno(Ia::OpenCode, ajeno).sin_precio, 1, "{ajeno}");
+    }
+    for (ia, modelo) in [(Ia::OpenCode, "openrouter/anthropic/claude-sonnet-5-6"), (Ia::Copilot, "claude-sonnet-5.6")] {
+        let suma = turno(ia, modelo);
+        assert_eq!((suma.equivalente, suma.estimado), (12_000_000, true), "{modelo}");
+    }
+}
+
+#[test]
 fn rf_58_dice_que_quedo_sin_precio() {
     for modelo in ["opus", "claude-sonnet-5-5", "gpt-6.3", "claude-opus-5-6-rapido", "gemini-4-hydrogen"] {
         let suma = total(medicion(1, Ia::Claude, DIC_24, vec![tokens(modelo, [M, 0, 0, M])]));
