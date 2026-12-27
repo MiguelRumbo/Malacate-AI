@@ -24,7 +24,7 @@ const datos = (mas: Partial<Aprendido> = {}): Aprendido => ({
   ...mas,
 });
 
-const codex = motor({ ia: "Codex", modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["medium", "high"] }] });
+const codex = motor({ ia: "Codex", modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["medium", "high"], local: false }] });
 const dos = (id: number, nombre: string) => ({ ...proyecto(id, nombre), reglas: { ...proyecto(id, "").reglas, ias: ["Claude" as const, "Codex" as const] } });
 
 async function montar(leido: Aprendido = datos(), extra: Parameters<typeof doble>[0] = {}) {

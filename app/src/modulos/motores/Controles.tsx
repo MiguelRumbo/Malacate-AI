@@ -8,6 +8,9 @@ import { puede, type Eleccion } from "./eleccion";
 const t = textos.menus;
 const nombres: Record<string, string> = textos.esfuerzos.nombres;
 
+/** Solo OpenCode tiene de los dos: las demás siempre salen a internet. */
+const donde = (ia: Ia, local: boolean) => (ia !== "OpenCode" ? undefined : local ? t.enEsteEquipo : t.porInternet);
+
 type Props = {
   motores: Motor[];
   /** Las del proyecto. */
@@ -28,7 +31,7 @@ export function Controles({ motores, ias, motor, eleccion, alElegir }: Props) {
     const grupo = varias ? textos.ias[ia] : undefined;
     return [
       { id: `${ia}:`, nombre: t.deSiempre(textos.ias[ia]), ia, grupo },
-      ...suyo.modelos.map((m) => ({ id: `${ia}:${m.id}`, nombre: `${textos.ias[ia]}, ${m.nombre}`, ia, grupo })),
+      ...suyo.modelos.map((m) => ({ id: `${ia}:${m.id}`, nombre: `${textos.ias[ia]}, ${m.nombre}`, detalle: donde(ia, m.local), ia, grupo })),
     ];
   });
   return (

@@ -40,7 +40,7 @@ export function ListaMotores({ motores, cuotas, alAbrir }: Props) {
               <small className={agotada && bien ? "agotada" : undefined}>
                 {!bien ? (m.problema ?? t.noDisponible) : agotada ? (agotada.hasta ? t.vuelve(hora(agotada.hasta)) : t.sinCuota) : grupo}
               </small>
-              {bien && (dos.length ? dos.map((v, i) => <Medidor key={i} ia={m.ia} ventana={v} ahora={ahora} />) : <span className="medidor-nota">{t.noDisponible}</span>)}
+              {bien && (dos.length ? dos.map((v, i) => <Medidor key={i} ia={m.ia} ventana={v} ahora={ahora} />) : <span className="medidor-nota">{t.noInforma[m.ia] ? t.sinLimitePropio : t.noDisponible}</span>)}
             </li>
           );
         })}
