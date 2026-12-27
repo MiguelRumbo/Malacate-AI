@@ -127,7 +127,7 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 - **`npm` en Windows** deja un guion: los dos se abren por su `.exe`.
 - **Primer turno sin bloqueo:** OpenCode baja unos 64 MB antes de cargar un plugin, y espera más de un minuto. Encerrada no: se le deja puesto lo que busca.
 
-Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas, `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 en cada pull request.
+Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas, `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 cuando cambia algo de los motores o del aislamiento ([ias](../../.github/workflows/ias.yml)).
 
 ## Preguntas, texto en vivo, imágenes y formato
 
@@ -202,6 +202,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 ## Pendientes y riesgos
 
 - **Copilot con una cuenta real,** sin probar: entrar, su lista de modelos, su sesión guardada en el llavero estando encerrada y cómo dice que se acabó el plan.
+- **OpenCode encerrada en Windows,** sin confirmar: el bloqueo no la dejaba llegar a su propio servidor. Ya se le abre ese puerto, pero GitHub dejó de correr pruebas antes de comprobarlo.
 - **OpenCode con un modelo de verdad,** sin probar: la nube donde se construyó no deja bajar Ollama. Falta ver qué tan bien trabaja cada modelo local y qué dice cada proveedor al llegar a su límite.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.

@@ -37,7 +37,7 @@ La 2. Los dos hablan ACP, el mismo protocolo de Antigravity: comparten el traduc
 - Ninguna de las dos dice cuánto queda. El relevo se entera cuando se acaba.
 - OpenCode no pregunta por un comando sin programa, como `> archivo`. Malacate le antepone uno que no hace nada (`sleep 0;`) para que pregunte, y lo quita al mostrarlo.
 - Las conversaciones de OpenCode viven en una sola base: al cambiar el aislamiento a media conversación no se puede llevar una, y sigue con el paquete del relevo.
-- Dependemos de lo que cada versión haga con sus ganchos. Por eso GitHub las prueba en cada pull request, en Linux y en Windows 11, con un modelo de mentira.
+- Dependemos de lo que cada versión haga con sus ganchos. Por eso GitHub las prueba en Linux y en Windows 11, con un modelo de mentira, cuando cambia algo de los motores o del aislamiento.
 
 ## Enlaces
 
