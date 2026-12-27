@@ -25,8 +25,6 @@ const VERSION_MINIMA: [u32; 3] = [1, 19, 0];
 const PLUGIN: &str = include_str!("opencode.js");
 /// Con esto empiezan las líneas que escribe el plugin.
 const MARCA: &str = "malacate ";
-/// Donde se habla a sí misma en Windows, sin proxy de por medio.
-const CONSIGO: &str = "127.0.0.2";
 /// Va antes de cada comando y no hace nada: vale en Bash y en PowerShell.
 const ANTES: &str = "sleep 0; ";
 /// El agente que pone el plugin.
@@ -143,6 +141,11 @@ impl Motor for MotorOpenCode {
         let mut traductor = Traductor::nuevo(&DIALECTO, pedido);
         traductor.suyo = Some(suyo);
         que.argumentos = traductor.argumentos();
+        // Levanta un servidor y se conecta a él. Encerrada en Windows, solo llega si Malacate le abre ese puerto.
+        if let Some(puerto) = puerto_libre().filter(|_| cfg!(windows)) {
+            que.argumentos.extend(["--port".into(), puerto.to_string()]);
+            que.servicios.push(("127.0.0.1".into(), puerto));
+        }
         encerrada::abrir(&*self.aislamiento, que, &[], traductor, |encerrado, traductor| {
             if let (Some(encerrado), Some(suyo)) = (encerrado, &traductor.suyo) {
                 let _ = suyo.poner("bloqueo.md", &encerrado.nota);
@@ -172,6 +175,11 @@ fn programa() -> String {
     };
     let propio = buscar(PROGRAMA).ok().filter(|_| cfg!(windows)).and_then(del_guion);
     propio.map_or(PROGRAMA.into(), |p| p.to_string_lossy().into_owned())
+}
+
+fn puerto_libre() -> Option<u16> {
+    let escucha = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).ok()?;
+    Some(escucha.local_addr().ok()?.port())
 }
 
 /// Lo que importa de su configuración. OpenCode la lee aparte: aquí solo se mira.
@@ -269,8 +277,6 @@ fn direccion_de(ruta: &Path) -> String {
 }
 
 fn entorno(config: &str) -> Vec<(OsString, OsString)> {
-    let puesto = std::env::var("NO_PROXY").unwrap_or_default();
-    let sin_proxy = [puesto.as_str(), CONSIGO].join(",").trim_matches(',').to_string();
     [
         ("OPENCODE_CONFIG_CONTENT", config),
         // La configuración del repositorio puede traer programas que corren al abrir.
@@ -280,9 +286,7 @@ fn entorno(config: &str) -> Vec<(OsString, OsString)> {
         ("OPENCODE_CLIENT", "malacate"),
     ]
     .map(|(nombre, valor)| (nombre.into(), valor.into()))
-    .into_iter()
-    .chain(cfg!(windows).then(|| ("NO_PROXY".into(), sin_proxy.into())))
-    .collect()
+    .to_vec()
 }
 
 /// La del proveedor elegido, si la persona la guarda en una variable. Encerrada no recibe las de otros.
@@ -413,11 +417,7 @@ fn conocido(proveedor: &str) -> Option<&'static str> {
 
 static DIALECTO: Dialecto = Dialecto {
     nombre: "OpenCode",
-    argumentos: |_| {
-        // En Windows, encerrada, `127.0.0.1` va al proxy y no llegaría a su propio servidor.
-        let suyos: &[&str] = if cfg!(windows) { &["acp", "--hostname", CONSIGO] } else { &["acp"] };
-        suyos.iter().map(|a| a.to_string()).collect()
-    },
+    argumentos: |_| vec!["acp".into()],
     modo: |modo| if modo == Modo::Plan { "plan" } else { AGENTE },
     traducir,
     conector: |llamada, pedido| match traducir(llamada, pedido) {

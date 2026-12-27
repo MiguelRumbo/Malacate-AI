@@ -28,8 +28,6 @@ pub const DENTRO: &str = "encerrado";
 /// Con esto el puente de ayudantes sabe que tiene que salir por el proxy.
 const SALIDA: &str = "MALACATE_SALIDA";
 const LOCAL: &str = "AppData\\Local";
-/// Donde un programa encerrado se habla a sí mismo sin pasar por el proxy.
-const CONSIGO: &str = "127.0.0.2";
 /// Lo único del entorno que entra: el resto puede llevar llaves.
 const ENTORNO: &[&str] = &[
     "SystemRoot",
@@ -372,8 +370,6 @@ pub fn dentro(mut argumentos: impl Iterator<Item = OsString>) -> ExitCode {
     let (casa, mut orden) = (PathBuf::from(casa), Command::new(&programa));
     orden.raw_arg(linea).env("LOCALAPPDATA", casa.join(LOCAL));
     orden.env("TEMP", casa.join("tmp")).env("TMP", casa.join("tmp"));
-    // La librería la borra. No abre nada: lo demás de este equipo lo sigue cerrando el sistema.
-    orden.env("NO_PROXY", CONSIGO);
     match nucleo::en_su_grupo(&mut orden).status() {
         Ok(termino) => salida(termino.code().unwrap_or(1)),
         Err(error) => {
