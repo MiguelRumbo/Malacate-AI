@@ -122,7 +122,8 @@ pub fn de(
 }
 
 fn de_su_lugar(variable: &str, casa: &Path, comun: &str) -> PathBuf {
-    env::var_os(variable).filter(|v| !v.is_empty()).map_or_else(|| casa.join(comun), PathBuf::from)
+    // Una prueba con su casa de mentira nunca llega a lo de quien la corre.
+    env::var_os(variable).filter(|v| !cfg!(test) && !v.is_empty()).map_or_else(|| casa.join(comun), PathBuf::from)
 }
 
 /// Certificados que algunas empresas agregan: son públicos.
