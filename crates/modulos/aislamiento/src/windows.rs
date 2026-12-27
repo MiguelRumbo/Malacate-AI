@@ -28,6 +28,8 @@ pub const DENTRO: &str = "encerrado";
 /// Con esto el puente de ayudantes sabe que tiene que salir por el proxy.
 const SALIDA: &str = "MALACATE_SALIDA";
 const LOCAL: &str = "AppData\\Local";
+/// Donde un programa encerrado se habla a sí mismo sin pasar por el proxy.
+const CONSIGO: &str = "127.0.0.2";
 /// Lo único del entorno que entra: el resto puede llevar llaves.
 const ENTORNO: &[&str] = &[
     "SystemRoot",
@@ -232,6 +234,9 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     entorno.extend(env::vars_os().filter(|(nombre, _)| deja(nombre)));
     entorno.extend(certificados);
     entorno.extend(pedido.entorno);
+    // Los demás puertos de este equipo se alcanzan por el proxy, también el del modelo local.
+    entorno.retain(|(nombre, _)| !nombre.eq_ignore_ascii_case("NO_PROXY"));
+    entorno.push(("NO_PROXY".into(), CONSIGO.into()));
     for carpeta in ["AppData\\Roaming", LOCAL] {
         fs::create_dir_all(pedido.casa_propia.join(carpeta)).map_err(|e| e.to_string())?;
     }

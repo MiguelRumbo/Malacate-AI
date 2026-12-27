@@ -25,6 +25,8 @@ const VERSION_MINIMA: [u32; 3] = [1, 19, 0];
 const PLUGIN: &str = include_str!("opencode.js");
 /// Con esto empiezan las líneas que escribe el plugin.
 const MARCA: &str = "malacate ";
+/// Donde se habla a sí misma en Windows, sin proxy de por medio.
+const CONSIGO: &str = "127.0.0.2";
 /// Va antes de cada comando y no hace nada: vale en Bash y en PowerShell.
 const ANTES: &str = "sleep 0; ";
 /// El agente que pone el plugin.
@@ -267,6 +269,8 @@ fn direccion_de(ruta: &Path) -> String {
 }
 
 fn entorno(config: &str) -> Vec<(OsString, OsString)> {
+    let puesto = std::env::var("NO_PROXY").unwrap_or_default();
+    let sin_proxy = [puesto.as_str(), CONSIGO].join(",").trim_matches(',').to_string();
     [
         ("OPENCODE_CONFIG_CONTENT", config),
         // La configuración del repositorio puede traer programas que corren al abrir.
@@ -276,7 +280,9 @@ fn entorno(config: &str) -> Vec<(OsString, OsString)> {
         ("OPENCODE_CLIENT", "malacate"),
     ]
     .map(|(nombre, valor)| (nombre.into(), valor.into()))
-    .to_vec()
+    .into_iter()
+    .chain(cfg!(windows).then(|| ("NO_PROXY".into(), sin_proxy.into())))
+    .collect()
 }
 
 /// La del proveedor elegido, si la persona la guarda en una variable. Encerrada no recibe las de otros.
@@ -407,7 +413,11 @@ fn conocido(proveedor: &str) -> Option<&'static str> {
 
 static DIALECTO: Dialecto = Dialecto {
     nombre: "OpenCode",
-    argumentos: |_| vec!["acp".into()],
+    argumentos: |_| {
+        // En Windows, encerrada, `127.0.0.1` va al proxy y no llegaría a su propio servidor.
+        let suyos: &[&str] = if cfg!(windows) { &["acp", "--hostname", CONSIGO] } else { &["acp"] };
+        suyos.iter().map(|a| a.to_string()).collect()
+    },
     modo: |modo| if modo == Modo::Plan { "plan" } else { AGENTE },
     traducir,
     conector: |llamada, pedido| match traducir(llamada, pedido) {
