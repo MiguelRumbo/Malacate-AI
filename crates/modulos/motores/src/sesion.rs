@@ -4,7 +4,7 @@ use crate::proceso::{Arranque, Llegada, Proceso};
 use contratos::motores::{Decision, ErrorMotor, EventoMotor, Sesion};
 use serde_json::Value;
 use std::collections::VecDeque;
-#[cfg(test)]
+#[cfg(all(test, unix))]
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -46,7 +46,7 @@ pub struct SesionCli<T: Traductor> {
 }
 
 impl<T: Traductor> SesionCli<T> {
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn abrir(programa: &str, carpeta: &Path, quitar_entorno: &[&str], traductor: T) -> Result<Self, ErrorMotor> {
         let argumentos = traductor.argumentos();
         let arranque = Arranque { argumentos, quitar_entorno, ..Arranque::nuevo(programa, carpeta) };

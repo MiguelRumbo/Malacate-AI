@@ -69,7 +69,7 @@ Cierra y abre Malacate, y enciéndelo en **Motores**.
 | «abrió … con espacio para 4096 tokens» | El paso 4. Cierra y abre Ollama después de cambiarlo |
 | «Este proyecto trae ganchos…» con Copilot | El proyecto corre programas por su cuenta. Revísalos, o usa otra IA |
 | Va muy lento | El modelo no cabe en la tarjeta de video. `ollama ps` lo dice en «PROCESSOR». Usa uno más chico |
-| El primer mensaje en Abierto tarda más de un minuto | OpenCode baja unos 64 MB la primera vez. No lo detengas |
+| En Abierto, el primer mensaje tarda unos minutos | OpenCode baja unos 64 MB la primera vez. No lo detengas |
 
 ## Lo que debes saber
 
