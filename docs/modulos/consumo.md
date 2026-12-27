@@ -84,7 +84,8 @@ Por proyecto, con `pausar`: no se guarda nada de lo que pase y no se recupera de
 `precios.json` va dentro del binario: la [tabla §5.1](../investigacion/telemetria.md#51-precios-oficiales-consultados-el-2026-12-23-usd-por-millón-tarifa-estándar) con vigencia, tramo, fuente y fecha de consulta. Las filas no se editan: se agregan (ya están las de Gemini 4 desde el 2027-01-12).
 
 - El modelo tiene que coincidir exacto. Solo se quitan `[1m]` y la fecha de versión en Claude, y el nivel de esfuerzo en Antigravity. Cualquier otra cosa queda «sin precio».
-- Se marca «estimado»: turno anterior a la primera vigencia; modelo con tramos (se usa el bajo); escritura de caché cuando hay además precio largo (se usa el corto); Claude a través de Antigravity (lista de referencia).
+- Se marca «estimado»: turno anterior a la primera vigencia; modelo con tramos (se usa el bajo); escritura de caché cuando hay además precio largo (se usa el corto); Claude a través de Antigravity (lista de referencia); todo lo de OpenCode y Copilot, que cobran a su manera.
+- Un modelo que corre en este equipo no cuesta, y no cuenta como «sin precio».
 - Escritura de caché sin precio publicado: esos tokens quedan fuera y el turno cuenta en `sin_precio`.
 
 ### CSV

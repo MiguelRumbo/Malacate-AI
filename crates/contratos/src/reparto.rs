@@ -1,4 +1,4 @@
-//! Contrato de `reparto`, versión 0.2.0.
+//! Contrato de `reparto`, versión 0.3.0.
 
 use crate::motores::{Ia, Modelo};
 use crate::proyectos::Relevo;

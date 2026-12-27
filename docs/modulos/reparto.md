@@ -1,7 +1,7 @@
 # Módulo `reparto`
 
 - Estado: relevo (corte 1B) y reglas de reparto (corte 2B) construidos; falta que `hilos` y la pantalla los usen y probarlo con IAs reales
-- Contrato: `crates/contratos/src/reparto.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/reparto.rs` · versión 0.3.0
 - Código: `crates/modulos/reparto/` · pantalla: el menú de IAs, en `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
 
@@ -42,7 +42,7 @@ Ninguna: `hilos` le pasa todo.
 2. Con tipo de tarea, vale **una** regla: la encendida que la incluya. Gana la que tiene menos tareas en su lista; si empatan, la de más arriba. Si alguna de las que incluyen la tarea la escribió la persona, las aprendidas no cuentan.
 3. El orden es: la que pidió la persona, la que venía trabajando (salvo «volver a la primera»), las de `usa` de la regla y la lista del proyecto.
 4. Sin IA pedida ni IA que viniera trabajando, las que no vienen de la regla se ordenan por menos gastado. Si a alguna con cuota le falta el dato, manda el orden del proyecto.
-5. Con «otra empresa» y sabiendo quién construyó, se quita a esa empresa. Se mira el modelo ya resuelto: el Claude de Antigravity es de Anthropic; sin modelo, Antigravity cuenta como Google. Lo que pide la persona no se quita.
+5. Con «otra empresa» y sabiendo quién construyó, se quita a esa empresa. Se mira el modelo ya resuelto: el Claude de Antigravity es de Anthropic; sin modelo, Antigravity cuenta como Google. En OpenCode y Copilot, un modelo que no es de Anthropic, OpenAI ni Google cuenta como «otra» empresa. Lo que pide la persona no se quita.
 6. Trabaja la primera con cuota que no se haya intentado ya con este mensaje. Si no queda ninguna, espera a la que vuelva antes; si no puede y fue «otra empresa» quien quitó a alguna, pregunta; si no, se detiene.
 7. Si hay que cambiar de IA por falta de cuota y el proyecto no releva solo, pregunta.
 
