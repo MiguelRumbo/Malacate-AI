@@ -1,8 +1,8 @@
 # 0047: Gratis y con el código a la vista, pero solo el autor puede venderla
 
-- Estado: propuesto; lo decide MiguelRumbo al unir el pull request
+- Estado: aceptado
 - Fecha: 2026-12-28
-- Decisores: [MiguelRumbo] gratis, que se pueda modificar y que nadie más la monetice; [Claude→MiguelRumbo] cuál licencia
+- Decisores: [MiguelRumbo] gratis, que se pueda modificar, que nadie más la monetice y que las empresas también la usen gratis; [Claude→MiguelRumbo] cuál licencia
 - Afecta a: README, instaladores, colaboraciones
 
 > Esto es información para decidir, no asesoría legal.
@@ -30,7 +30,7 @@ Leídas en su texto. En todas, MiguelRumbo puede vender y cambiar la licencia de
 
 **Sustainable Use License 1.0**, sin cambios en su texto (`SUL-1.0` en SPDX). Es la menos restrictiva que cumple todo lo pedido y sin fecha de caducidad. La escribió n8n a partir de la Elastic License 2.0 e [invita a otros proyectos a usarla](https://blog.n8n.io/announcing-new-sustainable-use-license).
 
-Falta que MiguelRumbo confirme una cosa: que independientes y empresas puedan usarla gratis para trabajar. Si no quiere, la licencia es PolyForm Noncommercial.
+MiguelRumbo eligió el 2026-12-28 que independientes y empresas también la usen gratis para trabajar. Eso descarta PolyForm Noncommercial.
 
 Además:
 
