@@ -47,11 +47,13 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       # Las versiones con que se probó. Al subirlas aquí se ve si cambió lo que Malacate espera de ellas.
       - run: npm install --global opencode-ai@1.19.6 @github/copilot@1.0.129
+      - run: cargo test -p ensayo --locked --test a_sonda -- --ignored --nocapture
+      - run: exit 1
       - run: cargo test -p ensayo --locked --test encerradas -- --ignored --nocapture
       # Sin bloqueo, OpenCode baja esto en su primer turno y espera más de un minuto. Encerrada no lo hace.
       - run: npm install --prefix "$HOME/.config/opencode" @opencode-ai/plugin@1.19.6
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         shell: bash
       # Aunque lo anterior falle: son fallas distintas.
-      - if: ${{ !cancelled() }}
+      - if: ${{ success() }}
         run: "cargo test -p motores --locked -- --ignored --nocapture opencode:: copilot::"

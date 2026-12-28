@@ -475,7 +475,18 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
     let suya = linea(&partes[0], &partes[1..]);
     let puertos: Vec<_> = reglas.puertos.iter().map(u16::to_string).collect();
     let completa = [&yo, DENTRO, &puertos.join(","), &partes[0], &suya].map(citar).join(" ");
+    let mut arriba = BTreeSet::new();
+    if env::var_os("MALACATE_SONDA").is_some_and(|v| !v.is_empty()) {
+        for ruta in reglas.escribe.iter().chain(&reglas.lee) {
+            arriba.extend(ruta.ancestors().skip(1).map(Path::to_path_buf));
+        }
+    }
+    let mut suyo = v1::configs::ProcessContainerConfig::default();
+    let mut discos = v1::configs::ProcessContainerFilesystem::default();
+    discos.enumerate_paths = arriba.into_iter().map(|r| r.to_string_lossy().into_owned()).collect();
+    suyo.filesystem = Some(discos);
     let pedido = ContainerRequest {
+        containment: v1::Containment::ProcessContainer(suyo),
         filesystem: Some(FilesystemPolicy {
             readwrite_paths: texto(reglas.escribe),
             readonly_paths: texto(reglas.lee),
