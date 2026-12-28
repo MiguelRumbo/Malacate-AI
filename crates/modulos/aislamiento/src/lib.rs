@@ -2,6 +2,8 @@
 
 #[cfg(target_os = "linux")]
 mod adentro;
+#[cfg(any(windows, test))]
+mod canales;
 mod contenedor;
 #[cfg(target_os = "linux")]
 mod linux;
@@ -258,7 +260,7 @@ impl ModuloAislamiento {
             // La consola de Git no abre dentro del bloqueo de Windows: Claude usa PowerShell.
             entorno.push(("CLAUDE_CODE_USE_POWERSHELL_TOOL".into(), "1".into()));
         }
-        let (reglas, _) = self.reglas(nivel, r, &que);
+        let (reglas, puertos) = self.reglas(nivel, r, &que);
         let salida = red::Red::abrir_en_puerto(reglas, self.anotar(que.proyecto)).map_err(fallo)?;
         let mut de_malacate = de_malacate(&que);
         if ia == Some(Ia::Copilot) {
@@ -278,6 +280,7 @@ impl ModuloAislamiento {
             guarda: &pasajera.0,
             de_malacate,
             salida,
+            puertos,
             entorno,
         })
         .map_err(ErrorAislamiento::Fallo)?;

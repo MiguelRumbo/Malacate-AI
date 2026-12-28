@@ -141,11 +141,6 @@ impl Motor for MotorOpenCode {
         let mut traductor = Traductor::nuevo(&DIALECTO, pedido);
         traductor.suyo = Some(suyo);
         que.argumentos = traductor.argumentos();
-        // Levanta un servidor y se conecta a él. Encerrada en Windows, solo llega si Malacate le abre ese puerto.
-        if let Some(puerto) = puerto_libre().filter(|_| cfg!(windows)) {
-            que.argumentos.extend(["--port".into(), puerto.to_string()]);
-            que.servicios.push(("127.0.0.1".into(), puerto));
-        }
         encerrada::abrir(&*self.aislamiento, que, &[], traductor, |encerrado, traductor| {
             if let (Some(encerrado), Some(suyo)) = (encerrado, &traductor.suyo) {
                 let _ = suyo.poner("bloqueo.md", &encerrado.nota);
@@ -175,11 +170,6 @@ fn programa() -> String {
     };
     let propio = buscar(PROGRAMA).ok().filter(|_| cfg!(windows)).and_then(del_guion);
     propio.map_or(PROGRAMA.into(), |p| p.to_string_lossy().into_owned())
-}
-
-fn puerto_libre() -> Option<u16> {
-    let escucha = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).ok()?;
-    Some(escucha.local_addr().ok()?.port())
 }
 
 /// Lo que importa de su configuración. OpenCode la lee aparte: aquí solo se mira.

@@ -154,7 +154,7 @@ fn rf_90_conversa_y_los_guiones_de_npm_abren_con_sus_argumentos() {
     assert_eq!(orden(&salida).status().unwrap().code(), Some(7));
 }
 
-/// OpenCode levanta un servidor y se conecta a él: solo llega por el proxy, y solo a su puerto.
+/// OpenCode levanta un servidor y se conecta a él.
 #[test]
 fn rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro() {
     let e = escena();
@@ -167,17 +167,15 @@ fn rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro() {
          function Pide($p) {{ $u=[Uri]$env:HTTP_PROXY; $c=[Net.Sockets.TcpClient]::new(); $c.Connect($u.Host,$u.Port); \
          $b=[Text.Encoding]::ASCII.GetBytes(\"GET http://127.0.0.1:$p/ HTTP/1.1`r`n`r`n\"); \
          $c.GetStream().Write($b,0,$b.Length); $c }}; \
+         $d=[Net.Sockets.TcpClient]::new('127.0.0.1',{suyo}); $l.AcceptTcpClient().Close(); 'directo a lo suyo'; \
          $a=Pide {suyo}; for ($i=0; $i -lt 50 -and -not $l.Pending(); $i++) {{ Start-Sleep -Milliseconds 100 }}; \
          \"propio $($l.Pending())\"; \
          $o=Pide {otro}; $o.ReceiveTimeout=5000; $r=[IO.StreamReader]::new($o.GetStream()); \"ajeno $($r.ReadLine())\"; \
-         try {{ [Net.Sockets.TcpClient]::new().Connect('127.0.0.1',{otro}); 'directo pasó' }} catch {{ 'directo no' }}"
+         try {{ if ([Net.Sockets.TcpClient]::new().ConnectAsync('127.0.0.1',{otro}).Wait(3000)) {{ 'directo pasó' }} \
+         else {{ 'directo no' }} }} catch {{ 'directo no' }}"
     );
-    let que = PorAbrir {
-        servicios: vec![("127.0.0.1".into(), suyo)],
-        ..por_abrir(&e, "powershell", &["-NoProfile", "-Command", &guion])
-    };
-    let dicho = dice(&e, que);
-    assert!(dicho.contains("propio True"), "{dicho}");
+    let dicho = corre(&e, &guion);
+    assert!(dicho.contains("directo a lo suyo") && dicho.contains("propio True"), "{dicho}");
     assert!(dicho.contains("ajeno HTTP/1.1 403") && dicho.contains("directo no"), "{dicho}");
 }
 

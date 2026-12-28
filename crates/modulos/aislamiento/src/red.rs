@@ -265,6 +265,82 @@ fn cabecera(tubo: &mut (impl Read + ?Sized)) -> io::Result<String> {
     String::from_utf8(dicho).map_err(|_| io::Error::other("no es una petición"))
 }
 
+/// Lo que un programa le pide a un proxy.
+struct Peticion<'a> {
+    entera: &'a str,
+    metodo: &'a str,
+    sitio: &'a str,
+    puerto: u16,
+    ruta: String,
+    version: &'a str,
+}
+
+impl<'a> Peticion<'a> {
+    fn leer(entera: &'a str) -> io::Result<Self> {
+        let mut partes = entera.lines().next().unwrap_or_default().split_whitespace();
+        let (metodo, a_donde) = (partes.next().unwrap_or_default(), partes.next().unwrap_or_default());
+        let tunel = metodo == "CONNECT";
+        let (sitio, ruta) = if tunel {
+            (a_donde, String::new())
+        } else {
+            let sin = a_donde.strip_prefix("http://").ok_or_else(|| io::Error::other("no es una petición"))?;
+            let corte = sin.find(['/', '?']).unwrap_or(sin.len());
+            let ruta = if sin[corte..].starts_with('/') { sin[corte..].into() } else { format!("/{}", &sin[corte..]) };
+            (&sin[..corte], ruta)
+        };
+        let sitio = sitio.rsplit_once('@').map_or(sitio, |(_, s)| s);
+        let (sitio, puerto) = match sitio.rsplit_once(':').filter(|(n, _)| !n.contains(':') || n.ends_with(']')) {
+            Some((sitio, puerto)) => (sitio, puerto.parse().map_err(io::Error::other)?),
+            None => (sitio, if tunel { 443 } else { 80 }),
+        };
+        Ok(Self { entera, metodo, sitio, puerto, ruta, version: partes.next().unwrap_or("HTTP/1.1") })
+    }
+
+    fn llevar(&self, mut tubo: Box<dyn Tubo>, mut afuera: TcpStream) -> io::Result<()> {
+        if self.metodo == "CONNECT" {
+            tubo.write_all(b"HTTP/1.1 200 Listo\r\n\r\n")?;
+        } else {
+            // Una petición por conexión: la siguiente podría ser para otro sitio.
+            let demas = self.entera.lines().skip(1).filter(|l| {
+                let nombre = l.split(':').next().unwrap_or_default().to_lowercase();
+                !l.is_empty() && !nombre.starts_with("proxy-") && nombre != "connection" && nombre != "keep-alive"
+            });
+            let demas: String = demas.flat_map(|l| [l, "\r\n"]).collect();
+            write!(afuera, "{} {} {}\r\n{demas}Connection: close\r\n\r\n", self.metodo, self.ruta, self.version)?;
+        }
+        unir(tubo, Box::new(afuera));
+        Ok(())
+    }
+}
+
+/// Ya adentro, y donde la vuelta del equipo no sale de ahí: lo que el programa le pide a un servidor suyo se le lleva;
+/// lo demás se decide afuera. `de_afuera` son los puertos de este equipo que la persona o Malacate le abrieron.
+#[cfg(any(windows, test))]
+pub fn desde_adentro(
+    mut tubo: Box<dyn Tubo>,
+    de_afuera: &[u16],
+    salir: impl FnOnce() -> io::Result<Box<dyn Tubo>>,
+) -> io::Result<()> {
+    const AQUI: Duration = Duration::from_secs(1);
+    tubo.esperar(Some(PARA_PEDIR));
+    let pedido = cabecera(&mut *tubo)?;
+    tubo.esperar(None);
+    let peticion = Peticion::leer(&pedido)?;
+    let sitio = peticion.sitio.trim_matches(['[', ']']);
+    let aqui = sitio.eq_ignore_ascii_case("localhost") || sitio.parse().is_ok_and(|d| normal(d).is_loopback());
+    if aqui && !de_afuera.contains(&peticion.puerto) {
+        let suyas = [IpAddr::from(Ipv4Addr::LOCALHOST), Ipv6Addr::LOCALHOST.into()];
+        let suyo = suyas.iter().find_map(|d| TcpStream::connect_timeout(&(*d, peticion.puerto).into(), AQUI).ok());
+        if let Some(suyo) = suyo {
+            return peticion.llevar(tubo, suyo);
+        }
+    }
+    let mut afuera = salir()?;
+    afuera.write_all(pedido.as_bytes())?;
+    unir(tubo, afuera);
+    Ok(())
+}
+
 /// Lo que se intentó y no se dejó, por proyecto. Vive mientras la app está abierta.
 #[derive(Default)]
 pub struct Registro(Mutex<HashMap<i64, Vec<Intento>>>);
@@ -345,26 +421,11 @@ impl Puerta {
         tubo.esperar(Some(PARA_PEDIR));
         let pedido = cabecera(&mut *tubo)?;
         tubo.esperar(None);
-        let primera = pedido.lines().next().unwrap_or_default();
-        if let Some(puerto) = primera.strip_prefix(PUERTO) {
+        if let Some(puerto) = pedido.lines().next().and_then(|l| l.strip_prefix(PUERTO)) {
             return self.ofrecer(puerto.trim().parse().map_err(io::Error::other)?, tubo);
         }
-        let mut partes = primera.split_whitespace();
-        let (metodo, a_donde) = (partes.next().unwrap_or_default(), partes.next().unwrap_or_default());
-        let tunel = metodo == "CONNECT";
-        let (sitio, resto) = if tunel {
-            (a_donde, String::new())
-        } else {
-            let sin = a_donde.strip_prefix("http://").ok_or_else(|| io::Error::other("no es una petición"))?;
-            let corte = sin.find(['/', '?']).unwrap_or(sin.len());
-            let ruta = if sin[corte..].starts_with('/') { sin[corte..].into() } else { format!("/{}", &sin[corte..]) };
-            (&sin[..corte], ruta)
-        };
-        let sitio = sitio.rsplit_once('@').map_or(sitio, |(_, s)| s);
-        let (nombre, puerto) = match sitio.rsplit_once(':').filter(|(n, _)| !n.contains(':') || n.ends_with(']')) {
-            Some((nombre, puerto)) => (nombre, puerto.parse().map_err(io::Error::other)?),
-            None => (sitio, if tunel { 443 } else { 80 }),
-        };
+        let peticion = Peticion::leer(&pedido)?;
+        let (nombre, puerto) = (peticion.sitio, peticion.puerto);
         let destino = match self.reglas.destino(nombre, puerto) {
             Ok(destino) => destino,
             Err(por_que) => {
@@ -379,27 +440,13 @@ impl Puerta {
                 return Ok(());
             }
         };
-        let mut afuera = match destino.conectar() {
-            Ok(afuera) => afuera,
+        match destino.conectar() {
+            Ok(afuera) => peticion.llevar(tubo, afuera),
             Err(e) => {
                 write!(tubo, "HTTP/1.1 502 Sin respuesta\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")?;
-                return Err(e);
+                Err(e)
             }
-        };
-        if tunel {
-            tubo.write_all(b"HTTP/1.1 200 Listo\r\n\r\n")?;
-        } else {
-            // Una petición por conexión: la siguiente podría ser para otro sitio.
-            let version = partes.next().unwrap_or("HTTP/1.1");
-            let demas = pedido.lines().skip(1).filter(|l| {
-                let nombre = l.split(':').next().unwrap_or_default().to_lowercase();
-                !l.is_empty() && !nombre.starts_with("proxy-") && nombre != "connection" && nombre != "keep-alive"
-            });
-            let demas: String = demas.flat_map(|l| [l, "\r\n"]).collect();
-            write!(afuera, "{metodo} {resto} {version}\r\n{demas}Connection: close\r\n\r\n")?;
         }
-        unir(tubo, Box::new(afuera));
-        Ok(())
     }
 
     /// Un programa de adentro escucha en ese puerto: aquí se escucha en el mismo, solo para este equipo.
@@ -483,7 +530,7 @@ impl Red {
 
 #[cfg(windows)]
 impl Red {
-    /// En un puerto de este equipo: es lo único a lo que el encierro de Windows deja conectarse.
+    /// En un puerto de este equipo, al que solo llega quien encierra: lo encerrado se lo pide por `canales`.
     pub fn abrir_en_puerto(reglas: Reglas, anotar: Box<Anotar>) -> io::Result<(Self, u16)> {
         let escucha = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
         let direccion = escucha.local_addr()?;
@@ -517,4 +564,49 @@ pub fn tunel(tubo: Box<dyn Tubo>, a_donde: &str) -> io::Result<Box<dyn Tubo>> {
     write!(tubo, "CONNECT {a_donde} HTTP/1.1\r\n\r\n")?;
     let dicho = cabecera(&mut *tubo)?;
     if dicho.split_whitespace().nth(1) == Some("200") { Ok(tubo) } else { Err(io::Error::other("no se dejó")) }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn contesta(que: &'static str) -> u16 {
+        let escucha = TcpListener::bind("127.0.0.1:0").unwrap();
+        let puerto = escucha.local_addr().unwrap().port();
+        thread::spawn(move || {
+            for mut llega in escucha.incoming().flatten() {
+                let pedido = cabecera(&mut llega).unwrap();
+                let primera = pedido.lines().next().unwrap();
+                write!(llega, "HTTP/1.1 200 {que}\r\n\r\n{primera}").unwrap();
+            }
+        });
+        puerto
+    }
+
+    #[test]
+    fn rf_96_desde_adentro_lo_propio_se_queda_y_lo_demas_lo_decide_malacate() {
+        let (propio, afuera) = (contesta("propio"), contesta("afuera"));
+        let pide = |a_donde: String| {
+            let escucha = TcpListener::bind("127.0.0.1:0").unwrap();
+            let mut tubo = TcpStream::connect(escucha.local_addr().unwrap()).unwrap();
+            let llega = escucha.accept().unwrap().0;
+            thread::spawn(move || {
+                let salir = || Ok(Box::new(TcpStream::connect(("127.0.0.1", afuera))?) as Box<dyn Tubo>);
+                desde_adentro(Box::new(llega), &[11434], salir)
+            });
+            write!(tubo, "GET http://{a_donde} HTTP/1.1\r\nHost: x\r\n\r\n").unwrap();
+            tubo.shutdown(Shutdown::Write).unwrap();
+            let mut dicho = String::new();
+            tubo.read_to_string(&mut dicho).unwrap();
+            dicho
+        };
+        for casa in ["127.0.0.1", "localhost"] {
+            assert_eq!(pide(format!("{casa}:{propio}/a?b")), "HTTP/1.1 200 propio\r\n\r\nGET /a?b HTTP/1.1");
+        }
+        // Un puerto abierto por la persona, uno donde nadie escucha y un sitio: enteros, para que se decidan afuera.
+        let cerrado = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        for a_donde in ["127.0.0.1:11434/v1".into(), format!("127.0.0.1:{cerrado}/"), "ejemplo.com/".into()] {
+            assert_eq!(pide(a_donde.clone()), format!("HTTP/1.1 200 afuera\r\n\r\nGET http://{a_donde} HTTP/1.1"));
+        }
+    }
 }
