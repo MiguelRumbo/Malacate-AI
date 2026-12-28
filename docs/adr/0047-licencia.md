@@ -9,7 +9,7 @@
 
 ## Contexto y problema
 
-MiguelRumbo pidió que Malacate sea abierta y gratis, conservar el derecho de monetizarla, y que los demás no puedan hacerlo aunque la modifiquen. Hasta hoy no tenía licencia: todos los derechos reservados. Las versiones 0.1.0 y 0.2.0 salieron así, en un repositorio privado.
+MiguelRumbo pidió que Malacate sea abierta y gratis, conservar el derecho de monetizarla, y que los demás no puedan hacerlo aunque la modifiquen. Hasta hoy no tenía licencia: todos los derechos reservados. Las versiones 0.1.0 y 0.2.0 salieron así, en un repositorio privado que MiguelRumbo hizo público el 2026-12-28.
 
 Una licencia «open source» no puede cumplirlo: la [definición de la OSI](https://opensource.org/osd) prohíbe restringir campos de uso (punto 6) y vender (punto 1). Lo que se busca se llama **código disponible** (*source-available*), y así hay que anunciarlo.
 

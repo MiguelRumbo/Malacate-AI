@@ -990,10 +990,12 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 
 - [MiguelRumbo] «Que sí sea open source y gratis, pero quiero mantener los derechos en caso de que yo quiera monetizarlos y los demás no puedan monetizar mi proyecto aunque lo modifiquen».
 - [MiguelRumbo] Las empresas también pueden usarla gratis en su trabajo.
+- [MiguelRumbo] El repositorio pasa a ser público, y la licencia entra a `main` antes que el pull request 23.
 - [Claude→MiguelRumbo] Sustainable Use License 1.0 → [ADR 0047](adr/0047-licencia.md). No se puede llamar «open source»: se anuncia como gratis y de código disponible.
 - [Claude→MiguelRumbo] No unir código de otras personas hasta tener un acuerdo firmado.
 
 **Hecho:** `LICENSE`, `CONTRIBUTING.md`, la sección del README, los campos de licencia, la lista de licencias de terceros y el programa que la escribe.
 **Comprobado:** las licencias declaradas de las 495 librerías que viajan en los instaladores; el texto de la licencia es igual al oficial.
 **Sin comprobar:** un instalador hecho con este cambio.
-**Pendiente:** decidir si el repositorio será público. El número 0046 del ADR es del pull request 23.
+**Revisado al hacerlo público:** los 243 commits y los textos de los pull requests, con una búsqueda de claves, correos y rutas personales. Las únicas claves son inventadas, de pruebas.
+**Pendiente:** publicar una versión con la licencia y los avisos de terceros; los instaladores 0.1.0 y 0.2.0 no los traen. El número 0046 del ADR es del pull request 23.
