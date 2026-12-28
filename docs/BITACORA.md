@@ -985,3 +985,14 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 - [Claude] El README enseña capturas de la pantalla real con datos inventados, no las láminas de diseño. Están en `docs/imagenes/`; salen de `npm --prefix app run dev` con `?escena=`.
 
 **Pendiente:** instalarla sobre la 0.1.0, usarla en Ubuntu con IAs reales y probar el botón de actualizar con la versión que siga. Decidir la licencia.
+
+## 2026-12-28: Propuesta de licencia
+
+- [MiguelRumbo] «Que sí sea open source y gratis, pero quiero mantener los derechos en caso de que yo quiera monetizarlos y los demás no puedan monetizar mi proyecto aunque lo modifiquen».
+- [Claude→MiguelRumbo] Sustainable Use License 1.0 → [ADR 0047](adr/0047-licencia.md). No se puede llamar «open source»: se anuncia como gratis y de código disponible.
+- [Claude→MiguelRumbo] No unir código de otras personas hasta tener un acuerdo firmado.
+
+**Hecho:** `LICENSE`, `CONTRIBUTING.md`, la sección del README, los campos de licencia, la lista de licencias de terceros y el programa que la escribe.
+**Comprobado:** las licencias declaradas de las 495 librerías que viajan en los instaladores; el texto de la licencia es igual al oficial.
+**Sin comprobar:** un instalador hecho con este cambio.
+**Pendiente:** que MiguelRumbo elija si independientes y empresas pueden usarla gratis para trabajar. El número 0046 del ADR es del pull request 23.
