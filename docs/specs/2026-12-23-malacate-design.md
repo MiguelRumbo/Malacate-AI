@@ -109,4 +109,3 @@ El diseño vive en [`diseno/malacate.fig`](../../diseno/) y sus reglas en [`.int
 | # | Decisión | Quién | Bloquea |
 |---|---|---|---|
 | 3 | Si la app se usará con código del trabajo | MiguelRumbo | Ese uso; mientras, solo proyectos personales |
-| 4 | Licencia y si el repo será público | MiguelRumbo | La distribución |

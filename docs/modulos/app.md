@@ -117,3 +117,4 @@ Para comprobar un corte sin gastar cuota, en Linux:
 - Lo que se cambia en una propuesta sin abrirla se pierde al salir de la conversación.
 - Agentes busca el motivo en los últimos 500 eventos de quien pidió el ayudante.
 - El instalador `.deb` está configurado, pero no se ha probado.
+- Los instaladores llevan la licencia y las de terceros ([ADR 0047](../adr/0047-licencia.md)). El de Windows la muestra antes de instalar. Falta verlo en un instalador hecho con este cambio.
