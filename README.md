@@ -214,7 +214,7 @@ Cada módulo es un paquete de Rust que publica un contrato y esconde cómo lo cu
 | Agregar un conector | [Guía de conectores](docs/guias/conectores.md) |
 | Publicar una versión | [Guía para publicar](docs/guias/publicar-una-version.md) |
 | Ver qué cambió | [Versiones](https://github.com/MiguelRumbo/Malacate-AI/releases) y [bitácora](docs/BITACORA.md) |
-| Colaborar, como persona o como IA | [AGENTS.md](AGENTS.md) |
+| Colaborar | [CONTRIBUTING.md](CONTRIBUTING.md) y, para trabajar el código, [AGENTS.md](AGENTS.md) |
 
 ## El nombre
 
@@ -222,6 +222,16 @@ Cada módulo es un paquete de Rust que publica un contrato y esconde cómo lo cu
 
 ## Licencia
 
-Todavía no tiene licencia: el repositorio es privado y todos los derechos están reservados.
+Copyright © 2026 Miguel Rumbo. Malacate es **gratis y de código disponible**, con la [Sustainable Use License 1.0](LICENSE).
+
+| Puedes | No puedes |
+|---|---|
+| Usarla gratis, en lo personal y en tu propio trabajo o empresa | Venderla, ni vender una versión modificada |
+| Leer el código y cambiarlo | Cobrar a otros por usarla, por ejemplo como servicio |
+| Compartirla gratis y sin fines comerciales, con o sin cambios, con esta misma licencia | Quitar los avisos de autoría |
+
+La tabla es un resumen: lo que vale es el texto de la licencia. Para un uso comercial que no permite, abre un [issue](https://github.com/MiguelRumbo/Malacate-AI/issues) y pide otra licencia.
+
+No es «open source» en el sentido de la [Open Source Initiative](https://opensource.org/osd), que no admite limitar el uso comercial. Las piezas de otros autores conservan su propia licencia: están en [LICENCIAS-DE-TERCEROS.txt](LICENCIAS-DE-TERCEROS.txt). El nombre y el logotipo de Malacate no se ceden: si publicas una versión modificada, ponle otro nombre.
 
 Claude, Codex, Antigravity, OpenCode y GitHub Copilot son marcas de sus dueños. Malacate es un proyecto independiente y no está afiliado a ellos.

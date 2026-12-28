@@ -63,7 +63,7 @@ Copia ese texto y pídele a la IA: «pon esta llave pública en `tauri.conf.json
 
 ## En cada versión
 
-1. **Pide a la IA** que suba el número de versión (en `Cargo.toml` y `Cargo.lock`) y que escriba las novedades en `docs/versiones/vX.md`, donde `X` es el número, por ejemplo `v0.1.2.md`.
+1. **Pide a la IA** que suba el número de versión (en `Cargo.toml` y `Cargo.lock`) y que escriba las novedades en `docs/versiones/vX.md`, donde `X` es el número, por ejemplo `v0.1.2.md`. Si cambió alguna librería, que rehaga también la lista de licencias: `npm --prefix app ci --ignore-scripts` y `node .github/licencias.mjs`.
 2. **Une el pull request** cuando esté en verde. Ese pull request ensaya la firma con una llave de usar y tirar.
 3. **Pon la etiqueta**, que es lo que publica. Cambia `0.1.2` por tu número, en los dos últimos comandos.
 

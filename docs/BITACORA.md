@@ -1002,3 +1002,17 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Imprevisto:** GitHub dejó de correr las pruebas del repositorio por el límite de pago de la cuenta. Las de estas dos IAs pasan a un flujo aparte, que solo corre cuando les toca.
 **Imprevisto:** en un equipo limpio, OpenCode tarda más de un minuto la primera vez → L-0031.
 **Pendiente:** que MiguelRumbo lo pruebe en su PC, y publicar la 0.3.0 desde Windows. Será la primera vez que se use el botón de actualizar.
+
+## 2026-12-28: Licencia
+
+- [MiguelRumbo] «Que sí sea open source y gratis, pero quiero mantener los derechos en caso de que yo quiera monetizarlos y los demás no puedan monetizar mi proyecto aunque lo modifiquen».
+- [MiguelRumbo] Las empresas también pueden usarla gratis en su trabajo.
+- [MiguelRumbo] El repositorio pasa a ser público, y la licencia entra a `main` antes que el pull request 23.
+- [Claude→MiguelRumbo] Sustainable Use License 1.0 → [ADR 0047](adr/0047-licencia.md). No se puede llamar «open source»: se anuncia como gratis y de código disponible.
+- [Claude→MiguelRumbo] No unir código de otras personas hasta tener un acuerdo firmado.
+
+**Hecho:** `LICENSE`, `CONTRIBUTING.md`, la sección del README, los campos de licencia, la lista de licencias de terceros y el programa que la escribe.
+**Comprobado:** las licencias declaradas de las 495 librerías que viajan en los instaladores; el texto de la licencia es igual al oficial.
+**Sin comprobar:** un instalador hecho con este cambio.
+**Revisado al hacerlo público:** los 243 commits y los textos de los pull requests, con una búsqueda de claves, correos y rutas personales. Las únicas claves son inventadas, de pruebas.
+**Pendiente:** publicar una versión con la licencia y los avisos de terceros; los instaladores 0.1.0 y 0.2.0 no los traen. El número 0046 del ADR es del pull request 23.

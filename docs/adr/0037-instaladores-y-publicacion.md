@@ -21,4 +21,4 @@ Hasta ahora la app se abría compilándola. Para probarla en Windows hace falta 
 
 - **Windows avisa que no conoce al autor**, porque el instalador no va firmado. Firmarlo cuesta dinero al año; lo decide MiguelRumbo.
 - La app no se actualiza sola: hay que bajar cada versión. Cambió con el [ADR 0038](0038-malacate-se-actualiza.md).
-- El repositorio es privado: para descargar hay que entrar a GitHub con una cuenta que tenga acceso.
+- El repositorio era privado: para descargar había que entrar a GitHub con una cuenta con acceso. Desde el 2026-12-28 es público.
