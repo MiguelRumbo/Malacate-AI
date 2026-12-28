@@ -58,6 +58,7 @@ fn por_abrir(e: &Escena, programa: &str, argumentos: &[&str]) -> PorAbrir {
         sesion_previa: None,
         entorno: Vec::new(),
         servicios: Vec::new(),
+        pasajeras: Vec::new(),
     }
 }
 

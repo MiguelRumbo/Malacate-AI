@@ -43,11 +43,11 @@ Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../a
 | Con qué | `bubblewrap` (`linux.rs`) | contenedores de proceso, `mxc-sdk` (`windows.rs`) |
 | Lo que no se da | no existe adentro | «acceso denegado» |
 | Archivo con claves del proyecto | se ve vacío | «acceso denegado» |
-| Red | ninguna; `malacate adentro` lleva las conexiones al proxy | solo el puerto del proxy |
+| Red | ninguna; `malacate adentro` lleva las conexiones al proxy | ninguna; `malacate encerrado` las lleva al proxy por la entrada y la salida del programa |
 | `.git` | se guardan commits; ganchos y configuración, no | igual |
 | Lo propio de la IA | se monta en su sitio | se copia a su carpeta, y la sesión renovada vuelve a la de verdad |
 
-Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. En Windows, ni un servidor que el propio programa levantó se alcanza sin pasar por el proxy: a OpenCode, que se habla así a sí mismo, se le abre ese único puerto. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
+Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. En Windows no hay un archivo por donde salir, así que las conexiones viajan junto con lo que el programa dice (`canales.rs`). En los dos, un programa encerrado alcanza los servidores que él mismo levanta, y ninguno más del equipo. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
 
 Cada proyecto y cada IA tienen su carpeta personal en `encierros/` de los datos de la app.
 
@@ -103,6 +103,7 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 - AWS va a dejar de desarrollar el conector que se propone.
 - En macOS no hay bloqueo, y se dice.
 - En Linux, `git add -A` falla si un archivo tapado no está en `.gitignore`: así no se guarda uno vacío.
-- En Windows, un programa que ignora el proxy no sale a la red ni llega a los puertos permitidos.
+- En Windows, un programa hecho con Bun, como OpenCode, lee los archivos que solo se dan para leer pero no lista sus carpetas. Lo que Malacate le pone en cada turno va aparte (`pasajeras`); en Solo mirar puede no ver qué archivos hay.
+- En Windows, un programa que ignora el proxy no sale a la red ni llega a los puertos permitidos. Y lo que la IA levanta encerrada, como la página que está haciendo, no se ve desde tu navegador.
 - En Windows, un conector que habla directo con un programa del equipo, como Blender, o que se instala con `uv`, no funciona encerrado: el error dice cómo dejarlo fuera.
 - En Windows, dentro de una carpeta que cuelga de `AppData`, Claude no puede crear archivos ni lee el `CLAUDE.md` del proyecto.

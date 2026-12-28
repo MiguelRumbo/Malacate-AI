@@ -286,3 +286,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Una CLI se prueba también con una carpeta personal recién hecha.
 - **Cómo detectarlo:** la prueba pasa en el equipo de siempre y se queda esperando en uno limpio.
 - **Origen:** docs/BITACORA.md (2026-12-26) · [Claude]
+
+## L-0032 · Una regla de red se mide en el sistema que la aplica
+- **Estado:** activa
+- **Fecha:** 2026-12-28 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento
+- **Qué pasó:** En Windows, abrir un puerto en el proxy no alcanzó para que OpenCode llegara a su propio servidor. Permitir puertos con las reglas de la librería abría todos los del equipo.
+- **Causa:** Con un proxy puesto, Windows cierra también la vuelta a uno mismo. Sus reglas por puerto no valen para esa vuelta.
+- **Regla:** Antes de diseñar sobre una regla de red, un programa encerrado intenta lo propio, lo permitido, lo prohibido e internet, y se anota qué pasó de verdad.
+- **Cómo detectarlo:** `rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro`, en Windows.
+- **Origen:** docs/BITACORA.md (2026-12-28) · [Claude]

@@ -134,7 +134,7 @@ impl Motor for MotorOpenCode {
         // La lista de modelos se pone al día al pedirla, no en cada turno.
         que.entorno.push(("OPENCODE_DISABLE_MODELS_FETCH".into(), "1".into()));
         que.entorno.extend(llaves_de(&modelo));
-        que.lecturas.push(suyo.0.clone());
+        que.pasajeras.push(suyo.0.clone());
         let de_casa = servidores.iter().find(|s| modelo.starts_with(&format!("{}/", s.id)));
         que.servicios.extend(de_casa.map(|s| ("127.0.0.1".to_string(), s.puerto)));
         que.servicios.extend(direccion.as_deref().and_then(locales::sitio_de));

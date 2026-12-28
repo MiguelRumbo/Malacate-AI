@@ -997,9 +997,10 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Hecho:** los dos motores, su aislamiento, la pantalla, RF-96 a RF-98, la [guía](guias/opencode-y-copilot.md) y la versión 0.3.0.
 **Comprobado:** con OpenCode 1.19.6 y Copilot 1.0.129 de verdad y un modelo de mentira: los cuatro modos, un sí, un no, retomar, detenerse por cuota y el filtro. En la ventana, en Linux y con «Protegido»: OpenCode creó un archivo, pidió permiso para publicar, llegó a su límite y Copilot siguió en el mismo hilo.
 **Encontrado:** OpenCode no consulta por `> archivo` → L-0030. Ollama recorta la conversación sin avisar si abre el modelo con poco espacio: ahora se revisa antes.
-**Comprobado en Windows 11, en GitHub:** las dos sin bloqueo, y Copilot encerrada.
-**Sin comprobar:** OpenCode encerrada en Windows. El bloqueo no la dejaba llegar a su propio servidor; ya se le abre ese puerto, y falta verlo. También Copilot con una cuenta, y OpenCode con un modelo real, porque la nube no deja bajar Ollama.
-**Imprevisto:** GitHub dejó de correr las pruebas del repositorio por el límite de pago de la cuenta. Las de estas dos IAs pasan a un flujo aparte, que solo corre cuando les toca.
+**Comprobado en Windows 11, en GitHub:** las dos, con bloqueo y sin él.
+**Encontrado:** en Windows, el bloqueo no dejaba a OpenCode llegar a su propio servidor, ni listar la carpeta del filtro de Malacate → L-0032.
+**Sin comprobar:** Copilot con una cuenta, y OpenCode con un modelo real, porque la nube no deja bajar Ollama.
+**Imprevisto:** GitHub dejó de correr las pruebas del repositorio por el límite de pago de la cuenta. Las de estas dos IAs pasan a un flujo aparte, que solo corre cuando les toca. Volvieron el 28, con el repositorio público.
 **Imprevisto:** en un equipo limpio, OpenCode tarda más de un minuto la primera vez → L-0031.
 **Pendiente:** que MiguelRumbo lo pruebe en su PC, y publicar la 0.3.0 desde Windows. Será la primera vez que se use el botón de actualizar.
 

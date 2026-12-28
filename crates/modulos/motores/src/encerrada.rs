@@ -22,6 +22,7 @@ pub fn por_abrir(ia: Ia, programa: &str, pedido: &Pedido) -> PorAbrir {
         sesion_previa: pedido.sesion_previa.clone(),
         entorno: Vec::new(),
         servicios: Vec::new(),
+        pasajeras: Vec::new(),
     }
 }
 

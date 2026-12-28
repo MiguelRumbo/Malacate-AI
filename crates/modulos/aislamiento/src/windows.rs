@@ -105,6 +105,7 @@ pub struct Pedido<'a> {
     pub de_malacate: Vec<PathBuf>,
     pub salida: (Red, u16),
     pub puertos: Vec<u16>,
+    pub pasajeras: &'a [PathBuf],
     pub entorno: Vec<(OsString, OsString)>,
 }
 
@@ -194,6 +195,13 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         let paquete = suyo.ancestors().find(|a| a.parent().is_some_and(|p| p.ends_with("node_modules")));
         let paquete = paquete.or(suyo.parent()).filter(|p| !abre_de_mas(p));
         reglas.lee.push(paquete.unwrap_or(suyo).into());
+    }
+    for pasajera in pedido.pasajeras {
+        let real = nucleo::ruta_real(pasajera).map_err(|e| e.to_string())?;
+        // Lo que es solo para leer no se puede listar con Bun, y sin listar la carpeta no carga nada de ella. Escribir ahí
+        // no sirve de nada: es de este turno, y sus archivos quedan fijos.
+        reglas.lee.extend(fs::read_dir(&real).into_iter().flatten().flatten().map(|e| e.path()));
+        reglas.escribe.push(real);
     }
     let ajenas = pedido.lecturas.iter().map(|l| (l, false));
     for (ajena, escribe) in ajenas.chain(pedido.escrituras.iter().map(|e| (e, pedido.escribe))) {
@@ -475,16 +483,7 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
     let suya = linea(&partes[0], &partes[1..]);
     let puertos: Vec<_> = reglas.puertos.iter().map(u16::to_string).collect();
     let completa = [&yo, DENTRO, &puertos.join(","), &partes[0], &suya].map(citar).join(" ");
-    let mut arriba = BTreeSet::new();
-    if env::var_os("MALACATE_SONDA").is_some_and(|v| !v.is_empty()) {
-        arriba.extend(reglas.lee.iter().filter(|r| r.is_dir()).cloned());
-    }
-    let mut suyo = v1::configs::ProcessContainerConfig::default();
-    let mut discos = v1::configs::ProcessContainerFilesystem::default();
-    discos.enumerate_paths = arriba.into_iter().map(|r| r.to_string_lossy().into_owned()).collect();
-    suyo.filesystem = Some(discos);
     let pedido = ContainerRequest {
-        containment: v1::Containment::ProcessContainer(suyo),
         filesystem: Some(FilesystemPolicy {
             readwrite_paths: texto(reglas.escribe),
             readonly_paths: texto(reglas.lee),

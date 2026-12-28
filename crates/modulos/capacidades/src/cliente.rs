@@ -178,6 +178,7 @@ impl Encierro<'_> {
             sesion_previa: None,
             entorno,
             servicios: Vec::new(),
+            pasajeras: Vec::new(),
         };
         self.aislamiento.encerrar(que).map_err(|e| e.to_string())
     }

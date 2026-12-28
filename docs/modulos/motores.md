@@ -202,7 +202,6 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 ## Pendientes y riesgos
 
 - **Copilot con una cuenta real,** sin probar: entrar, su lista de modelos, su sesión guardada en el llavero estando encerrada y cómo dice que se acabó el plan.
-- **OpenCode encerrada en Windows,** sin confirmar: el bloqueo no la dejaba llegar a su propio servidor. Ya se le abre ese puerto, pero GitHub dejó de correr pruebas antes de comprobarlo.
 - **OpenCode con un modelo de verdad,** sin probar: la nube donde se construyó no deja bajar Ollama. Falta ver qué tan bien trabaja cada modelo local y qué dice cada proveedor al llegar a su límite.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.

@@ -156,6 +156,8 @@ pub struct PorAbrir {
     pub escribe: bool,
     /// Carpetas y archivos de fuera, solo para leer.
     pub lecturas: Vec<PathBuf>,
+    /// Carpetas que quien abre hizo solo para este turno. Lo que traen no se cambia desde adentro.
+    pub pasajeras: Vec<PathBuf>,
     pub ayudantes: Option<ServidorAyudantes>,
     pub filtro: Option<Filtro>,
     /// La conversación que se retoma, para que la CLI la encuentre.

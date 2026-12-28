@@ -210,7 +210,7 @@ impl ModuloAislamiento {
         };
         let entorno = self.suyo(r, &que);
         let de_malacate = de_malacate(&que);
-        let lecturas = [que.lecturas, self.vigentes(&r.leer, false)].concat();
+        let lecturas = [que.lecturas, que.pasajeras, self.vigentes(&r.leer, false)].concat();
         let encierro = linux::encerrar(Pedido {
             programa: &que.programa,
             argumentos: que.argumentos,
@@ -281,6 +281,7 @@ impl ModuloAislamiento {
             de_malacate,
             salida,
             puertos,
+            pasajeras: &que.pasajeras,
             entorno,
         })
         .map_err(ErrorAislamiento::Fallo)?;
@@ -499,6 +500,7 @@ impl Aislamiento for ModuloAislamiento {
             sesion_previa: None,
             entorno: Vec::new(),
             servicios: Vec::new(),
+            pasajeras: Vec::new(),
         };
         let argumentos = que.argumentos.clone();
         let encerrado = self.encerrar(que)?;

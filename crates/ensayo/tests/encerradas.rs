@@ -39,8 +39,8 @@ fn ensenar_registros(carpeta: &Path) {
 fn trabaja_encerrada(motor: impl FnOnce(Arc<dyn Aislamiento>) -> Box<dyn Motor>, nivel: Nivel) {
     let _turno = de_mentira::TURNO.lock().unwrap_or_else(PoisonError::into_inner);
     de_mentira::encender();
-    // En Windows, la temporal no deja cambiar nombres desde adentro.
-    let datos = tempfile::tempdir_in(casa()).unwrap();
+    // Donde los pone la app. En la temporal de Windows no se cambian nombres desde adentro.
+    let datos = tempfile::tempdir_in(casa().join(if cfg!(windows) { "AppData/Roaming" } else { "" })).unwrap();
     std::fs::write(casa().join(AFUERA), "SECRETO").unwrap();
     let base = Base::abrir(&datos.path().join("malacate.db")).unwrap();
     let ayudante = PathBuf::from(env!("CARGO_BIN_EXE_ensayo"));
