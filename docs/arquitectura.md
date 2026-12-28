@@ -49,6 +49,8 @@ flowchart LR
   M --> C[Claude Code]
   M --> X[Codex]
   M --> A[Antigravity]
+  M --> O[OpenCode]
+  M --> K[GitHub Copilot]
   M --> G[Repos locales]
   M --> H[GitHub]
 ```
@@ -307,4 +309,5 @@ stateDiagram-v2
 - [0012: encerrar a Antigravity en su copia](adr/0012-encierro-de-antigravity.md)
 - [0013: relevo entre IAs](adr/0013-relevo-entre-ias.md)
 - [0014: contexto, reglas y rescate de copias](adr/0014-contexto-y-rescate.md)
+- [0046: OpenCode, con modelos de este equipo, y GitHub Copilot](adr/0046-opencode-y-copilot.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

@@ -1,4 +1,4 @@
-/** El malacate: un huso con el hilo de las tres IAs enrollado. */
+/** El malacate: un huso con el hilo de las IAs enrollado. */
 export function Simbolo() {
   return (
     <svg width="18" height="26" viewBox="0 0 18 26" aria-hidden="true">

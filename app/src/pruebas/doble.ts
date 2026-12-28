@@ -72,7 +72,7 @@ export const motor = (mas: Partial<Motor> = {}): Motor => ({
   ia: "Claude",
   version: "1",
   problema: null,
-  modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "xhigh", "raro"] }],
+  modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "xhigh", "raro"], local: false }],
   modos: ["Plan", "Auto"],
   ...mas,
 });

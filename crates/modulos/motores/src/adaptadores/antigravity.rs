@@ -1,16 +1,14 @@
-//! Antigravity: `agy acp`, Agent Client Protocol (JSON-RPC por líneas).
-//! Formato: <https://agentclientprotocol.com/protocol/v1/>
+//! Antigravity: `agy acp`.
 
-use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
-use super::{es_limite, imagenes, leidos_por, segundos_unix, texto_de};
+use super::acp::{Dialecto, Traductor, rutas_de, textos};
+use super::segundos_unix;
 use crate::encerrada::{self, por_abrir};
 use crate::proceso::{Arranque, ejecutar};
-use crate::sesion::{Paso, Traductor as Formato};
+use crate::sesion::Traductor as _;
 use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
-use serde_json::{Map, Value, json};
-use std::collections::HashMap;
+use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -27,10 +25,7 @@ pub struct MotorAntigravity {
 fn consultar_cli(argumentos: &[&str]) -> Result<String, ErrorMotor> {
     let carpeta = std::env::temp_dir();
     let argumentos = argumentos.iter().map(|a| a.to_string()).collect();
-    ejecutar(
-        &Arranque { programa: PROGRAMA, argumentos, carpeta: &carpeta, quitar_entorno: &[], entorno: None },
-        LIMITE,
-    )
+    ejecutar(&Arranque { argumentos, ..Arranque::nuevo(PROGRAMA, &carpeta) }, LIMITE)
 }
 
 impl Motor for MotorAntigravity {
@@ -57,7 +52,7 @@ impl Motor for MotorAntigravity {
             return Err(ErrorMotor::NoDisponible(format!("Antigravity en modo {:?}", pedido.modo)));
         }
         let mut que = por_abrir(Ia::Antigravity, PROGRAMA, &pedido);
-        let traductor = Traductor::nuevo(pedido);
+        let traductor = Traductor::nuevo(&DIALECTO, pedido);
         que.argumentos = traductor.argumentos();
         encerrada::abrir(&*self.aislamiento, que, &[], traductor, |_, traductor| traductor)
     }
@@ -76,7 +71,7 @@ fn leer_modelos(salida: &str) -> Result<Vec<Modelo>, ErrorMotor> {
             None => (id, nombre, None),
         };
         let posicion = modelos.iter().position(|m| m.id == id).unwrap_or_else(|| {
-            modelos.push(Modelo { id: id.into(), nombre: nombre.into(), esfuerzos: Vec::new() });
+            modelos.push(Modelo { id: id.into(), nombre: nombre.into(), esfuerzos: Vec::new(), local: false });
             modelos.len() - 1
         });
         modelos[posicion].esfuerzos.extend(nivel);
@@ -112,453 +107,41 @@ fn leer_cuota(salida: &str) -> Result<Vec<Ventana>, ErrorMotor> {
     if ventanas.is_empty() { Err(sin_cuota()) } else { Ok(ventanas) }
 }
 
-/// En qué va la conversación; cada paso espera la respuesta del anterior.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
-enum Estado {
-    Iniciando,
-    Abriendo,
-    Modo,
-    Modelo,
-    Esfuerzo,
-    Turno,
-    Fin,
-}
-
-const SIN_VER: &str = "\n\n(La persona mandó imágenes con este mensaje y tú no puedes verlas. Si hacen falta, díselo y pide que te \
-    las describa.)";
-
-struct Traductor {
-    pedido: Pedido,
-    estado: Estado,
-    /// Id de la petición nuestra que falta responder.
-    esperando: u64,
-    sesion: String,
-    opciones: Value,
-    modos: Value,
-    modo_actual: Option<String>,
-    modelo_actual: Option<String>,
-    llamadas: HashMap<String, Map<String, Value>>,
-    /// Id que ve la app, id JSON-RPC y opciones ofrecidas.
-    permisos: Vec<(String, Value, Value)>,
-    consumo: Option<Consumo>,
-    interrumpido: bool,
-    falta_sesion: bool,
-    ve_imagenes: bool,
-    usos: Usos,
-}
-
-fn pedir(id: u64, metodo: &str, parametros: Value) -> Value {
-    json!({"jsonrpc": "2.0", "id": id, "method": metodo, "params": parametros})
-}
-
-fn contestar(id: &Value, resultado: Value) -> Value {
-    json!({"jsonrpc": "2.0", "id": id, "result": resultado})
-}
-
-fn cancelado(id: &Value) -> Value {
-    contestar(id, json!({"outcome": {"outcome": "cancelled"}}))
-}
-
-impl Traductor {
-    fn nuevo(pedido: Pedido) -> Self {
-        Self {
-            pedido,
-            estado: Estado::Iniciando,
-            esperando: 1,
-            sesion: String::new(),
-            opciones: Value::Null,
-            modos: Value::Null,
-            modo_actual: None,
-            modelo_actual: None,
-            llamadas: HashMap::new(),
-            permisos: Vec::new(),
-            consumo: None,
-            interrumpido: false,
-            falta_sesion: false,
-            ve_imagenes: false,
-            usos: Usos::default(),
+static DIALECTO: Dialecto = Dialecto {
+    nombre: "Antigravity",
+    argumentos: |pedido| {
+        let mut argumentos = vec!["acp".to_string()];
+        if pedido.modo == Modo::SinFreno {
+            argumentos.push("--dangerously-skip-permissions".into());
         }
-    }
-
-    fn modo_pedido(&self) -> &'static str {
-        // En Sin freno quien quita las preguntas es la bandera de arranque.
-        match self.pedido.modo {
-            Modo::Plan => "plan",
-            Modo::Preguntar | Modo::Auto | Modo::SinFreno => "default",
-        }
-    }
-
-    fn opcion(&self, categoria: &str) -> Option<&Value> {
-        self.opciones.as_array()?.iter().find(|o| o["category"] == categoria || o["id"] == categoria)
-    }
-
-    fn cambiar(&self, categoria: &str, valor: &str) -> Result<Value, String> {
-        let ofrece = |o: &&Value| {
-            o["options"].as_array().into_iter().flatten().any(|v| {
-                v["value"] == valor || v["options"].as_array().into_iter().flatten().any(|g| g["value"] == valor)
-            })
-        };
-        let opcion = self
-            .opcion(categoria)
-            .filter(ofrece)
-            .ok_or_else(|| format!("Antigravity no ofrece «{valor}» ({categoria})"))?;
-        Ok(pedir(
-            self.esperando,
-            "session/set_config_option",
-            json!({"sessionId": self.sesion, "configId": opcion["id"], "value": valor}),
-        ))
-    }
-
-    /// El siguiente mensaje hacia el turno. Nada se envía sin el modo, modelo y esfuerzo pedidos.
-    fn avanzar(&mut self) -> Result<Value, String> {
-        if self.interrumpido {
-            return Err("Interrumpido".into());
-        }
-        self.esperando += 1;
-        let modo = self.modo_pedido();
-        if self.modo_actual.as_deref() != Some(modo) {
-            let sin_modo = || format!("No pude fijar el modo «{modo}» en Antigravity");
-            if self.estado >= Estado::Modo {
-                return Err(sin_modo());
-            }
-            self.estado = Estado::Modo;
-            if self.opcion("mode").is_some() {
-                return self.cambiar("mode", modo);
-            }
-            if !self.modos["availableModes"].as_array().is_some_and(|m| m.iter().any(|m| m["id"] == modo)) {
-                return Err(sin_modo());
-            }
-            return Ok(pedir(self.esperando, "session/set_mode", json!({"sessionId": self.sesion, "modeId": modo})));
-        }
-        if self.estado < Estado::Modelo
-            && let Some(modelo) = self.pedido.modelo.clone()
-        {
-            self.estado = Estado::Modelo;
-            return self.cambiar("model", &modelo);
-        }
-        if self.estado < Estado::Esfuerzo
-            && let Some(esfuerzo) = self.pedido.esfuerzo.clone()
-        {
-            self.estado = Estado::Esfuerzo;
-            return self.cambiar("thought_level", &esfuerzo);
-        }
-        self.estado = Estado::Turno;
-        let mut mensaje = self.pedido.mensaje.clone();
-        let mut entrada = Vec::new();
-        if self.ve_imagenes {
-            let bloque = |(tipo, datos)| json!({"type": "image", "mimeType": tipo, "data": datos});
-            entrada.extend(imagenes(&self.pedido.imagenes).into_iter().map(bloque));
-        } else if !self.pedido.imagenes.is_empty() {
-            mensaje.push_str(SIN_VER);
-        }
-        entrada.push(json!({"type": "text", "text": mensaje}));
-        Ok(pedir(self.esperando, "session/prompt", json!({"sessionId": self.sesion, "prompt": entrada})))
-    }
-
-    fn abrir_sesion(&mut self, inicio: &Value) -> Result<Value, String> {
-        if inicio["protocolVersion"] != 1 {
-            return Err("Esta versión de agy habla otro protocolo".into());
-        }
-        let servidores: Vec<Value> = self
-            .pedido
-            .ayudantes
-            .iter()
-            .map(|a| json!({"name": a.nombre, "command": a.programa, "args": a.argumentos, "env": []}))
-            .collect();
-        let mut parametros = json!({"cwd": self.pedido.carpeta, "mcpServers": servidores});
-        let puede = &inicio["agentCapabilities"];
-        self.ve_imagenes = puede["promptCapabilities"]["image"] == true;
-        let metodo = match &self.pedido.sesion_previa {
-            None => "session/new",
-            Some(previa) => {
-                parametros["sessionId"] = json!(previa);
-                // Retomar no repite el historial; cargar sí.
-                if !puede["sessionCapabilities"]["resume"].is_null() {
-                    "session/resume"
-                } else if puede["loadSession"] == true {
-                    "session/load"
-                } else {
-                    return Err("Esta versión de agy no puede retomar sesiones".into());
-                }
-            }
-        };
-        self.estado = Estado::Abriendo;
-        self.esperando += 1;
-        Ok(pedir(self.esperando, metodo, parametros))
-    }
-
-    fn leer_opciones(&mut self, resultado: &Value) {
-        if resultado["configOptions"].is_array() {
-            self.opciones = resultado["configOptions"].clone();
-            if let Some(modo) = self.opcion("mode").and_then(|o| o["currentValue"].as_str()) {
-                self.modo_actual = Some(modo.to_string());
-            }
-        }
-    }
-
-    fn respuesta(&mut self, mensaje: &Value) -> Paso {
-        if mensaje["id"].as_u64() != Some(self.esperando) || self.estado == Estado::Fin {
-            return Paso::default();
-        }
-        if !mensaje["error"].is_null() {
-            return self.fallo(&mensaje["error"]);
-        }
-        let resultado = &mensaje["result"];
-        let siguiente = match self.estado {
-            Estado::Iniciando => self.abrir_sesion(resultado),
-            Estado::Turno => {
-                self.anotar_consumo(&resultado["usage"]);
-                let evento = match resultado["stopReason"].as_str() {
-                    Some("end_turn") => EventoMotor::Fin,
-                    Some("cancelled") => EventoMotor::Error("Interrumpido".into()),
-                    motivo => {
-                        EventoMotor::Error(format!("Antigravity detuvo el turno: {}", motivo.unwrap_or("sin motivo")))
-                    }
-                };
-                return Paso { eventos: self.terminar(evento), enviar: Vec::new() };
-            }
-            Estado::Abriendo => {
-                let id = resultado["sessionId"].as_str().or(self.pedido.sesion_previa.as_deref());
-                match id.map(str::to_string) {
-                    Some(id) => {
-                        self.sesion = id;
-                        self.modos = resultado["modes"].clone();
-                        self.modo_actual = self.modos["currentModeId"].as_str().map(str::to_string);
-                        self.leer_opciones(resultado);
-                        self.modelo_actual = resultado["models"]["currentModelId"]
-                            .as_str()
-                            .or_else(|| self.opcion("model").and_then(|o| o["currentValue"].as_str()))
-                            .map(str::to_string);
-                        self.avanzar()
-                    }
-                    None => Err("Antigravity no entregó una sesión".into()),
-                }
-            }
-            _ => {
-                // `set_mode` responde vacío: que no haya error es la confirmación.
-                if self.estado == Estado::Modo
-                    && !resultado["configOptions"].is_array()
-                    && self.opcion("mode").is_none()
-                {
-                    self.modo_actual = Some(self.modo_pedido().to_string());
-                }
-                self.leer_opciones(resultado);
-                self.avanzar()
-            }
-        };
-        match siguiente {
-            Ok(envio) => {
-                // Solo ahora sale el mensaje; antes se abre la conversación y se fijan el modo y el modelo.
-                let mut eventos = Vec::new();
-                if self.estado == Estado::Turno {
-                    eventos.push(EventoMotor::Sesion(self.sesion.clone()));
-                    if !self.ve_imagenes && !self.pedido.imagenes.is_empty() {
-                        eventos.push(EventoMotor::ImagenesSinVer);
-                    }
-                }
-                Paso { eventos, enviar: vec![envio] }
-            }
-            Err(detalle) => Paso { eventos: self.terminar(EventoMotor::Error(detalle)), enviar: Vec::new() },
-        }
-    }
-
-    fn fallo(&mut self, error: &Value) -> Paso {
-        let mut detalle = texto_de(&error["message"]);
-        if !error["data"].is_null() {
-            detalle = format!("{detalle}: {}", texto_de(&error["data"]));
-        }
-        let evento = if es_limite(&detalle) {
-            EventoMotor::Limite { reinicio: None, detalle }
-        } else if error["code"] == -32000 {
-            // Código de ACP para «falta autenticarse».
-            self.falta_sesion = true;
-            EventoMotor::Error(detalle)
-        } else {
-            EventoMotor::Error(detalle)
-        };
-        Paso { eventos: self.terminar(evento), enviar: Vec::new() }
-    }
-
-    fn terminar(&mut self, evento: EventoMotor) -> Vec<EventoMotor> {
-        self.estado = Estado::Fin;
-        self.permisos.clear();
-        let mut eventos = self.al_cerrar();
-        eventos.push(evento);
-        eventos
-    }
-
-    fn anotar_consumo(&mut self, uso: &Value) {
+        argumentos
+    },
+    // En Sin freno quien quita las preguntas es la bandera de arranque.
+    modo: |modo| if modo == Modo::Plan { "plan" } else { "default" },
+    traducir,
+    conector: |llamada, _| match herramienta(&llamada["rawInput"])? {
+        Accion::Herramienta { nombre } => Some(nombre),
+        _ => None,
+    },
+    skill: |_| None,
+    consumo: |uso| {
         let n = |campo: &str| uso[campo].as_u64();
-        let consumo = Consumo {
-            modelo: self.pedido.modelo.clone().or_else(|| self.modelo_actual.clone()),
+        Consumo {
+            modelo: None,
             entrada_nueva: n("inputTokens"),
             cache_leida: n("cachedReadTokens"),
             cache_escrita: n("cachedWriteTokens"),
             salida: n("outputTokens"),
             razonamiento: n("thoughtTokens"),
-        };
-        if consumo.entrada_nueva.is_some() || consumo.salida.is_some() {
-            self.consumo = Some(consumo);
         }
-    }
+    },
+    es_fallo: |_| false,
+    aviso: None,
+    describir: None,
+    exige: None,
+};
 
-    fn novedad(&mut self, parametros: &Value) -> Paso {
-        // Antes del turno solo llega el historial repetido; otra sesión es de un subagente.
-        let ajena = parametros["sessionId"].as_str().is_some_and(|s| s != self.sesion);
-        if self.estado != Estado::Turno || ajena {
-            return Paso::default();
-        }
-        let dato = &parametros["update"];
-        let mut eventos = Vec::new();
-        let mut enviar = Vec::new();
-        match dato["sessionUpdate"].as_str() {
-            Some("agent_message_chunk") => {
-                let texto = dato["content"]["text"].as_str().filter(|t| !t.is_empty());
-                eventos.extend(texto.map(|t| EventoMotor::Texto(t.into())));
-            }
-            Some("tool_call" | "tool_call_update") => eventos = self.accion(dato),
-            Some("usage_update") => {
-                self.anotar_consumo(&dato["_meta"]["antigravity"]["turnUsage"]);
-                if let Some(usados) = dato["used"].as_u64() {
-                    eventos.push(EventoMotor::Contexto { usados, ventana: dato["size"].as_u64() });
-                }
-            }
-            Some(cambio @ ("current_mode_update" | "config_option_update")) => {
-                let mut opciones = dato["configOptions"].as_array().into_iter().flatten();
-                let de_modo = opciones.find(|o| o["id"] == "mode" || o["category"] == "mode");
-                let modo = match de_modo {
-                    Some(opcion) => opcion["currentValue"].as_str().unwrap_or_default(),
-                    None if cambio == "config_option_update" => return Paso::default(),
-                    None => dato["currentModeId"].as_str().unwrap_or_default(),
-                };
-                if modo != self.modo_pedido() && modo != "plan" {
-                    let detalle = format!("Antigravity cambió solo al modo «{modo}»; detuve el turno");
-                    enviar = self.interrumpir();
-                    eventos = self.terminar(EventoMotor::Error(detalle));
-                }
-            }
-            _ => {}
-        }
-        Paso { eventos, enviar }
-    }
-
-    /// Junta lo nuevo de una llamada con lo ya sabido de ella.
-    fn recordar(&mut self, llamada: &Value) -> Option<(String, Map<String, Value>)> {
-        let id = llamada["toolCallId"].as_str()?.to_string();
-        let sabido = self.llamadas.entry(id.clone()).or_default();
-        for (campo, valor) in llamada.as_object()? {
-            if !valor.is_null() {
-                sabido.insert(campo.clone(), valor.clone());
-            }
-        }
-        Some((id, sabido.clone()))
-    }
-
-    /// De un conector dice el servidor y la herramienta; una skill se reconoce porque lee su `SKILL.md`. Los tokens solo
-    /// los da por turno.
-    fn anotar_uso(&mut self, id: &str, llamada: &Value) {
-        if let Some(Accion::Herramienta { nombre }) = herramienta(&llamada["rawInput"]) {
-            let (servidor, suya) = nombre.split_once('/').unwrap_or((&nombre, ""));
-            let (cual, suya) = if self.pedido.ayudantes.as_ref().is_some_and(|a| a.nombre == servidor) {
-                de_malacate(suya, &self.pedido.ofrecidas)
-            } else {
-                (Cual::nuevo(ClaseDeUso::Conector, servidor, None), suya.to_string())
-            };
-            self.usos.usa(PRINCIPAL, id, cual, Some(&suya));
-        } else if llamada["kind"] == "read" {
-            let rutas = rutas_de(llamada).into_iter().map(|r| self.pedido.carpeta.join(r));
-            if let Some(cual) = rutas.filter_map(|r| skill_de(&r, &self.pedido.skills, true)).next() {
-                self.usos.lee_skill(PRINCIPAL, id, cual);
-            }
-        }
-    }
-
-    fn accion(&mut self, dato: &Value) -> Vec<EventoMotor> {
-        let termino = |v: Option<&Value>| v.is_some_and(|v| v == "completed" || v == "failed");
-        let Some(id) = dato["toolCallId"].as_str() else { return Vec::new() };
-        let antes = self.llamadas.get(id);
-        if termino(antes.and_then(|l| l.get("status"))) {
-            return Vec::new();
-        }
-        let nueva = !antes.is_some_and(|l| l.contains_key("sessionUpdate"));
-        let Some((id, llamada)) = self.recordar(dato) else { return Vec::new() };
-        self.anotar_uso(&id, &Value::Object(llamada.clone()));
-        let mut eventos = Vec::new();
-        if nueva {
-            let que = llamada.get("title").or_else(|| llamada.get("kind")).and_then(Value::as_str).unwrap_or("acción");
-            eventos.push(EventoMotor::AccionInicia { id: id.clone(), que: que.to_string() });
-        }
-        if termino(llamada.get("status")) {
-            let contenido: Vec<&str> = llamada
-                .get("content")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|c| c["content"]["text"].as_str())
-                .collect();
-            let salida = if contenido.is_empty() {
-                llamada.get("rawOutput").map(texto_de).unwrap_or_default()
-            } else {
-                contenido.join("\n")
-            };
-            let bien = llamada["status"] == "completed";
-            self.usos.termina(&id, bien);
-            eventos.push(EventoMotor::AccionTermina { id, bien, salida });
-            let rutas = match traducir(&Value::Object(llamada)) {
-                Accion::Leer { rutas } => rutas,
-                Accion::Ejecutar { comando, .. } => leidos_por(&comando),
-                _ => Vec::new(),
-            };
-            eventos.extend((bien && !rutas.is_empty()).then_some(EventoMotor::Leyo { rutas, sola: false }));
-        }
-        eventos
-    }
-
-    fn peticion(&mut self, mensaje: &Value) -> Paso {
-        let id = &mensaje["id"];
-        if mensaje["method"] != "session/request_permission" {
-            let error = json!({"code": -32601, "message": "Malacate no ofrece este método"});
-            return Paso { eventos: Vec::new(), enviar: vec![json!({"jsonrpc": "2.0", "id": id, "error": error})] };
-        }
-        if self.estado != Estado::Turno || self.interrumpido {
-            return Paso { eventos: Vec::new(), enviar: vec![cancelado(id)] };
-        }
-        let parametros = &mensaje["params"];
-        let llamada = &parametros["toolCall"];
-        // Un id repetido por un subagente, o de una acción ya terminada, no hereda lo que se sabía.
-        let ajena = parametros["sessionId"].as_str().is_some_and(|s| s != self.sesion);
-        let previa = llamada["toolCallId"].as_str().and_then(|id| self.llamadas.get(id)).and_then(|l| l.get("status"));
-        let vencida = previa.is_some_and(|s| s == "completed" || s == "failed");
-        let recordada = if ajena || vencida { None } else { self.recordar(llamada) };
-        let llamada = recordada.map(|(_, l)| Value::Object(l)).unwrap_or_else(|| llamada.clone());
-        let clave = id.to_string();
-        self.permisos.push((clave.clone(), id.clone(), parametros["options"].clone()));
-        let permiso = EventoMotor::Permiso(SolicitudPermiso { id: clave, accion: traducir(&llamada) });
-        Paso { eventos: vec![permiso], enviar: Vec::new() }
-    }
-}
-
-fn textos<'a>(entrada: &'a Value, claves: &[&str]) -> Vec<&'a str> {
-    let mut hallados: Vec<&str> =
-        claves.iter().filter_map(|c| entrada[*c].as_str()).filter(|t| !t.is_empty()).collect();
-    hallados.dedup();
-    hallados
-}
-
-fn rutas_de(llamada: &Value) -> Vec<PathBuf> {
-    let mut rutas: Vec<PathBuf> = Vec::new();
-    let lista = |campo: &str| llamada[campo].as_array().into_iter().flatten().filter_map(|x| x["path"].as_str());
-    let claves = ["path", "file_path", "filePath", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath"];
-    for ruta in lista("locations").chain(lista("content")).chain(textos(&llamada["rawInput"], &claves)) {
-        if !rutas.iter().any(|r| r.as_os_str() == ruta) {
-            rutas.push(ruta.into());
-        }
-    }
-    rutas
-}
-
-/// Cualquier duda da `Desconocida`: el título lo escribe la IA y nunca se usa como comando.
-fn traducir(llamada: &Value) -> Accion {
+fn traducir(llamada: &Value, _: &Pedido) -> Accion {
     let entrada = &llamada["rawInput"];
     let textos = |claves: &[&str]| textos(entrada, claves);
     let rutas = rutas_de(llamada);
@@ -601,71 +184,12 @@ fn herramienta(entrada: &Value) -> Option<Accion> {
     Some(Accion::Herramienta { nombre: format!("{}/{}", nombre("ServerName")?, nombre("ToolName")?) })
 }
 
-impl Formato for Traductor {
-    fn falta_sesion(&self) -> bool {
-        self.falta_sesion
-    }
-    fn argumentos(&self) -> Vec<String> {
-        let mut argumentos = vec!["acp".to_string()];
-        if self.pedido.modo == Modo::SinFreno {
-            argumentos.push("--dangerously-skip-permissions".into());
-        }
-        argumentos
-    }
-
-    fn abrir(&mut self) -> Vec<Value> {
-        // Sin capacidades de archivos ni terminal: la CLI usa las suyas y pide permiso.
-        vec![pedir(self.esperando, "initialize", json!({"protocolVersion": 1, "clientCapabilities": {}}))]
-    }
-
-    fn leer(&mut self, mensaje: &Value) -> Paso {
-        match mensaje["method"].as_str() {
-            Some("session/update") if mensaje["id"].is_null() => self.novedad(&mensaje["params"]),
-            Some(_) if !mensaje["id"].is_null() => self.peticion(mensaje),
-            Some(_) => Paso::default(),
-            None => self.respuesta(mensaje),
-        }
-    }
-
-    fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value> {
-        let Some(posicion) = self.permisos.iter().position(|(clave, ..)| clave == permiso) else {
-            return Vec::new();
-        };
-        let (_, id, opciones) = self.permisos.remove(posicion);
-        let tipo = if *decision == Decision::Permitir { "allow_once" } else { "reject_once" };
-        let mut validas = opciones.as_array().into_iter().flatten().filter(|o| o["kind"] == tipo);
-        // Varias de «permitir una vez» son respuestas a una pregunta, no un sí.
-        match (validas.next(), validas.next()) {
-            (Some(opcion), None) => {
-                vec![contestar(&id, json!({"outcome": {"outcome": "selected", "optionId": opcion["optionId"]}}))]
-            }
-            _ => vec![cancelado(&id)],
-        }
-    }
-
-    fn interrumpir(&mut self) -> Vec<Value> {
-        if self.estado == Estado::Fin {
-            return Vec::new();
-        }
-        self.interrumpido = true;
-        if self.estado != Estado::Turno {
-            return Vec::new();
-        }
-        let mut mensajes: Vec<Value> = self.permisos.drain(..).map(|(_, id, _)| cancelado(&id)).collect();
-        mensajes.push(json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": self.sesion}}));
-        mensajes
-    }
-
-    fn al_cerrar(&mut self) -> Vec<EventoMotor> {
-        let consumo = self.consumo.take().map(EventoMotor::Consumo);
-        consumo.into_iter().chain(self.usos.sacar()).collect()
-    }
-}
-
 #[cfg(test)]
 mod pruebas {
     use super::*;
+    use crate::sesion::Paso;
     use contratos::motores::EventoMotor as E;
+    use serde_json::json;
 
     fn pedido(modo: Modo) -> Pedido {
         Pedido {
@@ -716,7 +240,7 @@ mod pruebas {
     }
 
     fn en_turno(pedido: Pedido) -> Traductor {
-        let mut t = Traductor::nuevo(pedido);
+        let mut t = Traductor::nuevo(&DIALECTO, pedido);
         t.abrir();
         t.leer(&inicio());
         let paso = t.leer(&sesion(2));
@@ -749,7 +273,7 @@ mod pruebas {
             (Modo::Auto, vec!["acp"], None),
             (Modo::SinFreno, vec!["acp", "--dangerously-skip-permissions"], None),
         ] {
-            let mut t = Traductor::nuevo(pedido(modo));
+            let mut t = Traductor::nuevo(&DIALECTO, pedido(modo));
             assert_eq!(t.argumentos(), argumentos);
             assert_eq!(
                 t.abrir(),
@@ -794,7 +318,7 @@ mod pruebas {
 
             web: None,
         });
-        let mut t = Traductor::nuevo(p);
+        let mut t = Traductor::nuevo(&DIALECTO, p);
         t.abrir();
         let paso = t.leer(&inicio());
         assert_eq!(paso.enviar[0]["method"], "session/resume");
@@ -817,7 +341,7 @@ mod pruebas {
     fn sin_resume_carga_e_ignora_el_historial() {
         let mut p = pedido(Modo::Auto);
         p.sesion_previa = Some("s1".into());
-        let mut t = Traductor::nuevo(p);
+        let mut t = Traductor::nuevo(&DIALECTO, p);
         t.abrir();
         let paso = t.leer(&json!({"id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true}}}));
         assert_eq!(paso.enviar[0]["method"], "session/load");
@@ -828,7 +352,7 @@ mod pruebas {
     }
 
     fn termina_antes_de_enviar(pedido: Pedido, respuestas: &[Value]) -> String {
-        let mut t = Traductor::nuevo(pedido);
+        let mut t = Traductor::nuevo(&DIALECTO, pedido);
         t.abrir();
         t.leer(&inicio());
         let mut ultimo = Paso::default();
@@ -860,7 +384,7 @@ mod pruebas {
 
     #[test]
     fn usa_set_mode_si_no_hay_opciones() {
-        let mut t = Traductor::nuevo(pedido(Modo::Plan));
+        let mut t = Traductor::nuevo(&DIALECTO, pedido(Modo::Plan));
         t.abrir();
         t.leer(&inicio());
         let paso = t.leer(&json!({"id":2,"result":{"sessionId":"s1","modes":{"currentModeId":"default",
@@ -918,7 +442,7 @@ mod pruebas {
             nuevo(json!({"sessionUpdate":"current_mode_update","currentModeId":"default"})),
             solicitud(json!({"toolCallId":"a","kind":"execute","rawInput":{"CommandLine":"git push"}})),
         ];
-        crate::adaptadores::tortura(|| Traductor::nuevo(pedido(Modo::Auto)), &muestras);
+        crate::adaptadores::tortura(|| Traductor::nuevo(&DIALECTO, pedido(Modo::Auto)), &muestras);
     }
 
     #[test]
@@ -927,7 +451,7 @@ mod pruebas {
         let ruta = carpeta.path().join("1.webp");
         std::fs::write(&ruta, b"foo").unwrap();
         let sale = |ve: bool| {
-            let mut t = Traductor::nuevo(Pedido { imagenes: vec![ruta.clone()], ..pedido(Modo::Auto) });
+            let mut t = Traductor::nuevo(&DIALECTO, Pedido { imagenes: vec![ruta.clone()], ..pedido(Modo::Auto) });
             t.abrir();
             let mut inicio = inicio();
             inicio["result"]["agentCapabilities"]["promptCapabilities"] = json!({"image": ve});
@@ -1095,7 +619,7 @@ mod pruebas {
         assert_eq!(t.leer(&solicitud(json!({}))).enviar[0]["result"]["outcome"]["outcome"], "cancelled");
         assert_eq!(t.leer(&fin("cancelled")).eventos, vec![E::Error("Interrumpido".into())]);
 
-        let mut t = Traductor::nuevo(pedido(Modo::Auto));
+        let mut t = Traductor::nuevo(&DIALECTO, pedido(Modo::Auto));
         t.abrir();
         t.leer(&inicio());
         assert!(t.interrumpir().is_empty());
@@ -1135,8 +659,13 @@ mod pruebas {
         assert_eq!(
             leer_modelos(salida).unwrap(),
             vec![
-                Modelo { id: "alfa".into(), nombre: "Alfa".into(), esfuerzos: vec!["low".into(), "high".into()] },
-                Modelo { id: "guia-beta".into(), nombre: "Guía (Beta)".into(), esfuerzos: vec![] },
+                Modelo {
+                    id: "alfa".into(),
+                    nombre: "Alfa".into(),
+                    esfuerzos: vec!["low".into(), "high".into()],
+                    local: false
+                },
+                Modelo { id: "guia-beta".into(), nombre: "Guía (Beta)".into(), esfuerzos: vec![], local: false },
             ]
         );
         assert!(leer_modelos("sin sesión\n").is_err());

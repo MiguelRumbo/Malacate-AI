@@ -721,6 +721,8 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     },
     { ia: "Codex", ventanas: [ventana(300, escena === "espera" ? 100 : 34, 9000), ventana(10080, 22, 4 * 86400)], leida: Date.now() - 60_000, limite: null, problema: null },
     { ia: "Antigravity", ventanas: [], leida: null, limite: null, problema: null },
+    { ia: "OpenCode", ventanas: [], leida: null, limite: null, problema: null },
+    { ia: "Copilot", ventanas: [], leida: null, limite: null, problema: null },
   ];
   const copia = (rama: string, dias: number, estado: Copia["estado"]): Copia => ({
     carpeta: `${t.copias.base}/${rama.split("/")[1]}`,
@@ -920,9 +922,20 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return structuredClone(proyecto);
     },
     motores: async () => [
-      { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
-      { ia: "Codex", version: "1.0", problema: null, modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["low", "medium", "high"] }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
+      { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"], local: false }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
+      { ia: "Codex", version: "1.0", problema: null, modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["low", "medium", "high"], local: false }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },
       { ia: "Antigravity", version: null, problema: t.sinCli, modelos: [], modos: [] },
+      {
+        ia: "OpenCode",
+        version: "1.19.6",
+        problema: null,
+        modelos: [
+          { id: "ollama/qwen3-coder:30b", nombre: "qwen3-coder:30b · Ollama", esfuerzos: [], local: true },
+          { id: "openrouter/deepseek-v4", nombre: "DeepSeek V4 · openrouter", esfuerzos: [], local: false },
+        ],
+        modos: ["Plan", "Preguntar", "Auto", "SinFreno"],
+      },
+      { ia: "Copilot", version: null, problema: t.sinCli, modelos: [], modos: [] },
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.

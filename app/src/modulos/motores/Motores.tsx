@@ -86,11 +86,13 @@ export function Motores({ motores, cuotas, actualizar, alVolver, panel }: Props)
                     ))}
                 </div>
               ))}
-              {!cuota?.ventanas.length && <p>{t.noDisponible}</p>}
-              <p className="medidor-nota">
-                {cuota?.leida ? t.informado(nombre, t.hace(Math.max(0, Math.floor((ahora - cuota.leida) / 60_000)))) : t.sinInforme(nombre)}
-              </p>
-              {cuota?.problema && (
+              {!cuota?.ventanas.length && <p>{t.noInforma[m.ia] ?? t.noDisponible}</p>}
+              {!t.noInforma[m.ia] && (
+                <p className="medidor-nota">
+                  {cuota?.leida ? t.informado(nombre, t.hace(Math.max(0, Math.floor((ahora - cuota.leida) / 60_000)))) : t.sinInforme(nombre)}
+                </p>
+              )}
+              {cuota?.problema && !t.noInforma[m.ia] && (
                 <p className="agotada">
                   {t.problema} {visible(cuota.problema)}
                 </p>

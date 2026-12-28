@@ -150,7 +150,7 @@ const SIN_REVISAR: &str = "Malacate no pudo revisar esto y no se hizo.";
 const SIN_SABER: &str = "(Dentro del bloqueo, Windows no dice si terminó bien.)";
 
 fn arranque(argumentos: Vec<String>, carpeta: &std::path::Path) -> Arranque<'_> {
-    Arranque { programa: PROGRAMA, argumentos, carpeta, quitar_entorno: QUITAR, entorno: None }
+    Arranque { argumentos, quitar_entorno: QUITAR, ..Arranque::nuevo(PROGRAMA, carpeta) }
 }
 
 fn base() -> Vec<String> {
@@ -203,7 +203,7 @@ fn leer_modelos(respuesta: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
             let nombre = m["displayName"].as_str().unwrap_or(&id).to_string();
             let niveles = m["supportedEffortLevels"].as_array().into_iter().flatten();
             let esfuerzos = niveles.filter_map(|n| n.as_str().map(String::from)).collect();
-            Some(Modelo { id, nombre, esfuerzos })
+            Some(Modelo { id, nombre, esfuerzos, local: false })
         })
         .collect())
 }
@@ -1450,8 +1450,13 @@ mod pruebas {
         assert_eq!(
             leer_modelos(&r).unwrap(),
             vec![
-                Modelo { id: "opus".into(), nombre: "Opus".into(), esfuerzos: vec!["low".into(), "high".into()] },
-                Modelo { id: "chico".into(), nombre: "Chico".into(), esfuerzos: vec![] },
+                Modelo {
+                    id: "opus".into(),
+                    nombre: "Opus".into(),
+                    esfuerzos: vec!["low".into(), "high".into()],
+                    local: false
+                },
+                Modelo { id: "chico".into(), nombre: "Chico".into(), esfuerzos: vec![], local: false },
             ]
         );
         assert!(leer_modelos(&json!({})).is_err());

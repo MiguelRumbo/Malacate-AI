@@ -51,7 +51,7 @@ test("el simulado enseña un relevo con su paquete, una espera que se cancela y 
   const inicio = historia.filter((e) => e.contenido.tipo === "Inicio").at(-1)!.contenido;
   if (inicio.tipo !== "Inicio") throw new Error("sin inicio");
   expect((await relevo.paquete(inicio.dato.paquete!)).texto).toBeTruthy();
-  expect((await relevo.cuotas()).map((c) => c.ia)).toEqual(["Claude", "Codex", "Antigravity"]);
+  expect((await relevo.cuotas()).map((c) => c.ia)).toEqual(["Claude", "Codex", "Antigravity", "OpenCode", "Copilot"]);
 
   const espera = crearPuenteSimulado("espera");
   expect((await espera.hiloPrincipal(1)).estado.tipo).toBe("EsperaCuota");

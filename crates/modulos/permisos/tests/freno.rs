@@ -613,7 +613,19 @@ fn freno_credenciales() {
 fn freno_dinero_y_otras_ias() {
     let e = escena();
     preguntan_por(&e, "dinero", &["aws ec2 run-instances", "gcloud x", "terraform apply", "stripe x"]);
-    preguntan_por(&e, "otra IA", &["claude -p hola", "codex exec x", "agy x", "bash -c 'claude -p x'", "npx claude"]);
+    preguntan_por(
+        &e,
+        "otra IA",
+        &[
+            "claude -p hola",
+            "codex exec x",
+            "agy x",
+            "opencode run hola",
+            "copilot -p hola",
+            "bash -c 'claude -p x'",
+            "npx claude",
+        ],
+    );
 }
 
 #[test]

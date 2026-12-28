@@ -1,0 +1,57 @@
+name: IAs
+
+# OpenCode y Copilot de verdad, contra un modelo de mentira en la misma máquina: sin cuentas y sin gastar (ADR 0046).
+# Solo cuando algo de eso cambia: en Windows son unos doce minutos de los que cobra GitHub.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/ias.yml
+      - crates/contratos/src/aislamiento.rs
+      - crates/contratos/src/motores.rs
+      - crates/ensayo/**
+      - crates/modulos/aislamiento/**
+      - crates/modulos/motores/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ias-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ias:
+    name: OpenCode y Copilot (${{ matrix.maquina }})
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [ubuntu-24.04, windows-11-arm]
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      COPILOT_PROVIDER_BASE_URL: http://127.0.0.1:11434/v1
+      COPILOT_MODEL: mentira:1b
+      COPILOT_OFFLINE: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # Las versiones con que se probó. Al subirlas aquí se ve si cambió lo que Malacate espera de ellas.
+      - run: npm install --global opencode-ai@1.19.6 @github/copilot@1.0.129
+      - run: cargo test -p ensayo --locked --test encerradas -- --ignored --nocapture
+      # Sin bloqueo, OpenCode baja esto en su primer turno y espera más de un minuto. Encerrada no lo hace.
+      - run: npm install --prefix "$HOME/.config/opencode" @opencode-ai/plugin@1.19.6
+        if: ${{ !cancelled() }}
+        shell: bash
+      # Aunque lo anterior falle: son fallas distintas.
+      - if: ${{ !cancelled() }}
+        run: "cargo test -p motores --locked -- --ignored --nocapture opencode:: copilot::"

@@ -6,7 +6,7 @@
 
 **Varias IAs, un solo hilo.**
 
-Una app de escritorio para trabajar con Claude Code, Codex y Antigravity en el mismo proyecto.<br>
+Una app de escritorio para trabajar con Claude Code, Codex, Antigravity, OpenCode y GitHub Copilot en el mismo proyecto.<br>
 Si una se queda sin cuota, otra sigue donde iba, sin que expliques nada de nuevo.
 
 [![Checks](https://github.com/MiguelRumbo/Malacate-AI/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/MiguelRumbo/Malacate-AI/actions/workflows/checks.yml) ![Windows 11 y Ubuntu](https://img.shields.io/badge/Windows%2011%20%C2%B7%20Ubuntu-464C63) ![Rust](https://img.shields.io/badge/Rust-B47B12?logo=rust&logoColor=white) ![Tauri 2](https://img.shields.io/badge/Tauri%202-3B5BB5?logo=tauri&logoColor=white) ![React](https://img.shields.io/badge/React-3A8560?logo=react&logoColor=white)
@@ -82,6 +82,10 @@ El sistema operativo limita qué carpetas y qué sitios alcanza cada IA. Hay cua
 </tr>
 </table>
 
+### También con modelos de tu equipo
+
+Con OpenCode puedes usar modelos que corren en tu computadora con Ollama o LM Studio, y otros modelos abiertos. Malacate dice cuáles trabajan sin internet y cuáles no. [Cómo empezar](docs/guias/opencode-y-copilot.md).
+
 ### Un equipo, no solo un chat
 
 - **Reparto:** reglas para decidir qué IA hace cada tipo de trabajo.
@@ -97,7 +101,7 @@ El sistema operativo limita qué carpetas y qué sitios alcanza cada IA. Hay cua
 
 - **Windows 11** (24H2 o posterior, con las actualizaciones de agosto de 2026) o **Ubuntu**.
 - [Git](https://git-scm.com/downloads).
-- Al menos una IA instalada y con sesión iniciada: [Claude Code](https://code.claude.com/docs), [Codex](https://developers.openai.com/codex) o Antigravity (solo en Ubuntu). Malacate usa tu propia cuenta.
+- Al menos una IA instalada y con sesión iniciada: [Claude Code](https://code.claude.com/docs), [Codex](https://developers.openai.com/codex), Antigravity (solo en Ubuntu), [OpenCode o GitHub Copilot](docs/guias/opencode-y-copilot.md). Malacate usa tu propia cuenta.
 - Opcional: [GitHub CLI](https://cli.github.com/) con sesión iniciada, para los pull requests y para recibir actualizaciones.
 
 ### 2. Instalar
@@ -126,6 +130,7 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 |---|---|---|
 | Claude Code y Codex | ✅ | ✅ |
 | Antigravity | ❌ | ✅ |
+| OpenCode y GitHub Copilot | 🧪 | 🧪 |
 | Hilos, Git y permisos | ✅ | ✅ |
 | Aislamiento | ✅ | ✅ |
 | Docker | ✅ | ✅ |
@@ -135,7 +140,7 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 
 ✅ Funciona en nuestras pruebas · 🧪 Construido, sin probar ahí · ⚠️ Con fallas conocidas · ❌ No disponible
 
-En Ubuntu, las IAs reales se probaron con una versión anterior; la 0.2.0 solo ha pasado ahí las pruebas automáticas. Los pipelines, los agentes y las comparaciones se han probado sobre todo con IAs simuladas. En la [documentación](docs/README.md#módulos) está el estado de cada módulo. No hay versión para macOS.
+En Ubuntu, las IAs reales se probaron con una versión anterior; la 0.3.0 solo ha pasado ahí las pruebas automáticas. OpenCode y Copilot se probaron con sus programas y un modelo de mentira, todavía sin una cuenta ni un modelo reales. Los pipelines, los agentes y las comparaciones se han probado sobre todo con IAs simuladas. En la [documentación](docs/README.md#módulos) está el estado de cada módulo. No hay versión para macOS.
 
 ## Privacidad y seguridad
 
@@ -184,7 +189,7 @@ flowchart LR
   UI["Pantalla<br/>React y TypeScript"] <--> T["Puente<br/>Tauri 2"]
   T --> K["Núcleo y módulos<br/>Rust"]
   K --> DB[("SQLite local")]
-  K --> IA["Claude Code · Codex · Antigravity"]
+  K --> IA["Claude Code · Codex · Antigravity<br/>OpenCode · GitHub Copilot"]
   K --> G["Git y GitHub"]
 ```
 
@@ -205,6 +210,7 @@ Cada módulo es un paquete de Rust que publica un contrato y esconde cómo lo cu
 | Entender el producto | [Diseño](docs/specs/2026-12-23-malacate-design.md) y [requisitos](docs/requisitos.md) |
 | Saber dónde está cada cosa | [Arquitectura](docs/arquitectura.md) |
 | Limitar lo que alcanzan las IAs | [Guía del aislamiento](docs/guias/aislamiento.md) |
+| Usar modelos de tu equipo o Copilot | [Guía de OpenCode y Copilot](docs/guias/opencode-y-copilot.md) |
 | Agregar un conector | [Guía de conectores](docs/guias/conectores.md) |
 | Publicar una versión | [Guía para publicar](docs/guias/publicar-una-version.md) |
 | Ver qué cambió | [Versiones](https://github.com/MiguelRumbo/Malacate-AI/releases) y [bitácora](docs/BITACORA.md) |
@@ -228,4 +234,4 @@ La tabla es un resumen: lo que vale es el texto de la licencia. Para un uso come
 
 No es «open source» en el sentido de la [Open Source Initiative](https://opensource.org/osd), que no admite limitar el uso comercial. Las piezas de otros autores conservan su propia licencia: están en [LICENCIAS-DE-TERCEROS.txt](LICENCIAS-DE-TERCEROS.txt). El nombre y el logotipo de Malacate no se ceden: si publicas una versión modificada, ponle otro nombre.
 
-Claude, Codex y Antigravity son marcas de sus dueños. Malacate es un proyecto independiente y no está afiliado a ellos.
+Claude, Codex, Antigravity, OpenCode y GitHub Copilot son marcas de sus dueños. Malacate es un proyecto independiente y no está afiliado a ellos.

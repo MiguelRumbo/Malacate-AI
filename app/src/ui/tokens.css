@@ -21,6 +21,8 @@
   --claude: #B47B12;
   --codex: #3B5BB5;
   --antigravity: #3A8560;
+  --opencode: #8A4FA8;
+  --copilot: #1F7F95;
   --mas: #24704C;
   --mas-velo: #E3F1EA;
   --menos-velo: #FBE8EE;
@@ -68,6 +70,8 @@
     --claude: #E0A63A;
     --codex: #7F9BF0;
     --antigravity: #62B68C;
+    --opencode: #C58BE0;
+    --copilot: #5CC0D6;
     --mas: #7ACBA2;
     --mas-velo: #17302A;
     --menos-velo: #33182A;
@@ -113,6 +117,14 @@ textarea {
 
 .ia-Antigravity {
   --ia: var(--antigravity);
+}
+
+.ia-OpenCode {
+  --ia: var(--opencode);
+}
+
+.ia-Copilot {
+  --ia: var(--copilot);
 }
 
 .punto {

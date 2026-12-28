@@ -1,9 +1,9 @@
-import type { QueDice } from "../contratos";
+import type { Ia, QueDice } from "../contratos";
 
 /** Todo el texto que ve la persona vive aquí. */
 export const textos = {
   app: "Malacate",
-  ias: { Claude: "Claude", Codex: "Codex", Antigravity: "Antigravity" },
+  ias: { Claude: "Claude", Codex: "Codex", Antigravity: "Antigravity", OpenCode: "OpenCode", Copilot: "Copilot" },
   accion: {
     enMarcha: "En marcha",
     fallo: "Falló",
@@ -121,6 +121,12 @@ export const textos = {
     limite: "Límite",
     informado: (ia: string, hace: string) => `Dato informado por ${ia} ${hace}`,
     sinInforme: (ia: string) => `${ia} todavía no ha informado su cuota.`,
+    /** Las que no dicen cuánto queda, y por qué. */
+    noInforma: {
+      OpenCode: "OpenCode no tiene un límite propio. Con modelos de este equipo no se acaba; con los de internet, el límite lo lleva cada proveedor.",
+      Copilot: "GitHub Copilot no le dice a Malacate cuánto te queda. Se ve en tu cuenta de GitHub. Si se acaba, el relevo funciona igual.",
+    } as Partial<Record<Ia, string>>,
+    sinLimitePropio: "Sin medidor",
     hace: (min: number) =>
       min < 1 ? "hace menos de 1 min" : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.floor(min / 60)} h` : `hace ${Math.floor(min / 1440)} d`,
     problema: "La última lectura falló:",
@@ -1184,6 +1190,10 @@ export const textos = {
     esfuerzo: "Esfuerzo",
     modo: "Modo",
     deSiempre: (ia: string) => `${ia}, el de siempre`,
+    enEsteEquipo: "Trabaja en este equipo, sin internet",
+    porInternet: "Manda lo que lee a internet",
+    buscar: "Buscar",
+    sinResultados: "Nada con ese nombre.",
     automatico: { nombre: "Que elija Malacate", detalle: "Sigue el orden de relevo del proyecto." },
   },
   esfuerzos: {
@@ -1201,6 +1211,8 @@ export const textos = {
     Claude: { Plan: "Planear", Preguntar: "Manual", Auto: "Automático", SinFreno: "Sin permisos" },
     Codex: { Plan: "Planear", Preguntar: "Solicitar aprobación", Auto: "Aprobar por mí", SinFreno: "Acceso completo" },
     Antigravity: null,
+    OpenCode: null,
+    Copilot: null,
   },
   enSuIa: (ia: string, nombre: string) => `En ${ia}: ${nombre}`,
   hilo: {
@@ -1241,7 +1253,7 @@ export const textos = {
     },
     Error: { titulo: "El turno falló", sigue: "Si continúas, la IA revisa primero qué quedó hecho." },
   },
-  programas: { Claude: "claude", Codex: "codex login", Antigravity: "agy" },
+  programas: { Claude: "claude", Codex: "codex login", Antigravity: "agy", OpenCode: "opencode auth login", Copilot: "copilot login" },
   permiso: {
     titulos: {
       Leer: "¿Puede leer esto?",
@@ -1560,7 +1572,7 @@ export const textos = {
     quitar: "Quitar",
     libreApagado: "Acceso completo está apagado",
     libreEncendido: "Acceso completo está encendido",
-    libreDetalle: (proyecto: string) => `Encendido, Claude y ChatGPT trabajan en ${proyecto} sin pedirte permiso. Solo te preguntan lo que detiene el filtro de Malacate y tus frenos. Antigravity no lo ofrece.`,
+    libreDetalle: (proyecto: string) => `Encendido, Claude, ChatGPT, OpenCode y GitHub Copilot trabajan en ${proyecto} sin pedirte permiso. Solo te preguntan lo que detiene el filtro de Malacate y tus frenos. Antigravity no lo ofrece.`,
     libreSeguro: "¿Dar acceso completo en este proyecto?",
     libreAviso: "Lo que el filtro no reconoce se hace sin preguntarte, también cuando no estés.",
     libreAbierto: "Este proyecto está en Abierto, sin aislamiento: una IA puede cambiar o borrar cualquier cosa tuya si el filtro no lo reconoce. Lo más seguro es usar Protegido.",
@@ -1890,7 +1902,7 @@ export const textos = {
       Fallo: (motivo: string) => `GitHub no pudo hacerlo. ${motivo}`,
     },
   },
-  empresas: { Claude: "Anthropic", Codex: "OpenAI", Antigravity: "Google" } as Record<string, string>,
+  empresas: { Claude: "Anthropic", Codex: "OpenAI", Antigravity: "Google", Copilot: "GitHub", Otra: "Otro proveedor" } as Record<string, string>,
   nube: {
     boton: "Nube",
     botonDetalle: "Que una IA siga este trabajo en su nube, aunque apagues tu equipo",
@@ -1974,7 +1986,7 @@ export const textos = {
       entre: (desde: string, hasta: string) => (desde === hasta ? desde : `del ${desde} al ${hasta}`),
       nada: "No hay nada de este proyecto en los registros.",
       saltados: (n: number) => (n === 1 ? "Una parte no se entendió: la cuenta puede quedar corta." : `${n} partes no se entendieron: la cuenta puede quedar corta.`),
-      falta: "No incluye Antigravity, que no anota de qué proyecto es cada sesión; las sesiones que las IAs ya borraron; ni lo que uses fuera de Malacate de ahora en adelante.",
+      falta: "No incluye Antigravity, que no anota de qué proyecto es cada sesión; OpenCode ni GitHub Copilot, que solo se cuentan desde Malacate; las sesiones que las IAs ya borraron; ni lo que uses fuera de Malacate de ahora en adelante.",
       sumar: "Sumarlo a mi consumo",
       otraVez: "Volver a sumar",
       quitar: "Quitar lo sumado",
@@ -2033,14 +2045,14 @@ export const textos = {
           : `En ${n} turnos no se anotó qué se usó: son de antes de esta función o se cortaron a la mitad.`,
       sinTokens: "«No disponible»: la IA dice que lo usó, pero no cuántos tokens fueron. No se cuenta como cero.",
       queDice: "Qué dice cada IA y qué no",
-      queDiceColumnas: ["Dato", "Claude", "Codex", "Antigravity"],
+      queDiceColumnas: ["Dato", "Claude", "Codex", "Antigravity", "OpenCode", "GitHub Copilot"],
       queDiceFilas: [
-        ["Skills", "Avisa cuando carga una", "No avisa: se cuenta cuando lee el archivo de la skill", "No avisa: se cuenta cuando lee el archivo de la skill"],
-        ["Conectores (MCP)", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló"],
-        ["Plugins", "De qué plugin es cada cosa", "Solo el de los conectores", "No lo dice"],
-        ["Subagentes", "Cuál y sus tokens", "Cuántas veces, sin nombre ni tokens", "No lo dice"],
-        ["Tokens", "Los de cada respuesta; de los subagentes falta lo que escriben", "Los de cada respuesta, calculados por diferencia", "Solo el total del turno: aquí no se pueden repartir"],
-      ] as [string, string, string, string][],
+        ["Skills", "Avisa cuando carga una", "No avisa: se cuenta cuando lee el archivo de la skill", "No avisa: se cuenta cuando lee el archivo de la skill", "Avisa cuando carga una", "No avisa: se cuenta cuando lee el archivo de la skill"],
+        ["Conectores (MCP)", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló", "Cuál, qué herramienta y si falló"],
+        ["Plugins", "De qué plugin es cada cosa", "Solo el de los conectores", "No lo dice", "No lo dice", "No lo dice"],
+        ["Subagentes", "Cuál y sus tokens", "Cuántas veces, sin nombre ni tokens", "No lo dice", "Trabaja sin ellos, salvo en Acceso completo; ahí no lo dice", "No lo dice"],
+        ["Tokens", "Los de cada respuesta; de los subagentes falta lo que escriben", "Los de cada respuesta, calculados por diferencia", "Solo el total del turno: aquí no se pueden repartir", "Los de cada modelo en el turno", "Solo el total del turno: aquí no se pueden repartir"],
+      ],
       fuera: "Ninguna IA dice cuánto ocupan las skills y los conectores solo por estar instalados. Eso no se cuenta aquí.",
     },
     periodo: "Periodo",

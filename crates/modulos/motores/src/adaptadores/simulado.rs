@@ -52,7 +52,12 @@ impl Motor for MotorSimulado {
         Ok("simulado".into())
     }
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor> {
-        Ok(vec![Modelo { id: "simulado".into(), nombre: "Simulado".into(), esfuerzos: vec!["medium".into()] }])
+        Ok(vec![Modelo {
+            id: "simulado".into(),
+            nombre: "Simulado".into(),
+            esfuerzos: vec!["medium".into()],
+            local: false,
+        }])
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Err(ErrorMotor::NoDisponible("motor simulado".into()))

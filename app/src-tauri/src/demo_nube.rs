@@ -15,6 +15,8 @@ pub fn programa(ia: Ia) -> Option<(PathBuf, Vec<String>)> {
         Ia::Claude => "claude",
         Ia::Codex => "codex",
         Ia::Antigravity => "agy",
+        Ia::OpenCode => "opencode",
+        Ia::Copilot => "copilot",
     };
     Some((motores::buscar(nombre).ok()?, Vec::new()))
 }

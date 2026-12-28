@@ -38,6 +38,32 @@
   overflow-y: auto;
 }
 
+.menu-lista > [role="menu"] {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-lista input {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  min-height: 34px;
+  margin-bottom: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  font-size: 13px;
+}
+
+.menu-lista p {
+  margin: 0;
+  padding: 8px;
+  color: var(--tinta3);
+  font-size: 13px;
+}
+
 .menu-lista.arriba {
   top: auto;
   bottom: calc(100% + 6px);

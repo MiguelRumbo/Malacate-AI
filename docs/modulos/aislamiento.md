@@ -1,7 +1,7 @@
 # Módulo `aislamiento`
 
 - Estado: construido. Probado en Linux y en Windows 11, con las CLI reales y un modelo de mentira
-- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.3.0 ([ADR 0046](../adr/0046-opencode-y-copilot.md))
 - Código: `crates/modulos/aislamiento/` · pantalla: `app/src/modulos/aislamiento/`
 - Por qué así: [ADR 0042](../adr/0042-aislamiento-por-el-sistema.md) · cómo probarlo: [guía](../guias/aislamiento.md)
 
@@ -16,7 +16,7 @@ Decide hasta dónde alcanzan una IA, un conector o un comando, y hace que el sis
 | Escribir en el proyecto | no | sí | sí | sí |
 | Escribir fuera | no | no | no | sí |
 | Claves, otras carpetas, variables | no | no | no | sí |
-| Internet | solo su servicio | su servicio, registros de librerías y los sitios elegidos | todo lo público | todo |
+| Internet | solo su servicio, o el modelo de este equipo que se eligió | su servicio, registros de librerías y los sitios elegidos | todo lo público | todo |
 | Docker, este equipo y la red de casa | no | no | no | sí |
 
 La persona puede abrir de más, por proyecto: carpetas para leer o escribir, sitios, puertos de este equipo, variables, archivos del proyecto que se ven vacíos y conectores sin bloqueo. Las carpetas donde otros programas guardan claves no se aceptan (`reglas.rs`).
@@ -43,13 +43,15 @@ Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../a
 | Con qué | `bubblewrap` (`linux.rs`) | contenedores de proceso, `mxc-sdk` (`windows.rs`) |
 | Lo que no se da | no existe adentro | «acceso denegado» |
 | Archivo con claves del proyecto | se ve vacío | «acceso denegado» |
-| Red | ninguna; `malacate adentro` lleva las conexiones al proxy | solo el puerto del proxy |
+| Red | ninguna; `malacate adentro` lleva las conexiones al proxy | ninguna; `malacate encerrado` las lleva al proxy por la entrada y la salida del programa |
 | `.git` | se guardan commits; ganchos y configuración, no | igual |
 | Lo propio de la IA | se monta en su sitio | se copia a su carpeta, y la sesión renovada vuelve a la de verdad |
 
-Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
+Malacate se abre a sí misma para esto (`atender`): `adentro` en Linux, `encerrar` y `encerrado` en Windows, y `probar-encierro` en los dos. En Windows el segundo ya corre adentro: el sistema cambia la carpeta de paso por una que no existe, y ahí no abre ningún programa que use SQLite, como Codex. En Windows no hay un archivo por donde salir, así que las conexiones viajan junto con lo que el programa dice (`canales.rs`). En los dos, un programa encerrado alcanza los servidores que él mismo levanta, y ninguno más del equipo. El proxy (`red.rs`) solo acepta túneles y peticiones simples; revisa la dirección ya resuelta y se conecta a esa misma.
 
 Cada proyecto y cada IA tienen su carpeta personal en `encierros/` de los datos de la app.
+
+**OpenCode** puede hablar con muchos servicios: `PorAbrir.servicios` dice cuál es el del modelo elegido, también si está en este equipo, y solo ese se abre. De su sesión y su configuración entra solo lo de ese proveedor, y una sesión renovada adentro vuelve a la de verdad. **Copilot** recibe quién es la persona, no en qué carpetas confía; en Linux alcanza en el llavero solo su propia clave.
 
 ### Git dentro del bloqueo
 
@@ -96,11 +98,12 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 ## Pendientes y riesgos
 
 - **Proyectos en otro disco de Windows.** En el `D:` de la máquina de GitHub, Git no abrió dentro del bloqueo: «Unable to read current working directory». En `C:` sí. Falta saber la causa y probarlo en un equipo con dos discos.
-- Antigravity real detrás del proxy, sin probar.
+- Antigravity real detrás del proxy, sin probar. Copilot con su sesión en el llavero, tampoco.
 - Codex ya no arma su propio bloqueo dentro de este: trabaja encerrada por Malacate en los cuatro modos. En Linux falta probarlo.
 - AWS va a dejar de desarrollar el conector que se propone.
 - En macOS no hay bloqueo, y se dice.
 - En Linux, `git add -A` falla si un archivo tapado no está en `.gitignore`: así no se guarda uno vacío.
-- En Windows, un programa que ignora el proxy no sale a la red ni llega a los puertos permitidos.
+- En Windows, un programa hecho con Bun, como OpenCode, lee los archivos que solo se dan para leer pero no lista sus carpetas. Lo que Malacate le pone en cada turno va aparte (`pasajeras`); en Solo mirar puede no ver qué archivos hay.
+- En Windows, un programa que ignora el proxy no sale a la red ni llega a los puertos permitidos. Y lo que la IA levanta encerrada, como la página que está haciendo, no se ve desde tu navegador.
 - En Windows, un conector que habla directo con un programa del equipo, como Blender, o que se instala con `uv`, no funciona encerrado: el error dice cómo dejarlo fuera.
 - En Windows, dentro de una carpeta que cuelga de `AppData`, Claude no puede crear archivos ni lee el `CLAUDE.md` del proyecto.

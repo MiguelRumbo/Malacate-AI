@@ -268,3 +268,30 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Si `rustc` termina con `0xc0000005` o `0xc0000409`, agrega `--config 'profile.dev.package.<pieza>.codegen-units=1'` en vez de repetir.
 - **Cómo detectarlo:** «could not compile» sin ningún error del código.
 - **Origen:** docs/BITACORA.md (2026-12-25) · [Claude]
+
+## L-0030 · Preguntar por un comando no es preguntar por todos
+- **Estado:** activa
+- **Fecha:** 2026-12-26 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores, permisos
+- **Qué pasó:** Con todo en «preguntar», OpenCode vació un archivo sin consultar: el comando era `> a.txt`.
+- **Causa:** Pide permiso por cada programa del comando. Uno que solo redirige no tiene ninguno.
+- **Regla:** Los permisos de una CLI nueva se prueban también con comandos raros: solo una redirección, vacío, con varias líneas.
+- **Cómo detectarlo:** `la_cli_de_verdad_con_un_modelo_local`, que corre ese comando con el programa real.
+- **Origen:** docs/BITACORA.md (2026-12-26) · [Claude]
+
+## L-0031 · Lo que ya se usó en un equipo esconde fallas de la primera vez
+- **Estado:** activa
+- **Fecha:** 2026-12-26 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores
+- **Qué pasó:** OpenCode pasaba las pruebas aquí y en GitHub no contestaba en 90 segundos.
+- **Causa:** La primera vez baja 64 MB antes de cargar un plugin. Aquí ya los tenía.
+- **Regla:** Una CLI se prueba también con una carpeta personal recién hecha.
+- **Cómo detectarlo:** la prueba pasa en el equipo de siempre y se queda esperando en uno limpio.
+- **Origen:** docs/BITACORA.md (2026-12-26) · [Claude]
+
+## L-0032 · Una regla de red se mide en el sistema que la aplica
+- **Estado:** activa
+- **Fecha:** 2026-12-28 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento
+- **Qué pasó:** En Windows, abrir un puerto en el proxy no alcanzó para que OpenCode llegara a su propio servidor. Permitir puertos con las reglas de la librería abría todos los del equipo.
+- **Causa:** Con un proxy puesto, Windows cierra también la vuelta a uno mismo. Sus reglas por puerto no valen para esa vuelta.
+- **Regla:** Antes de diseñar sobre una regla de red, un programa encerrado intenta lo propio, lo permitido, lo prohibido e internet, y se anota qué pasó de verdad.
+- **Cómo detectarlo:** `rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro`, en Windows.
+- **Origen:** docs/BITACORA.md (2026-12-28) · [Claude]

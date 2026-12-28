@@ -1,8 +1,14 @@
 //! Un archivo por IA. Ningún tipo de aquí sale del módulo.
 
+pub(crate) mod acp;
 pub mod antigravity;
 pub mod claude;
 pub mod codex;
+pub mod copilot;
+#[cfg(test)]
+mod de_mentira;
+mod locales;
+pub mod opencode;
 pub mod simulado;
 mod usos;
 
@@ -42,8 +48,9 @@ pub(crate) fn exigir_version(cual: &str, dicha: &str, minima: [u32; 3]) -> Resul
     let [a, b, c] = minima;
     Err(ErrorMotor::Falla(format!(
         "Actualiza {cual}: tienes la {numero} y hace falta la {a}.{b}.{c} o una posterior. En las anteriores Malacate no \
-         puede revisar lo que hace. Se actualiza con «{} update»",
-        cual.to_lowercase()
+         puede revisar lo que hace. Se actualiza con «{} {}»",
+        cual.to_lowercase(),
+        if cual == "OpenCode" { "upgrade" } else { "update" }
     )))
 }
 
@@ -51,7 +58,8 @@ pub(crate) fn exigir_version(cual: &str, dicha: &str, minima: [u32; 3]) -> Resul
 pub(crate) fn es_limite(error: &str) -> bool {
     let error = error.to_lowercase();
     ["usage limit", "rate limit", "session limit", "weekly limit", "quota", "resource_exhausted", "usage_limit"]
-        .iter()
+        .into_iter()
+        .chain(["monthly limit", "premium request", "ai credits", "insufficient credits", "insufficient balance"])
         .any(|senal| error.contains(senal))
 }
 

@@ -264,7 +264,10 @@ fn frenos(comando: &str) -> Vec<&'static str> {
             hay(&["aws", "gcloud", "az", "terraform", "pulumi", "kubectl", "stripe", "vercel", "heroku"]),
             "Puede gastar dinero o cambiar servicios en la nube",
         ),
-        (hay(&["claude", "claude-code", "codex", "agy", "gemini"]), "Abre otra IA por su cuenta y puede gastar cuota"),
+        (
+            hay(&["claude", "claude-code", "codex", "agy", "gemini", "opencode", "copilot"]),
+            "Abre otra IA por su cuenta y puede gastar cuota",
+        ),
         (partes.iter().any(|p| p.split('/').any(es_credencial)), CREDENCIAL),
     ];
     casos.into_iter().filter_map(|(si, motivo)| si.then_some(motivo)).collect()

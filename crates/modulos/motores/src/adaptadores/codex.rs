@@ -50,6 +50,8 @@ impl Motor for MotorCodex {
             carpeta: &carpeta,
             quitar_entorno: QUITAR,
             entorno: None,
+            agregar_entorno: &[],
+            salida: None,
         };
         Ok(ejecutar(&arranque, LIMITE)?.trim().to_string())
     }
@@ -147,7 +149,7 @@ fn el_de_npm(guion: &Path) -> Option<PathBuf> {
 
 /// Codex la corre en su consola. Solo un 0 del filtro deja pasar; si no se pudo abrir, sale con 2 y un motivo, que es lo
 /// único que Codex toma como un no.
-fn orden_del_filtro(f: &Filtro) -> String {
+pub(crate) fn orden_del_filtro(f: &Filtro) -> String {
     if cfg!(windows) {
         let cita = |t: &str| format!("'{}'", t.replace('\'', "''"));
         let argumentos: Vec<String> = f.argumentos.iter().map(|a| cita(a)).collect();
@@ -185,6 +187,8 @@ fn preguntar<T>(metodo: &str, params: Value, leer: fn(&Value) -> T) -> Result<T,
         carpeta: &carpeta,
         quitar_entorno: QUITAR,
         entorno: None,
+        agregar_entorno: &[],
+        salida: None,
     };
     let [inicio, listo] = saludo();
     let pregunta = json!({"id": 1, "method": metodo, "params": params});
@@ -221,6 +225,7 @@ fn leer_modelos(resultado: &Value) -> (Vec<Modelo>, Option<String>) {
                     .iter()
                     .filter_map(|e| texto(&e["reasoningEffort"]))
                     .collect(),
+                local: false,
             })
         })
         .collect();
@@ -351,7 +356,7 @@ fn de_cambios(cambios: &Value) -> Accion {
     cambio(&borra, escribe)
 }
 
-fn de_parche(parche: &str, carpeta: &Path) -> Accion {
+pub(crate) fn de_parche(parche: &str, carpeta: &Path) -> Accion {
     let (mut borra, mut escribe) = (Vec::new(), Vec::new());
     for linea in parche.lines() {
         let dice = |que: &str| linea.strip_prefix(que).map(|r| carpeta.join(r.trim()));
@@ -1923,7 +1928,7 @@ mod pruebas {
         let traductor = Traductor::nuevo(pedido(Modo::Auto));
         let argumentos = vec!["-c".into(), guion];
         let carpeta = Path::new("/");
-        let arranque = Arranque { programa: "sh", argumentos, carpeta, quitar_entorno: &[], entorno: None };
+        let arranque = Arranque { argumentos, ..Arranque::nuevo("sh", carpeta) };
         let mut s = crate::sesion::SesionCli::abrir_con(&arranque, traductor).unwrap();
         let mut eventos = Vec::new();
         while let Ok(Some(evento)) = s.siguiente(Duration::from_secs(10)) {
@@ -2031,7 +2036,8 @@ mod pruebas {
             vec![Modelo {
                 id: "modelo-a".into(),
                 nombre: "Modelo A".into(),
-                esfuerzos: vec!["low".into(), "high".into()]
+                esfuerzos: vec!["low".into(), "high".into()],
+                local: false,
             }]
         );
 

@@ -1,7 +1,7 @@
 # Módulo `motores`
 
-- Estado: en construcción, etapa 0. Ensayado con las tres IAs reales el 2026-12-23
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.9.0 ([ADR 0045](../adr/0045-permisos-en-dos-capas.md))
+- Estado: en construcción, etapa 0. Claude, Codex y Antigravity ensayadas con IAs reales el 2026-12-23; OpenCode y Copilot, con sus programas y un modelo de mentira
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.10.0 ([ADR 0046](../adr/0046-opencode-y-copilot.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -17,7 +17,7 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 |---|---|---|---|
 | `modos` | nada | modos en que se puede confiar con esa IA en este equipo; vacío: no se ofrece | ninguno |
 | `version` | nada | versión instalada | `NoInstalado` |
-| `modelos` | nada | lista de `Modelo`: id, nombre y esfuerzos que admite | `NoInstalado`, `SinSesion`, `NoDisponible` |
+| `modelos` | nada | lista de `Modelo`: id, nombre, esfuerzos que admite y si corre en este equipo (`local`) | `NoInstalado`, `SinSesion`, `NoDisponible` |
 | `cuota` | nada | lista de `Ventana`: grupo, duración, porcentaje usado y reinicio | `NoDisponible` |
 | `filtra` | nada | si consulta a Malacate antes de cada acción; sin eso no se abre en Acceso completo | ninguno |
 | `del_filtro` | lo que la CLI le mandó al filtro | la `Accion`, o `None` si no le toca a Malacate | ninguno |
@@ -41,7 +41,7 @@ Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 
 | Puerto | Lo implementa |
 |---|---|
-| `Motor` | `claude`, `codex`, `antigravity`, `simulado` |
+| `Motor` | `claude`, `codex`, `antigravity`, `opencode`, `copilot`, `simulado` |
 
 ## Dependencias
 
@@ -64,7 +64,7 @@ Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 
 - Las listas de modelos y esfuerzos las informa cada CLI; no se fijan en el código.
 - Se pueden elegir en cada turno.
-- `Uso` dice cada skill, plugin, conector y subagente del turno, con los tokens de las respuestas en que intervino. Lo lleva `adaptadores/usos.rs`, igual para las tres; cada adaptador solo le avisa qué empezó, qué terminó y cuándo llegó una respuesta.
+- `Uso` dice cada skill, plugin, conector y subagente del turno, con los tokens de las respuestas en que intervino. Lo lleva `adaptadores/usos.rs`, igual para todas; cada adaptador solo le avisa qué empezó, qué terminó y cuándo llegó una respuesta.
 - El **uso de contexto** (cuánto de la memoria de la conversación va lleno) es distinto de la cuota.
 
 ### Traducción de modos
@@ -82,7 +82,7 @@ Es la capa de la IA. El modo decide qué se pregunta. Hasta dónde alcanza lo qu
 
 ### El filtro de Malacate en cada CLI
 
-Las dos corren un programa antes de cada acción (`PreToolUse`), también en Acceso completo.
+Claude y Codex corren un programa antes de cada acción (`PreToolUse`), también en Acceso completo.
 
 | | Claude | Codex |
 |---|---|---|
@@ -95,6 +95,7 @@ Las dos corren un programa antes de cada acción (`PreToolUse`), también en Acc
 - **Hooks del repositorio.** Correrían programas sin que nadie los pida. En Claude, si el proyecto los trae, no se lee su configuración, pero sí su `CLAUDE.md`. En Codex se apagan. En Acceso completo sí corren.
 - **Lo demás que se apaga** fuera de Acceso completo: servidores MCP personales y, en Codex, complementos y conectores.
 - **Antigravity:** no tiene filtro; sigue como antes, siempre encerrada.
+- **OpenCode y Copilot:** [abajo](#opencode-y-copilot).
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
 
@@ -102,6 +103,31 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 
 - **Codex** se abre con su `codex.exe`, no con el guion de Node de `npm`: Node no puede recorrer `AppData` desde adentro.
 - **Claude** cree que todo comando de PowerShell falla con 5. Lo lanza con `cmd`, que adentro se cae al terminar (`0xC0000005`, del que solo llega el 5). Se le avisa a la IA y la conversación dice que no se sabe si terminó bien.
+
+## OpenCode y Copilot
+
+Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferencias en un `Dialecto`. Por qué así: [ADR 0046](../adr/0046-opencode-y-copilot.md).
+
+| | OpenCode | Copilot |
+|---|---|---|
+| Modos | los cuatro; quien contesta es `permisos` | los cuatro; quien contesta es `permisos` |
+| Filtro | plugin de Malacate (`opencode.js`), en una carpeta que se borra al terminar | gancho `preToolUse` de un plugin igual de pasajero |
+| Prueba de que está puesto | el plugin crea el modo `malacate`: sin él, el turno no empieza | versión mínima; no se abre si algo apaga los ganchos |
+| Lo del repositorio que lanza programas | no se lee su configuración, ni sus instrucciones | si trae ganchos, no se abre, salvo en Acceso completo |
+| Servidores MCP de la persona | apagados | apagados |
+| Consumo | de cada modelo en el turno, por el plugin | el total del turno |
+| Cuota | no informa | no informa |
+| Subagentes | negados: su permiso no llega por ACP y el turno se quedaría esperando | sí, y también consultan |
+| Versión mínima | 1.19.0 | 1.0.129 |
+
+- **Modelos de este equipo.** `locales.rs` pregunta a Ollama, LM Studio y llama.cpp en sus puertos de siempre (o el de `OLLAMA_HOST`). Local es el que atiende uno de ellos en este equipo; los de nube de Ollama, no.
+- **Sin elegir** usa el primer modelo local que sepa usar herramientas; si no hay, el que la persona puso en OpenCode; si tampoco, no empieza.
+- **Espacio de verdad.** Ollama decide cuánto contexto da al abrir el modelo, y recorta sin avisar. Se abre antes del turno, se le pregunta, y con menos de 16 000 tokens no empieza y dice cómo subirlo.
+- **Comandos sin programa.** OpenCode no consulta por `> archivo`. Se antepone `sleep 0; ` y se quita al mostrarlo y al revisarlo.
+- **`npm` en Windows** deja un guion: los dos se abren por su `.exe`.
+- **Primer turno sin bloqueo:** OpenCode baja unos 64 MB antes de cargar un plugin, y espera más de un minuto. Encerrada no: se le deja puesto lo que busca.
+
+Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas, `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 cuando cambia algo de los motores o del aislamiento ([ias](../../.github/workflows/ias.yml)).
 
 ## Preguntas, texto en vivo, imágenes y formato
 
@@ -124,6 +150,8 @@ Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba
 | Claude | pregunta `get_context_usage`, que no gasta: `memoryFiles` | herramienta `Read` |
 | Codex | `instructionSources` al abrir la conversación; vacío, porque se abre sin confiar en la carpeta | `commandActions` de tipo `read` |
 | Antigravity | no lo informa | lecturas que pide por ACP |
+| OpenCode | no lo informa; las del proyecto no las carga | lecturas que pide por ACP |
+| Copilot | no lo informa | lecturas que pide por ACP |
 
 ## Servidor de ayudantes
 
@@ -142,7 +170,7 @@ Claude y Codex mandan después el mensaje entero: solo se entrega lo que faltaba
 
 ## Decisiones de diseño
 
-- Estrategia y adaptador: tres IAs con el mismo contrato y formatos distintos.
+- Estrategia y adaptador: cinco IAs con el mismo contrato y formatos distintos.
 - Capa anticorrupción: ningún tipo propio de una CLI sale de su adaptador.
 - Conversación en dos sentidos, porque los permisos necesitan respuesta a mitad del turno.
 - Un límite solo se reconoce en señales de error, nunca en el texto que escribe la IA.
@@ -173,6 +201,8 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 
 ## Pendientes y riesgos
 
+- **Copilot con una cuenta real,** sin probar: entrar, su lista de modelos, su sesión guardada en el llavero estando encerrada y cómo dice que se acabó el plan.
+- **OpenCode con un modelo de verdad,** sin probar: la nube donde se construyó no deja bajar Ollama. Falta ver qué tan bien trabaja cada modelo local y qué dice cada proveedor al llegar a su límite.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
 - **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.
