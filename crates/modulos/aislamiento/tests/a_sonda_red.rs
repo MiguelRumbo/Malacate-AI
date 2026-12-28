@@ -82,26 +82,41 @@ fn sonda() {
         ports: Some(vec![NetworkPortPolicy { protocol: Some(NetworkProtocol::Tcp), port: Some(p), end_port: None }]),
     };
     let (si, no) = (NetworkAction::Allow, NetworkAction::Deny);
-    uno("proxy", &|a, _| NetworkPolicy {
-        egress: Some(NetworkEgressPolicy { default: Some(no), allow: None, deny: None }),
-        ingress: entra(si, si),
-        runtime_config: Some(NetworkRuntimeConfig { network_proxy: Some(format!("http://127.0.0.1:{a}")) }),
-    });
-    uno("reglas", &|a, s| NetworkPolicy {
-        egress: Some(NetworkEgressPolicy {
-            default: Some(no),
-            allow: Some(vec![regla("127.0.0.1/32", a), regla("127.0.0.1/32", s)]),
-            deny: None,
-        }),
+    let rango = |cidr: &str, a: u16, b: u16| NetworkRulePolicy {
+        to: Some(vec![NetworkPeerPolicy::new(cidr)]),
+        ports: Some(vec![NetworkPortPolicy { protocol: Some(NetworkProtocol::Tcp), port: Some(a), end_port: Some(b) }]),
+    };
+    let menos = |a: u16, s: u16| {
+        let (x, y) = (a.min(s), a.max(s));
+        [(1, x - 1), (x + 1, y - 1), (y + 1, 65535)]
+            .into_iter()
+            .filter(|(a, b)| a <= b)
+            .map(|(a, b)| rango("127.0.0.0/8", a, b))
+            .collect::<Vec<_>>()
+    };
+    let salida = |allow, deny| Some(NetworkEgressPolicy { default: Some(no), allow: Some(allow), deny });
+    uno("negar los demás", &|a, s| NetworkPolicy {
+        egress: salida(vec![regla("127.0.0.1/32", a), regla("127.0.0.1/32", s)], Some(menos(a, s))),
         ingress: entra(si, si),
         runtime_config: None,
     });
-    uno("reglas sin entrada", &|a, s| NetworkPolicy {
-        egress: Some(NetworkEgressPolicy {
-            default: Some(no),
-            allow: Some(vec![regla("127.0.0.1/32", a), regla("127.0.0.1/32", s)]),
-            deny: None,
-        }),
+    uno("negar toda la vuelta", &|a, _| NetworkPolicy {
+        egress: salida(vec![regla("10.9.8.7/32", a)], Some(vec![rango("127.0.0.0/8", 1, 65535)])),
+        ingress: entra(si, si),
+        runtime_config: None,
+    });
+    uno("sin vuelta del equipo", &|a, s| NetworkPolicy {
+        egress: salida(vec![regla("127.0.0.1/32", a), regla("127.0.0.1/32", s)], None),
+        ingress: entra(no, no),
+        runtime_config: None,
+    });
+    uno("sin vuelta del equipo, con entrada", &|a, s| NetworkPolicy {
+        egress: salida(vec![regla("127.0.0.1/32", a), regla("127.0.0.1/32", s)], None),
+        ingress: entra(si, no),
+        runtime_config: None,
+    });
+    uno("sin nada", &|_, _| NetworkPolicy {
+        egress: Some(NetworkEgressPolicy { default: Some(no), allow: None, deny: None }),
         ingress: entra(no, si),
         runtime_config: None,
     });
