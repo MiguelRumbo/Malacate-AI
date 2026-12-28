@@ -13,7 +13,7 @@ for(const d of process.env.SUELTOS.split("|")){
   const p=path.join(d,"plug.js");
   console.log("== "+d);
   await prueba("  leer",()=>fs.readFileSync(p,"utf8").length);
-  await prueba("  lista",()=>fs.readdirSync(d));
+  fs.mkdirSync(path.join(process.env.USERPROFILE,"x"),{recursive:true}); await prueba("  dentro",()=>fs.readdirSync(path.join(d,"sub"))); await prueba("  escribe",()=>fs.writeFileSync(path.join(d,"mal"),"x")); await prueba("  lista",()=>fs.readdirSync(d));
   await prueba("  import",async()=>(await import(url.pathToFileURL(p).href)).a);
 }
 "#;
@@ -36,23 +36,18 @@ fn sonda() {
     let nueva = |donde: PathBuf| {
         let una = tempfile::Builder::new().prefix("sonda-").tempdir_in(donde).unwrap().keep();
         std::fs::write(una.join("plug.js"), "export const a = 1\n").unwrap();
+        std::fs::create_dir(una.join("sub")).unwrap();
+        std::fs::write(una.join("sub/b"), "").unwrap();
         nucleo::ruta_real(&una).unwrap()
     };
-    let sitios = [
-        casa.clone(),
-        casa.join("AppData/Local"),
-        casa.join("AppData/Local/Temp"),
-        casa.join("AppData/Roaming"),
-        "C:/ProgramData".into(),
-        "C:/Users/Public".into(),
-    ];
+    let sitios = [casa.clone(), casa.join("AppData/Local/Temp")];
     let leer: Vec<PathBuf> = sitios.iter().cloned().map(nueva).collect();
     let escribir: Vec<PathBuf> = sitios.iter().cloned().map(nueva).collect();
     let con = Restricciones { nivel: Some(Nivel::Cerrado), escribir: escribir.clone(), ..Default::default() };
     println!("{:?}", modulo.cambiar(1, con).is_ok());
     let sueltos: Vec<String> = leer.iter().chain(&escribir).map(|r| r.display().to_string()).collect();
     let proyecto = tempfile::tempdir().unwrap();
-    for lista in [""] {
+    for lista in ["", "1"] {
         let que = PorAbrir {
             proyecto: Some(1),
             quien: Quien::Comando,

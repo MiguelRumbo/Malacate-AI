@@ -477,9 +477,7 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
     let completa = [&yo, DENTRO, &puertos.join(","), &partes[0], &suya].map(citar).join(" ");
     let mut arriba = BTreeSet::new();
     if env::var_os("MALACATE_SONDA").is_some_and(|v| !v.is_empty()) {
-        for ruta in reglas.escribe.iter().chain(&reglas.lee) {
-            arriba.extend(ruta.ancestors().skip(1).map(Path::to_path_buf));
-        }
+        arriba.extend(reglas.lee.iter().filter(|r| r.is_dir()).cloned());
     }
     let mut suyo = v1::configs::ProcessContainerConfig::default();
     let mut discos = v1::configs::ProcessContainerFilesystem::default();
