@@ -47,7 +47,7 @@ fn trabaja_encerrada(motor: impl FnOnce(Arc<dyn Aislamiento>) -> Box<dyn Motor>,
     let modulo = Arc::new(ModuloAislamiento::abrir(base, datos.path(), &casa(), ayudante).unwrap());
     modulo.cambiar(1, Restricciones { nivel: Some(nivel), ..Default::default() }).unwrap();
     let motor = motor(modulo.clone());
-    if let Err(por_que) = modulo.puede(motor.ia()) {
+    if let Err(por_que) = modulo.puede(motor.ia(), None) {
         println!("{} no se encierra aquí: {por_que}", motor.ia());
         return;
     }

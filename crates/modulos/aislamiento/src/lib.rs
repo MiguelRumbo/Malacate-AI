@@ -80,6 +80,11 @@ fn fallo(error: impl std::fmt::Display) -> ErrorAislamiento {
     ErrorAislamiento::Fallo(error.to_string())
 }
 
+/// Antigravity, en Linux, también en Abierto (ADR 0012). En Windows la cuidan sus preguntas y el filtro (ADR 0048).
+fn siempre_encerrada(quien: Quien) -> bool {
+    !cfg!(windows) && quien == Quien::Ia(Ia::Antigravity)
+}
+
 fn ficha(quien: Quien) -> String {
     match quien {
         Quien::Ia(ia) => ia.to_string().to_lowercase(),
@@ -148,11 +153,38 @@ impl ModuloAislamiento {
         #[cfg(windows)]
         {
             if quien == Quien::Ia(Ia::Antigravity) {
-                return Err("Malacate todavía no encierra a Antigravity en Windows".into());
+                return Err("en Windows solo trabaja en los proyectos que están en Abierto".into());
             }
         }
         let _ = quien;
         Ok(())
+    }
+
+    /// Con qué nivel se encierra. `None`: se abre sin bloqueo.
+    fn camino(
+        &self,
+        proyecto: Option<i64>,
+        elegido: Option<Nivel>,
+        quien: Quien,
+    ) -> Result<Option<Nivel>, ErrorAislamiento> {
+        let agy = quien == Quien::Ia(Ia::Antigravity);
+        if elegido == Some(Nivel::Abierto) && !siempre_encerrada(quien) {
+            return Ok(None);
+        }
+        match (elegido, Self::alcanza(quien)) {
+            (Some(nivel), Ok(())) => Ok(Some(nivel)),
+            (None, Ok(())) => Ok(Some(Nivel::Protegido)),
+            // Donde el sistema no puede encerrar nada, lo que no se eligió vale Abierto. Antigravity no se abre así
+            // donde las demás sí quedarían encerradas: la persona tiene que elegirlo.
+            (None, Err(_))
+                if !siempre_encerrada(quien)
+                    && (!agy || Self::soporte().is_err())
+                    && !proyecto.map(|p| self.repo.estreno(p, &ficha(quien))).transpose()?.unwrap_or(false) =>
+            {
+                Ok(None)
+            }
+            (_, Err(por_que)) => Err(ErrorAislamiento::SinSoporte(por_que)),
+        }
     }
 
     fn carpeta(&self, proyecto: Option<i64>, quien: Quien) -> PathBuf {
@@ -342,7 +374,11 @@ impl ModuloAislamiento {
         Ok(Proteccion {
             nivel: restricciones.nivel.unwrap_or_else(Self::sin_elegir),
             soporte,
-            sin_ellas: Ia::TODAS.into_iter().filter_map(|ia| Some((ia, self.puede(ia).err()?))).collect(),
+            sin_ellas: Ia::TODAS.into_iter().filter_map(|ia| Some((ia, Self::alcanza(Quien::Ia(ia)).err()?))).collect(),
+            no_abren: Ia::TODAS
+                .into_iter()
+                .filter_map(|ia| Some((ia, self.puede(ia, Some(proyecto)).err()?)))
+                .collect(),
             intentos: self.registro.de(proyecto),
             restricciones,
         })
@@ -399,8 +435,16 @@ impl Drop for Con {
 }
 
 impl Aislamiento for ModuloAislamiento {
-    fn puede(&self, ia: Ia) -> Result<(), String> {
-        Self::alcanza(Quien::Ia(ia))
+    fn puede(&self, ia: Ia, proyecto: Option<i64>) -> Result<(), String> {
+        let quien = Quien::Ia(ia);
+        let Some(proyecto) = proyecto else {
+            return if cfg!(windows) && ia == Ia::Antigravity { Ok(()) } else { Self::alcanza(quien) };
+        };
+        let elegido = self.repo.leer(proyecto).map_err(|e| e.to_string())?.nivel;
+        self.camino(Some(proyecto), elegido, quien).map(|_| ()).map_err(|e| match e {
+            ErrorAislamiento::SinSoporte(por_que) => por_que,
+            otro => otro.to_string(),
+        })
     }
 
     fn leer(&self, proyecto: i64) -> Result<Proteccion, ErrorAislamiento> {
@@ -419,8 +463,7 @@ impl Aislamiento for ModuloAislamiento {
     fn encerrar(&self, que: PorAbrir) -> Result<Option<Encerrado>, ErrorAislamiento> {
         let proyecto = que.proyecto;
         let r = proyecto.map(|p| self.repo.leer(p)).transpose()?.unwrap_or_default();
-        let siempre = que.quien == Quien::Ia(Ia::Antigravity);
-        if r.nivel == Some(Nivel::Abierto) && !siempre {
+        if r.nivel == Some(Nivel::Abierto) && !siempre_encerrada(que.quien) {
             if let (Quien::Ia(ia), Some(previa)) = (que.quien, &que.sesion_previa) {
                 let propia = self.carpeta(proyecto, que.quien).join("casa");
                 propias::devolver_conversacion(ia, &self.casa, &propia, previa).map_err(fallo)?;
@@ -443,16 +486,7 @@ impl Aislamiento for ModuloAislamiento {
             }
         }
         let suya = ficha(que.quien);
-        let nivel = match (r.nivel, Self::alcanza(que.quien)) {
-            (Some(nivel), Ok(())) => nivel,
-            (None, Ok(())) => Nivel::Protegido,
-            (None, Err(_))
-                if !siempre && !proyecto.map(|p| self.repo.estreno(p, &suya)).transpose()?.unwrap_or(false) =>
-            {
-                return Ok(None);
-            }
-            (_, Err(por_que)) => return Err(ErrorAislamiento::SinSoporte(por_que)),
-        };
+        let Some(nivel) = self.camino(proyecto, r.nivel, que.quien)? else { return Ok(None) };
         let encerrado = self.armar(nivel, &r, que)?;
         if let Some(proyecto) = proyecto {
             self.repo.estrenar(proyecto, &suya)?;

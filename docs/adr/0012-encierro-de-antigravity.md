@@ -1,6 +1,6 @@
 # 0012: Encerrar a Antigravity en su copia
 
-- Estado: aceptado por MiguelRumbo el 2026-12-23. El [ADR 0042](0042-aislamiento-por-el-sistema.md) lleva este encierro a las tres IAs, y el código está en `aislamiento`
+- Estado: aceptado por MiguelRumbo el 2026-12-23. El [ADR 0042](0042-aislamiento-por-el-sistema.md) lleva este encierro a las tres IAs, y el código está en `aislamiento`. El [ADR 0048](0048-antigravity-en-windows.md) lo cambia en Windows
 - Fecha: 2026-12-23
 - Decisores: [Claude→MiguelRumbo]
 - Afecta a: motores, contrato 0.3.0

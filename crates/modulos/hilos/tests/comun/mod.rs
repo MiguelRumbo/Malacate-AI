@@ -81,6 +81,8 @@ pub struct MotorDoble {
     base: Base,
     /// La IA retira toda petición antes de recibir la respuesta.
     pub retira: AtomicBool,
+    /// En este proyecto no puede trabajar.
+    pub aqui_no: AtomicBool,
 }
 
 impl MotorDoble {
@@ -98,6 +100,9 @@ impl Motor for MotorDoble {
     }
     fn modos(&self) -> Vec<Modo> {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
+    }
+    fn puede_en(&self, _: i64) -> Result<(), String> {
+        if self.aqui_no.load(Ordering::SeqCst) { Err("aquí no".into()) } else { Ok(()) }
     }
     fn filtra(&self) -> bool {
         true
@@ -394,6 +399,7 @@ impl Reparto for RepartoDoble {
             .flatten()
             .filter(|ia| caso.permitidas.contains(ia))
             .chain(caso.permitidas.clone())
+            .filter(|ia| caso.disponibles.contains(ia))
             .collect();
         let agotada = |ia: &Ia| caso.agotadas.iter().any(|(a, _)| a == ia) || caso.intentadas.contains(ia);
         let Some(primera) = orden.first() else { return Eleccion::SinPermitidas };
@@ -1049,6 +1055,7 @@ pub fn motor(ia: Ia, base: &Base) -> Arc<MotorDoble> {
         registro: Arc::default(),
         base: base.clone(),
         retira: AtomicBool::new(false),
+        aqui_no: AtomicBool::new(false),
     })
 }
 

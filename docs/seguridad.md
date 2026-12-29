@@ -105,6 +105,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Modelo local | Uno de internet se hace pasar por uno de este equipo | Se decide por la dirección a la que habla, no por el nombre; los de nube de Ollama se marcan aparte | RF-96 |
 | Docker | Monta el equipo entero desde un contenedor | Adentro no existe. Un conector en Docker se abre solo si su contenedor no monta el equipo ni pide privilegios | RF-90 |
 | Aislamiento | Parece encerrada y no lo está | Sin soporte no se puede elegir; lo que ya trabajó encerrado no se abre suelto; el escudo dice a quién no cubre | RF-90 |
+| Ganchos de Antigravity en Windows | El filtro falla y la acción sigue, o el proyecto trae uno que aprueba todo | Cualquier falla contesta que no; con ganchos del proyecto no se abre, y el no de Malacate gana | RF-99 |
 | Llavero del sistema | Una IA lee las claves de otros programas | Solo pasa la ruta exacta de su propia clave | RF-20 |
 | Conversaciones de una CLI | Un proyecto lee o altera las de otro | Una carpeta por proyecto en Antigravity | RF-11 |
 | Carpeta registrada | Se cambia por un enlace a otro lugar | Se comprueba al abrir cada turno | RF-10 |
@@ -139,7 +140,8 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - **«Trabaja en este equipo»** habla del modelo, no de lo que la IA ejecuta: en Protegido un comando suyo sí puede usar internet.
 - El filtro depende de los hooks de cada CLI. Codex sigue de largo si uno falla: se envuelve para que un fallo sea un no, y si algo corre sin pasar por él se corta el turno, **después** de que esa acción empezó.
 - En Acceso completo corren también los hooks y servidores propios de la persona y del proyecto. Con «Abierto» no queda la pared del sistema; la pantalla lo avisa.
-- **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)); en otros sistemas no se ofrece. Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
+- **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)). Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
+- **Antigravity en Windows** trabaja sin encerrar, solo donde la persona eligió Abierto ([ADR 0048](adr/0048-antigravity-en-windows.md)). La cuidan el filtro y sus preguntas. No pregunta al leer el proyecto, usar su carpeta temporal ni buscar en internet: eso lo ve solo el filtro. Un proyecto podría traer ganchos que contesten por la persona; por eso con ellos no se abre, salvo en Acceso completo.
 - Si la app muere de golpe, un comando que Claude o Codex ya habían abierto puede seguir hasta terminar.
 - Nada limita cuánto puede escribir una IA en total durante un turno muy largo.
 - El pull request no corre `cargo audit`; se corre a mano al cerrar cada corte.

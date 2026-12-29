@@ -1,7 +1,7 @@
 # Módulo `aislamiento`
 
 - Estado: construido. Probado en Linux y en Windows 11, con las CLI reales y un modelo de mentira
-- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.3.0 ([ADR 0046](../adr/0046-opencode-y-copilot.md))
+- Contrato: `crates/contratos/src/aislamiento.rs` · versión 0.4.0 ([ADR 0048](../adr/0048-antigravity-en-windows.md))
 - Código: `crates/modulos/aislamiento/` · pantalla: `app/src/modulos/aislamiento/`
 - Por qué así: [ADR 0042](../adr/0042-aislamiento-por-el-sistema.md) · cómo probarlo: [guía](../guias/aislamiento.md)
 
@@ -21,14 +21,14 @@ Decide hasta dónde alcanzan una IA, un conector o un comando, y hace que el sis
 
 La persona puede abrir de más, por proyecto: carpetas para leer o escribir, sitios, puertos de este equipo, variables, archivos del proyecto que se ven vacíos y conectores sin bloqueo. Las carpetas donde otros programas guardan claves no se aceptan (`reglas.rs`).
 
-Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
+En Linux, Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../adr/0012-encierro-de-antigravity.md)). En Windows es al revés: nunca se encierra y solo se abre en Abierto ([ADR 0048](../adr/0048-antigravity-en-windows.md)).
 
 ## Contrato
 
 | Función | Qué hace |
 |---|---|
 | `leer` · `cambiar` | El modo de un proyecto, si este equipo lo cumple y lo que quiso salir |
-| `puede(ia)` | Si esa IA puede trabajar encerrada aquí, y si no, por qué |
+| `puede(ia, proyecto)` | Si esa IA puede trabajar en ese proyecto como está ahora, y si no, por qué. Sin proyecto, si puede en alguno de este equipo |
 | `encerrar(PorAbrir)` | Devuelve el programa que hay que abrir en lugar del pedido. `None`: va sin bloqueo porque así lo eligió la persona |
 | `comprobar` | Lo intenta de verdad y cuenta qué pasó |
 | `tapados` | Los archivos del proyecto que se ven vacíos |
@@ -99,7 +99,8 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 
 - **Proyectos en otro disco de Windows.** En el `D:` de la máquina de GitHub, Git no abrió dentro del bloqueo: «Unable to read current working directory». En `C:` sí. Falta saber la causa y probarlo en un equipo con dos discos.
 - Antigravity real detrás del proxy, sin probar. Copilot con su sesión en el llavero, tampoco.
-- **Antigravity en Windows.** Encerrada no alcanza su sesión, que está en el Administrador de credenciales. Sin encerrar ya pregunta y acepta el filtro; falta decidirlo y probarla con cuenta ([qué se supo](../investigacion/2026-12-26-antigravity-en-windows.md)).
+- **Antigravity en Windows** no se encierra: no alcanzaría su sesión, que está en el Administrador de credenciales ([qué se supo](../investigacion/2026-12-26-antigravity-en-windows.md)).
+- `Proteccion.sin_ellas` son las que no se pueden encerrar; `no_abren`, las que no trabajan en ese proyecto como está. El escudo solo avisa de las primeras que sí se abrirían.
 - Codex ya no arma su propio bloqueo dentro de este: trabaja encerrada por Malacate en los cuatro modos. En Linux falta probarlo.
 - AWS va a dejar de desarrollar el conector que se propone.
 - En macOS no hay bloqueo, y se dice.

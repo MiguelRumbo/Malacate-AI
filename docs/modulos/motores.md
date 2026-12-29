@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Claude, Codex y Antigravity ensayadas con IAs reales el 2026-12-23; OpenCode y Copilot, con sus programas y un modelo de mentira
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.10.0 ([ADR 0046](../adr/0046-opencode-y-copilot.md))
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.11.0 ([ADR 0048](../adr/0048-antigravity-en-windows.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -76,7 +76,7 @@ Detalle en [capacidades de cada CLI](../investigacion/capacidades-cli.md#6-tradu
 | Plan | `plan` | modo `plan`, `read-only` | `plan` |
 | Preguntar | `manual` y reglas `ask` | `untrusted`, revisa la persona | `default` |
 | Auto | `auto`: su clasificador decide | `on-request` con `auto_review`; encerrada por Malacate, `never` | `default`; contesta `permisos` |
-| Acceso completo | `bypassPermissions` | `danger-full-access`, `never` | no se ofrece |
+| Acceso completo | `bypassPermissions` | `danger-full-access`, `never` | en Windows, `default` y contesta `permisos`; en Linux no se ofrece |
 
 Es la capa de la IA. El modo decide qué se pregunta. Hasta dónde alcanza lo que la IA ejecuta lo decide [`aislamiento`](aislamiento.md), y vale en todos los modos: cada adaptador le pide a él el programa que abre (`encerrada.rs`) y le dice a la IA que está encerrada. Encerrada por Malacate, Codex no arma además su propio bloqueo: no cabe uno dentro de otro.
 
@@ -94,7 +94,7 @@ Claude y Codex corren un programa antes de cada acción (`PreToolUse`), también
 - **Claude:** la regla `ask` propia no basta: su clasificador puede pasarla por alto. Quien pregunta es el filtro.
 - **Hooks del repositorio.** Correrían programas sin que nadie los pida. En Claude, si el proyecto los trae, no se lee su configuración, pero sí su `CLAUDE.md`. En Codex se apagan. En Acceso completo sí corren.
 - **Lo demás que se apaga** fuera de Acceso completo: servidores MCP personales y, en Codex, complementos y conectores.
-- **Antigravity:** no tiene filtro; sigue como antes, siempre encerrada.
+- **Antigravity:** en Linux no tiene filtro y va siempre encerrada. En Windows, [abajo](#antigravity-en-windows).
 - **OpenCode y Copilot:** [abajo](#opencode-y-copilot).
 
 La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app.md)). Si una IA no acepta el modo pedido, el turno no empieza.
@@ -103,6 +103,18 @@ La app contesta las consultas ([ADR 0010](../adr/0010-sesiones-y-freno-en-la-app
 
 - **Codex** se abre con su `codex.exe`, no con el guion de Node de `npm`: Node no puede recorrer `AppData` desde adentro.
 - **Claude** cree que todo comando de PowerShell falla con 5. Lo lanza con `cmd`, que adentro se cae al terminar (`0xC0000005`, del que solo llega el 5). Se le avisa a la IA y la conversación dice que no se sabe si terminó bien.
+
+## Antigravity en Windows
+
+No se encierra y solo se abre en proyectos en Abierto ([ADR 0048](../adr/0048-antigravity-en-windows.md)).
+
+- **Su carpeta** es `antigravity/<proyecto>/.gemini`, en los datos de la app. Va con `--gemini-dir`: ahí quedan sus conversaciones y el gancho (`config/hooks.json`).
+- **El gancho** es siempre el mismo: `%MALACATE_FILTRO% || echo <no>`. La orden de cada turno va en esa variable, para que dos hilos no se crucen. Si falta, truena o no contesta, es un no. Ese texto no lleva acentos: `cmd` los rompería, y una respuesta que Antigravity no entiende deja pasar la acción.
+- **`malacate filtro <llave> --antigravity`** contesta en su formato y siempre sale con 0. Cómo se escribe esa respuesta lo sabe solo el adaptador (`para_antigravity`).
+- **No se usa `--dangerously-skip-permissions`** en ningún modo.
+- **Si el proyecto trae `hooks.json`, `mcp_config.json` o `plugins`** en `.agents` o `.agent`, no se abre, salvo en Acceso completo. Aun ahí, el no del filtro gana.
+- **Sin filtro** solo se abre en Plan, para consultas sin herramientas: su gancho le niega todas.
+- **Sin comprobar:** que con esa carpeta encuentre la sesión de la persona, y un turno con un modelo real.
 
 ## OpenCode y Copilot
 
@@ -206,7 +218,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
 - **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.
-- **Antigravity trabaja siempre encerrada** (solo Linux, [`aislamiento`](aislamiento.md)): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
+- **En Linux, Antigravity trabaja siempre encerrada** ([`aislamiento`](aislamiento.md)): Plan con el proyecto en solo lectura y Auto escribiendo solo en su copia. Preguntar no se ofrece, porque edita sin consultar. Sin `bwrap` o `xdg-dbus-proxy`, `modos` está vacío. Sus conversaciones quedan en `antigravity/` de los datos de la app, una carpeta por proyecto ([ADR 0012](../adr/0012-encierro-de-antigravity.md)).
 - **Codex:** las reglas personales de `~/.codex/rules` tampoco se pueden anular. La app debe avisar si existen.
 - El contrato no distingue borrar o mover un archivo: salen como acción desconocida y se preguntan.
 - En Claude, al retomar una sesión, el consumo no incluye a sus subagentes.

@@ -276,9 +276,10 @@ impl Interno {
         Ok((!self.repo.recibido(mensaje.id, None)?).then(|| Salida::nueva(mensaje.id)))
     }
 
-    /// Las que ofrecen ese modo aquí.
-    fn disponibles(&self, modo: Modo) -> Vec<Ia> {
-        self.servicios.motores.iter().filter(|m| m.modos().contains(&modo)).map(|m| m.ia()).collect()
+    /// Las que ofrecen ese modo en ese proyecto.
+    fn disponibles(&self, proyecto: i64, modo: Modo) -> Vec<Ia> {
+        let sirve = |m: &&Arc<dyn Motor>| m.modos().contains(&modo) && m.puede_en(proyecto).is_ok();
+        self.servicios.motores.iter().filter(sirve).map(|m| m.ia()).collect()
     }
 
     /// Antes de aceptar un mensaje: que alguna IA permitida lo pueda atender.
@@ -313,7 +314,7 @@ impl Interno {
         if modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
             return Err(ErrorHilos::ModoNoDisponible);
         }
-        let disponibles = self.disponibles(modo);
+        let disponibles = self.disponibles(proyecto.id, modo);
         let sirve = |ia: &Ia| disponibles.contains(ia) && pedida.is_none_or(|p| p == *ia);
         if permitidas.iter().any(sirve) { Ok(()) } else { Err(ErrorHilos::ModoNoDisponible) }
     }
@@ -384,7 +385,7 @@ impl Interno {
             .filter(|p| p.modelo.is_some() && permitidas.contains(&p.ia));
         let modelos = self.modelos(piden_modelo.map(|p| p.ia).collect());
         Caso {
-            disponibles: self.disponibles(modo),
+            disponibles: self.disponibles(proyecto.id, modo),
             agotadas,
             intentadas: Vec::new(),
             actual: None,

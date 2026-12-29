@@ -64,6 +64,18 @@ fn en_espera(estado: &Estado) -> bool {
 }
 
 #[test]
+fn rf_99_el_relevo_se_salta_a_la_que_no_puede_trabajar_ahi() {
+    let mundo = dos();
+    mundo.claude.guion(vec![sesion("s1"), limite(3600)]);
+    mundo.codex.aqui_no.store(true, Ordering::SeqCst);
+    enviar(&mundo, "sigue");
+    esperar("que espere a Claude", || en_espera(&mundo.estado()));
+    assert!(mundo.codex.registro.mensajes().is_empty());
+    let a_ella = Envio { ia: Some(Ia::Codex), ..envio("tú") };
+    assert_eq!(mundo.hilos.enviar(mundo.hilo, a_ella), Err(ErrorHilos::ModoNoDisponible));
+}
+
+#[test]
 fn rf_15_otra_ia_sigue_con_lo_que_quedo() {
     let mundo = dos();
     let empieza = |id: &str, que: &str| Paso::Emite(EventoMotor::AccionInicia { id: id.into(), que: que.into() });

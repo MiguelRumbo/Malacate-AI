@@ -415,7 +415,11 @@ impl Instrucciones for ModuloInstrucciones {
 
     fn interpretar(&self, id: i64, ia: Ia) -> R<()> {
         let proyecto = self.proyecto(id)?;
-        let motor = self.piezas.motores.iter().find(|m| m.ia() == ia && m.modos().contains(&Modo::Plan));
+        let motor = self
+            .piezas
+            .motores
+            .iter()
+            .find(|m| m.ia() == ia && m.modos().contains(&Modo::Plan) && m.puede_en(id).is_ok());
         let motor = motor.filter(|_| proyecto.reglas.ias.contains(&ia)).ok_or(ErrorInstrucciones::IaNoPermitida)?;
         if let Some(hasta) = self.piezas.cuotas.agotada(ia).ok().flatten() {
             return Err(ErrorInstrucciones::SinCuota(Some(hasta)));

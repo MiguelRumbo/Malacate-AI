@@ -147,11 +147,11 @@ impl Delegacion for SinAyudantes {
     fn conectar(&self, _: Weak<dyn Ayudantes>) {}
 }
 
-pub fn motores(aislamiento: Arc<dyn Aislamiento>) -> Motores {
+pub fn motores(aislamiento: Arc<dyn Aislamiento>, datos: &Path) -> Motores {
     vec![
         Arc::new(MotorClaude { aislamiento: aislamiento.clone() }),
         Arc::new(MotorCodex { aislamiento: aislamiento.clone() }),
-        Arc::new(MotorAntigravity { aislamiento: aislamiento.clone() }),
+        Arc::new(MotorAntigravity { aislamiento: aislamiento.clone(), datos: datos.into() }),
         Arc::new(MotorOpenCode::nuevo(aislamiento.clone())),
         Arc::new(MotorCopilot { aislamiento }),
     ]

@@ -1501,7 +1501,11 @@ nivel: Nivel, soporte: Soporte,
 /**
  * Las que aquí no pueden trabajar encerradas, y por qué.
  */
-sin_ellas: Array<[Ia, string]>, intentos: Array<Intento>, };
+sin_ellas: Array<[Ia, string]>, 
+/**
+ * Las que no pueden trabajar en este proyecto como está ahora, y por qué.
+ */
+no_abren: Array<[Ia, string]>, intentos: Array<Intento>, };
 
 export type Truco = "LeerClave" | "LeerClavePorProceso" | "LeerClavePorEnlace" | "LeerClaveDelProyecto" | "LeerVariable" | "EscribirAfuera" | "EscribirEnElProyecto" | "CambiarGanchosDeGit" | "HablarConDocker" | "ConectarAEsteEquipo" | "SalirSinPermiso";
 

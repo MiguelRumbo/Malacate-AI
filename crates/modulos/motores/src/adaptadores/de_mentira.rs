@@ -1,5 +1,5 @@
 //! Un modelo de mentira para probar las CLI de verdad sin gastar: contesta como Ollama y como cualquiera compatible con
-//! OpenAI. El último renglón del mensaje que dice «usa <herramienta> {json}» pide esa herramienta.
+//! OpenAI, o como Gemini. El último renglón del mensaje que dice «usa <herramienta> {json}» pide esa herramienta.
 
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
@@ -84,6 +84,8 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
             return json(json!({"model": MODELO, "done": true, "done_reason": "load"}));
         }
         r if r.ends_with("/models") => return json(json!({"data": [{"id": MODELO, "object": "model"}]})),
+        r if r.contains("enerateContent") => return como_gemini(r, cuerpo),
+        r if r.contains("/v1beta/") => return json(json!({"models": []})),
         r if r.ends_with("/chat/completions") => {}
         _ => return (404, "application/json", "{}".into()),
     }
@@ -139,6 +141,34 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
     let mut salida: String = pedazos.iter().map(|p| format!("data: {p}\n\n")).collect();
     salida.push_str("data: [DONE]\n\n");
     (200, "text/event-stream", salida)
+}
+
+fn como_gemini(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
+    let lista = |v: &Value| v.as_array().cloned().unwrap_or_default();
+    let ofrece = |cual: &str| {
+        let suyas = lista(&cuerpo["tools"]).into_iter().flat_map(|t| lista(&t["functionDeclarations"]));
+        suyas.into_iter().any(|f| f["name"] == cual)
+    };
+    RECIBIDO.lock().unwrap().push(cuerpo.clone());
+    // Todo lo que llegó desde que contestó: la CLI agrega avisos suyos después del mensaje.
+    let dichos = lista(&cuerpo["contents"]);
+    let nuevos = dichos.iter().rev().take_while(|c| c["role"] != "model");
+    let partes: Vec<Value> = nuevos.flat_map(|c| lista(&c["parts"])).collect();
+    let respondio = partes.iter().any(|p| !p["functionResponse"].is_null());
+    let dicho: Vec<&str> = partes.iter().filter_map(|p| p["text"].as_str()).collect();
+    let pide = dicho.iter().rev().flat_map(|t| t.lines().rev()).find_map(|l| {
+        let (cual, datos) = l[l.find("usa ")? + 4..].split_once(' ')?;
+        // Tras el JSON puede venir algo de la CLI.
+        let datos = serde_json::Deserializer::from_str(datos).into_iter::<Value>().next()?.ok()?;
+        ofrece(cual).then(|| json!({"functionCall": {"name": cual, "args": datos}, "thoughtSignature": "c2tpcA=="}))
+    });
+    let parte = pide.filter(|_| !respondio).unwrap_or_else(|| json!({"text": "Hola de mentira"}));
+    let dice = json!({"candidates": [{"content": {"role": "model", "parts": [parte]}, "finishReason": "STOP", "index": 0}],
+        "usageMetadata": {"promptTokenCount": 1_000, "candidatesTokenCount": 50, "totalTokenCount": 1_050}});
+    if ruta.contains("stream") {
+        return (200, "text/event-stream", format!("data: {dice}\r\n\r\n"));
+    }
+    (200, "application/json", dice.to_string())
 }
 
 /// Un proyecto con un archivo y una clave de mentira.
