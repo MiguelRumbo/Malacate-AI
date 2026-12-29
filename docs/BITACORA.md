@@ -993,3 +993,12 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 
 **Comprobado:** desde el bloqueo de Windows no se leen, listan ni guardan claves del Administrador de credenciales. Por eso, encerrada, no tendría sesión ([detalle](investigacion/2026-12-26-antigravity-en-windows.md)).
 **Pendiente:** probar sus ganchos con el programa real y un modelo de mentira. Hay que instalarlo, con permiso.
+
+## 2026-12-28: Antigravity real en Windows, con modelo de mentira
+
+- [MiguelRumbo] Instalar `agy` para probarla.
+- [Claude] Se instaló copiando el programa a mano y no con el script de Google: Windows tiene los scripts apagados y ese ajuste no se tocó. Huella y firma comprobadas.
+- [Claude→MiguelRumbo] Mantiene la propuesta: con filtro, sin bloqueo y solo en Abierto. Sin decidir.
+
+**Comprobado:** pregunta antes de editar, ejecutar o salir del proyecto, y el filtro detiene cada acción, también las de sus ayudantes. Si el filtro falla, vuelve a sus preguntas ([detalle](investigacion/2026-12-26-antigravity-en-windows.md#qué-pasó-con-el-programa-real-2026-12-28)).
+**Pendiente:** sesión con cuenta real, ADR nuevo y unos pocos mensajes con permiso.

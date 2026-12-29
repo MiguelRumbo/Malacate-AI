@@ -1,6 +1,6 @@
 # ¿Puede Antigravity trabajar en Windows?
 
-Parece que sí, pero no dentro del bloqueo de Malacate con una cuenta de Google. Falta probarlo con el programa real: aquí no está instalado. Pedido de [MiguelRumbo].
+Sí, sin el bloqueo de Malacate: la versión actual pregunta antes de actuar y acepta un filtro. Se probó el 2026-12-28 con el programa real (1.6.4) y un modelo de mentira. Falta probarla con una cuenta. Pedido de [MiguelRumbo].
 
 ## Qué se comprobó en este equipo
 
@@ -36,14 +36,46 @@ Lo primero es bueno: las claves guardadas ahí no se le escapan a ninguna IA. Ta
 
 El A cambia el [ADR 0012](../adr/0012-encierro-de-antigravity.md), que pide encierro siempre: su motivo era que Antigravity no consulta, y con el gancho sí avisaría. Pide un ADR nuevo y la aprobación de MiguelRumbo.
 
-## Qué falta probar antes de decidir
+## Qué pasó con el programa real (2026-12-28)
 
-Se puede sin cuenta ni mensajes: `GOOGLE_GEMINI_BASE_URL` apunta `agy` a un modelo de mentira en este equipo, como se hizo con [Claude y Codex](2026-12-25-filtro-sobre-cada-ia.md).
+`agy` 1.6.4 de Google, con la huella y la firma comprobadas. `GOOGLE_GEMINI_BASE_URL` lo apuntó a un modelo de mentira en este equipo: sin cuenta ni mensajes.
 
-1. Que el gancho corra con `agy acp` en Windows en cada tipo de acción, y que negar la detenga.
-2. Que espere a la persona varios minutos.
-3. Que valga con `--dangerously-skip-permissions`: la documentación no lo dice.
-4. Que se pueda poner solo para Malacate. El gancho general está en la carpeta personal y afectaría al `agy` que la persona use aparte; el del proyecto lo podría cambiar la propia IA.
-5. Si adentro del bloqueo respeta el proxy, por si se elige el B.
+**Ya pregunta sola.** El [ADR 0012](../adr/0012-encierro-de-antigravity.md) dice que edita sin consultar. En Windows, con esta versión y en modo `default`, pide permiso por ACP y negar la detiene:
 
-Hace falta instalar `agy`, con permiso de MiguelRumbo. Con su cuenta, al final, unos pocos mensajes.
+| Acción | Sin filtro | Con el filtro |
+|---|---|---|
+| Leer en el proyecto | pasa | se puede negar |
+| Leer fuera del proyecto | pregunta | se puede negar |
+| Crear o editar, dentro o fuera | pregunta | se puede negar |
+| Ejecutar un comando | pregunta | se puede negar |
+| Leer o escribir en la carpeta temporal | **pasa** | se puede negar o preguntar |
+| Buscar en internet | **pasa** | se puede negar |
+| Lo que ejecuta un ayudante suyo | pregunta | se puede negar |
+
+**El filtro** (`PreToolUse`, matcher `*`):
+
+| Caso | Resultado |
+|---|---|
+| Niega, con `--dangerously-skip-permissions` | la detiene |
+| Contesta `force_ask`, con o sin esa bandera | pregunta por ACP |
+| Contesta `auto_approve` | pasa sin preguntar |
+| Truena o se pasa del plazo | **vuelve a sus preguntas propias**; con la bandera, la acción pasa |
+| El filtro tarda 4 minutos (plazo de 900 s) | espera, y luego la detiene |
+| La persona tarda 4 minutos | espera, y luego ejecuta |
+
+**Solo para Malacate:** `agy acp --gemini-dir <carpeta>` lee de ahí los ajustes, `config/hooks.json` y las conversaciones. No tocó la carpeta `.gemini` de la persona.
+
+**Proxy:** respeta `HTTP_PROXY` para hablar con el modelo.
+
+**Otras diferencias:** negar por ACP termina el turno; negar por el filtro no. El modo `auto` de Google no se ofreció en esta prueba.
+
+## Qué cambia en la propuesta
+
+El camino A sale mejor: el filtro contesta `force_ask` a lo que toca preguntar, y si falla quedan las preguntas de Antigravity. Con eso se podría ofrecer también **Preguntar**. Sin freno es el caso débil: ahí un filtro caído deja pasar todo.
+
+## Qué falta
+
+1. Con una cuenta: que `--gemini-dir` encuentre la sesión del Administrador de credenciales. No se probó; pide que MiguelRumbo inicie sesión.
+2. ADR nuevo que cambie el 0012, con su aprobación.
+3. Unos pocos mensajes reales, con permiso.
+4. Repetir la tabla en Linux: allá sigue encerrada y no se volvió a medir.
