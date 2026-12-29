@@ -134,6 +134,8 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 | Versión mínima | 1.19.0 | 1.0.129 |
 
 - **Modelos de este equipo.** `locales.rs` pregunta a Ollama, LM Studio y llama.cpp en sus puertos de siempre (o el de `OLLAMA_HOST`). Local es el que atiende uno de ellos en este equipo; los de nube de Ollama, no.
+- **Un modelo local que piensa** se declara así a OpenCode (`reasoning` e `interleaved`). Sin eso, tras usar una herramienta su pensamiento sale como respuesta o se queda a medias.
+- **`glob`** da nombres, no contenido: dentro de la carpeta se consulta como `ls`.
 - **Sin elegir** usa el primer modelo local que sepa usar herramientas; si no hay, el que la persona puso en OpenCode; si tampoco, no empieza.
 - **Espacio de verdad.** Ollama decide cuánto contexto da al abrir el modelo, y recorta sin avisar. Se abre antes del turno, se le pregunta, y con menos de 16 000 tokens no empieza y dice cómo subirlo.
 - **Comandos sin programa.** OpenCode no consulta por `> archivo`. Se antepone `sleep 0; ` y se quita al mostrarlo y al revisarlo.
@@ -215,7 +217,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 ## Pendientes y riesgos
 
 - **Copilot con una cuenta real,** sin probar: entrar, su lista de modelos, su sesión guardada en el llavero estando encerrada y cómo dice que se acabó el plan.
-- **OpenCode con un modelo de verdad,** sin probar: la nube donde se construyó no deja bajar Ollama. Falta ver qué tan bien trabaja cada modelo local y qué dice cada proveedor al llegar a su límite.
+- **OpenCode con un modelo de verdad:** probado en Windows con `gpt-oss:20b`. Falta ver otros modelos locales y qué dice cada proveedor al llegar a su límite.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
 - **`Pedido.lecturas`** son carpetas de fuera que la IA puede leer, nunca cambiar. Codex las recibe en su perfil, Antigravity montadas en solo lectura, las dos sin contraseñas ni llaves; Claude pide permiso y lo contesta `permisos`. El perfil se probó con Codex 0.180, sin cuenta ni mensajes.

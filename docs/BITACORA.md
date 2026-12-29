@@ -1106,3 +1106,13 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Hecho:** la parte B del plan (RF-100 a RF-103).
 **Comprobado:** con IAs simuladas y Git real, un mensaje abre dos hilos, entregan y el principal sigue una vez. Los topes, el modo más estricto, los secretos tapados, detener y volver a abrir la app tienen su prueba. Pantalla, 297 de 297. De Rust, las fallas conocidas de esta PC.
 **Sin comprobar:** si una IA real sigue el manual y usa bien las herramientas.
+
+## 2026-12-29: OpenCode con un modelo de verdad
+
+- [Claude] Un modelo local propone los hilos y no los abre: ya estaba decidido, y la prueba lo respalda. Con `gpt-oss:20b` planea bien, pero inventa rutas y pide herramientas que no existen.
+- [Claude] La `tarea` mal escrita de una parte cuenta como «otra»: solo ayuda a elegir la IA.
+
+**Comprobado en Windows 11, con `gpt-oss:20b` en Ollama y 64 000 de espacio (cabe entero en 16 GB de video):** crea un archivo; entiende el manual; propone dos hilos; los dos trabajan en su copia y guardan con un commit; entregan solos, y el chat principal sigue y revisa. Leer `.env`, `git push` y mirar fuera de la copia se preguntan. Gastó 0 mensajes de cuota.
+**Corregido:** su pensamiento salía como respuesta; listar nombres del proyecto pedía permiso si había un `.env`; las herramientas de hilos solo pasaban sin preguntar con Claude; el modelo no veía los campos de cada parte; el plan mostraba menos hilos de los abiertos.
+**Pasó en el camino:** OpenCode y Copilot habían quedado instalados solo dentro de la app de Claude ([L-0034](LECCIONES.md)). Se reinstalaron desde la terminal.
+**Sin comprobar:** el espacio de Ollama se puso con `OLLAMA_CONTEXT_LENGTH`, no con su ventana.
