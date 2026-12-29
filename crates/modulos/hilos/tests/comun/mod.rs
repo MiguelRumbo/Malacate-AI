@@ -57,7 +57,9 @@ pub fn fin() -> Paso {
 
 #[derive(Default)]
 pub struct Registro {
+    /// Con el mensaje sin el manual de Malacate, que va en `manuales`.
     pub recibidos: Mutex<Vec<Pedido>>,
+    pub manuales: Mutex<Vec<Option<String>>>,
     /// Lo que ya estaba en disco cada vez que se inició un turno.
     pub en_disco: Mutex<Vec<Vec<String>>>,
     pub respuestas: Mutex<Vec<(String, Decision)>>,
@@ -124,7 +126,12 @@ impl Motor for MotorDoble {
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Ok(Vec::new())
     }
-    fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+    fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        let manual = pedido.mensaje.split_once("\n</malacate>\n\n").map(|(m, r)| (m.to_string(), r.to_string()));
+        self.registro.manuales.lock().unwrap().push(manual.as_ref().map(|m| m.0.clone()));
+        if let Some((_, resto)) = manual {
+            pedido.mensaje = resto;
+        }
         let disco = self
             .base
             .con(|c| c.prepare("SELECT contenido FROM eventos ORDER BY numero")?.query_map([], |f| f.get(0))?.collect())
@@ -219,6 +226,9 @@ impl ProyectosDoble {
     }
     pub fn modo(&self, modo: Modo) {
         self.0.lock().unwrap().reglas.modo = modo;
+    }
+    pub fn hilos(&self, hilos: AbrirHilos) {
+        self.0.lock().unwrap().reglas.hilos = hilos;
     }
     pub fn relevo(&self, relevo: Relevo) {
         self.0.lock().unwrap().reglas.relevo = relevo;
@@ -1076,6 +1086,8 @@ impl Mundo {
                 modo: Modo::Auto,
                 relevo: Relevo::default(),
                 reparto: de_fabrica(),
+                hilos: AbrirHilos::ConPermiso,
+                manual: String::new(),
             },
         })));
         let permisos = Arc::new(PermisosDoble {

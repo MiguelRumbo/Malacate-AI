@@ -127,6 +127,10 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-97 | Usar GitHub Copilot con la sesión de la persona | motores, aislamiento | Trabaja en los cuatro modos con el filtro puesto; si algo del proyecto lo apaga o corre programas por su cuenta, no se abre y dice qué es |
 | RF-98 | Decir de una IA que no informa su cuota por qué no se ve | cuotas, app | Lo explica, sin mostrarlo como una falla |
 | RF-99 | Usar Antigravity en Windows | motores, aislamiento, hilos, app | Trabaja en los cuatro modos en un proyecto en Abierto, con el filtro puesto; en los demás no se abre, se dice por qué y el relevo se la salta; si el filtro falla, la acción no se hace |
+| RF-100 | Que cada IA sepa qué puede hacer con Malacate | hilos, proyectos, app | La recibe la primera y la que releva, una vez por conversación; la persona la lee y agrega lo suyo por proyecto |
+| RF-101 | Que el chat principal planee y abra los hilos solo | delegacion, hilos, proyectos, app | Hasta 5 por turno, cada uno en su copia; dos partes no cambian el mismo archivo; en Plan, con un modelo de este equipo o si la persona lo prefiere, solo propone |
+| RF-102 | Que los hilos entreguen solos y el chat principal siga | hilos, app | Una vez por tanda y hasta 5 veces por mensaje de la persona; luego se detiene y lo dice; cerrar la app no repite nada |
+| RF-103 | Que el chat principal vea, corrija y detenga hilos | delegacion, hilos, app | Solo los de su proyecto; se ve quién escribió; nunca con más libertad que él; lo que detuvo la persona no lo reanuda |
 
 ## Cómo debe comportarse
 

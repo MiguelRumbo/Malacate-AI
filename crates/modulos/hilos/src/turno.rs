@@ -300,6 +300,7 @@ impl Interno {
                 let _ = interno.servicios.permisos.vencer(Some(hilo));
                 interno.medir_pendientes();
             }
+            interno.al_quedar_quieto(hilo);
         });
     }
 
@@ -424,7 +425,7 @@ impl Interno {
             if segundos < hasta && revisado.elapsed() >= CADA_CUANTO_SE_REVISA {
                 revisado = Instant::now();
                 let eleccion = self.cargar(hilo, salida).and_then(|cargado| match cargado {
-                    Some((_, proyecto, envio)) => self.elegir(hilo, &proyecto, &envio, salida).map(Some),
+                    Some((_, proyecto, envio, _)) => self.elegir(hilo, &proyecto, &envio, salida).map(Some),
                     None => Ok(None),
                 });
                 match eleccion {
@@ -525,7 +526,7 @@ impl Interno {
                 None => return Ok(Preparado::Otra(Vuelta::Retirado)),
             },
         };
-        let Some((antes, proyecto, envio)) = self.cargar(hilo, &salida).map_err(fallo)? else {
+        let Some((antes, proyecto, envio, autor)) = self.cargar(hilo, &salida).map_err(fallo)? else {
             return Ok(Preparado::Otra(Vuelta::Retirado));
         };
         let carpeta = self.carpeta(&antes, &proyecto)?;
@@ -559,7 +560,12 @@ impl Interno {
         let motor = motor.ok_or_else(|| fallo(ErrorHilos::ModoNoDisponible))?;
 
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
-        let quien = if antes.padre.is_some() && envio.tarea.is_some() { "la IA que te llamó" } else { "la persona" };
+        let quien = match autor {
+            Autor::Principal => "el chat principal",
+            Autor::Malacate => "Malacate",
+            Autor::Persona if antes.padre.is_some() && envio.tarea.is_some() => "la IA que te llamó",
+            Autor::Persona => "la persona",
+        };
         let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, formato, revisor, .. } = envio;
         // Un revisor trabaja en una sesión de paso: ni sigue la de esa IA ni la reemplaza.
         let sesion = if revisor.is_some() { None } else { self.repo.sesion(hilo, ia).map_err(fallo)? };
@@ -607,6 +613,10 @@ impl Interno {
             Some(papel) => format!("{papel}\n\n{mensaje}"),
             None => mensaje,
         };
+        let manual = if revisor.is_some() { None } else { self.manual(&antes, &proyecto.reglas) }.unwrap_or_default();
+        let sabia = sesion.as_ref().map_or("", |(_, sabe)| sabe.manual.as_str());
+        let mensaje = if manual.is_empty() || manual == sabia { mensaje } else { format!("{manual}\n\n{mensaje}") };
+        sabe.manual = manual;
         let mut lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
         lecturas.extend(skills.iter().map(|s| s.carpeta.clone()));
@@ -643,7 +653,11 @@ impl Interno {
         };
         let inicio: Vec<Contenido> = [
             espero,
-            (!salida.sola).then_some(Contenido::Mensaje(dicho)),
+            (!salida.sola).then_some(match autor {
+                Autor::Persona => Contenido::Mensaje(dicho),
+                Autor::Principal => Contenido::Encargo(dicho),
+                Autor::Malacate => Contenido::Retoma(dicho),
+            }),
             (!salida.sola && !imagenes.is_empty()).then_some(Contenido::Imagenes(imagenes)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),
             Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id), regla }),
@@ -655,6 +669,10 @@ impl Interno {
         let Some((turno, eventos)) = abierto else { return Ok(Preparado::Otra(Vuelta::Retirado)) };
         self.publicar(hilo, eventos, Some(&Estado::Trabajando));
         self.anunciar(Aviso::HiloCola { hilo });
+        if antes.copia.is_none() && antes.padre.is_none() {
+            // Lo que ya va en este mensaje no hace falta avisarlo después.
+            let _ = self.repo.saldar_entregados(hilo, sabe.entregas);
+        }
         if !dados.is_empty() {
             let rutas: Vec<_> = dados.into_iter().map(Into::into).collect();
             self.servicios.instrucciones.anotar(&Lectura {
@@ -677,7 +695,7 @@ impl Interno {
             alcance: match (antes.padre, antes.copia) {
                 (Some(_), _) => None,
                 _ if ciego => None,
-                (None, None) => Some(Alcance::DelegarYProponer),
+                (None, None) => Some(Alcance::Dirigir),
                 (None, Some(_)) => Some(Alcance::Delegar),
             },
             sitio,

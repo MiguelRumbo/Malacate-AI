@@ -1,7 +1,7 @@
 # Módulo `delegacion`
 
 - Estado: construido, etapa 2 (corte 2B), con IAs simuladas. Falta probarlo con las reales y en Windows 11
-- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.6.0
+- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.7.0
 - Código: `crates/modulos/delegacion/` · sin pantalla propia
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23 ([ADR 0007](../adr/0007-reparto-y-delegacion.md), [ADR 0016](../adr/0016-servidor-de-ayudantes.md))
 
@@ -28,7 +28,12 @@ Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contr
 | `estado` | `ayudante` | en qué va y con qué IA |
 | `resultado` | `ayudante` | lo que respondió, sus archivos y su rama, marcado como dato |
 | `proponer_recuerdo` | `texto`, hasta 2,000 caracteres | que quedó propuesta; la persona decide. En cualquier hilo que no sea ayudante |
-| `proponer_hilos` | `partes`: de 1 a 8 con `titulo`, `objetivo` y `tarea` | que quedó guardada; la persona decide. Solo en el chat principal |
+| `abrir_hilos` | `partes`: de 1 a 5 con `titulo`, `objetivo`, `tarea` y `archivos` (los que va a cambiar) | los que se abrieron, con su número; o que quedó como propuesta |
+| `ver_hilos` | nada | en qué va cada hilo del proyecto, su rama y lo último que respondió, marcado como dato |
+| `escribir_a_hilo` | `hilo` y `texto` | que quedó guardado |
+| `detener_hilo` | `hilo` | que se está deteniendo |
+
+Las cuatro últimas solo las tiene el chat principal (`Alcance::Dirigir`, [ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md)). Los límites los pone [`hilos`](hilos.md#dirigir-hilos).
 
 Además, las de los [conectores](capacidades.md) que la persona encendió para esa IA. También las del [navegador](navegador.md) y las del [escritorio](escritorio.md), si están encendidos. Con `Alcance::Nada`, solo esas: así llegan aunque los ayudantes estén apagados.
 

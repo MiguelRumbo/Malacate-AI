@@ -3,7 +3,7 @@ use Ia::*;
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::motores::Ventana;
 use contratos::permisos::Modo;
-use contratos::proyectos::{Proyecto, Relevo};
+use contratos::proyectos::{AbrirHilos, Proyecto, Relevo};
 use contratos::reparto::de_fabrica;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
@@ -110,6 +110,8 @@ fn mundo() -> Mundo {
         modo: Modo::Auto,
         relevo: Relevo::default(),
         reparto: de_fabrica(),
+        hilos: AbrirHilos::ConPermiso,
+        manual: String::new(),
     };
     let proyectos = Arc::new(Proyectan {
         base: base.clone(),

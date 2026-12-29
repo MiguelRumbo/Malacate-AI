@@ -512,11 +512,12 @@ fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<Even
         Some(pasos)
     } else if mensaje.contains("divide") {
         let partes = json!({"partes": [
-            {"titulo": "Pago con tarjeta", "objetivo": "Agrega el pago con tarjeta.", "tarea": "implementar"},
-            {"titulo": "Pantalla de recibo", "objetivo": "Diseña el recibo.", "tarea": "diseno"},
+            {"titulo": "Pago con tarjeta", "objetivo": "Agrega el pago con tarjeta.", "tarea": "implementar",
+             "archivos": ["app.js"]},
+            {"titulo": "Pantalla de recibo", "objetivo": "Diseña el recibo.", "tarea": "diseno", "archivos": ["recibo"]},
         ]});
         let mut pasos = vec![texto("Son dos partes que no se estorban.\n\n")];
-        pasos.extend(pedir(servidor, vec![("proponer_hilos", partes)]));
+        pasos.extend(pedir(servidor, vec![("abrir_hilos", partes)]));
         Some(pasos)
     } else {
         None
@@ -577,7 +578,11 @@ impl Motor for Simulada {
             Ia::OpenCode | Ia::Copilot => return Err(ErrorMotor::NoDisponible("no informa su cuota".into())),
         })
     }
-    fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+    fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        // Lo que se le explica de Malacate no es lo que se le pide.
+        if let Some((_, resto)) = pedido.mensaje.split_once("</malacate>\n\n") {
+            pedido.mensaje = resto.into();
+        }
         if let Some(pasos) = interpretar(self.0, &pedido.mensaje) {
             return Ok(Box::new(Turno { pasos: pasos.into(), espera: None, vienen: None }));
         }

@@ -14,7 +14,10 @@ impl Interno {
         for turno in self.repo.turnos_de(hilo, ia)? {
             for evento in self.repo.eventos_de(turno)? {
                 match evento.contenido {
-                    Contenido::Mensaje(texto) | Contenido::Texto(texto) => mensajes += texto.len(),
+                    Contenido::Mensaje(texto)
+                    | Contenido::Encargo(texto)
+                    | Contenido::Retoma(texto)
+                    | Contenido::Texto(texto) => mensajes += texto.len(),
                     Contenido::AccionInicia { que, .. } => acciones += que.len(),
                     Contenido::AccionTermina { salida, .. } => acciones += salida.len(),
                     Contenido::Inicio { paquete, .. } => paquetes.extend(paquete),

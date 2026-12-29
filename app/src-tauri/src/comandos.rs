@@ -171,6 +171,11 @@ pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) ->
 }
 
 #[tauri::command(async)]
+pub fn manual(taller: State<'_, Taller>, proyecto: i64) -> Result<String, ErrorHilos> {
+    taller.hilos.manual(proyecto)
+}
+
+#[tauri::command(async)]
 pub fn abrir_propuesta(
     taller: State<'_, Taller>,
     hilo: i64,

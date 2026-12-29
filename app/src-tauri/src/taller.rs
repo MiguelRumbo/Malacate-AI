@@ -448,6 +448,7 @@ mod pruebas {
     use contratos::motores::Ia;
     use contratos::permisos::{Accion, ClaseRegla, Modo, Respuesta};
     use contratos::pipelines::*;
+    use contratos::proyectos::AbrirHilos;
     use contratos::reparto::{Preferencia, Tarea};
     use contratos::respaldos::ClaseRespaldo;
     use std::time::{Duration, Instant};
@@ -942,16 +943,26 @@ mod pruebas {
         let csv = taller.consumo.exportar(filtro).unwrap();
         assert!(!csv.contains("tienda") && hijos.iter().all(|h| !csv.contains(h.titulo.as_deref().unwrap())), "{csv}");
 
-        taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
         let historia = || taller.hilos.historia(principal, None, 200).unwrap();
+        // RF-101 y RF-102: los abre, entregan y sigue una vez.
+        taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
+        let cuantos = |c: fn(&Contenido) -> bool| historia().iter().filter(|e| c(&e.contenido)).count();
+        esperar("que siga solo", || (cuantos(|c| matches!(c, Contenido::Retoma(_))) == 1).then_some(()));
+        esperar("el fin", quietos);
+        assert_eq!((todos().len(), cuantos(|c| matches!(c, Contenido::Entrega(_)))), (5, 2));
+        let antes = historia().last().unwrap().numero;
+
+        proyecto.reglas.hilos = AbrirHilos::ConPermiso;
+        taller.proyectos.cambiar_reglas(proyecto.id, proyecto.reglas.clone()).unwrap();
+        taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
         let (numero, partes) = esperar("la propuesta", || {
-            historia().into_iter().find_map(|e| match e.contenido {
+            historia().into_iter().filter(|e| e.numero > antes).find_map(|e| match e.contenido {
                 Contenido::Propuesta(partes) => Some((e.numero, partes)),
                 _ => None,
             })
         });
         esperar("el fin", quietos);
-        assert_eq!(todos().len(), 3);
+        assert_eq!(todos().len(), 5);
         let nuevos: Vec<Nuevo> = partes
             .into_iter()
             .map(|p| Nuevo {

@@ -1,7 +1,7 @@
-//! Contrato de `delegacion`, versión 0.6.0. Ver los ADR 0016, 0027, 0039 y 0045.
+//! Contrato de `delegacion`, versión 0.7.0. Ver los ADR 0016, 0027, 0039, 0045 y 0049.
 
 use crate::capacidades::Ofrecida;
-use crate::hilos::{Hilo, Parte};
+use crate::hilos::{Apertura, Hilo, Parte};
 use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use crate::reparto::Tarea;
 use std::sync::Weak;
@@ -15,8 +15,8 @@ pub const ESPERA_MAXIMA: Duration = Duration::from_secs(28 * 60);
 pub enum Alcance {
     /// `delegar`, `estado`, `resultado` y `proponer_recuerdo`.
     Delegar,
-    /// Además `proponer_hilos`: solo el chat principal.
-    DelegarYProponer,
+    /// Además abrir, ver y dirigir hilos: solo el chat principal.
+    Dirigir,
     /// Ninguna: solo los conectores, si los hay.
     Nada,
 }
@@ -46,8 +46,14 @@ pub trait Ayudantes: Send + Sync {
     fn consejos(&self, padre: i64) -> Vec<String>;
     /// Los que puede pedir la IA de ese hilo: su nombre y qué hacen.
     fn agentes(&self, padre: i64) -> Vec<(String, String)>;
-    /// La guarda para que la persona decida. No abre nada.
-    fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar>;
+    /// Los abre, o deja la propuesta para que la persona decida (`None`), según las reglas del proyecto.
+    fn abrir_hilos(&self, hilo: i64, partes: Vec<Parte>) -> Result<Option<Apertura>, ErrorDelegar>;
+    /// Los del proyecto que no se han archivado ni borrado, con lo último que respondió cada uno.
+    fn ver_hilos(&self, hilo: i64) -> Result<Vec<Visto>, ErrorDelegar>;
+    /// Le deja un mensaje a otro hilo del proyecto.
+    fn escribir_a_hilo(&self, hilo: i64, a: i64, texto: &str) -> Result<(), ErrorDelegar>;
+    /// Detiene uno que abrió el chat principal, sin esperar a que cierre.
+    fn detener_hilo(&self, hilo: i64, cual: i64) -> Result<(), ErrorDelegar>;
     /// Las de los conectores que esa IA tiene en este turno.
     fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida>;
     /// Pregunta a la persona si hace falta y la usa: puede tardar hasta `ESPERA_MAXIMA`.
@@ -103,6 +109,14 @@ pub struct Delegado {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Visto {
+    pub hilo: Hilo,
+    pub rama: Option<String>,
+    /// Recortado. Vacío: no ha respondido nada.
+    pub resumen: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resumen {
     pub texto: String,
     pub archivos: Vec<String>,
@@ -113,7 +127,7 @@ pub struct Resumen {
 pub enum ErrorDelegar {
     /// Ya hay tres trabajando.
     TopeAlcanzado,
-    /// Un ayudante no delega, ni propone quien no es el chat principal.
+    /// Un ayudante no delega, ni abre hilos quien no es el chat principal.
     SinPermiso,
     NoExiste,
     AunTrabaja,

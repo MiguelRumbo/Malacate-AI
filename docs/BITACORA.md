@@ -1095,3 +1095,14 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Corregido:** `git commit -m "a\"; git push; "b"` pasaba en Acceso completo. Al buscar salieron más, también en Bash: `\\"`, un apóstrofo en un comentario, en un `<<FIN` o en un `@'…'@`, y comillas dentro de acentos graves.
 **Comprobado:** 80,000 comandos al azar contra el analizador de PowerShell, que no los corre: de 4,899 que correrían un `git push`, escapa 1. Con Bash real, 21,000 antes de los últimos cambios: escapaban 2, ya corregidos y fijos en las pruebas. En `permisos`, solo las 9 fallas conocidas de esta PC.
 **Pasó en el camino:** una tercera ronda con Bash creó más de mil procesos y agotó la memoria un momento. Se cerraron solo esos ([L-0033](LECCIONES.md)). Esa ronda no se repitió.
+
+## 2026-12-29: el chat principal abre y dirige hilos
+
+- [MiguelRumbo] Aprueba el [plan](planes/2026-12-29-hilos-automaticos.md): los hilos se abren solos con topes, junta la persona, instalar OpenCode, Copilot, Ollama y `gpt-oss:20b`, y hasta 13 mensajes de prueba.
+- [Claude→MiguelRumbo] Cómo se arma → [ADR 0049](adr/0049-el-chat-principal-abre-y-dirige-hilos.md).
+- [Claude] El manual va en el mensaje y se repite solo si cambia. Lo que la persona agrega vive en las reglas del proyecto.
+- [Claude] Si dos partes dicen que cambian lo mismo se rechaza todo el plan, no solo esas dos: abrir medio plan deja a la IA sin saber qué falta.
+
+**Hecho:** la parte B del plan (RF-100 a RF-103).
+**Comprobado:** con IAs simuladas y Git real, un mensaje abre dos hilos, entregan y el principal sigue una vez. Los topes, el modo más estricto, los secretos tapados, detener y volver a abrir la app tienen su prueba. Pantalla, 297 de 297. De Rust, las fallas conocidas de esta PC.
+**Sin comprobar:** si una IA real sigue el manual y usa bien las herramientas.

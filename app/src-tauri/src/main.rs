@@ -84,6 +84,7 @@ fn main() -> ExitCode {
             comandos::abrir_hilo,
             comandos::bifurcar,
             comandos::abrir_propuesta,
+            comandos::manual,
             comandos::ensayar_reparto,
             comandos::terminar_hilo,
             comandos::juntar_hilo,

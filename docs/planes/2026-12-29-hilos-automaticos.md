@@ -1,6 +1,6 @@
 # Plan: hablas en el chat principal y él reparte
 
-**Estado:** propuesto por [Claude], 2026-12-29. Falta la aprobación de MiguelRumbo. Nada de esto está construido.
+**Estado:** aprobado por MiguelRumbo el 2026-12-29, con las dos recomendaciones, las instalaciones y hasta 13 mensajes de prueba. Construida la parte B con IAs simuladas ([ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md)); la C pide permiso aparte.
 
 **Lo pidió MiguelRumbo:** que los hilos no se inicien a mano; que cada IA sepa qué puede hacer con Malacate y tenga herramientas para hacerlo; que primero planee y luego decida cuántos hilos abrir, cada uno en su copia; y poder entrar a cada hilo a revisar y comentar. También probar Copilot, OpenCode y Antigravity, y todas juntas.
 
