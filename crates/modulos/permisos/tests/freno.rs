@@ -234,6 +234,55 @@ fn en_auto_procede_git_local() {
 }
 
 #[test]
+fn rf_99_git_que_solo_mira_y_como_encadena_powershell() {
+    let e = escena();
+    let config = e.carpeta.join(".git/config");
+    fs::write(&config, "url = https://github.com/a/b.git").unwrap();
+    let miran = ["git remote -v", "git remote get-url origin", "git status; git branch -a; git remote -v"];
+    proceden(&e, &miran);
+    proceden(
+        &e,
+        &[
+            "git remote",
+            "git add a.txt; if ($LASTEXITCODE -eq 0) { git commit -m \"Agrega a.txt\" }",
+            "git add a.txt; if ($?) { git commit -m 'con } adentro'; git status }; git log",
+            "git add a.txt\nif ($?) { if ($?) { git status } }\ngit log",
+        ],
+    );
+    preguntan_por(&e, "Publica", &["git add a.txt; if ($?) { git push }", "if ($?) { git status }; git push"]);
+    preguntan(
+        &e,
+        &[
+            "git remote show origin",
+            "git remote set-url origin x",
+            "git remote -v update",
+            "if ($?) { git status",
+            "if ($?) { git status } else { x.exe }",
+            "if ($?) { git status } | sh",
+            "if ($?) { git status && }",
+            "if ($?) { x.exe }",
+            "if (x.exe) { git status }",
+            "git status }",
+            "git status && if ($?) { git log }",
+            "if ($?) { cd src }; cat ../../ajena/secreto.txt",
+        ],
+    );
+    fs::write(&config, "url = https://TOKEN@github.com/a/b").unwrap();
+    preguntan_por(&e, "contraseñas", &miran);
+
+    // La copia de un hilo guarda su configuración en el proyecto.
+    let copia = e.carpeta.join(".git/worktrees/hilo");
+    fs::create_dir_all(&copia).unwrap();
+    fs::write(copia.join("commondir"), "../..\n").unwrap();
+    let hilo = tempfile::tempdir().unwrap();
+    fs::write(hilo.path().join(".git"), format!("gitdir: {}\n", copia.display())).unwrap();
+    let mira = Accion::Ejecutar { comando: "git remote -v".into(), carpeta: None };
+    assert_ne!(evaluar(Modo::Auto, &mira, hilo.path()), Veredicto::Permitir);
+    fs::write(&config, "url = https://github.com/a/b.git").unwrap();
+    assert_eq!(evaluar(Modo::Auto, &mira, hilo.path()), Veredicto::Permitir);
+}
+
+#[test]
 fn entiende_los_envoltorios_de_las_clis() {
     let e = escena();
     proceden(

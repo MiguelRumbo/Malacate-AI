@@ -64,7 +64,7 @@ Una IA puede preguntar algo con opciones (`Accion::Preguntar`). Espera a la pers
 
 ## El freno construido
 
-Es la segunda mirada: solo se usa cuando la propia IA pide permiso, en Plan, Preguntar y Auto. Evita molestar por lo que se sabe seguro. En Auto solo procede lo que se reconoce por completo. Si una parte del comando no se entiende, se pregunta por todo el comando. Los motivos de la lista de arriba sirven para explicar la pregunta, no para decidir.
+Es la segunda mirada: solo se usa cuando la propia IA pide permiso, en Plan, Preguntar y Auto. Evita molestar por lo que se sabe seguro. En Auto solo procede lo que se reconoce por completo. Si una parte del comando no se entiende, se pregunta por todo el comando. Los motivos de la lista de arriba sirven para explicar la pregunta, no para decidir. De PowerShell solo entiende cómo encadena: `if ($?) { … }` e `if ($LASTEXITCODE -eq 0) { … }`, y revisa lo de adentro.
 
 | Procede solo en Auto | Pregunta aunque parezca normal |
 |---|---|
@@ -73,7 +73,7 @@ Es la segunda mirada: solo se usa cuando la propia IA pide permiso, en Plan, Pre
 | `cargo`, `npm`, `pnpm`, `yarn`, `pytest`, `go` y `make` para probar, compilar o revisar | Ejecutar un programa suelto (`python x.py`, `./x.sh`): su nombre no dice si publica o borra |
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
 | Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo; usar después, en el mismo comando, una ruta que aún no existe |
-| Git: ver, guardar, `--amend`, ramas, unir, `rebase`, `cherry-pick`, `revert`, `stash`, etiquetas, `fetch` y `pull` del remoto ya configurado | `push`, forzar, tirar cambios, `--no-verify`, `rebase -i`, traer de una dirección escrita en la orden, y `git checkout <archivo>`, que tira lo no guardado |
+| Git: ver (también `git remote -v`, si la dirección no lleva un token), guardar, `--amend`, ramas, unir, `rebase`, `cherry-pick`, `revert`, `stash`, etiquetas, `fetch` y `pull` del remoto ya configurado | `push`, forzar, tirar cambios, `--no-verify`, `rebase -i`, traer de una dirección escrita en la orden, y `git checkout <archivo>`, que tira lo no guardado |
 | `malacate/delegar`, `malacate/estado`, `malacate/resultado` y `malacate/proponer_recuerdo`, que solo deja una propuesta | Toda conexión a internet y cualquier otra herramienta |
 
 También pregunta por:
@@ -205,5 +205,6 @@ RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida
 
 - La pantalla escribe como `\u{…}` los caracteres invisibles, de control y de dirección de la acción y del motivo (`visible`, en `app/src/ui/BloqueGrana.tsx`). Un salto de línea en un comando se ve como salto; dentro de una ruta, como `\n`.
 - Una acción cuya ruta no es texto válido no se puede guardar: `pedir` devuelve error y la acción no procede.
+- **El filtro lee `\` como Bash.** En PowerShell, `"a\"` termina ahí: en `git commit -m "a\"; git push; "b"` el `git push` no se ve. En Auto la segunda mirada sí pregunta; en Acceso completo pasaría. Se vio con el filtro, sin correrlo con una IA.
 - El filtro depende de los hooks de cada CLI: hay que repetir la prueba al subir de versión.
 - Instalar librerías sin preguntar acepta cierto riesgo; se puede cambiar por proyecto.

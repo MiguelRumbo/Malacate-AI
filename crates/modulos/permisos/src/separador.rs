@@ -46,9 +46,29 @@ pub fn separar(comando: &str) -> Result<Vec<Orden>, &'static str> {
     let mut lector = Lector { letras: comando.chars().collect(), i: 0 };
     let mut ordenes = vec![];
     let mut actual = Orden::nueva(Union::Fin);
+    let mut abiertas = 0;
     while let Some(c) = lector.ver(0) {
+        let empieza = actual.vacia() && actual.antes == Union::Fin;
+        if empieza && let Some(largo) = lector.si_salio_bien() {
+            (lector.i, abiertas) = (lector.i + largo, abiertas + 1);
+            continue;
+        }
         match c {
             ' ' | '\t' => lector.i += 1,
+            '}' if abiertas > 0 && (empieza || !actual.vacia()) => {
+                (lector.i, abiertas) = (lector.i + 1, abiertas - 1);
+                if !actual.vacia() {
+                    ordenes.push(std::mem::replace(&mut actual, Orden::nueva(Union::Fin)));
+                }
+                while matches!(lector.ver(0), Some(' ' | '\t')) {
+                    lector.i += 1;
+                }
+                match lector.ver(0) {
+                    Some(';') => lector.i += 1,
+                    None | Some('\n' | '}') => {}
+                    _ => return Err(DUDOSO),
+                }
+            }
             '\\' if lector.ver(1) == Some('\n') => lector.i += 2,
             '#' => {
                 while lector.ver(0).is_some_and(|c| c != '\n') {
@@ -87,6 +107,9 @@ pub fn separar(comando: &str) -> Result<Vec<Orden>, &'static str> {
             }
         }
     }
+    if abiertas > 0 {
+        return Err(DUDOSO);
+    }
     if !actual.vacia() {
         ordenes.push(actual);
     } else if actual.antes != Union::Fin || ordenes.is_empty() {
@@ -104,7 +127,15 @@ fn separa(c: Option<char>) -> bool {
     matches!(c, None | Some(' ' | '\t' | '\n' | ';' | '&' | '|' | '<' | '>'))
 }
 
+/// Cómo encadena PowerShell 5.1, que no tiene `&&`. En Bash es un error, y no corre nada.
+const SI_SALIO_BIEN: [&str; 2] = ["if ($LASTEXITCODE -eq 0) {", "if ($?) {"];
+
 impl Lector {
+    fn si_salio_bien(&self) -> Option<usize> {
+        let resto = &self.letras[self.i..];
+        SI_SALIO_BIEN.iter().find(|s| s.chars().eq(resto.iter().copied().take(s.len()))).map(|s| s.len())
+    }
+
     fn ver(&self, mas: usize) -> Option<char> {
         self.letras.get(self.i + mas).copied()
     }

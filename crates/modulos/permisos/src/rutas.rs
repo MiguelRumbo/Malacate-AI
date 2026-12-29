@@ -225,6 +225,20 @@ fn guarda_token(config: &Path) -> bool {
         })
 }
 
+/// Mira la configuración del repositorio de esa carpeta, también si es la copia de un hilo. Si no la encuentra, sí.
+pub fn remoto_con_token(carpeta: &Path) -> bool {
+    let Some(mut git) = carpeta.ancestors().map(|c| c.join(".git")).find(|g| g.exists()) else { return true };
+    if git.is_file() {
+        let texto = fs::read_to_string(&git).unwrap_or_default();
+        let Some(suya) = texto.strip_prefix("gitdir: ") else { return true };
+        git = git.with_file_name("").join(suya.trim());
+        if let Ok(comun) = fs::read_to_string(git.join("commondir")) {
+            git = git.join(comun.trim());
+        }
+    }
+    guarda_token(&git.join("config"))
+}
+
 /// Falla si leer todo lo que hay bajo `desde` alcanza una credencial.
 pub fn sin_credenciales(desde: &Path, que: &Alcanza, presupuesto: &mut usize) -> R {
     if !desde.is_dir() {
