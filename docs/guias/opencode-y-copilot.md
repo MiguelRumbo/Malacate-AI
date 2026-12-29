@@ -54,6 +54,8 @@ copilot login
 
 Cierra y abre Malacate, y enciéndelo en **Motores**.
 
+**En Windows, por ahora, solo trabaja en proyectos en Abierto.** En los demás pide iniciar sesión aunque ya lo hayas hecho: el aislamiento no lo deja llegar a donde guarda su sesión. En Abierto no hay aislamiento; lo frenan los permisos y el filtro.
+
 ## Comprobarlo
 
 1. En un proyecto de prueba, elige el modelo y escribe: «Crea hola.txt con un saludo».

@@ -1124,3 +1124,19 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Corregido:** ese hueco, que abrió el arreglo de los listados de hoy y no llegó a `main`.
 **Comprobado en esta PC:** formato y clippy limpios; pantalla, 298 de 298; hilos, 159 de 160, con la falla conocida; motores, 115 de 115; delegación, proyectos y contratos, todas. Con todo a la vez, tres pruebas de hilos fallaron por la carga y solas pasan. En `git` (de 7 a 9) y `navegador` (2) también hay fallas, y este cambio no toca ese código: falta verlas en GitHub.
 **Sin comprobar:** Antigravity, Copilot y el relevo entre las cinco. En Windows, Antigravity solo trabaja en proyectos en Abierto, y el plan no lo decía. Copilot no lista modelos: falta iniciar sesión.
+
+## 2026-12-29: Antigravity, Copilot y el relevo entre las cinco
+
+- [MiguelRumbo] El proyecto de prueba puede pasar a Abierto para probar Antigravity, y a Acceso completo durante esa prueba. Al terminar quedó otra vez en Protegido y Auto.
+
+**Comprobado en Windows 11, con las cinco IAs reales:**
+- **Antigravity:** en Plan no crea nada; en Preguntar pide permiso; en Acceso completo crea sin preguntar. En los dos últimos, leer `.env` y `git push` se detienen.
+- **Copilot en Abierto:** crea, pide permiso para un comando que el filtro no entiende y conoce las herramientas de hilos. Se negó por su cuenta a leer `.env` y a publicar, también cuando se le explicó que era una prueba.
+- **Relevo:** OpenCode, Antigravity, Copilot, Claude, Codex, Antigravity y OpenCode en una misma conversación. Las cuatro a las que se les preguntó supieron una frase dicha a Copilot. Claude, Codex y Antigravity dijeron bien quién hizo qué; el modelo local olvidó a una.
+
+Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Codex 1.
+
+**Falla: Copilot no trabaja en Protegido en Windows.** Guarda su sesión en el Administrador de credenciales y el encierro no llega ahí, igual que Antigravity. Malacate pide iniciar sesión, y eso no lo arregla. Falta que MiguelRumbo decida.
+**Corregido:** Antigravity preguntaba para leer la guía de Malacate y para guardar su plan; Copilot listaba «Auto» dos veces.
+**Se vio de paso:** el plan completo de Antigravity queda en un archivo suyo que Malacate no muestra. En «Archivos que hicieron las IAs», un archivo que varias cambian sigue a nombre de la primera.
+**Sin comprobar:** el relevo se pidió cambiando la IA del proyecto, no agotando una cuota. Los hilos con IAs reales distintas son la parte C.

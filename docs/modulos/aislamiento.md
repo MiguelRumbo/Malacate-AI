@@ -98,7 +98,8 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 ## Pendientes y riesgos
 
 - **Proyectos en otro disco de Windows.** En el `D:` de la máquina de GitHub, Git no abrió dentro del bloqueo: «Unable to read current working directory». En `C:` sí. Falta saber la causa y probarlo en un equipo con dos discos.
-- Antigravity real detrás del proxy, sin probar. Copilot con su sesión en el llavero, tampoco.
+- Antigravity real detrás del proxy, sin probar. Copilot en Linux con su sesión en el llavero, tampoco.
+- **Copilot en Windows** no entra encerrado: su sesión está en el Administrador de credenciales. En Abierto sí trabaja (probado el 2026-12-29).
 - **Antigravity en Windows** no se encierra: no alcanzaría su sesión, que está en el Administrador de credenciales ([qué se supo](../investigacion/2026-12-26-antigravity-en-windows.md)).
 - `Proteccion.sin_ellas` son las que no se pueden encerrar; `no_abren`, las que no trabajan en ese proyecto como está. El escudo solo avisa de las primeras que sí se abrirían.
 - Codex ya no arma su propio bloqueo dentro de este: trabaja encerrada por Malacate en los cuatro modos. En Linux falta probarlo.

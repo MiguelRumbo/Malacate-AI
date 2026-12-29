@@ -243,13 +243,15 @@ fn leer_modelos(resultado: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
         .flat_map(|o| o["options"].as_array().into_iter().flatten())
         .filter_map(|v| v["value"].as_str().map(String::from))
         .collect();
+    // Puede listar «Auto» dos veces.
+    let mut vistos = std::collections::HashSet::new();
     let modelos: Vec<Modelo> = resultado["models"]["availableModels"]
         .as_array()
         .into_iter()
         .flatten()
         .filter(|m| m["_meta"]["copilotEnablement"] != "disabled")
         .filter_map(|m| {
-            let id = m["modelId"].as_str()?.to_string();
+            let id = m["modelId"].as_str().filter(|id| vistos.insert(id.to_string()))?.to_string();
             let nombre = m["name"].as_str().unwrap_or(&id).to_string();
             let esfuerzos = if de_ahora == Some(id.as_str()) { esfuerzos.clone() } else { Vec::new() };
             Some(Modelo { id, nombre, esfuerzos, local: false })
@@ -449,7 +451,7 @@ mod pruebas {
         let dicho = json!({
             "models": {"currentModelId": "b", "availableModels": [
                 {"modelId": "a", "name": "A", "_meta": {"copilotEnablement": "disabled"}},
-                {"modelId": "b", "name": "B"}, {"modelId": "c"}]},
+                {"modelId": "b", "name": "B"}, {"modelId": "b", "name": "B"}, {"modelId": "c"}]},
             "configOptions": [{"category": "thought_level", "options": [{"value": "low"}, {"value": "high"}]}]
         });
         let modelos = leer_modelos(&dicho).unwrap();
