@@ -1172,3 +1172,9 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - **Lo que enseñó la prueba:** con el formato de `diff`, el modelo tomó los «+» escritos en la guía por marcas y dijo que estaba bien. Ahora un archivo nuevo va tal cual y en los demás la marca va separada. Al repetir, los encontró; esa vez la pregunta ya decía que no había marcas.
 - **Falta:** repetirla con Claude al frente, que es donde estaba la falla. Gasta cuota.
 - **En esta PC** `hilos` falla en dos pruebas que ya fallaban, y en otras por tiempo de espera si corre con mucha carga; solas pasan.
+
+## 2026-12-29: Claude al frente ya revisa los hilos (RF-103)
+
+- [MiguelRumbo] Probarla con Claude, hasta 3 mensajes. Gastó 1.
+- Sin nombrarle la herramienta, usó `ver_cambios` en los tres hilos. Nada se la negó y no pidió permisos. Reconoció que antes dio por buena la guía sin haberla leído, y encontró los «+» y «>» de más con sus líneas, y una versión de Node mal puesta.
+- La conversación ya traía la respuesta de OpenCode sobre los «+», que pudo ayudarle; los demás hallazgos son suyos.
