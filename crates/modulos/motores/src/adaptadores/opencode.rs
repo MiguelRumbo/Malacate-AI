@@ -470,7 +470,7 @@ fn accion(herramienta: &str, dato: &Value, carpeta: &Path, propio: &str) -> Opti
         "" => desconocida("una acción sin nombre"),
         "bash" => match texto("command") {
             Some(comando) => Accion::Ejecutar {
-                comando: comando.strip_prefix(ANTES).unwrap_or(comando).into(),
+                comando: comando.trim_start_matches(ANTES).into(),
                 carpeta: Some(ruta("workdir").unwrap_or_else(|| carpeta.into())),
             },
             None => desconocida("un comando que no se puede leer"),
@@ -524,7 +524,7 @@ fn describir(llamada: &Value, pedido: &Pedido) -> String {
     };
     match textos(entrada, &claves).first() {
         Some(dato) => {
-            let dato = dato.strip_prefix(ANTES).unwrap_or(dato);
+            let dato = dato.trim_start_matches(ANTES);
             format!("{nombre}: {}", dato.lines().next().unwrap_or_default().chars().take(400).collect::<String>())
         }
         None => nombre,
@@ -630,7 +630,10 @@ mod pruebas {
         let ve = |herramienta: &str, dato: Value| accion(herramienta, &dato, carpeta, "malacate");
         let leer = |r: &str| Some(Accion::Leer { rutas: vec![r.into()] });
         let ejecutar = |comando: &str| Accion::Ejecutar { comando: comando.into(), carpeta: Some(carpeta.into()) };
-        assert_eq!(ve("bash", json!({"command": "sleep 0; git push"})), Some(ejecutar("git push")));
+        // El modelo ve la orden ya cambiada y la copia: puede llegar varias veces.
+        for antes in ["", "sleep 0; ", "sleep 0; sleep 0; "] {
+            assert_eq!(ve("bash", json!({"command": format!("{antes}git push")})), Some(ejecutar("git push")));
+        }
         assert_eq!(ve("read", json!({"filePath": ".env"})), leer("/proyecto/.env"));
         assert_eq!(ve("read", json!({"filePath": "/etc/passwd"})), leer("/etc/passwd"));
         assert_eq!(ve("glob", json!({"pattern": "../**/*.pem"})), leer("/proyecto/../**/*.pem"));
