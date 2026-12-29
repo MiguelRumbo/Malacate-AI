@@ -494,6 +494,8 @@ impl ModuloHilos {
         }
         self.0.enviar(hilo, nuevo.envio, autor)?;
         let hilo = self.0.repo.hilo(hilo)?;
+        // De qué plan salió: sin esto, la pantalla no lo pone en él hasta que cambie otra cosa.
+        self.0.anunciar(Aviso::Hilo(hilo.clone()));
         Ok(Abierto { hilo, sin_guardar: creada.sin_guardar, con_lfs: creada.con_lfs })
     }
 

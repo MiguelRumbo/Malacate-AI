@@ -479,11 +479,18 @@ fn accion(herramienta: &str, dato: &Value, carpeta: &Path, propio: &str) -> Opti
             Some(ruta) => Accion::Leer { rutas: vec![ruta] },
             None => desconocida("leer un archivo que no dice"),
         },
-        // Un patrón absoluto o con `..` busca en otra parte: que se vea.
+        // Da nombres, no contenido. Un patrón absoluto o con `..` busca en otra parte: que se vea.
         "glob" => {
             let desde = ruta("path").unwrap_or_else(|| carpeta.into());
-            let fuera = texto("pattern").filter(|p| p.contains("..") || Path::new(p).is_absolute());
-            Accion::Leer { rutas: vec![fuera.map_or(desde.clone(), |p| desde.join(p))] }
+            match texto("pattern").filter(|p| p.contains("..") || Path::new(p).is_absolute()) {
+                Some(fuera) => Accion::Leer { rutas: vec![desde.join(fuera)] },
+                None if desde.exists() && !desde.starts_with(carpeta) => Accion::Leer { rutas: vec![desde] },
+                // Una que no existe no enseña nada: no vale la pena preguntarlo.
+                None => {
+                    let donde = if desde.exists() { desde } else { carpeta.into() };
+                    Accion::Ejecutar { comando: "ls".into(), carpeta: Some(donde) }
+                }
+            }
         }
         "grep" | "list" => Accion::Leer { rutas: vec![ruta("path").unwrap_or_else(|| carpeta.into())] },
         "edit" | "write" | "multiedit" => match ruta("filePath") {
@@ -539,6 +546,7 @@ mod pruebas {
             id: id.to_string(),
             contexto: Some(8_192),
             actua: *actua,
+            piensa: true,
             afuera: *afuera,
         });
         Servidor { id: "ollama", nombre: "Ollama", puerto: 11_434, modelos: modelos.collect() }
@@ -611,6 +619,7 @@ mod pruebas {
         let ollama = &config["provider"]["ollama"];
         assert_eq!(ollama["options"]["baseURL"], "http://127.0.0.1:11434/v1");
         assert_eq!(ollama["models"]["gemma:2b"]["tool_call"], false);
+        assert_eq!(ollama["models"]["gemma:2b"]["interleaved"], json!({"field": "reasoning"}));
         assert_eq!(direccion_de(Path::new(r"\\?\C:\Mis cosas\x.js")), "file:///C:/Mis%20cosas/x.js");
     }
 
@@ -625,6 +634,7 @@ mod pruebas {
         assert_eq!(ve("read", json!({"filePath": "/etc/passwd"})), leer("/etc/passwd"));
         assert_eq!(ve("glob", json!({"pattern": "../**/*.pem"})), leer("/proyecto/../**/*.pem"));
         assert_eq!(ve("grep", json!({"pattern": "x"})), leer("/proyecto"));
+        assert_eq!(ve("glob", json!({"pattern": "**/*"})), Some(ejecutar("ls")));
         assert_eq!(
             ve("write", json!({"filePath": "a.txt"})),
             Some(Accion::Escribir { rutas: vec!["/proyecto/a.txt".into()] })

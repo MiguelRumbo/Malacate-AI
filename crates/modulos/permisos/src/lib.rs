@@ -187,8 +187,7 @@ fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Ve
             Err(revision.motivos.join("; "))
         }
         Accion::Herramienta { nombre }
-            if ["malacate/delegar", "malacate/estado", "malacate/resultado", "malacate/proponer_recuerdo"]
-                .contains(&nombre.as_str()) =>
+            if nombre.strip_prefix("malacate/").is_some_and(|n| DE_MALACATE.contains(&n)) =>
         {
             Ok(Alcance::Cambia)
         }
@@ -202,6 +201,18 @@ fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Ve
         Accion::Desconocida { .. } => Err("Malacate no reconoce esta acción".into()),
     }
 }
+
+/// Tienen sus propios límites: nadie recibe más libertad que quien las usa.
+const DE_MALACATE: [&str; 8] = [
+    "delegar",
+    "estado",
+    "resultado",
+    "proponer_recuerdo",
+    "abrir_hilos",
+    "ver_hilos",
+    "escribir_a_hilo",
+    "detener_hilo",
+];
 
 fn revisables(rutas: &[PathBuf]) -> R<&[PathBuf]> {
     let comodin = |r: &PathBuf| r.to_string_lossy().contains(['*', '?']);

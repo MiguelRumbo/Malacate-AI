@@ -221,7 +221,9 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
             json!({
                 "name": "abrir_hilos",
                 "description": "Reparte un plan en hilos: cada parte la hace otra IA en su propia copia y rama. Según el \
-                                proyecto, se abren al instante o quedan como propuesta para la persona.",
+                                proyecto, se abren al instante o quedan como propuesta para la persona. Cada elemento de \
+                                «partes» es un objeto con «titulo», «objetivo» (todo lo que ese hilo debe saber), «tarea» \
+                                (implementar, documentar, pruebas, revisar u otra) y «archivos» (lista de los que va a cambiar).",
                 "inputSchema": objeto(json!({
                     "partes": {"type": "array", "minItems": 1, "maxItems": PARTES, "items": parte},
                 })),
@@ -281,7 +283,8 @@ fn usar(a: &dyn Ayudantes, hilo: i64, herramienta: &str, datos: &Value) -> Resul
                 Ok(Parte {
                     titulo: texto(p, "titulo", TITULO)?,
                     objetivo: texto(p, "objetivo", OBJETIVO)?,
-                    tarea: tarea(p)?,
+                    // Solo ayuda a elegir la IA: por eso no se rechaza un plan.
+                    tarea: tarea(p).unwrap_or(Tarea::Otra),
                     archivos: archivos(p)?,
                 })
             });

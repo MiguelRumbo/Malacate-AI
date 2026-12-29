@@ -456,6 +456,7 @@ fn rf_37_valida_lo_que_manda_la_ia() {
         con("titulo", "ñ".repeat(120).into()),
         con("objetivo", "a".repeat(20_000).into()),
         ("abrir_hilos", json!({"partes":vec![parte; 5]})),
+        ("abrir_hilos", json!({"partes":[{"titulo":"A","objetivo":"a","tarea":"inventada","archivos":[]}]})),
     ] {
         assert!(!texto_y_error(&hablar(&s, &llamada(herramienta, argumentos)).unwrap()).1);
     }

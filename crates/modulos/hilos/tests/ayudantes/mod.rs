@@ -995,3 +995,16 @@ fn rf_102_cerrar_a_la_mitad_no_repite_nada() {
     assert_eq!(hilos.todos(1).unwrap().len(), antes + 1);
     assert!(!hilo(&hilos, otro).dirigido, "lo que abre la persona no entrega solo");
 }
+
+#[test]
+fn rf_101_cada_hilo_se_avisa_con_el_plan_del_que_salio() {
+    let mundo = Mundo::nuevo();
+    let _principal = dirige(&mundo);
+    let avisos = mundo.avisos.escuchar();
+    let abiertos = mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno"), parte("dos")]).unwrap().unwrap().abiertos;
+    let dichos: Vec<i64> = avisos
+        .try_iter()
+        .filter_map(|a| if let Aviso::Hilo(h) = a { h.propuesta.map(|_| h.id) } else { None })
+        .collect();
+    assert!(abiertos.iter().all(|a| dichos.contains(&a.hilo.id)), "{dichos:?}");
+}
