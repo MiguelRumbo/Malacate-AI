@@ -1034,3 +1034,15 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 
 **Comprobado:** pregunta antes de editar, ejecutar o salir del proyecto, y el filtro detiene cada acción, también las de sus ayudantes. Si el filtro falla, vuelve a sus preguntas ([detalle](investigacion/2026-12-26-antigravity-en-windows.md#qué-pasó-con-el-programa-real-2026-12-28)).
 **Pendiente:** sesión con cuenta real, ADR nuevo y unos pocos mensajes con permiso.
+
+## 2026-12-28: OpenCode y Copilot en la PC de MiguelRumbo, y el plan de Antigravity
+
+- [MiguelRumbo] Revisar que lo nuevo funcione en Windows, descargando los programas solo para la prueba, y preparar el plan de Antigravity.
+- [Claude→MiguelRumbo] [Plan de Antigravity en Windows](planes/2026-12-28-antigravity-en-windows.md): propuesto, sin aprobar.
+
+**Comprobado:** OpenCode 1.19.6 y Copilot 1.0.129 de verdad, con un modelo de mentira, en Windows 11 x64: con bloqueo (Cerrado) y sin él. GitHub solo lo había probado en ARM. Los programas y sus carpetas ya se borraron.
+**Corregido:** una prueba de Copilot suponía PowerShell 7; la 5.1 escribe en UTF-16.
+**Al repetirlas aquí:** desde PowerShell y no desde Git Bash, porque con `SHELL` puesto OpenCode usa `bash`. Con `COPILOT_CACHE_HOME` fuera de `AppData`: lo que una app empaquetada, como Claude, crea ahí no lo ve un programa encerrado.
+**Pruebas automáticas en esta PC:** 483 pasan y 27 fallan, ninguna de OpenCode ni de Copilot; antes fallaban 26. La de cinco mil archivos pasa sola. `rf_18_todas_agotadas_espera_y_sigue_sola` y `rf_28_no_reintenta_sin_fin` fallan siempre por plazos cortos para Windows: con más tiempo pasan. Otras vistas: saltos de línea de Git, permiso para crear enlaces y ventana al frente.
+**Sin comprobar:** Copilot con una cuenta, OpenCode con un modelo real, y las dos desde la ventana de Malacate en Windows.
+**Pendiente:** que las pruebas pasen completas en esta PC.
