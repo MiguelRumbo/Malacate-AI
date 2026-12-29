@@ -16,6 +16,7 @@ export function simularAislamiento(): Suyo {
       nivel: restricciones.nivel ?? "Protegido",
       soporte: { tipo: "Real", dato: "bubblewrap y los espacios separados de Linux" },
       sin_ellas: [],
+      no_abren: [],
       intentos: [{ que: "estadisticas.example.com:443", veces: 3, ultimo: Date.now() - 600_000 }],
     };
   };

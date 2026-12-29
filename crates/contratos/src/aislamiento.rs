@@ -1,4 +1,5 @@
-//! Contrato de `aislamiento`, versión 0.3.0. Lo que el sistema no deja hacer a una IA, aunque lo intente (ADR 0042, 0045 y 0046).
+//! Contrato de `aislamiento`, versión 0.4.0. Lo que el sistema no deja hacer a una IA, aunque lo intente (ADR 0042, 0045, 0046 y
+//! 0048).
 
 use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use serde::{Deserialize, Serialize};
@@ -73,6 +74,8 @@ pub struct Proteccion {
     pub soporte: Soporte,
     /// Las que aquí no pueden trabajar encerradas, y por qué.
     pub sin_ellas: Vec<(Ia, String)>,
+    /// Las que no pueden trabajar en este proyecto como está ahora, y por qué.
+    pub no_abren: Vec<(Ia, String)>,
     pub intentos: Vec<Intento>,
 }
 
@@ -187,8 +190,9 @@ pub struct Encerrado {
 }
 
 pub trait Aislamiento: Send + Sync {
-    /// Si esa IA puede trabajar encerrada en este equipo. El error dice qué falta.
-    fn puede(&self, ia: Ia) -> Result<(), String>;
+    /// Si esa IA puede trabajar en ese proyecto como está ahora; sin proyecto, en alguno de este equipo. El error dice qué
+    /// falta.
+    fn puede(&self, ia: Ia, proyecto: Option<i64>) -> Result<(), String>;
     fn leer(&self, proyecto: i64) -> Result<Proteccion, ErrorAislamiento>;
     fn cambiar(&self, proyecto: i64, restricciones: Restricciones) -> Result<Proteccion, ErrorAislamiento>;
     /// `None`: el proyecto está abierto y se abre como siempre. Un error nunca se resuelve abriéndolo sin bloqueo.

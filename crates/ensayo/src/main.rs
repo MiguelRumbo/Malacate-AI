@@ -63,7 +63,7 @@ fn motores() -> &'static [Box<dyn Motor>] {
         vec![
             Box::new(MotorClaude { aislamiento: aislamiento.clone() }),
             Box::new(MotorCodex { aislamiento: aislamiento.clone() }),
-            Box::new(MotorAntigravity { aislamiento: aislamiento.clone() }),
+            Box::new(MotorAntigravity { aislamiento: aislamiento.clone(), datos }),
             Box::new(MotorOpenCode::nuevo(aislamiento.clone())),
             Box::new(MotorCopilot { aislamiento }),
         ]

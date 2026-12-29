@@ -44,6 +44,7 @@ import { sinCuota } from "./modulos/motores/cuotas";
 import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/eleccion";
 import { Relevo } from "./modulos/motores/Relevo";
+import { Suelta } from "./modulos/motores/Suelta";
 import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
 import { ElegirVentana } from "./modulos/escritorio/ElegirVentana";
 import { EscritorioIa } from "./modulos/escritorio/EscritorioIa";
@@ -432,33 +433,45 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
 
   const elegir = (id: number, cambio: Partial<Eleccion>) => setElecciones((es) => ({ ...es, [id]: { ...es[id], ...cambio } }));
 
+  /** Por qué esa IA no puede trabajar en ese proyecto, aunque esté lista. */
+  const porQueNo = (proyecto: number, ia: Ia) => (proteccion?.proyecto === proyecto && proteccion.es.no_abren.find(([cual]) => cual === ia)?.[1]) || null;
+
+  /** Las IAs como están en ese proyecto: la que ahí no puede trabajar no ofrece nada. */
+  const motoresEn = (proyecto: number) => motores?.map((m) => (porQueNo(proyecto, m.ia) ? { ...m, modos: [] } : m)) ?? null;
+
   function caja(proyecto: Proyecto, hilo: Hilo, ultima: Ia | null, sugerida?: Partial<Eleccion> & { ia: Ia }) {
     const { ias, modo } = proyecto.reglas;
+    const motores = motoresEn(proyecto.id);
     const suya = elecciones[hilo.id];
     // La sugerida vale hasta que la persona elige IA, modelo o esfuerzo.
     const puesto = !!sugerida && suya?.ia === undefined && ias.includes(sugerida.ia) && puede(motores?.find((m) => m.ia === sugerida.ia), suya?.modo ?? modo);
     const elegida = puesto ? { ...sugerida, ...suya } : suya;
     // Mientras se revisan las IAs ya se puede escribir: elige el reparto.
-    if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null, puesto };
+    if (!motores) return { ia: ultima ?? ias[0]!, eleccion: { ia: null, modelo: null, esfuerzo: null, modo: elegida?.modo ?? modo }, controles: null, puesto, aquiNo: null };
     // Acceso completo solo se ofrece donde la persona lo encendió, en Ajustes.
     const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
     const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
+    const es = proteccion?.proyecto === proyecto.id ? proteccion.es : null;
+    const suelta = ia === "Antigravity" && es?.nivel === "Abierto" && es.sin_ellas.some(([cual]) => cual === ia);
     const controles = motor && eleccion && (
-      <Controles
-        motores={ofrecidos}
-        ias={ias}
-        motor={motor}
-        eleccion={eleccion}
-        alElegir={(cambio) => elegir(hilo.id, "ia" in cambio ? { ...elegida, ...cambio } : cambio)}
-      />
+      <>
+        {suelta && <Suelta key={proyecto.id} proyecto={proyecto.id} />}
+        <Controles
+          motores={ofrecidos}
+          ias={ias}
+          motor={motor}
+          eleccion={eleccion}
+          alElegir={(cambio) => elegir(hilo.id, "ia" in cambio ? { ...elegida, ...cambio } : cambio)}
+        />
+      </>
     );
-    return { ia, eleccion, controles, puesto };
+    return { ia, eleccion, controles, puesto, aquiNo: motor?.version ? porQueNo(proyecto.id, ia) : null };
   }
 
   /** Las que pueden seguir si la actual se detiene; las que tienen cuota, primero. */
   const relevos = (proyecto: Proyecto) =>
     proyecto.reglas.ias
-      .filter((ia) => motores?.some((m) => m.ia === ia && usable(m)))
+      .filter((ia) => motoresEn(proyecto.id)?.some((m) => m.ia === ia && usable(m)))
       .map((ia) => ({ ia, conCuota: !sinCuota(cuotas[ia], ahora) }))
       .sort((a, b) => Number(b.conCuota) - Number(a.conCuota));
 
@@ -474,7 +487,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       .flatMap((ia) => REVISORES[ia].map((cual) => ({ ia, cual })));
 
   /** Lo que la tarjeta de una propuesta puede ofrecer. */
-  function paraPropuesta({ ias, modo }: Proyecto["reglas"]) {
+  function paraPropuesta({ id, reglas: { ias, modo } }: Proyecto) {
+    const motores = motoresEn(id);
     // Acceso completo solo se ofrece donde la persona lo encendió.
     const ofrecidos = (motores ?? []).map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno" || modo === "SinFreno") }));
     const usables = ias.filter((ia) => ofrecidos.some((m) => m.ia === ia && usable(m)));
@@ -658,7 +672,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           puente={puente}
           proyectos={datos.proyectos}
           proyecto={proyecto?.id ?? null}
-          modosDe={(p) => paraPropuesta(p.reglas).modos(null)}
+          modosDe={(p) => paraPropuesta(p).modos(null)}
           hiloDe={deAgenda}
           conPipelines={conPipelines}
           encendida={conAgenda}
@@ -699,7 +713,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           eleccion={eleccion}
           controles={controles}
           puesto={puesto}
-          rivales={conComparar && eleccion ? paraPropuesta(proyecto.reglas).ias.filter((ia) => puede(motores?.find((m) => m.ia === ia), eleccion.modo)) : []}
+          rivales={conComparar && eleccion ? paraPropuesta(proyecto).ias.filter((ia) => puede(motores?.find((m) => m.ia === ia), eleccion.modo)) : []}
           alComparar={(c) => {
             setEncargo(null);
             setComparaciones((todas) => agregarA(todas, c));
@@ -715,7 +729,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       );
     }
     if (vista === "ensayar" && ensayo) {
-      const { modo, ias } = paraPropuesta(proyecto.reglas);
+      const { modo, ias } = paraPropuesta(proyecto);
       return (
         <Ensayar
           puente={puente}
@@ -892,7 +906,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             corridas={corridas.lista.filter((c) => c.proyecto === proyecto.id)}
             releer={corridas.releer}
             hilos={hilos}
-            modos={paraPropuesta(proyecto.reglas).modos(null)}
+            modos={paraPropuesta(proyecto).modos(null)}
             ahora={ahora}
             encendido={conPipelines}
             abierta={corridaAbierta}
@@ -944,7 +958,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
                 alPedir={(a) => nuevoHilo(a.id)}
                 alVer={verHilo}
               />
-              <Agentes puente={puente} usables={paraPropuesta(proyecto.reglas).ias} hilos={hilos} nombreDe={nombreDe} nombreModelo={modeloDe} alVer={verHilo} />
+              <Agentes puente={puente} usables={paraPropuesta(proyecto).ias} hilos={hilos} nombreDe={nombreDe} nombreModelo={modeloDe} alVer={verHilo} />
             </Fragment>
           )}
         </>
@@ -1025,7 +1039,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         {avisoFallo}
         <div className="app-hilo">
           <Resguardo key={hilo.id}>
-            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto.reglas), alAbiertos, alVer: verHiloDe }}>
+            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto), alAbiertos, alVer: verHiloDe }}>
             <Conversacion
               puente={puente}
               hilo={hilo}

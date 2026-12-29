@@ -1,7 +1,9 @@
 //! Las órdenes que se reconocen como seguras, con sus opciones. Todo lo demás es un error.
 
 use crate::DUDOSO;
-use crate::rutas::{Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, recorrer, sin_credenciales};
+use crate::rutas::{
+    Alcanza, CREDENCIAL, Carpeta, PROTEGIDA, R, RUTA_DUDOSA, Ruta, recorrer, remoto_con_token, sin_credenciales,
+};
 use crate::separador::{Orden, Palabra, Union, separar};
 use nucleo::es_credencial;
 use std::collections::HashSet;
@@ -908,6 +910,12 @@ impl<'a> Revision<'a> {
                 // Con dos puntos puede ser otra dirección, o un programa.
                 exige(a.sueltos.iter().all(|s| !s.contains(':')))?;
                 a.sueltos
+            }
+            "remote" => {
+                exige(matches!(resto, [] | ["-v" | "--verbose"] | ["get-url", _]))?;
+                // La dirección puede llevar un token.
+                let muestra = !resto.is_empty() && self.bases.iter().any(|b| remoto_con_token(b));
+                return if muestra { Err(CREDENCIAL) } else { Ok(()) };
             }
             "worktree" => return exige(matches!(resto, ["list"] | ["list", "--porcelain" | "-v"])),
             "merge-base" => opciones(resto, "a", "", &["all", "is-ancestor"])?.sueltos,

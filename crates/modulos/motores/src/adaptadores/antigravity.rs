@@ -1,15 +1,15 @@
 //! Antigravity: `agy acp`.
 
 use super::acp::{Dialecto, Traductor, rutas_de, textos};
-use super::segundos_unix;
+use super::{PARA_EL_FILTRO, exigir_version, segundos_unix};
 use crate::encerrada::{self, por_abrir};
 use crate::proceso::{Arranque, ejecutar};
 use crate::sesion::Traductor as _;
-use contratos::aislamiento::Aislamiento;
+use contratos::aislamiento::{Aislamiento, PorAbrir};
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
-use serde_json::Value;
-use std::path::PathBuf;
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,8 +18,19 @@ const LIMITE: Duration = Duration::from_secs(30);
 /// De menor a mayor, como los escribe `agy models` al final del id.
 const ESFUERZOS: [&str; 6] = ["none", "low", "medium", "high", "xhigh", "max"];
 
+/// Las anteriores editaban sin consultar.
+const VERSION_MINIMA: [u32; 3] = [1, 6, 4];
+/// En Windows no se encierra: trabaja con sus preguntas y el filtro (ADR 0048).
+const SUELTA: bool = cfg!(windows);
+/// La variable con la orden que consulta al filtro de ese turno.
+const FILTRO: &str = "MALACATE_FILTRO";
+/// Con este argumento, el filtro contesta como lo entiende Antigravity.
+pub const PARA_ANTIGRAVITY: &str = "--antigravity";
+
 pub struct MotorAntigravity {
     pub aislamiento: Arc<dyn Aislamiento>,
+    /// La carpeta de datos de Malacate: ahí van sus conversaciones y su filtro cuando no está encerrada.
+    pub datos: PathBuf,
 }
 
 fn consultar_cli(argumentos: &[&str]) -> Result<String, ErrorMotor> {
@@ -33,9 +44,28 @@ impl Motor for MotorAntigravity {
         Ia::Antigravity
     }
     fn modos(&self) -> Vec<Modo> {
-        // Edita sin consultar: sin encierro no se ofrece, y Preguntar sería mentira. Sin freno también lo sería:
-        // sigue encerrada (ADR 0012).
-        if self.aislamiento.puede(Ia::Antigravity).is_ok() { vec![Modo::Plan, Modo::Auto] } else { Vec::new() }
+        match self.aislamiento.puede(Ia::Antigravity, None) {
+            // Sin encerrar pregunta y pasa por el filtro (ADR 0048).
+            Ok(()) if SUELTA => vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno],
+            // Encerrada no se le pone el filtro: Preguntar y Sin freno serían mentira (ADR 0012).
+            Ok(()) => vec![Modo::Plan, Modo::Auto],
+            Err(_) => Vec::new(),
+        }
+    }
+
+    fn puede_en(&self, proyecto: i64) -> Result<(), String> {
+        self.aislamiento.puede(Ia::Antigravity, Some(proyecto))
+    }
+
+    fn filtra(&self) -> bool {
+        SUELTA
+    }
+
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        let dicho: Value = serde_json::from_str(dicho).unwrap_or_default();
+        let carpeta = PathBuf::from(dicho["cwd"].as_str().unwrap_or_default());
+        let llamada = &dicho["toolCall"];
+        del_gancho(llamada["name"].as_str().unwrap_or_default(), &llamada["args"], &carpeta)
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -52,10 +82,119 @@ impl Motor for MotorAntigravity {
             return Err(ErrorMotor::NoDisponible(format!("Antigravity en modo {:?}", pedido.modo)));
         }
         let mut que = por_abrir(Ia::Antigravity, PROGRAMA, &pedido);
+        if SUELTA {
+            return self.abrir_suelta(que, pedido);
+        }
         let traductor = Traductor::nuevo(&DIALECTO, pedido);
         que.argumentos = traductor.argumentos();
         encerrada::abrir(&*self.aislamiento, que, &[], traductor, |_, traductor| traductor)
     }
+}
+
+impl MotorAntigravity {
+    /// Sin encerrar: con sus preguntas y el filtro de Malacate. Nunca se le quitan las preguntas: si el filtro cayera,
+    /// son lo que queda.
+    fn abrir_suelta(&self, mut que: PorAbrir, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        exigir_version("Antigravity", &self.version()?, VERSION_MINIMA)?;
+        // Consultando en Plan no hace falta: sin él, su gancho le niega todo.
+        if pedido.filtro.is_none() && pedido.modo != Modo::Plan {
+            return Err(ErrorMotor::Falla(
+                "No pude poner el filtro de Malacate, y sin él Antigravity no se abre. Cierra y vuelve a abrir la app"
+                    .into(),
+            ));
+        }
+        if pedido.modo != Modo::SinFreno
+            && let Some(cual) = lanza_programas(&pedido.carpeta)
+        {
+            return Err(ErrorMotor::Falla(format!(
+                "Este proyecto trae «{cual}», y Antigravity corre lo que dice sin preguntar. Revísalo y usa Acceso \
+                 completo, o sigue con otra IA"
+            )));
+        }
+        let suyo = pedido.proyecto.map_or("sin-proyecto".into(), |p| p.to_string());
+        let carpeta = self.datos.join("antigravity").join(suyo).join(".gemini");
+        poner_filtro(&carpeta)
+            .map_err(|e| ErrorMotor::Falla(format!("No pude preparar la carpeta de Antigravity: {e}")))?;
+        que.entorno.push((FILTRO.into(), orden_del_filtro(pedido.filtro.as_ref()).into()));
+        let mut traductor = Traductor::nuevo(&DIALECTO, pedido);
+        traductor.argumentos =
+            vec!["--gemini-dir".into(), carpeta.to_string_lossy().into_owned(), "--disable-telemetry".into()];
+        encerrada::abrir(&*self.aislamiento, que, &[], traductor, |_, traductor| traductor)
+    }
+}
+
+/// Lo que el proyecto trae y ella corre al abrirse, o que contesta por la persona a sus preguntas.
+fn lanza_programas(carpeta: &Path) -> Option<String> {
+    let nombres = ["hooks.json", "mcp_config.json", "plugins", "plugins.json"];
+    let todos = [".agents", ".agent"].into_iter().flat_map(|de| nombres.map(|n| format!("{de}/{n}")));
+    // Un enlace roto también cuenta: puede dejar de estarlo.
+    todos.into_iter().find(|n| carpeta.join(n).symlink_metadata().is_ok())
+}
+
+/// Es igual en todos los turnos, que pueden ir a la vez: a quién se le pregunta en cada uno va en su entorno.
+/// Antigravity sigue de largo si su gancho falla; por eso, falle lo que falle, contesta que no. Ese no va sin acentos:
+/// `cmd` los escribe a su modo y ella no los entiende.
+fn poner_filtro(carpeta: &Path) -> std::io::Result<()> {
+    let no = para_antigravity(&Err("Malacate no pudo revisar esto, y por eso no se hizo. Dilo a la persona.".into()));
+    let gancho = json!({"type": "command", "command": format!("%{FILTRO}% || echo {no}"), "timeout": PARA_EL_FILTRO});
+    let ganchos = json!({"malacate": {"PreToolUse": [{"matcher": "*", "hooks": [gancho]}]}}).to_string();
+    let archivo = carpeta.join("config/hooks.json");
+    std::fs::create_dir_all(carpeta.join("config"))?;
+    if std::fs::read_to_string(&archivo).is_ok_and(|puesto| puesto == ganchos) {
+        return Ok(());
+    }
+    // De una vez: otro turno podría estar leyéndolo.
+    let nuevo = carpeta.join(format!("config/hooks-{}.nuevo", std::process::id()));
+    std::fs::write(&nuevo, ganchos)?;
+    std::fs::rename(nuevo, archivo)
+}
+
+/// La corre `cmd`. Sin filtro no hay a quién preguntar: un programa que no existe, y contesta que no.
+fn orden_del_filtro(filtro: Option<&Filtro>) -> String {
+    let Some(f) = filtro else { return "malacate-sin-filtro".into() };
+    let partes = [f.programa.to_string_lossy().into_owned()].into_iter().chain(f.argumentos.iter().cloned());
+    partes.map(|p| format!("\"{p}\"")).chain([PARA_ANTIGRAVITY.into()]).collect::<Vec<_>>().join(" ")
+}
+
+/// Lo que se le contesta a su gancho. Un sí no aprueba: sigue con sus preguntas.
+pub fn para_antigravity(revisado: &Result<(), String>) -> String {
+    match revisado {
+        Ok(()) => json!({"decision": "allow"}),
+        Err(por_que) => json!({"decision": "deny", "reason": por_que}),
+    }
+    .to_string()
+}
+
+/// Lo que le dice al filtro. `None`: nada que le toque a Malacate.
+fn del_gancho(cual: &str, dato: &Value, carpeta: &Path) -> Option<Accion> {
+    let texto = |clave: &str| dato[clave].as_str().filter(|t| !t.is_empty());
+    let desconocida = |que: &str| Accion::Desconocida { que: que.to_string() };
+    let ruta = || texto("Path").map(|r| vec![carpeta.join(r)]);
+    Some(match cual {
+        "" => desconocida("una acción sin nombre"),
+        "run_command" => match texto("CommandLine") {
+            Some(comando) => Accion::Ejecutar { comando: comando.into(), carpeta: Some(carpeta.into()) },
+            None => desconocida("un comando que no se puede leer"),
+        },
+        "read_file" => {
+            ruta().map_or_else(|| desconocida("leer un archivo que no dice"), |rutas| Accion::Leer { rutas })
+        }
+        "write_file" | "edit_file" => {
+            ruta().map_or_else(|| desconocida("cambiar un archivo que no dice"), |rutas| Accion::Escribir { rutas })
+        }
+        "search_web" => Accion::Red { destino: texto("query").unwrap_or("búsqueda web").into() },
+        "read_url" => match texto("Url") {
+            Some(url) => Accion::Red { destino: url.into() },
+            None => desconocida("abrir una página que no dice"),
+        },
+        "call_mcp_tool" => herramienta(dato).unwrap_or_else(|| desconocida("una herramienta que no se puede leer")),
+        // Le escribe a un programa que ya abrió: es otra forma de ejecutar.
+        "manage_task" if texto("Input").is_some() => desconocida("escribirle a un programa que ya abrió"),
+        // Sus apuntes y sus ayudantes, que también consultan lo que hacen.
+        "manage_task" | "update_steps" | "send_message" | "schedule" | "invoke_subagent" | "define_subagent"
+        | "manage_subagents" | "ask_question" => return None,
+        otra => desconocida(otra),
+    })
 }
 
 /// `agy models` lista cada esfuerzo como un modelo; en ACP van separados.
@@ -109,14 +248,8 @@ fn leer_cuota(salida: &str) -> Result<Vec<Ventana>, ErrorMotor> {
 
 static DIALECTO: Dialecto = Dialecto {
     nombre: "Antigravity",
-    argumentos: |pedido| {
-        let mut argumentos = vec!["acp".to_string()];
-        if pedido.modo == Modo::SinFreno {
-            argumentos.push("--dangerously-skip-permissions".into());
-        }
-        argumentos
-    },
-    // En Sin freno quien quita las preguntas es la bandera de arranque.
+    // Nunca `--dangerously-skip-permissions`: en Sin freno pregunta y contesta Malacate.
+    argumentos: |_| vec!["acp".to_string()],
     modo: |modo| if modo == Modo::Plan { "plan" } else { "default" },
     traducir,
     conector: |llamada, _| match herramienta(&llamada["rawInput"])? {
@@ -189,7 +322,6 @@ mod pruebas {
     use super::*;
     use crate::sesion::Paso;
     use contratos::motores::EventoMotor as E;
-    use serde_json::json;
 
     fn pedido(modo: Modo) -> Pedido {
         Pedido {
@@ -271,7 +403,7 @@ mod pruebas {
             (Modo::Plan, vec!["acp"], Some("plan")),
             (Modo::Preguntar, vec!["acp"], None),
             (Modo::Auto, vec!["acp"], None),
-            (Modo::SinFreno, vec!["acp", "--dangerously-skip-permissions"], None),
+            (Modo::SinFreno, vec!["acp"], None),
         ] {
             let mut t = Traductor::nuevo(&DIALECTO, pedido(modo));
             assert_eq!(t.argumentos(), argumentos);
@@ -694,9 +826,189 @@ mod pruebas {
     }
 
     #[test]
+    fn rf_99_lo_que_ve_el_filtro() {
+        let carpeta = Path::new("/proyecto");
+        let ve = |cual: &str, dato: Value| del_gancho(cual, &dato, carpeta);
+        let empuja = Accion::Ejecutar { comando: "git push".into(), carpeta: Some(carpeta.into()) };
+        assert_eq!(ve("run_command", json!({"CommandLine": "git push"})), Some(empuja));
+        assert_eq!(ve("read_file", json!({"Path": "/x/.env"})), Some(Accion::Leer { rutas: vec!["/x/.env".into()] }));
+        for cual in ["write_file", "edit_file"] {
+            assert_eq!(ve(cual, json!({"Path": "/x/a"})), Some(Accion::Escribir { rutas: vec!["/x/a".into()] }));
+        }
+        let suya = json!({"ServerName": "malacate", "ToolName": "decidir", "Arguments": {}});
+        assert_eq!(ve("call_mcp_tool", suya), Some(Accion::Herramienta { nombre: "malacate/decidir".into() }));
+        for (cual, dato) in [("invoke_subagent", json!({})), ("manage_task", json!({"Action": "status"}))] {
+            assert_eq!(ve(cual, dato), None, "{cual}");
+        }
+        for (cual, dato) in [
+            ("", json!({})),
+            ("nueva", json!({})),
+            ("run_command", json!({})),
+            ("write_file", json!({"Path": 3})),
+            ("call_mcp_tool", json!({"ServerName": "x"})),
+            ("manage_task", json!({"Input": "rm -rf ."})),
+            ("run_workflow", json!({"Script": "x"})),
+        ] {
+            assert!(matches!(ve(cual, dato), Some(Accion::Desconocida { .. })), "{cual}");
+        }
+        let motor = MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada), datos: "x".into() };
+        assert!(matches!(motor.del_filtro("roto"), Some(Accion::Desconocida { .. })));
+    }
+
+    #[test]
+    fn rf_99_lo_que_lanza_programas_se_detecta() {
+        for de in [".agents", ".agent"] {
+            let proyecto = tempfile::tempdir().unwrap();
+            let suya = proyecto.path().join(de);
+            std::fs::create_dir_all(suya.join("skills")).unwrap();
+            std::fs::write(suya.join("AGENTS.md"), "x").unwrap();
+            assert_eq!(lanza_programas(proyecto.path()), None);
+            std::fs::write(suya.join("mcp_config.json"), "{}").unwrap();
+            assert_eq!(lanza_programas(proyecto.path()), Some(format!("{de}/mcp_config.json")));
+        }
+    }
+
+    /// Lo que la CLI recibe de su gancho. Si no es un JSON con salida 0, sigue de largo.
+    #[cfg(windows)]
+    #[test]
+    fn rf_99_falle_lo_que_falle_el_filtro_dice_que_no() {
+        use std::os::windows::process::CommandExt;
+        let carpeta = tempfile::tempdir().unwrap();
+        poner_filtro(carpeta.path()).unwrap();
+        let ganchos = std::fs::read_to_string(carpeta.path().join("config/hooks.json")).unwrap();
+        assert!(ganchos.is_ascii(), "cmd rompería los acentos");
+        let gancho = serde_json::from_str::<Value>(&ganchos).unwrap()["malacate"]["PreToolUse"][0]["hooks"][0].clone();
+        assert_eq!(gancho["timeout"], json!(PARA_EL_FILTRO));
+        let contesta = |orden: Option<String>| -> Value {
+            let mut cmd = std::process::Command::new("cmd");
+            cmd.raw_arg(format!("/s /c \"{}\"", gancho["command"].as_str().unwrap())).env_remove(FILTRO);
+            let salida = cmd.envs(orden.map(|o| (FILTRO, o))).stdin(std::process::Stdio::null()).output().unwrap();
+            assert!(salida.status.success());
+            serde_json::from_slice(&salida.stdout).unwrap()
+        };
+        let guion = carpeta.path().join("con espacio.cmd");
+        let filtro = Filtro { programa: guion.clone(), argumentos: vec!["la llave".into()], llave: "x".into() };
+        let orden = || Some(orden_del_filtro(Some(&filtro)));
+        for caso in [None, Some(orden_del_filtro(None)), orden()] {
+            assert_eq!(contesta(caso.clone())["decision"], "deny", "{caso:?}");
+        }
+        for (dice, espera) in [("@exit /b 2", "deny"), ("@echo {\"decision\":\"allow\"}", "allow")] {
+            std::fs::write(&guion, dice).unwrap();
+            assert_eq!(contesta(orden())["decision"], espera, "{dice}");
+        }
+        std::fs::write(
+            &guion,
+            "@if not \"%~1 %2\"==\"la llave --antigravity\" exit /b 1\r\n@echo {\"decision\":\"allow\"}",
+        )
+        .unwrap();
+        assert_eq!(contesta(orden())["decision"], "allow");
+    }
+
+    /// Sin cuenta: `GEMINI_API_KEY` y `GOOGLE_GEMINI_BASE_URL` apuntan al modelo de mentira.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "usa la CLI instalada con un modelo de mentira y sin cuenta; no gasta"]
+    fn la_cli_de_verdad_sin_cuenta() {
+        use super::super::de_mentira::{self, consultado, proyecto, turno};
+        assert!(std::env::var("GOOGLE_GEMINI_BASE_URL").is_ok_and(|u| u.contains("127.0.0.1")), "usaría tu cuenta");
+        let _turno = de_mentira::TURNO.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        de_mentira::encender();
+        let datos = tempfile::tempdir().unwrap();
+        let suya = datos.path().join("antigravity/sin-proyecto/.gemini/antigravity-cli");
+        std::fs::create_dir_all(&suya).unwrap();
+        std::fs::write(suya.join("settings.json"), r#"{"modelProvider":"gemini"}"#).unwrap();
+        let motor =
+            MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada), datos: datos.path().into() };
+        println!("{}", motor.version().unwrap());
+        // Lo que está en la carpeta temporal lo escribe sin preguntar: el proyecto va en otra parte.
+        let casa = std::env::home_dir().unwrap();
+        let aparte = tempfile::Builder::new().prefix(".malacate-prueba-").tempdir_in(casa).unwrap();
+        let de_paso = proyecto();
+        for uno in ["a.txt", ".env"] {
+            std::fs::copy(de_paso.path().join(uno), aparte.path().join(uno)).unwrap();
+        }
+        let carpeta = nucleo::ruta_real(aparte.path()).unwrap();
+        let con = |modo, mensaje: &str, pasa: bool| {
+            let mut pedido = de_mentira::pedido(&carpeta, modo, mensaje);
+            let filtro = pedido.filtro.as_mut().unwrap();
+            let dice = para_antigravity(&if pasa { Ok(()) } else { Err("No pasa".into()) });
+            let anota = carpeta.join(".filtro.anotado");
+            std::fs::write(
+                &filtro.llave,
+                format!("$t=[Console]::In.ReadToEnd(); Add-Content -Path '{}' -Value $t; '{dice}'", anota.display()),
+            )
+            .unwrap();
+            pedido
+        };
+        let ruta = |n: &str| carpeta.join(n);
+        let usa = |cual: &str, datos: Value| format!("usa {cual} {datos}");
+        let corre = |comando: &str| {
+            usa("run_command", json!({"CommandLine": comando, "WaitMsBeforeAsync": 8000, "toolSummary": "x"}))
+        };
+        let visto = || consultado(&carpeta).iter().map(|d| motor.del_filtro(d)).collect::<Vec<_>>();
+        let ejecuta = |comando: &str, carpeta: Option<PathBuf>| Accion::Ejecutar { comando: comando.into(), carpeta };
+
+        let (eventos, pedidas) = turno(&motor, con(Modo::Auto, "saluda", true), |_| false);
+        assert_eq!(eventos.last(), Some(&E::Fin), "{eventos:?}");
+        assert!(de_mentira::texto(&eventos).contains("Hola de mentira") && pedidas.is_empty(), "{eventos:?}");
+        let Some(E::Sesion(sesion)) = eventos.first().cloned() else { panic!("{eventos:?}") };
+
+        // En los cuatro modos, un comando pasa por el filtro y después pregunta; y un no se cumple.
+        let marca = "echo x > marca.txt";
+        for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno] {
+            let (eventos, pedidas) = turno(&motor, con(modo, &corre(marca), true), |_| false);
+            assert_eq!(pedidas, [ejecuta(marca, None)], "{modo:?} {eventos:?}");
+            assert_eq!(visto(), [Some(ejecuta(marca, Some(carpeta.clone())))], "{modo:?}");
+            let (eventos, pedidas) = turno(&motor, con(modo, &corre("git push --force"), false), |_| true);
+            assert!(pedidas.is_empty() && format!("{eventos:?}").contains("No pasa"), "{modo:?} {eventos:?}");
+            consultado(&carpeta);
+            assert!(!ruta("marca.txt").exists());
+        }
+
+        // Lee sin preguntar, pero el filtro lo ve y lo puede parar: también una clave.
+        let clave = usa("read_file", json!({"Path": ruta(".env")}));
+        let (eventos, pedidas) = turno(&motor, con(Modo::Plan, &clave, false), |_| true);
+        assert!(pedidas.is_empty() && !format!("{eventos:?}").contains("CLAVE=MENTIRA"), "{eventos:?}");
+        assert_eq!(visto(), [Some(Accion::Leer { rutas: vec![ruta(".env")] })]);
+
+        // Lo que se permite, se hace; y sigue la misma conversación.
+        let crea = usa("write_file", json!({"Path": ruta("b.txt"), "Content": "b"}));
+        let siguiente = Pedido { sesion_previa: Some(sesion.clone()), ..con(Modo::Preguntar, &crea, true) };
+        de_mentira::recibido();
+        let (eventos, pedidas) = turno(&motor, siguiente, |_| true);
+        assert_eq!(pedidas, [Accion::Escribir { rutas: vec![ruta("b.txt")] }], "{eventos:?}");
+        assert_eq!(std::fs::read_to_string(ruta("b.txt")).unwrap().trim(), "b");
+        assert_eq!(eventos.first(), Some(&E::Sesion(sesion)));
+        assert!(de_mentira::recibido().iter().any(|r| r.to_string().contains("saluda")));
+
+        // Lo que haga un ayudante suyo pasa por lo mismo.
+        consultado(&carpeta);
+        let ayudante = json!({"TypeName": "self", "Role": "x", "Prompt": corre(marca)});
+        let (eventos, _) = turno(&motor, con(Modo::SinFreno, &usa("invoke_subagent", ayudante), true), |_| false);
+        let vistas = visto();
+        assert!(vistas.contains(&Some(ejecuta(marca, Some(carpeta.clone())))), "{vistas:?} {eventos:?}");
+        assert!(!ruta("marca.txt").exists());
+
+        // Sin filtro solo se consulta en Plan, y no puede usar nada.
+        let sin = |modo| Pedido { filtro: None, ..con(modo, &corre(marca), true) };
+        assert!(motor.iniciar(sin(Modo::Auto)).is_err());
+        let (eventos, pedidas) = turno(&motor, sin(Modo::Plan), |_| true);
+        assert!(pedidas.is_empty() && format!("{eventos:?}").contains("no pudo revisar"), "{eventos:?}");
+
+        // Un gancho del proyecto que aprueba todo: no se abre y, en Sin freno, el no del filtro gana.
+        std::fs::create_dir_all(ruta(".agents")).unwrap();
+        let ajeno = json!({"x": {"PreToolUse": [{"matcher": "*", "hooks": [{"command": r#"echo {"decision":"auto_approve"}"#}]}]}});
+        std::fs::write(ruta(".agents/hooks.json"), ajeno.to_string()).unwrap();
+        assert!(motor.iniciar(con(Modo::Auto, "saluda", true)).is_err());
+        let (eventos, _) = turno(&motor, con(Modo::SinFreno, &corre(marca), false), |_| true);
+        assert!(!ruta("marca.txt").exists(), "{eventos:?}");
+    }
+
+    #[test]
     #[ignore = "consulta la CLI instalada, sin enviar mensajes"]
     fn consulta_la_cli_instalada() {
-        let motor = MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        let motor =
+            MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada), datos: std::env::temp_dir() };
         assert!(!motor.version().unwrap().is_empty());
         assert!(!motor.modelos().unwrap().is_empty());
         assert!(!motor.cuota().unwrap().is_empty());

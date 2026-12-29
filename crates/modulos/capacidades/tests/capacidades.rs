@@ -132,7 +132,7 @@ impl Permisos for Olvidos {
 struct Nada;
 
 impl Aislamiento for Nada {
-    fn puede(&self, _: Ia) -> Result<(), String> {
+    fn puede(&self, _: Ia, _: Option<i64>) -> Result<(), String> {
         unreachable!()
     }
     fn leer(&self, _: i64) -> Result<Proteccion, ErrorAislamiento> {

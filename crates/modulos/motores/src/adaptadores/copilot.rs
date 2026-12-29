@@ -531,7 +531,8 @@ mod pruebas {
         let (_, _) = turno(&motor, con(Modo::SinFreno, vacia.clone(), false), |_| true);
         assert_eq!(std::fs::read_to_string(ruta("a.txt")).unwrap(), "hola\n");
         let (eventos, _) = turno(&motor, con(Modo::SinFreno, vacia, true), |_| true);
-        assert!(std::fs::read_to_string(ruta("a.txt")).unwrap().contains('x'), "{eventos:?}");
+        // Windows PowerShell 5.1 escribe en UTF-16.
+        assert!(std::fs::read(ruta("a.txt")).unwrap().contains(&b'x'), "{eventos:?}");
 
         let (eventos, _) = turno(&motor, con(Modo::Auto, "sin cuota".into(), true), |_| true);
         assert!(matches!(eventos.last(), Some(E::Limite { .. })), "{eventos:?}");

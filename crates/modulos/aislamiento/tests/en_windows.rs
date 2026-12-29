@@ -183,14 +183,32 @@ fn rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro() {
 #[test]
 fn rf_90_dice_a_quien_no_puede_encerrar() {
     let e = escena();
-    assert!(e.modulo.puede(Ia::Claude).is_ok());
-    assert!(e.modulo.puede(Ia::Codex).is_ok() && e.modulo.puede(Ia::Antigravity).is_err());
+    let sin_ellas = e.modulo.leer(1).unwrap().sin_ellas;
+    assert!(sin_ellas.iter().map(|(ia, _)| *ia).eq([Ia::Antigravity]));
     e.modulo.cambiar(1, con(Nivel::Protegido)).unwrap();
     let codex = PorAbrir {
         quien: Quien::Ia(Ia::Codex),
         ..por_abrir(&e, "node", &["-e", "console.log(process.env.CODEX_HOME)"])
     };
     assert!(dice(&e, codex).contains("encierros"));
+}
+
+#[test]
+fn rf_99_antigravity_solo_en_los_proyectos_en_abierto() {
+    let e = escena();
+    let suya = || PorAbrir { quien: Quien::Ia(Ia::Antigravity), ..por_abrir(&e, "node", &["-v"]) };
+    let otras = |ia| e.modulo.puede(ia, Some(1)).is_ok();
+    assert!(e.modulo.puede(Ia::Antigravity, None).is_ok());
+    // Sin elegir vale Protegido: no se abre por su cuenta.
+    for nivel in [None, Some(Nivel::SoloMirar), Some(Nivel::Cerrado), Some(Nivel::Protegido)] {
+        let ahora = e.modulo.cambiar(1, Restricciones { nivel, ..Restricciones::default() }).unwrap();
+        assert!(ahora.no_abren.iter().map(|(ia, _)| *ia).eq([Ia::Antigravity]), "{nivel:?}");
+        assert!(matches!(e.modulo.encerrar(suya()), Err(ErrorAislamiento::SinSoporte(p)) if p.contains("Abierto")));
+        assert!(e.modulo.puede(Ia::Antigravity, Some(1)).is_err() && otras(Ia::Claude) && otras(Ia::Copilot));
+    }
+    assert!(e.modulo.cambiar(1, con(Nivel::Abierto)).unwrap().no_abren.is_empty());
+    assert!(matches!(e.modulo.encerrar(suya()), Ok(None)));
+    assert!(e.modulo.puede(Ia::Antigravity, Some(1)).is_ok());
 }
 
 fn git(donde: &Path, partes: &[&str]) -> String {

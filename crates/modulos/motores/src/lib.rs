@@ -7,7 +7,10 @@ mod sesion;
 
 pub use adaptadores::simulado;
 pub use adaptadores::{
-    antigravity::MotorAntigravity, claude::MotorClaude, codex::MotorCodex, copilot::MotorCopilot,
+    antigravity::{MotorAntigravity, PARA_ANTIGRAVITY, para_antigravity},
+    claude::MotorClaude,
+    codex::MotorCodex,
+    copilot::MotorCopilot,
     opencode::MotorOpenCode,
 };
 pub use proceso::buscar;

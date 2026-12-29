@@ -101,7 +101,7 @@ Con OpenCode puedes usar modelos que corren en tu computadora con Ollama o LM St
 
 - **Windows 11** (24H2 o posterior, con las actualizaciones de agosto de 2026) o **Ubuntu**.
 - [Git](https://git-scm.com/downloads).
-- Al menos una IA instalada y con sesión iniciada: [Claude Code](https://code.claude.com/docs), [Codex](https://developers.openai.com/codex), Antigravity (solo en Ubuntu), [OpenCode o GitHub Copilot](docs/guias/opencode-y-copilot.md). Malacate usa tu propia cuenta.
+- Al menos una IA instalada y con sesión iniciada: [Claude Code](https://code.claude.com/docs), [Codex](https://developers.openai.com/codex), Antigravity (en Windows, 1.6.4 o posterior), [OpenCode o GitHub Copilot](docs/guias/opencode-y-copilot.md). Malacate usa tu propia cuenta.
 - Opcional: [GitHub CLI](https://cli.github.com/) con sesión iniciada, para los pull requests y para recibir actualizaciones.
 
 ### 2. Instalar
@@ -129,7 +129,7 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 | | Windows 11 | Ubuntu |
 |---|---|---|
 | Claude Code y Codex | ✅ | ✅ |
-| Antigravity | ❌ | ✅ |
+| Antigravity | ✅ solo en proyectos en Abierto | ✅ |
 | OpenCode y GitHub Copilot | 🧪 | 🧪 |
 | Hilos, Git y permisos | ✅ | ✅ |
 | Aislamiento | ✅ | ✅ |

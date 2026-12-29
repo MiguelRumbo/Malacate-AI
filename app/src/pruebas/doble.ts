@@ -15,6 +15,7 @@ export const proteccion = (mas: Partial<Proteccion> = {}): Proteccion => ({
   nivel: "Protegido",
   soporte: { tipo: "Real", dato: "bubblewrap" },
   sin_ellas: [],
+  no_abren: [],
   intentos: [],
   ...mas,
 });

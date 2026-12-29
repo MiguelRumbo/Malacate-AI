@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.10.0.
+//! Contrato de `motores`, versión 0.11.0.
 
 use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
@@ -268,6 +268,10 @@ pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
     /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
     fn modos(&self) -> Vec<Modo>;
+    /// Si puede trabajar en ese proyecto. El error dice por qué no.
+    fn puede_en(&self, _proyecto: i64) -> Result<(), String> {
+        Ok(())
+    }
     /// Dice qué archivos de instrucciones carga al empezar.
     fn dice_que_carga(&self) -> bool {
         false

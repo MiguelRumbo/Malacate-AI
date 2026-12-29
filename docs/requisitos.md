@@ -126,6 +126,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-96 | Usar OpenCode, con modelos de este equipo o de internet | motores, aislamiento, app | Cada modelo dice si trabaja aquí o manda lo que lee a internet; sin elegir uno, nunca usa por su cuenta uno de internet; si el modelo no tiene espacio para trabajar, lo dice antes de empezar |
 | RF-97 | Usar GitHub Copilot con la sesión de la persona | motores, aislamiento | Trabaja en los cuatro modos con el filtro puesto; si algo del proyecto lo apaga o corre programas por su cuenta, no se abre y dice qué es |
 | RF-98 | Decir de una IA que no informa su cuota por qué no se ve | cuotas, app | Lo explica, sin mostrarlo como una falla |
+| RF-99 | Usar Antigravity en Windows | motores, aislamiento, hilos, app | Trabaja en los cuatro modos en un proyecto en Abierto, con el filtro puesto; en los demás no se abre, se dice por qué y el relevo se la salta; si el filtro falla, la acción no se hace |
 
 ## Cómo debe comportarse
 

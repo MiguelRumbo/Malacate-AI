@@ -986,6 +986,14 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 
 **Pendiente:** instalarla sobre la 0.1.0, usarla en Ubuntu con IAs reales y probar el botón de actualizar con la versión que siga. Decidir la licencia.
 
+## 2026-12-26: Antigravity en Windows, investigado
+
+- [MiguelRumbo] Investigar si puede funcionar.
+- [Claude→MiguelRumbo] Propone usarla con el filtro de Malacate y sin su bloqueo, solo en proyectos en Abierto. Sin decidir.
+
+**Comprobado:** desde el bloqueo de Windows no se leen, listan ni guardan claves del Administrador de credenciales. Por eso, encerrada, no tendría sesión ([detalle](investigacion/2026-12-26-antigravity-en-windows.md)).
+**Pendiente:** probar sus ganchos con el programa real y un modelo de mentira. Hay que instalarlo, con permiso.
+
 ## 2026-12-26: OpenCode y GitHub Copilot
 
 - [MiguelRumbo] «Quiero que agregues OpenCode para usar modelos locales también y otros modelos abiertos, y GitHub Copilot a la integración lo dejes funcionando».
@@ -1017,3 +1025,64 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Sin comprobar:** un instalador hecho con este cambio.
 **Revisado al hacerlo público:** los 243 commits y los textos de los pull requests, con una búsqueda de claves, correos y rutas personales. Las únicas claves son inventadas, de pruebas.
 **Pendiente:** publicar una versión con la licencia y los avisos de terceros; los instaladores 0.1.0 y 0.2.0 no los traen. El número 0046 del ADR es del pull request 23.
+
+## 2026-12-28: Antigravity real en Windows, con modelo de mentira
+
+- [MiguelRumbo] Instalar `agy` para probarla.
+- [Claude] Se instaló copiando el programa a mano y no con el script de Google: Windows tiene los scripts apagados y ese ajuste no se tocó. Huella y firma comprobadas.
+- [Claude→MiguelRumbo] Mantiene la propuesta: con filtro, sin bloqueo y solo en Abierto. Sin decidir.
+
+**Comprobado:** pregunta antes de editar, ejecutar o salir del proyecto, y el filtro detiene cada acción, también las de sus ayudantes. Si el filtro falla, vuelve a sus preguntas ([detalle](investigacion/2026-12-26-antigravity-en-windows.md#qué-pasó-con-el-programa-real-2026-12-28)).
+**Pendiente:** sesión con cuenta real, ADR nuevo y unos pocos mensajes con permiso.
+
+## 2026-12-28: OpenCode y Copilot en la PC de MiguelRumbo, y el plan de Antigravity
+
+- [MiguelRumbo] Revisar que lo nuevo funcione en Windows, descargando los programas solo para la prueba, y preparar el plan de Antigravity.
+- [Claude→MiguelRumbo] [Plan de Antigravity en Windows](planes/2026-12-28-antigravity-en-windows.md): propuesto, sin aprobar.
+
+**Comprobado:** OpenCode 1.19.6 y Copilot 1.0.129 de verdad, con un modelo de mentira, en Windows 11 x64: con bloqueo (Cerrado) y sin él. GitHub solo lo había probado en ARM. Los programas y sus carpetas ya se borraron.
+**Corregido:** una prueba de Copilot suponía PowerShell 7; la 5.1 escribe en UTF-16.
+**Al repetirlas aquí:** desde PowerShell y no desde Git Bash, porque con `SHELL` puesto OpenCode usa `bash`. Con `COPILOT_CACHE_HOME` fuera de `AppData`: lo que una app empaquetada, como Claude, crea ahí no lo ve un programa encerrado.
+**Pruebas automáticas en esta PC:** 483 pasan y 27 fallan, ninguna de OpenCode ni de Copilot; antes fallaban 26. La de cinco mil archivos pasa sola. `rf_18_todas_agotadas_espera_y_sigue_sola` y `rf_28_no_reintenta_sin_fin` fallan siempre por plazos cortos para Windows: con más tiempo pasan. Otras vistas: saltos de línea de Git, permiso para crear enlaces y ventana al frente.
+**Sin comprobar:** Copilot con una cuenta, OpenCode con un modelo real, y las dos desde la ventana de Malacate en Windows.
+**Pendiente:** que las pruebas pasen completas en esta PC.
+
+## 2026-12-28: Antigravity en Windows, construida
+
+- [MiguelRumbo] Aprueba el plan: Acceso completo sí, con el filtro; fuera de Abierto no.
+- [Claude→MiguelRumbo] Sin encerrar y solo en Abierto → [ADR 0048](adr/0048-antigravity-en-windows.md).
+- [Claude] Si el proyecto trae ganchos, conectores o complementos, no se abre salvo en Acceso completo. No estaba en el plan: al medirla se vio que los corre sin preguntar.
+- [Claude] El escudo ya no dice «menos Antigravity» donde no se abre: no hay nada sin bloqueo.
+
+**Hecho:** tareas 2 a 7 del [plan](planes/2026-12-28-antigravity-en-windows.md).
+**Comprobado:** con `agy` 1.6.4 real y un modelo de mentira, en los cuatro modos: el filtro ve cada comando antes que las preguntas, un no se cumple, retoma la conversación, lo de un ayudante también se revisa y un gancho ajeno no gana. El aviso y el motivo se vieron en la pantalla simulada.
+**Sin comprobar:** su sesión con la carpeta de Malacate, un modelo real y la ventana de verdad. El flujo de GitHub, hasta que haya pull request.
+**Pendiente:** la tarea 1, con la cuenta de MiguelRumbo, antes de unirla a `main`; y la 8, unos 4 mensajes con su permiso.
+**Pruebas automáticas en esta PC:** pantalla, 292 de 292. Motor, las fallas conocidas de esta PC y cuatro más que no son de este cambio: dos de pipelines (`rf_60`) por la carga, que pasan solas, y dos de conectores (`rf_50`) solo desde Git Bash, por usar su `curl` y no el de Windows; desde PowerShell pasan.
+
+## 2026-12-29: Antigravity en Windows encuentra la sesión de la persona
+
+- [MiguelRumbo] Inició sesión y pide empezar las pruebas.
+
+**Comprobado:** con `--gemini-dir`, `agy acp` 1.6.5 abre una conversación y da los modelos de la cuenta, sin mandar mensajes: la tarea 1 pasa. El programa se actualizó solo de la 1.6.4 a la 1.6.5; la prueba con modelo de mentira se repitió y pasa. En GitHub pasaron las 8 comprobaciones, también Windows ARM.
+**Pendiente:** la tarea 8, unos 4 mensajes desde la ventana de Malacate.
+
+## 2026-12-29: Antigravity en Windows, con mensajes reales
+
+- [MiguelRumbo] Permite gastar unos 4 mensajes. Se usaron 4, en Auto, desde la ventana, con un proyecto y datos de prueba.
+
+**Comprobado:** en Protegido no se abre y dice por qué; en Abierto creó un archivo; guardó un commit con permiso; `git push` y leer `.env` se detuvieron, se negaron, no se hicieron y no buscó otro camino; tras cerrar y abrir Malacate recordó la conversación. No quedó ningún programa abierto al cerrar.
+**Encontrado, sin corregir:**
+- En Auto pregunta de más. `permisos` no conoce `git remote -v` ni entiende el `if (…) { … }` de PowerShell, y todo comando que no reconoce se pregunta. Aquí se nota más: Antigravity pregunta por cada comando y contesta `permisos`.
+- «Quién sigue» dice «Ninguna otra tiene cuota ahora» cuando Claude y Codex sí tienen. El proyecto se creó solo con Antigravity.
+**Sin comprobar:** los otros niveles, un ayudante y el relevo, con un modelo real.
+
+## 2026-12-29: menos preguntas con Git, y «Quién sigue» no culpa a la cuota
+
+- [MiguelRumbo] Corregir los dos detalles antes de unir la rama.
+- [Claude] `git remote -v` procede en Auto solo si la dirección del remoto no lleva un token: si lo lleva, pregunta.
+- [Claude] De PowerShell se reconocen dos frases exactas, no su sintaxis completa: lo de adentro se revisa igual, y un `git push` ahí se detiene.
+- [Claude] Con una sola IA, «Quién sigue» dice que ninguna otra puede trabajar en el proyecto. Era la 14 de Trip-Rank y la 13 de Banco Simulado.
+
+**Comprobado:** los dos comandos que preguntaron de más en la prueba real ya proceden; pantalla, 293 de 293; `permisos` y `motores`, solo las 9 fallas conocidas de esta PC. Sin gastar mensajes.
+**Encontrado, sin corregir:** el filtro puede no ver un comando de PowerShell detrás de `\"` ([detalle](modulos/permisos.md#pendientes-y-riesgos)). Es anterior a esta rama.

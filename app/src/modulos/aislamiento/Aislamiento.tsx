@@ -293,7 +293,9 @@ function Aws({ puente, proyecto, ocupado, pedir }: { puente: Puente; proyecto: P
 
 /** Junto al nombre del proyecto: cómo está de verdad, no lo que se le pidió a la IA. */
 export function Escudo({ proteccion, alAbrir }: { proteccion: Proteccion; alAbrir: () => void }) {
-  const { nivel, sin_ellas } = proteccion;
+  const { nivel, no_abren } = proteccion;
+  // La que aquí no se abre no se salta nada.
+  const sin_ellas = proteccion.sin_ellas.filter(([ia]) => !no_abren.some(([cual]) => cual === ia));
   const cerrado = nivel !== "Abierto";
   const nombre = cerrado ? t.niveles[nivel].nombre : t.sinBloqueo;
   const parte = cerrado && sin_ellas.length > 0;

@@ -44,7 +44,12 @@ fn main() -> ExitCode {
     // Y así lo abre antes de cada acción, para saber si procede (ADR 0045).
     if primero.as_ref().is_some_and(|a| a == "filtro") {
         let Some(llave) = argumentos.next() else { return ExitCode::from(2) };
-        return match delegacion::filtro(llave.as_ref(), std::io::stdin().lock()) {
+        let revisado = delegacion::filtro(llave.as_ref(), std::io::stdin().lock());
+        if argumentos.next().is_some_and(|a| a == motores::PARA_ANTIGRAVITY) {
+            println!("{}", motores::para_antigravity(&revisado));
+            return ExitCode::SUCCESS;
+        }
+        return match revisado {
             Ok(()) => ExitCode::SUCCESS,
             Err(por_que) => {
                 eprintln!("{por_que}");
@@ -355,7 +360,7 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     } else {
         (taller::registros(&casa), taller::lugares(&casa))
     };
-    let motores = |aislamiento| if simulado { demo::motores() } else { taller::motores(aislamiento) };
+    let motores = |aislamiento| if simulado { demo::motores() } else { taller::motores(aislamiento, &datos) };
     let mut taller = Taller::abrir(&datos, &casa, motores, registros, lugares)?;
     if simulado {
         demo_conector::poner(&*taller.capacidades);
