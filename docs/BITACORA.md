@@ -1116,3 +1116,11 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Corregido:** su pensamiento salía como respuesta; listar nombres del proyecto pedía permiso si había un `.env`; las herramientas de hilos solo pasaban sin preguntar con Claude; el modelo no veía los campos de cada parte; el plan mostraba menos hilos de los abiertos.
 **Pasó en el camino:** OpenCode y Copilot habían quedado instalados solo dentro de la app de Claude ([L-0034](LECCIONES.md)). Se reinstalaron desde la terminal.
 **Sin comprobar:** el espacio de Ollama se puso con `OLLAMA_CONTEXT_LENGTH`, no con su ventana.
+
+## 2026-12-29: revisión de seguridad de los hilos automáticos
+
+- [Claude] Con OpenCode, listar algo de fuera del proyecto se pregunta sin mirar antes si existe: preguntar por una ruta de red ya le habla a otro equipo.
+
+**Corregido:** ese hueco, que abrió el arreglo de los listados de hoy y no llegó a `main`.
+**Comprobado en esta PC:** formato y clippy limpios; pantalla, 298 de 298; hilos, 159 de 160, con la falla conocida; motores, 115 de 115; delegación, proyectos y contratos, todas. Con todo a la vez, tres pruebas de hilos fallaron por la carga y solas pasan. En `git` (de 7 a 9) y `navegador` (2) también hay fallas, y este cambio no toca ese código: falta verlas en GitHub.
+**Sin comprobar:** Antigravity, Copilot y el relevo entre las cinco. En Windows, Antigravity solo trabaja en proyectos en Abierto, y el plan no lo decía. Copilot no lista modelos: falta iniciar sesión.
