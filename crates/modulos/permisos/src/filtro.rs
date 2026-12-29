@@ -134,11 +134,38 @@ struct Orden {
     llamada: bool,
 }
 
-/// Separa sin decidir. Bash y PowerShell parten parecido; donde no, se leen de más, nunca de menos.
-fn separar(texto: &str) -> Vec<Orden> {
-    let letras: Vec<char> = texto.chars().collect();
+#[derive(Clone, Copy, PartialEq)]
+enum Consola {
+    Bash,
+    PowerShell,
+}
+
+impl Consola {
+    fn escape(self) -> char {
+        if self == Consola::Bash { '\\' } else { '`' }
+    }
+
+    /// PowerShell toma las comillas tipográficas por normales.
+    fn letras(self, texto: &str) -> Vec<char> {
+        let recta = |l| match l {
+            '“' | '”' | '„' if self == Consola::PowerShell => '"',
+            '‘' | '’' | '‚' | '‛' if self == Consola::PowerShell => '\'',
+            otra => otra,
+        };
+        texto.chars().map(recta).collect()
+    }
+}
+
+/// Separa sin decidir, como lo haría esa consola. En la duda lee de más, nunca de menos.
+fn separar(texto: &str, consola: Consola) -> Vec<Orden> {
+    let letras = consola.letras(texto);
     let (mut ordenes, mut una, mut palabra, mut hay) = (Vec::new(), Orden::default(), String::new(), false);
     let mut a_archivo = false;
+    // En un comentario las comillas no abren nada. Lo demás se sigue leyendo: en cmd, `#` no comenta.
+    let mut comentario = false;
+    // Para PowerShell, un texto entre comillas que abre la palabra también la termina.
+    let mut suelta = usize::MAX;
+    let mut finales: Vec<String> = Vec::new();
     let mut i = 0;
     let cerrar = |una: &mut Orden, palabra: &mut String, hay: &mut bool, a_archivo: &mut bool| {
         if std::mem::take(hay) {
@@ -150,37 +177,105 @@ fn separar(texto: &str) -> Vec<Orden> {
         let letra = letras[i];
         let sigue = letras.get(i + 1).copied();
         match letra {
-            '\'' => {
+            '\'' | '"' | '`' | '\\' | '$' | '@' if comentario => {}
+            '#' if !hay || i == suelta || (consola == Consola::Bash && letras[i - 1] == '<') => comentario = true,
+            '<' if consola == Consola::PowerShell && sigue == Some('#') && (!hay || i == suelta) && !comentario => {
+                let largo = letras[i..].windows(2).position(|v| v == ['#', '>']);
+                i += largo.unwrap_or(0) + 1;
+            }
+            '\\' if consola == Consola::Bash && matches!(sigue, Some('\'' | '"' | '\\')) => {
                 hay = true;
-                while let Some(l) = letras.get(i + 1).filter(|l| **l != '\'') {
-                    palabra.push(*l);
-                    i += 1;
-                }
+                palabra.extend(sigue.filter(|l| *l == '\\').map(|_| '\\').into_iter().chain(sigue));
                 i += 1;
             }
-            '"' => {
+            '`' if consola == Consola::PowerShell => {
+                // Con un salto de línea detrás, la orden sigue abajo.
+                i += if sigue == Some('\r') && letras.get(i + 2) == Some(&'\n') { 2 } else { 1 };
+                if let Some(l) = sigue.filter(|l| !matches!(l, '\r' | '\n')) {
+                    hay = true;
+                    palabra.push(l);
+                }
+            }
+            '@' if consola == Consola::PowerShell && !hay && bloque(&letras, i).is_some() => {
+                let (desde, hasta) = bloque(&letras, i).unwrap_or((i, i));
                 hay = true;
+                palabra.extend(&letras[desde..hasta]);
+                let mut j = desde;
+                while sigue == Some('"') && j < hasta {
+                    if letras[j] == '$' && letras.get(j + 1) == Some(&'(') {
+                        let fin = cierre(&letras, j + 1, consola);
+                        una.adentro.push(letras[j + 2..fin].iter().collect());
+                        j = fin;
+                    }
+                    j += 1;
+                }
+                i = hasta + 1;
+                suelta = i + 1;
+            }
+            '$' if consola == Consola::Bash && sigue == Some('\'') => {
+                hay = true;
+                i += 2;
+                while i < letras.len() && letras[i] != '\'' {
+                    i += usize::from(letras[i] == '\\');
+                    palabra.extend(letras.get(i));
+                    i += 1;
+                }
+            }
+            '<' if consola == Consola::Bash && sigue == Some('<') && letras.get(i + 2) == Some(&'<') => i += 2,
+            '<' if consola == Consola::Bash && sigue == Some('<') => {
+                let resto = letras[i + 2..].iter().skip_while(|l| matches!(l, '-' | ' ' | '\t'));
+                let dicho = resto.take_while(|l| !l.is_whitespace() && !";|&<>)".contains(**l));
+                let dicho: String = dicho.filter(|l| !matches!(l, '\'' | '"' | '\\')).collect();
+                finales.push(dicho);
+                while letras.get(i + 1).is_some_and(|l| matches!(l, '<' | '-' | ' ' | '\t')) {
+                    i += 1;
+                }
+                while letras.get(i + 1).is_some_and(|l| !l.is_whitespace() && !";|&<>)".contains(*l)) {
+                    i += 1;
+                }
+            }
+            '\'' | '"' => {
+                let abre = !std::mem::replace(&mut hay, true) && consola == Consola::PowerShell;
+                let hasta = fin_de_comillas(&letras, i, consola);
                 i += 1;
-                while i < letras.len() && letras[i] != '"' {
-                    if letras[i] == '$' && letras.get(i + 1) == Some(&'(') {
-                        let hasta = cierre(&letras, i + 1);
-                        una.adentro.push(letras[i + 2..hasta].iter().collect());
-                        palabra.push('$');
-                        i = hasta;
-                    } else if letras[i] == '`' {
-                        una.adentro.extend(entre_acentos(&letras, i));
-                    } else if letras[i] == '\\' && matches!(letras.get(i + 1), Some('"')) {
-                        palabra.push('"');
+                while i < hasta {
+                    let otra = letras.get(i + 1).copied();
+                    if letra == '\'' {
+                        palabra.push(letras[i]);
+                    } else if letras[i] == consola.escape() && i + 1 < hasta {
+                        if consola == Consola::Bash && !matches!(otra, Some('"' | '\\' | '$' | '`')) {
+                            palabra.push('\\');
+                        }
+                        palabra.extend(otra);
                         i += 1;
+                    } else if letras[i] == '$' && otra == Some('(') {
+                        let fin = cierre(&letras, i + 1, consola);
+                        una.adentro.push(letras[i + 2..fin].iter().collect());
+                        palabra.push('$');
+                        i = fin;
+                    } else if letras[i] == '`' {
+                        let fin = fin_de_acentos(&letras, i);
+                        una.adentro.push(entre_acentos(&letras, i, fin));
+                        palabra.push('$');
+                        i = fin;
                     } else {
                         palabra.push(letras[i]);
                     }
                     i += 1;
                 }
+                i = hasta;
+                if abre {
+                    suelta = i + 1;
+                }
             }
-            '`' => una.adentro.extend(entre_acentos(&letras, i)),
+            '`' => {
+                let hasta = fin_de_acentos(&letras, i);
+                una.adentro.push(entre_acentos(&letras, i, hasta));
+                (hay, i) = (true, hasta);
+                palabra.push('$');
+            }
             '$' if sigue == Some('(') => {
-                let hasta = cierre(&letras, i + 1);
+                let hasta = cierre(&letras, i + 1, consola);
                 una.adentro.push(letras[i + 2..hasta].iter().collect());
                 (hay, i) = (true, hasta);
                 palabra.push('$');
@@ -213,6 +308,25 @@ fn separar(texto: &str) -> Vec<Orden> {
             ';' | '|' | '&' | '\n' | '\r' | '(' | ')' | '{' | '}' => {
                 cerrar(&mut una, &mut palabra, &mut hay, &mut a_archivo);
                 a_archivo = false;
+                if letra == '\n' {
+                    comentario = false;
+                    // Un `<<FIN` empieza aquí. Puede ser para otra consola, así que también se lee.
+                    for final_ in finales.drain(..) {
+                        let mut adentro = String::new();
+                        while i < letras.len() {
+                            let linea: String = letras[i + 1..].iter().take_while(|l| **l != '\n').collect();
+                            i += 1 + linea.chars().count();
+                            if linea.trim() == final_ {
+                                break;
+                            }
+                            adentro.extend([&linea, "\n"]);
+                            if i >= letras.len() {
+                                break;
+                            }
+                        }
+                        una.adentro.push(adentro);
+                    }
+                }
                 let sola = letra == '&' && sigue != Some('&') && (i == 0 || letras[i - 1] != '&');
                 ordenes.push(std::mem::replace(&mut una, Orden { llamada: sola, ..Orden::default() }));
             }
@@ -230,27 +344,63 @@ fn separar(texto: &str) -> Vec<Orden> {
     ordenes
 }
 
+/// Dónde empieza y termina el texto de `@'…'@` o `@"…"@`. Lo de adentro lleva las comillas que quiera.
+fn bloque(letras: &[char], arroba: usize) -> Option<(usize, usize)> {
+    let comilla = *letras.get(arroba + 1).filter(|l| matches!(l, '\'' | '"'))?;
+    let desde = arroba + 2 + letras[arroba + 2..].iter().position(|l| *l == '\n')?;
+    if !letras[arroba + 2..desde].iter().all(|l| l.is_whitespace()) {
+        return None;
+    }
+    let hasta = letras[desde..].windows(3).position(|v| v == ['\n', comilla, '@'])?;
+    Some((desde, desde + hasta + 1))
+}
+
+/// `abre` es el lugar de una comilla; devuelve el de la suya, o el final.
+fn fin_de_comillas(letras: &[char], abre: usize, consola: Consola) -> usize {
+    let mut i = abre + 1;
+    while i < letras.len() && letras[i] != letras[abre] {
+        if letras[abre] == '"' && letras[i] == consola.escape() {
+            i += 1;
+        } else if letras[abre] == '"' && letras[i] == '$' && letras.get(i + 1) == Some(&'(') {
+            i = cierre(letras, i + 1, consola);
+        } else if letras[abre] == '"' && letras[i] == '`' {
+            i = fin_de_acentos(letras, i);
+        }
+        i += 1;
+    }
+    i.min(letras.len())
+}
+
 /// `abre` es el lugar de un paréntesis; devuelve el del suyo, o el final.
-fn cierre(letras: &[char], abre: usize) -> usize {
-    let mut hondo = 0;
-    for (i, letra) in letras.iter().enumerate().skip(abre) {
-        match letra {
+fn cierre(letras: &[char], abre: usize, consola: Consola) -> usize {
+    let (mut hondo, mut i) = (0, abre);
+    while i < letras.len() {
+        match letras[i] {
             '(' => hondo += 1,
-            ')' => {
-                hondo -= 1;
-                if hondo == 0 {
-                    return i;
-                }
-            }
+            ')' if hondo == 1 => return i,
+            ')' => hondo -= 1,
+            '\'' | '"' => i = fin_de_comillas(letras, i, consola),
+            l if l == consola.escape() => i += 1,
+            '`' => i = fin_de_acentos(letras, i),
             _ => {}
         }
+        i += 1;
     }
     letras.len()
 }
 
-fn entre_acentos(letras: &[char], desde: usize) -> Option<String> {
-    let largo = letras[desde + 1..].iter().position(|l| *l == '`')?;
-    Some(letras[desde + 1..desde + 1 + largo].iter().collect())
+/// Solo en Bash: en PowerShell el acento grave escapa.
+fn fin_de_acentos(letras: &[char], abre: usize) -> usize {
+    let mut i = abre + 1;
+    while i < letras.len() && letras[i] != '`' {
+        i += 1 + usize::from(letras[i] == '\\');
+    }
+    i.min(letras.len())
+}
+
+fn entre_acentos(letras: &[char], abre: usize, fin: usize) -> String {
+    let dicho: String = letras[abre + 1..fin].iter().collect();
+    dicho.replace("\\`", "`")
 }
 
 /// `C:\x\Git.EXE` es `git`, y `r\m` es `rm`.
@@ -378,14 +528,19 @@ impl Revision<'_> {
         self.si(armado, ESCONDE);
         let de_net = ["]::delete(", ".delete()"].iter().any(|s| llano.contains(s));
         self.si(de_net, BORRA);
-        for orden in separar(texto) {
-            for otra in &orden.adentro {
-                self.guion(otra, hondo + 1);
+        // No se sabe cuál lo va a correr, y cierran las comillas distinto: basta con que una vea algo.
+        let desde = self.aqui.clone();
+        for consola in [Consola::Bash, Consola::PowerShell] {
+            self.aqui.clone_from(&desde);
+            for orden in separar(texto, consola) {
+                for otra in &orden.adentro {
+                    self.guion(otra, hondo + 1);
+                }
+                for a in &orden.escribe {
+                    self.escribe(a);
+                }
+                self.orden(&orden, hondo);
             }
-            for a in &orden.escribe {
-                self.escribe(a);
-            }
-            self.orden(&orden, hondo);
         }
     }
 
