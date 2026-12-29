@@ -52,7 +52,8 @@ export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props
   const git = datos?.git;
   const ia = hilo.ia ?? proyecto.reglas.ias[0]!;
   const suyos = conectores?.filter((c) => c.estado.tipo === "Listo" && c.ias.includes(ia)).map((c) => c.ficha.nombre) ?? [];
-  const sigue = relevos.find((r) => r.ia !== ia && r.conCuota)?.ia;
+  const otras = relevos.filter((r) => r.ia !== ia);
+  const sigue = otras.find((r) => r.conCuota)?.ia;
   return (
     <div className="entorno">
       <h2>{t.titulo}</h2>
@@ -99,7 +100,7 @@ export function Entorno({ puente, proyecto, hilo, relevos, alVerConsumo }: Props
           <span className="punto" aria-hidden="true" /> {textos.ias[sigue]}
         </p>
       ) : (
-        <p>{proyecto.reglas.relevo.solo ? t.sigueEspera : t.sigueNadie}</p>
+        <p>{!proyecto.reglas.relevo.solo ? t.sigueNadie : otras.length ? t.sigueEspera : t.sigueSola}</p>
       )}
       <h2>{t.resultados}</h2>
       {!resultados && !error && <p>{t.leyendo}</p>}

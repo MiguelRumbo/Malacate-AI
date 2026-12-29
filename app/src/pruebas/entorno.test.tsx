@@ -4,7 +4,8 @@ import { beforeEach, expect, test } from "vitest";
 import { App } from "../App";
 import type { Resultado } from "../contratos";
 import { textos } from "../textos/es";
-import { adjunto, doble, ev } from "./doble";
+import { Entorno } from "../modulos/hilos/Entorno";
+import { adjunto, doble, ev, proyecto } from "./doble";
 
 const t = textos.entorno;
 const panel = async () => within(await screen.findByRole("complementary", { name: textos.panel.titulo }));
@@ -45,4 +46,18 @@ test("RF-64: sin Git lo dice, y en una ventana angosta empieza cerrado", async (
   const p = await panel();
   expect(await p.findByText(t.sinGit)).toBeTruthy();
   expect(await p.findByText(t.resultadosSinGit)).toBeTruthy();
+});
+
+test("RF-64: no culpa a la cuota cuando el proyecto solo tiene una IA", async () => {
+  const { puente } = doble();
+  const uno = proyecto(1, "Uno");
+  const hilo = (await puente.hilos(1))[0]!;
+  const ver = (relevos: { ia: "Claude" | "Codex"; conCuota: boolean }[]) => <Entorno puente={puente} proyecto={uno} hilo={{ ...hilo, ia: "Claude" }} relevos={relevos} alVerConsumo={() => {}} />;
+  const { rerender } = render(ver([{ ia: "Claude", conCuota: true }]));
+  expect(await screen.findByText(t.sigueSola)).toBeTruthy();
+  rerender(ver([{ ia: "Claude", conCuota: true }, { ia: "Codex", conCuota: false }]));
+  expect(screen.getByText(t.sigueEspera)).toBeTruthy();
+  rerender(ver([{ ia: "Claude", conCuota: false }, { ia: "Codex", conCuota: true }]));
+  expect(screen.queryByText(t.sigueEspera)).toBeNull();
+  expect(screen.queryByText(t.sigueSola)).toBeNull();
 });

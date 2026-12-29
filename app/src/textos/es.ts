@@ -1091,6 +1091,7 @@ export const textos = {
     sigue: (ia: string) => `Quién sigue si ${ia} se agota`,
     sigueNadie: "Nadie: el relevo automático está apagado en este proyecto.",
     sigueEspera: "Ninguna otra tiene cuota ahora. El hilo espera.",
+    sigueSola: "Ninguna otra IA puede trabajar en este proyecto. El hilo espera.",
     leyendo: "Leyendo…",
     carpeta: "Carpeta",
     rama: "Rama",

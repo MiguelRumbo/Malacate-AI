@@ -1076,3 +1076,13 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 - En Auto pregunta de más. `permisos` no conoce `git remote -v` ni entiende el `if (…) { … }` de PowerShell, y todo comando que no reconoce se pregunta. Aquí se nota más: Antigravity pregunta por cada comando y contesta `permisos`.
 - «Quién sigue» dice «Ninguna otra tiene cuota ahora» cuando Claude y Codex sí tienen. El proyecto se creó solo con Antigravity.
 **Sin comprobar:** los otros niveles, un ayudante y el relevo, con un modelo real.
+
+## 2026-12-29: menos preguntas con Git, y «Quién sigue» no culpa a la cuota
+
+- [MiguelRumbo] Corregir los dos detalles antes de unir la rama.
+- [Claude] `git remote -v` procede en Auto solo si la dirección del remoto no lleva un token: si lo lleva, pregunta.
+- [Claude] De PowerShell se reconocen dos frases exactas, no su sintaxis completa: lo de adentro se revisa igual, y un `git push` ahí se detiene.
+- [Claude] Con una sola IA, «Quién sigue» dice que ninguna otra puede trabajar en el proyecto. Era la 14 de Trip-Rank y la 13 de Banco Simulado.
+
+**Comprobado:** los dos comandos que preguntaron de más en la prueba real ya proceden; pantalla, 293 de 293; `permisos` y `motores`, solo las 9 fallas conocidas de esta PC. Sin gastar mensajes.
+**Encontrado, sin corregir:** el filtro puede no ver un comando de PowerShell detrás de `\"` ([detalle](modulos/permisos.md#pendientes-y-riesgos)). Es anterior a esta rama.
