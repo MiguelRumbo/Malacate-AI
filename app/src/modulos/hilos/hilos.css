@@ -757,3 +757,81 @@ button.nudo-titulo {
 .hilo-bifurcar:hover {
   color: var(--tinta);
 }
+
+.propuesta .propuesta-hilos {
+  align-self: stretch;
+  padding: 0;
+  list-style: none;
+}
+
+.propuesta-hilos li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.propuesta-hilos li button {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+
+.propuesta-hilos li .proyectos-estado,
+.propuesta-hilos li .proyectos-estado span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hilo-retoma {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hilos-proyecto {
+  margin-bottom: 20px;
+}
+
+.hilos-proyecto h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+.hilos-proyecto h2 span {
+  color: var(--tinta3);
+  font-weight: 400;
+}
+
+.hilos-proyecto ul {
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.hilos-proyecto button {
+  display: grid;
+  gap: 2px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.hilos-proyecto button:hover {
+  background: var(--hundido);
+}
+
+.hilos-proyecto strong {
+  overflow: hidden;
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

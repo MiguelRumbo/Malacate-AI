@@ -107,6 +107,20 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
     }
     cerrar();
     if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} imagenes={imagenes && <Imagenes puente={puente} ids={imagenes} />} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
+    else if (c.tipo === "Encargo") salida.push(<MensajePersona key={numero} texto={c.dato} pie={<small>{textos.hilosSolos.delPrincipal}</small>} />);
+    else if (c.tipo === "Retoma")
+      salida.push(
+        <details key={numero} className="hilo-nota">
+          <summary>{textos.hilosSolos.retoma}</summary>
+          <p className="hilo-retoma">{visible(c.dato)}</p>
+        </details>,
+      );
+    else if (c.tipo === "SinRetomar")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.hilosSolos.sinRetomar}
+        </p>,
+      );
     else if (c.tipo === "Inicio") {
       if (paquete !== null && !hayRelevo) salida.push(<Nudo key={`p${numero}`} puente={puente} titulo={textos.nudo.soloPaquete} paquete={paquete} />);
       salida.push(<NombreIa key={numero} ia={c.dato.ia} detalle={nombreModelo(c.dato.ia, c.dato.modelo)} />);

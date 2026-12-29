@@ -3,6 +3,7 @@ import type { Ia, Modo, Parte } from "../../contratos";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { MarcaEstado } from "../../ui/MarcaEstado";
 import { Menu } from "../../ui/Menu";
 import { Abiertas, Trato } from "./trato";
 
@@ -25,7 +26,8 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
   // Lo que la IA esconda con caracteres invisibles se ve, y así se envía.
   const lista: Borrador[] =
     borradores ?? partes.map((p, n) => ({ ...p, titulo: visible(p.titulo), objetivo: visible(p.objetivo), n: n + 1, ia: null, modo }));
-  const yaAbierta = hecha || abiertas.split(",").includes(String(numero));
+  const delPlan = trato.delPlan(numero);
+  const yaAbierta = hecha || trato.abriendo || delPlan.length > 0 || abiertas.split(",").includes(String(numero));
   const elecciones = lista.map((p) => eleccion(p.ia, p.modo));
   const listo = lista.length > 0 && !ocupado && lista.every((p, i) => p.titulo.trim() && p.objetivo.trim() && elecciones[i]);
   const cambiar = (n: number, cambio: Partial<Borrador>) => setBorradores(lista.map((p) => (p.n === n ? { ...p, ...cambio } : p)));
@@ -60,18 +62,35 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
 
   return (
     <section className="propuesta formulario" aria-label={t.titulo}>
-      <strong>{t.titulo}</strong>
+      <strong>{yaAbierta ? t.plan : t.titulo}</strong>
       {yaAbierta ? (
         <>
-          <ul>
-            {partes.map((p, i) => (
-              <li key={i}>
-                <strong>{visible(p.titulo)}</strong>
-                <span>{visible(p.objetivo)}</span>
-              </li>
-            ))}
-          </ul>
-          <small>{t.yaAbierta}</small>
+          {delPlan.length > 0 ? (
+            <ul className="propuesta-hilos">
+              {delPlan.map(({ hilo: h, nombre, marca, texto }) => (
+                <li key={h.id}>
+                  <strong>{nombre}</strong>
+                  <span className={`proyectos-estado ${marca}`}>
+                    <MarcaEstado marca={marca} />
+                    <span>{h.ia ? `${texto} · ${textos.ias[h.ia]}` : texto}</span>
+                  </span>
+                  <Boton aria-label={t.ver(nombre)} onClick={() => trato.alVer(h.id)}>
+                    {textos.equipo.abrir}
+                  </Boton>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <ul>
+              {partes.map((p, i) => (
+                <li key={i}>
+                  <strong>{visible(p.titulo)}</strong>
+                  <span>{visible(p.objetivo)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <small>{delPlan.length > 0 ? t.sigue : trato.abriendo ? t.abriendo : t.yaAbierta}</small>
         </>
       ) : (
         <>

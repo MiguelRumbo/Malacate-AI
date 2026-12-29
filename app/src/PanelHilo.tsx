@@ -8,6 +8,7 @@ import { Cambios } from "./modulos/git/Cambios";
 import { Notas } from "./modulos/git/Notas";
 import { esPrincipal } from "./modulos/git/Trabajo";
 import { Entorno } from "./modulos/hilos/Entorno";
+import { HilosDelProyecto, type HiloConMarca } from "./modulos/hilos/HilosDelProyecto";
 import { Terminal } from "./modulos/hilos/Terminal";
 import { Navegador } from "./modulos/navegador/Navegador";
 import { Consola } from "./modulos/terminal/Consola";
@@ -34,10 +35,13 @@ type Props = {
   relevos: { ia: Ia; conCuota: boolean }[];
   revisores: { ia: Ia; cual: Revisor }[];
   alVerConsumo: () => void;
+  /** Los del proyecto, para el chat principal. */
+  hilos: HiloConMarca[];
+  alVerHilo: (hilo: Hilo) => void;
 };
 
 /** Lo que acompaña a un hilo, junto a su conversación. Se usa con `key` del hilo. */
-export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, revisores, alVerConsumo, ...panel }: Props) {
+export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, revisores, alVerConsumo, hilos, alVerHilo, ...panel }: Props) {
   const pestana = pedida === "navegador" && !conVista ? "detalles" : pedida;
   const [notas, setNotas] = useState<Nota[]>([]);
   const leerNotas = useCallback(() => puente.notas(hilo.id).then(setNotas), [puente, hilo.id]);
@@ -90,7 +94,10 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, c
           <Notas puente={puente} hilo={hilo.id} notas={notas} releer={leerNotas} envio={envio} />
         </Navegador>
       ) : (
-        <Entorno puente={puente} proyecto={proyecto} hilo={hilo} relevos={relevos} alVerConsumo={alVerConsumo} />
+        <>
+          {principal && <HilosDelProyecto hilos={hilos} alVer={alVerHilo} />}
+          <Entorno puente={puente} proyecto={proyecto} hilo={hilo} relevos={relevos} alVerConsumo={alVerConsumo} />
+        </>
       )}
     </Panel>
   );

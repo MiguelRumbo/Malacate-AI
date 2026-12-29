@@ -226,6 +226,8 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
                 texto={m.envio.texto}
                 imagenes={m.envio.imagenes && <Imagenes puente={puente} ids={m.envio.imagenes} />}
                 pie={
+                  <>
+                  {m.autor !== "Persona" && <small>{m.autor === "Principal" ? textos.hilosSolos.delPrincipal : textos.hilosSolos.retoma}</small>}
                   <Boton
                     onClick={() =>
                       void pedir(async () => {
@@ -239,6 +241,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
                   >
                     {textos.cola.noEnviar}
                   </Boton>
+                  </>
                 }
               />
             ))}

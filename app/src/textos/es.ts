@@ -227,9 +227,30 @@ export const textos = {
     Sencilla: "Cosas sencillas",
     Otra: "Otra",
   },
+  hilosSolos: {
+    titulo: "Hilos que abre el chat principal",
+    solo: "Abrir hilos sin preguntarme",
+    siSolo: "La IA del chat principal planea, abre hasta 5 hilos por mensaje, les habla y sigue cuando acaban. Tú juntas los cambios.",
+    siNo: "La IA del chat principal propone los hilos y tú decides cuáles se abren.",
+    suyo: "Lo que quieres que sepa cada IA de este proyecto",
+    ejemplo: "Por ejemplo: habla siempre en español y no cambies el diseño sin avisar.",
+    guardar: "Guardar",
+    ver: "Ver lo que se les explica",
+    ocultar: "Ocultar",
+    panel: "Hilos del proyecto",
+    teEsperan: "Te esperan",
+    trabajando: "Trabajando",
+    terminados: "Terminados",
+    delPrincipal: "Lo escribió la IA del chat principal, no tú.",
+    retoma: "Acabaron los hilos. Malacate avisó y la IA siguió sola.",
+    sinRetomar: "Acabaron los hilos, pero la IA ya siguió sola 5 veces. Escribe algo para continuar.",
+  },
   propuesta: {
     titulo: "Trabajos que se proponen",
-    detalle: "Cámbialos como quieras. No se abre nada hasta que pulses el botón.",
+    plan: "Plan en hilos",
+    sigue: "Entra a cualquiera para revisarlo o comentarle.",
+    ver: (nombre: string) => `Ver el hilo: ${nombre}`,
+    detalle: "Cámbialos como quieras. No se abre nada hasta que pulses el botón. Si prefieres que se abran solos, enciéndelo en Equipo, Reparto.",
     parte: (n: number) => `Parte ${n}`,
     tarea: (tarea: string) => `Tipo de trabajo: ${tarea}`,
     nombre: "Nombre",
@@ -2206,6 +2227,7 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    manual: "Trabajas dentro de Malacate, una app donde varias IAs comparten un proyecto. Lo que pidas con «abrir_hilos» queda como propuesta y la persona decide qué se abre.",
     pideVentana: "Blender, para hacer la casa que pediste con techo rojo",
     motivoVentana: "Lo que se vea en esa ventana se le manda a la IA",
     ventanas: [

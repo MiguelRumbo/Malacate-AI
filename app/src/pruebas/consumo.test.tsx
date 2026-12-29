@@ -54,7 +54,7 @@ test("rf_62_lo_que_no_se_sabe_dice_sin_dato_y_no_cero", async () => {
 });
 
 test("rf_62_el_alcance_y_el_periodo_llegan_al_informe_con_medianoche_local", async () => {
-  const hilo = { id: 30, proyecto: 1, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: null };
+  const hilo = { id: 30, proyecto: 1, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false };
   const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], hilos: [hilo] });
   const ultimo = () => puente.consumo.mock.lastCall![0];
   await screen.findByText(t.noPagaste);
@@ -245,7 +245,7 @@ const usos = (filas: FilaDeUso[], mas: Partial<InformeDeUsos> = {}): InformeDeUs
 const seccion = (clase: keyof typeof t.usos.clases) => within(screen.getByRole("region", { name: t.usos.clases[clase].titulo }));
 
 test("rf_88_cada_skill_dice_cuanto_en_que_proyecto_y_quien_la_uso", async () => {
-  const hilo = { id: 30, proyecto: 2, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: 7 };
+  const hilo = { id: 30, proyecto: 2, copia: "/c/pago", titulo: "Pago", padre: null, ia: null, situacion: "Abierto" as const, estado: { tipo: "Listo" as const }, sin_ver: false, movido: null, antes: null, agente: 7, propuesta: null, dirigido: false };
   const revisor = { id: 7, proyecto: 2, ficha: { nombre: "Rita", figura: "Circulo", instrucciones: "", tarea: "Revisar", modo: "Plan", ia: null }, encendido: true } as unknown as Agente;
   const partes = [
     { proyecto: 2, hilo: 30, ia: "Claude" as const, subagente: "lector", suma: sumaDeUso() },

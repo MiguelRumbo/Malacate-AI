@@ -102,7 +102,7 @@ test("rf_67_avisa_una_vez_que_un_hilo_termino_y_se_va_solo", async () => {
 
 test("rf_67_el_que_se_esta_viendo_no_avisa_y_queda_visto", async () => {
   const { avisar, puente } = await abrir();
-  const principal: Hilo = { id: 1, proyecto: 1, copia: null, titulo: null, ia: "Claude", padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: true, movido: 1, antes: null, agente: null };
+  const principal: Hilo = { id: 1, proyecto: 1, copia: null, titulo: null, ia: "Claude", padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: true, movido: 1, antes: null, agente: null, propuesta: null, dirigido: false };
   act(() => avisar({ tipo: "Hilo", dato: principal }));
   expect(screen.queryByText(textos.avisoListo.titulo("Uno"))).toBeNull();
   await waitFor(() => expect(puente.visto).toHaveBeenCalledWith(1));
