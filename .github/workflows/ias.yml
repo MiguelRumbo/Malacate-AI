@@ -1,6 +1,6 @@
 name: IAs
 
-# OpenCode y Copilot de verdad, contra un modelo de mentira en la misma máquina: sin cuentas y sin gastar (ADR 0046).
+# OpenCode, Copilot y, en Windows, Antigravity de verdad, contra un modelo de mentira en la misma máquina: sin cuentas y sin gastar (ADR 0046 y 0048).
 # Solo cuando algo de eso cambia: en Windows son unos doce minutos de los que cobra GitHub.
 on:
   workflow_dispatch:
@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   ias:
-    name: OpenCode y Copilot (${{ matrix.maquina }})
+    name: IAs (${{ matrix.maquina }})
     strategy:
       fail-fast: false
       matrix:
@@ -55,3 +55,17 @@ jobs:
       # Aunque lo anterior falle: son fallas distintas.
       - if: ${{ !cancelled() }}
         run: "cargo test -p motores --locked -- --ignored --nocapture opencode:: copilot::"
+      # Google no la da por npm: el archivo exacto con que se probó, con su huella.
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        env:
+          DE: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/windows-arm/cli_windows_arm64.exe
+          SHA512: 341f64047dc01d631ff023af9f739989812cd476f9d5137e1e986a286154308f57fdf298b05fe659db6fb5d92cc0cde8ef722db683bce0fc1a2c5f8f05a6ab2d
+          GEMINI_API_KEY: clave-de-mentira
+          GOOGLE_GEMINI_BASE_URL: http://127.0.0.1:11434
+        run: |
+          $carpeta = New-Item -ItemType Directory "$env:RUNNER_TEMP/agy"
+          Invoke-WebRequest $env:DE -OutFile "$carpeta/agy.exe"
+          if ((Get-FileHash "$carpeta/agy.exe" -Algorithm SHA512).Hash -ne $env:SHA512) { throw 'No es el archivo que se probó' }
+          $env:PATH = "$carpeta;$env:PATH"
+          cargo test -p motores --locked -- --ignored --nocapture antigravity::pruebas::la_cli_de_verdad
