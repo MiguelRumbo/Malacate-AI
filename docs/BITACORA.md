@@ -1149,3 +1149,18 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en Windows 11:** aislamiento, 20 de 20; motores, 116 de 116; pantalla, 301 de 301; formato y clippy limpios. En la app, con el proyecto de prueba en Protegido y solo Copilot, ya no pide iniciar sesión: dice que solo trabaja en Abierto y por qué. No gastó mensajes.
 **Sin comprobar en la ventana:** el aviso de que en Abierto trabaja sin encerrar; lo cubre una prueba automática. Linux, hasta que corra en GitHub.
+
+## 2026-12-29: tres hilos con IAs reales distintas (parte C)
+
+- [MiguelRumbo] Subir la rama como borrador y hacer la prueba, de unos 20 mensajes. Gastó 12: Claude 7 y Codex 5. OpenCode corrió con un modelo local.
+
+**Comprobado en Windows 11, en Protegido:**
+- **Claude al frente:** abrió tres hilos (Codex el código, Claude las pruebas, OpenCode la guía), retomó solo cuatro veces y mandó tres mensajes al hilo de la guía: la sección pedida y dos correcciones.
+- **Codex al frente:** lo mismo con otros tres. Leyó y ejecutó las entregas, vio que OpenCode no había guardado su archivo en Git y se lo pidió.
+- **OpenCode al frente:** propone y espera el clic, como se decidió para un modelo local.
+- Un hilo se juntó con su botón. Las otras cinco ramas se unieron en una copia aparte: sin choques, y las 40 pruebas pasan.
+
+**Falla: con Claude al frente en Auto, la revisión queda a medias.** Su propio revisor automático, no Malacate, le negó leer dos de las tres ramas («Undermining Oversight»). Lo dijo, y revisó la guía con lo que el hilo contó. Por eso no vio que quedó con signos «+» de más. Falta decidir cómo se arregla.
+**Se vio de paso:** `git show rama:archivo` se pregunta cada vez, porque no se sabe qué archivo toca. Es prudente, pero cansa al revisar.
+**Corregido:** a OpenCode se le pegaba el `sleep 0;` que Malacate antepone, se acumulaba y se enseñaba a la persona.
+**En GitHub:** todo en verde en el primer envío, también lo que falla en esta PC.
