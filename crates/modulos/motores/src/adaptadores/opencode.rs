@@ -484,7 +484,8 @@ fn accion(herramienta: &str, dato: &Value, carpeta: &Path, propio: &str) -> Opti
             let desde = ruta("path").unwrap_or_else(|| carpeta.into());
             match texto("pattern").filter(|p| p.contains("..") || Path::new(p).is_absolute()) {
                 Some(fuera) => Accion::Leer { rutas: vec![desde.join(fuera)] },
-                None if desde.exists() && !desde.starts_with(carpeta) => Accion::Leer { rutas: vec![desde] },
+                // Sin mirar si existe: tocar una ruta de red ya le habla a otro equipo.
+                None if !desde.starts_with(carpeta) => Accion::Leer { rutas: vec![desde] },
                 // Una que no existe no enseña nada: no vale la pena preguntarlo.
                 None => {
                     let donde = if desde.exists() { desde } else { carpeta.into() };
@@ -635,6 +636,8 @@ mod pruebas {
         assert_eq!(ve("glob", json!({"pattern": "../**/*.pem"})), leer("/proyecto/../**/*.pem"));
         assert_eq!(ve("grep", json!({"pattern": "x"})), leer("/proyecto"));
         assert_eq!(ve("glob", json!({"pattern": "**/*"})), Some(ejecutar("ls")));
+        assert_eq!(ve("glob", json!({"pattern": "*", "path": "no-existe"})), Some(ejecutar("ls")));
+        assert_eq!(ve("glob", json!({"pattern": "*", "path": "/otro/no-existe"})), leer("/otro/no-existe"));
         assert_eq!(
             ve("write", json!({"filePath": "a.txt"})),
             Some(Accion::Escribir { rutas: vec!["/proyecto/a.txt".into()] })
