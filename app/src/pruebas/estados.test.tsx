@@ -62,6 +62,11 @@ test("rf_67_abrir_un_hilo_lo_da_por_visto_y_los_terminados_se_pliegan", async ()
   await waitFor(() => expect(puente.visto).toHaveBeenCalledWith(31));
 });
 
+test("RF-102: rf_102_lo_que_entrego_solo_no_se_esconde_hasta_verlo", async () => {
+  await abrir({ hilos: [h(31, "Fotos", { situacion: "Terminado", sin_ver: true }), h(32, "Recibo", { situacion: "Terminado" })] });
+  expect(nombres()).toEqual(["Fotos"]);
+});
+
 test("rf_67_un_proyecto_plegado_dice_lo_que_mas_urge", async () => {
   const { usuario } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], hilos: [h(40, "Correo", { proyecto: 2, estado: { tipo: "Trabajando" } })] });
   expect(within(boton(/^Dos/)).getByText(e.trabajando)).toBeTruthy();
