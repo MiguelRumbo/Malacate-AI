@@ -1140,3 +1140,12 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Corregido:** Antigravity preguntaba para leer la guía de Malacate y para guardar su plan; Copilot listaba «Auto» dos veces.
 **Se vio de paso:** el plan completo de Antigravity queda en un archivo suyo que Malacate no muestra. En «Archivos que hicieron las IAs», un archivo que varias cambian sigue a nombre de la primera.
 **Sin comprobar:** el relevo se pidió cambiando la IA del proyecto, no agotando una cuota. Los hilos con IAs reales distintas son la parte C.
+
+## 2026-12-29: Copilot en Windows, solo en proyectos en Abierto
+
+- [MiguelRumbo] Que se abra solo en Abierto y la app explique por qué → [ADR 0050](adr/0050-copilot-en-windows.md).
+- [Claude] La regla es la misma de Antigravity, y el motivo ahora se dice en las dos: el aislamiento no deja alcanzar su sesión.
+- [Claude] También vale para quien entra con una variable o un proveedor propio, aunque técnicamente podría ir encerrado.
+
+**Comprobado en Windows 11:** aislamiento, 20 de 20; motores, 116 de 116; pantalla, 301 de 301; formato y clippy limpios. En la app, con el proyecto de prueba en Protegido y solo Copilot, ya no pide iniciar sesión: dice que solo trabaja en Abierto y por qué. No gastó mensajes.
+**Sin comprobar en la ventana:** el aviso de que en Abierto trabaja sin encerrar; lo cubre una prueba automática. Linux, hasta que corra en GitHub.

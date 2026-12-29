@@ -146,6 +146,7 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - En Acceso completo corren también los hooks y servidores propios de la persona y del proyecto. Con «Abierto» no queda la pared del sistema; la pantalla lo avisa.
 - **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)). Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
 - **Antigravity en Windows** trabaja sin encerrar, solo donde la persona eligió Abierto ([ADR 0048](adr/0048-antigravity-en-windows.md)). La cuidan el filtro y sus preguntas. No pregunta al leer el proyecto, usar su carpeta temporal ni buscar en internet: eso lo ve solo el filtro. Un proyecto podría traer ganchos que contesten por la persona; por eso con ellos no se abre, salvo en Acceso completo.
+- **Copilot en Windows** también trabaja sin encerrar, solo en Abierto ([ADR 0050](adr/0050-copilot-en-windows.md)). Lo frenan los permisos y el filtro.
 - Si la app muere de golpe, un comando que Claude o Codex ya habían abierto puede seguir hasta terminar.
 - Nada limita cuánto puede escribir una IA en total durante un turno muy largo.
 - El pull request no corre `cargo audit`; se corre a mano al cerrar cada corte.

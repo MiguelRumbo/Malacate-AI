@@ -130,7 +130,8 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 |---|---|---|
 | Claude Code y Codex | ✅ | ✅ |
 | Antigravity | ✅ solo en proyectos en Abierto | ✅ |
-| OpenCode y GitHub Copilot | 🧪 | 🧪 |
+| OpenCode | ✅ con un modelo local | 🧪 |
+| GitHub Copilot | ✅ solo en proyectos en Abierto | 🧪 |
 | Hilos, Git y permisos | ✅ | ✅ |
 | Aislamiento | ✅ | ✅ |
 | Docker | ✅ | ✅ |
@@ -140,7 +141,7 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 
 ✅ Funciona en nuestras pruebas · 🧪 Construido, sin probar ahí · ⚠️ Con fallas conocidas · ❌ No disponible
 
-En Ubuntu, las IAs reales se probaron con una versión anterior; la 0.3.0 solo ha pasado ahí las pruebas automáticas. OpenCode y Copilot se probaron con sus programas y un modelo de mentira, todavía sin una cuenta ni un modelo reales. Los pipelines, los agentes y las comparaciones se han probado sobre todo con IAs simuladas. En la [documentación](docs/README.md#módulos) está el estado de cada módulo. No hay versión para macOS.
+En Ubuntu, las IAs reales se probaron con una versión anterior; la 0.3.0 solo ha pasado ahí las pruebas automáticas. En Ubuntu, OpenCode y Copilot se probaron con sus programas y un modelo de mentira, todavía sin una cuenta ni un modelo reales. Los pipelines, los agentes y las comparaciones se han probado sobre todo con IAs simuladas. En la [documentación](docs/README.md#módulos) está el estado de cada módulo. No hay versión para macOS.
 
 ## Privacidad y seguridad
 

@@ -70,30 +70,38 @@ test("rf_90 prepara el conector de AWS con las claves que la persona eligió, y 
   expect(puente.encenderConector).not.toHaveBeenCalled();
 });
 
-const conDos = () => {
+const conDos = (ia: "Antigravity" | "Copilot" = "Antigravity") => {
   localStorage.clear();
   const suyo = proyecto(1, "Tienda");
-  return { proyectos: [{ ...suyo, reglas: { ...suyo.reglas, ias: ["Antigravity" as const] } }], motores: [motor({ ia: "Antigravity" })] };
+  return { proyectos: [{ ...suyo, reglas: { ...suyo.reglas, ias: [ia] } }], motores: [motor({ ia })] };
 };
-const PORQUE = "en Windows solo trabaja en los proyectos que están en Abierto";
+const PORQUE = "en Windows solo trabaja en los proyectos que están en Abierto, porque el aislamiento no deja alcanzar su sesión";
+const SUELTAS = [["Antigravity"], ["Copilot"]] as const;
 
-test("rf_99 donde Antigravity no puede trabajar se dice por qué y no se ofrece", async () => {
-  const { puente } = doble({ ...conDos(), proteccion: proteccion({ sin_ellas: [["Antigravity", PORQUE]], no_abren: [["Antigravity", PORQUE]] }) });
+test.each(SUELTAS)("rf_97 rf_99 donde %s no puede trabajar se dice por qué y no se ofrece", async (ia) => {
+  const { puente } = doble({ ...conDos(ia), proteccion: proteccion({ sin_ellas: [[ia, PORQUE]], no_abren: [[ia, PORQUE]] }) });
   render(<App puente={puente} />);
-  expect(await screen.findByText(new RegExp(textos.hilo.aquiNo("Antigravity", PORQUE)))).toBeTruthy();
+  expect(await screen.findByText(new RegExp(textos.hilo.aquiNo(ia, PORQUE)))).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
 
-test("rf_99 en Abierto avisa una sola vez que Windows no la encierra", async () => {
-  const datos = { ...conDos(), proteccion: proteccion({ nivel: "Abierto", sin_ellas: [["Antigravity", PORQUE]] }) };
+test.each(SUELTAS)("rf_97 rf_99 en Abierto avisa una sola vez que Windows no encierra a %s", async (ia) => {
+  const datos = { ...conDos(ia), proteccion: proteccion({ nivel: "Abierto", sin_ellas: [[ia, PORQUE]] }) };
   const { unmount } = render(<App puente={doble(datos).puente} />);
-  expect(await screen.findByText(textos.motores.suelta)).toBeTruthy();
+  expect(await screen.findByText(textos.motores.suelta(ia))).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: textos.motores.sueltaEntendido }));
-  expect(screen.queryByText(textos.motores.suelta)).toBeNull();
+  expect(screen.queryByText(textos.motores.suelta(ia))).toBeNull();
   unmount();
   render(<App puente={doble(datos).puente} />);
   expect(await screen.findByRole("button", { name: "Sin bloqueo" })).toBeTruthy();
-  expect(screen.queryByText(textos.motores.suelta)).toBeNull();
+  expect(screen.queryByText(textos.motores.suelta(ia))).toBeNull();
+});
+
+test("rf_97 en Linux sin bloqueo no dice que Copilot está en Windows", async () => {
+  const datos = { ...conDos("Copilot"), proteccion: proteccion({ nivel: "Abierto", soporte: { tipo: "No", dato: "falta instalar bubblewrap" }, sin_ellas: [["Copilot", "falta instalar bubblewrap"]] }) };
+  render(<App puente={doble(datos).puente} />);
+  expect(await screen.findByRole("textbox")).toBeTruthy();
+  expect(screen.queryByText(textos.motores.suelta("Copilot"))).toBeNull();
 });
 
 test("rf_90 el escudo no dice protegido si no lo está", () => {

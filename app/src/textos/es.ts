@@ -101,7 +101,8 @@ export const textos = {
   },
   motores: {
     revisando: "Revisando las IAs…",
-    suelta: "En Windows, Antigravity trabaja sin encerrar: puede alcanzar lo mismo que tú. La cuidan sus preguntas y el filtro de Malacate. Sus conversaciones de aquí quedan aparte de las de tu Antigravity.",
+    suelta: (ia: string) =>
+      `En Windows, ${ia} trabaja sin encerrar: puede alcanzar lo mismo que tú. Lo que hace pasa por los permisos y el filtro de Malacate.${ia === "Antigravity" ? " Sus conversaciones de aquí quedan aparte de las de tu Antigravity." : ""}`,
     sueltaEntendido: "Entendido",
     noDisponible: "No disponible",
     detalle: "Las IAs que trabajan para ti. Cada una usa tu propia cuenta; Malacate no guarda contraseñas.",
@@ -1417,7 +1418,7 @@ export const textos = {
       SoloMirar: { nombre: "Solo mirar", detalle: "Lee el proyecto y no puede cambiar nada. De internet solo alcanza el servicio de su IA. Para revisar o preguntar." },
       Cerrado: { nombre: "Cerrado", detalle: "Trabaja en el proyecto. De internet solo alcanza su servicio, los registros de librerías y los sitios que tú digas. Para código delicado." },
       Protegido: { nombre: "Protegido", detalle: "Trabaja en el proyecto y usa internet. No ve tus claves, tus otras carpetas, Docker ni los programas de este equipo. El de siempre." },
-      Abierto: { nombre: "Abierto", detalle: "Sin bloqueo. Alcanza todo lo que alcanzas tú, también tus claves. En Linux, Antigravity sigue encerrada; en Windows solo trabaja aquí, sin encerrar." },
+      Abierto: { nombre: "Abierto", detalle: "Sin bloqueo. Alcanza todo lo que alcanzas tú, también tus claves. En Linux, Antigravity sigue encerrada. En Windows, Antigravity y Copilot solo trabajan aquí, sin encerrar." },
     },
     comprobar: "Comprobar ahora",
     comprobando: "Comprobando…",

@@ -35,6 +35,10 @@ impl Motor for MotorCopilot {
         vec![Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno]
     }
 
+    fn puede_en(&self, proyecto: i64) -> Result<(), String> {
+        self.aislamiento.puede(Ia::Copilot, Some(proyecto))
+    }
+
     fn filtra(&self) -> bool {
         true
     }

@@ -21,7 +21,7 @@ Decide hasta dónde alcanzan una IA, un conector o un comando, y hace que el sis
 
 La persona puede abrir de más, por proyecto: carpetas para leer o escribir, sitios, puertos de este equipo, variables, archivos del proyecto que se ven vacíos y conectores sin bloqueo. Las carpetas donde otros programas guardan claves no se aceptan (`reglas.rs`).
 
-En Linux, Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../adr/0012-encierro-de-antigravity.md)). En Windows es al revés: nunca se encierra y solo se abre en Abierto ([ADR 0048](../adr/0048-antigravity-en-windows.md)).
+En Linux, Antigravity trabaja encerrada también en Abierto, con internet ([ADR 0012](../adr/0012-encierro-de-antigravity.md)). En Windows es al revés: ni ella ni Copilot se encierran, y solo se abren en Abierto ([ADR 0048](../adr/0048-antigravity-en-windows.md) y [0050](../adr/0050-copilot-en-windows.md)).
 
 ## Contrato
 
@@ -99,8 +99,7 @@ Con el modo Abierto, por proyecto. No hay un interruptor general: apagarlo sin q
 
 - **Proyectos en otro disco de Windows.** En el `D:` de la máquina de GitHub, Git no abrió dentro del bloqueo: «Unable to read current working directory». En `C:` sí. Falta saber la causa y probarlo en un equipo con dos discos.
 - Antigravity real detrás del proxy, sin probar. Copilot en Linux con su sesión en el llavero, tampoco.
-- **Copilot en Windows** no entra encerrado: su sesión está en el Administrador de credenciales. En Abierto sí trabaja (probado el 2026-12-29).
-- **Antigravity en Windows** no se encierra: no alcanzaría su sesión, que está en el Administrador de credenciales ([qué se supo](../investigacion/2026-12-26-antigravity-en-windows.md)).
+- **Antigravity y Copilot en Windows** no se encierran: no alcanzarían su sesión, que está en el Administrador de credenciales ([qué se supo](../investigacion/2026-12-26-antigravity-en-windows.md)).
 - `Proteccion.sin_ellas` son las que no se pueden encerrar; `no_abren`, las que no trabajan en ese proyecto como está. El escudo solo avisa de las primeras que sí se abrirían.
 - Codex ya no arma su propio bloqueo dentro de este: trabaja encerrada por Malacate en los cuatro modos. En Linux falta probarlo.
 - AWS va a dejar de desarrollar el conector que se propone.

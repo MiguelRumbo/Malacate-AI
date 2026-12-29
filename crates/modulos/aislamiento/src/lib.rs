@@ -85,6 +85,11 @@ fn siempre_encerrada(quien: Quien) -> bool {
     !cfg!(windows) && quien == Quien::Ia(Ia::Antigravity)
 }
 
+/// En Windows guardan su sesión en el Administrador de credenciales, y desde adentro no se alcanza (ADR 0048 y 0050).
+fn nunca_encerrada(quien: Quien) -> bool {
+    cfg!(windows) && matches!(quien, Quien::Ia(Ia::Antigravity | Ia::Copilot))
+}
+
 fn ficha(quien: Quien) -> String {
     match quien {
         Quien::Ia(ia) => ia.to_string().to_lowercase(),
@@ -150,13 +155,13 @@ impl ModuloAislamiento {
                 linux::con_llavero()?;
             }
         }
-        #[cfg(windows)]
-        {
-            if quien == Quien::Ia(Ia::Antigravity) {
-                return Err("en Windows solo trabaja en los proyectos que están en Abierto".into());
-            }
+        if nunca_encerrada(quien) {
+            return Err(
+                "en Windows solo trabaja en los proyectos que están en Abierto, porque el aislamiento no deja \
+                        alcanzar su sesión"
+                    .into(),
+            );
         }
-        let _ = quien;
         Ok(())
     }
 
@@ -167,18 +172,17 @@ impl ModuloAislamiento {
         elegido: Option<Nivel>,
         quien: Quien,
     ) -> Result<Option<Nivel>, ErrorAislamiento> {
-        let agy = quien == Quien::Ia(Ia::Antigravity);
         if elegido == Some(Nivel::Abierto) && !siempre_encerrada(quien) {
             return Ok(None);
         }
         match (elegido, Self::alcanza(quien)) {
             (Some(nivel), Ok(())) => Ok(Some(nivel)),
             (None, Ok(())) => Ok(Some(Nivel::Protegido)),
-            // Donde el sistema no puede encerrar nada, lo que no se eligió vale Abierto. Antigravity no se abre así
-            // donde las demás sí quedarían encerradas: la persona tiene que elegirlo.
+            // Donde el sistema no puede encerrar nada, lo que no se eligió vale Abierto. La que nunca se encierra
+            // no se abre así donde las demás sí quedarían encerradas: la persona tiene que elegirlo.
             (None, Err(_))
                 if !siempre_encerrada(quien)
-                    && (!agy || Self::soporte().is_err())
+                    && (!nunca_encerrada(quien) || Self::soporte().is_err())
                     && !proyecto.map(|p| self.repo.estreno(p, &ficha(quien))).transpose()?.unwrap_or(false) =>
             {
                 Ok(None)
@@ -438,7 +442,7 @@ impl Aislamiento for ModuloAislamiento {
     fn puede(&self, ia: Ia, proyecto: Option<i64>) -> Result<(), String> {
         let quien = Quien::Ia(ia);
         let Some(proyecto) = proyecto else {
-            return if cfg!(windows) && ia == Ia::Antigravity { Ok(()) } else { Self::alcanza(quien) };
+            return if nunca_encerrada(quien) { Ok(()) } else { Self::alcanza(quien) };
         };
         let elegido = self.repo.leer(proyecto).map_err(|e| e.to_string())?.nivel;
         self.camino(Some(proyecto), elegido, quien).map(|_| ()).map_err(|e| match e {

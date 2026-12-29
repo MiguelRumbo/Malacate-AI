@@ -54,7 +54,7 @@ copilot login
 
 Cierra y abre Malacate, y enciéndelo en **Motores**.
 
-**En Windows, por ahora, solo trabaja en proyectos en Abierto.** En los demás pide iniciar sesión aunque ya lo hayas hecho: el aislamiento no lo deja llegar a donde guarda su sesión. En Abierto no hay aislamiento; lo frenan los permisos y el filtro.
+**En Windows solo trabaja en proyectos en Abierto**, que se elige en Ajustes › Aislamiento. En los demás, Malacate no lo abre: el aislamiento no lo deja llegar a donde Windows guarda su sesión. En Abierto puede alcanzar lo mismo que tú, también tus claves; lo frenan los permisos y el filtro.
 
 ## Comprobarlo
 
@@ -70,6 +70,7 @@ Cierra y abre Malacate, y enciéndelo en **Motores**.
 | «Ollama no contesta en este equipo» | Abre Ollama y pulsa «Continuar» |
 | «abrió … con espacio para 4096 tokens» | El paso 4. Cierra y abre Ollama después de cambiarlo |
 | «Este proyecto trae ganchos…» con Copilot | El proyecto corre programas por su cuenta. Revísalos, o usa otra IA |
+| «Copilot no puede trabajar aquí» en Windows | El proyecto no está en Abierto. Cámbialo en Ajustes › Aislamiento, o usa otra IA |
 | Va muy lento | El modelo no cabe en la tarjeta de video. `ollama ps` lo dice en «PROCESSOR». Usa uno más chico |
 | En Abierto, el primer mensaje tarda unos minutos | OpenCode baja unos 64 MB la primera vez. No lo detengas |
 

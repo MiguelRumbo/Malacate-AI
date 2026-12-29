@@ -454,10 +454,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
     const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const es = proteccion?.proyecto === proyecto.id ? proteccion.es : null;
-    const suelta = ia === "Antigravity" && es?.nivel === "Abierto" && es.sin_ellas.some(([cual]) => cual === ia);
+    // Sin ningún bloqueo en el equipo, Copilot está como las demás, y eso ya se dice aparte.
+    const deEstas = ia === "Antigravity" || (ia === "Copilot" && es?.soporte.tipo === "Real");
+    const suelta = deEstas && es?.nivel === "Abierto" && es.sin_ellas.some(([cual]) => cual === ia);
     const controles = motor && eleccion && (
       <>
-        {suelta && <Suelta key={proyecto.id} proyecto={proyecto.id} />}
+        {suelta && <Suelta key={`${proyecto.id}.${ia}`} proyecto={proyecto.id} ia={ia} />}
         <Controles
           motores={ofrecidos}
           ias={ias}

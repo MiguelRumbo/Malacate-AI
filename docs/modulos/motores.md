@@ -133,6 +133,7 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 | Subagentes | negados: su permiso no llega por ACP y el turno se quedaría esperando | sí, y también consultan |
 | Versión mínima | 1.19.0 | 1.0.129 |
 
+- **Copilot en Windows** solo se abre en proyectos en Abierto ([ADR 0050](../adr/0050-copilot-en-windows.md)).
 - **Modelos de este equipo.** `locales.rs` pregunta a Ollama, LM Studio y llama.cpp en sus puertos de siempre (o el de `OLLAMA_HOST`). Local es el que atiende uno de ellos en este equipo; los de nube de Ollama, no.
 - **Un modelo local que piensa** se declara así a OpenCode (`reasoning` e `interleaved`). Sin eso, tras usar una herramienta su pensamiento sale como respuesta o se queda a medias.
 - **`glob`** da nombres, no contenido: dentro de la carpeta se consulta como `ls`.
@@ -142,7 +143,7 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 - **`npm` en Windows** deja un guion: los dos se abren por su `.exe`.
 - **Primer turno sin bloqueo:** OpenCode baja unos 64 MB antes de cargar un plugin, y espera más de un minuto. Encerrada no: se le deja puesto lo que busca.
 
-Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas, `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 cuando cambia algo de los motores o del aislamiento ([ias](../../.github/workflows/ias.yml)).
+Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas (Copilot, solo en Linux), `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 cuando cambia algo de los motores o del aislamiento ([ias](../../.github/workflows/ias.yml)).
 
 ## Preguntas, texto en vivo, imágenes y formato
 
@@ -216,7 +217,7 @@ El permiso lo sigue decidiendo `permisos`. El encierro no cambió.
 
 ## Pendientes y riesgos
 
-- **Copilot con una cuenta real,** sin probar: entrar, su lista de modelos, su sesión guardada en el llavero estando encerrada y cómo dice que se acabó el plan.
+- **Copilot con una cuenta real:** en Windows entra, lista sus modelos y trabaja en Abierto. Falta ver cómo dice que se acabó el plan y, en Linux, su sesión del llavero estando encerrado.
 - **OpenCode con un modelo de verdad:** probado en Windows con `gpt-oss:20b`. Falta ver otros modelos locales y qué dice cada proveedor al llegar a su límite.
 - `Uso` se probó con mensajes inventados según la documentación oficial. En Codex falta ver si el aviso de tokens llega antes o después de la herramienta: de eso depende a qué respuesta se le cuentan.
 - Los formatos de las CLIs pueden cambiar sin aviso: se fija un rango de versiones probadas.
