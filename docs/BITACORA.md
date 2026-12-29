@@ -1059,3 +1059,10 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Sin comprobar:** su sesión con la carpeta de Malacate, un modelo real y la ventana de verdad. El flujo de GitHub, hasta que haya pull request.
 **Pendiente:** la tarea 1, con la cuenta de MiguelRumbo, antes de unirla a `main`; y la 8, unos 4 mensajes con su permiso.
 **Pruebas automáticas en esta PC:** pantalla, 292 de 292. Motor, las fallas conocidas de esta PC y cuatro más que no son de este cambio: dos de pipelines (`rf_60`) por la carga, que pasan solas, y dos de conectores (`rf_50`) solo desde Git Bash, por usar su `curl` y no el de Windows; desde PowerShell pasan.
+
+## 2026-12-29: Antigravity en Windows encuentra la sesión de la persona
+
+- [MiguelRumbo] Inició sesión y pide empezar las pruebas.
+
+**Comprobado:** con `--gemini-dir`, `agy acp` 1.6.5 abre una conversación y da los modelos de la cuenta, sin mandar mensajes: la tarea 1 pasa. El programa se actualizó solo de la 1.6.4 a la 1.6.5; la prueba con modelo de mentira se repitió y pasa. En GitHub pasaron las 8 comprobaciones, también Windows ARM.
+**Pendiente:** la tarea 8, unos 4 mensajes desde la ventana de Malacate.

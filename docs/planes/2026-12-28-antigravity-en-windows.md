@@ -1,6 +1,6 @@
 # Antigravity en Windows
 
-**Estado:** aprobado por MiguelRumbo el 2026-12-28, con las dos recomendaciones. Construidas las tareas 2 a 7; faltan la 1 y la 8, que necesitan su cuenta. **No se une a `main` sin la 1.** Se apoya en lo [medido con el programa real](../investigacion/2026-12-26-antigravity-en-windows.md).
+**Estado:** aprobado por MiguelRumbo el 2026-12-28, con las dos recomendaciones. Hechas las tareas 1 a 7; falta la 8, con mensajes reales. Se apoya en lo [medido con el programa real](../investigacion/2026-12-26-antigravity-en-windows.md).
 
 ## Qué verá la persona
 
