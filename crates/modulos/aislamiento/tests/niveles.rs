@@ -56,6 +56,8 @@ fn por_abrir(e: &Escena, guion: &str) -> PorAbrir {
         filtro: None,
         sesion_previa: None,
         entorno: Vec::new(),
+        servicios: Vec::new(),
+        pasajeras: Vec::new(),
     }
 }
 

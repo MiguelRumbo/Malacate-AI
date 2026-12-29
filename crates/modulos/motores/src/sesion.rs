@@ -4,6 +4,7 @@ use crate::proceso::{Arranque, Llegada, Proceso};
 use contratos::motores::{Decision, ErrorMotor, EventoMotor, Sesion};
 use serde_json::Value;
 use std::collections::VecDeque;
+#[cfg(all(test, unix))]
 use std::path::Path;
 use std::time::{Duration, Instant};
 
@@ -23,6 +24,10 @@ pub trait Traductor: Send {
     /// Vacío si ese permiso no está pendiente.
     fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value>;
     fn interrumpir(&mut self) -> Vec<Value>;
+    /// Si lee también lo que la CLI escribe como error: cada línea le llega como `{AVISO: "…"}`.
+    fn quiere_avisos(&self) -> bool {
+        false
+    }
     /// Si el error con que acabó es que falta iniciar sesión.
     fn falta_sesion(&self) -> bool {
         false
@@ -41,14 +46,16 @@ pub struct SesionCli<T: Traductor> {
 }
 
 impl<T: Traductor> SesionCli<T> {
+    #[cfg(all(test, unix))]
     pub fn abrir(programa: &str, carpeta: &Path, quitar_entorno: &[&str], traductor: T) -> Result<Self, ErrorMotor> {
         let argumentos = traductor.argumentos();
-        Self::abrir_con(&Arranque { programa, argumentos, carpeta, quitar_entorno, entorno: None }, traductor)
+        let arranque = Arranque { argumentos, quitar_entorno, ..Arranque::nuevo(programa, carpeta) };
+        Self::abrir_con(&arranque, traductor)
     }
 
     /// Con argumentos propios, para abrir la CLI a través de otro programa.
     pub fn abrir_con(arranque: &Arranque<'_>, mut traductor: T) -> Result<Self, ErrorMotor> {
-        let proceso = Proceso::abrir(arranque)?;
+        let proceso = Proceso::abrir_con(arranque, traductor.quiere_avisos())?;
         for mensaje in traductor.abrir() {
             proceso.enviar(&mensaje);
         }

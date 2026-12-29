@@ -44,13 +44,17 @@ ias: Array<Ia>,
  */
 permitidas: Array<Ia>, };
 
-export type Ia = "Claude" | "Codex" | "Antigravity";
+export type Ia = "Claude" | "Codex" | "Antigravity" | "OpenCode" | "Copilot";
 
 export type Modelo = { id: string, nombre: string, 
 /**
  * Vacío si la CLI no informa esfuerzos para este modelo.
  */
-esfuerzos: Array<string>, };
+esfuerzos: Array<string>, 
+/**
+ * Corre en este equipo: lo que se le manda no sale a internet.
+ */
+local: boolean, };
 
 export type Consumo = { modelo: string | null, entrada_nueva: number | null, cache_leida: number | null, cache_escrita: number | null, salida: number | null, 
 /**

@@ -86,7 +86,7 @@ pub struct Pedido<'a> {
     pub guarda: &'a Path,
     pub git: ComoGit,
     /// Cómo se busca su sesión en el llavero.
-    pub clave: &'a [(&'a str, &'a str)],
+    pub clave: &'a [(&'static str, String)],
     /// Sus programas y sus llaves: de los datos de Malacate es lo único que entra, y solo para leer.
     pub de_malacate: Vec<PathBuf>,
     pub salida: Option<Salida<'a>>,
@@ -504,7 +504,7 @@ impl Encierro {
 }
 
 /// Dónde está la sesión de la IA en el llavero. `None` si no hay: la CLI dirá que falta iniciar sesión.
-fn buscar_clave(clave: &[(&str, &str)]) -> Option<String> {
+fn buscar_clave(clave: &[(&'static str, String)]) -> Option<String> {
     // Sin datos, el llavero contesta con las claves de todos.
     if clave.is_empty() {
         return None;
@@ -512,7 +512,7 @@ fn buscar_clave(clave: &[(&str, &str)]) -> Option<String> {
     let salida = Command::new("busctl")
         .args(["--user", "--json=short", "--timeout=5", "call", LLAVEROS, "/org/freedesktop/secrets"])
         .args(["org.freedesktop.Secret.Service", "SearchItems", "a{ss}", &clave.len().to_string()])
-        .args(clave.iter().flat_map(|(nombre, valor)| [nombre, valor]))
+        .args(clave.iter().flat_map(|(nombre, valor)| [*nombre, valor.as_str()]))
         .stdin(Stdio::null())
         .output()
         .ok()?;

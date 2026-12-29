@@ -46,7 +46,7 @@ use git::ModuloGit;
 use github::ModuloGitHub;
 use hilos::{ModuloHilos, Servicios};
 use instrucciones::ModuloInstrucciones;
-use motores::{MotorAntigravity, MotorClaude, MotorCodex};
+use motores::{MotorAntigravity, MotorClaude, MotorCodex, MotorCopilot, MotorOpenCode};
 use navegador::ModuloNavegador;
 use nube::{ModuloNube, Piezas};
 use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, candado};
@@ -151,7 +151,9 @@ pub fn motores(aislamiento: Arc<dyn Aislamiento>) -> Motores {
     vec![
         Arc::new(MotorClaude { aislamiento: aislamiento.clone() }),
         Arc::new(MotorCodex { aislamiento: aislamiento.clone() }),
-        Arc::new(MotorAntigravity { aislamiento }),
+        Arc::new(MotorAntigravity { aislamiento: aislamiento.clone() }),
+        Arc::new(MotorOpenCode::nuevo(aislamiento.clone())),
+        Arc::new(MotorCopilot { aislamiento }),
     ]
 }
 
@@ -173,6 +175,8 @@ pub fn lugares(casa: &Path) -> Lugares {
         claude: raiz("CLAUDE_CONFIG_DIR", ".claude"),
         codex: raiz("CODEX_HOME", ".codex"),
         gemini: casa.join(".gemini"),
+        opencode: raiz("XDG_CONFIG_HOME", ".config").join("opencode"),
+        copilot: raiz("COPILOT_HOME", ".copilot"),
         agentes: casa.join(".agents"),
     }
 }

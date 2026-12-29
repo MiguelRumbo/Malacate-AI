@@ -14,7 +14,7 @@ const barra = () => within(screen.getByRole("complementary"));
 const ahora = () => Math.floor(Date.now() / 1000);
 const a = (horas: number, minutos: number) => new Date().setHours(horas, minutos, 0, 0) / 1000;
 
-const codex = motor({ ia: "Codex", modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: [] }] });
+const codex = motor({ ia: "Codex", modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: [], local: false }] });
 const dos = [motor(), codex];
 const conDos = (ias: Ia[] = ["Claude", "Codex"]) => {
   const p = proyecto(1, "Uno");

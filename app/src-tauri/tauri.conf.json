@@ -21,6 +21,10 @@
     "targets": ["deb", "nsis"],
     "icon": ["icons/icon.png", "icons/icon.ico"],
     "category": "DeveloperTool",
+    "copyright": "Copyright (c) 2026 Miguel Rumbo",
+    "license": "SUL-1.0",
+    "licenseFile": "../../LICENSE",
+    "resources": { "../../LICENSE": "LICENSE.txt", "../../LICENCIAS-DE-TERCEROS.txt": "LICENCIAS-DE-TERCEROS.txt" },
     "shortDescription": "Tus proyectos siguen aunque una IA se quede sin cuota",
     "linux": { "deb": { "depends": ["bubblewrap", "xdg-dbus-proxy", "git"] } },
     "windows": { "nsis": { "installMode": "currentUser", "languages": ["Spanish"] } }

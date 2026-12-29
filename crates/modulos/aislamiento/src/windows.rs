@@ -1,24 +1,27 @@
 //! El encierro en Windows: el del sistema, a través de la librería MXC de Microsoft (ADR 0042). Ahí nada se monta en
 //! otra ruta: cada carpeta se permite, se deja solo para leer o se niega donde está.
 
+use crate::canales::{Canal, Canales};
 use crate::propias::CERTIFICADOS;
 use crate::proyecto::{Delicado, Hallado, apartar, desvios, git_comun, repositorios_con_trampa, revisar};
-use crate::red::Red;
+use crate::red::{Red, desde_adentro, unir};
 use contratos::aislamiento::Guardia;
 use mxc_sdk::v1::policy::{NetworkAction, NetworkEgressPolicy, NetworkIngressPolicy};
 use mxc_sdk::v1::{
-    self, BackendCapability, ContainerRequest, FilesystemPolicy, NetworkPolicy, NetworkRuntimeConfig, SpawnOptions,
-    UiPolicy, WaitResult,
+    self, BackendCapability, ContainerRequest, FilesystemPolicy, NetworkPolicy, SpawnOptions, UiPolicy, WaitResult,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::ffi::OsString;
 use std::io::{Read, Write};
+use std::net::{Ipv4Addr, TcpListener, TcpStream};
 use std::os::windows::fs::OpenOptionsExt;
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, ExitCode};
-use std::sync::OnceLock;
+use std::process::{Command, ExitCode, Stdio};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
 use std::{env, fs, io, thread};
 
 /// Con esto Malacate sabe que lo abrieron para encerrar a otro programa.
@@ -82,7 +85,10 @@ struct Reglas {
     lee: Vec<PathBuf>,
     niega: Vec<PathBuf>,
     carpeta: PathBuf,
+    /// El del proxy de Malacate.
     puerto: u16,
+    /// Los de este equipo que se ven adentro, por ese proxy.
+    puertos: Vec<u16>,
 }
 
 pub struct Pedido<'a> {
@@ -98,6 +104,8 @@ pub struct Pedido<'a> {
     pub guarda: &'a Path,
     pub de_malacate: Vec<PathBuf>,
     pub salida: (Red, u16),
+    pub puertos: Vec<u16>,
+    pub pasajeras: &'a [PathBuf],
     pub entorno: Vec<(OsString, OsString)>,
 }
 
@@ -155,6 +163,7 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         niega: Vec::new(),
         carpeta: carpeta.clone(),
         puerto: pedido.salida.1,
+        puertos: pedido.puertos,
     };
     // Una que contenga la carpeta personal o los datos de Malacate enseñaría lo que se quiere cerrar.
     let abre_de_mas = |h: &Path| casa.starts_with(h) || pedido.guarda.starts_with(h);
@@ -187,6 +196,13 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         let paquete = paquete.or(suyo.parent()).filter(|p| !abre_de_mas(p));
         reglas.lee.push(paquete.unwrap_or(suyo).into());
     }
+    for pasajera in pedido.pasajeras {
+        let real = nucleo::ruta_real(pasajera).map_err(|e| e.to_string())?;
+        // Lo que es solo para leer no se puede listar con Bun, y sin listar la carpeta no carga nada de ella. Escribir ahí
+        // no sirve de nada: es de este turno, y sus archivos quedan fijos.
+        reglas.lee.extend(fs::read_dir(&real).into_iter().flatten().flatten().map(|e| e.path()));
+        reglas.escribe.push(real);
+    }
     let ajenas = pedido.lecturas.iter().map(|l| (l, false));
     for (ajena, escribe) in ajenas.chain(pedido.escrituras.iter().map(|e| (e, pedido.escribe))) {
         let real = nucleo::ruta_real(ajena).ok().filter(|r| !casa.starts_with(r));
@@ -209,7 +225,6 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
     let retenidos = retenidos.map_err(|e| e.to_string())?;
     reglas.lee.extend(pedido.de_malacate);
 
-    let proxy = format!("127.0.0.1:{}", pedido.salida.1);
     let propia = pedido.casa_propia.as_os_str().to_os_string();
     let mut entorno: Vec<(OsString, OsString)> = vec![
         ("PATH".into(), env::join_paths(rutas).map_err(|e| e.to_string())?),
@@ -222,12 +237,8 @@ pub fn encerrar(pedido: Pedido<'_>) -> Result<Encierro, String> {
         ("RUSTUP_HOME".into(), rustup.into()),
         // Encerrada, Windows no le dice a PowerShell dónde queda y la deja en la copia del hilo.
         ("PSModuleAnalysisCachePath".into(), pedido.casa_propia.join(LOCAL).join("modulos-de-powershell").into()),
-        (SALIDA.into(), (&proxy).into()),
         ("NODE_USE_ENV_PROXY".into(), "1".into()),
     ];
-    for nombre in ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"] {
-        entorno.push((nombre.into(), format!("http://{proxy}").into()));
-    }
     let deja = |n: &OsString| ENTORNO.iter().chain(HERRAMIENTAS).any(|e| n.eq_ignore_ascii_case(e));
     entorno.extend(env::vars_os().filter(|(nombre, _)| deja(nombre)));
     entorno.extend(certificados);
@@ -360,23 +371,83 @@ fn salida(codigo: i32) -> ExitCode {
     ExitCode::from(if codigo != 0 && codigo as u8 == 0 { 1 } else { codigo as u8 })
 }
 
-/// `<programa> <su línea>`, ya adentro. Windows cambia la carpeta de paso y la de datos por unas que no existen: se le
-/// devuelven las suyas, que además se conservan entre turnos.
+/// `<puertos> <programa> <su línea>`, ya adentro. Windows cambia la carpeta de paso y la de datos por unas que no
+/// existen: se le devuelven las suyas, que además se conservan entre turnos.
 pub fn dentro(mut argumentos: impl Iterator<Item = OsString>) -> ExitCode {
-    let (Some(programa), Some(linea), Some(casa)) = (argumentos.next(), argumentos.next(), env::var_os("USERPROFILE"))
-    else {
-        return ExitCode::from(2);
+    let partes = (argumentos.next(), argumentos.next(), argumentos.next(), env::var_os("USERPROFILE"));
+    let (Some(puertos), Some(programa), Some(linea), Some(casa)) = partes else { return ExitCode::from(2) };
+    let puertos = puertos.to_string_lossy().split(',').filter_map(|p| p.parse().ok()).collect();
+    let (canales, principal) = Canales::nuevos(io::stdout());
+    let suyos = canales.clone();
+    // Nadie de afuera abre un canal: solo se contestan los de aquí.
+    thread::spawn(move || suyos.repartir(io::stdin(), drop));
+    let salida_propia = match proxy(&canales, puertos) {
+        Ok(puerto) => format!("127.0.0.1:{puerto}"),
+        Err(error) => {
+            eprintln!("Malacate no pudo preparar la salida: {error}");
+            return ExitCode::from(125);
+        }
     };
     let (casa, mut orden) = (PathBuf::from(casa), Command::new(&programa));
     orden.raw_arg(linea).env("LOCALAPPDATA", casa.join(LOCAL));
-    orden.env("TEMP", casa.join("tmp")).env("TMP", casa.join("tmp"));
-    match nucleo::en_su_grupo(&mut orden).status() {
-        Ok(termino) => salida(termino.code().unwrap_or(1)),
+    orden.env("TEMP", casa.join("tmp")).env("TMP", casa.join("tmp")).env(SALIDA, &salida_propia);
+    orden.envs(["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY"].map(|n| (n, format!("http://{salida_propia}"))));
+    let mut hijo = match nucleo::en_su_grupo(&mut orden).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn() {
+        Ok(hijo) => hijo,
         Err(error) => {
             eprintln!("No se pudo abrir «{}»: {error}", programa.display());
-            ExitCode::from(127)
+            return ExitCode::from(127);
+        }
+    };
+    if let Some(entrada) = hijo.stdin.take() {
+        let de = principal.clone();
+        thread::spawn(move || pasar(de, entrada));
+    }
+    let dicho = hijo.stdout.take().map(|salida| contar(salida, principal.clone()));
+    let termino = hijo.wait();
+    if let Some((hilo, pasos)) = dicho {
+        // Lo que dejó corriendo puede tener abierta la salida para siempre: se espera solo mientras haya qué entregar.
+        while !hilo.is_finished() {
+            let antes = pasos.load(Ordering::SeqCst);
+            thread::sleep(Duration::from_millis(500));
+            if antes % 2 == 0 && antes == pasos.load(Ordering::SeqCst) {
+                break;
+            }
         }
     }
+    principal.terminar();
+    salida(termino.ok().and_then(|t| t.code()).unwrap_or(1))
+}
+
+/// El único proxy que ve lo encerrado. Afuera no llega nadie más que por los canales.
+fn proxy(canales: &Arc<Canales>, puertos: Vec<u16>) -> io::Result<u16> {
+    let escucha = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))?;
+    let puerto = escucha.local_addr()?.port();
+    let (canales, puertos) = (canales.clone(), Arc::new(puertos));
+    thread::spawn(move || {
+        for llega in escucha.incoming().flatten() {
+            let (canales, puertos) = (canales.clone(), puertos.clone());
+            thread::spawn(move || desde_adentro(Box::new(llega), &puertos, || Ok(Box::new(canales.abrir()?))));
+        }
+    });
+    Ok(puerto)
+}
+
+/// Como `pasar`, y cuenta cada trozo al llegar y al entregarse: impar es que hay uno a medio entregar.
+fn contar(mut de: impl Read + Send + 'static, mut a: Canal) -> (thread::JoinHandle<()>, Arc<AtomicUsize>) {
+    let pasos = Arc::new(AtomicUsize::new(0));
+    let suyos = pasos.clone();
+    let hilo = thread::spawn(move || {
+        let mut trozo = vec![0; 65_536];
+        while let Ok(n @ 1..) = de.read(&mut trozo) {
+            suyos.fetch_add(1, Ordering::SeqCst);
+            if a.write_all(&trozo[..n]).is_err() {
+                return;
+            }
+            suyos.fetch_add(1, Ordering::SeqCst);
+        }
+    });
+    (hilo, pasos)
 }
 
 /// `<reglas> <programa> <argumentos…>`, con el entorno que recibió. Termina como termine el programa.
@@ -410,7 +481,8 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
     };
     let yo = env::current_exe().map_err(|e| e.to_string())?.to_string_lossy().into_owned();
     let suya = linea(&partes[0], &partes[1..]);
-    let completa = [&yo, DENTRO, &partes[0], &suya].map(citar).join(" ");
+    let puertos: Vec<_> = reglas.puertos.iter().map(u16::to_string).collect();
+    let completa = [&yo, DENTRO, &puertos.join(","), &partes[0], &suya].map(citar).join(" ");
     let pedido = ContainerRequest {
         filesystem: Some(FilesystemPolicy {
             readwrite_paths: texto(reglas.escribe),
@@ -418,16 +490,15 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
             denied_paths: texto(reglas.niega),
             ..Default::default()
         }),
+        // Ninguna: solo se alcanza a sí mismo. Con el proxy de la librería no se alcanzaba ni eso, y OpenCode se habla
+        // por la red a sí misma; sus reglas por puerto no valen para la vuelta del equipo, que se abría entera.
         network: Some(NetworkPolicy {
             egress: Some(NetworkEgressPolicy { default: Some(NetworkAction::Deny), allow: None, deny: None }),
-            // Lo que la IA levanta se ve desde el navegador de la persona.
             ingress: Some(NetworkIngressPolicy {
-                default: Some(NetworkAction::Allow),
-                host_loopback: Some(NetworkAction::Allow),
+                default: Some(NetworkAction::Deny),
+                host_loopback: Some(NetworkAction::Deny),
             }),
-            runtime_config: Some(NetworkRuntimeConfig {
-                network_proxy: Some(format!("http://127.0.0.1:{}", reglas.puerto)),
-            }),
+            runtime_config: None,
         }),
         // Sin esto no abre ni la consola. El portapapeles y las teclas siguen cerrados.
         ui: Some(UiPolicy { disable: false, ..Default::default() }),
@@ -437,11 +508,27 @@ fn abrir(reglas: Reglas, partes: &[String]) -> Result<i32, String> {
     };
     // Con las suyas, Windows le abriría una consola a la vista: Malacate las lleva y trae.
     let mut proceso = v1::spawn(pedido, SpawnOptions::default()).map_err(|e| e.to_string())?;
-    if let Some(entrada) = proceso.take_stdin() {
-        thread::spawn(move || pasar(io::stdin().lock(), entrada));
-    }
+    let (Some(entrada), Some(dicho)) = (proceso.take_stdin(), proceso.take_stdout()) else {
+        return Err("no dejó hablar con él".into());
+    };
+    let (canales, principal) = Canales::nuevos(entrada);
+    let puerto = reglas.puerto;
+    thread::spawn(move || {
+        canales.repartir(dicho, |canal| {
+            thread::spawn(move || {
+                if let Ok(proxy) = TcpStream::connect((Ipv4Addr::LOCALHOST, puerto)) {
+                    unir(Box::new(canal), Box::new(proxy));
+                }
+            });
+        })
+    });
+    let suya = principal.clone();
+    thread::spawn(move || {
+        pasar(io::stdin().lock(), suya.clone());
+        suya.terminar();
+    });
     let salidas = [
-        proceso.take_stdout().map(|s| thread::spawn(move || pasar(s, io::stdout()))),
+        Some(thread::spawn(move || pasar(principal, io::stdout()))),
         proceso.take_stderr().map(|s| thread::spawn(move || pasar(s, io::stderr()))),
     ];
     let termino = proceso.wait().map_err(|e| e.to_string())?;

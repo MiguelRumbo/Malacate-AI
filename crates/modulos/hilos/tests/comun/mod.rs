@@ -114,7 +114,7 @@ impl Motor for MotorDoble {
         if self.registro.sin_modelos.load(Ordering::SeqCst) {
             return Err(ErrorMotor::Falla("sin lista".into()));
         }
-        Ok(vec![Modelo { id: "opus-9".into(), nombre: "Opus".into(), esfuerzos: Vec::new() }])
+        Ok(vec![Modelo { id: "opus-9".into(), nombre: "Opus".into(), esfuerzos: Vec::new(), local: false }])
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Ok(Vec::new())

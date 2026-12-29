@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.9.0.
+//! Contrato de `motores`, versión 0.10.0.
 
 use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
@@ -13,6 +13,13 @@ pub enum Ia {
     Claude,
     Codex,
     Antigravity,
+    /// Un programa con modelos de muchos proveedores, también los que corren en este equipo.
+    OpenCode,
+    Copilot,
+}
+
+impl Ia {
+    pub const TODAS: [Self; 5] = [Self::Claude, Self::Codex, Self::Antigravity, Self::OpenCode, Self::Copilot];
 }
 
 impl fmt::Display for Ia {
@@ -28,6 +35,8 @@ pub struct Modelo {
     pub nombre: String,
     /// Vacío si la CLI no informa esfuerzos para este modelo.
     pub esfuerzos: Vec<String>,
+    /// Corre en este equipo: lo que se le manda no sale a internet.
+    pub local: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

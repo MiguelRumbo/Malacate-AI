@@ -123,6 +123,9 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-93 | Administrar los contenedores de Docker | docker | Se ven, encienden, detienen y leen, y se ejecuta un comando dentro; quitar pregunta y nunca borra volúmenes; sin Docker, dice qué falta |
 | RF-94 | Conectarse a una base de datos y ejecutar consultas | bases | PostgreSQL, MySQL, MariaDB, SQLite y DynamoDB; en «solo leer» la base impide cambiar algo aunque la consulta lo disimule; la contraseña no queda en ningún archivo |
 | RF-95 | Dejar que cada IA use sus propios permisos y poner encima un filtro que no se apaga | permisos, motores, delegacion | Con la CLI de verdad y un modelo de mentira: publicar y leer una clave no ocurren en ningún modo sin un sí; crear un archivo en Auto no pregunta; con el filtro roto, nada corre |
+| RF-96 | Usar OpenCode, con modelos de este equipo o de internet | motores, aislamiento, app | Cada modelo dice si trabaja aquí o manda lo que lee a internet; sin elegir uno, nunca usa por su cuenta uno de internet; si el modelo no tiene espacio para trabajar, lo dice antes de empezar |
+| RF-97 | Usar GitHub Copilot con la sesión de la persona | motores, aislamiento | Trabaja en los cuatro modos con el filtro puesto; si algo del proyecto lo apaga o corre programas por su cuenta, no se abre y dice qué es |
+| RF-98 | Decir de una IA que no informa su cuota por qué no se ve | cuotas, app | Lo explica, sin mostrarlo como una falla |
 
 ## Cómo debe comportarse
 

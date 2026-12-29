@@ -42,7 +42,7 @@ Mira hasta 6 carpetas de hondo y 4,000 en total, y se salta librerías y carpeta
 
 ## Qué se cuenta
 
-| Cuenta | De dónde sale | Claude | Codex | Antigravity |
+| Cuenta | De dónde sale | Claude | Codex | Antigravity, OpenCode y Copilot |
 |---|---|---|---|---|
 | Cargado | la CLI lo informa al empezar | sí | sí, hoy siempre cero | no informa |
 | Abierto | la IA lo lee mientras trabaja | sí | sí | sí |
@@ -65,6 +65,7 @@ Decir que no. Los archivos siguen a la vista y contados, y nada se manda. Cada c
 ## Pendientes y riesgos
 
 - **Falta probarlo con IAs reales.** Interpretar gasta un mensaje, y qué tan bien separa cada una no se ha visto.
+- Copilot carga `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` y lo de `.github/`, según su documentación. OpenCode se abre sin leer la configuración del proyecto, y con ella se quedan fuera sus instrucciones.
 - Lo que carga Antigravity sale de su documentación. No se pudo comprobar en la nube.
 - Falta probarlo en Windows.
 - Una IA puede clasificar mal. Por eso cada cosa enseña la frase del archivo.

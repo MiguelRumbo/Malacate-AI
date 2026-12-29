@@ -27,5 +27,5 @@ Cada versión había que buscarla en GitHub, bajarla e instalarla a mano ([ADR 0
 ## Consecuencias
 
 - **Si se pierde la llave, las apps instaladas no podrán actualizarse más.**
-- Solo se actualiza quien tenga acceso al repositorio y `gh` con sesión.
+- Solo se actualiza quien tenga acceso al repositorio y `gh` con sesión. Desde el 2026-12-28 el repositorio es público: basta `gh` con cualquier cuenta.
 - La 0.1.0 no sabe actualizarse: la siguiente se instala a mano.

@@ -57,6 +57,8 @@ fn por_abrir(e: &Escena, programa: &str, argumentos: &[&str]) -> PorAbrir {
         filtro: None,
         sesion_previa: None,
         entorno: Vec::new(),
+        servicios: Vec::new(),
+        pasajeras: Vec::new(),
     }
 }
 
@@ -151,6 +153,31 @@ fn rf_90_conversa_y_los_guiones_de_npm_abren_con_sus_argumentos() {
     assert!(dicho.contains(r"casa\tmp\") && dicho.contains("True") && !dicho.contains("Packages"), "{dicho}");
     let salida = e.modulo.encerrar(por_abrir(&e, "node", &["-e", "process.exit(7)"])).unwrap().unwrap();
     assert_eq!(orden(&salida).status().unwrap().code(), Some(7));
+}
+
+/// OpenCode levanta un servidor y se conecta a él.
+#[test]
+fn rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro() {
+    let e = escena();
+    e.modulo.cambiar(1, con(Nivel::Cerrado)).unwrap();
+    let ajeno = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let otro = ajeno.local_addr().unwrap().port();
+    let suyo = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let guion = format!(
+        "$l=[Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback,{suyo}); $l.Start(); \
+         function Pide($p) {{ $u=[Uri]$env:HTTP_PROXY; $c=[Net.Sockets.TcpClient]::new(); $c.Connect($u.Host,$u.Port); \
+         $b=[Text.Encoding]::ASCII.GetBytes(\"GET http://127.0.0.1:$p/ HTTP/1.1`r`n`r`n\"); \
+         $c.GetStream().Write($b,0,$b.Length); $c }}; \
+         $d=[Net.Sockets.TcpClient]::new('127.0.0.1',{suyo}); $l.AcceptTcpClient().Close(); 'directo a lo suyo'; \
+         $a=Pide {suyo}; for ($i=0; $i -lt 50 -and -not $l.Pending(); $i++) {{ Start-Sleep -Milliseconds 100 }}; \
+         \"propio $($l.Pending())\"; \
+         $o=Pide {otro}; $o.ReceiveTimeout=5000; $r=[IO.StreamReader]::new($o.GetStream()); \"ajeno $($r.ReadLine())\"; \
+         try {{ if ([Net.Sockets.TcpClient]::new().ConnectAsync('127.0.0.1',{otro}).Wait(3000)) {{ 'directo pasó' }} \
+         else {{ 'directo no' }} }} catch {{ 'directo no' }}"
+    );
+    let dicho = corre(&e, &guion);
+    assert!(dicho.contains("directo a lo suyo") && dicho.contains("propio True"), "{dicho}");
+    assert!(dicho.contains("ajeno HTTP/1.1 403") && dicho.contains("directo no"), "{dicho}");
 }
 
 #[test]

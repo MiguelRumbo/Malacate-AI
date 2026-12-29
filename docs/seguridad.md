@@ -101,6 +101,8 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | IA encerrada | Prepara en un turno algo que le abra más en el siguiente | Lo que decide el encierro no se puede escribir desde adentro; se prueba en dos turnos seguidos | RF-20 |
 | Claves del equipo | Una IA, o un programa que lanza, lee `~/.aws/credentials`, una llave SSH, un `.env` o una variable | Corre encerrada por el sistema operativo: solo existe lo que se le da. Se comprueba en el equipo de la persona | RF-90 |
 | Salida a internet | Manda datos a un sitio ajeno, o llega a la red de casa o al servicio de claves de la nube | Sin red propia; un proxy de Malacate revisa la dirección ya resuelta y anota lo que rechaza | RF-90 |
+| OpenCode y Copilot | El repositorio trae configuración que corre programas o apaga el filtro | OpenCode no lee la del proyecto; Copilot no se abre si la encuentra | RF-96, RF-97 |
+| Modelo local | Uno de internet se hace pasar por uno de este equipo | Se decide por la dirección a la que habla, no por el nombre; los de nube de Ollama se marcan aparte | RF-96 |
 | Docker | Monta el equipo entero desde un contenedor | Adentro no existe. Un conector en Docker se abre solo si su contenedor no monta el equipo ni pide privilegios | RF-90 |
 | Aislamiento | Parece encerrada y no lo está | Sin soporte no se puede elegir; lo que ya trabajó encerrado no se abre suelto; el escudo dice a quién no cubre | RF-90 |
 | Llavero del sistema | Una IA lee las claves de otros programas | Solo pasa la ruta exacta de su propia clave | RF-20 |
@@ -133,6 +135,8 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - El mensaje original queda intacto en la base hasta que una IA lo recibe.
 - Una espera continúa sola, aunque la persona no esté.
 - **El filtro de Malacate** ([ADR 0045](adr/0045-permisos-en-dos-capas.md)) lee el comando, no lo que un programa hace por dentro. Lo que no reconoce lo decide la IA: un comando raro podría publicar sin que se note. En Protegido hay internet, así que el aislamiento no lo impide.
+- **Copilot** deja pasar la acción si su gancho se tarda más del límite. Se le da tiempo de sobra y, fuera de Acceso completo, casi todo pasa además por la pregunta normal; leer un archivo, no.
+- **«Trabaja en este equipo»** habla del modelo, no de lo que la IA ejecuta: en Protegido un comando suyo sí puede usar internet.
 - El filtro depende de los hooks de cada CLI. Codex sigue de largo si uno falla: se envuelve para que un fallo sea un no, y si algo corre sin pasar por él se corta el turno, **después** de que esa acción empezó.
 - En Acceso completo corren también los hooks y servidores propios de la persona y del proyecto. Con «Abierto» no queda la pared del sistema; la pantalla lo avisa.
 - **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)); en otros sistemas no se ofrece. Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.

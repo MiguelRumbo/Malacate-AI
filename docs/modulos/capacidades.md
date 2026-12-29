@@ -28,7 +28,7 @@ Conectores y skills que se configuran una vez y usa la IA que la persona elija.
 
 - `cliente.rs`: habla con el programa por su entrada y salida (MCP por stdio), con tiempos límite, y tapa claves en lo que contesta. Pasa hasta dos imágenes por respuesta. A todos les pide no mandar estadísticas (`DISABLE_TELEMETRY`, `DO_NOT_TRACK`). El programa corre con el mismo bloqueo que las IAs del proyecto ([`aislamiento`](aislamiento.md)), en su carpeta, salvo que la persona lo suelte.
 - `web.rs`: habla con uno de internet (MCP por HTTP) por medio del `curl` del equipo. La clave va por su entrada, nunca en sus argumentos.
-- `equipo.rs`: lee `~/.claude.json`, `~/.codex/config.toml` y los de Antigravity. Solo se llama al pulsar «Buscar».
+- `equipo.rs`: lee `~/.claude.json`, `~/.codex/config.toml` y los de Antigravity, OpenCode y Copilot. Solo se llama al pulsar «Buscar».
 - `skills.rs`: revisa la carpeta completa antes de copiar.
 
 ## Dependencias

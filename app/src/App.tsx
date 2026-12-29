@@ -100,10 +100,10 @@ const ConPregunta = ({ nombre, que }: { nombre: string; que: string }) => (
   </>
 );
 
-/** `agregando` y `vista` eligen qué se abre primero; solo los usa el modo de navegador. */
 /** Los que trae hechos cada CLI. */
-const REVISORES: Record<Ia, Revisor[]> = { Claude: ["Codigo", "Seguridad"], Codex: ["Codigo"], Antigravity: [] };
+const REVISORES: Record<Ia, Revisor[]> = { Claude: ["Codigo", "Seguridad"], Codex: ["Codigo"], Antigravity: [], OpenCode: [], Copilot: [] };
 
+/** `agregando` y `vista` eligen qué se abre primero; solo los usa el modo de navegador. */
 export function App({ puente, agregando = false, vista: inicial = "hilo" }: { puente: Puente; agregando?: boolean; vista?: Vista }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   // Revisar las IAs tarda segundos: lo demás no las espera. `null` mientras se revisan.

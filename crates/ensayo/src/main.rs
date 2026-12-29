@@ -7,7 +7,7 @@ mod turno;
 use aislamiento::ModuloAislamiento;
 use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
-use motores::{MotorAntigravity, MotorClaude, MotorCodex};
+use motores::{MotorAntigravity, MotorClaude, MotorCodex, MotorCopilot, MotorOpenCode};
 use nucleo::Base;
 use pruebas::{Opciones, Resultado};
 use std::process::ExitCode;
@@ -51,8 +51,8 @@ fn main() -> ExitCode {
     }
 }
 
-fn motores() -> [&'static dyn Motor; 3] {
-    static MOTORES: LazyLock<(MotorClaude, MotorCodex, MotorAntigravity)> = LazyLock::new(|| {
+fn motores() -> &'static [Box<dyn Motor>] {
+    static MOTORES: LazyLock<Vec<Box<dyn Motor>>> = LazyLock::new(|| {
         let datos = std::env::temp_dir().join("malacate-ensayo");
         let casa = std::env::home_dir().expect("hay carpeta personal");
         let yo = std::env::current_exe().expect("sé dónde estoy");
@@ -60,25 +60,30 @@ fn motores() -> [&'static dyn Motor; 3] {
         let base = Base::abrir(&datos.join("ensayo.db")).expect("abre la base");
         let modulo = ModuloAislamiento::abrir(base, &datos, &casa, yo).expect("abre el aislamiento");
         let aislamiento: Arc<dyn Aislamiento> = Arc::new(modulo);
-        (
-            MotorClaude { aislamiento: aislamiento.clone() },
-            MotorCodex { aislamiento: aislamiento.clone() },
-            MotorAntigravity { aislamiento },
-        )
+        vec![
+            Box::new(MotorClaude { aislamiento: aislamiento.clone() }),
+            Box::new(MotorCodex { aislamiento: aislamiento.clone() }),
+            Box::new(MotorAntigravity { aislamiento: aislamiento.clone() }),
+            Box::new(MotorOpenCode::nuevo(aislamiento.clone())),
+            Box::new(MotorCopilot { aislamiento }),
+        ]
     });
-    [&MOTORES.0, &MOTORES.1, &MOTORES.2]
+    &MOTORES
 }
 
 fn consultar() {
-    let consultas =
-        motores().map(|motor| thread::spawn(move || (motor.ia(), motor.version(), motor.modelos(), motor.cuota())));
+    let una = |motor: &'static dyn Motor| {
+        thread::spawn(move || (motor.ia(), motor.version(), motor.modelos(), motor.cuota()))
+    };
+    let consultas: Vec<_> = motores().iter().map(|m| una(&**m)).collect();
     for consulta in consultas {
         let Ok((ia, version, modelos, cuota)) = consulta.join() else { continue };
         println!("## {ia}\n\nVersión: {}", version.unwrap_or_else(|e| e.to_string()));
         match modelos {
             Ok(modelos) => {
                 for modelo in modelos {
-                    println!("- {} ({}): {}", modelo.nombre, modelo.id, modelo.esfuerzos.join(", "));
+                    let donde = if modelo.local { " [en este equipo]" } else { "" };
+                    println!("- {} ({}){donde}: {}", modelo.nombre, modelo.id, modelo.esfuerzos.join(", "));
                 }
             }
             Err(error) => println!("Modelos: {error}"),
@@ -105,6 +110,8 @@ fn ia_de(nombre: &str) -> Result<Ia, String> {
         "claude" => Ok(Ia::Claude),
         "codex" => Ok(Ia::Codex),
         "antigravity" => Ok(Ia::Antigravity),
+        "opencode" => Ok(Ia::OpenCode),
+        "copilot" => Ok(Ia::Copilot),
         otro => Err(format!("No conozco la IA «{otro}»")),
     }
 }
@@ -132,7 +139,7 @@ fn real(argumentos: &[String]) -> Result<bool, String> {
     let opciones = Opciones { limite: Duration::from_secs(300), modelos };
     let programa = std::env::current_exe().map_err(|e| e.to_string())?;
     let elegidos: Vec<&dyn Motor> =
-        solo.iter().filter_map(|ia| motores().into_iter().find(|m| m.ia() == *ia)).collect();
+        solo.iter().filter_map(|ia| motores().iter().map(|m| &**m).find(|m| m.ia() == *ia)).collect();
     let mut resultados = Vec::new();
     let mut anotar = |resultado: Resultado| {
         mostrar(&resultado, textos);
