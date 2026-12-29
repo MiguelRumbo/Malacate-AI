@@ -181,3 +181,67 @@ fn rf_95_los_archivos() {
     assert!(filtrar(&Accion::Desconocida { que: "borra a.txt".into() }, &l).is_some());
     assert!(filtrar(&Accion::Red { destino: "x".into() }, &l).is_none());
 }
+
+/// Cada consola cierra las comillas a su modo. Lo que una cree texto, la otra lo corre.
+#[test]
+fn rf_95_unas_comillas_no_esconden_un_comando() {
+    let (_raiz, l) = lugar();
+    let formas = [
+        // PowerShell: `\` no escapa, y el acento grave sí.
+        "git commit -m \"a\\\"; X; \"b\"",
+        "echo `\"; X; echo `\"",
+        "echo \"a`\"\"; X; echo \"b\"",
+        "echo “a\"; X; echo “b”",
+        "git commit -m @'\nit's\n'@; X; echo 'b'",
+        "git commit -m @\"\ndice \"\n\"@; X; echo \"b\"",
+        "echo @\"\n$(X)\n\"@",
+        // Bash.
+        "echo \"a\\\\\"; X; echo \"b\"",
+        "echo \\\"; X; echo \\\"",
+        "echo \\'; X; echo \\'",
+        "echo $'\\''; X; echo ''",
+        "cat <<'FIN'\nit's\nFIN\nX; echo 'b'",
+        "cat <<-FIN; X\nit's\n\tFIN\necho 'b'",
+        "echo \"$(echo ')'; X; echo '')\"",
+        "echo `\"`\nX\necho '\"'",
+        "echo \"`echo \"a\"`\"; X; echo \"b\"",
+        // Las dos.
+        "echo #>\"$(@'\nX\n''",
+        "echo #>'`\"$($'\nX\n'$(",
+        "echo \"\"# it's\nX # 'b'",
+        "ls # it's\nX # it's",
+        "<# it's #> X; echo 'b'",
+    ];
+    for forma in formas {
+        for (orden, motivo) in [("git push", "Publica"), ("rm a.txt", "borrar"), ("cat .env", "contraseñas")] {
+            let comando = forma.replace('X', orden);
+            let dicho = corre(&l, &comando).unwrap_or_else(|| panic!("debía detenerse: {comando}"));
+            assert!(dicho.contains(motivo), "{comando}: {dicho}");
+        }
+    }
+    for partido in ["g`it pu`sh", "git <# it's #> push", "git `\n push", "git `\r\n push"] {
+        assert!(corre(&l, partido).is_some_and(|d| d.contains("Publica")), "{partido}");
+    }
+}
+
+#[test]
+fn rf_95_las_comillas_de_siempre_pasan() {
+    let (_raiz, l) = lugar();
+    for comando in [
+        "git commit -m \"dice \\\"hola\\\" y el push\"",
+        "git commit -m \"arregla el botón (rm)\" -m \"y no hace git push\"",
+        "git commit -m 'it''s; git push'",
+        "git commit -m \"a `\"b`\" c\"",
+        "git commit -m @'\nQuita el botón de borrar\n\nNo hace falta rm ni git push\n'@",
+        "git commit -m \"$(cat <<'FIN'\nfeat: algo\n\nit's done\nFIN\n)\"",
+        "cd \"C:\\dir\\\"; git status",
+        "Get-Content \"src\\lib.rs\" | Select-String \"a\\\"",
+        "cargo test # it's lento",
+        "echo \"$(git log -1 --format=\"%h (%s)\")\"",
+        "node -e \"console.log(\\\"hola\\\")\"",
+        "rg \"fn \\w+\\(\" src",
+        "sed -e 's/\"/x/g' src/lib.rs",
+    ] {
+        assert_eq!(corre(&l, comando), None, "{comando}");
+    }
+}

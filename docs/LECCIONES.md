@@ -295,3 +295,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Antes de diseñar sobre una regla de red, un programa encerrado intenta lo propio, lo permitido, lo prohibido e internet, y se anota qué pasó de verdad.
 - **Cómo detectarlo:** `rf_96_un_programa_encerrado_llega_a_su_propio_servidor_y_no_a_otro`, en Windows.
 - **Origen:** docs/BITACORA.md (2026-12-28) · [Claude]
+
+## L-0033 · Un comando al azar se analiza, no se corre
+- **Estado:** activa
+- **Fecha:** 2026-12-29 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** permisos
+- **Qué pasó:** Para comparar el filtro con Bash real se corrieron comandos al azar, sin programas a la mano. Aun así se multiplicaron los procesos: más de mil, y la PC se quedó sin memoria un momento.
+- **Causa:** Causa exacta sin encontrar. Quitar los programas no limita cuántas copias de sí misma abre una consola.
+- **Regla:** Compara con el analizador de la consola, que no corre nada; si hay que correrlos, dentro de un contenedor con tope de procesos.
+- **Cómo detectarlo:** la prueba usa `eval` o `-c` con texto que nadie escribió.
+- **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]

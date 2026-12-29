@@ -1086,3 +1086,12 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 
 **Comprobado:** los dos comandos que preguntaron de más en la prueba real ya proceden; pantalla, 293 de 293; `permisos` y `motores`, solo las 9 fallas conocidas de esta PC. Sin gastar mensajes.
 **Encontrado, sin corregir:** el filtro puede no ver un comando de PowerShell detrás de `\"` ([detalle](modulos/permisos.md#pendientes-y-riesgos)). Es anterior a esta rama.
+
+## 2026-12-29: unas comillas ya no esconden un comando al filtro
+
+- [MiguelRumbo] Hacerlo en esta sesión.
+- [Claude] El filtro lee cada comando como Bash y como PowerShell. No sabe cuál lo va a correr, y prefiere preguntar de más.
+
+**Corregido:** `git commit -m "a\"; git push; "b"` pasaba en Acceso completo. Al buscar salieron más, también en Bash: `\\"`, un apóstrofo en un comentario, en un `<<FIN` o en un `@'…'@`, y comillas dentro de acentos graves.
+**Comprobado:** 80,000 comandos al azar contra el analizador de PowerShell, que no los corre: de 4,899 que correrían un `git push`, escapa 1. Con Bash real, 21,000 antes de los últimos cambios: escapaban 2, ya corregidos y fijos en las pruebas. En `permisos`, solo las 9 fallas conocidas de esta PC.
+**Pasó en el camino:** una tercera ronda con Bash creó más de mil procesos y agotó la memoria un momento. Se cerraron solo esos ([L-0033](LECCIONES.md)). Esa ronda no se repitió.
