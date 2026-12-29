@@ -129,7 +129,7 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 | | Windows 11 | Ubuntu |
 |---|---|---|
 | Claude Code y Codex | ✅ | ✅ |
-| Antigravity | 🧪 solo en proyectos en Abierto | ✅ |
+| Antigravity | ✅ solo en proyectos en Abierto | ✅ |
 | OpenCode y GitHub Copilot | 🧪 | 🧪 |
 | Hilos, Git y permisos | ✅ | ✅ |
 | Aislamiento | ✅ | ✅ |

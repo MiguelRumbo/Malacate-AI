@@ -1066,3 +1066,13 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 
 **Comprobado:** con `--gemini-dir`, `agy acp` 1.6.5 abre una conversación y da los modelos de la cuenta, sin mandar mensajes: la tarea 1 pasa. El programa se actualizó solo de la 1.6.4 a la 1.6.5; la prueba con modelo de mentira se repitió y pasa. En GitHub pasaron las 8 comprobaciones, también Windows ARM.
 **Pendiente:** la tarea 8, unos 4 mensajes desde la ventana de Malacate.
+
+## 2026-12-29: Antigravity en Windows, con mensajes reales
+
+- [MiguelRumbo] Permite gastar unos 4 mensajes. Se usaron 4, en Auto, desde la ventana, con un proyecto y datos de prueba.
+
+**Comprobado:** en Protegido no se abre y dice por qué; en Abierto creó un archivo; guardó un commit con permiso; `git push` y leer `.env` se detuvieron, se negaron, no se hicieron y no buscó otro camino; tras cerrar y abrir Malacate recordó la conversación. No quedó ningún programa abierto al cerrar.
+**Encontrado, sin corregir:**
+- En Auto pregunta de más. `permisos` no conoce `git remote -v` ni entiende el `if (…) { … }` de PowerShell, y todo comando que no reconoce se pregunta. Aquí se nota más: Antigravity pregunta por cada comando y contesta `permisos`.
+- «Quién sigue» dice «Ninguna otra tiene cuota ahora» cuando Claude y Codex sí tienen. El proyecto se creó solo con Antigravity.
+**Sin comprobar:** los otros niveles, un ayudante y el relevo, con un modelo real.

@@ -115,7 +115,7 @@ No se encierra y solo se abre en proyectos en Abierto ([ADR 0048](../adr/0048-an
 - **Si el proyecto trae `hooks.json`, `mcp_config.json` o `plugins`** en `.agents` o `.agent`, no se abre, salvo en Acceso completo. Aun ahí, el no del filtro gana.
 - **Sin filtro** solo se abre en Plan, para consultas sin herramientas: su gancho le niega todas.
 - Con esa carpeta encuentra la sesión de la persona (`agy` 1.6.5, 2026-12-29). Solo `acp` acepta `--gemini-dir`; `models` y `usage` van sin ella.
-- **Sin comprobar:** un turno con un modelo real.
+- Probada desde la ventana en Auto, con cuenta y un modelo de Gemini. Los otros tres niveles, solo con modelo de mentira.
 
 ## OpenCode y Copilot
 
