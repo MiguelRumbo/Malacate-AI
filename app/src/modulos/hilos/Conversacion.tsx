@@ -24,7 +24,7 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   puente: Puente;
   hilo: Hilo;
   /** Para la caja, según la IA del último turno. `eleccion` es `null` si ninguna sirve ahora. */
-  caja: (ultima: Ia | null) => { ia: Ia; eleccion: Omit<Envio, "texto"> | null; controles: ReactNode };
+  caja: (ultima: Ia | null) => { ia: Ia; eleccion: Omit<Envio, "texto"> | null; controles: ReactNode; aquiNo?: string | null };
   /** Las IAs del proyecto que se pueden usar; las que tienen cuota, primero. */
   relevos: { ia: Ia; conCuota: boolean }[];
   permisos: ReactNode;
@@ -79,7 +79,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
   const estado = hilo.estado.tipo;
   const enMarcha = estado === "Trabajando" || estado === "EsperaPermiso" || estado === "EsperaCuota" || estado === "EsperaLugar";
   const ultima = turnos.reduceRight<Ia | null>((ia, [, delTurno]) => ia ?? iaDe(delTurno), null);
-  const { ia, eleccion, controles } = caja(ultima);
+  const { ia, eleccion, controles, aquiNo } = caja(ultima);
   // Lo último que dijo esa IA. Al liberar espacio deja de valer.
   const contexto = turnos
     .filter(([, delTurno]) => iaDe(delTurno) === ia)
@@ -292,7 +292,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
           <AvisoEstado
             titulo={t.sinIa(textos.ias[ia])}
             conservado={t.sinIaConservado}
-            sigue={t.sinIaSigue}
+            sigue={aquiNo ? t.aquiNo(textos.ias[ia], aquiNo) : t.sinIaSigue}
             ia={ia}
             acciones={
               <>

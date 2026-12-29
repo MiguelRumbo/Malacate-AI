@@ -236,3 +236,19 @@
 .relevo-nunca svg {
   flex: none;
 }
+
+.motores-suelta {
+  order: -1;
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.motores-suelta span {
+  flex: 1 1 320px;
+}

@@ -2,7 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test, vi } from "vitest";
 import { Aislamiento, Escudo } from "../modulos/aislamiento/Aislamiento";
-import { doble, proteccion, proyecto } from "./doble";
+import { App } from "../App";
+import { textos } from "../textos/es";
+import { doble, motor, proteccion, proyecto } from "./doble";
 
 const abrir = (datos: Parameters<typeof doble>[0] = {}) => {
   const { puente } = doble(datos);
@@ -68,11 +70,39 @@ test("rf_90 prepara el conector de AWS con las claves que la persona eligió, y 
   expect(puente.encenderConector).not.toHaveBeenCalled();
 });
 
+const conDos = () => {
+  localStorage.clear();
+  const suyo = proyecto(1, "Tienda");
+  return { proyectos: [{ ...suyo, reglas: { ...suyo.reglas, ias: ["Antigravity" as const] } }], motores: [motor({ ia: "Antigravity" })] };
+};
+const PORQUE = "en Windows solo trabaja en los proyectos que están en Abierto";
+
+test("rf_99 donde Antigravity no puede trabajar se dice por qué y no se ofrece", async () => {
+  const { puente } = doble({ ...conDos(), proteccion: proteccion({ sin_ellas: [["Antigravity", PORQUE]], no_abren: [["Antigravity", PORQUE]] }) });
+  render(<App puente={puente} />);
+  expect(await screen.findByText(new RegExp(textos.hilo.aquiNo("Antigravity", PORQUE)))).toBeTruthy();
+  expect(screen.queryByRole("textbox")).toBeNull();
+});
+
+test("rf_99 en Abierto avisa una sola vez que Windows no la encierra", async () => {
+  const datos = { ...conDos(), proteccion: proteccion({ nivel: "Abierto", sin_ellas: [["Antigravity", PORQUE]] }) };
+  const { unmount } = render(<App puente={doble(datos).puente} />);
+  expect(await screen.findByText(textos.motores.suelta)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: textos.motores.sueltaEntendido }));
+  expect(screen.queryByText(textos.motores.suelta)).toBeNull();
+  unmount();
+  render(<App puente={doble(datos).puente} />);
+  expect(await screen.findByRole("button", { name: "Sin bloqueo" })).toBeTruthy();
+  expect(screen.queryByText(textos.motores.suelta)).toBeNull();
+});
+
 test("rf_90 el escudo no dice protegido si no lo está", () => {
   const { rerender } = render(<Escudo proteccion={proteccion()} alAbrir={() => {}} />);
   expect(screen.getByRole("button").textContent).toBe("Protegido");
   rerender(<Escudo proteccion={proteccion({ sin_ellas: [["Codex", "x"]] })} alAbrir={() => {}} />);
   expect(screen.getByRole("button").textContent).toBe("Protegido, menos Codex");
+  rerender(<Escudo proteccion={proteccion({ sin_ellas: [["Codex", "x"]], no_abren: [["Codex", "x"]] })} alAbrir={() => {}} />);
+  expect(screen.getByRole("button").textContent).toBe("Protegido");
   rerender(<Escudo proteccion={proteccion({ nivel: "Abierto" })} alAbrir={() => {}} />);
   expect(screen.getByRole("button").textContent).toBe("Sin bloqueo");
 });
