@@ -1164,3 +1164,11 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Se vio de paso:** `git show rama:archivo` se pregunta cada vez, porque no se sabe qué archivo toca. Es prudente, pero cansa al revisar.
 **Corregido:** a OpenCode se le pegaba el `sleep 0;` que Malacate antepone, se acumulaba y se enseñaba a la persona.
 **En GitHub:** todo en verde en el primer envío, también lo que falla en esta PC.
+
+## 2026-12-29: el chat principal lee los cambios de un hilo (RF-103)
+
+- [MiguelRumbo] Agregar la herramienta → [ADR 0051](adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md). [Claude] `ver_cambios`: sin comandos ni permisos, dice qué falta guardar en Git y no enseña archivos con nombre de credencial.
+- **Probado con OpenCode y un modelo local, sin gastar:** la usó sin pedir permiso, nombró el archivo de claves de mentira sin enseñarlo y la clave no quedó en los datos de Malacate.
+- **Lo que enseñó la prueba:** con el formato de `diff`, el modelo tomó los «+» escritos en la guía por marcas y dijo que estaba bien. Ahora un archivo nuevo va tal cual y en los demás la marca va separada. Al repetir, los encontró; esa vez la pregunta ya decía que no había marcas.
+- **Falta:** repetirla con Claude al frente, que es donde estaba la falla. Gasta cuota.
+- **En esta PC** `hilos` falla en dos pruebas que ya fallaban, y en otras por tiempo de espera si corre con mucha carga; solas pasan.

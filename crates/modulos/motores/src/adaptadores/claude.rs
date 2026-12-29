@@ -69,6 +69,7 @@ const DE_AYUDANTES: &[&str] = &[
     "resultado",
     "abrir_hilos",
     "ver_hilos",
+    "ver_cambios",
     "escribir_a_hilo",
     "detener_hilo",
     "proponer_recuerdo",

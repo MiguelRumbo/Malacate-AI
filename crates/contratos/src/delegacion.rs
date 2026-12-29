@@ -1,6 +1,7 @@
-//! Contrato de `delegacion`, versión 0.7.0. Ver los ADR 0016, 0027, 0039, 0045 y 0049.
+//! Contrato de `delegacion`, versión 0.8.0. Ver los ADR 0016, 0027, 0039, 0045, 0049 y 0051.
 
 use crate::capacidades::Ofrecida;
+use crate::git::Cambio;
 use crate::hilos::{Apertura, Hilo, Parte};
 use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use crate::reparto::Tarea;
@@ -50,6 +51,8 @@ pub trait Ayudantes: Send + Sync {
     fn abrir_hilos(&self, hilo: i64, partes: Vec<Parte>) -> Result<Option<Apertura>, ErrorDelegar>;
     /// Los del proyecto que no se han archivado ni borrado, con lo último que respondió cada uno.
     fn ver_hilos(&self, hilo: i64) -> Result<Vec<Visto>, ErrorDelegar>;
+    /// Lo que cambió uno desde que nació, sin enseñar credenciales. Con `archivo`, solo ese.
+    fn ver_cambios(&self, hilo: i64, cual: i64, archivo: Option<&str>) -> Result<Revision, ErrorDelegar>;
     /// Le deja un mensaje a otro hilo del proyecto.
     fn escribir_a_hilo(&self, hilo: i64, a: i64, texto: &str) -> Result<(), ErrorDelegar>;
     /// Detiene uno que abrió el chat principal, sin esperar a que cierre.
@@ -114,6 +117,32 @@ pub struct Visto {
     pub rama: Option<String>,
     /// Recortado. Vacío: no ha respondido nada.
     pub resumen: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Revision {
+    pub hilo: Hilo,
+    /// Los que cambió, aunque en `archivos` haya menos.
+    pub total: u32,
+    pub archivos: Vec<Revisado>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Revisado {
+    pub cambio: Cambio,
+    /// Tiene algo que no está en un commit.
+    pub sin_guardar: bool,
+    pub muestra: Muestra,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Muestra {
+    /// Uno nuevo, tal cual. En los demás cada línea lleva antes `+| `, `-| ` o ` | `.
+    Texto { texto: String, cortado: bool },
+    /// No cupo: se pide aparte.
+    NoCupo,
+    /// Por qué no se enseña.
+    Omitido(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

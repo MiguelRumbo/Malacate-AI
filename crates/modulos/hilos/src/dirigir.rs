@@ -119,7 +119,7 @@ fn con_archivos(objetivo: String, archivos: &[String]) -> String {
 
 impl Interno {
     /// El chat principal, si puede pedir algo.
-    fn principal(&self, hilo: i64) -> Result<Hilo, ErrorDelegar> {
+    pub(crate) fn principal(&self, hilo: i64) -> Result<Hilo, ErrorDelegar> {
         let datos = self.repo.hilo(hilo).map_err(delegando)?;
         let puede = datos.padre.is_none() && datos.copia.is_none();
         if puede && self.repo.ajustes().map_err(delegando)?.ayudantes {
@@ -165,7 +165,7 @@ impl Interno {
             .collect()
     }
 
-    fn se_dirige(&self, h: &Hilo) -> bool {
+    pub(crate) fn se_dirige(&self, h: &Hilo) -> bool {
         let a_la_vista = matches!(h.situacion, Situacion::Abierto | Situacion::Terminado);
         h.copia.is_some() && h.padre.is_none() && a_la_vista && !self.es_ciego(h.id)
     }
@@ -303,7 +303,7 @@ impl Interno {
         }
         let texto = format!(
             "Malacate te avisa que ya no trabaja ninguno de los hilos que esperabas (aviso {} de {RETOMAS}):\n{}\n\n\
-             Revisa lo que entregaron. Si algo está mal o falta, mándalo con «escribir_a_hilo» o abre la parte que \
+             Revisa lo que entregaron con «ver_cambios». Si algo está mal o falta, mándalo con «escribir_a_hilo» o abre la parte que \
              sigue. Si ya está, dile a la persona qué quedó hecho, qué no, y qué juntar.",
             van + 1,
             lineas.join("\n")

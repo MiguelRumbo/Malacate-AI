@@ -5,6 +5,7 @@ use contratos::agentes::{Agente, Ficha, Figura};
 use contratos::ajustes::Ajustes;
 use contratos::avisos::Aviso;
 use contratos::delegacion::*;
+use contratos::git::{ClaseLinea, Detalle, Linea};
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::{Modo, Permisos, Veredicto};
@@ -950,6 +951,68 @@ fn rf_103_el_principal_solo_manda_en_lo_que_le_toca() {
     assert!(matches!(mundo.hilos.detener_hilo(mundo.hilo, de_la_persona), Err(ErrorDelegar::Invalido(_))));
     mundo.hilos.detener(de_la_persona).unwrap();
     assert!(matches!(escribe(de_la_persona), Err(ErrorDelegar::Invalido(m)) if m.contains("detenido")));
+}
+
+#[test]
+fn rf_103_lee_los_cambios_de_un_hilo_sin_credenciales() {
+    let mundo = Mundo::nuevo();
+    let suyo = mundo.hilos.abrir(1, nuevo("propio")).unwrap().hilo.id;
+    quieto(&mundo, suyo);
+    let secreto = format!("sk-{}", "a1B2".repeat(11));
+    let texto = |t: &str| {
+        let linea = Linea { clase: ClaseLinea::Mas, antes: None, ahora: Some(7), texto: t.into() };
+        Detalle::Texto(vec![vec![linea]])
+    };
+    let poner = |hay: Vec<(&str, Detalle, bool)>| {
+        *mundo.git.6.lock().unwrap() = hay.into_iter().map(|(r, d, s)| (r.to_string(), d, s)).collect();
+    };
+    let ver = |archivo: Option<&str>| mundo.hilos.ver_cambios(mundo.hilo, suyo, archivo);
+    poner(vec![
+        ("GUIA.md", texto(&format!("clave {secreto}")), true),
+        ("conf/.env.local", texto("INTERNA"), false),
+        (".aws/config", texto("INTERNA"), false),
+        (".docker/config.json", texto("INTERNA"), false),
+        ("foto.png", Detalle::Binario, false),
+    ]);
+    // Mirar no pide que el principal pueda dirigirlos.
+    let r = ver(None).unwrap();
+    assert_eq!(
+        (r.total, r.archivos.iter().map(|a| a.sin_guardar).collect::<Vec<_>>()),
+        (5, vec![true, false, false, false, false])
+    );
+    assert!(matches!(&r.archivos[0].muestra, Muestra::Texto { texto, cortado: false } if texto.starts_with("clave ")));
+    assert!(r.archivos[1..].iter().all(|a| matches!(a.muestra, Muestra::Omitido(_))));
+    let dicho = format!("{r:?}");
+    assert!(!dicho.contains(&secreto) && !dicho.contains("INTERNA"), "{dicho}");
+    assert!(!format!("{:?}", ver(Some("conf\\.env.local")).unwrap()).contains("INTERNA"));
+    for malo in ["../GUIA.md", "README.md", "/etc/passwd"] {
+        assert!(matches!(ver(Some(malo)), Err(ErrorDelegar::Invalido(_))), "{malo}");
+    }
+
+    // Lo que no cabe se nombra y se puede pedir; lo enorme se corta y se dice.
+    poner(vec![
+        ("a", texto(&"á".repeat(30_000)), false),
+        ("b", texto(&"b".repeat(30_000)), false),
+        ("c", texto("c"), false),
+    ]);
+    let muestras: Vec<_> = ver(None).unwrap().archivos.into_iter().map(|a| a.muestra).collect();
+    assert!(matches!(&muestras[0], Muestra::Texto { cortado: false, .. }));
+    assert_eq!(muestras[1], Muestra::NoCupo);
+    assert!(matches!(&muestras[2], Muestra::Texto { cortado: false, .. }));
+    assert!(matches!(
+        &ver(Some("b")).unwrap().archivos[..],
+        [Revisado { muestra: Muestra::Texto { cortado: false, .. }, .. }]
+    ));
+    poner(vec![("a", texto(&"á".repeat(90_000)), false)]);
+    assert!(
+        matches!(&ver(None).unwrap().archivos[0].muestra, Muestra::Texto { texto, cortado: true } if texto.chars().count() == 40_000)
+    );
+
+    // Ni desde un hilo, ni de uno que no está.
+    assert_eq!(mundo.hilos.ver_cambios(suyo, suyo, None), Err(ErrorDelegar::SinPermiso));
+    for malo in [mundo.hilo, 99] {
+        assert!(matches!(mundo.hilos.ver_cambios(mundo.hilo, malo, None), Err(ErrorDelegar::Invalido(_))));
+    }
 }
 
 #[test]

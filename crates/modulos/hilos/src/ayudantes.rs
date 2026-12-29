@@ -91,6 +91,10 @@ impl Ayudantes for ModuloHilos {
         self.0.ver_hilos(hilo)
     }
 
+    fn ver_cambios(&self, hilo: i64, cual: i64, archivo: Option<&str>) -> Result<Revision, ErrorDelegar> {
+        self.0.ver_cambios(hilo, cual, archivo)
+    }
+
     fn escribir_a_hilo(&self, hilo: i64, a: i64, texto: &str) -> Result<(), ErrorDelegar> {
         self.0.escribir_a_hilo(hilo, a, texto)
     }

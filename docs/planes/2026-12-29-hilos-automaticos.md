@@ -36,6 +36,7 @@
 |---|---|
 | `abrir_hilos` | Recibe el plan y sus partes. Abre los hilos, o lo deja en propuesta, según el ajuste |
 | `ver_hilos` | Los del proyecto: en qué van, con qué IA, su rama y su último resumen |
+| `ver_cambios` | Lo que cambió un hilo, sin enseñar archivos con claves. Se agregó tras la parte C ([ADR 0051](../adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)) |
 | `escribir_a_hilo` | Le manda un mensaje. Se ve en la conversación que lo mandó el chat principal |
 | `detener_hilo` | Detiene uno que abrió el chat principal |
 

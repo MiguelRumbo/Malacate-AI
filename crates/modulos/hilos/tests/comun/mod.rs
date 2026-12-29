@@ -789,6 +789,8 @@ pub struct GitRoto(
     pub Mutex<Vec<String>>,
     /// Nada cambió desde que nació cada copia.
     pub AtomicBool,
+    /// Lo que cambió una copia: su ruta, lo de adentro y si falta guardarlo.
+    pub Mutex<Vec<(String, Detalle, bool)>>,
 );
 
 impl Git for GitRoto {
@@ -863,12 +865,26 @@ impl Git for GitRoto {
     }
     /// Un solo archivo, que se llama como el punto de partida.
     fn cambios(&self, _: &Path, desde: Option<&str>) -> Result<Cambios, ErrorGit> {
+        let puestos = self.6.lock().unwrap();
+        if !puestos.is_empty() {
+            let van = puestos.iter().filter(|p| desde.is_some() || p.2);
+            let uno = |ruta: &String| Cambio {
+                ruta: ruta.clone(),
+                antes: None,
+                clase: ClaseCambio::Nuevo,
+                mas: None,
+                menos: None,
+            };
+            let archivos: Vec<Cambio> = van.map(|p| uno(&p.0)).collect();
+            return Ok(Cambios { total: archivos.len() as u32, archivos });
+        }
         let ruta = desde.unwrap_or("HEAD").to_string();
         let archivos = vec![Cambio { ruta, antes: None, clase: ClaseCambio::Nuevo, mas: Some(1), menos: Some(0) }];
         Ok(Cambios { archivos, total: 1 })
     }
-    fn detalle(&self, _: &Path, _: Option<&str>, _: &str, _: Option<&str>) -> Result<Detalle, ErrorGit> {
-        Ok(Detalle::Binario)
+    fn detalle(&self, _: &Path, _: Option<&str>, ruta: &str, _: Option<&str>) -> Result<Detalle, ErrorGit> {
+        let puestos = self.6.lock().unwrap();
+        Ok(puestos.iter().find(|p| p.0 == ruta).map_or(Detalle::Binario, |p| p.1.clone()))
     }
     fn archivo(&self, _: &Path, _: &str) -> Result<Detalle, ErrorGit> {
         Ok(Detalle::Binario)

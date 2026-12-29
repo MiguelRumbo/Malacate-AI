@@ -13,6 +13,7 @@ mod medir;
 mod paquete;
 mod repositorio;
 mod resultados;
+mod revisar;
 mod turno;
 mod vida;
 

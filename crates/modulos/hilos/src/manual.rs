@@ -23,11 +23,11 @@ partes no pueden tocar lo mismo. Lo que dependa de otra parte, ábrelo cuando es
 
 const SOLO: &str = "Los hilos se abren al pedirlos. Después de abrirlos, dile a la persona qué abriste y termina tu \
 turno: no te quedes esperando. Malacate te escribe cuando acaben todos, con lo que entregó cada uno. Revísalo entonces. \
-Con «ver_hilos» sabes cómo van; con «escribir_a_hilo» mandas una corrección o más trabajo al que ya conoce esa parte; \
+Con «ver_hilos» sabes cómo van; con «ver_cambios» lees lo que cambió cada uno, sin abrir su rama; con «escribir_a_hilo» mandas una corrección o más trabajo al que ya conoce esa parte; \
 con «detener_hilo» lo paras.";
 
 const CON_PERMISO: &str = "Lo que pidas con «abrir_hilos» queda como propuesta y la persona decide qué se abre. Con \
-«ver_hilos» sabes cómo van.";
+«ver_hilos» sabes cómo van y con «ver_cambios» lees lo que cambió cada uno, sin abrir su rama.";
 
 const AL_FINAL: &str = "La persona junta con el proyecto lo que hizo cada hilo, con el botón «Juntar». Dile cuáles están \
 listos y en qué orden conviene. No unas tú sus ramas ni publiques, salvo que ella te lo pida.";

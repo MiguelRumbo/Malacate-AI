@@ -145,6 +145,7 @@ Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes
 - **Abrir:** guarda la propuesta y, si procede, abre las partes por el mismo camino que la persona. Si detiene el principal mientras se crean las copias, se detiene lo que ya se abrió.
 - **`hilos.dirigido`:** salió de una propuesta en un proyecto en `Solo`; al quedar quieto entrega por su cuenta. **`hilos.debe`:** el principal espera lo que haga, por haberlo abierto o haberle escrito.
 - **Seguir:** al quedar quieto cualquier hilo del proyecto se mira si alguno de los que `debe` sigue ocupado. Si no, y el principal está listo y sin cola, se le manda `Retoma`. Si el principal trabajaba, se mira cuando acabe. Lo que ya viajó en un mensaje suyo no se avisa otra vez.
+- **Leer los cambios** (`revisar.rs`, [ADR 0051](../adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)): la misma comparación de «Cambios», en texto. No enseña archivos con nombre de credencial, tapa los secretos con forma conocida y se corta a 40 000 caracteres o 20 segundos; lo que no cabe se nombra.
 - **Modo:** el de un encargo es el más estricto entre el del principal, el del proyecto hoy y el último del hilo.
 
 ## Propuestas

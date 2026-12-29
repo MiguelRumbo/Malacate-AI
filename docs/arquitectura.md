@@ -311,4 +311,5 @@ stateDiagram-v2
 - [0014: contexto, reglas y rescate de copias](adr/0014-contexto-y-rescate.md)
 - [0046: OpenCode, con modelos de este equipo, y GitHub Copilot](adr/0046-opencode-y-copilot.md)
 - [0050: Copilot en Windows, sin encerrar y solo en Abierto](adr/0050-copilot-en-windows.md)
+- [0051: El chat principal lee los cambios de un hilo con una herramienta](adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)
