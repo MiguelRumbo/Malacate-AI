@@ -205,6 +205,6 @@ RF-20, RF-21 y RF-35. Pruebas negativas: regla contradictoria, solicitud vencida
 
 - La pantalla escribe como `\u{…}` los caracteres invisibles, de control y de dirección de la acción y del motivo (`visible`, en `app/src/ui/BloqueGrana.tsx`). Un salto de línea en un comando se ve como salto; dentro de una ruta, como `\n`.
 - Una acción cuya ruta no es texto válido no se puede guardar: `pedir` devuelve error y la acción no procede.
-- **El filtro lee `\` como Bash.** En PowerShell, `"a\"` termina ahí: en `git commit -m "a\"; git push; "b"` el `git push` no se ve. En Auto la segunda mirada sí pregunta; en Acceso completo pasaría. Se vio con el filtro, sin correrlo con una IA.
+- El filtro lee cada comando dos veces, como Bash y como PowerShell, y basta que una vea algo delicado: cada consola cierra las comillas a su modo. Por eso puede preguntar de más por un texto con comillas raras. Se comparó con las dos consolas reales y miles de comandos al azar; de los que sí corrían, queda sin ver uno de cada varios miles, con comillas a medias que nadie escribe.
 - El filtro depende de los hooks de cada CLI: hay que repetir la prueba al subir de versión.
 - Instalar librerías sin preguntar acepta cierto riesgo; se puede cambiar por proyecto.
