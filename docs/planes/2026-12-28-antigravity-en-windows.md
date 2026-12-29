@@ -1,6 +1,6 @@
 # Antigravity en Windows
 
-**Estado:** propuesto; espera la aprobación de MiguelRumbo. Se apoya en lo [medido con el programa real](../investigacion/2026-12-26-antigravity-en-windows.md).
+**Estado:** aprobado por MiguelRumbo el 2026-12-28, con las dos recomendaciones. Construidas las tareas 2 a 7; faltan la 1 y la 8, que necesitan su cuenta. **No se une a `main` sin la 1.** Se apoya en lo [medido con el programa real](../investigacion/2026-12-26-antigravity-en-windows.md).
 
 ## Qué verá la persona
 
@@ -40,12 +40,13 @@ Orden: 1, 2, 3, 4; después 5 y 6 a la vez; 7 y 8. La 2 a la 6 se pueden constru
 
 La 8 gasta unos 4 mensajes de Antigravity. Se pide permiso en ese momento.
 
-## Por decidir
+## Decidido por MiguelRumbo
 
-1. **¿Se ofrece Acceso completo?** Recomendado: sí, con el filtro, igual que las demás IAs en Abierto.
-2. **¿Y en un proyecto que no está en Abierto?** Recomendado: no se ofrece, y se explica. Malacate no cambia el aislamiento por su cuenta.
+1. **¿Se ofrece Acceso completo?** Sí, con el filtro, igual que las demás IAs en Abierto.
+2. **¿Y en un proyecto que no está en Abierto?** No se ofrece, y se explica. Malacate no cambia el aislamiento por su cuenta.
 
 ## Riesgos
 
 - Sin bloqueo, un programa que ella ejecute puede tocar lo mismo que la persona. El filtro lee el comando, no lo que hace por dentro. Es igual que Claude y Codex en Abierto.
+- Antigravity corre sin preguntar los ganchos, conectores y complementos que traiga el proyecto. Se vio al construir: si los trae, no se abre salvo en Acceso completo ([ADR 0048](../adr/0048-antigravity-en-windows.md)).
 - Google puede cambiar sus preguntas o sus ganchos: por eso las tareas 4 y 7 usan el programa real.

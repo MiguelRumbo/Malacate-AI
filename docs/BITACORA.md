@@ -1046,3 +1046,16 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Pruebas automáticas en esta PC:** 483 pasan y 27 fallan, ninguna de OpenCode ni de Copilot; antes fallaban 26. La de cinco mil archivos pasa sola. `rf_18_todas_agotadas_espera_y_sigue_sola` y `rf_28_no_reintenta_sin_fin` fallan siempre por plazos cortos para Windows: con más tiempo pasan. Otras vistas: saltos de línea de Git, permiso para crear enlaces y ventana al frente.
 **Sin comprobar:** Copilot con una cuenta, OpenCode con un modelo real, y las dos desde la ventana de Malacate en Windows.
 **Pendiente:** que las pruebas pasen completas en esta PC.
+
+## 2026-12-28: Antigravity en Windows, construida
+
+- [MiguelRumbo] Aprueba el plan: Acceso completo sí, con el filtro; fuera de Abierto no.
+- [Claude→MiguelRumbo] Sin encerrar y solo en Abierto → [ADR 0048](adr/0048-antigravity-en-windows.md).
+- [Claude] Si el proyecto trae ganchos, conectores o complementos, no se abre salvo en Acceso completo. No estaba en el plan: al medirla se vio que los corre sin preguntar.
+- [Claude] El escudo ya no dice «menos Antigravity» donde no se abre: no hay nada sin bloqueo.
+
+**Hecho:** tareas 2 a 7 del [plan](planes/2026-12-28-antigravity-en-windows.md).
+**Comprobado:** con `agy` 1.6.4 real y un modelo de mentira, en los cuatro modos: el filtro ve cada comando antes que las preguntas, un no se cumple, retoma la conversación, lo de un ayudante también se revisa y un gancho ajeno no gana. El aviso y el motivo se vieron en la pantalla simulada.
+**Sin comprobar:** su sesión con la carpeta de Malacate, un modelo real y la ventana de verdad. El flujo de GitHub, hasta que haya pull request.
+**Pendiente:** la tarea 1, con la cuenta de MiguelRumbo, antes de unirla a `main`; y la 8, unos 4 mensajes con su permiso.
+**Pruebas automáticas en esta PC:** pantalla, 292 de 292. Motor, las fallas conocidas de esta PC y cuatro más que no son de este cambio: dos de pipelines (`rf_60`) por la carga, que pasan solas, y dos de conectores (`rf_50`) solo desde Git Bash, por usar su `curl` y no el de Windows; desde PowerShell pasan.
