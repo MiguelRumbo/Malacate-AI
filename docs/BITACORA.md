@@ -1194,7 +1194,7 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 ## 2026-12-29: cinco mejoras vistas en T3 Code (RF-106 a RF-110)
 
-- [MiguelRumbo] Las cinco. [Claude] Cómo se arman → [ADR 0052](adr/0052-avisos-del-sistema.md), [0053](adr/0053-deshacer-el-ultimo-turno.md), [0054](adr/0054-preparar-la-copia-de-cada-hilo.md) y [0055](adr/0055-vigilar-un-pull-request.md).
+- [MiguelRumbo] Las cinco. [Claude] Cómo se arman → [ADR 0052](adr/0052-avisos-del-sistema.md), [0053](adr/0053-deshacer-un-turno.md), [0054](adr/0054-preparar-la-copia-de-cada-hilo.md) y [0055](adr/0055-vigilar-un-pull-request.md).
 - **Probadas en la app en Windows 11,** con IAs y GitHub de ejemplo y datos aparte. La copia nació con sus librerías con `npm` de verdad. Deshacer quitó el archivo y volvió a ponerlo. Ctrl+K encontró «botón» al escribir «boton». La vigilancia le escribió al hilo, y cuando la IA quiso publicar, Malacate preguntó. Windows recibió los avisos con su texto.
 - **Lo que enseñó la prueba, ya corregido:** en la demostración, la vigilancia le preguntaba al GitHub real; y el buscador nuevo compartía el nombre de su estilo con el de «Cambios» (L-0035).
 - **También:** las pruebas de «IAs» del pull request 28 pedían la cuota de Copilot donde no hay cuenta. Se quitó de ahí; se corre a mano.
