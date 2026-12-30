@@ -791,6 +791,8 @@ pub struct GitRoto(
     pub AtomicBool,
     /// Lo que cambió una copia: su ruta, lo de adentro y si falta guardarlo.
     pub Mutex<Vec<(String, Detalle, bool)>>,
+    /// De qué marca a cuál se regresó.
+    pub Mutex<Vec<(String, String)>>,
 );
 
 impl Git for GitRoto {
@@ -897,6 +899,10 @@ impl Git for GitRoto {
     }
     fn poner(&self, _: &Path, _: &str) -> Result<(), ErrorGit> {
         Ok(())
+    }
+    fn regresar(&self, _: &Path, de: &str, a: &str) -> Result<Vec<String>, ErrorGit> {
+        self.7.lock().unwrap().push((de.into(), a.into()));
+        Ok(Vec::new())
     }
     fn soltar_marcas(&self, _: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
         self.4.lock().unwrap().retain(|m| !marcas.contains(m));

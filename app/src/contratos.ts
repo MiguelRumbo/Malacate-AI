@@ -201,7 +201,11 @@ nube: boolean,
 /**
  * Preguntar a GitHub si hay una versión nueva de Malacate. Instalarla siempre lo decide la persona.
  */
-buscar_versiones: boolean, };
+buscar_versiones: boolean, 
+/**
+ * Un aviso del sistema si algo termina o falta la persona, y Malacate no está al frente.
+ */
+avisar: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
@@ -408,6 +412,20 @@ export type Apertura = { abiertos: Array<Abierto>,
  */
 fallas: Array<[string, ErrorHilos]>, };
 
+export type Deshacible = { 
+/**
+ * El último turno que dejó cambios. `None`: no hay, o no se sabe cómo estaban los archivos.
+ */
+deshacer: number | null, 
+/**
+ * Todo lo que cambió desde antes de ese turno, también lo que cambió la persona. Es lo que regresaría.
+ */
+cambios: Cambios, 
+/**
+ * Lo último que se deshizo, si nadie ha trabajado después.
+ */
+rehacer: number | null, };
+
 export type Entrega = { hilo: number, titulo: string, 
 /**
  * La última que trabajó en él.
@@ -518,7 +536,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**

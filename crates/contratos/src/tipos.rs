@@ -97,6 +97,7 @@ fn tipos_de_pantalla_al_dia() {
         Abierto,
         Parte,
         Apertura,
+        Deshacible,
         Entrega,
         Envio,
         EnCola,

@@ -44,7 +44,9 @@ function resumen(eventos: Evento[], ques: string[]) {
   const archivos = new Set(ques.flatMap(archivosDe)).size;
   const comandos = ques.filter((q) => comandoDe(q) !== null).length;
   const partes = [archivos > 0 && t.archivos(archivos), comandos > 0 && t.comandos(comandos)].filter((p) => p !== false);
-  return t.y([t.trabajo(Math.floor((eventos.at(-1)!.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
+  // Deshacer se anota en el turno, pero mucho después.
+  const fin = eventos.find((e) => e.contenido.tipo === "Fin" || e.contenido.tipo === "Interrumpido") ?? eventos.at(-1)!;
+  return t.y([t.trabajo(Math.floor((fin.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
 }
 
 function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, LineaPermiso }: Props) {
@@ -174,6 +176,12 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
       salida.push(
         <p key={numero} className="hilo-nota">
           {textos.bifurcar.desde}
+        </p>,
+      );
+    else if (c.tipo === "Deshecho" || c.tipo === "Rehecho")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {c.tipo === "Deshecho" ? textos.deshacer.hecho(c.dato.archivos) : textos.deshacer.rehecho}
         </p>,
       );
     else if (c.tipo === "ImagenesSinVer")

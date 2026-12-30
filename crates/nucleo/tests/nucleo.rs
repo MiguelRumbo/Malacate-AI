@@ -150,6 +150,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             escritorio: false,
             nube: false,
             buscar_versiones: true,
+            avisar: true,
         }
     );
     nucleo::guardar_ajustes(
@@ -170,6 +171,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             escritorio: false,
             nube: false,
             buscar_versiones: true,
+            avisar: true,
         },
     )
     .unwrap();
@@ -191,6 +193,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             escritorio: true,
             nube: true,
             buscar_versiones: false,
+            avisar: false,
         },
     )
     .unwrap();
@@ -214,6 +217,7 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             escritorio: true,
             nube: true,
             buscar_versiones: false,
+            avisar: false,
         }
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();

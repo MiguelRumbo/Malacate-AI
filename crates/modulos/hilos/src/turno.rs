@@ -1,6 +1,7 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
 use crate::conectores::{Consulta, Nombrada, PLAZO, Quien, con_su_nombre, presentar};
+use crate::deshacer::DESHECHO;
 use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
@@ -601,8 +602,14 @@ impl Interno {
         let (aprobado, conoce) = aprobado(dado.as_ref(), sabia);
         sabe.instrucciones = conoce;
         let dados = dado.filter(|_| aprobado.is_some()).map(|d| d.archivos).unwrap_or_default();
-        let antes_del_mensaje: Vec<&str> =
-            paquete.iter().map(|p| p.texto.as_str()).chain(nuevas.as_deref()).chain(aprobado.as_deref()).collect();
+        let deshecho = self.repo.hechos(hilo).map_err(fallo)?.first().is_some_and(|h| h.deshecho.is_some());
+        let antes_del_mensaje: Vec<&str> = paquete
+            .iter()
+            .map(|p| p.texto.as_str())
+            .chain(nuevas.as_deref())
+            .chain(aprobado.as_deref())
+            .chain(deshecho.then_some(DESHECHO))
+            .collect();
         let mensaje = if antes_del_mensaje.is_empty() {
             texto
         } else {

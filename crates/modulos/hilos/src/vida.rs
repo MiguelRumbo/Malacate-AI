@@ -133,7 +133,7 @@ impl Interno {
         })
     }
 
-    fn sin_ayudantes_trabajando(&self, activos: &Activos, padre: i64) -> Result<(), ErrorHilos> {
+    pub(crate) fn sin_ayudantes_trabajando(&self, activos: &Activos, padre: i64) -> Result<(), ErrorHilos> {
         for ayudante in self.repo.ayudantes(padre)? {
             if self.ocupado(activos, &ayudante)? {
                 return Err(ErrorHilos::Ocupado);

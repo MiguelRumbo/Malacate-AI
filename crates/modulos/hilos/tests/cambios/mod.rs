@@ -152,3 +152,36 @@ fn rf_40_las_notas_se_guardan_y_viajan_en_un_mensaje() {
     assert!(!mensaje.contains("Sobra"));
     assert_eq!(mundo.hilos.notas(mundo.hilo).unwrap(), []);
 }
+
+#[test]
+fn rf_107_deshacer_regresa_al_punto_del_turno_y_la_ia_se_entera() {
+    let mundo = Mundo::nuevo();
+    let nada = mundo.hilos.deshacible(mundo.hilo).unwrap();
+    assert_eq!((nada.deshacer, nada.rehacer), (None, None));
+    turno(&mundo, "uno");
+    turno(&mundo, "dos");
+    let puntos = mundo.git.4.lock().unwrap().clone();
+    let segundo = mundo.hilos.deshacible(mundo.hilo).unwrap().deshacer.unwrap();
+    assert_eq!(mundo.hilos.deshacer(mundo.hilo, segundo - 1), Err(ErrorHilos::SinPunto), "no es el que se vio");
+    mundo.hilos.deshacer(mundo.hilo, segundo).unwrap();
+    let (de, a) = mundo.git.7.lock().unwrap().last().cloned().unwrap();
+    assert_eq!(a, puntos[1]);
+
+    // Se puede rehacer, o deshacer también el anterior.
+    let ve = mundo.hilos.deshacible(mundo.hilo).unwrap();
+    assert_eq!((ve.deshacer, ve.rehacer), (Some(segundo - 1), Some(segundo)));
+    mundo.hilos.rehacer(mundo.hilo, segundo).unwrap();
+    assert_eq!(mundo.git.7.lock().unwrap().last().unwrap().1, de);
+    let ve = mundo.hilos.deshacible(mundo.hilo).unwrap();
+    assert_eq!((ve.deshacer, ve.rehacer), (Some(segundo), None));
+
+    mundo.hilos.deshacer(mundo.hilo, segundo).unwrap();
+    turno(&mundo, "tres");
+    let mensajes = mundo.claude.registro.mensajes();
+    assert!(mensajes.last().unwrap().contains("la persona deshizo"), "{mensajes:?}");
+    assert_eq!(mundo.hilos.deshacible(mundo.hilo).unwrap().rehacer, None, "ya se trabajó encima");
+    turno(&mundo, "cuatro");
+    assert!(!mundo.claude.registro.mensajes().last().unwrap().contains("la persona deshizo"));
+    let eventos = mundo.hilos.historia(mundo.hilo, None, 100).unwrap();
+    assert_eq!(eventos.iter().filter(|e| matches!(e.contenido, Contenido::Deshecho { archivos: 1 })).count(), 2);
+}

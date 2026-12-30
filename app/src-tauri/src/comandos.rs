@@ -155,6 +155,21 @@ pub fn bifurcar(taller: State<'_, Taller>, hilo: i64, turno: i64, titulo: String
 }
 
 #[tauri::command(async)]
+pub fn deshacible(taller: State<'_, Taller>, hilo: i64) -> Result<Deshacible, ErrorHilos> {
+    taller.hilos.deshacible(hilo)
+}
+
+#[tauri::command(async)]
+pub fn deshacer(taller: State<'_, Taller>, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+    taller.hilos.deshacer(hilo, turno)
+}
+
+#[tauri::command(async)]
+pub fn rehacer(taller: State<'_, Taller>, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+    taller.hilos.rehacer(hilo, turno)
+}
+
+#[tauri::command(async)]
 pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
     if let Some(pull) = nuevo.pull {
         let traido =

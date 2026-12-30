@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.22.0.
+//! Contrato de `hilos`, versión 0.23.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -279,6 +279,12 @@ pub enum Contenido {
     PropuestaAbierta {
         propuesta: i64,
     },
+    /// La persona regresó los archivos a como estaban antes de lo último que se trabajó. Cuántos.
+    Deshecho {
+        archivos: u32,
+    },
+    /// Se arrepintió: volvieron a como estaban al deshacer.
+    Rehecho,
     /// Pidió un ayudante.
     Ayudante {
         hilo: i64,
@@ -287,6 +293,18 @@ pub enum Contenido {
         por_que: String,
     },
     Fin,
+}
+
+/// Lo que se puede deshacer o rehacer ahora en un hilo.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Deshacible {
+    /// El último turno que dejó cambios. `None`: no hay, o no se sabe cómo estaban los archivos.
+    pub deshacer: Option<i64>,
+    /// Todo lo que cambió desde antes de ese turno, también lo que cambió la persona. Es lo que regresaría.
+    pub cambios: Cambios,
+    /// Lo último que se deshizo, si nadie ha trabajado después.
+    pub rehacer: Option<i64>,
 }
 
 /// Un hilo que la IA propone abrir.
@@ -582,6 +600,11 @@ pub trait Hilos: Send + Sync {
     fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos>;
     /// La persona lo tiene a la vista.
     fn visto(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    fn deshacible(&self, hilo: i64) -> Result<Deshacible, ErrorHilos>;
+    /// Regresa los archivos a como estaban antes de ese turno, que tiene que ser el de `deshacible`. No toca commits ni lo que
+    /// Git ignora. Devuelve los que dejó igual por ser muy grandes.
+    fn deshacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
+    fn rehacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos>;
     /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
     fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos>;

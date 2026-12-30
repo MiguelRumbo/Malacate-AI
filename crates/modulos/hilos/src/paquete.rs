@@ -131,6 +131,14 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
             Contenido::Dictamen(d) => {
                 salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&crate::vida::redactado(&d)))
             }
+            Contenido::Deshecho { .. } => salida
+                .iter_mut()
+                .last()
+                .into_iter()
+                .for_each(|i| i.hizo.push("La persona deshizo estos cambios".into())),
+            Contenido::Rehecho => {
+                salida.iter_mut().last().into_iter().for_each(|i| i.hizo.push("La persona los volvió a poner".into()))
+            }
             Contenido::Texto(texto) => salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&texto)),
             Contenido::AccionInicia { id, que } => {
                 let que = match acabaron.get(&id) {

@@ -98,6 +98,7 @@ mod sin_git {
             detalle(&Path, Option<&str>, &str, Option<&str>) -> Result<Detalle, ErrorGit>;
             archivo(&Path, &str) -> Result<Detalle, ErrorGit>;
             marcar(&Path) -> Result<Option<String>, ErrorGit>;
+            regresar(&Path, &str, &str) -> Result<Vec<String>, ErrorGit>;
             poner(&Path, &str) -> Result<(), ErrorGit>;
             soltar_marcas(&Path, &[String]) -> Result<(), ErrorGit>;
             publicado(&Path) -> Result<Option<Publicado>, ErrorGit>;

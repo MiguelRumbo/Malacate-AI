@@ -27,7 +27,7 @@ fn recortado(texto: &str) -> String {
 
 impl Interno {
     /// Dónde están ahora sus archivos, también en la papelera.
-    fn carpeta_de(&self, hilo: &Hilo) -> Result<PathBuf, ErrorHilos> {
+    pub(crate) fn carpeta_de(&self, hilo: &Hilo) -> Result<PathBuf, ErrorHilos> {
         let proyecto = self.proyecto(hilo.proyecto)?;
         match hilo.situacion {
             Situacion::Vaciado => Err(ErrorHilos::NoExiste),

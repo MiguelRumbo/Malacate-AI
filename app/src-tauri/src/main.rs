@@ -7,6 +7,7 @@ mod demo;
 mod demo_conector;
 mod demo_github;
 mod demo_nube;
+mod notificar;
 mod portapapeles;
 mod taller;
 mod vista;
@@ -83,6 +84,9 @@ fn main() -> ExitCode {
             comandos::retomar_copia,
             comandos::abrir_hilo,
             comandos::bifurcar,
+            comandos::deshacible,
+            comandos::deshacer,
+            comandos::rehacer,
             comandos::abrir_propuesta,
             comandos::manual,
             comandos::ensayar_reparto,
@@ -409,6 +413,7 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         // En Windows se queda con el arrastre y no deja ordenar las reglas.
         .disable_drag_drop_handler()
         .build()?;
+    notificar::vigilar(app);
     let app = app.clone();
     ventana.on_window_event(move |evento| {
         if let WindowEvent::CloseRequested { api, .. } = evento {

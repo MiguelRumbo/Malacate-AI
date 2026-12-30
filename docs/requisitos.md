@@ -133,6 +133,8 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-103 | Que el chat principal vea, corrija y detenga hilos | delegacion, hilos, app | Solo los de su proyecto; se ve quién escribió; nunca con más libertad que él; lo que detuvo la persona no lo reanuda |
 | RF-104 | Plegar los medidores, uno por uno o todos | app | Plegada, cada IA enseña la ventana más cerca de acabarse; con todo plegado se dice cuántas están sin cuota; se recuerda al volver a abrir |
 | RF-105 | Ver lo que lleva en el mes una IA sin límite propio, con un tope que pone la persona | app, consumo | Es lo que contó Malacate y lo dice; sin dato no hay medidor; el tope avisa y no detiene |
+| RF-106 | Un aviso del sistema si un hilo termina, se detiene o falta la persona, con Malacate detrás | app | Al frente no avisa; lo que llega junto sale en uno; no lleva lo que dijo la IA; se apaga |
+| RF-107 | Deshacer los cambios de archivos del último turno, y rehacerlos | git, hilos | Antes enseña cuáles; no toca commits ni lo ignorado; si falla, todo queda como estaba; la IA se entera |
 
 ## Cómo debe comportarse
 

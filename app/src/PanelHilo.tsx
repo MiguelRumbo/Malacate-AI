@@ -76,7 +76,7 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, c
       {...panel}
     >
       {pestana === "cambios" ? (
-        <Cambios puente={puente} hilo={hilo.id} principal={principal} periodo={periodo} alPeriodo={setPeriodo} cambios={alDia.cambios} error={alDia.error} version={alDia.version} envio={envio} revisores={revisores} />
+        <Cambios puente={puente} hilo={hilo.id} principal={principal} periodo={periodo} alPeriodo={setPeriodo} cambios={alDia.cambios} error={alDia.error} version={alDia.version} envio={envio} revisores={revisores} ocupado={estado !== "Listo" && estado !== "Interrumpido"} releer={() => void leer()} />
       ) : pestana === "archivos" ? (
         <ArchivosHilo puente={puente} hilo={hilo.id} cambios={alDia.cambios?.archivos ?? []} version={alDia.version} />
       ) : pestana === "terminal" ? (

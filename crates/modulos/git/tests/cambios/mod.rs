@@ -267,3 +267,62 @@ fn rf_81_una_copia_nueva_queda_como_en_la_marca() {
     assert_eq!(fs::read_to_string(r.join("a.txt")).unwrap(), "después\n");
     assert!(ModuloGit.poner(&copia, "--quiet").is_err());
 }
+
+#[test]
+fn rf_107_regresar_deja_los_archivos_como_antes_del_turno() {
+    let t = tempdir().unwrap();
+    let r = con_copias(t.path(), &[]);
+    let r = r.as_path();
+    escribir(r, ".gitignore", "ignorado.txt\n");
+    escribir(r, "a.txt", "guardado\n");
+    escribir(r, "borrado.txt", "x\n");
+    guardar(r, "dos");
+    escribir(r, "a.txt", "de la persona\n");
+    escribir(r, "suelto ñ.txt", "n\n");
+    let antes = ModuloGit.marcar(r).unwrap().unwrap();
+
+    escribir(r, "a.txt", "de la IA\n");
+    fs::remove_file(r.join("borrado.txt")).unwrap();
+    fs::remove_file(r.join("suelto ñ.txt")).unwrap();
+    fs::create_dir_all(r.join("nueva/dentro")).unwrap();
+    escribir(r, "nueva/dentro/b.txt", "b\n");
+    escribir(r, "ignorado.txt", "sigue\n");
+    fs::write(r.join("enorme.bin"), vec![0; 6 * 1024 * 1024]).unwrap();
+    // Aunque la IA lo haya guardado en un commit.
+    salida(r, &["add", "a.txt"]);
+    salida(r, &["commit", "-qm", "de la IA"]);
+    let commit = salida(r, &["rev-parse", "HEAD"]);
+    let ahora = ModuloGit.marcar(r).unwrap().unwrap();
+
+    assert_eq!(ModuloGit.regresar(r, &ahora, &antes).unwrap(), ["enorme.bin"]);
+    let leer = |ruta: &str| fs::read_to_string(r.join(ruta)).unwrap().replace("\r\n", "\n");
+    assert_eq!(leer("a.txt"), "de la persona\n");
+    assert_eq!(leer("suelto ñ.txt"), "n\n");
+    assert_eq!(leer("borrado.txt"), "x\n");
+    assert_eq!(leer("ignorado.txt"), "sigue\n");
+    assert!(!r.join("nueva").exists());
+    assert!(r.join("enorme.bin").exists(), "lo que no cabe en una marca no se borra");
+    assert_eq!(salida(r, &["rev-parse", "HEAD"]), commit);
+
+    ModuloGit.regresar(r, &antes, &ahora).unwrap();
+    assert_eq!(leer("a.txt"), "de la IA\n");
+    assert_eq!(leer("nueva/dentro/b.txt"), "b\n");
+    assert!(!r.join("borrado.txt").exists() && !r.join("suelto ñ.txt").exists());
+    assert!(ModuloGit.regresar(r, "--quiet", &antes).is_err());
+}
+
+#[test]
+fn rf_107_si_no_se_puede_regresar_queda_como_estaba() {
+    let t = tempdir().unwrap();
+    let r = con_copias(t.path(), &[]);
+    let r = r.as_path();
+    escribir(r, "a.txt", "antes\n");
+    let antes = ModuloGit.marcar(r).unwrap().unwrap();
+    escribir(r, "a.txt", "después\n");
+    let ahora = ModuloGit.marcar(r).unwrap().unwrap();
+    let inventada = "0".repeat(40);
+    assert!(ModuloGit.regresar(r, &ahora, &inventada).is_err());
+    assert_eq!(fs::read_to_string(r.join("a.txt")).unwrap().trim(), "después");
+    assert!(ModuloGit.regresar(r, &ahora, &antes).unwrap().is_empty());
+    assert_eq!(fs::read_to_string(r.join("a.txt")).unwrap().trim(), "antes");
+}

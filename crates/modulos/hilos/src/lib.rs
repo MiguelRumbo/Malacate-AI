@@ -4,6 +4,7 @@ mod ayudantes;
 mod bifurcar;
 mod cambios;
 mod conectores;
+mod deshacer;
 mod dirigir;
 mod espacio;
 mod imagenes;
@@ -575,6 +576,18 @@ impl Hilos for ModuloHilos {
         let proyecto = self.0.proyecto(proyecto)?;
         let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea));
         Ok(self.0.servicios.reparto.elegir(&caso))
+    }
+
+    fn deshacible(&self, hilo: i64) -> Result<Deshacible, ErrorHilos> {
+        self.0.deshacible(hilo)
+    }
+
+    fn deshacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+        self.0.deshacer(hilo, turno)
+    }
+
+    fn rehacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+        self.0.rehacer(hilo, turno)
     }
 
     fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos> {

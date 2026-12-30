@@ -37,10 +37,11 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Agenda | Hoy y los seis días que siguen, un día, o la lista con su interruptor, cómo le fue la última vez y cuánto puede gastar | `modulos/agenda/` |
 | Panel del hilo | A la derecha, con cuatro pestañas (Alt+1 a Alt+4). El borde se arrastra, doble clic vuelve a 432, y recuerda ancho y pestaña por proyecto en `localStorage`. Con menos de 1100 px cubre la conversación; con menos de 1280 empieza cerrado | `PanelHilo.tsx`, `ui/Panel.tsx`, `ui/recordar.ts` |
 | Panel: Detalles | Carpeta, rama, contexto, conectores, quién sigue si la IA se agota, archivos que hizo cada una y «Este equipo» | `modulos/hilos/Entorno.tsx`, `EsteEquipo.tsx` |
-| Panel: Cambios | Último turno, todo el hilo o sin guardar; un archivo a la vez, con comentario por línea y las notas sin enviar. Ampliado es la pantalla 07 del diseño | `modulos/git/Cambios.tsx`, `Codigo.tsx`, `Notas.tsx` |
+| Panel: Cambios | Último turno, todo el hilo o sin guardar; un archivo a la vez, con comentario por línea y las notas sin enviar. «Deshacer el último turno» enseña antes qué regresa (`Deshacer.tsx`). Ampliado es la pantalla 07 del diseño | `modulos/git/Cambios.tsx`, `Codigo.tsx`, `Notas.tsx` |
 | Panel: Archivos | Los de la copia, por carpeta o buscando, solo para leer | `modulos/git/ArchivosHilo.tsx` |
 | Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `comandos.ts` |
 | Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
+| Aviso del sistema | Con Malacate detrás: qué hilo terminó, se detuvo o te necesita. Al tocarlo trae la ventana ([ADR 0052](../adr/0052-avisos-del-sistema.md)) | `app/src-tauri/src/notificar.rs` |
 | Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Acceso completo solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
 | Extensiones, Docker, Bases de datos | Los interruptores; contenedores e imágenes; conexiones, tablas y consultas. Las dos últimas salen en la barra solo prendidas. La lista de contenedores se relee cada 4 segundos, solo a la vista | `modulos/extensiones/`, `modulos/docker/`, `modulos/bases/` |
 | Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |

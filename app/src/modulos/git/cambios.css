@@ -194,3 +194,29 @@
 .por-archivo > li > button[aria-expanded="true"] .cambios-flecha {
   transform: rotate(90deg);
 }
+
+.cambios-deshacer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cambios-deshacer p {
+  margin: 0;
+}
+
+.cambios-deshacer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cambios-deshacer li {
+  overflow-wrap: anywhere;
+}
+
+.cambios-deshacer-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

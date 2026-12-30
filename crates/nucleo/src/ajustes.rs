@@ -18,6 +18,7 @@ const NAVEGADOR: &str = "navegador";
 const ESCRITORIO: &str = "escritorio";
 const NUBE: &str = "nube";
 const BUSCAR_VERSIONES: &str = "buscar_versiones";
+const AVISAR: &str = "avisar";
 const VISTA: &str = "vista";
 const HILOS_MAXIMOS: u8 = 8;
 
@@ -56,6 +57,7 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
         escritorio: leer(ESCRITORIO)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.escritorio),
         nube: leer(NUBE)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.nube),
         buscar_versiones: leer(BUSCAR_VERSIONES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.buscar_versiones),
+        avisar: leer(AVISAR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.avisar),
     })
 }
 
@@ -79,6 +81,7 @@ pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> 
         (ESCRITORIO, ajustes.escritorio.to_string()),
         (NUBE, ajustes.nube.to_string()),
         (BUSCAR_VERSIONES, ajustes.buscar_versiones.to_string()),
+        (AVISAR, ajustes.avisar.to_string()),
     ];
     base.con(|c| {
         let mut guardar = c.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?1, ?2)")?;

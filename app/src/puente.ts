@@ -43,7 +43,7 @@ import type {
   DelProyecto,
   Decision,
   Desglose,
-  Detalle,
+  Deshacible, Detalle,
   Eleccion,
   EnCola,
   EncargoDePipeline,
@@ -172,6 +172,10 @@ export interface Puente {
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
   /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
   bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
+  deshacible(hilo: number): Promise<Deshacible>;
+  /** Devuelve los archivos que no se pudieron regresar. */
+  deshacer(hilo: number, turno: number): Promise<string[]>;
+  rehacer(hilo: number, turno: number): Promise<string[]>;
   /** Abre las partes de la propuesta de ese evento, como las dejó la persona. */
   abrirPropuesta(hilo: number, propuesta: number, partes: Nuevo[]): Promise<Apertura>;
   /** Lo que se le explica de Malacate a la IA del chat principal. */
@@ -464,6 +468,9 @@ export const puenteTauri: Puente = {
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
+  deshacible: (hilo) => pedir("deshacible", { hilo }),
+  deshacer: (hilo, turno) => pedir("deshacer", { hilo, turno }),
+  rehacer: (hilo, turno) => pedir("rehacer", { hilo, turno }),
   manual: (proyecto) => pedir("manual", { proyecto }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
@@ -778,7 +785,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -958,6 +965,15 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return { ...hilo };
     },
     async bifurcar() {
+      throw { tipo: "SinPunto" };
+    },
+    async deshacible() {
+      return { deshacer: null, cambios: { archivos: [], total: 0 }, rehacer: null };
+    },
+    async deshacer() {
+      throw { tipo: "SinPunto" };
+    },
+    async rehacer() {
       throw { tipo: "SinPunto" };
     },
     async abrirHilo(proyecto, { titulo, envio, agente }) {
