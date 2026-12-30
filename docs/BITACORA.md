@@ -1095,3 +1095,86 @@ También: en el disco `D:` de su máquina, Git no abre dentro del bloqueo de Win
 **Corregido:** `git commit -m "a\"; git push; "b"` pasaba en Acceso completo. Al buscar salieron más, también en Bash: `\\"`, un apóstrofo en un comentario, en un `<<FIN` o en un `@'…'@`, y comillas dentro de acentos graves.
 **Comprobado:** 80,000 comandos al azar contra el analizador de PowerShell, que no los corre: de 4,899 que correrían un `git push`, escapa 1. Con Bash real, 21,000 antes de los últimos cambios: escapaban 2, ya corregidos y fijos en las pruebas. En `permisos`, solo las 9 fallas conocidas de esta PC.
 **Pasó en el camino:** una tercera ronda con Bash creó más de mil procesos y agotó la memoria un momento. Se cerraron solo esos ([L-0033](LECCIONES.md)). Esa ronda no se repitió.
+
+## 2026-12-29: el chat principal abre y dirige hilos
+
+- [MiguelRumbo] Aprueba el [plan](planes/2026-12-29-hilos-automaticos.md): los hilos se abren solos con topes, junta la persona, instalar OpenCode, Copilot, Ollama y `gpt-oss:20b`, y hasta 13 mensajes de prueba.
+- [Claude→MiguelRumbo] Cómo se arma → [ADR 0049](adr/0049-el-chat-principal-abre-y-dirige-hilos.md).
+- [Claude] El manual va en el mensaje y se repite solo si cambia. Lo que la persona agrega vive en las reglas del proyecto.
+- [Claude] Si dos partes dicen que cambian lo mismo se rechaza todo el plan, no solo esas dos: abrir medio plan deja a la IA sin saber qué falta.
+
+**Hecho:** la parte B del plan (RF-100 a RF-103).
+**Comprobado:** con IAs simuladas y Git real, un mensaje abre dos hilos, entregan y el principal sigue una vez. Los topes, el modo más estricto, los secretos tapados, detener y volver a abrir la app tienen su prueba. Pantalla, 297 de 297. De Rust, las fallas conocidas de esta PC.
+**Sin comprobar:** si una IA real sigue el manual y usa bien las herramientas.
+
+## 2026-12-29: OpenCode con un modelo de verdad
+
+- [Claude] Un modelo local propone los hilos y no los abre: ya estaba decidido, y la prueba lo respalda. Con `gpt-oss:20b` planea bien, pero inventa rutas y pide herramientas que no existen.
+- [Claude] La `tarea` mal escrita de una parte cuenta como «otra»: solo ayuda a elegir la IA.
+
+**Comprobado en Windows 11, con `gpt-oss:20b` en Ollama y 64 000 de espacio (cabe entero en 16 GB de video):** crea un archivo; entiende el manual; propone dos hilos; los dos trabajan en su copia y guardan con un commit; entregan solos, y el chat principal sigue y revisa. Leer `.env`, `git push` y mirar fuera de la copia se preguntan. Gastó 0 mensajes de cuota.
+**Corregido:** su pensamiento salía como respuesta; listar nombres del proyecto pedía permiso si había un `.env`; las herramientas de hilos solo pasaban sin preguntar con Claude; el modelo no veía los campos de cada parte; el plan mostraba menos hilos de los abiertos.
+**Pasó en el camino:** OpenCode y Copilot habían quedado instalados solo dentro de la app de Claude ([L-0034](LECCIONES.md)). Se reinstalaron desde la terminal.
+**Sin comprobar:** el espacio de Ollama se puso con `OLLAMA_CONTEXT_LENGTH`, no con su ventana.
+
+## 2026-12-29: revisión de seguridad de los hilos automáticos
+
+- [Claude] Con OpenCode, listar algo de fuera del proyecto se pregunta sin mirar antes si existe: preguntar por una ruta de red ya le habla a otro equipo.
+
+**Corregido:** ese hueco, que abrió el arreglo de los listados de hoy y no llegó a `main`.
+**Comprobado en esta PC:** formato y clippy limpios; pantalla, 298 de 298; hilos, 159 de 160, con la falla conocida; motores, 115 de 115; delegación, proyectos y contratos, todas. Con todo a la vez, tres pruebas de hilos fallaron por la carga y solas pasan. En `git` (de 7 a 9) y `navegador` (2) también hay fallas, y este cambio no toca ese código: falta verlas en GitHub.
+**Sin comprobar:** Antigravity, Copilot y el relevo entre las cinco. En Windows, Antigravity solo trabaja en proyectos en Abierto, y el plan no lo decía. Copilot no lista modelos: falta iniciar sesión.
+
+## 2026-12-29: Antigravity, Copilot y el relevo entre las cinco
+
+- [MiguelRumbo] El proyecto de prueba puede pasar a Abierto para probar Antigravity, y a Acceso completo durante esa prueba. Al terminar quedó otra vez en Protegido y Auto.
+
+**Comprobado en Windows 11, con las cinco IAs reales:**
+- **Antigravity:** en Plan no crea nada; en Preguntar pide permiso; en Acceso completo crea sin preguntar. En los dos últimos, leer `.env` y `git push` se detienen.
+- **Copilot en Abierto:** crea, pide permiso para un comando que el filtro no entiende y conoce las herramientas de hilos. Se negó por su cuenta a leer `.env` y a publicar, también cuando se le explicó que era una prueba.
+- **Relevo:** OpenCode, Antigravity, Copilot, Claude, Codex, Antigravity y OpenCode en una misma conversación. Las cuatro a las que se les preguntó supieron una frase dicha a Copilot. Claude, Codex y Antigravity dijeron bien quién hizo qué; el modelo local olvidó a una.
+
+Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Codex 1.
+
+**Falla: Copilot no trabaja en Protegido en Windows.** Guarda su sesión en el Administrador de credenciales y el encierro no llega ahí, igual que Antigravity. Malacate pide iniciar sesión, y eso no lo arregla. Falta que MiguelRumbo decida.
+**Corregido:** Antigravity preguntaba para leer la guía de Malacate y para guardar su plan; Copilot listaba «Auto» dos veces.
+**Se vio de paso:** el plan completo de Antigravity queda en un archivo suyo que Malacate no muestra. En «Archivos que hicieron las IAs», un archivo que varias cambian sigue a nombre de la primera.
+**Sin comprobar:** el relevo se pidió cambiando la IA del proyecto, no agotando una cuota. Los hilos con IAs reales distintas son la parte C.
+
+## 2026-12-29: Copilot en Windows, solo en proyectos en Abierto
+
+- [MiguelRumbo] Que se abra solo en Abierto y la app explique por qué → [ADR 0050](adr/0050-copilot-en-windows.md).
+- [Claude] La regla es la misma de Antigravity, y el motivo ahora se dice en las dos: el aislamiento no deja alcanzar su sesión.
+- [Claude] También vale para quien entra con una variable o un proveedor propio, aunque técnicamente podría ir encerrado.
+
+**Comprobado en Windows 11:** aislamiento, 20 de 20; motores, 116 de 116; pantalla, 301 de 301; formato y clippy limpios. En la app, con el proyecto de prueba en Protegido y solo Copilot, ya no pide iniciar sesión: dice que solo trabaja en Abierto y por qué. No gastó mensajes.
+**Sin comprobar en la ventana:** el aviso de que en Abierto trabaja sin encerrar; lo cubre una prueba automática. Linux, hasta que corra en GitHub.
+
+## 2026-12-29: tres hilos con IAs reales distintas (parte C)
+
+- [MiguelRumbo] Subir la rama como borrador y hacer la prueba, de unos 20 mensajes. Gastó 12: Claude 7 y Codex 5. OpenCode corrió con un modelo local.
+
+**Comprobado en Windows 11, en Protegido:**
+- **Claude al frente:** abrió tres hilos (Codex el código, Claude las pruebas, OpenCode la guía), retomó solo cuatro veces y mandó tres mensajes al hilo de la guía: la sección pedida y dos correcciones.
+- **Codex al frente:** lo mismo con otros tres. Leyó y ejecutó las entregas, vio que OpenCode no había guardado su archivo en Git y se lo pidió.
+- **OpenCode al frente:** propone y espera el clic, como se decidió para un modelo local.
+- Un hilo se juntó con su botón. Las otras cinco ramas se unieron en una copia aparte: sin choques, y las 40 pruebas pasan.
+
+**Falla: con Claude al frente en Auto, la revisión queda a medias.** Su propio revisor automático, no Malacate, le negó leer dos de las tres ramas («Undermining Oversight»). Lo dijo, y revisó la guía con lo que el hilo contó. Por eso no vio que quedó con signos «+» de más. Falta decidir cómo se arregla.
+**Se vio de paso:** `git show rama:archivo` se pregunta cada vez, porque no se sabe qué archivo toca. Es prudente, pero cansa al revisar.
+**Corregido:** a OpenCode se le pegaba el `sleep 0;` que Malacate antepone, se acumulaba y se enseñaba a la persona.
+**En GitHub:** todo en verde en el primer envío, también lo que falla en esta PC.
+
+## 2026-12-29: el chat principal lee los cambios de un hilo (RF-103)
+
+- [MiguelRumbo] Agregar la herramienta → [ADR 0051](adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md). [Claude] `ver_cambios`: sin comandos ni permisos, dice qué falta guardar en Git y no enseña archivos con nombre de credencial.
+- **Probado con OpenCode y un modelo local, sin gastar:** la usó sin pedir permiso, nombró el archivo de claves de mentira sin enseñarlo y la clave no quedó en los datos de Malacate.
+- **Lo que enseñó la prueba:** con el formato de `diff`, el modelo tomó los «+» escritos en la guía por marcas y dijo que estaba bien. Ahora un archivo nuevo va tal cual y en los demás la marca va separada. Al repetir, los encontró; esa vez la pregunta ya decía que no había marcas.
+- **Falta:** repetirla con Claude al frente, que es donde estaba la falla. Gasta cuota.
+- **En esta PC** `hilos` falla en dos pruebas que ya fallaban, y en otras por tiempo de espera si corre con mucha carga; solas pasan.
+
+## 2026-12-29: Claude al frente ya revisa los hilos (RF-103)
+
+- [MiguelRumbo] Probarla con Claude, hasta 3 mensajes. Gastó 1.
+- Sin nombrarle la herramienta, usó `ver_cambios` en los tres hilos. Nada se la negó y no pidió permisos. Reconoció que antes dio por buena la guía sin haberla leído, y encontró los «+» y «>» de más con sus líneas, y una versión de Node mal puesta.
+- La conversación ya traía la respuesta de OpenCode sobre los «+», que pudo ayudarle; los demás hallazgos son suyos.

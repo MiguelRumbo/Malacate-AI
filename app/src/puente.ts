@@ -174,6 +174,8 @@ export interface Puente {
   bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
   /** Abre las partes de la propuesta de ese evento, como las dejó la persona. */
   abrirPropuesta(hilo: number, propuesta: number, partes: Nuevo[]): Promise<Apertura>;
+  /** Lo que se le explica de Malacate a la IA del chat principal. */
+  manual(proyecto: number): Promise<string>;
   /** Quién haría esa tarea ahora. No envía nada. */
   ensayarReparto(proyecto: number, tarea: Tarea): Promise<Eleccion>;
   /** Deja su resumen en el chat del proyecto. */
@@ -462,6 +464,7 @@ export const puenteTauri: Puente = {
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
+  manual: (proyecto) => pedir("manual", { proyecto }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
   juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
@@ -700,7 +703,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
     otros: [],
-    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto() },
+    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "" },
   }));
   const hilos = new Map<number, Hilo>();
   const eventos = new Map<number, Evento[]>();
@@ -828,7 +831,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   };
 
   // El primer proyecto ya trae conversación.
-  hilos.set(1, { id: 1, proyecto: 1, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null });
+  hilos.set(1, { id: 1, proyecto: 1, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false });
   anotar(1, { tipo: "Mensaje", dato: t.pedido });
   anotar(1, inicio("Claude"));
   anotar(1, { tipo: "Texto", dato: t.respuesta });
@@ -851,11 +854,11 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   }
   // Una propuesta y dos ayudantes en marcha, para verlos en el navegador.
   if (escena !== "relevo" && escena !== "espera") {
-    anotar(1, { tipo: "Propuesta", dato: t.propuesta.map((p) => ({ ...p })) });
+    anotar(1, { tipo: "Propuesta", dato: t.propuesta.map((p) => ({ ...p, archivos: [] })) });
     t.ayudantes.forEach(({ titulo, tarea, por_que }, i) => {
       const ia: Ia = i ? "Claude" : "Codex";
       const id = 900 + i;
-      hilos.set(id, { id, proyecto: 1, copia: `${t.copias.base}/${id}`, padre: 1, titulo, ia, situacion: "Abierto", estado: { tipo: "Trabajando" }, sin_ver: false, movido: null, antes: null, agente: i ? 3 : null });
+      hilos.set(id, { id, proyecto: 1, copia: `${t.copias.base}/${id}`, padre: 1, titulo, ia, situacion: "Abierto", estado: { tipo: "Trabajando" }, sin_ver: false, movido: null, antes: null, agente: i ? 3 : null, propuesta: null, dirigido: false });
       anotar(1, { tipo: "Ayudante", dato: { hilo: id, titulo, tarea, por_que } });
       anotar(id, { tipo: "Mensaje", dato: titulo });
       anotar(id, inicio(ia));
@@ -877,7 +880,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   const imagenes: Uint8Array[] = [];
   const enviar: Puente["enviar"] = async (hilo, envio) => {
     if (!envio.texto.trim()) throw { tipo: "TextoVacio" };
-    const enCola = { id: ++numero, envio };
+    const enCola = { id: ++numero, envio, autor: "Persona" as const };
     if (["Trabajando", "EsperaCuota"].includes(hiloDe(hilo).estado.tipo)) {
       colas.set(hilo, [...(colas.get(hilo) ?? []), enCola]);
       avisar({ tipo: "HiloCola", dato: { hilo } });
@@ -902,7 +905,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!nombre.trim()) throw { tipo: "NombreVacio" };
       if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
       const relevo = { solo: true, volver: false, esperar: true };
-      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto() } };
+      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "" } };
       carpeta = null;
       proyectos.push(proyecto);
       avisar({ tipo: "Proyecto", dato: proyecto });
@@ -939,7 +942,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ],
     async hiloPrincipal(proyecto) {
       // En el simulado el hilo principal lleva el número de su proyecto.
-      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null });
+      if (!hilos.has(proyecto)) hilos.set(proyecto, { id: proyecto, proyecto, copia: null, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false });
       return { ...hiloDe(proyecto) };
     },
     hilos: async (proyecto) => [...hilos.values()].filter((h) => h.proyecto === proyecto).map((h) => ({ ...h })),
@@ -950,7 +953,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async retomarCopia(proyecto, copia) {
       const ya = [...hilos.values()].find((h) => h.copia === copia);
       if (ya) return { ...ya };
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia, padre: null, titulo: null, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false };
       hilos.set(hilo.id, hilo);
       return { ...hilo };
     },
@@ -958,12 +961,15 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       throw { tipo: "SinPunto" };
     },
     async abrirHilo(proyecto, { titulo, envio, agente }) {
-      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente };
+      const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente, propuesta: null, dirigido: false };
       hilos.set(hilo.id, hilo);
       copias.push({ carpeta: hilo.copia!, rama: `hilo/${hilo.id}`, estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: Date.now() });
       anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
       trabajar(hilo.id, envio.texto, envio.ia);
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
+    },
+    async manual() {
+      return t.manual;
     },
     async abrirPropuesta(hilo, propuesta, partes) {
       const eventosDe = eventos.get(hilo) ?? [];

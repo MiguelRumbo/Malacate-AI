@@ -74,7 +74,7 @@ Es la segunda mirada: solo se usa cuando la propia IA pide permiso, en Plan, Pre
 | `make` sin objetivo o con `all`, `build`, `test`, `check`, `lint` | Cualquier otro objetivo, como `deploy` o `clean` |
 | Instalar librerías del registro en el proyecto | Instalar desde una dirección, una carpeta o para todo el equipo; usar después, en el mismo comando, una ruta que aún no existe |
 | Git: ver (también `git remote -v`, si la dirección no lleva un token), guardar, `--amend`, ramas, unir, `rebase`, `cherry-pick`, `revert`, `stash`, etiquetas, `fetch` y `pull` del remoto ya configurado | `push`, forzar, tirar cambios, `--no-verify`, `rebase -i`, traer de una dirección escrita en la orden, y `git checkout <archivo>`, que tira lo no guardado |
-| `malacate/delegar`, `malacate/estado`, `malacate/resultado` y `malacate/proponer_recuerdo`, que solo deja una propuesta | Toda conexión a internet y cualquier otra herramienta |
+| `malacate/delegar`, `malacate/estado`, `malacate/resultado`, `malacate/proponer_recuerdo`, que solo deja una propuesta, y las cuatro de hilos, con [sus límites](hilos.md#dirigir-hilos) | Toda conexión a internet y cualquier otra herramienta |
 
 También pregunta por:
 

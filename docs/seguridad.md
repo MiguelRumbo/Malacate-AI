@@ -47,7 +47,12 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Servidor de ayudantes | Una IA dice ser otro hilo para tener más permisos | Quién pide sale de la llave; lo que diga la IA no cuenta | RF-37 |
 | Servidor de ayudantes | Un mensaje enorme o a medias congela la app | Topes de tamaño, de tiempo y de conexiones a la vez | RF-37 |
 | Respuesta de un ayudante | Lo que escribió una IA da órdenes a otra | Se entrega delimitada como información | RF-37 |
-| Propuesta de hilos | La IA abre trabajo sin permiso o lo abre dos veces | Solo guarda una propuesta; la abre la persona, una sola vez | RF-30 |
+| Propuesta de hilos | La IA abre trabajo sin permiso o lo abre dos veces | Donde la persona lo prefiere, en Plan o con un modelo de este equipo, solo guarda una propuesta; cada una se abre una sola vez | RF-30, RF-101 |
+| Hilos automáticos | Un archivo o un hilo convence a la IA de abrir trabajo sin fin | La app pone los topes: 5 por turno, los de Ajustes a la vez, y seguir solo 5 veces por mensaje de la persona | RF-101, RF-102 |
+| Hilos automáticos | Un hilo dirige a otros, o a los de otro proyecto | Las herramientas solo se dan a la llave del chat principal y la app lo revisa otra vez; un hilo de otro proyecto no existe para él | RF-103 |
+| Hilos automáticos | Un encargo se hace pasar por la persona, lleva un secreto o da más libertad | Se guarda quién lo escribió y se ve; se tapa antes de guardarlo; vale el modo más estricto | RF-103 |
+| Hilos automáticos | Al revisar un hilo, sus claves llegan a otra IA, o un texto suyo da órdenes | `ver_cambios` no enseña archivos con nombre de credencial, tapa los secretos y marca el contenido como dato; solo da archivos que ese hilo cambió | RF-103 |
+| Hilos automáticos | La IA reanuda lo que la persona detuvo | Un hilo detenido no acepta encargos; detener el principal detiene lo que abrió | RF-103 |
 | Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
 | Consumo y horarios | Revelan cuándo, cuánto y con qué trabaja la persona | Solo números y los nombres de skills, plugins, conectores, herramientas y subagentes, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
 | Importar registros de una CLI | Se leen conversaciones de otros proyectos | Opcional y por proyecto; lista fija de campos numéricos | RF-65 |
@@ -142,6 +147,7 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - En Acceso completo corren también los hooks y servidores propios de la persona y del proyecto. Con «Abierto» no queda la pared del sistema; la pantalla lo avisa.
 - **Antigravity** crea archivos y cumple permisos guardados por la persona sin consultar. En Linux trabaja encerrada ([ADR 0012](adr/0012-encierro-de-antigravity.md)). Queda abierto: puede crear un archivo que lanza programas (se avisa al terminar), usar internet, llegar a servidores de desarrollo abiertos en este equipo y leer su propia sesión. Si se detiene y tarda más de 10 segundos, ese aviso no sale.
 - **Antigravity en Windows** trabaja sin encerrar, solo donde la persona eligió Abierto ([ADR 0048](adr/0048-antigravity-en-windows.md)). La cuidan el filtro y sus preguntas. No pregunta al leer el proyecto, usar su carpeta temporal ni buscar en internet: eso lo ve solo el filtro. Un proyecto podría traer ganchos que contesten por la persona; por eso con ellos no se abre, salvo en Acceso completo.
+- **Copilot en Windows** también trabaja sin encerrar, solo en Abierto ([ADR 0050](adr/0050-copilot-en-windows.md)). Lo frenan los permisos y el filtro.
 - Si la app muere de golpe, un comando que Claude o Codex ya habían abierto puede seguir hasta terminar.
 - Nada limita cuánto puede escribir una IA en total durante un turno muy largo.
 - El pull request no corre `cargo audit`; se corre a mano al cerrar cada corte.

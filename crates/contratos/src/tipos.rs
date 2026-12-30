@@ -100,6 +100,8 @@ fn tipos_de_pantalla_al_dia() {
         Entrega,
         Envio,
         EnCola,
+        Autor,
+        AbrirHilos,
         QueOcupa,
         GitDelHilo,
         Entorno,

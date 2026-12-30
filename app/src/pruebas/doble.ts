@@ -7,7 +7,7 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   nombre,
   carpeta: `/p/${nombre}`,
   otros: [],
-  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [] },
+  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "" },
 });
 
 export const proteccion = (mas: Partial<Proteccion> = {}): Proteccion => ({
@@ -105,7 +105,7 @@ export const adjunto = (id: number, nombre: string, mas: Partial<Adjunto> = {}):
   ...mas,
 });
 
-export const hiloAparte = (mas: Partial<Hilo> = {}): Hilo => ({ id: 30, proyecto: 1, copia: "/casa/Malacate/uno/pago", titulo: "Pago con tarjeta", padre: null, ia: "Claude", situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, ...mas });
+export const hiloAparte = (mas: Partial<Hilo> = {}): Hilo => ({ id: 30, proyecto: 1, copia: "/casa/Malacate/uno/pago", titulo: "Pago con tarjeta", padre: null, ia: "Claude", situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false, ...mas });
 
 export const agente = (mas: Partial<Agente> = {}): Agente => ({
   id: 5,
@@ -241,12 +241,13 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     nubeVer: vi.fn<Puente["nubeVer"]>(async () => {}),
     cerrarTerminal: vi.fn<Puente["cerrarTerminal"]>(async () => {}),
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
-    hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null })),
-    hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
+    hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),
+    hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
+    manual: vi.fn<Puente["manual"]>(async () => "Trabajas dentro de Malacate"),
     abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), fallas: [] })),
     ensayarReparto: vi.fn<Puente["ensayarReparto"]>(async () => ({ tipo: "Pregunta" })),
     copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
-    retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null })),
+    retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),
     bifurcar: vi.fn<Puente["bifurcar"]>(async (_hilo, _turno, titulo) => ({ hilo: hiloAparte({ id: 42, titulo }), sin_guardar: 0, con_lfs: false })),
     abrirHilo: vi.fn<Puente["abrirHilo"]>(async (proyecto, { titulo }) => ({ hilo: hiloAparte({ id: 41, proyecto, titulo }), sin_guardar: 0, con_lfs: false })),
     juntarHilo: vi.fn<Puente["juntarHilo"]>(async () => ({ rama: "main", archivos: 1, choca: [] })),
@@ -262,7 +263,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     anotar: vi.fn<Puente["anotar"]>(async (hilo, sobre, texto) => ({ id: 70, hilo, sobre, texto, creada: 0 })),
     cambiarNota: vi.fn<Puente["cambiarNota"]>(async (id, texto) => ({ ...datos.notas!.find((n) => n.id === id)!, texto })),
     quitarNota: vi.fn<Puente["quitarNota"]>(async () => {}),
-    enviarNotas: vi.fn<Puente["enviarNotas"]>(async (_hilo, envio) => ({ id: 71, envio })),
+    enviarNotas: vi.fn<Puente["enviarNotas"]>(async (_hilo, envio) => ({ id: 71, envio, autor: "Persona" })),
     githubRepositorio: vi.fn<Puente["githubRepositorio"]>(async () => ({ nombre: "ana/tienda", publico: false, principal: "main", puede_publicar: true })),
     githubPulls: vi.fn<Puente["githubPulls"]>(async () => (datos.pulls ?? []).map((p) => p.pull)),
     githubPull: vi.fn<Puente["githubPull"]>(async (_proyecto, _repositorio, numero) => datos.pulls!.find((p) => p.pull.numero === numero)!),
@@ -300,7 +301,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     guardarImagen: vi.fn<Puente["guardarImagen"]>(async () => 31),
     imagen: vi.fn<Puente["imagen"]>(async () => new ArrayBuffer(4)),
     imagenCopiada: vi.fn<Puente["imagenCopiada"]>(async () => new ArrayBuffer(0)),
-    enviar: vi.fn<Puente["enviar"]>(async (_hilo, envio) => ({ id: 100, envio })),
+    enviar: vi.fn<Puente["enviar"]>(async (_hilo, envio) => ({ id: 100, envio, autor: "Persona" })),
     retirar: vi.fn<Puente["retirar"]>(async () => {}),
     detener: vi.fn<Puente["detener"]>(async () => {}),
     continuar: vi.fn<Puente["continuar"]>(async () => {}),

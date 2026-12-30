@@ -65,7 +65,9 @@ impl Motor for MotorAntigravity {
         let dicho: Value = serde_json::from_str(dicho).unwrap_or_default();
         let carpeta = PathBuf::from(dicho["cwd"].as_str().unwrap_or_default());
         let llamada = &dicho["toolCall"];
-        del_gancho(llamada["name"].as_str().unwrap_or_default(), &llamada["args"], &carpeta)
+        let accion = del_gancho(llamada["name"].as_str().unwrap_or_default(), &llamada["args"], &carpeta);
+        let apuntes = dicho["artifactDirectoryPath"].as_str().map(Path::new);
+        accion.filter(|a| !apuntes.is_some_and(|suyos| es_suyo(&self.datos.join("antigravity"), suyos, a)))
     }
 
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -121,6 +123,34 @@ impl MotorAntigravity {
             vec!["--gemini-dir".into(), carpeta.to_string_lossy().into_owned(), "--disable-telemetry".into()];
         encerrada::abrir(&*self.aislamiento, que, &[], traductor, |_, traductor| traductor)
     }
+}
+
+/// Sus apuntes de esa conversación, como el plan, y la guía de Malacate, que ella guarda en archivos: no son de la
+/// persona. Todo lo demás de su carpeta sí se consulta.
+fn es_suyo(datos: &Path, apuntes: &Path, accion: &Accion) -> bool {
+    let (rutas, escribe) = match accion {
+        Accion::Leer { rutas } => (rutas, false),
+        Accion::Escribir { rutas } => (rutas, true),
+        _ => return false,
+    };
+    let Some(guia) = apuntes.ancestors().nth(2).map(|c| c.join("mcp/malacate")) else { return false };
+    let [ruta] = &rutas[..] else { return false };
+    // Primero solo por el nombre: mirar una ruta de red ya le habla a otro equipo.
+    let Some(carpeta) =
+        ruta.parent().filter(|c| apuntes.starts_with(datos) && ruta.starts_with(datos) && c.is_absolute())
+    else {
+        return false;
+    };
+    let toca =
+        if carpeta == apuntes { ruta.extension().is_some_and(|e| e == "md") } else { carpeta == guia && !escribe };
+    // Un enlace, en el archivo o en el camino, llevaría a otra parte.
+    let sin_enlaces = || {
+        let raiz = nucleo::ruta_real(datos).ok()?;
+        let real = nucleo::ruta_real(carpeta).ok()?;
+        let enlace = ruta.symlink_metadata().is_ok_and(|m| m.is_symlink());
+        Some(!enlace && real == raiz.join(carpeta.strip_prefix(datos).ok()?))
+    };
+    toca && sin_enlaces() == Some(true)
 }
 
 /// Lo que el proyecto trae y ella corre al abrirse, o que contesta por la persona a sus preguntas.
@@ -853,6 +883,40 @@ mod pruebas {
         }
         let motor = MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada), datos: "x".into() };
         assert!(matches!(motor.del_filtro("roto"), Some(Accion::Desconocida { .. })));
+    }
+
+    #[test]
+    fn rf_99_sus_apuntes_y_la_guia_no_se_consultan() {
+        let datos = tempfile::tempdir().unwrap();
+        let motor =
+            MotorAntigravity { aislamiento: Arc::new(crate::encerrada::pruebas::Nada), datos: datos.path().into() };
+        let suya = datos.path().join("antigravity").join("1").join(".gemini").join("antigravity-cli");
+        let (apuntes, guia) = (suya.join("brain").join("a"), suya.join("mcp").join("malacate"));
+        for carpeta in [&apuntes, &guia, &suya.join("brain").join("b")] {
+            std::fs::create_dir_all(carpeta).unwrap();
+        }
+        let ve = |cual: &str, ruta: PathBuf, apuntes: &Path| {
+            let dicho = json!({"cwd": "/p", "artifactDirectoryPath": apuntes,
+                               "toolCall": {"name": cual, "args": {"Path": ruta}}});
+            motor.del_filtro(&dicho.to_string()).is_some()
+        };
+        assert!(!ve("write_file", apuntes.join("implementation_plan.md"), &apuntes));
+        assert!(!ve("read_file", apuntes.join("implementation_plan.md"), &apuntes));
+        assert!(!ve("read_file", guia.join("instructions.md"), &apuntes));
+        for (cual, ruta) in [
+            ("write_file", guia.join("instructions.md")),
+            ("write_file", apuntes.join("x.cmd")),
+            ("write_file", apuntes.join("..").join("b").join("x.md")),
+            ("read_file", suya.join("brain").join("b").join("x.md")),
+            ("read_file", suya.join("settings.json")),
+            ("write_file", suya.join("config").join("hooks.json")),
+            ("run_command", apuntes.join("x.md")),
+        ] {
+            assert!(ve(cual, ruta.clone(), &apuntes), "{cual} {ruta:?}");
+        }
+        // Si dice que sus apuntes están en otra parte, no se le cree.
+        let fuera = tempfile::tempdir().unwrap();
+        assert!(ve("write_file", fuera.path().join("x.md"), fuera.path()));
     }
 
     #[test]

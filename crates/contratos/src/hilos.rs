@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.21.0.
+//! Contrato de `hilos`, versión 0.22.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -67,6 +67,10 @@ pub struct Hilo {
     pub antes: Option<Ia>,
     /// El agente que lo hace, con sus instrucciones.
     pub agente: Option<i64>,
+    /// El evento del principal con la propuesta de la que salió.
+    pub propuesta: Option<i64>,
+    /// Lo abrió el chat principal: al acabar entrega solo.
+    pub dirigido: bool,
 }
 
 /// En qué etapa de su vida está el hilo. El principal siempre está abierto.
@@ -174,6 +178,19 @@ pub struct Dictamen {
 pub struct EnCola {
     pub id: i64,
     pub envio: Envio,
+    pub autor: Autor,
+}
+
+/// Quién escribió un mensaje.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Autor {
+    #[default]
+    Persona,
+    /// La IA del chat principal, a un hilo.
+    Principal,
+    /// La app, al chat principal: ya acabaron los hilos que esperaba.
+    Malacate,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,6 +198,12 @@ pub struct EnCola {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum Contenido {
     Mensaje(String),
+    /// Lo que le pidió el chat principal a este hilo.
+    Encargo(String),
+    /// En el principal: sigue solo, porque acabaron los hilos que esperaba.
+    Retoma(String),
+    /// En el principal: acabaron, pero ya siguió solo las veces que se permiten.
+    SinRetomar,
     /// Las que la persona mandó con ese mensaje.
     Imagenes(Vec<i64>),
     /// Lo de antes viene de otro hilo; aquí empieza otro camino.
@@ -273,6 +296,9 @@ pub struct Parte {
     pub titulo: String,
     pub objetivo: String,
     pub tarea: Tarea,
+    /// Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
+    #[serde(default)]
+    pub archivos: Vec<String>,
 }
 
 /// Lo que pasó al abrir una propuesta. Que falle una parte no impide las demás.
@@ -576,6 +602,8 @@ pub trait Hilos: Send + Sync {
     fn desglose(&self, hilo: i64, ia: Ia) -> Result<Option<Desglose>, ErrorHilos>;
     /// Olvida la sesión de esa IA: su próximo mensaje abre otra con un paquete. La conversación no se borra.
     fn liberar(&self, hilo: i64, ia: Ia) -> Result<(), ErrorHilos>;
+    /// Lo que se le explica de Malacate a la IA del chat principal.
+    fn manual(&self, proyecto: i64) -> Result<String, ErrorHilos>;
     /// Detiene todo y espera a que no quede ningún proceso.
     fn cerrar(&self);
 }

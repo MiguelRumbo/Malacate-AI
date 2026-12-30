@@ -32,6 +32,8 @@ pub struct EnCasa {
     pub contexto: Option<u64>,
     /// Puede usar herramientas. Sin eso solo conversa.
     pub actua: bool,
+    /// Piensa aparte de lo que contesta.
+    pub piensa: bool,
     /// Lo ofrece un programa de este equipo, pero corre en internet.
     pub afuera: bool,
 }
@@ -69,6 +71,11 @@ impl Servidor {
     pub fn proveedor(&self) -> Value {
         let modelos = self.modelos.iter().map(|m| {
             let mut ficha = json!({"name": m.id, "tool_call": m.actua});
+            if m.piensa {
+                // Sin esto su pensamiento sale como respuesta, o se queda a medias tras usar una herramienta.
+                ficha["reasoning"] = true.into();
+                ficha["interleaved"] = json!({"field": "reasoning"});
+            }
             if let Some(contexto) = m.contexto {
                 ficha["limit"] = json!({"context": contexto, "output": (contexto / 4).clamp(1_024, 32_768)});
             }
@@ -157,6 +164,7 @@ fn de_ficha(id: &str, anotado: &Value, ficha: &Value) -> Option<EnCasa> {
         id: id.into(),
         contexto,
         actua: sabe("tools").unwrap_or(true),
+        piensa: sabe("thinking") == Some(true),
         afuera: de_nube(id) || anotado["remote_host"].is_string() || ficha["remote_host"].is_string(),
     })
 }
@@ -184,6 +192,7 @@ fn leer_comun(lista: &Value) -> Option<Vec<EnCasa>> {
                 .iter()
                 .find_map(|v| v.as_u64()),
             actua: sabe.is_none_or(|c| c.iter().any(|x| x == "tool_use")),
+            piensa: false,
             afuera: false,
         })
     });
@@ -257,9 +266,10 @@ mod pruebas {
 
     #[test]
     fn rf_96_lo_que_ollama_dice_de_cada_modelo() {
-        let ficha = json!({"capabilities": ["completion", "tools"], "model_info": {"qwen3.context_length": 40_960}});
+        let ficha = json!({"capabilities": ["completion", "tools", "thinking"], "model_info": {"qwen3.context_length": 40_960}});
         let suyo = |id: &str, anotado: Value, ficha: Value| de_ficha(id, &anotado, &ficha);
-        let esperado = EnCasa { id: "qwen3:8b".into(), contexto: Some(40_960), actua: true, afuera: false };
+        let esperado =
+            EnCasa { id: "qwen3:8b".into(), contexto: Some(40_960), actua: true, piensa: true, afuera: false };
         assert_eq!(suyo("qwen3:8b", json!({}), ficha.clone()), Some(esperado));
         assert_eq!(suyo("nomic", json!({}), json!({"capabilities": ["embedding"]})), None);
         assert!(!suyo("gemma:2b", json!({}), json!({"capabilities": ["completion"]})).unwrap().actua);
@@ -272,7 +282,7 @@ mod pruebas {
     #[test]
     fn rf_96_con_poco_espacio_avisa_en_vez_de_trabajar_a_ciegas() {
         let con = |contexto| {
-            let modelo = EnCasa { id: "m".into(), contexto, actua: true, afuera: false };
+            let modelo = EnCasa { id: "m".into(), contexto, actua: true, piensa: false, afuera: false };
             Servidor { id: "lmstudio", nombre: "LM Studio", puerto: 1, modelos: vec![modelo] }.medir("m")
         };
         let queja = con(Some(4_096)).unwrap_err();

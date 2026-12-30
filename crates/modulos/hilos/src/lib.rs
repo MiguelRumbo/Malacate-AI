@@ -4,13 +4,16 @@ mod ayudantes;
 mod bifurcar;
 mod cambios;
 mod conectores;
+mod dirigir;
 mod espacio;
 mod imagenes;
 mod lugares;
+mod manual;
 mod medir;
 mod paquete;
 mod repositorio;
 mod resultados;
+mod revisar;
 mod turno;
 mod vida;
 
@@ -31,7 +34,7 @@ use contratos::instrucciones::Instrucciones;
 use contratos::motores::{Ia, Modelo, Motor};
 use contratos::navegador::Navegador;
 use contratos::permisos::{Modo, Permisos, Respuesta};
-use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos};
+use contratos::proyectos::{AbrirHilos, ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
 use lugares::Lugares;
 use nucleo::{Avisos, Base};
@@ -91,6 +94,8 @@ struct Interno {
     cerrado: AtomicBool,
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
+    /// El principal se despierta de uno en uno.
+    retomas: Mutex<()>,
     lugares: Mutex<Lugares>,
     /// El proyecto de cada hilo ciego.
     ciegos: Mutex<HashMap<i64, i64>>,
@@ -113,6 +118,7 @@ impl ModuloHilos {
             termino: Condvar::new(),
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
+            retomas: Mutex::default(),
             lugares: Mutex::default(),
             ventanillas: Mutex::default(),
             modelos: Mutex::default(),
@@ -320,10 +326,11 @@ impl Interno {
     }
 
     /// El mensaje, con las reglas de ahora. `None`: lo retiraron de la cola.
-    fn cargar(&self, hilo: i64, salida: &Salida) -> Result<Option<(Hilo, Proyecto, Envio)>, ErrorHilos> {
+    fn cargar(&self, hilo: i64, salida: &Salida) -> Result<Option<(Hilo, Proyecto, Envio, Autor)>, ErrorHilos> {
         let hilo = self.repo.hilo(hilo)?;
         let proyecto = self.proyecto(hilo.proyecto)?;
         let Some(mut envio) = self.repo.envio(salida.mensaje, salida.en_cola)? else { return Ok(None) };
+        let autor = self.repo.autor(salida.mensaje)?;
         // Lo apagaron con el mensaje en cola.
         if envio.modo == Modo::SinFreno && proyecto.reglas.modo != Modo::SinFreno {
             envio.modo = proyecto.reglas.modo;
@@ -338,10 +345,10 @@ impl Interno {
             }
         }
         // Sale sin la persona delante: vale lo más estricto entre lo que pidió y lo que dice hoy el proyecto.
-        if salida.sola || salida.tarde || espera_sola(&hilo.estado) {
+        if salida.sola || salida.tarde || espera_sola(&hilo.estado) || autor != Autor::Persona {
             envio.modo = menor(envio.modo, proyecto.reglas.modo);
         }
-        Ok(Some((hilo, proyecto, envio)))
+        Ok(Some((hilo, proyecto, envio, autor)))
     }
 
     /// Las cuotas se leen aquí, cada vez.
@@ -400,6 +407,42 @@ impl Interno {
         }
     }
 
+    /// Guarda el mensaje antes de volver; el turno corre aparte.
+    pub(crate) fn enviar(self: &Arc<Self>, hilo: i64, envio: Envio, autor: Autor) -> Result<EnCola, ErrorHilos> {
+        let interno = self;
+        let proyecto = interno.repo.hilo(hilo)?.proyecto;
+        interno.revisar(proyecto, &envio)?;
+        let proyecto = interno.proyecto(proyecto)?;
+        interno.comprobar(&proyecto, envio.modo, envio.ia)?;
+        // La eligió viéndola agotada: se intenta de todos modos.
+        let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
+        let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste, autor)?;
+        if al_guardar.situacion != Situacion::Abierto {
+            interno.anunciar(Aviso::Hilo(interno.repo.hilo(hilo)?));
+        }
+        interno.anunciar(Aviso::HiloCola { hilo });
+
+        let mut activos = interno.activos();
+        if !activos.contains_key(&hilo) && !interno.cerrado.load(Ordering::SeqCst) {
+            // El mensaje ya está guardado: un fallo de aquí en adelante no se le devuelve a quien envió.
+            let ahora = interno.repo.hilo(hilo);
+            let huerfano = ahora.as_ref().is_ok_and(|h| en_marcha(&h.estado));
+            // Lo borraron entretanto: el mensaje espera en la cola.
+            let se_fue = ahora.is_ok_and(|h| sin_carpeta(h.situacion));
+            // Enviado mientras trabajaba y ese turno se interrumpió: la cola no avanza sola.
+            if let Ok(estado) = interno.reparar(&activos, hilo)
+                && !se_fue
+                && (huerfano || !en_marcha(&al_guardar.estado))
+            {
+                // El que ninguna IA recibió sale antes, salvo que la persona lo haya detenido.
+                let detenido = estado == Estado::Interrumpido(Motivo::Detenido);
+                let anterior = if detenido { None } else { interno.no_recibido(hilo).ok().flatten() };
+                interno.lanzar(&mut activos, hilo, anterior);
+            }
+        }
+        Ok(EnCola { id, envio, autor })
+    }
+
     /// Preguntar a una CLI tarda: se guarda lo que contesta. Si falla, el turno sigue con su modelo de fábrica.
     fn modelos(&self, ias: Vec<Ia>) -> Vec<(Ia, Vec<Modelo>)> {
         let guardados = || self.modelos.lock().unwrap_or_else(PoisonError::into_inner);
@@ -431,7 +474,13 @@ fn menor(a: Modo, b: Modo) -> Modo {
 
 impl ModuloHilos {
     /// `propuesta`: el evento del que salió.
-    fn abrir_parte(&self, proyecto: i64, mut nuevo: Nuevo, propuesta: Option<i64>) -> Result<Abierto, ErrorHilos> {
+    fn abrir_parte(
+        &self,
+        proyecto: i64,
+        mut nuevo: Nuevo,
+        propuesta: Option<i64>,
+        autor: Autor,
+    ) -> Result<Abierto, ErrorHilos> {
         if let Some(agente) = nuevo.agente {
             let ficha = self.0.agente(proyecto, |a| a.id == agente)?.ficha;
             let envio = &mut nuevo.envio;
@@ -441,11 +490,49 @@ impl ModuloHilos {
         }
         let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
         if let Some(propuesta) = propuesta {
-            self.0.repo.salio_de(hilo, propuesta)?;
+            let dirigido = self.0.proyecto(proyecto)?.reglas.hilos == AbrirHilos::Solo;
+            self.0.repo.salio_de(hilo, propuesta, dirigido)?;
         }
-        self.enviar(hilo, nuevo.envio)?;
+        self.0.enviar(hilo, nuevo.envio, autor)?;
         let hilo = self.0.repo.hilo(hilo)?;
+        // De qué plan salió: sin esto, la pantalla no lo pone en él hasta que cambie otra cosa.
+        self.0.anunciar(Aviso::Hilo(hilo.clone()));
         Ok(Abierto { hilo, sin_guardar: creada.sin_guardar, con_lfs: creada.con_lfs })
+    }
+
+    pub(crate) fn abrir_partes(
+        &self,
+        hilo: i64,
+        propuesta: i64,
+        partes: Vec<Nuevo>,
+        autor: Autor,
+    ) -> Result<Apertura, ErrorHilos> {
+        let interno = &self.0;
+        let proyecto = interno.repo.hilo(hilo)?.proyecto;
+        if !interno.repo.es_propuesta(hilo, propuesta)? {
+            return Err(ErrorHilos::NoExiste);
+        }
+        if partes.is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        if !interno.repo.reclamar(propuesta)? {
+            return Err(ErrorHilos::YaAbierta);
+        }
+        let (mut abiertos, mut fallas) = (Vec::new(), Vec::new());
+        for parte in partes {
+            let titulo = parte.titulo.clone();
+            match self.abrir_parte(proyecto, parte, Some(propuesta), autor) {
+                Ok(abierto) => abiertos.push(abierto),
+                Err(error) => fallas.push((titulo, error)),
+            }
+        }
+        if abiertos.is_empty() {
+            interno.repo.soltar_propuesta(propuesta)?;
+        } else {
+            let turno = interno.repo.ultimo_turno(hilo)?.map_or(0, |(turno, ..)| turno);
+            interno.guardar(hilo, turno, &[Contenido::PropuestaAbierta { propuesta }], None)?;
+        }
+        Ok(Apertura { abiertos, fallas })
     }
 }
 
@@ -477,36 +564,11 @@ impl Hilos for ModuloHilos {
     }
 
     fn abrir(&self, proyecto: i64, nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
-        self.abrir_parte(proyecto, nuevo, None)
+        self.abrir_parte(proyecto, nuevo, None, Autor::Persona)
     }
 
     fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos> {
-        let interno = &self.0;
-        let proyecto = interno.repo.hilo(hilo)?.proyecto;
-        if !interno.repo.es_propuesta(hilo, propuesta)? {
-            return Err(ErrorHilos::NoExiste);
-        }
-        if partes.is_empty() {
-            return Err(ErrorHilos::TextoVacio);
-        }
-        if !interno.repo.reclamar(propuesta)? {
-            return Err(ErrorHilos::YaAbierta);
-        }
-        let (mut abiertos, mut fallas) = (Vec::new(), Vec::new());
-        for parte in partes {
-            let titulo = parte.titulo.clone();
-            match self.abrir_parte(proyecto, parte, Some(propuesta)) {
-                Ok(abierto) => abiertos.push(abierto),
-                Err(error) => fallas.push((titulo, error)),
-            }
-        }
-        if abiertos.is_empty() {
-            interno.repo.soltar_propuesta(propuesta)?;
-        } else {
-            let turno = interno.repo.ultimo_turno(hilo)?.map_or(0, |(turno, ..)| turno);
-            interno.guardar(hilo, turno, &[Contenido::PropuestaAbierta { propuesta }], None)?;
-        }
-        Ok(Apertura { abiertos, fallas })
+        self.abrir_partes(hilo, propuesta, partes, Autor::Persona)
     }
 
     fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos> {
@@ -578,38 +640,7 @@ impl Hilos for ModuloHilos {
     }
 
     fn enviar(&self, hilo: i64, envio: Envio) -> Result<EnCola, ErrorHilos> {
-        let interno = &self.0;
-        let proyecto = interno.repo.hilo(hilo)?.proyecto;
-        interno.revisar(proyecto, &envio)?;
-        let proyecto = interno.proyecto(proyecto)?;
-        interno.comprobar(&proyecto, envio.modo, envio.ia)?;
-        // La eligió viéndola agotada: se intenta de todos modos.
-        let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
-        let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste)?;
-        if al_guardar.situacion != Situacion::Abierto {
-            interno.anunciar(Aviso::Hilo(interno.repo.hilo(hilo)?));
-        }
-        interno.anunciar(Aviso::HiloCola { hilo });
-
-        let mut activos = interno.activos();
-        if !activos.contains_key(&hilo) && !interno.cerrado.load(Ordering::SeqCst) {
-            // El mensaje ya está guardado: un fallo de aquí en adelante no se le devuelve a quien envió.
-            let ahora = interno.repo.hilo(hilo);
-            let huerfano = ahora.as_ref().is_ok_and(|h| en_marcha(&h.estado));
-            // Lo borraron entretanto: el mensaje espera en la cola.
-            let se_fue = ahora.is_ok_and(|h| sin_carpeta(h.situacion));
-            // Enviado mientras trabajaba y ese turno se interrumpió: la cola no avanza sola.
-            if let Ok(estado) = interno.reparar(&activos, hilo)
-                && !se_fue
-                && (huerfano || !en_marcha(&al_guardar.estado))
-            {
-                // El que ninguna IA recibió sale antes, salvo que la persona lo haya detenido.
-                let detenido = estado == Estado::Interrumpido(Motivo::Detenido);
-                let anterior = if detenido { None } else { interno.no_recibido(hilo).ok().flatten() };
-                interno.lanzar(&mut activos, hilo, anterior);
-            }
-        }
-        Ok(EnCola { id, envio })
+        self.0.enviar(hilo, envio, Autor::Persona)
     }
 
     fn cola(&self, hilo: i64) -> Result<Vec<EnCola>, ErrorHilos> {
@@ -625,9 +656,10 @@ impl Hilos for ModuloHilos {
 
     fn detener(&self, hilo: i64) -> Result<(), ErrorHilos> {
         let interno = &self.0;
-        interno.repo.hilo(hilo)?;
+        let datos = interno.repo.hilo(hilo)?;
         let activos = interno.activos();
         let mut paran = interno.parar_ayudantes(&activos, hilo);
+        paran.extend(interno.parar_dirigidos(&activos, &datos));
         if let Some(parar) = activos.get(&hilo) {
             parar.store(true, Ordering::SeqCst);
             paran.push((hilo, parar.clone()));
@@ -780,6 +812,10 @@ impl Hilos for ModuloHilos {
         let evento = interno.repo.soltar_sesion(hilo, ia)?.ok_or(ErrorHilos::NadaQueLiberar)?;
         interno.publicar(hilo, vec![evento], None);
         Ok(())
+    }
+
+    fn manual(&self, proyecto: i64) -> Result<String, ErrorHilos> {
+        self.0.manual_de(proyecto)
     }
 
     fn cerrar(&self) {

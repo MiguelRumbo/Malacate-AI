@@ -44,6 +44,6 @@ export const Malacate = async ({ directory }) => ({
   "tool.execute.before": async ({ tool }, salida) => {
     if (DE.filtro) await consultar({ cwd: directory, tool, args: salida.args })
     // OpenCode no pregunta por un comando sin programa, como el que solo vacía un archivo. Así siempre lleva uno.
-    if (DE.antes && tool === "bash") salida.args.command = DE.antes + salida.args.command
+    if (DE.antes && tool === "bash" && !salida.args.command.startsWith(DE.antes)) salida.args.command = DE.antes + salida.args.command
   },
 })

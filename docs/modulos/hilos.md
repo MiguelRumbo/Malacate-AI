@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.21.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.22.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -18,6 +18,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `principal(proyecto)` | El chat del proyecto; lo crea si falta | `NoExiste` |
 | `de_copia(proyecto, copia)` | El hilo que trabaja en esa copia del repositorio; lo crea si falta | `CopiaInvalida`, `NoExiste` |
 | `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Con `pull`, la copia nace de lo que trae ese pull request. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
+| `manual(proyecto)` | Lo que se le explica a la IA del chat principal | `NoExiste` |
 | `abrir_propuesta(hilo, propuesta, partes)` | Abre las partes como las dejó la persona, una sola vez | `NoExiste`, `TextoVacio`, `YaAbierta`; las de cada parte van en `fallas` |
 | `ensayar(proyecto, tarea)` | Quién haría esa tarea ahora. No guarda ni envía nada | `NoExiste` |
 | `juntar(hilo)` | Lleva lo de su copia a la carpeta del proyecto, en este equipo. No lo termina. Espera a que ni él ni el chat del proyecto estén trabajando | `Git`, `CopiaInvalida`, `EsAyudante`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
@@ -136,9 +137,20 @@ Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes
 - No se archiva, borra ni vacía un padre con ayudantes trabajando (`Ocupado`). `terminar` al padre sí se permite.
 - `resultado` es su última respuesta, con sus archivos y rama; avisa si quedaron cambios sin commit.
 
+## Dirigir hilos
+
+`dirigir.rs` y `manual.rs`, con las decisiones del [ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md).
+
+- **Manual:** `preparar` lo pone al principio del mensaje, entre `<malacate>` y `</malacate>`. `sesiones.manual` guarda el que recibió cada sesión, y solo se repite si cambió. Hay uno para el principal y otro para un hilo. No lo reciben los ayudantes, quien compara a ciegas ni nadie con los ayudantes apagados.
+- **Abrir:** guarda la propuesta y, si procede, abre las partes por el mismo camino que la persona. Si detiene el principal mientras se crean las copias, se detiene lo que ya se abrió.
+- **`hilos.dirigido`:** salió de una propuesta en un proyecto en `Solo`; al quedar quieto entrega por su cuenta. **`hilos.debe`:** el principal espera lo que haga, por haberlo abierto o haberle escrito.
+- **Seguir:** al quedar quieto cualquier hilo del proyecto se mira si alguno de los que `debe` sigue ocupado. Si no, y el principal está listo y sin cola, se le manda `Retoma`. Si el principal trabajaba, se mira cuando acabe. Lo que ya viajó en un mensaje suyo no se avisa otra vez.
+- **Leer los cambios** (`revisar.rs`, [ADR 0051](../adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)): la misma comparación de «Cambios», en texto. No enseña archivos con nombre de credencial, tapa los secretos con forma conocida y se corta a 40 000 caracteres o 20 segundos; lo que no cabe se nombra.
+- **Modo:** el de un encargo es el más estricto entre el del principal, el del proyecto hoy y el último del hilo.
+
 ## Propuestas
 
-`proponer` guarda las partes en el chat principal y no abre nada. `abrir_propuesta` la reclama en la tabla `propuestas` (clave única) antes de crear nada. Si no se abrió ninguna parte, la suelta. Si la app muere a medias, al abrirla: con algún hilo que ya tenga mensaje queda abierta (las partes que faltaban hay que pedirlas otra vez, mejor que repetirlas a ciegas); sin ninguno, se puede volver a abrir. Puede quedar una copia vacía en «Trabajo».
+Sin permiso para abrir, `abrir_hilos` guarda las partes en el chat principal y no abre nada. `abrir_propuesta` la reclama en la tabla `propuestas` (clave única) antes de crear nada. Si no se abrió ninguna parte, la suelta. Si la app muere a medias, al abrirla: con algún hilo que ya tenga mensaje queda abierta (las partes que faltaban hay que pedirlas otra vez, mejor que repetirlas a ciegas); sin ninguno, se puede volver a abrir. Puede quedar una copia vacía en «Trabajo».
 
 ## Reparto
 

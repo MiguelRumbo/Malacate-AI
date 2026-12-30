@@ -470,7 +470,7 @@ fn accion(herramienta: &str, dato: &Value, carpeta: &Path, propio: &str) -> Opti
         "" => desconocida("una acción sin nombre"),
         "bash" => match texto("command") {
             Some(comando) => Accion::Ejecutar {
-                comando: comando.strip_prefix(ANTES).unwrap_or(comando).into(),
+                comando: comando.trim_start_matches(ANTES).into(),
                 carpeta: Some(ruta("workdir").unwrap_or_else(|| carpeta.into())),
             },
             None => desconocida("un comando que no se puede leer"),
@@ -479,11 +479,19 @@ fn accion(herramienta: &str, dato: &Value, carpeta: &Path, propio: &str) -> Opti
             Some(ruta) => Accion::Leer { rutas: vec![ruta] },
             None => desconocida("leer un archivo que no dice"),
         },
-        // Un patrón absoluto o con `..` busca en otra parte: que se vea.
+        // Da nombres, no contenido. Un patrón absoluto o con `..` busca en otra parte: que se vea.
         "glob" => {
             let desde = ruta("path").unwrap_or_else(|| carpeta.into());
-            let fuera = texto("pattern").filter(|p| p.contains("..") || Path::new(p).is_absolute());
-            Accion::Leer { rutas: vec![fuera.map_or(desde.clone(), |p| desde.join(p))] }
+            match texto("pattern").filter(|p| p.contains("..") || Path::new(p).is_absolute()) {
+                Some(fuera) => Accion::Leer { rutas: vec![desde.join(fuera)] },
+                // Sin mirar si existe: tocar una ruta de red ya le habla a otro equipo.
+                None if !desde.starts_with(carpeta) => Accion::Leer { rutas: vec![desde] },
+                // Una que no existe no enseña nada: no vale la pena preguntarlo.
+                None => {
+                    let donde = if desde.exists() { desde } else { carpeta.into() };
+                    Accion::Ejecutar { comando: "ls".into(), carpeta: Some(donde) }
+                }
+            }
         }
         "grep" | "list" => Accion::Leer { rutas: vec![ruta("path").unwrap_or_else(|| carpeta.into())] },
         "edit" | "write" | "multiedit" => match ruta("filePath") {
@@ -516,7 +524,7 @@ fn describir(llamada: &Value, pedido: &Pedido) -> String {
     };
     match textos(entrada, &claves).first() {
         Some(dato) => {
-            let dato = dato.strip_prefix(ANTES).unwrap_or(dato);
+            let dato = dato.trim_start_matches(ANTES);
             format!("{nombre}: {}", dato.lines().next().unwrap_or_default().chars().take(400).collect::<String>())
         }
         None => nombre,
@@ -539,6 +547,7 @@ mod pruebas {
             id: id.to_string(),
             contexto: Some(8_192),
             actua: *actua,
+            piensa: true,
             afuera: *afuera,
         });
         Servidor { id: "ollama", nombre: "Ollama", puerto: 11_434, modelos: modelos.collect() }
@@ -611,6 +620,7 @@ mod pruebas {
         let ollama = &config["provider"]["ollama"];
         assert_eq!(ollama["options"]["baseURL"], "http://127.0.0.1:11434/v1");
         assert_eq!(ollama["models"]["gemma:2b"]["tool_call"], false);
+        assert_eq!(ollama["models"]["gemma:2b"]["interleaved"], json!({"field": "reasoning"}));
         assert_eq!(direccion_de(Path::new(r"\\?\C:\Mis cosas\x.js")), "file:///C:/Mis%20cosas/x.js");
     }
 
@@ -620,11 +630,17 @@ mod pruebas {
         let ve = |herramienta: &str, dato: Value| accion(herramienta, &dato, carpeta, "malacate");
         let leer = |r: &str| Some(Accion::Leer { rutas: vec![r.into()] });
         let ejecutar = |comando: &str| Accion::Ejecutar { comando: comando.into(), carpeta: Some(carpeta.into()) };
-        assert_eq!(ve("bash", json!({"command": "sleep 0; git push"})), Some(ejecutar("git push")));
+        // El modelo ve la orden ya cambiada y la copia: puede llegar varias veces.
+        for antes in ["", "sleep 0; ", "sleep 0; sleep 0; "] {
+            assert_eq!(ve("bash", json!({"command": format!("{antes}git push")})), Some(ejecutar("git push")));
+        }
         assert_eq!(ve("read", json!({"filePath": ".env"})), leer("/proyecto/.env"));
         assert_eq!(ve("read", json!({"filePath": "/etc/passwd"})), leer("/etc/passwd"));
         assert_eq!(ve("glob", json!({"pattern": "../**/*.pem"})), leer("/proyecto/../**/*.pem"));
         assert_eq!(ve("grep", json!({"pattern": "x"})), leer("/proyecto"));
+        assert_eq!(ve("glob", json!({"pattern": "**/*"})), Some(ejecutar("ls")));
+        assert_eq!(ve("glob", json!({"pattern": "*", "path": "no-existe"})), Some(ejecutar("ls")));
+        assert_eq!(ve("glob", json!({"pattern": "*", "path": "/otro/no-existe"})), leer("/otro/no-existe"));
         assert_eq!(
             ve("write", json!({"filePath": "a.txt"})),
             Some(Accion::Escribir { rutas: vec!["/proyecto/a.txt".into()] })

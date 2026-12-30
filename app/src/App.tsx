@@ -266,7 +266,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         const { contenido } = evento;
         const ia = contenido.tipo === "Inicio" ? contenido.dato.ia : null;
         // Con cada pedazo de respuesta no: se dibujaría todo otra vez.
-        if (ia || contenido.tipo === "Mensaje" || contenido.tipo === "Fin" || contenido.tipo === "Interrumpido")
+        if (ia || contenido.tipo === "Mensaje" || contenido.tipo === "Encargo" || contenido.tipo === "Fin" || contenido.tipo === "Interrumpido")
           setDatos(
             (d) =>
               d && {
@@ -332,6 +332,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     return textos.equipo.ayudanteDe(padre ? nombreDe(padre) : textos.necesita.chat, nombreHilo(h));
   };
   const deHilo = (id: number) => pendientes.filter((s) => s.hilo === id);
+  const enPanel = () => ordenar(hilos.filter(enBarra).map((h) => ({ hilo: h, nombre: nombreHilo(h), ...marcaDe(h, deHilo(h.id)[0]) })));
+  const delPlan = (propuesta: number) => enPanel().filter((h) => h.hilo.propuesta === propuesta);
   const pedir = (solicitudes: Solicitud[]) => (
     <Permisos
       puente={puente}
@@ -452,10 +454,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const ofrecidos = modo === "SinFreno" ? motores : motores.map((m) => ({ ...m, modos: m.modos.filter((x) => x !== "SinFreno") }));
     const { ia, motor, eleccion } = eleccionValida(ofrecidos, ias, ultima, modo, elegida);
     const es = proteccion?.proyecto === proyecto.id ? proteccion.es : null;
-    const suelta = ia === "Antigravity" && es?.nivel === "Abierto" && es.sin_ellas.some(([cual]) => cual === ia);
+    // Sin ningún bloqueo en el equipo, Copilot está como las demás, y eso ya se dice aparte.
+    const deEstas = ia === "Antigravity" || (ia === "Copilot" && es?.soporte.tipo === "Real");
+    const suelta = deEstas && es?.nivel === "Abierto" && es.sin_ellas.some(([cual]) => cual === ia);
     const controles = motor && eleccion && (
       <>
-        {suelta && <Suelta key={proyecto.id} proyecto={proyecto.id} />}
+        {suelta && <Suelta key={`${proyecto.id}.${ia}`} proyecto={proyecto.id} ia={ia} />}
         <Controles
           motores={ofrecidos}
           ias={ias}
@@ -1039,7 +1043,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         {avisoFallo}
         <div className="app-hilo">
           <Resguardo key={hilo.id}>
-            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto), alAbiertos, alVer: verHiloDe }}>
+            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto), alAbiertos, alVer: verHiloDe, delPlan, abriendo: proyecto.reglas.hilos === "Solo" && hilo.estado.tipo === "Trabajando" }}>
             <Conversacion
               puente={puente}
               hilo={hilo}
@@ -1086,6 +1090,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               envio={caja(proyecto, hilo, hilo.ia).eleccion}
               relevos={relevos(proyecto)}
               revisores={revisores(proyecto)}
+              hilos={enPanel()}
+              alVerHilo={verHilo}
               alVerConsumo={() => {
                 setConsumoHilo(hilo.id);
                 setVista("consumo");

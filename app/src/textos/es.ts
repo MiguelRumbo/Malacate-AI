@@ -101,7 +101,8 @@ export const textos = {
   },
   motores: {
     revisando: "Revisando las IAs…",
-    suelta: "En Windows, Antigravity trabaja sin encerrar: puede alcanzar lo mismo que tú. La cuidan sus preguntas y el filtro de Malacate. Sus conversaciones de aquí quedan aparte de las de tu Antigravity.",
+    suelta: (ia: string) =>
+      `En Windows, ${ia} trabaja sin encerrar: puede alcanzar lo mismo que tú. Lo que hace pasa por los permisos y el filtro de Malacate.${ia === "Antigravity" ? " Sus conversaciones de aquí quedan aparte de las de tu Antigravity." : ""}`,
     sueltaEntendido: "Entendido",
     noDisponible: "No disponible",
     detalle: "Las IAs que trabajan para ti. Cada una usa tu propia cuenta; Malacate no guarda contraseñas.",
@@ -227,9 +228,30 @@ export const textos = {
     Sencilla: "Cosas sencillas",
     Otra: "Otra",
   },
+  hilosSolos: {
+    titulo: "Hilos que abre el chat principal",
+    solo: "Abrir hilos sin preguntarme",
+    siSolo: "La IA del chat principal planea, abre hasta 5 hilos por mensaje, les habla y sigue cuando acaban. Tú juntas los cambios.",
+    siNo: "La IA del chat principal propone los hilos y tú decides cuáles se abren.",
+    suyo: "Lo que quieres que sepa cada IA de este proyecto",
+    ejemplo: "Por ejemplo: habla siempre en español y no cambies el diseño sin avisar.",
+    guardar: "Guardar",
+    ver: "Ver lo que se les explica",
+    ocultar: "Ocultar",
+    panel: "Hilos del proyecto",
+    teEsperan: "Te esperan",
+    trabajando: "Trabajando",
+    terminados: "Terminados",
+    delPrincipal: "Lo escribió la IA del chat principal, no tú.",
+    retoma: "Acabaron los hilos. Malacate avisó y la IA siguió sola.",
+    sinRetomar: "Acabaron los hilos, pero la IA ya siguió sola 5 veces. Escribe algo para continuar.",
+  },
   propuesta: {
     titulo: "Trabajos que se proponen",
-    detalle: "Cámbialos como quieras. No se abre nada hasta que pulses el botón.",
+    plan: "Plan en hilos",
+    sigue: "Entra a cualquiera para revisarlo o comentarle.",
+    ver: (nombre: string) => `Ver el hilo: ${nombre}`,
+    detalle: "Cámbialos como quieras. No se abre nada hasta que pulses el botón. Si prefieres que se abran solos, enciéndelo en Equipo, Reparto.",
     parte: (n: number) => `Parte ${n}`,
     tarea: (tarea: string) => `Tipo de trabajo: ${tarea}`,
     nombre: "Nombre",
@@ -1396,7 +1418,7 @@ export const textos = {
       SoloMirar: { nombre: "Solo mirar", detalle: "Lee el proyecto y no puede cambiar nada. De internet solo alcanza el servicio de su IA. Para revisar o preguntar." },
       Cerrado: { nombre: "Cerrado", detalle: "Trabaja en el proyecto. De internet solo alcanza su servicio, los registros de librerías y los sitios que tú digas. Para código delicado." },
       Protegido: { nombre: "Protegido", detalle: "Trabaja en el proyecto y usa internet. No ve tus claves, tus otras carpetas, Docker ni los programas de este equipo. El de siempre." },
-      Abierto: { nombre: "Abierto", detalle: "Sin bloqueo. Alcanza todo lo que alcanzas tú, también tus claves. En Linux, Antigravity sigue encerrada; en Windows solo trabaja aquí, sin encerrar." },
+      Abierto: { nombre: "Abierto", detalle: "Sin bloqueo. Alcanza todo lo que alcanzas tú, también tus claves. En Linux, Antigravity sigue encerrada. En Windows, Antigravity y Copilot solo trabajan aquí, sin encerrar." },
     },
     comprobar: "Comprobar ahora",
     comprobando: "Comprobando…",
@@ -2206,6 +2228,7 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    manual: "Trabajas dentro de Malacate, una app donde varias IAs comparten un proyecto. Lo que pidas con «abrir_hilos» queda como propuesta y la persona decide qué se abre.",
     pideVentana: "Blender, para hacer la casa que pediste con techo rojo",
     motivoVentana: "Lo que se vea en esa ventana se le manda a la IA",
     ventanas: [

@@ -83,3 +83,15 @@
 .formulario .editor-ia input[type="text"] {
   width: auto;
 }
+
+.hilos-manual {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  color: var(--tinta2);
+  font: inherit;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

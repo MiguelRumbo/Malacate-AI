@@ -83,22 +83,28 @@ impl Ayudantes for ModuloHilos {
         Ok(())
     }
 
-    fn proponer(&self, hilo: i64, partes: Vec<Parte>) -> Result<(), ErrorDelegar> {
-        let interno = &self.0;
-        let datos = interno.repo.hilo(hilo).map_err(delegando)?;
-        if datos.padre.is_some() || datos.copia.is_some() || !interno.repo.ajustes().map_err(delegando)?.ayudantes {
-            return Err(ErrorDelegar::SinPermiso);
-        }
-        let vacia = |p: &Parte| p.titulo.trim().is_empty() || p.objetivo.trim().is_empty();
-        if partes.is_empty() || partes.iter().any(vacia) {
-            return Err(ErrorDelegar::Invalido("Cada parte lleva un título y un objetivo".into()));
-        }
-        let turno = interno.repo.ultimo_turno(hilo).map_err(delegando)?.map_or(0, |(turno, ..)| turno);
-        interno.guardar(hilo, turno, &[Contenido::Propuesta(partes)], None).map_err(delegando)
+    fn abrir_hilos(&self, hilo: i64, partes: Vec<Parte>) -> Result<Option<Apertura>, ErrorDelegar> {
+        self.repartir(hilo, partes)
+    }
+
+    fn ver_hilos(&self, hilo: i64) -> Result<Vec<Visto>, ErrorDelegar> {
+        self.0.ver_hilos(hilo)
+    }
+
+    fn ver_cambios(&self, hilo: i64, cual: i64, archivo: Option<&str>) -> Result<Revision, ErrorDelegar> {
+        self.0.ver_cambios(hilo, cual, archivo)
+    }
+
+    fn escribir_a_hilo(&self, hilo: i64, a: i64, texto: &str) -> Result<(), ErrorDelegar> {
+        self.0.escribir_a_hilo(hilo, a, texto)
+    }
+
+    fn detener_hilo(&self, hilo: i64, cual: i64) -> Result<(), ErrorDelegar> {
+        self.0.detener_hilo(hilo, cual)
     }
 }
 
-fn delegando(error: ErrorHilos) -> ErrorDelegar {
+pub(crate) fn delegando(error: ErrorHilos) -> ErrorDelegar {
     match error {
         ErrorHilos::NoExiste => ErrorDelegar::NoExiste,
         ErrorHilos::Base(causa) => ErrorDelegar::Fallo(format!("No se pudo guardar: {causa}")),
@@ -106,7 +112,7 @@ fn delegando(error: ErrorHilos) -> ErrorDelegar {
     }
 }
 
-fn en_palabras(motivo: Motivo) -> String {
+pub(crate) fn en_palabras(motivo: Motivo) -> String {
     match motivo {
         Motivo::AppCerrada => "La app se cerró".into(),
         Motivo::Detenido => "Lo detuvieron".into(),
@@ -145,7 +151,7 @@ impl Interno {
     }
 
     /// La señal de su turno en marcha y si de verdad sigue: detenido o fallado ya no pide nada.
-    fn pidiendo(&self, activos: &Activos, padre: i64) -> Option<Arc<AtomicBool>> {
+    pub(crate) fn pidiendo(&self, activos: &Activos, padre: i64) -> Option<Arc<AtomicBool>> {
         let senal = activos.get(&padre).filter(|p| !p.load(Ordering::SeqCst))?;
         let estado = self.repo.hilo(padre).ok()?.estado;
         let sigue = !self.cerrado.load(Ordering::SeqCst) && !matches!(estado, Estado::Interrumpido(_));
@@ -231,7 +237,7 @@ impl Interno {
             formato: None,
             revisor: None,
         };
-        let (mensaje, hilo) = self.repo.encolar(id, &envio, false).map_err(delegando)?;
+        let (mensaje, hilo) = self.repo.encolar(id, &envio, false, Autor::Persona).map_err(delegando)?;
         self.anunciar(Aviso::Hilo(hilo));
         self.anunciar(Aviso::HiloCola { hilo: id });
 

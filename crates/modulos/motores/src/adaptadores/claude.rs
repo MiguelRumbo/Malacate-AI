@@ -63,7 +63,17 @@ const CONSULTAR: &[&str] = &[
 const HACIA_AFUERA: &[&str] = &["Artifact", "RemoteTrigger", "SendMessage", "CronCreate"];
 
 /// Las del servidor de ayudantes (`delegacion`). Sus límites los pone la app: consultarlas sería pedir un sí por llamada.
-const DE_AYUDANTES: &[&str] = &["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"];
+const DE_AYUDANTES: &[&str] = &[
+    "delegar",
+    "estado",
+    "resultado",
+    "abrir_hilos",
+    "ver_hilos",
+    "ver_cambios",
+    "escribir_a_hilo",
+    "detener_hilo",
+    "proponer_recuerdo",
+];
 
 /// Con esta pregunta dice qué archivos de instrucciones cargó. No incluye los de una subcarpeta que carga después.
 const MEMORIA: &str = "memoria";
@@ -933,7 +943,7 @@ mod pruebas {
         };
         let entrada = json!({"ayudante": 3});
         for modo in [Modo::Plan, Modo::Preguntar, Modo::Auto] {
-            for herramienta in ["delegar", "estado", "resultado", "proponer_hilos", "proponer_recuerdo"] {
+            for herramienta in DE_AYUDANTES {
                 let mut t = con_ayudantes(modo);
                 let paso = t.leer(&pide("r1", &format!("mcp__malacate__{herramienta}"), entrada.clone()));
                 assert!(paso.eventos.is_empty(), "{herramienta}");

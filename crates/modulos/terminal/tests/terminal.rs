@@ -146,6 +146,8 @@ fn hilo(id: i64, situacion: Situacion) -> Hilo {
         movido: None,
         antes: None,
         agente: None,
+        propuesta: None,
+        dirigido: false,
     }
 }
 

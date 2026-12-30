@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
 - Estado: construido, con varios repositorios (3C) y las reglas de reparto (2B)
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.5.0 ([ADR 0023](../adr/0023-varios-repositorios.md))
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.6.0 ([ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md), [ADR 0023](../adr/0023-varios-repositorios.md))
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
@@ -55,6 +55,8 @@ No se apaga: es parte del corazón de la app.
 `cambiar_reglas` rechaza una lista de IAs vacía y una IA repetida.
 
 `cambiar_reparto` lee y escribe en una sola transacción y no toca IAs, modo ni relevo. Lo usa `aprendizaje`: reescribir las reglas enteras podía devolver una IA que la persona acababa de quitar.
+
+`Reglas.hilos` dice si el chat principal abre hilos solo o los propone. Un proyecto nuevo nace en `Solo`; uno guardado antes queda en `ConPermiso`. `Reglas.manual` es lo que la persona agrega a lo que se le explica a cada IA, hasta 4 000 caracteres.
 
 `Reglas.reparto` guarda las [reglas de reparto](reparto.md) en su orden. Un proyecto nuevo, o uno guardado antes del corte 2B, tiene las de fábrica. Antes de guardar se rechaza, con el motivo en `ReglaInvalida`: más de 50 reglas; números repetidos; texto vacío o de más de 300 caracteres; en `usa`, la misma IA con el mismo modelo dos veces, o un modelo o esfuerzo vacío o de más de 60 caracteres; y una regla con tareas que no tenga `usa` ni «otra empresa».
 

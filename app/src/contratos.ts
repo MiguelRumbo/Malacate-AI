@@ -245,7 +245,11 @@ ias: Array<Ia>, modo: Modo, relevo: Relevo,
 /**
  * Quién hace cada tipo de tarea, de arriba abajo. Un proyecto de antes recibe las de fábrica.
  */
-reparto: Array<ReglaDeReparto>, };
+reparto: Array<ReglaDeReparto>, hilos: AbrirHilos, 
+/**
+ * Lo que la persona agrega a lo que se le explica de Malacate a cada IA. Hasta `MANUAL_MAXIMO` caracteres.
+ */
+manual: string, };
 
 export type Proyecto = { id: number, nombre: string, 
 /**
@@ -354,7 +358,15 @@ antes: Ia | null,
 /**
  * El agente que lo hace, con sus instrucciones.
  */
-agente: number | null, };
+agente: number | null, 
+/**
+ * El evento del principal con la propuesta de la que salió.
+ */
+propuesta: number | null, 
+/**
+ * Lo abrió el chat principal: al acabar entrega solo.
+ */
+dirigido: boolean, };
 
 export type Nuevo = { titulo: string, 
 /**
@@ -384,7 +396,11 @@ sin_guardar: number,
  */
 con_lfs: boolean, };
 
-export type Parte = { titulo: string, objetivo: string, tarea: Tarea, };
+export type Parte = { titulo: string, objetivo: string, tarea: Tarea, 
+/**
+ * Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
+ */
+archivos: Array<string>, };
 
 export type Apertura = { abiertos: Array<Abierto>, 
 /**
@@ -436,7 +452,11 @@ formato?: Formato,
  */
 revisor?: Revisor, };
 
-export type EnCola = { id: number, envio: Envio, };
+export type EnCola = { id: number, envio: Envio, autor: Autor, };
+
+export type Autor = "Persona" | "Principal" | "Malacate";
+
+export type AbrirHilos = "Solo" | "ConPermiso";
 
 export type QueOcupa = "Mensajes" | "Acciones" | "Paquetes" | "Propio";
 
@@ -486,7 +506,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */

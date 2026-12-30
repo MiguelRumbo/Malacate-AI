@@ -304,3 +304,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Compara con el analizador de la consola, que no corre nada; si hay que correrlos, dentro de un contenedor con tope de procesos.
 - **Cómo detectarlo:** la prueba usa `eval` o `-c` con texto que nadie escribió.
 - **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]
+
+## L-0034 · Lo que se instala desde la app de Claude puede no existir fuera de ella
+- **Estado:** activa
+- **Fecha:** 2026-12-29 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** motores
+- **Qué pasó:** OpenCode y Copilot se instalaron con `npm -g` desde la app de escritorio de Claude y contestaban su versión. Encerrado, OpenCode daba «Acceso denegado», y la persona no los habría encontrado al abrir Malacate.
+- **Causa:** Windows guarda aparte lo que esa app escribe en `AppData`, y solo ella y lo que ella abre lo ven.
+- **Regla:** En Windows, instala programas y abre la app que se prueba desde la terminal de la persona, no desde la consola del agente.
+- **Cómo detectarlo:** la ruta real del archivo pasa por `AppData\Local\Packages`.
+- **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]

@@ -83,7 +83,7 @@ test("un permiso de otro proyecto se ve como «Te necesita»", async () => {
 test("un mensaje en cola se puede retirar; si ya salió, no alarma", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Trabajando" } });
-  const enCola = { id: 5, envio: { texto: "luego esto", ia: null, modelo: null, esfuerzo: null, modo: "Auto" as const } };
+  const enCola = { id: 5, autor: "Persona" as const, envio: { texto: "luego esto", ia: null, modelo: null, esfuerzo: null, modo: "Auto" as const } };
   puente.cola.mockResolvedValue([enCola]);
   puente.retirar.mockImplementation(async () => {
     puente.cola.mockResolvedValue([]);
@@ -121,7 +121,7 @@ const interrupciones: [string, Motivo, string[]][] = [
 test.each(interrupciones)("interrumpido, %s: dice qué pasó y deja continuar", async (_, motivo, esperado) => {
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Interrumpido", dato: motivo } });
-  puente.cola.mockResolvedValue([{ id: 5, envio: { texto: "pendiente", ia: null, modelo: null, esfuerzo: null, modo: "Auto" } }]);
+  puente.cola.mockResolvedValue([{ id: 5, autor: "Persona", envio: { texto: "pendiente", ia: null, modelo: null, esfuerzo: null, modo: "Auto" } }]);
   render(<App puente={puente} />);
   await screen.findByRole("button", { name: textos.interrumpido.continuar });
   await screen.findByText("pendiente");
@@ -310,7 +310,7 @@ test("lo que se escribe mientras sale un envío queda como borrador", async () =
   const usuario = userEvent.setup();
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
   let salio = () => {};
-  puente.enviar.mockImplementation((_h, envio) => new Promise((r) => (salio = () => r({ id: 1, envio }))));
+  puente.enviar.mockImplementation((_h, envio) => new Promise((r) => (salio = () => r({ id: 1, envio, autor: "Persona" }))));
   render(<App puente={puente} />);
   await usuario.type(await caja(), "uno{Enter} y algo más");
   await act(async () => salio());

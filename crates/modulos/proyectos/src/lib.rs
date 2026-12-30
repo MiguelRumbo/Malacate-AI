@@ -5,7 +5,7 @@ mod repositorio;
 use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
-use contratos::proyectos::{ErrorProyectos, Proyecto, Proyectos, Reglas, Relevo};
+use contratos::proyectos::{AbrirHilos, ErrorProyectos, MANUAL_MAXIMO, Proyecto, Proyectos, Reglas, Relevo};
 use contratos::reparto::{Regla, de_fabrica};
 use nucleo::{Avisos, Base, ErrorBase, carpeta_de_trabajo};
 use std::path::{Path, PathBuf};
@@ -43,7 +43,14 @@ impl Proyectos for ModuloProyectos {
             return Err(ErrorProyectos::NombreVacio);
         }
         let carpeta = self.carpeta_valida(carpeta)?;
-        let reglas = Reglas { ias: vec![ia], modo: Modo::Auto, relevo: Relevo::default(), reparto: de_fabrica() };
+        let reglas = Reglas {
+            ias: vec![ia],
+            modo: Modo::Auto,
+            relevo: Relevo::default(),
+            reparto: de_fabrica(),
+            hilos: AbrirHilos::Solo,
+            manual: String::new(),
+        };
         let proyecto = repositorio::insertar(&self.base, nombre, &carpeta, &reglas)
             .map_err(de_base)?
             .map_err(|proyecto| ErrorProyectos::CarpetaEnUso { proyecto })?;
@@ -82,6 +89,9 @@ impl Proyectos for ModuloProyectos {
         }
         if reglas.ias.iter().enumerate().any(|(i, ia)| reglas.ias[..i].contains(ia)) {
             return regla("Hay una IA repetida en la lista.");
+        }
+        if reglas.manual.chars().count() > MANUAL_MAXIMO {
+            return regla("Lo que agregas para las IAs es demasiado largo: el tope es de 4 000 caracteres.");
         }
         revisar_reparto(&reglas.reparto).map_err(ErrorProyectos::ReglaInvalida)?;
         let proyecto =

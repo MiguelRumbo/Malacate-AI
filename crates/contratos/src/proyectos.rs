@@ -1,4 +1,4 @@
-//! Contrato de `proyectos`, versión 0.5.0.
+//! Contrato de `proyectos`, versión 0.6.0.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
@@ -17,6 +17,24 @@ pub struct Reglas {
     /// Quién hace cada tipo de tarea, de arriba abajo. Un proyecto de antes recibe las de fábrica.
     #[serde(default = "de_fabrica")]
     pub reparto: Vec<Regla>,
+    #[serde(default)]
+    pub hilos: AbrirHilos,
+    /// Lo que la persona agrega a lo que se le explica de Malacate a cada IA. Hasta `MANUAL_MAXIMO` caracteres.
+    #[serde(default)]
+    pub manual: String,
+}
+
+pub const MANUAL_MAXIMO: usize = 4_000;
+
+/// Qué pasa cuando el chat principal reparte el trabajo en hilos.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum AbrirHilos {
+    /// Los abre, los dirige y sigue cuando acaban.
+    Solo,
+    /// Los propone; los abre la persona. Un proyecto de antes queda así.
+    #[default]
+    ConPermiso,
 }
 
 /// Qué hacer cuando una IA se queda sin cuota.

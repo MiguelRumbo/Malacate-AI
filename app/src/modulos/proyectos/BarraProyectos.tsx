@@ -84,8 +84,10 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
           const abierto = abiertos[p.id] ?? p.id === elegido;
           // Plegado, dice lo que más urge de todo el proyecto.
           const { marca, texto } = masUrgente([...(abierto ? propios : [...propios, ...hilos]).map(conMarca), ...(abierto ? [] : comparaciones)]) ?? { marca: "quieto" as const, texto: "" };
-          const vivos = acomodar(hilos.filter((h) => h.hilo.situacion !== "Terminado"));
-          const hechos = acomodar(hilos.filter((h) => h.hilo.situacion === "Terminado"));
+          // Uno que entregó solo y nadie ha visto no se esconde.
+          const hecho = ({ hilo }: { hilo: Hilo }) => hilo.situacion === "Terminado" && !hilo.sin_ver;
+          const vivos = acomodar(hilos.filter((h) => !hecho(h)));
+          const hechos = acomodar(hilos.filter(hecho));
           const Flecha = abierto ? ChevronDown : ChevronRight;
           return (
             <li key={p.id}>

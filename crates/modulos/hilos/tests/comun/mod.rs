@@ -57,7 +57,9 @@ pub fn fin() -> Paso {
 
 #[derive(Default)]
 pub struct Registro {
+    /// Con el mensaje sin el manual de Malacate, que va en `manuales`.
     pub recibidos: Mutex<Vec<Pedido>>,
+    pub manuales: Mutex<Vec<Option<String>>>,
     /// Lo que ya estaba en disco cada vez que se inició un turno.
     pub en_disco: Mutex<Vec<Vec<String>>>,
     pub respuestas: Mutex<Vec<(String, Decision)>>,
@@ -124,7 +126,12 @@ impl Motor for MotorDoble {
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Ok(Vec::new())
     }
-    fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+    fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
+        let manual = pedido.mensaje.split_once("\n</malacate>\n\n").map(|(m, r)| (m.to_string(), r.to_string()));
+        self.registro.manuales.lock().unwrap().push(manual.as_ref().map(|m| m.0.clone()));
+        if let Some((_, resto)) = manual {
+            pedido.mensaje = resto;
+        }
         let disco = self
             .base
             .con(|c| c.prepare("SELECT contenido FROM eventos ORDER BY numero")?.query_map([], |f| f.get(0))?.collect())
@@ -219,6 +226,9 @@ impl ProyectosDoble {
     }
     pub fn modo(&self, modo: Modo) {
         self.0.lock().unwrap().reglas.modo = modo;
+    }
+    pub fn hilos(&self, hilos: AbrirHilos) {
+        self.0.lock().unwrap().reglas.hilos = hilos;
     }
     pub fn relevo(&self, relevo: Relevo) {
         self.0.lock().unwrap().reglas.relevo = relevo;
@@ -779,6 +789,8 @@ pub struct GitRoto(
     pub Mutex<Vec<String>>,
     /// Nada cambió desde que nació cada copia.
     pub AtomicBool,
+    /// Lo que cambió una copia: su ruta, lo de adentro y si falta guardarlo.
+    pub Mutex<Vec<(String, Detalle, bool)>>,
 );
 
 impl Git for GitRoto {
@@ -853,12 +865,26 @@ impl Git for GitRoto {
     }
     /// Un solo archivo, que se llama como el punto de partida.
     fn cambios(&self, _: &Path, desde: Option<&str>) -> Result<Cambios, ErrorGit> {
+        let puestos = self.6.lock().unwrap();
+        if !puestos.is_empty() {
+            let van = puestos.iter().filter(|p| desde.is_some() || p.2);
+            let uno = |ruta: &String| Cambio {
+                ruta: ruta.clone(),
+                antes: None,
+                clase: ClaseCambio::Nuevo,
+                mas: None,
+                menos: None,
+            };
+            let archivos: Vec<Cambio> = van.map(|p| uno(&p.0)).collect();
+            return Ok(Cambios { total: archivos.len() as u32, archivos });
+        }
         let ruta = desde.unwrap_or("HEAD").to_string();
         let archivos = vec![Cambio { ruta, antes: None, clase: ClaseCambio::Nuevo, mas: Some(1), menos: Some(0) }];
         Ok(Cambios { archivos, total: 1 })
     }
-    fn detalle(&self, _: &Path, _: Option<&str>, _: &str, _: Option<&str>) -> Result<Detalle, ErrorGit> {
-        Ok(Detalle::Binario)
+    fn detalle(&self, _: &Path, _: Option<&str>, ruta: &str, _: Option<&str>) -> Result<Detalle, ErrorGit> {
+        let puestos = self.6.lock().unwrap();
+        Ok(puestos.iter().find(|p| p.0 == ruta).map_or(Detalle::Binario, |p| p.1.clone()))
     }
     fn archivo(&self, _: &Path, _: &str) -> Result<Detalle, ErrorGit> {
         Ok(Detalle::Binario)
@@ -1076,6 +1102,8 @@ impl Mundo {
                 modo: Modo::Auto,
                 relevo: Relevo::default(),
                 reparto: de_fabrica(),
+                hilos: AbrirHilos::ConPermiso,
+                manual: String::new(),
             },
         })));
         let permisos = Arc::new(PermisosDoble {

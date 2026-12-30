@@ -5,10 +5,11 @@ use contratos::agentes::{Agente, Ficha, Figura};
 use contratos::ajustes::Ajustes;
 use contratos::avisos::Aviso;
 use contratos::delegacion::*;
+use contratos::git::{ClaseLinea, Detalle, Linea};
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::{Modo, Permisos, Veredicto};
-use contratos::proyectos::Relevo;
+use contratos::proyectos::{AbrirHilos, Relevo};
 use contratos::reparto::{Eleccion, Empresa, PorQue, Tarea};
 use hilos::{ModuloHilos, Servicios};
 use nucleo::{Avisos, Base, ahora};
@@ -89,9 +90,9 @@ fn rf_37_un_ayudante_no_puede_delegar() {
     let ayudante = delegado(&mundo, encargo("uno", false)).hilo;
     assert_eq!(ayudante.padre, Some(mundo.hilo));
     assert!(pedido(&mundo, 0).ayudantes.is_some() && pedido(&mundo, 1).ayudantes.is_none());
-    assert_eq!(*mundo.delegacion.pedidas.lock().unwrap(), [(mundo.hilo, Alcance::DelegarYProponer)]);
+    assert_eq!(*mundo.delegacion.pedidas.lock().unwrap(), [(mundo.hilo, Alcance::Dirigir)]);
     assert_eq!(mundo.hilos.delegar(ayudante.id, encargo("nieto", true)), Err(ErrorDelegar::SinPermiso));
-    assert_eq!(mundo.hilos.proponer(ayudante.id, vec![parte("a")]), Err(ErrorDelegar::SinPermiso));
+    assert_eq!(mundo.hilos.abrir_hilos(ayudante.id, vec![parte("a")]), Err(ErrorDelegar::SinPermiso));
 }
 
 #[test]
@@ -101,7 +102,7 @@ fn rf_37_un_hilo_propio_delega_pero_no_propone() {
     let propio = mundo.hilos.abrir(1, nuevo("propio")).unwrap().hilo;
     esperar("en marcha", || mundo.abiertas() == 1);
     assert_eq!(*mundo.delegacion.pedidas.lock().unwrap(), [(propio.id, Alcance::Delegar)]);
-    assert_eq!(mundo.hilos.proponer(propio.id, vec![parte("a")]), Err(ErrorDelegar::SinPermiso));
+    assert_eq!(mundo.hilos.abrir_hilos(propio.id, vec![parte("a")]), Err(ErrorDelegar::SinPermiso));
     llave.abrir();
 }
 
@@ -544,7 +545,7 @@ fn rnf_06_apagado_no_arranca_nada() {
     let acaba = padre(&mundo, fin());
     assert!(pedido(&mundo, 0).ayudantes.is_none() && mundo.delegacion.pedidas.lock().unwrap().is_empty());
     assert_eq!(mundo.hilos.delegar(mundo.hilo, encargo("uno", true)), Err(ErrorDelegar::SinPermiso));
-    assert_eq!(mundo.hilos.proponer(mundo.hilo, vec![parte("a")]), Err(ErrorDelegar::SinPermiso));
+    assert_eq!(mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("a")]), Err(ErrorDelegar::SinPermiso));
     acaba.abrir();
     mundo.esperar_estado(Estado::Listo);
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
@@ -573,7 +574,7 @@ fn el_permiso_de_un_ayudante_queda_pendiente_con_su_hilo() {
 }
 
 fn parte(titulo: &str) -> Parte {
-    Parte { titulo: titulo.into(), objetivo: "haz esto".into(), tarea: Tarea::Implementar }
+    Parte { titulo: titulo.into(), objetivo: "haz esto".into(), tarea: Tarea::Implementar, archivos: vec![] }
 }
 
 fn nuevo(titulo: &str) -> Nuevo {
@@ -592,7 +593,7 @@ fn nuevo(titulo: &str) -> Nuevo {
 /// Deja una propuesta en el principal y dice su número.
 fn propuesta(mundo: &Mundo) -> i64 {
     *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
-    mundo.hilos.proponer(mundo.hilo, vec![parte("uno"), parte("dos")]).unwrap();
+    mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno"), parte("dos")]).unwrap();
     let eventos = mundo.hilos.historia(mundo.hilo, None, 100).unwrap();
     eventos.iter().rfind(|e| matches!(e.contenido, Contenido::Propuesta(_))).unwrap().numero
 }
@@ -609,8 +610,8 @@ fn rf_30_proponer_no_abre_nada() {
     assert_eq!(mundo.contenidos(), [Contenido::Propuesta(vec![parte("uno"), parte("dos")])]);
     assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
     assert!(pedidos(&mundo) == 0 && !mundo.carpeta.path().join("Malacate").exists());
-    assert!(matches!(mundo.hilos.proponer(mundo.hilo, vec![]), Err(ErrorDelegar::Invalido(_))));
-    assert!(matches!(mundo.hilos.proponer(mundo.hilo, vec![parte(" ")]), Err(ErrorDelegar::Invalido(_))));
+    assert!(matches!(mundo.hilos.abrir_hilos(mundo.hilo, vec![]), Err(ErrorDelegar::Invalido(_))));
+    assert!(matches!(mundo.hilos.abrir_hilos(mundo.hilo, vec![parte(" ")]), Err(ErrorDelegar::Invalido(_))));
 }
 
 #[test]
@@ -770,4 +771,303 @@ fn rf_51_no_puede_mas_que_quien_lo_pide() {
     delegado(&mundo, pide("Cuidadoso"));
     assert_eq!(pedido(&mundo, 2).modo, Modo::Plan);
     assert!(matches!(mundo.hilos.delegar(mundo.hilo, pide("Nadie")), Err(ErrorDelegar::Invalido(_))));
+}
+
+fn con_archivos(titulo: &str, archivo: &str) -> Parte {
+    Parte { archivos: vec![archivo.into()], ..parte(titulo) }
+}
+
+/// El proyecto deja que el chat principal abra hilos, y ya trabaja hasta que se abra la llave.
+fn dirige(mundo: &Mundo) -> Llave {
+    mundo.proyectos.hilos(AbrirHilos::Solo);
+    padre(mundo, fin())
+}
+
+fn retomas(mundo: &Mundo) -> usize {
+    mundo.contenidos().iter().filter(|c| matches!(c, Contenido::Retoma(_))).count()
+}
+
+fn entregas(mundo: &Mundo) -> usize {
+    mundo.contenidos().iter().filter(|c| matches!(c, Contenido::Entrega(_))).count()
+}
+
+#[test]
+fn rf_100_cada_ia_sabe_de_malacate_una_vez() {
+    let mundo = Mundo::nuevo();
+    let manual = |n: usize| mundo.claude.registro.manuales.lock().unwrap()[n].clone();
+    for _ in 0..2 {
+        mundo.claude.guion(vec![sesion("p"), fin()]);
+        mundo.enviar("hola");
+        quieto(&mundo, mundo.hilo);
+    }
+    let propuesto = manual(0).unwrap();
+    assert!(propuesto.contains("chat principal") && propuesto.contains("queda como propuesta"));
+    assert_eq!(manual(1), None);
+    assert!(mundo.hilos.manual(1).unwrap().contains("queda como propuesta"));
+    // Cambió el ajuste: se le vuelve a explicar en la misma conversación.
+    mundo.proyectos.hilos(AbrirHilos::Solo);
+    mundo.proyectos.0.lock().unwrap().reglas.manual = " Todo en español. ".into();
+    mundo.claude.guion(vec![sesion("p"), fin()]);
+    mundo.enviar("otra");
+    quieto(&mundo, mundo.hilo);
+    assert!(manual(2).unwrap().contains("se abren al pedirlos"));
+    assert!(pedido(&mundo, 2).sesion_previa.is_some());
+    // En un hilo se le explica solo su parte.
+    let hilo = mundo.hilos.abrir(1, nuevo("propio")).unwrap().hilo;
+    quieto(&mundo, hilo.id);
+    assert!(manual(2).unwrap().ends_with("\nTodo en español.") && manual(3).unwrap().ends_with("\nTodo en español."));
+    assert!(manual(3).unwrap().contains("Este es un hilo") && !manual(3).unwrap().contains("abrir_hilos"));
+}
+
+#[test]
+fn rf_101_el_principal_abre_y_sigue_una_sola_vez() {
+    let mundo = Mundo::nuevo();
+    let principal = dirige(&mundo);
+    let (a, b) = (ocupado(&mundo), ocupado(&mundo));
+    let partes = vec![con_archivos("uno", "src/a.rs"), con_archivos("dos", "src/b.rs")];
+    let hecho = mundo.hilos.abrir_hilos(mundo.hilo, partes).unwrap().unwrap();
+    assert_eq!((hecho.abiertos.len(), hecho.fallas.len()), (2, 0));
+    let suyos: Vec<Hilo> = hecho.abiertos.iter().map(|x| hilo(&mundo.hilos, x.hilo.id)).collect();
+    assert!(suyos.iter().all(|h| h.dirigido && h.propuesta.is_some() && h.propuesta == suyos[0].propuesta));
+    assert_ne!(suyos[0].copia, suyos[1].copia);
+    esperar("los dos", || mundo.abiertas() == 3);
+    let dicho = pedido(&mundo, 1).mensaje;
+    assert!(dicho.contains("haz esto") && dicho.contains("Archivos que te tocan: src/"), "{dicho}");
+    let primero = &mundo.hilos.historia(suyos[0].id, None, 9).unwrap()[0].contenido;
+    assert!(matches!(primero, Contenido::Encargo(_)), "{primero:?}");
+
+    principal.abrir();
+    quieto(&mundo, mundo.hilo);
+    a.abrir();
+    esperar("una entrega", || entregas(&mundo) == 1);
+    assert_eq!(retomas(&mundo), 0, "falta uno");
+    b.abrir();
+    esperar("que siga", || retomas(&mundo) == 1);
+    quieto(&mundo, mundo.hilo);
+    let aviso = pedido(&mundo, 3).mensaje;
+    assert!(aviso.contains("PAQUETE") || aviso.contains("Malacate te avisa"), "{aviso}");
+    assert_eq!((retomas(&mundo), entregas(&mundo), pedidos(&mundo)), (1, 2, 4));
+    assert!(suyos.iter().all(|h| hilo(&mundo.hilos, h.id).situacion == Situacion::Terminado));
+}
+
+#[test]
+fn rf_101_topes_y_archivos_repetidos() {
+    let mundo = Mundo::nuevo();
+    let _principal = dirige(&mundo);
+    let pide = |partes| mundo.hilos.abrir_hilos(mundo.hilo, partes);
+    let chocan = pide(vec![con_archivos("uno", "src"), con_archivos("dos", "src/b.rs")]);
+    assert!(matches!(&chocan, Err(ErrorDelegar::Invalido(m)) if m.contains("«uno» y «dos»")), "{chocan:?}");
+    assert!(matches!(pide((0..6).map(|n| parte(&n.to_string())).collect()), Err(ErrorDelegar::Invalido(_))));
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
+    let _ocupados: Vec<Llave> = (0..3).map(|_| ocupado(&mundo)).collect();
+    pide((0..3).map(|n| parte(&n.to_string())).collect()).unwrap().unwrap();
+    // El tope es por turno, no por llamada.
+    let pasa = pide((3..6).map(|n| parte(&n.to_string())).collect());
+    assert!(matches!(&pasa, Err(ErrorDelegar::Invalido(m)) if m.contains("ya van 3")), "{pasa:?}");
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 4);
+}
+
+#[test]
+fn rf_101_en_plan_o_con_permiso_solo_propone() {
+    let mundo = Mundo::nuevo();
+    let principal = padre(&mundo, fin());
+    assert_eq!(mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno")]), Ok(None));
+    principal.abrir();
+    quieto(&mundo, mundo.hilo);
+    mundo.proyectos.hilos(AbrirHilos::Solo);
+    mundo.proyectos.modo(Modo::Plan);
+    let _principal = padre(&mundo, fin());
+    assert_eq!(mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno")]), Ok(None));
+    assert_eq!(mundo.hilos.todos(1).unwrap().len(), 1);
+    let propuestas = mundo.contenidos().iter().filter(|c| matches!(c, Contenido::Propuesta(_))).count();
+    assert_eq!(propuestas, 2);
+}
+
+#[test]
+fn rf_102_sigue_solo_hasta_cinco_veces_por_mensaje() {
+    let mundo = Mundo::nuevo();
+    let principal = dirige(&mundo);
+    let hecho = mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno")]).unwrap().unwrap();
+    let suyo = hecho.abiertos[0].hilo.id;
+    quieto(&mundo, suyo);
+    for van in 1..=5 {
+        let llave = Llave::default();
+        mundo.claude.guion(vec![sesion("p"), Paso::Espera(llave.clone()), fin()]);
+        if van == 1 {
+            principal.abrir();
+        }
+        esperar("que siga", || retomas(&mundo) == van && mundo.abiertas() == 1);
+        // En cada vuelta le pide algo más.
+        mundo.hilos.escribir_a_hilo(mundo.hilo, suyo, "corrige").unwrap();
+        quieto(&mundo, suyo);
+        esperar("que entregue", || entregas(&mundo) == van + 1);
+        llave.abrir();
+    }
+    esperar("que lo diga", || mundo.contenidos().contains(&Contenido::SinRetomar));
+    assert_eq!((retomas(&mundo), mundo.estado()), (5, Estado::Listo));
+    // Un mensaje de la persona empieza la cuenta otra vez.
+    let _principal = padre(&mundo, fin());
+    assert_eq!(mundo.hilos.escribir_a_hilo(mundo.hilo, suyo, "otra"), Ok(()));
+}
+
+#[test]
+fn rf_103_detener_el_principal_detiene_lo_que_abrio() {
+    let mundo = Mundo::nuevo();
+    let _principal = dirige(&mundo);
+    let (_a, _b) = (ocupado(&mundo), ocupado(&mundo));
+    let hecho = mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno"), parte("dos")]).unwrap().unwrap();
+    esperar("los dos", || mundo.abiertas() == 3);
+    mundo.hilos.detener(mundo.hilo).unwrap();
+    for a in &hecho.abiertos {
+        assert_eq!(hilo(&mundo.hilos, a.hilo.id).estado, Estado::Interrumpido(Motivo::Detenido));
+    }
+    thread::sleep(std::time::Duration::from_millis(100));
+    assert_eq!((retomas(&mundo), entregas(&mundo), mundo.abiertas()), (0, 0, 0));
+}
+
+#[test]
+fn rf_103_el_principal_solo_manda_en_lo_que_le_toca() {
+    let mundo = Mundo::nuevo();
+    let de_la_persona = mundo.hilos.abrir(1, nuevo("propio")).unwrap().hilo.id;
+    quieto(&mundo, de_la_persona);
+    let _principal = padre(&mundo, fin());
+    let escribe = |a| mundo.hilos.escribir_a_hilo(mundo.hilo, a, "sigue");
+    // Con permiso, los mira pero no los dirige.
+    assert!(matches!(escribe(de_la_persona), Err(ErrorDelegar::Invalido(_))));
+    assert_eq!(mundo.hilos.ver_hilos(mundo.hilo).unwrap().len(), 1);
+    mundo.proyectos.hilos(AbrirHilos::Solo);
+    for malo in [mundo.hilo, 99] {
+        assert!(matches!(escribe(malo), Err(ErrorDelegar::Invalido(_))));
+    }
+    // Desde un hilo no se dirige a nadie.
+    assert_eq!(mundo.hilos.escribir_a_hilo(de_la_persona, de_la_persona, "x"), Err(ErrorDelegar::SinPermiso));
+    assert_eq!(mundo.hilos.ver_hilos(de_la_persona), Err(ErrorDelegar::SinPermiso));
+    let _suyo = ocupado(&mundo);
+    escribe(de_la_persona).unwrap();
+    esperar("que lo reciba", || mundo.abiertas() == 2);
+    let historia = mundo.hilos.historia(de_la_persona, None, 99).unwrap();
+    assert!(historia.iter().any(|e| e.contenido == Contenido::Encargo("sigue".into())));
+    // Le habla, pero no detiene lo que abrió la persona.
+    assert!(matches!(mundo.hilos.detener_hilo(mundo.hilo, de_la_persona), Err(ErrorDelegar::Invalido(_))));
+    mundo.hilos.detener(de_la_persona).unwrap();
+    assert!(matches!(escribe(de_la_persona), Err(ErrorDelegar::Invalido(m)) if m.contains("detenido")));
+}
+
+#[test]
+fn rf_103_lee_los_cambios_de_un_hilo_sin_credenciales() {
+    let mundo = Mundo::nuevo();
+    let suyo = mundo.hilos.abrir(1, nuevo("propio")).unwrap().hilo.id;
+    quieto(&mundo, suyo);
+    let secreto = format!("sk-{}", "a1B2".repeat(11));
+    let texto = |t: &str| {
+        let linea = Linea { clase: ClaseLinea::Mas, antes: None, ahora: Some(7), texto: t.into() };
+        Detalle::Texto(vec![vec![linea]])
+    };
+    let poner = |hay: Vec<(&str, Detalle, bool)>| {
+        *mundo.git.6.lock().unwrap() = hay.into_iter().map(|(r, d, s)| (r.to_string(), d, s)).collect();
+    };
+    let ver = |archivo: Option<&str>| mundo.hilos.ver_cambios(mundo.hilo, suyo, archivo);
+    poner(vec![
+        ("GUIA.md", texto(&format!("clave {secreto}")), true),
+        ("conf/.env.local", texto("INTERNA"), false),
+        (".aws/config", texto("INTERNA"), false),
+        (".docker/config.json", texto("INTERNA"), false),
+        ("foto.png", Detalle::Binario, false),
+    ]);
+    // Mirar no pide que el principal pueda dirigirlos.
+    let r = ver(None).unwrap();
+    assert_eq!(
+        (r.total, r.archivos.iter().map(|a| a.sin_guardar).collect::<Vec<_>>()),
+        (5, vec![true, false, false, false, false])
+    );
+    assert!(matches!(&r.archivos[0].muestra, Muestra::Texto { texto, cortado: false } if texto.starts_with("clave ")));
+    assert!(r.archivos[1..].iter().all(|a| matches!(a.muestra, Muestra::Omitido(_))));
+    let dicho = format!("{r:?}");
+    assert!(!dicho.contains(&secreto) && !dicho.contains("INTERNA"), "{dicho}");
+    assert!(!format!("{:?}", ver(Some("conf\\.env.local")).unwrap()).contains("INTERNA"));
+    for malo in ["../GUIA.md", "README.md", "/etc/passwd"] {
+        assert!(matches!(ver(Some(malo)), Err(ErrorDelegar::Invalido(_))), "{malo}");
+    }
+
+    // Lo que no cabe se nombra y se puede pedir; lo enorme se corta y se dice.
+    poner(vec![
+        ("a", texto(&"á".repeat(30_000)), false),
+        ("b", texto(&"b".repeat(30_000)), false),
+        ("c", texto("c"), false),
+    ]);
+    let muestras: Vec<_> = ver(None).unwrap().archivos.into_iter().map(|a| a.muestra).collect();
+    assert!(matches!(&muestras[0], Muestra::Texto { cortado: false, .. }));
+    assert_eq!(muestras[1], Muestra::NoCupo);
+    assert!(matches!(&muestras[2], Muestra::Texto { cortado: false, .. }));
+    assert!(matches!(
+        &ver(Some("b")).unwrap().archivos[..],
+        [Revisado { muestra: Muestra::Texto { cortado: false, .. }, .. }]
+    ));
+    poner(vec![("a", texto(&"á".repeat(90_000)), false)]);
+    assert!(
+        matches!(&ver(None).unwrap().archivos[0].muestra, Muestra::Texto { texto, cortado: true } if texto.chars().count() == 40_000)
+    );
+
+    // Ni desde un hilo, ni de uno que no está.
+    assert_eq!(mundo.hilos.ver_cambios(suyo, suyo, None), Err(ErrorDelegar::SinPermiso));
+    for malo in [mundo.hilo, 99] {
+        assert!(matches!(mundo.hilos.ver_cambios(mundo.hilo, malo, None), Err(ErrorDelegar::Invalido(_))));
+    }
+}
+
+#[test]
+fn rf_103_un_encargo_no_lleva_secretos_ni_mas_libertad() {
+    let mundo = Mundo::nuevo();
+    mundo.proyectos.modo(Modo::Preguntar);
+    let _principal = dirige(&mundo);
+    let secreto = format!("sk-{}", "a1B2".repeat(11));
+    let mala = Parte { objetivo: format!("usa {secreto}"), ..parte("uno") };
+    let suyo = mundo.hilos.abrir_hilos(mundo.hilo, vec![mala]).unwrap().unwrap().abiertos[0].hilo.id;
+    quieto(&mundo, suyo);
+    // Aunque el proyecto se abra después, el hilo sigue como empezó.
+    mundo.proyectos.modo(Modo::SinFreno);
+    mundo.hilos.escribir_a_hilo(mundo.hilo, suyo, &format!("y {secreto}")).unwrap();
+    esperar("el segundo", || pedidos(&mundo) == 3);
+    for n in 1..3 {
+        assert!(!pedido(&mundo, n).mensaje.contains(&secreto));
+        assert_eq!(pedido(&mundo, n).modo, Modo::Preguntar);
+    }
+    assert!(!format!("{:?}", mundo.contenidos()).contains(&secreto));
+}
+
+#[test]
+fn rf_102_cerrar_a_la_mitad_no_repite_nada() {
+    let mundo = Mundo::nuevo();
+    let principal = dirige(&mundo);
+    let suyo = mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno")]).unwrap().unwrap().abiertos[0].hilo.id;
+    quieto(&mundo, suyo);
+    principal.abrir();
+    esperar("que siga", || retomas(&mundo) == 1);
+    quieto(&mundo, mundo.hilo);
+    let antes = mundo.hilos.todos(1).unwrap().len();
+    let (_, hilos) = reabrir(&mundo);
+    // Otro hilo que acaba no la despierta por lo que ya se avisó.
+    let otro = hilos.abrir(1, nuevo("aparte")).unwrap().hilo.id;
+    esperar("que acabe", || hilo(&hilos, otro).estado == Estado::Listo && hilos.cola(otro).unwrap().is_empty());
+    thread::sleep(std::time::Duration::from_millis(100));
+    let cuantas = |c: fn(&Contenido) -> bool| {
+        hilos.historia(mundo.hilo, None, 500).unwrap().iter().filter(|e| c(&e.contenido)).count()
+    };
+    assert_eq!(cuantas(|c| matches!(c, Contenido::Retoma(_))), 1);
+    assert_eq!(cuantas(|c| matches!(c, Contenido::Entrega(_))), 1);
+    assert_eq!(hilos.todos(1).unwrap().len(), antes + 1);
+    assert!(!hilo(&hilos, otro).dirigido, "lo que abre la persona no entrega solo");
+}
+
+#[test]
+fn rf_101_cada_hilo_se_avisa_con_el_plan_del_que_salio() {
+    let mundo = Mundo::nuevo();
+    let _principal = dirige(&mundo);
+    let avisos = mundo.avisos.escuchar();
+    let abiertos = mundo.hilos.abrir_hilos(mundo.hilo, vec![parte("uno"), parte("dos")]).unwrap().unwrap().abiertos;
+    let dichos: Vec<i64> = avisos
+        .try_iter()
+        .filter_map(|a| if let Aviso::Hilo(h) = a { h.propuesta.map(|_| h.id) } else { None })
+        .collect();
+    assert!(abiertos.iter().all(|a| dichos.contains(&a.hilo.id)), "{dichos:?}");
 }

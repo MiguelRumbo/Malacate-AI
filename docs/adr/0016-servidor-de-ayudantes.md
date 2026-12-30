@@ -3,6 +3,7 @@
 - Estado: propuesto por [Claude], 2026-12-24. MiguelRumbo pidió planear y construir el corte 2B; lo que sigue es cómo
 - Fecha: 2026-12-24
 - Decisores: [MiguelRumbo] que una IA pida ayuda a otras con reglas modificables ([ADR 0007](0007-reparto-y-delegacion.md)); [Claude] el resto
+- El [ADR 0049](0049-el-chat-principal-abre-y-dirige-hilos.md) cambia el punto 7
 - Afecta a: contratos de delegacion 0.1.0 (nuevo), reparto 0.2.0, hilos 0.7.0, proyectos 0.3.0, motores y ajustes 0.3.0
 
 ## Contexto y problema

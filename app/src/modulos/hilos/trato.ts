@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { HiloConMarca } from "./HilosDelProyecto";
 import type { Abierto, Envio, Ia, Modo } from "../../contratos";
 import type { Puente } from "../../puente";
 
@@ -17,6 +18,10 @@ export type Trato = {
   eleccion: (ia: Ia | null, modo: Modo) => Omit<Envio, "texto"> | null;
   alAbiertos: (abiertos: Abierto[]) => void;
   alVer: (hilo: number) => void;
+  /** Los hilos que salieron de esa propuesta, con cómo van. */
+  delPlan: (propuesta: number) => HiloConMarca[];
+  /** El chat principal los está abriendo solo. */
+  abriendo: boolean;
 };
 
 export const Trato = createContext<Trato | null>(null);
