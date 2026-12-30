@@ -426,6 +426,20 @@ cambios: Cambios,
  */
 rehacer: number | null, };
 
+export type Encontrado = { hilo: number, proyecto: number, turno: number, 
+/**
+ * `None`: lo escribió la persona.
+ */
+quien: Ia | null, 
+/**
+ * Milisegundos Unix.
+ */
+cuando: number, 
+/**
+ * Lo que lo rodea, para reconocerlo.
+ */
+antes: string, hallado: string, despues: string, };
+
 export type Entrega = { hilo: number, titulo: string, 
 /**
  * La última que trabajó en él.

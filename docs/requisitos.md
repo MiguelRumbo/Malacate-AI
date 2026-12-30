@@ -135,6 +135,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-105 | Ver lo que lleva en el mes una IA sin límite propio, con un tope que pone la persona | app, consumo | Es lo que contó Malacate y lo dice; sin dato no hay medidor; el tope avisa y no detiene |
 | RF-106 | Un aviso del sistema si un hilo termina, se detiene o falta la persona, con Malacate detrás | app | Al frente no avisa; lo que llega junto sale en uno; no lleva lo que dijo la IA; se apaga |
 | RF-107 | Deshacer los cambios de archivos del último turno, y rehacerlos | git, hilos | Antes enseña cuáles; no toca commits ni lo ignorado; si falla, todo queda como estaba; la IA se entera |
+| RF-108 | Buscar con Ctrl+K un proyecto, un hilo o algo que se dijo, y llegar a ese turno | hilos, app | Sin distinguir acentos ni mayúsculas; lo más nuevo primero; no busca en hilos a ciegas ni en la papelera; no gasta |
 
 ## Cómo debe comportarse
 

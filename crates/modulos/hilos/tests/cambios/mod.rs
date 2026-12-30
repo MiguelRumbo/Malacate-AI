@@ -185,3 +185,24 @@ fn rf_107_deshacer_regresa_al_punto_del_turno_y_la_ia_se_entera() {
     let eventos = mundo.hilos.historia(mundo.hilo, None, 100).unwrap();
     assert_eq!(eventos.iter().filter(|e| matches!(e.contenido, Contenido::Deshecho { archivos: 1 })).count(), 2);
 }
+
+#[test]
+fn rf_108_se_encuentra_lo_que_dijo_la_persona_y_lo_que_dijo_la_ia() {
+    let mundo = Mundo::nuevo();
+    mundo.claude.guion(vec![
+        Paso::Emite(EventoMotor::Sesion("s1".into())),
+        texto("La función está"),
+        texto(" lista"),
+        fin(),
+    ]);
+    mundo.enviar("Arregla el pago");
+    esperar("el turno", || mundo.claude.registro.mensajes().len() == 1 && mundo.estado() == Estado::Listo);
+    turno(&mundo, "Ahora el correo");
+    let uno = |que: &str| mundo.hilos.buscar(que).unwrap();
+    let hallado = uno("FUNCION esta lista");
+    assert_eq!(hallado.len(), 1, "una frase entre dos pedazos");
+    assert_eq!((hallado[0].quien, hallado[0].hilo), (Some(Ia::Claude), mundo.hilo));
+    assert_eq!(uno("pago")[0].quien, None);
+    assert_eq!(uno("listo").len() + uno("lista").len(), 2);
+    assert!(uno("a").is_empty() && uno("no está en ningún lado").is_empty());
+}

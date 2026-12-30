@@ -34,6 +34,9 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   alBifurcar: (turno: number) => Promise<void>;
   /** A quién le llega lo que se escribe. Sin `hilo`, al chat del proyecto. */
   donde: { proyecto: string; hilo: string | null };
+  /** El turno que la persona buscó: la vista va ahí, aunque haya que cargar lo de antes. */
+  salto?: number | null;
+  alLlegar?: () => void;
   borrador: string;
   alEscribir: (texto: string) => void;
 };
@@ -64,7 +67,7 @@ function turnoEn(vista: HTMLElement) {
   return todos.length ? Number(todos[desde]!.dataset.turno) : null;
 }
 
-export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, ...props }: Props) {
+export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, salto = null, alLlegar, ...props }: Props) {
   const { eventos, cola, cargado, error, reintentar, quedan, falloAnteriores, cargarAnteriores, releerCola } = useHilo(puente, hilo.id);
   const turnos = useMemo(() => porTurnos(eventos), [eventos]);
   const rayas = useMemo(() => turnos.map(([turno, suyos]) => ({ turno, ia: iaDe(suyos) })), [turnos]);
@@ -127,6 +130,14 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     v.scrollTop = suyo.offsetTop - v.offsetTop;
     setALaVista(turno);
   }
+
+  useLayoutEffect(() => {
+    if (salto === null || !cargado) return;
+    const esta = turnos.some(([turno]) => turno === salto);
+    if (!esta && quedan && !falloAnteriores) return void cargarAnteriores();
+    if (esta) irA(salto);
+    alLlegar?.();
+  }, [salto, cargado, turnos, quedan, falloAnteriores]);
 
   function irAlFinal() {
     alFinal.current = true;

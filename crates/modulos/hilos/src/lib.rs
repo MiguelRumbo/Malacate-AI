@@ -2,6 +2,7 @@
 
 mod ayudantes;
 mod bifurcar;
+mod buscar;
 mod cambios;
 mod conectores;
 mod deshacer;
@@ -576,6 +577,10 @@ impl Hilos for ModuloHilos {
         let proyecto = self.0.proyecto(proyecto)?;
         let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea));
         Ok(self.0.servicios.reparto.elegir(&caso))
+    }
+
+    fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos> {
+        self.0.buscar(que)
     }
 
     fn deshacible(&self, hilo: i64) -> Result<Deshacible, ErrorHilos> {

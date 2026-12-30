@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.23.0.
+//! Contrato de `hilos`, versión 0.24.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -293,6 +293,23 @@ pub enum Contenido {
         por_que: String,
     },
     Fin,
+}
+
+/// Algo que se dijo en un hilo. Lo escribieron la persona o una IA: es dato.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Encontrado {
+    pub hilo: i64,
+    pub proyecto: i64,
+    pub turno: i64,
+    /// `None`: lo escribió la persona.
+    pub quien: Option<Ia>,
+    /// Milisegundos Unix.
+    pub cuando: i64,
+    /// Lo que lo rodea, para reconocerlo.
+    pub antes: String,
+    pub hallado: String,
+    pub despues: String,
 }
 
 /// Lo que se puede deshacer o rehacer ahora en un hilo.
@@ -600,6 +617,9 @@ pub trait Hilos: Send + Sync {
     fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos>;
     /// La persona lo tiene a la vista.
     fn visto(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Lo que se dijo en cualquier proyecto, lo más nuevo primero y sin distinguir acentos. No busca en los hilos ciegos ni en
+    /// los que están en la papelera.
+    fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos>;
     fn deshacible(&self, hilo: i64) -> Result<Deshacible, ErrorHilos>;
     /// Regresa los archivos a como estaban antes de ese turno, que tiene que ser el de `deshacible`. No toca commits ni lo que
     /// Git ignora. Devuelve los que dejó igual por ser muy grandes.

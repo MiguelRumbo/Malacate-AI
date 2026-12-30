@@ -34,6 +34,7 @@ import { Entregar } from "./modulos/hilos/Entregar";
 import { Librerias } from "./modulos/hilos/Librerias";
 import { RamaDelHilo } from "./modulos/hilos/RamaDelHilo";
 import { detenido, Necesita } from "./modulos/hilos/Necesita";
+import { Buscar } from "./modulos/hilos/Buscar";
 import { AvisoListo } from "./modulos/hilos/AvisoListo";
 import { PanelHilo, PESTANAS_PANEL, type PestanaPanel } from "./PanelHilo";
 import { Resguardo } from "./modulos/hilos/Resguardo";
@@ -62,7 +63,7 @@ import { Reparto } from "./modulos/reparto/Reparto";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Blocks, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Settings } from "lucide-react";
+import { Activity, ArrowLeft, Blocks, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Search, Settings } from "lucide-react";
 import { explicar, textos } from "./textos/es";
 import { visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
@@ -514,6 +515,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setCuotas((c) => ({ ...c, ...porIa(lista) }));
   }
 
+  const [buscando, setBuscando] = useState(false);
+  const [salto, setSalto] = useState<{ hilo: number; turno: number } | null>(null);
   const alHilo = () => setVista("hilo");
 
   /** Lo que ya avisó el motor es más nuevo que la respuesta: no se pisa. */
@@ -583,6 +586,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const antes = borradores.current.get(suyo.id);
     borradores.current.set(suyo.id, antes?.trim() ? `${antes}\n\n${pedido.texto}` : pedido.texto);
     verHilo(suyo);
+  }
+
+  const nombreDelProyecto = (h: Hilo) => datos?.proyectos.find((p) => p.id === h.proyecto)?.nombre ?? "";
+
+  function irAProyecto(id: number) {
+    setElegido(id);
+    setFormulario(false);
+    alPrincipal(id);
+    setVista("hilo");
   }
 
   const verHiloDe = (id: number) => {
@@ -1072,6 +1084,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               donde={{ proyecto: visible(proyecto.nombre), hilo: esPrincipal(hilo) ? null : nombreDe(hilo) }}
               borrador={borradores.current.get(hilo.id) ?? ""}
               alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
+              salto={salto?.hilo === hilo.id ? salto.turno : null}
+              alLlegar={() => setSalto(null)}
             />
             </Trato.Provider>
           </Resguardo>
@@ -1123,6 +1137,19 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     return () => window.removeEventListener("keydown", tecla);
   }, [alPanel, conVista]);
 
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      // En una terminal, Ctrl+K es suyo.
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k" || (e.target as Element).closest?.(".xterm")) return;
+      e.preventDefault();
+      setBuscando(true);
+    };
+    window.addEventListener("keydown", tecla);
+    return () => window.removeEventListener("keydown", tecla);
+  }, []);
+
+  const abribles = (datos?.hilos ?? []).filter((h) => h.situacion !== "EnPapelera" && h.situacion !== "Vaciado");
+
   // El de una corrida acaba en cada paso: de eso avisa la corrida.
   const hiloListo = datos?.hilos.find((h) => h.id === listo && !corridas.lista.some((c) => c.hilo === h.id && sigue(c)));
   return (
@@ -1133,6 +1160,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           {textos.app}
         </div>
         <nav className="app-accesos" aria-label={textos.barra.accesos}>
+          <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={() => setBuscando(true)}>
+            <Search size={16} aria-hidden="true" />
+            {textos.buscar.boton}
+            <kbd>{textos.buscar.tecla}</kbd>
+          </button>
           <button type="button" className={cuantos > 0 ? "urge" : undefined} aria-current={vista === "necesita" ? "page" : undefined} onClick={() => setVista("necesita")}>
             <Inbox size={16} aria-hidden="true" />
             {textos.necesita.titulo}
@@ -1239,6 +1271,25 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         </button>
       </aside>
       <main className="app-hoja">{principal()}</main>
+      {buscando && datos && (
+        <Buscar
+          puente={puente}
+          ahora={ahora}
+          lugares={[
+            ...datos.proyectos.map((p) => ({ clave: `p${p.id}`, nombre: p.nombre, detalle: p.carpeta, alVer: () => irAProyecto(p.id) })),
+            ...abribles.filter((h) => !esPrincipal(h)).map((h) => ({ clave: `h${h.id}`, nombre: nombreDe(h), detalle: nombreDelProyecto(h), alVer: () => verHilo(h) })),
+          ]}
+          nombreDe={(id) => {
+            const suyo = abribles.find((h) => h.id === id);
+            return !suyo ? null : esPrincipal(suyo) ? nombreDelProyecto(suyo) : `${nombreDe(suyo)} · ${nombreDelProyecto(suyo)}`;
+          }}
+          alVer={(id, turno) => {
+            verHiloDe(id);
+            setSalto({ hilo: id, turno });
+          }}
+          alCerrar={() => setBuscando(false)}
+        />
+      )}
       {viendoVersion && versionNueva && (
         <Actualizacion
           puente={puente}

@@ -42,6 +42,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `comandos.ts` |
 | Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
 | Aviso del sistema | Con Malacate detrás: qué hilo terminó, se detuvo o te necesita. Al tocarlo trae la ventana ([ADR 0052](../adr/0052-avisos-del-sistema.md)) | `app/src-tauri/src/notificar.rs` |
+| Buscar | Con Ctrl+K o desde la barra. Los nombres salen al instante; lo que se dijo, al dejar de escribir. En una terminal, Ctrl+K es de la terminal | `modulos/hilos/Buscar.tsx` |
 | Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Acceso completo solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
 | Extensiones, Docker, Bases de datos | Los interruptores; contenedores e imágenes; conexiones, tablas y consultas. Las dos últimas salen en la barra solo prendidas. La lista de contenedores se relee cada 4 segundos, solo a la vista | `modulos/extensiones/`, `modulos/docker/`, `modulos/bases/` |
 | Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |

@@ -32,6 +32,17 @@ export const textos = {
     principal: "Chat del proyecto",
     desde: "Lo de arriba viene de otro hilo. Desde aquí empieza otro camino.",
   },
+  buscar: {
+    titulo: "Buscar en todo",
+    boton: "Buscar",
+    tecla: "Ctrl K",
+    pista: "Un proyecto, un hilo o algo que se dijo",
+    lugares: "Proyectos e hilos",
+    dichos: "En las conversaciones",
+    tu: "Tú",
+    buscando: "Buscando…",
+    nada: "No hay nada con eso.",
+  },
   deshacer: {
     titulo: "Deshacer lo último",
     accion: "Deshacer el último turno",

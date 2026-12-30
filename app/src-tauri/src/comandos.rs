@@ -155,6 +155,11 @@ pub fn bifurcar(taller: State<'_, Taller>, hilo: i64, turno: i64, titulo: String
 }
 
 #[tauri::command(async)]
+pub fn buscar(taller: State<'_, Taller>, que: String) -> Result<Vec<Encontrado>, ErrorHilos> {
+    taller.hilos.buscar(&que)
+}
+
+#[tauri::command(async)]
 pub fn deshacible(taller: State<'_, Taller>, hilo: i64) -> Result<Deshacible, ErrorHilos> {
     taller.hilos.deshacible(hilo)
 }

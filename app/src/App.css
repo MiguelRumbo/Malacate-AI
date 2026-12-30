@@ -199,7 +199,8 @@
   font-weight: 700;
 }
 
-.app-accesos span {
+.app-accesos span,
+.app-accesos kbd {
   margin-left: auto;
   color: var(--tinta3);
   font-size: 12px;
@@ -387,4 +388,8 @@
   align-items: center;
   justify-content: space-between;
   padding-block: 8px;
+}
+
+.app-accesos kbd {
+  font-family: inherit;
 }

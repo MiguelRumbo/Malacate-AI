@@ -118,7 +118,6 @@ pub fn vigilar(app: &AppHandle) {
         dicho.sin_ver.extend(taller.hilos.todos(p.id).unwrap_or_default().iter().filter(|h| h.sin_ver).map(|h| h.id));
         dicho.corridas(corridas(&taller, p.id).into_iter());
     }
-    drop(taller);
     std::thread::spawn(move || {
         while let Ok(primero) = avisos.recv() {
             let taller = app.state::<Taller>();

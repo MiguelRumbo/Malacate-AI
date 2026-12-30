@@ -84,6 +84,7 @@ fn main() -> ExitCode {
             comandos::retomar_copia,
             comandos::abrir_hilo,
             comandos::bifurcar,
+            comandos::buscar,
             comandos::deshacible,
             comandos::deshacer,
             comandos::rehacer,

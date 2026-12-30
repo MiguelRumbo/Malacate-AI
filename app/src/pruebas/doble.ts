@@ -249,6 +249,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
     retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),
     bifurcar: vi.fn<Puente["bifurcar"]>(async (_hilo, _turno, titulo) => ({ hilo: hiloAparte({ id: 42, titulo }), sin_guardar: 0, con_lfs: false })),
+    buscar: vi.fn<Puente["buscar"]>(async () => []),
     deshacible: vi.fn<Puente["deshacible"]>(async () => ({ deshacer: null, cambios: { archivos: [], total: 0 }, rehacer: null })),
     deshacer: vi.fn<Puente["deshacer"]>(async () => []),
     rehacer: vi.fn<Puente["rehacer"]>(async () => []),

@@ -43,7 +43,7 @@ import type {
   DelProyecto,
   Decision,
   Desglose,
-  Deshacible, Detalle,
+  Deshacible, Encontrado, Detalle,
   Eleccion,
   EnCola,
   EncargoDePipeline,
@@ -172,6 +172,8 @@ export interface Puente {
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
   /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
   bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
+  /** Lo que se dijo en cualquier proyecto, lo más nuevo primero. */
+  buscar(que: string): Promise<Encontrado[]>;
   deshacible(hilo: number): Promise<Deshacible>;
   /** Devuelve los archivos que no se pudieron regresar. */
   deshacer(hilo: number, turno: number): Promise<string[]>;
@@ -468,6 +470,7 @@ export const puenteTauri: Puente = {
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
+  buscar: (que) => pedir("buscar", { que }),
   deshacible: (hilo) => pedir("deshacible", { hilo }),
   deshacer: (hilo, turno) => pedir("deshacer", { hilo, turno }),
   rehacer: (hilo, turno) => pedir("rehacer", { hilo, turno }),
@@ -966,6 +969,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     },
     async bifurcar() {
       throw { tipo: "SinPunto" };
+    },
+    async buscar() {
+      return [];
     },
     async deshacible() {
       return { deshacer: null, cambios: { archivos: [], total: 0 }, rehacer: null };

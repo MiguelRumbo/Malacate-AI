@@ -98,6 +98,7 @@ fn tipos_de_pantalla_al_dia() {
         Parte,
         Apertura,
         Deshacible,
+        Encontrado,
         Entrega,
         Envio,
         EnCola,

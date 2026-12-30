@@ -1,5 +1,6 @@
 //! Todo el SQL del módulo.
 
+use crate::buscar::Dicho;
 use crate::deshacer::Hecho;
 use crate::turno::Salida;
 use contratos::ajustes::Ajustes;
@@ -994,6 +995,45 @@ impl Repositorio {
     /// Las marcas del hilo, que dejan de contar.
     pub fn olvidar_puntos(&self, hilo: i64) -> Result<Vec<String>, ErrorHilos> {
         self.con(|c| olvidar_puntos(c, hilo, 0))
+    }
+
+    /// Lo que se dijo en los turnos anteriores a ese, del más nuevo al más viejo, y hasta cuál se leyó. `None`: no hay más.
+    pub fn dichos(&self, antes_de: i64, turnos: u32) -> Result<(Vec<Dicho>, Option<i64>), ErrorHilos> {
+        self.con(|c| {
+            let desde: Option<i64> = c.query_row(
+                "SELECT MIN(id) FROM (SELECT id FROM turnos WHERE id < ?1 ORDER BY id DESC LIMIT ?2)",
+                params![antes_de, turnos],
+                |f| f.get(0),
+            )?;
+            let Some(desde) = desde else { return Ok((Vec::new(), None)) };
+            let mut consulta = c.prepare(
+                "SELECT t.id, t.hilo, h.proyecto, t.ia, e.cuando, e.contenido
+                 FROM turnos t JOIN hilos h ON h.id = t.hilo JOIN eventos e ON e.turno = t.id AND e.hilo = t.hilo
+                 WHERE t.id >= ?1 AND t.id < ?2 AND h.situacion NOT IN ('\"EnPapelera\"', '\"Vaciado\"')
+                   AND (e.contenido LIKE '{\"tipo\":\"Mensaje\"%' OR e.contenido LIKE '{\"tipo\":\"Encargo\"%'
+                        OR e.contenido LIKE '{\"tipo\":\"Texto\"%')
+                 ORDER BY t.id DESC, e.numero",
+            )?;
+            let mut filas = consulta.query(params![desde, antes_de])?;
+            let mut dichos: Vec<Dicho> = Vec::new();
+            while let Some(f) = filas.next()? {
+                let (turno, contenido): (i64, String) = (f.get(0)?, f.get(5)?);
+                let (de_ia, texto) = match json(serde_json::from_str(&contenido))? {
+                    Contenido::Texto(texto) => (true, texto),
+                    Contenido::Mensaje(texto) | Contenido::Encargo(texto) => (false, texto),
+                    _ => continue,
+                };
+                // La respuesta llega en pedazos: una frase puede quedar entre dos.
+                if let Some(ultimo) = dichos.last_mut().filter(|d| d.turno == turno && d.quien.is_some() == de_ia) {
+                    ultimo.texto.push_str(&texto);
+                    continue;
+                }
+                let ia = json(serde_json::from_str(&f.get::<_, String>(3)?))?;
+                let quien = de_ia.then_some(ia);
+                dichos.push(Dicho { hilo: f.get(1)?, proyecto: f.get(2)?, turno, quien, cuando: f.get(4)?, texto });
+            }
+            Ok((dichos, Some(desde)))
+        })
     }
 
     /// Del último al primero.
