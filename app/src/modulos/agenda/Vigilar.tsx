@@ -3,6 +3,7 @@ import type { ErrorAgenda, Hilo, Vigia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Interruptor } from "../../ui/Interruptor";
+import "./vigilar.css";
 
 const t = textos.vigia;
 
@@ -36,8 +37,8 @@ export function Vigilar({ puente, hilo, nombre, numero, vigia }: Props) {
   }
 
   return (
-    <section className="regla" aria-label={t.titulo}>
-      <div className="regla-texto">
+    <section className="vigilar" aria-label={t.titulo}>
+      <div>
         <span>{t.titulo}</span>
         <small>{encendido ? (vigia.problema ? t.sinMirar : t.estado[vigia.estado](vigia.veces)) : t.detalle(nombre)}</small>
         {error && <p role="alert">{error}</p>}

@@ -97,13 +97,13 @@ export function Buscar({ puente, lugares, nombreDe, ahora, alVer, alCerrar }: Pr
   );
 
   return (
-    <div className="buscar-fondo" onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
-      <div ref={caja} className="buscar" role="dialog" aria-modal="true" aria-label={t.titulo} onKeyDown={tecla}>
-        <label className="buscar-campo">
+    <div className="buscador-fondo" onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
+      <div ref={caja} className="buscador" role="dialog" aria-modal="true" aria-label={t.titulo} onKeyDown={tecla}>
+        <label className="buscador-campo">
           <Search size={16} aria-hidden="true" />
           <input type="text" aria-label={t.titulo} placeholder={t.pista} value={que} onChange={(e) => setQue(e.target.value)} spellCheck={false} />
         </label>
-        <div className="buscar-lista">
+        <div className="buscador-lista">
           {nombres.length > 0 &&
             grupo(
               t.lugares,

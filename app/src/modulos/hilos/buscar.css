@@ -1,4 +1,4 @@
-.buscar-fondo {
+.buscador-fondo {
   position: fixed;
   inset: 0;
   z-index: 30;
@@ -9,7 +9,7 @@
   background: color-mix(in srgb, var(--lienzo) 70%, transparent);
 }
 
-.buscar {
+.buscador {
   display: flex;
   flex-direction: column;
   width: min(640px, 100%);
@@ -19,7 +19,7 @@
   background: var(--alzado);
 }
 
-.buscar-campo {
+.buscador-campo {
   display: flex;
   flex: none;
   align-items: center;
@@ -28,7 +28,7 @@
   color: var(--tinta3);
 }
 
-.buscar-campo input {
+.buscador-campo input {
   flex: 1;
   min-width: 0;
   min-height: 48px;
@@ -39,17 +39,17 @@
   font: inherit;
 }
 
-.buscar-lista {
+.buscador-lista {
   min-height: 0;
   overflow-y: auto;
 }
 
-.buscar section {
+.buscador section {
   padding: 8px 7px;
   border-top: 1px solid var(--linea-suave);
 }
 
-.buscar h2 {
+.buscador h2 {
   margin: 0;
   padding: 4px 8px;
   color: var(--tinta3);
@@ -57,13 +57,13 @@
   font-weight: 500;
 }
 
-.buscar ul {
+.buscador ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.buscar li button {
+.buscador li button {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -80,26 +80,26 @@
   cursor: pointer;
 }
 
-.buscar li button:hover,
-.buscar li button:focus-visible {
+.buscador li button:hover,
+.buscador li button:focus-visible {
   background: var(--hundido);
 }
 
-.buscar li strong {
+.buscador li strong {
   font-weight: 500;
 }
 
-.buscar small {
+.buscador small {
   color: var(--tinta3);
   font-size: 12px;
 }
 
-.buscar mark {
+.buscador mark {
   background: var(--grana-velo);
   color: var(--grana-texto);
 }
 
-.buscar > p {
+.buscador > p {
   margin: 0;
   padding: 10px 15px;
   border-top: 1px solid var(--linea-suave);
@@ -107,6 +107,6 @@
   font-size: 13px;
 }
 
-.buscar > p:empty {
+.buscador > p:empty {
   display: none;
 }

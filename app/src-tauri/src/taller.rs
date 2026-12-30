@@ -200,6 +200,20 @@ fn la_nube(
     Ok(Arc::new(nube))
 }
 
+fn la_agenda(
+    base: &Base,
+    avisos: &Avisos,
+    hilos: Arc<dyn Hilos>,
+    pipelines: Arc<dyn Pipelines>,
+    github: Arc<dyn GitHub>,
+) -> Result<Arc<dyn Agenda>, String> {
+    let manos = Box::new(Mias { hilos, pipelines, github });
+    let agenda = ModuloAgenda::abrir(base.clone(), avisos.clone(), manos, Box::new(nucleo::ahora));
+    let agenda = Arc::new(agenda.map_err(|e| format!("{e:?}"))?);
+    agenda.vigilar();
+    Ok(agenda)
+}
+
 impl Taller {
     pub fn abrir(
         datos: &Path,
@@ -320,10 +334,7 @@ impl Taller {
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
         let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone(), aislamiento.clone());
         let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
-        let manos = Box::new(Mias { hilos: hilos.clone(), pipelines: pipelines.clone(), github: github.clone() });
-        let agenda = ModuloAgenda::abrir(base.clone(), avisos.clone(), manos, Box::new(nucleo::ahora));
-        let agenda = Arc::new(agenda.map_err(|e| falla(format!("{e:?}")))?);
-        agenda.vigilar();
+        let agenda = la_agenda(&base, &avisos, hilos.clone(), pipelines.clone(), github.clone()).map_err(falla)?;
         let suyos = hilos.clone();
         let carpeta_de = move |hilo| {
             let carpeta = suyos.entorno(hilo).map_err(|_| "Ese hilo ya no está")?.carpeta;
@@ -373,10 +384,12 @@ impl Taller {
         Ok(taller)
     }
 
-    /// Otro GitHub, inventado: también lo usa lo que se manda a la nube.
+    /// Otro GitHub, inventado: también lo usan la nube y la agenda.
     pub fn con_github(mut self, github: Arc<dyn GitHub>) -> Result<Self, String> {
         let (git, terminal, hilos) = (self.git.clone(), self.terminal.clone(), self.hilos.clone());
-        self.nube = la_nube(&self.base, &self.avisos, &self.datos, git, github.clone(), terminal, hilos)?;
+        self.nube = la_nube(&self.base, &self.avisos, &self.datos, git, github.clone(), terminal, hilos.clone())?;
+        self.agenda.cerrar();
+        self.agenda = la_agenda(&self.base, &self.avisos, hilos, self.pipelines.clone(), github.clone())?;
         self.github = github;
         Ok(self)
     }
@@ -1337,6 +1350,29 @@ mod pruebas {
         reglas.ias = vec![Ia::Claude, Ia::Codex];
         taller.proyectos.cambiar_reglas(proyecto.id, reglas).unwrap();
         (taller, proyecto.id)
+    }
+
+    #[test]
+    fn rf_110_vigila_en_el_github_que_se_ve() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (taller, proyecto) = para_comparar(&nucleo::ruta_real(raiz.path()).unwrap());
+        let demo = Arc::new(crate::demo_github::GitHubDemo::nuevo(taller.git.clone()));
+        let taller = taller.con_github(demo).unwrap();
+        let nuevo = Nuevo {
+            titulo: "Envíos por zona".into(),
+            envio: envio("la zona"),
+            ensaya: None,
+            agente: None,
+            ciego: false,
+            pull: None,
+            desde: None,
+            repositorio: None,
+        };
+        let hilo = taller.hilos.abrir(proyecto, nuevo).unwrap().hilo.id;
+        assert_eq!(taller.agenda.encargar_pull(proyecto, hilo, 42), Err(contratos::agenda::ErrorAgenda::NoEsSuyo));
+        taller.agenda.encargar_pull(proyecto, hilo, 41).unwrap();
+        assert_eq!(taller.agenda.vigias().unwrap()[0].numero, 41);
+        taller.cerrar();
     }
 
     fn a_comparar(objetivo: &str, ias: [Ia; 2]) -> AComparar {

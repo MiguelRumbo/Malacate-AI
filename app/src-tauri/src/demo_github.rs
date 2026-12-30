@@ -95,7 +95,7 @@ fn inventados() -> Vec<PullDetalle> {
         ),
     ];
     let mut envios = detalle(
-        pull(41, "Envíos por zona", "envios-por-zona", vec![Fallan(vec!["Pruebas".into()])], 26),
+        pull(41, "Envíos por zona", "hilo/envios-por-zona", vec![Fallan(vec!["Pruebas".into()])], 26),
         "El costo del envío depende de la zona del pedido.",
     );
     envios.comprobaciones[0].estado = Fallo;
