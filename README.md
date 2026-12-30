@@ -88,12 +88,13 @@ Con OpenCode puedes usar modelos que corren en tu computadora con Ollama o LM St
 
 ### Un equipo, no solo un chat
 
+- **El chat principal dirige:** abre los hilos que hagan falta, los sigue y te cuenta.
 - **Reparto:** reglas para decidir qué IA hace cada tipo de trabajo.
 - **Ayudantes y agentes:** una IA pide ayuda a otra, o a un agente con instrucciones propias.
 - **Pipelines:** trabajo por pasos que se detiene para tu visto bueno.
 - **Comparaciones a ciegas:** dos IAs hacen lo mismo y eliges sin saber cuál fue.
 
-**También incluye:** revisión de cambios y pull requests, memoria del proyecto, conectores (MCP) y skills, vista previa con notas, agenda, banco de contraseñas, y extensiones para Docker y bases de datos.
+**También incluye:** revisión de cambios y pull requests, memoria del proyecto, conectores (MCP) y skills, vista previa con notas, búsqueda en todo, deshacer un turno, agenda, banco de contraseñas, y extensiones para Docker y bases de datos.
 
 ## Empezar
 

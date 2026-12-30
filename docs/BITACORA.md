@@ -1225,3 +1225,10 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [MiguelRumbo] Corregirla. [Claude] Cómo se reconoce → [ADR 0056](adr/0056-lo-que-github-no-empezo.md).
 - **Comprobado en Windows 11:** agenda, 11 de 11; github, 8 de 8; pantalla de GitHub, 13 de 13; clippy y formato limpios. La respuesta de GitHub sobre el trabajo real que no arrancó cumple la regla.
 - **Sin comprobar:** en la app con un caso nuevo. La prueba que recorre `gh` solo corre en Linux, en GitHub.
+
+## 2026-12-30: versión 0.3.0
+
+- [MiguelRumbo] Publicarla ya, y dejar el [buzón entre IAs](planes/2026-12-29-buzon-entre-ias.md) para otro día.
+- [Claude] Las notas de [v0.3.0](versiones/v0.3.0.md) se escribieron antes de los pull requests 25 a 30: se completan y se quita que Antigravity no funcionaba en Windows. La lista de licencias no cambió.
+
+**Pendiente:** probar el botón de actualizar desde la 0.2.0 instalada, y usarla en Ubuntu con IAs reales.
