@@ -15,8 +15,8 @@ const deTotal = ({ usado, total }: Uso) =>
   total >= 1000 * GB ? t.de(numero(usado / GB / 1024), numero(total / GB / 1024), "TB") : t.de(numero(usado / GB), numero(total / GB), "GB");
 
 /** Tres cuartos de vuelta y en tinta: ni cuota ni contexto. */
-function Arco({ nombre, valor, pie }: { nombre: string; valor: number | null; pie?: string }) {
-  const lleno = valor !== null && valor >= LLENO;
+function Arco({ nombre, valor, pie, seLlena = true }: { nombre: string; valor: number | null; pie?: string; seLlena?: boolean }) {
+  const lleno = seLlena && valor !== null && valor >= LLENO;
   return (
     <div className="equipo-arco">
       <div>
@@ -64,6 +64,7 @@ export function EsteEquipo({ puente }: { puente: Puente }) {
       </h2>
       <div>
         <Arco nombre={t.cpu} valor={equipo.cpu} pie={t.nucleos(equipo.nucleos)} />
+        <Arco nombre={t.gpu} valor={equipo.gpu && equipo.gpu.uso} pie={equipo.gpu?.memoria ? deTotal(equipo.gpu.memoria) : undefined} seLlena={false} />
         <Arco nombre={t.memoria} valor={parte(equipo.memoria)} pie={equipo.memoria ? deTotal(equipo.memoria) : undefined} />
         <Arco nombre={t.disco} valor={parte(equipo.disco)} pie={equipo.disco ? deTotal(equipo.disco) : undefined} />
       </div>

@@ -26,7 +26,7 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | función | `ahora` | | milisegundos Unix | |
 | función | `abrir_afuera` | `&str` | abre en el navegador una dirección de github.com, de una sesión de nube de Claude o Codex, o de este equipo; ninguna otra | `io::Error` |
 | función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
-| función | `leer_equipo` | carpeta de datos | CPU, memoria y disco (`contratos::equipo` 0.1.0). En Linux, de `/proc` y `df`; en Windows y macOS, con `sysinfo` ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)). Lo que falte es `None` | |
+| función | `leer_equipo` | carpeta de datos | CPU, tarjeta de video, memoria y disco (`contratos::equipo` 0.2.0). En Linux, de `/proc` y `df`; en Windows y macOS, con `sysinfo` ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)). La tarjeta, con `nvidia-smi` o lo que informa AMD en Linux ([ADR 0057](../adr/0057-medir-la-tarjeta-de-video.md)). Lo que falte es `None` | |
 | función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
 | función | `ruta_real` | ruta | la ruta sin enlaces ni `..`, escrita como la escriben Git y las IAs. Es la única que resuelve rutas: `clippy.toml` no deja usar `canonicalize` | `io::Error` |
 | función | `a_la_vez` | lista y función | los resultados en el mismo orden, hasta ocho a la vez | |
@@ -82,5 +82,5 @@ Cubre: actualizar una base anterior, rechazar una más nueva, un paso que falla,
 
 ## Pendientes y riesgos
 
-- En Windows y macOS no se lee la CPU ni la memoria: hace falta otra vía, quizá una dependencia, y eso pide el sí de MiguelRumbo.
+- En Windows no se lee la tarjeta de video de AMD ni de Intel ([ADR 0057](../adr/0057-medir-la-tarjeta-de-video.md)).
 - En Windows no se fijan permisos propios: quedan los de la carpeta de la persona.

@@ -1232,3 +1232,12 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [Claude] Las notas de [v0.3.0](versiones/v0.3.0.md) se escribieron antes de los pull requests 25 a 30: se completan y se quita que Antigravity no funcionaba en Windows. La lista de licencias no cambió.
 
 **Pendiente:** probar el botón de actualizar desde la 0.2.0 instalada, y usarla en Ubuntu con IAs reales.
+
+## 2026-12-30: versión 0.3.1, con la tarjeta de video (RF-66)
+
+- [MiguelRumbo] El botón de actualizar funcionó de la 0.2.0 a la 0.3.0 en su PC. Pide la GPU junto a CPU, memoria y disco, y publicar la 0.3.1.
+- [Claude] Cómo se lee → [ADR 0057](adr/0057-medir-la-tarjeta-de-video.md). Los cuatro medidores van en dos filas, y la GPU no dice «Casi lleno»: ocupada no es llena.
+
+**Comprobado en Windows 11:** con una NVIDIA, la app marcó lo mismo que `nvidia-smi`. Pantalla, 315 de 315; tipos, clippy y formato limpios.
+**Sin comprobar:** una tarjeta de AMD y Ubuntu con una tarjeta real.
+**Falla de una prueba, sin corregir:** `rf_83_se_vuelve_a_un_respaldo_y_lo_de_ahora_se_guarda` no pasa en Windows porque deja la base abierta a propósito y Windows no deja reemplazarla. Cerrándola pasa: volver a un respaldo funciona. En GitHub solo corre en Linux.

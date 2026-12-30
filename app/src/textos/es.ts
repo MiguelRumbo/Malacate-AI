@@ -1150,6 +1150,7 @@ export const textos = {
   equipoLocal: {
     titulo: "Este equipo",
     cpu: "CPU",
+    gpu: "GPU",
     memoria: "Memoria",
     disco: "Disco",
     nucleos: (n: number) => (n === 1 ? "1 núcleo" : `${n} núcleos`),

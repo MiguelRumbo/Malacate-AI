@@ -23,7 +23,7 @@ use crate::cuotas::{CuotaDeIa, ErrorCuotas};
 use crate::docker::{
     Contenedor, ErrorDocker, EstadoDocker, ImagenDocker, Marcha, MedidaDocker, OrdenDocker, SalidaDocker,
 };
-use crate::equipo::{Equipo, Uso};
+use crate::equipo::{Equipo, Gpu, Uso};
 use crate::escritorio::{ErrorEscritorio, EscritorioDeIa, VentanaAbierta};
 use crate::extensiones::{AccesoIa, EstadoExtension, Extension};
 use crate::git::*;
@@ -231,6 +231,7 @@ fn tipos_de_pantalla_al_dia() {
         EscritorioDeIa,
         ErrorEscritorio,
         Uso,
+        Gpu,
         Equipo,
         Respaldo,
         Credencial,

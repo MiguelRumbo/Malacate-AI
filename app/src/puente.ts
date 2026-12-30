@@ -1039,7 +1039,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     guardarImagen: async (_proyecto, datos) => imagenes.push(datos),
     imagen: async (id) => imagenes[id - 1]!.slice().buffer,
     imagenCopiada: async () => new ArrayBuffer(0),
-    equipo: async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 12 + Math.random() * 20, memoria: { usado: 14 * 1024 ** 3, total: 32 * 1024 ** 3 }, disco: { usado: 1.44 * 1024 ** 4, total: 1.9 * 1024 ** 4 } }),
+    equipo: async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 12 + Math.random() * 20, gpu: { uso: 30 + Math.random() * 20, memoria: { usado: 4.7 * 1024 ** 3, total: 16 * 1024 ** 3 } }, memoria: { usado: 14 * 1024 ** 3, total: 32 * 1024 ** 3 }, disco: { usado: 1.44 * 1024 ** 4, total: 1.9 * 1024 ** 4 } }),
     async visto(id) {
       const hilo = hiloDe(id);
       if (!hilo.sin_ver) return;

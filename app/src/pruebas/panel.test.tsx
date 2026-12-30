@@ -182,6 +182,8 @@ test("rf_66_este_equipo_dice_lo_que_sabe_y_lo_que_no", async () => {
   await abrir();
   const equipo = within(await screen.findByRole("region", { name: textos.equipoLocal.titulo }));
   expect(equipo.getByText("18 %")).toBeTruthy();
+  expect(equipo.getByText("98 %")).toBeTruthy();
+  expect(equipo.getByText("5 de 16 GB")).toBeTruthy();
   expect(equipo.getByText(textos.equipoLocal.sinDato)).toBeTruthy();
 });
 

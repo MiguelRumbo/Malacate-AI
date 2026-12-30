@@ -1,8 +1,10 @@
-//! En Linux lee `/proc` y `df`; en Windows y macOS pregunta con `sysinfo` (ADR 0029). Lo que no se sabe queda en
-//! `None`.
+//! En Linux lee `/proc` y `df`; en Windows y macOS pregunta con `sysinfo` (ADR 0029). La tarjeta de video, con el
+//! programa de NVIDIA o lo que informa AMD en Linux (ADR 0057). Lo que no se sabe queda en `None`.
 
-use contratos::equipo::{Equipo, Uso};
+use crate::{buscar_programa, correr_programa};
+use contratos::equipo::{Equipo, Gpu, Uso};
 use std::path::Path;
+use std::process::Command;
 use std::sync::Mutex;
 use std::thread::{available_parallelism, sleep};
 use std::time::Duration;
@@ -16,9 +18,35 @@ pub fn leer_equipo(datos: &Path) -> Equipo {
         sistema: sistema(),
         nucleos: available_parallelism().map_or(1, |n| n.get() as u32),
         cpu: propio::cpu(),
+        gpu: nvidia().or_else(propio::gpu),
         memoria: propio::memoria(),
         disco: propio::disco(datos),
     }
+}
+
+fn nvidia() -> Option<Gpu> {
+    let mut orden = Command::new(buscar_programa("nvidia-smi")?);
+    orden.args(["--query-gpu=utilization.gpu,memory.used,memory.total", "--format=csv,noheader,nounits"]);
+    let dicho = correr_programa(&mut orden, false, Duration::from_secs(2), 4096, None).ok()?;
+    de_nvidia(&String::from_utf8(dicho.salida).ok()?)
+}
+
+/// Una línea por tarjeta: `42, 4798, 16376`, con la memoria en MB. Lo que no sabe lo dice con `[N/A]`.
+fn de_nvidia(dicho: &str) -> Option<Gpu> {
+    let tarjetas = dicho.lines().filter_map(|linea| {
+        let mut campos = linea.split(',').map(|c| c.trim().parse::<u64>().ok());
+        let uso = campos.next()??;
+        let mut mb = || Some(campos.next()?? * 1024 * 1024);
+        Some(Gpu {
+            uso: uso.min(100) as f64,
+            memoria: mb().zip(mb()).and_then(|(usado, total)| de_total(usado, total)),
+        })
+    });
+    tarjetas.max_by(|a, b| a.uso.total_cmp(&b.uso))
+}
+
+fn de_total(usado: u64, total: u64) -> Option<Uso> {
+    (total > 0).then_some(Uso { usado: usado.min(total), total })
 }
 
 fn sistema() -> String {
@@ -34,8 +62,8 @@ fn sistema() -> String {
 
 #[cfg(target_os = "linux")]
 mod propio {
-    use super::{Mutex, PRIMERA, Path, Uso, sleep};
-    use std::fs::read_to_string;
+    use super::{Gpu, Mutex, PRIMERA, Path, Uso, de_total, sleep};
+    use std::fs::{read_dir, read_to_string};
     use std::process::{Command, Stdio};
 
     /// Tiempo ocupado y total desde que encendió la computadora.
@@ -71,6 +99,23 @@ mod propio {
     fn porcentaje(antes: Tiempos, ahora: Tiempos) -> Option<f64> {
         let total = ahora.1.checked_sub(antes.1).filter(|t| *t > 0)?;
         Some((ahora.0.saturating_sub(antes.0) as f64 * 100.0 / total as f64).min(100.0))
+    }
+
+    /// Lo informa el controlador de AMD.
+    pub fn gpu() -> Option<Gpu> {
+        de_tarjetas(Path::new("/sys/class/drm"))
+    }
+
+    fn de_tarjetas(carpeta: &Path) -> Option<Gpu> {
+        let tarjetas = read_dir(carpeta).ok()?.flatten().filter_map(|tarjeta| {
+            let numero = |cual: &str| -> Option<u64> {
+                read_to_string(tarjeta.path().join("device").join(cual)).ok()?.trim().parse().ok()
+            };
+            let memoria = numero("mem_info_vram_used").zip(numero("mem_info_vram_total"));
+            let uso = numero("gpu_busy_percent")?.min(100) as f64;
+            Some(Gpu { uso, memoria: memoria.and_then(|(usado, total)| de_total(usado, total)) })
+        });
+        tarjetas.max_by(|a, b| a.uso.total_cmp(&b.uso))
     }
 
     fn de_meminfo(meminfo: &str) -> Option<Uso> {
@@ -122,12 +167,28 @@ mod propio {
             assert_eq!(libre(df), Some(Uso { usado: 300 * 1024, total: 900 * 1024 }));
             assert_eq!(libre("solo encabezado"), None);
         }
+
+        #[test]
+        fn rf_66_lee_una_tarjeta_de_amd() {
+            let carpeta = tempfile::tempdir().unwrap();
+            assert_eq!(de_tarjetas(carpeta.path()), None);
+            let suya = carpeta.path().join("card1/device");
+            std::fs::create_dir_all(&suya).unwrap();
+            std::fs::create_dir_all(carpeta.path().join("card0/device")).unwrap();
+            for (cual, dice) in
+                [("gpu_busy_percent", "37\n"), ("mem_info_vram_used", "5\n"), ("mem_info_vram_total", "8\n")]
+            {
+                std::fs::write(suya.join(cual), dice).unwrap();
+            }
+            let espera = Gpu { uso: 37.0, memoria: Some(Uso { usado: 5, total: 8 }) };
+            assert_eq!(de_tarjetas(carpeta.path()), Some(espera));
+        }
     }
 }
 
 #[cfg(not(target_os = "linux"))]
 mod propio {
-    use super::{Mutex, PRIMERA, Path, Uso, sleep};
+    use super::{Gpu, Mutex, PRIMERA, Path, Uso, sleep};
     use sysinfo::{Disks, System};
 
     static ANTERIOR: Mutex<Option<System>> = Mutex::new(None);
@@ -144,6 +205,10 @@ mod propio {
         sistema.refresh_cpu_usage();
         let uso = f64::from(sistema.global_cpu_usage());
         uso.is_finite().then(|| uso.clamp(0.0, 100.0))
+    }
+
+    pub fn gpu() -> Option<Gpu> {
+        None
     }
 
     pub fn memoria() -> Option<Uso> {
@@ -176,11 +241,24 @@ mod pruebas {
     use super::*;
 
     #[test]
+    fn rf_66_lee_lo_que_dice_nvidia() {
+        let mb = 1024 * 1024;
+        let memoria = |usado: u64, total: u64| Some(Uso { usado: usado * mb, total: total * mb });
+        assert_eq!(de_nvidia("42, 4798, 16376\r\n"), Some(Gpu { uso: 42.0, memoria: memoria(4798, 16376) }));
+        let dos = de_nvidia("3, 10, 100\n90, 20, 200\n");
+        assert_eq!(dos, Some(Gpu { uso: 90.0, memoria: memoria(20, 200) }), "la que más trabaja");
+        assert_eq!(de_nvidia("7, [N/A], [N/A]"), Some(Gpu { uso: 7.0, memoria: None }));
+        assert_eq!(de_nvidia("NVIDIA-SMI has failed because it couldn't communicate"), None);
+        assert_eq!(de_nvidia("[N/A], 1, 2"), None);
+    }
+
+    #[test]
     fn rf_66_este_equipo_da_numeros_con_sentido() {
         let aqui = std::env::current_dir().unwrap();
         let equipo = leer_equipo(&aqui);
         assert!(equipo.nucleos > 0 && !equipo.sistema.is_empty());
         assert!(equipo.cpu.is_none_or(|c| (0.0..=100.0).contains(&c)));
+        assert!(equipo.gpu.is_none_or(|g| (0.0..=100.0).contains(&g.uso)));
         for uso in [equipo.memoria, equipo.disco] {
             assert!(uso.is_some_and(|u| u.usado <= u.total && u.total > 0), "{uso:?}");
         }
