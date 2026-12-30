@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.25.0.
+//! Contrato de `hilos`, versión 0.26.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -191,6 +191,8 @@ pub enum Autor {
     Principal,
     /// La app, al chat principal: ya acabaron los hilos que esperaba.
     Malacate,
+    /// La app, al hilo que tiene encargado un pull request.
+    GitHub,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,6 +204,8 @@ pub enum Contenido {
     Encargo(String),
     /// En el principal: sigue solo, porque acabaron los hilos que esperaba.
     Retoma(String),
+    /// Malacate le contó qué pasó con su pull request.
+    DeGitHub(String),
     /// En el principal: acabaron, pero ya siguió solo las veces que se permiten.
     SinRetomar,
     /// Las que la persona mandó con ese mensaje.
@@ -623,6 +627,8 @@ pub trait Hilos: Send + Sync {
     fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos>;
     /// La persona lo tiene a la vista.
     fn visto(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Le escribe como Malacate, con lo que ya llevaba puesto y sin pasar de `Auto`. `Ocupado`: no está listo.
+    fn avisar_de_github(&self, hilo: i64, texto: &str) -> Result<(), ErrorHilos>;
     /// Lo que se dijo en cualquier proyecto, lo más nuevo primero y sin distinguir acentos. No busca en los hilos ciegos ni en
     /// los que están en la papelera.
     fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos>;

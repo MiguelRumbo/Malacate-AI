@@ -1,6 +1,6 @@
 # Plan: cinco mejoras tomadas de T3 Code
 
-**Estado:** en curso. **Lo pidió MiguelRumbo** el 2026-12-29: las cinco de la [comparación](../investigacion/2026-12-29-t3-code.md), en orden. Si hace falta decidir algo, se le pregunta con una recomendación.
+**Estado:** construidas las cinco, con IAs simuladas. Falta probarlas con IAs reales y en Linux. **Lo pidió MiguelRumbo** el 2026-12-29: las cinco de la [comparación](../investigacion/2026-12-29-t3-code.md), en orden. Si hace falta decidir algo, se le pregunta con una recomendación.
 
 | # | Mejora | Requisito | Dueño |
 |---|---|---|---|
@@ -18,9 +18,9 @@
 
 **3. Buscar.** `Ctrl+K`. Proyectos, hilos y lo que se dijo, sin distinguir acentos. Todo en este equipo; no gasta. Los hilos de una comparación a ciegas no salen.
 
-**4. Preparar la copia.** Un comando por proyecto, que escribe la persona o acepta de una sugerencia, como `npm ci`. Apagado de fábrica. Corre una vez, antes del primer turno de cada hilo nuevo, con el mismo bloqueo que las IAs. Si falla, el hilo sigue y se dice.
+**4. Preparar la copia.** Un comando por proyecto, que escribe la persona o acepta de una sugerencia, como `npm ci --ignore-scripts`. Apagado de fábrica. Corre una vez, antes del primer turno de cada hilo nuevo, con el mismo bloqueo que las IAs. Si falla, el hilo sigue y se dice. Nunca en un hilo que nace de un pull request ([ADR 0054](../adr/0054-preparar-la-copia-de-cada-hilo.md)).
 
-**5. Vigilar.** Se enciende por hilo. Mira cada 5 minutos y le escribe al hilo si una comprobación falla, si choca o si alguien pide cambios. Hasta 3 veces por pull request; después avisa a la persona. No publica ni une: eso sigue pidiendo un sí. Lo que venga de GitHub va como dato.
+**5. Vigilar.** Se enciende por hilo. Mira cada 5 minutos y le escribe al hilo si una comprobación falla, si choca o si alguien pide cambios. Hasta 3 veces por pull request; después avisa a la persona. No publica ni une: eso sigue pidiendo un sí. Lo que venga de GitHub va como dato, y en un repositorio público lo que escriben lo lee la persona ([ADR 0055](../adr/0055-vigilar-un-pull-request.md)).
 
 ## Orden
 

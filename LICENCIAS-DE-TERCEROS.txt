@@ -202,6 +202,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/dyn-clone/1.0.20
 - either 1.19.0: MIT OR Apache-2.0
   https://crates.io/crates/either/1.19.0
+- endi 1.1.1: MIT
+  https://crates.io/crates/endi/1.1.1
 - enigo 0.6.1: MIT
   https://crates.io/crates/enigo/0.6.1
 - equivalent 1.0.3: Apache-2.0 OR MIT
@@ -254,6 +256,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/futures-intrusive/0.5.0
 - futures-io 0.3.34: MIT OR Apache-2.0
   https://crates.io/crates/futures-io/0.3.34
+- futures-lite 2.7.0: Apache-2.0 OR MIT
+  https://crates.io/crates/futures-lite/2.7.0
 - futures-sink 0.3.34: MIT OR Apache-2.0
   https://crates.io/crates/futures-sink/0.3.34
 - futures-task 0.3.34: MIT OR Apache-2.0
@@ -546,6 +550,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/nix/0.28.0
 - nix 0.29.0: MIT
   https://crates.io/crates/nix/0.29.0
+- notify-rust 4.19.1: MIT OR Apache-2.0
+  https://crates.io/crates/notify-rust/4.19.1
 - ntapi 0.4.3: Apache-2.0 OR MIT
   https://crates.io/crates/ntapi/0.4.3
 - num-conv 0.2.2: MIT OR Apache-2.0
@@ -558,6 +564,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/openssl-probe/0.2.2
 - option-ext 0.2.0: MPL-2.0
   https://crates.io/crates/option-ext/0.2.0
+- ordered-stream 0.2.1: MIT OR Apache-2.0
+  https://crates.io/crates/ordered-stream/0.2.1
 - pango 0.22.9: MIT
   https://crates.io/crates/pango/0.22.9
 - pango-sys 0.22.11: MIT
@@ -736,6 +744,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://www.npmjs.com/package/style-to-object/v/2.0.3
 - subtle 2.6.1: BSD-3-Clause
   https://crates.io/crates/subtle/2.6.1
+- syn 3.0.10: MIT OR Apache-2.0
+  https://crates.io/crates/syn/3.0.10
 - sync_wrapper 1.0.3: Apache-2.0
   https://crates.io/crates/sync_wrapper/1.0.3
 - sysinfo 0.40.5: MIT
@@ -756,6 +766,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/tauri-runtime-wry/2.14.0
 - tauri-utils 2.11.1: Apache-2.0 OR MIT
   https://crates.io/crates/tauri-utils/2.11.1
+- tauri-winrt-notification 0.9.0: MIT OR Apache-2.0
+  https://crates.io/crates/tauri-winrt-notification/0.9.0
 - tempfile 3.27.0: MIT OR Apache-2.0
   https://crates.io/crates/tempfile/3.27.0
 - tendril 0.5.1: MIT OR Apache-2.0
@@ -982,6 +994,12 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/xcap/0.11.0
 - yoke 0.8.4: Unicode-3.0
   https://crates.io/crates/yoke/0.8.4
+- zbus 6.8.0: MIT
+  https://crates.io/crates/zbus/6.8.0
+- zbus_utils 6.2.0: MIT
+  https://crates.io/crates/zbus_utils/6.2.0
+- zcheapstr 1.4.0: MIT
+  https://crates.io/crates/zcheapstr/1.4.0
 - zerofrom 0.1.8: Unicode-3.0
   https://crates.io/crates/zerofrom/0.1.8
 - zeroize 1.9.2: Apache-2.0 OR MIT
@@ -994,6 +1012,10 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/zlib-rs/0.6.10
 - zmij 1.0.23: MIT
   https://crates.io/crates/zmij/1.0.23
+- zocket 0.2.1: MIT
+  https://crates.io/crates/zocket/0.2.1
+- zruntime 0.2.5: MIT
+  https://crates.io/crates/zruntime/0.2.5
 - zwitch 2.0.4: MIT
   https://www.npmjs.com/package/zwitch/v/2.0.4
 
@@ -1191,7 +1213,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ================================================================================
-@tauri-apps/api 2.13.0, tauri 2.13.1, tauri-plugin-dialog 2.9.0, tauri-plugin-fs 2.8.0, tauri-plugin-updater 2.14.1, tauri-runtime 2.13.1, tauri-runtime-wry 2.14.0, tauri-utils 2.11.1
+@tauri-apps/api 2.13.0, tauri 2.13.1, tauri-plugin-dialog 2.9.0, tauri-plugin-fs 2.8.0, tauri-plugin-updater 2.14.1, tauri-runtime 2.13.1, tauri-runtime-wry 2.14.0, tauri-utils 2.11.1, tauri-winrt-notification 0.9.0
 ================================================================================
 
 MIT License
@@ -1321,7 +1343,7 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, async-channel 2.5.0, atk 0.19.0, atk-sys 0.19.0, atomic-waker 1.1.2, cairo-rs 0.22.11, cairo-sys-rs 0.22.9, camino 1.2.6, cargo-platform 0.3.3, cargo_metadata 0.23.1, concurrent-queue 2.5.0, ctor 1.0.15, dtoa 1.0.11, dyn-clone 1.0.20, erased-serde 0.4.12, etcetera 0.11.0, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, gdk 0.19.0, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9, gdk-sys 0.19.0, gdkwayland-sys 0.19.0, gdkx11 0.19.0, gdkx11-sys 0.19.0, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-sys 0.22.11, gobject-sys 0.22.9, gtk 0.19.0, gtk-sys 0.19.0, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, once_cell 1.21.4, pango 0.22.9, pango-sys 0.22.11, parking 2.2.1, pin-project-lite 0.2.19, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 2.1.5, rustix 1.1.7, semver 1.0.28, serde 1.0.230, serde-untagged 0.1.9, serde_core 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, servo_arc 0.5.0, siphasher 1.0.5, thiserror 1.0.69, thiserror 2.0.24, tinyvec 1.13.3, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23
+adler2 2.0.1, allocator-api2 0.2.22, anyhow 1.0.105, async-channel 2.5.0, atk 0.19.0, atk-sys 0.19.0, atomic-waker 1.1.2, cairo-rs 0.22.11, cairo-sys-rs 0.22.9, camino 1.2.6, cargo-platform 0.3.3, cargo_metadata 0.23.1, concurrent-queue 2.5.0, ctor 1.0.15, dtoa 1.0.11, dyn-clone 1.0.20, endi 1.1.1, erased-serde 0.4.12, etcetera 0.11.0, event-listener 5.4.2, event-listener-strategy 0.5.4, fastrand 2.5.0, futures-lite 2.7.0, gdk 0.19.0, gdk-pixbuf 0.22.11, gdk-pixbuf-sys 0.22.9, gdk-sys 0.19.0, gdkwayland-sys 0.19.0, gdkx11 0.19.0, gdkx11-sys 0.19.0, gio 0.22.11, gio-sys 0.22.11, glib 0.22.11, glib-sys 0.22.11, gobject-sys 0.22.9, gtk 0.19.0, gtk-sys 0.19.0, itoa 1.0.19, lazy_static 1.5.1, linux-raw-sys 0.12.1, once_cell 1.21.4, ordered-stream 0.2.1, pango 0.22.9, pango-sys 0.22.11, parking 2.2.1, pin-project-lite 0.2.19, proc-macro2 1.0.107, quote 1.0.47, rustc-hash 2.1.5, rustix 1.1.7, semver 1.0.28, serde 1.0.230, serde-untagged 0.1.9, serde_core 1.0.230, serde_json 1.0.157, serde_path_to_error 0.1.20, servo_arc 0.5.0, siphasher 1.0.5, syn 3.0.10, thiserror 1.0.69, thiserror 2.0.24, tinyvec 1.13.3, typeid 1.0.3, unicode-ident 1.0.27, utf8-zero 0.8.1, winnow 1.0.5, x11 2.21.0, x11-dl 2.21.0, zmij 1.0.23
 ================================================================================
 
 Permission is hereby granted, free of charge, to any
@@ -1498,7 +1520,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================================
-atomic-waker 1.1.2
+atomic-waker 1.1.2, futures-lite 2.7.0
 ================================================================================
 
 ===============================================================================
@@ -6650,6 +6672,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
 ================================================================================
+notify-rust 4.19.1
+================================================================================
+
+MIT License
+
+Copyright (c) 2017 Hendrik Sollich
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+================================================================================
 ntapi 0.4.3
 ================================================================================
 
@@ -9925,6 +9973,66 @@ Apache License
    limitations under the License.
 
 ================================================================================
+zbus 6.8.0, zbus_utils 6.2.0
+================================================================================
+
+Copyright (c) 2024 Zeeshan Ali Khan & zbus contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+================================================================================
+zcheapstr 1.4.0
+================================================================================
+
+Copyright (c) 2026 Zeeshan Ali Khan & zcheapstr contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+================================================================================
 zeroize 1.9.2
 ================================================================================
 
@@ -9977,3 +10085,69 @@ freely, subject to the following restrictions:
    misrepresented as being the original software.
 
 3. This notice may not be removed or altered from any source distribution.
+
+================================================================================
+zocket 0.2.1
+================================================================================
+
+Copyright (c) 2026 Zeeshan Ali Khan & zocket contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+================================================================================
+zruntime 0.2.5
+================================================================================
+
+Copyright (c) 2026 Zeeshan Ali Khan & zruntime contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+The broadcast channel (`src/broadcast.rs`), its tests (`src/tests/broadcast.rs`) and its
+benchmark (`benches/broadcast.rs`) come from the async-broadcast crate
+(https://github.com/smol-rs/async-broadcast), under the license above and this notice:
+
+Copyright (c) 2020 Yoshua Wuyts, Stjepan Glavina & Zeeshan Ali Khan

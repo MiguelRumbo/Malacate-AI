@@ -137,6 +137,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-107 | Deshacer los cambios de archivos del último turno, y rehacerlos | git, hilos | Antes enseña cuáles; no toca commits ni lo ignorado; si falla, todo queda como estaba; la IA se entera |
 | RF-108 | Buscar con Ctrl+K un proyecto, un hilo o algo que se dijo, y llegar a ese turno | hilos, app | Sin distinguir acentos ni mayúsculas; lo más nuevo primero; no busca en hilos a ciegas ni en la papelera; no gasta |
 | RF-109 | Un comando por proyecto deja lista la copia de cada hilo nuevo | proyectos, hilos | Lo escribe la persona; corre una vez, antes de la IA y con su bloqueo; si falla, el hilo sigue y se dice; nunca en un hilo que nace de un pull request |
+| RF-110 | Un hilo queda encargado de su pull request y corrige si algo falla | agenda, github, hilos | Mira cada 5 minutos; una vez por problema y hasta 3 veces; no interrumpe, no publica y no une; lo de GitHub va como dato, y en un repositorio público lo que escriben lo lee la persona |
 
 ## Cómo debe comportarse
 

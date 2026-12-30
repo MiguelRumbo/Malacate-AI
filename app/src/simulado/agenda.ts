@@ -1,8 +1,8 @@
-import type { Aviso, Cita, Programa } from "../contratos";
+import type { Aviso, Cita, Programa, Vigia } from "../contratos";
 import type { Puente } from "../puente";
 import { textos } from "../textos/es";
 
-type Suyo = Pick<Puente, "agenda" | "crearCita" | "cambiarCita" | "encenderCita" | "quitarCita" | "empezarCita">;
+type Suyo = Pick<Puente, "agenda" | "crearCita" | "cambiarCita" | "encenderCita" | "quitarCita" | "empezarCita" | "vigias" | "encargarPull" | "soltarPull">;
 
 /** Una agenda en memoria. No empieza nada sola ni abre hilos. */
 export function agendaSimulada(avisar: (aviso: Aviso) => void): Suyo {
@@ -20,7 +20,19 @@ export function agendaSimulada(avisar: (aviso: Aviso) => void): Suyo {
     avisar({ tipo: "Agenda" });
     return structuredClone(cita);
   };
+  let vigias: Vigia[] = [];
   return {
+    vigias: async () => structuredClone(vigias),
+    async encargarPull(proyecto, hilo, numero) {
+      const vigia: Vigia = { hilo, proyecto, numero, veces: 0, estado: "Mirando", problema: null };
+      vigias = [...vigias.filter((v) => v.hilo !== hilo), vigia];
+      avisar({ tipo: "Agenda" });
+      return vigia;
+    },
+    async soltarPull(hilo) {
+      vigias = vigias.filter((v) => v.hilo !== hilo);
+      avisar({ tipo: "Agenda" });
+    },
     agenda: async () => structuredClone(citas),
     async crearCita(proyecto, programa) {
       const cita = nueva(proyecto, programa);

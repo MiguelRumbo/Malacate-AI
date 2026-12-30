@@ -117,6 +117,13 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           <p className="hilo-retoma">{visible(c.dato)}</p>
         </details>,
       );
+    else if (c.tipo === "DeGitHub")
+      salida.push(
+        <details key={numero} className="hilo-nota">
+          <summary>{textos.vigia.escribio}</summary>
+          <p className="hilo-retoma">{visible(c.dato)}</p>
+        </details>,
+      );
     else if (c.tipo === "SinRetomar")
       salida.push(
         <p key={numero} className="hilo-nota">

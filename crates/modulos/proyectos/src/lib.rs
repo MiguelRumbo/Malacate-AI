@@ -88,10 +88,10 @@ impl Proyectos for ModuloProyectos {
     fn sugerir_preparar(&self, id: i64) -> Result<Option<String>, ErrorProyectos> {
         let carpeta = self.obtener(id)?.carpeta;
         let ordenes: Vec<&str> = [
-            ("package-lock.json", "npm ci"),
-            ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+            ("package-lock.json", "npm ci --ignore-scripts"),
+            ("pnpm-lock.yaml", "pnpm install --frozen-lockfile --ignore-scripts"),
             ("yarn.lock", "yarn install --frozen-lockfile"),
-            ("bun.lock", "bun install --frozen-lockfile"),
+            ("bun.lock", "bun install --frozen-lockfile --ignore-scripts"),
             ("uv.lock", "uv sync"),
             ("poetry.lock", "poetry install"),
             ("composer.lock", "composer install"),

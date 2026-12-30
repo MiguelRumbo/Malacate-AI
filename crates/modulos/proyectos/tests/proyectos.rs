@@ -519,7 +519,7 @@ fn rf_109_sugiere_como_preparar_la_copia_y_no_guarda_varias_lineas() {
     assert_eq!(mesa.modulo.sugerir_preparar(id), Ok(None));
     fs::write(carpeta.join("package-lock.json"), "").unwrap();
     fs::write(carpeta.join("uv.lock"), "").unwrap();
-    assert_eq!(mesa.modulo.sugerir_preparar(id), Ok(Some("npm ci && uv sync".into())));
+    assert_eq!(mesa.modulo.sugerir_preparar(id), Ok(Some("npm ci --ignore-scripts && uv sync".into())));
     let con = |preparar: &str| Reglas { preparar: preparar.into(), ..mesa.modulo.obtener(id).unwrap().reglas };
     assert!(mesa.modulo.cambiar_reglas(id, con("npm ci")).is_ok());
     assert!(matches!(mesa.modulo.cambiar_reglas(id, con("a\nb")), Err(ErrorProyectos::ReglaInvalida(_))));

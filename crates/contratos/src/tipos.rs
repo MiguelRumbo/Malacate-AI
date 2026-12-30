@@ -258,6 +258,8 @@ fn tipos_de_pantalla_al_dia() {
         Vez,
         Cita,
         ErrorAgenda,
+        Vigia,
+        EstadoVigia,
         PasoExtension,
         Extension,
         EstadoExtension,

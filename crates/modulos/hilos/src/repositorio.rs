@@ -1277,6 +1277,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
         Contenido::Mensaje(texto) => Contenido::Mensaje(tapar(&texto)),
         Contenido::Encargo(texto) => Contenido::Encargo(tapar(&texto)),
         Contenido::Retoma(texto) => Contenido::Retoma(tapar(&texto)),
+        Contenido::DeGitHub(texto) => Contenido::DeGitHub(tapar(&texto)),
         Contenido::Texto(texto) => Contenido::Texto(tapar(&texto)),
         Contenido::Dictamen(d) => {
             Contenido::Dictamen(Dictamen { hallazgos: d.hallazgos.iter().map(|h| tapar(h)).collect(), ..d })

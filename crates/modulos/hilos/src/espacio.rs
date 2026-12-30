@@ -17,6 +17,7 @@ impl Interno {
                     Contenido::Mensaje(texto)
                     | Contenido::Encargo(texto)
                     | Contenido::Retoma(texto)
+                    | Contenido::DeGitHub(texto)
                     | Contenido::Texto(texto) => mensajes += texto.len(),
                     Contenido::AccionInicia { que, .. } => acciones += que.len(),
                     Contenido::AccionTermina { salida, .. } => acciones += salida.len(),

@@ -320,7 +320,7 @@ impl Taller {
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
         let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone(), aislamiento.clone());
         let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
-        let manos = Box::new(Mias { hilos: hilos.clone(), pipelines: pipelines.clone() });
+        let manos = Box::new(Mias { hilos: hilos.clone(), pipelines: pipelines.clone(), github: github.clone() });
         let agenda = ModuloAgenda::abrir(base.clone(), avisos.clone(), manos, Box::new(nucleo::ahora));
         let agenda = Arc::new(agenda.map_err(|e| falla(format!("{e:?}")))?);
         agenda.vigilar();
@@ -553,6 +553,7 @@ mod pruebas {
             "skills",
             "solicitudes",
             "ventanas",
+            "vigias",
         ];
         let raiz = tempfile::tempdir().unwrap();
         let datos = raiz.path().join("datos");

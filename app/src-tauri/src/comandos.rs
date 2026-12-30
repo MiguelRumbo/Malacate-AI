@@ -1,7 +1,7 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
-use contratos::agenda::{Cita, ErrorAgenda, Programa};
+use contratos::agenda::{Cita, ErrorAgenda, Programa, Vigia};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::aislamiento::{Comprobado, ErrorAislamiento, Proteccion, Restricciones};
 use contratos::ajustes::{Ajustes, Apariencia};
@@ -1170,6 +1170,21 @@ pub fn en_tu_equipo(taller: State<'_, Taller>) -> Vec<EnTuEquipo> {
 #[tauri::command(async)]
 pub fn agenda(taller: State<'_, Taller>) -> Result<Vec<Cita>, ErrorAgenda> {
     taller.agenda.todas()
+}
+
+#[tauri::command(async)]
+pub fn vigias(taller: State<'_, Taller>) -> Result<Vec<Vigia>, ErrorAgenda> {
+    taller.agenda.vigias()
+}
+
+#[tauri::command(async)]
+pub fn encargar_pull(taller: State<'_, Taller>, proyecto: i64, hilo: i64, numero: u64) -> Result<Vigia, ErrorAgenda> {
+    taller.agenda.encargar_pull(proyecto, hilo, numero)
+}
+
+#[tauri::command(async)]
+pub fn soltar_pull(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorAgenda> {
+    taller.agenda.soltar_pull(hilo)
 }
 
 #[tauri::command(async)]

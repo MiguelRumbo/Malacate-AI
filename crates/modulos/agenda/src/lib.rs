@@ -3,6 +3,7 @@
 
 mod manos;
 mod repositorio;
+mod vigias;
 
 use contratos::agenda::*;
 use contratos::avisos::Aviso;
@@ -14,6 +15,7 @@ use std::thread;
 use std::time::Duration;
 
 pub use manos::{Abierta, Manos, Mias};
+pub use vigias::Visto;
 
 /// Cada cuánto mira la hora.
 const RONDA: Duration = Duration::from_secs(15);
@@ -52,10 +54,16 @@ impl ModuloAgenda {
     }
 
     pub fn vigilar(self: &Arc<Self>) {
+        self.cada_ronda(Self::revisar);
+        // Aparte: preguntarle a GitHub tarda, y una cita empieza a su hora.
+        self.cada_ronda(Self::revisar_pulls);
+    }
+
+    fn cada_ronda(self: &Arc<Self>, que: fn(&Self)) {
         let debil = Arc::downgrade(self);
         thread::spawn(move || {
             while let Some(yo) = debil.upgrade() {
-                yo.revisar();
+                que(&yo);
                 let cerrada = libre(&yo.turno);
                 if yo.alto.wait_timeout_while(cerrada, RONDA, |c| !*c).is_ok_and(|(c, _)| *c) {
                     return;
@@ -233,6 +241,20 @@ impl Agenda for ModuloAgenda {
         let vez = repositorio::sumar(&self.base, id, ahora, &ComoFue::Empezando).map_err(de_base)?;
         self.lanzar(&fila, vez, ahora)?;
         self.cambio(id)
+    }
+
+    fn vigias(&self) -> Result<Vec<Vigia>, ErrorAgenda> {
+        Ok(repositorio::vigias(&self.base).map_err(de_base)?.into_iter().map(|f| f.vigia).collect())
+    }
+
+    fn encargar_pull(&self, proyecto: i64, hilo: i64, numero: u64) -> Result<Vigia, ErrorAgenda> {
+        ModuloAgenda::encargar_pull(self, proyecto, hilo, numero)
+    }
+
+    fn soltar_pull(&self, hilo: i64) -> Result<(), ErrorAgenda> {
+        repositorio::soltar(&self.base, hilo).map_err(de_base)?;
+        self.avisos.publicar(Aviso::Agenda);
+        Ok(())
     }
 
     /// Espera a que acabe de abrirse lo que ya estaba empezando.

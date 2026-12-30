@@ -571,3 +571,18 @@ fn rf_109_lo_de_un_pull_request_no_corre_solo() {
     quieto(&mundo, abierto.id);
     assert!(preparaciones(&mundo, abierto.id).is_empty() && !copia(&abierto).join("listo.txt").exists());
 }
+
+#[test]
+fn rf_110_malacate_le_cuenta_lo_de_github_solo_si_esta_libre() {
+    let mundo = Mundo::nuevo();
+    let suyo = trabajado(&mundo, "Pago");
+    mundo.claude.guion(vec![sesion("h1"), texto("Arreglado"), fin()]);
+    mundo.hilos.avisar_de_github(suyo.id, "Falló la prueba").unwrap();
+    quieto(&mundo, suyo.id);
+    let historia = mundo.hilos.historia(suyo.id, None, 500).unwrap();
+    assert!(historia.iter().any(|e| e.contenido == Contenido::DeGitHub("Falló la prueba".into())));
+    assert_eq!(mundo.hilos.avisar_de_github(mundo.hilo, "x"), Err(ErrorHilos::NoExiste), "el principal no");
+    mundo.hilos.archivar(suyo.id).unwrap();
+    mundo.hilos.borrar(suyo.id).unwrap();
+    assert_eq!(mundo.hilos.avisar_de_github(suyo.id, "x"), Err(ErrorHilos::EnPapelera));
+}

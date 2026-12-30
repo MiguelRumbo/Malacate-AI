@@ -1,6 +1,7 @@
 //! Un aviso del sistema cuando algo acaba o falta la persona, y Malacate no está al frente. Ver el ADR 0052.
 
 use crate::taller::Taller;
+use contratos::agenda::{EstadoVigia, Vigia};
 use contratos::avisos::Aviso;
 use contratos::hilos::{Estado, Hilo, Motivo};
 use contratos::pipelines::EstadoCorrida;
@@ -31,6 +32,7 @@ enum De {
 struct Dicho {
     sin_ver: HashSet<i64>,
     esperan: HashSet<i64>,
+    vigias: HashSet<i64>,
 }
 
 impl Dicho {
@@ -52,6 +54,14 @@ impl Dicho {
             }
             _ => None,
         }
+    }
+
+    /// Los hilos cuyo pull request empezó a necesitar a la persona.
+    fn vigias(&mut self, todas: Vec<Vigia>) -> Vec<(De, Que)> {
+        let ahora: HashSet<i64> = todas.iter().filter(|v| v.estado != EstadoVigia::Mirando).map(|v| v.hilo).collect();
+        let nuevas = ahora.difference(&self.vigias).map(|h| (De::Hilo(*h), Que::Pide)).collect();
+        self.vigias = ahora;
+        nuevas
     }
 
     /// Las corridas que empezaron a esperar a la persona.
@@ -118,10 +128,12 @@ pub fn vigilar(app: &AppHandle) {
         dicho.sin_ver.extend(taller.hilos.todos(p.id).unwrap_or_default().iter().filter(|h| h.sin_ver).map(|h| h.id));
         dicho.corridas(corridas(&taller, p.id).into_iter());
     }
+    dicho.vigias(taller.agenda.vigias().unwrap_or_default());
     std::thread::spawn(move || {
         while let Ok(primero) = avisos.recv() {
             let taller = app.state::<Taller>();
             let mut oir = |aviso: Aviso| match aviso {
+                Aviso::Agenda => dicho.vigias(taller.agenda.vigias().unwrap_or_default()),
                 Aviso::Corrida { proyecto } => dicho.corridas(corridas(&taller, proyecto).into_iter()),
                 otro => dicho.oir(&otro).into_iter().collect(),
             };

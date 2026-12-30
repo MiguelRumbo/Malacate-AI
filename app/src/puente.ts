@@ -43,7 +43,7 @@ import type {
   DelProyecto,
   Decision,
   Desglose,
-  Deshacible, Encontrado, Detalle,
+  Deshacible, Encontrado, Vigia, Detalle,
   Eleccion,
   EnCola,
   EncargoDePipeline,
@@ -215,6 +215,10 @@ export interface Puente {
   // Lo que empieza solo. Falla con `ErrorAgenda`.
   /** De todos los proyectos. */
   agenda(): Promise<Cita[]>;
+  /** Los pull requests encargados a un hilo, de todos los proyectos. */
+  vigias(): Promise<Vigia[]>;
+  encargarPull(proyecto: number, hilo: number, numero: number): Promise<Vigia>;
+  soltarPull(hilo: number): Promise<void>;
   crearCita(proyecto: number, programa: Programa): Promise<Cita>;
   cambiarCita(id: number, programa: Programa): Promise<Cita>;
   encenderCita(id: number, encendida: boolean): Promise<Cita>;
@@ -498,6 +502,9 @@ export const puenteTauri: Puente = {
   entorno: (hilo) => pedir("entorno", { hilo }),
   equipo: () => pedir("equipo"),
   agenda: () => pedir("agenda"),
+  vigias: () => pedir("vigias"),
+  encargarPull: (proyecto, hilo, numero) => pedir("encargar_pull", { proyecto, hilo, numero }),
+  soltarPull: (hilo) => pedir("soltar_pull", { hilo }),
   crearCita: (proyecto, programa) => pedir("crear_cita", { proyecto, programa }),
   cambiarCita: (id, programa) => pedir("cambiar_cita", { id, programa }),
   encenderCita: (id, encendida) => pedir("encender_cita", { id, encendida }),
@@ -994,7 +1001,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
     },
     async sugerirPreparar() {
-      return "npm ci";
+      return "npm ci --ignore-scripts";
     },
     async manual() {
       return t.manual;

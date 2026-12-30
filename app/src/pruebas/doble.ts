@@ -195,6 +195,9 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
       const quien = (ia: "Claude" | "Codex") => ({ ia, modelo: null, esfuerzo: null });
       return { ...c, eleccion, partes: c.partes.map((p) => ({ ...p, quien: quien(p.letra === "A" ? "Codex" : "Claude"), hilo: p.letra === "A" ? 30 : 31, con_regla: c.ensaya && p.letra === "A" })) };
     }),
+    vigias: vi.fn<Puente["vigias"]>(async () => []),
+    encargarPull: vi.fn<Puente["encargarPull"]>(async (proyecto, hilo, numero) => ({ hilo, proyecto, numero, veces: 0, estado: "Mirando", problema: null })),
+    soltarPull: vi.fn<Puente["soltarPull"]>(async () => {}),
     agenda: vi.fn<Puente["agenda"]>(async () => datos.agenda ?? []),
     crearCita: vi.fn<Puente["crearCita"]>(async (de, programa) => cita({ proyecto: de, programa })),
     cambiarCita: vi.fn<Puente["cambiarCita"]>(async (id, programa) => cita({ id, programa })),

@@ -582,6 +582,10 @@ impl Hilos for ModuloHilos {
         Ok(self.0.servicios.reparto.elegir(&caso))
     }
 
+    fn avisar_de_github(&self, hilo: i64, texto: &str) -> Result<(), ErrorHilos> {
+        self.0.avisar_de_github(hilo, texto)
+    }
+
     fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos> {
         self.0.buscar(que)
     }

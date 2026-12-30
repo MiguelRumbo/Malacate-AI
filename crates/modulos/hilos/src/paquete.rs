@@ -117,7 +117,7 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
                 let dijo = format!("(Lo pidió la IA del chat principal, no la persona.) {dijo}");
                 salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() })
             }
-            Contenido::Retoma(dijo) => {
+            Contenido::Retoma(dijo) | Contenido::DeGitHub(dijo) => {
                 let dijo = format!("(Aviso de Malacate, no de la persona.) {dijo}");
                 salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() })
             }

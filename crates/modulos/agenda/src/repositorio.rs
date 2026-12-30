@@ -9,7 +9,8 @@ use nucleo::{Base, ErrorBase};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-const PASOS: &[&str] = &["CREATE TABLE citas (
+const PASOS: &[&str] = &[
+    "CREATE TABLE citas (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     proyecto INTEGER NOT NULL,
     programa TEXT NOT NULL,
@@ -24,7 +25,18 @@ CREATE TABLE citas_veces (
     hilo INTEGER,
     corrida INTEGER
 );
-CREATE INDEX citas_veces_de ON citas_veces (cita)"];
+CREATE INDEX citas_veces_de ON citas_veces (cita)",
+    "CREATE TABLE vigias (
+    hilo INTEGER PRIMARY KEY,
+    proyecto INTEGER NOT NULL,
+    numero INTEGER NOT NULL,
+    veces INTEGER NOT NULL,
+    estado TEXT NOT NULL,
+    problema TEXT NOT NULL,
+    dicho TEXT NOT NULL,
+    mirado INTEGER NOT NULL
+)",
+];
 
 /// Las que se guardan de cada una.
 const VECES: u32 = 30;
@@ -36,6 +48,53 @@ pub struct Fila {
     pub desde: i64,
     /// Lo que abrió la última vez que empezó.
     pub ultima: Option<Abierta>,
+}
+
+pub struct FilaVigia {
+    pub vigia: Vigia,
+    /// De qué se avisó la última vez.
+    pub dicho: String,
+    /// Milisegundos Unix.
+    pub mirado: i64,
+}
+
+pub fn vigias(base: &Base) -> Result<Vec<FilaVigia>, ErrorBase> {
+    base.con(|c| {
+        c.prepare("SELECT hilo, proyecto, numero, veces, estado, problema, dicho, mirado FROM vigias ORDER BY hilo")?
+            .query_map([], |f| {
+                let vigia = Vigia {
+                    hilo: f.get(0)?,
+                    proyecto: f.get(1)?,
+                    numero: f.get::<_, i64>(2)? as u64,
+                    veces: f.get(3)?,
+                    estado: de_texto(&f.get::<_, String>(4)?, 4)?,
+                    problema: de_texto(&f.get::<_, String>(5)?, 5)?,
+                };
+                Ok(FilaVigia { vigia, dicho: f.get(6)?, mirado: f.get(7)? })
+            })?
+            .collect()
+    })
+}
+
+pub fn encargar(base: &Base, v: &Vigia) -> Result<(), ErrorBase> {
+    base.con(|c| {
+        let sql = "INSERT OR REPLACE INTO vigias VALUES (?1, ?2, ?3, ?4, ?5, ?6, '', 0)";
+        c.execute(sql, (v.hilo, v.proyecto, v.numero as i64, v.veces, texto(&v.estado)?, texto(&v.problema)?)).map(drop)
+    })
+}
+
+/// Dice si seguía encargado.
+pub fn anotar_vigia(base: &Base, v: &Vigia, dicho: &str, mirado: i64) -> Result<bool, ErrorBase> {
+    base.con(|c| {
+        let sql = "UPDATE vigias SET veces = ?3, estado = ?4, problema = ?5, dicho = ?6, mirado = ?7
+                   WHERE hilo = ?1 AND numero = ?2";
+        let datos = (v.hilo, v.numero as i64, v.veces, texto(&v.estado)?, texto(&v.problema)?, dicho, mirado);
+        Ok(c.execute(sql, datos)? > 0)
+    })
+}
+
+pub fn soltar(base: &Base, hilo: i64) -> Result<(), ErrorBase> {
+    base.con(|c| c.execute("DELETE FROM vigias WHERE hilo = ?1", [hilo]).map(drop))
 }
 
 pub fn migrar(base: &Base) -> Result<(), ErrorBase> {

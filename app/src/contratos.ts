@@ -490,7 +490,7 @@ revisor?: Revisor, };
 
 export type EnCola = { id: number, envio: Envio, autor: Autor, };
 
-export type Autor = "Persona" | "Principal" | "Malacate";
+export type Autor = "Persona" | "Principal" | "Malacate" | "GitHub";
 
 export type AbrirHilos = "Solo" | "ConPermiso";
 
@@ -542,7 +542,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "DeGitHub", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */
@@ -1637,7 +1637,19 @@ sigue: number | null,
  */
 veces: Array<Vez>, };
 
-export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "Base", "dato": string };
+export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "NoEsSuyo" } | { "tipo": "GitHub", "dato": ErrorGitHub } | { "tipo": "Base", "dato": string };
+
+export type Vigia = { hilo: number, proyecto: number, numero: number, 
+/**
+ * Las que ya le escribió, hasta `AVISOS`.
+ */
+veces: number, estado: EstadoVigia, 
+/**
+ * Por qué no se pudo mirar la última vez. Se vuelve a intentar.
+ */
+problema: ErrorGitHub | null, };
+
+export type EstadoVigia = "Mirando" | "SinAvisos" | "PidenCambios";
 
 export type PasoExtension = "Ver" | "Leer" | "Cambiar";
 

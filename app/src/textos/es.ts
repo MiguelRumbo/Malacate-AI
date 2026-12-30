@@ -1110,6 +1110,26 @@ export const textos = {
       YaPaso: "Ese día y esa hora ya pasaron.",
       YaVa: "La vez anterior todavía no termina.",
       SinFreno: "Nada empieza solo en Acceso completo.",
+      NoEsSuyo: "Ese pull request no es de este hilo.",
+      GitHub: "GitHub no contestó.",
+    },
+  },
+  vigia: {
+    titulo: "Vigilar este pull request",
+    detalle: (hilo: string) => `Cada 5 minutos, con Malacate abierta. Si falla una comprobación, si choca o si piden cambios, le escribe al hilo «${hilo}» para que lo corrija, hasta 3 veces. Cada vez gasta un turno. Nunca une el pull request.`,
+    estado: {
+      Mirando: (n: number) => (n === 0 ? "Vigilando. Todavía no ha hecho falta escribirle al hilo." : `Vigilando. Le ha escrito al hilo ${n} de 3 veces.`),
+      SinAvisos: (_: number) => "Sigue con problemas después de 3 avisos al hilo. Míralo tú.",
+      PidenCambios: (_: number) => "Pidieron cambios en un repositorio público. Léelos tú antes de pasárselos a una IA.",
+    },
+    sinMirar: "GitHub no contestó la última vez. Se vuelve a intentar en unos minutos.",
+    dejar: "Dejar de vigilar",
+    numero: (n: number) => `Pull request ${n}`,
+    escribio: "Malacate le contó al hilo qué pasó con su pull request.",
+    errores: {
+      NoEsSuyo: "Solo se puede vigilar un pull request abierto que salió de la rama de este hilo.",
+      Apagada: "Para vigilarlo, enciende «Empezar solo lo programado» en Ajustes.",
+      GitHub: "GitHub no contestó. Inténtalo otra vez.",
     },
   },
   consola: {

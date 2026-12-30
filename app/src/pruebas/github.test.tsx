@@ -176,3 +176,28 @@ test("RF-44: con dos repositorios se elige cuál se mira, y todo se pide de ese"
   await waitFor(() => expect(puente.githubPulls).toHaveBeenLastCalledWith(1, "/p/servidor"));
   await waitFor(() => expect(puente.githubPull).toHaveBeenLastCalledWith(1, "/p/servidor", 15));
 });
+
+test("RF-110: se encarga al hilo de esa rama, y si ya no puede solo, pide a la persona", async () => {
+  const datos = { hilos: [hiloAparte()], pulls: [detalle(pull())] };
+  const { usuario, puente, avisar } = await abrir(datos);
+  await usuario.click(boton("GitHub"));
+  const vigilar = await screen.findByRole("switch", { name: textos.vigia.titulo });
+  expect(vigilar.getAttribute("aria-checked")).toBe("false");
+  puente.encargarPull.mockRejectedValueOnce({ tipo: "NoEsSuyo" });
+  await usuario.click(vigilar);
+  expect((await screen.findByRole("alert")).textContent).toBe(textos.vigia.errores.NoEsSuyo);
+  await usuario.click(vigilar);
+  expect(puente.encargarPull).toHaveBeenLastCalledWith(1, 30, 15);
+  puente.vigias.mockResolvedValue([{ hilo: 30, proyecto: 1, numero: 15, veces: 3, estado: "SinAvisos", problema: null }]);
+  avisar({ tipo: "Agenda" });
+  await usuario.click(await screen.findByRole("button", { name: new RegExp(textos.necesita.cuantos(1)) }));
+  await usuario.click(await screen.findByRole("button", { name: textos.vigia.dejar }));
+  expect(puente.soltarPull).toHaveBeenCalledWith(30);
+});
+
+test("RF-110: sin un hilo en esa rama no se ofrece", async () => {
+  const { usuario } = await abrir({ hilos: [hiloAparte()], pulls: [detalle(pull([], { rama: "otra" }))] });
+  await usuario.click(boton("GitHub"));
+  await screen.findByRole("heading", { name: t.listo.titulo });
+  expect(screen.queryByRole("switch", { name: textos.vigia.titulo })).toBeNull();
+});

@@ -1,5 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Fondo, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
+import { useVigias } from "./modulos/agenda/useVigias";
+import { Vigilar } from "./modulos/agenda/Vigilar";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Actualizacion } from "./modulos/ajustes/Actualizacion";
 import { Aislamiento, Escudo } from "./modulos/aislamiento/Aislamiento";
@@ -161,6 +163,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [listo, setListo] = useState<number | null>(null);
   const avisados = useRef(new Set<number>());
   const ahora = useAhora();
+  const vigias = useVigias(puente);
   // Hilos cuya copia nació sin sus archivos grandes.
   const [conLfs, setConLfs] = useState<number[]>([]);
   /** El hilo que se está por terminar o juntar con el proyecto. */
@@ -404,7 +407,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       },
     };
   });
-  const cuantos = corridasQuePiden.length + enLista.reduce((n, c) => n + c.piden, 0) + esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
+  const vigiasQuePiden = vigias.flatMap((v) => {
+    const suyo = datos?.hilos.find((h) => h.id === v.hilo);
+    if (v.estado === "Mirando" || !suyo) return [];
+    return {
+      clave: `vigia-${v.hilo}`,
+      nombre: nombreHilo(suyo),
+      proyecto: datos?.proyectos.find((p) => p.id === v.proyecto)?.nombre ?? "",
+      donde: textos.vigia.numero(v.numero),
+      texto: textos.vigia.estado[v.estado](v.veces),
+      permisos: <Boton onClick={() => void puente.soltarPull(v.hilo).catch((e) => setFallo(explicar(e)))}>{textos.vigia.dejar}</Boton>,
+      alAbrir: () => verHilo(suyo),
+    };
+  });
+  const cuantos = vigiasQuePiden.length + corridasQuePiden.length + enLista.reduce((n, c) => n + c.piden, 0) + esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
   const marchando = ordenar(
     (datos?.proyectos ?? []).flatMap((p) =>
       hilosDe(p)
@@ -574,9 +590,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     recordar(`pestana.${id}`, cual);
   }
 
+  const deRama = (rama: string | null) => hilos.find((h) => h.padre === null && h.situacion === "Abierto" && h.copia && rama === `hilo/${h.copia.split(/[\\/]/).at(-1)}`);
+
   /** Lo que se pidió en GitHub llega a la caja del hilo que ya trabaja en esa rama, o al formulario de uno nuevo. */
   function pasar(pedido: Encargo) {
-    const suyo = hilos.find((h) => h.padre === null && h.situacion === "Abierto" && h.copia && pedido.rama === `hilo/${h.copia.split(/[\\/]/).at(-1)}`);
+    const suyo = deRama(pedido.rama);
     if (!suyo) {
       setEncargo(pedido);
       setConAgente(null);
@@ -660,7 +678,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }
         />
       );
-    if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} aparte={[...enLista.filter((c) => c.piden > 0).map((c) => ({ ...c, texto: undefined })), ...corridasQuePiden]} />;
+    if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} aparte={[...enLista.filter((c) => c.piden > 0).map((c) => ({ ...c, texto: undefined })), ...corridasQuePiden, ...vigiasQuePiden]} />;
     if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} aparte={marchanDos} />;
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
     if (formulario)
@@ -911,6 +929,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             elegido={enGitHub[proyecto.id] ?? null}
             alElegir={(cual) => setEnGitHub((g) => ({ ...g, [proyecto.id]: cual }))}
             alPasar={pasar}
+            vigilar={(pull) => {
+              const suyo = conAgenda && deRama(pull.rama);
+              return suyo && <Vigilar puente={puente} hilo={suyo} nombre={nombreHilo(suyo)} numero={pull.numero} vigia={vigias.find((v) => v.hilo === suyo.id)} />;
+            }}
           />
         </>
       );

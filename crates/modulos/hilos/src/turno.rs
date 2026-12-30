@@ -578,7 +578,7 @@ impl Interno {
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
         let quien = match autor {
             Autor::Principal => "el chat principal",
-            Autor::Malacate => "Malacate",
+            Autor::Malacate | Autor::GitHub => "Malacate",
             Autor::Persona if antes.padre.is_some() && envio.tarea.is_some() => "la IA que te llamó",
             Autor::Persona => "la persona",
         };
@@ -679,6 +679,7 @@ impl Interno {
                 Autor::Persona => Contenido::Mensaje(dicho),
                 Autor::Principal => Contenido::Encargo(dicho),
                 Autor::Malacate => Contenido::Retoma(dicho),
+                Autor::GitHub => Contenido::DeGitHub(dicho),
             }),
             (!salida.sola && !imagenes.is_empty()).then_some(Contenido::Imagenes(imagenes)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),

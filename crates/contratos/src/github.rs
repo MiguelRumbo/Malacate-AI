@@ -174,7 +174,7 @@ pub struct NuevoPull {
     pub borrador: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "tipo", content = "dato")]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ErrorGitHub {
