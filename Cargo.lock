@@ -20,7 +20,7 @@ dependencies = [
 
 [[package]]
 name = "agenda"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -31,7 +31,7 @@ dependencies = [
 
 [[package]]
 name = "agentes"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "aislamiento"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "mxc-sdk",
@@ -115,7 +115,7 @@ checksum = "2cb931c189b85683d69a5cfad41d4d418671e1ac413dd209f3f2fc31e3cfd902"
 
 [[package]]
 name = "aprendizaje"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -262,7 +262,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 
 [[package]]
 name = "bases"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "futures-util",
@@ -437,7 +437,7 @@ dependencies = [
 
 [[package]]
 name = "capacidades"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -628,7 +628,7 @@ dependencies = [
 
 [[package]]
 name = "comparaciones"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -654,7 +654,7 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "consumo"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "contexto"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -676,7 +676,7 @@ dependencies = [
 
 [[package]]
 name = "contratos"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "serde",
  "ts-rs",
@@ -773,7 +773,7 @@ dependencies = [
 
 [[package]]
 name = "credenciales"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "argon2",
  "chacha20poly1305",
@@ -861,7 +861,7 @@ dependencies = [
 
 [[package]]
 name = "cuotas"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -915,7 +915,7 @@ dependencies = [
 
 [[package]]
 name = "delegacion"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "getrandom 0.3.4",
@@ -1041,7 +1041,7 @@ dependencies = [
 
 [[package]]
 name = "docker"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -1169,7 +1169,7 @@ dependencies = [
 
 [[package]]
 name = "ensayo"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "aislamiento",
  "contratos",
@@ -1209,7 +1209,7 @@ dependencies = [
 
 [[package]]
 name = "escritorio"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "enigo",
@@ -1251,7 +1251,7 @@ dependencies = [
 
 [[package]]
 name = "extensiones"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -1687,7 +1687,7 @@ dependencies = [
 
 [[package]]
 name = "git"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -1696,7 +1696,7 @@ dependencies = [
 
 [[package]]
 name = "github"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -1879,7 +1879,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "hilos"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -2222,7 +2222,7 @@ dependencies = [
 
 [[package]]
 name = "instrucciones"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -2549,7 +2549,7 @@ dependencies = [
 
 [[package]]
 name = "malacate"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "agenda",
  "agentes",
@@ -2689,7 +2689,7 @@ dependencies = [
 
 [[package]]
 name = "motores"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -2786,7 +2786,7 @@ dependencies = [
 
 [[package]]
 name = "navegador"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "serde_json",
@@ -2897,7 +2897,7 @@ dependencies = [
 
 [[package]]
 name = "nube"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -2907,7 +2907,7 @@ dependencies = [
 
 [[package]]
 name = "nucleo"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "rusqlite",
@@ -3415,7 +3415,7 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 
 [[package]]
 name = "permisos"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -3494,7 +3494,7 @@ checksum = "f120c8d5021b34abd2f2ffd7ee96687cbcd6c54a3e68d86b6169f4a5cd480ffe"
 
 [[package]]
 name = "pipelines"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -3652,7 +3652,7 @@ dependencies = [
 
 [[package]]
 name = "proyectos"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",
@@ -3778,7 +3778,7 @@ checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
 name = "reparto"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
 ]
@@ -5120,7 +5120,7 @@ dependencies = [
 
 [[package]]
 name = "terminal"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "contratos",
  "nucleo",

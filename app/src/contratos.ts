@@ -1453,11 +1453,25 @@ export type ErrorEscritorio = { "tipo": "Wayland" } | { "tipo": "NoSePuede" } | 
 
 export type Uso = { usado: number, total: number, };
 
+export type Gpu = { 
+/**
+ * De 0 a 100.
+ */
+uso: number, 
+/**
+ * La suya, aparte de la del equipo.
+ */
+memoria: Uso | null, };
+
 export type Equipo = { sistema: string, nucleos: number, 
 /**
  * De 0 a 100. `None`: este sistema no lo informa.
  */
-cpu: number | null, memoria: Uso | null, 
+cpu: number | null, 
+/**
+ * `None`: no hay tarjeta de video, o no dice cuánto trabaja.
+ */
+gpu: Gpu | null, memoria: Uso | null, 
 /**
  * El disco donde Malacate guarda sus datos.
  */

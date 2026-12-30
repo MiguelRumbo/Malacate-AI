@@ -71,7 +71,7 @@ Salen de lo que [MiguelRumbo] pidió el 2026-12-24 al ver otra app: estados en l
 
 | Código | Requisito | Módulo | Se cumple cuando… |
 |---|---|---|---|
-| RF-66 | Ver qué tan ocupada está la computadora | nucleo | CPU, memoria y disco se leen solo con el panel a la vista; lo que el sistema no informa dice «No disponible» |
+| RF-66 | Ver qué tan ocupada está la computadora | nucleo | CPU, tarjeta de video, memoria y disco se leen solo con el panel a la vista; lo que el sistema no informa dice «No disponible» |
 | RF-67 | Ver en la lista cómo va cada hilo | hilos | Cada uno lleva marca y palabras; lo que urge va primero, nada se mueve bajo el cursor y «sin ver» sobrevive a reiniciar |
 | RF-68 | Panel junto a la conversación con detalles, cambios, archivos y lo que se ejecutó | app/src/ui | Se maneja con teclado, se ensancha, se amplía y recuerda cómo quedó en cada proyecto |
 
