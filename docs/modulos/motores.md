@@ -140,6 +140,7 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 - **`glob`** da nombres, no contenido: dentro de la carpeta se consulta como `ls`.
 - **Sin elegir** usa el primer modelo local que sepa usar herramientas; si no hay, el que la persona puso en OpenCode; si tampoco, no empieza.
 - **Espacio de verdad.** Ollama decide cuánto contexto da al abrir el modelo, y recorta sin avisar. Se abre antes del turno, se le pregunta, y con menos de 16 000 tokens no empieza y dice cómo subirlo.
+- **Permiso antes que la acción.** OpenCode a veces pide permiso y luego anuncia qué va a hacer. Se espera ese anuncio para preguntar con su nombre. Si pasa medio segundo sin decir nada, se pregunta igual como acción desconocida.
 - **Comandos sin programa.** OpenCode no consulta por `> archivo`. Se antepone `sleep 0; ` y se quita al mostrarlo y al revisarlo.
 - **`npm` en Windows** deja un guion: los dos se abren por su `.exe`.
 - **Primer turno sin bloqueo:** OpenCode baja unos 64 MB antes de cargar un plugin, y espera más de un minuto. Encerrada no: se le deja puesto lo que busca.

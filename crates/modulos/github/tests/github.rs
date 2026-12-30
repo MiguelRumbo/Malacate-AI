@@ -210,6 +210,23 @@ fn rf_45_un_pull_request_se_ve_completo() {
 }
 
 #[test]
+fn rf_110_distingue_lo_que_fallo_de_lo_que_github_no_empezo() {
+    let m = Mundo::nuevo();
+    let fallada = r#""conclusion":"FAILURE","detailsUrl":"https://github.com/ana/tienda/actions/runs/5/job/8""#;
+    m.contesta("pr-view.json", &pull(RESTO).replace(r#""conclusion":"SUCCESS""#, fallada));
+    let trabajos = "api-repos/ana/tienda/actions/jobs";
+    fs::create_dir_all(m.carpeta.path().join(trabajos)).unwrap();
+    let motivos = || m.github.pull(&m.copia(), 15).unwrap().pull.veredicto.motivos;
+    let cual = || vec!["Pruebas".to_string()];
+    m.contesta(&format!("{trabajos}/8.json"), r#"{"steps":[],"runner_id":0}"#);
+    assert_eq!(motivos(), [MotivoPull::NoArrancaron(cual())]);
+    m.contesta(&format!("{trabajos}/8.json"), r#"{"steps":[{"name":"npm test"}],"runner_id":3}"#);
+    assert_eq!(motivos(), [MotivoPull::Fallo(cual())]);
+    m.contesta(&format!("{trabajos}/8.falla"), "HTTP 500");
+    assert_eq!(motivos(), [MotivoPull::Fallo(cual())], "sin saber, vale lo que dice GitHub");
+}
+
+#[test]
 fn rf_71_trae_un_pull_request_propio_y_nunca_el_de_un_desconocido() {
     let m = Mundo::nuevo();
     m.contesta("pr-view.json", &pull(""));

@@ -1120,6 +1120,7 @@ export const textos = {
     estado: {
       Mirando: (n: number) => (n === 0 ? "Vigilando. Todavía no ha hecho falta escribirle al hilo." : `Vigilando. Le ha escrito al hilo ${n} de 3 veces.`),
       SinAvisos: (_: number) => "Sigue con problemas después de 3 avisos al hilo. Míralo tú.",
+      NoArrancaron: (_: number) => "GitHub no empezó las comprobaciones, y no es por el código. Revisa el pago o el límite de gasto de tu cuenta en GitHub.",
       PidenCambios: (_: number) => "Pidieron cambios en un repositorio público. Léelos tú antes de pasárselos a una IA.",
     },
     sinMirar: "GitHub no contestó la última vez. Se vuelve a intentar en unos minutos.",
@@ -1929,7 +1930,7 @@ export const textos = {
     loVeTodos: "Lo verá cualquiera en internet, al instante",
     publicarComentario: "Publicar comentario",
     comprobaciones: "Comprobaciones",
-    comprobacion: { Paso: "Pasó", Fallo: "Falló", Corre: "Sigue en marcha", Omitida: "No se ejecutó; GitHub la cuenta como aprobada" },
+    comprobacion: { Paso: "Pasó", Fallo: "Falló", NoArranco: "GitHub no la empezó", Corre: "Sigue en marcha", Omitida: "No se ejecutó; GitHub la cuenta como aprobada" },
     listo: { titulo: "Se puede unir", corto: "listo para unir", detalle: "Las comprobaciones pasan y no choca con lo publicado." },
     cerrados: {
       Unido: { titulo: "Ya se unió", corto: "unido", detalle: "Sus cambios son parte de lo publicado." },
@@ -1942,6 +1943,11 @@ export const textos = {
         titulo: (n: number) => (n === 1 ? "Falló una comprobación" : `Fallaron ${n} comprobaciones`),
         corto: (n: number) => (n === 1 ? "falló 1 comprobación" : `fallaron ${n} comprobaciones`),
         detalle: (cuales: string) => `Falló: ${cuales}.`,
+      },
+      NoArrancaron: {
+        titulo: (n: number) => (n === 1 ? "GitHub no empezó una comprobación" : `GitHub no empezó ${n} comprobaciones`),
+        corto: (n: number) => (n === 1 ? "1 no empezó" : `${n} no empezaron`),
+        detalle: (cuales: string) => `No empezó: ${cuales}. No es por el código. Suele ser el pago o el límite de gasto de la cuenta: revísalo en «Billing & plans» de GitHub y repítela ahí.`,
       },
       Corren: {
         titulo: () => "Las comprobaciones siguen en marcha",

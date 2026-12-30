@@ -373,6 +373,23 @@ fn rf_110_le_escribe_una_vez_por_problema_y_hasta_tres() {
 }
 
 #[test]
+fn rf_110_no_gasta_un_turno_en_lo_que_github_no_empezo() {
+    let mesa = Mesa::con_pull();
+    let sin_arrancar = || MotivoPull::NoArrancaron(vec!["Pruebas".into()]);
+    mesa.pone(pull("c1", vec![sin_arrancar()]), vec![], false);
+    mesa.pasan(5);
+    assert!(mesa.escritos().is_empty());
+    assert_eq!((mesa.vigia().veces, mesa.vigia().estado), (0, EstadoVigia::NoArrancaron));
+    // Al repetirla en GitHub sí corrió, y falló de verdad.
+    mesa.pone(pull("c1", fallo("Pruebas")), vec![], false);
+    mesa.pasan(5);
+    assert_eq!((mesa.escritos().len(), mesa.vigia().estado), (1, EstadoVigia::Mirando));
+    mesa.pone(pull("c2", [fallo("Otra"), vec![sin_arrancar()]].concat()), vec![], false);
+    mesa.pasan(5);
+    assert!(mesa.escritos()[1].contains("> Otra") && !mesa.escritos()[1].contains("> Pruebas"));
+}
+
+#[test]
 fn rf_110_no_interrumpe_ni_le_pasa_lo_que_escribio_un_desconocido() {
     let mesa = Mesa::con_pull();
     mesa.pone(pull("c1", vec![MotivoPull::Choca]), vec![], false);

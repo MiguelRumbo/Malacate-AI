@@ -61,6 +61,12 @@ test("rf_45_dice_primero_lo_que_detiene_y_no_da_por_aprobado_lo_que_no_se_ejecut
   expect(listo.detalle).toContain(t.motivos.SinComprobaciones.detalle);
 });
 
+test("RF-110: lo que GitHub no empezó no se cuenta como falla del código", () => {
+  const { titulo, detalle: dice, urge } = veredicto(pull([{ tipo: "NoArrancaron", dato: ["Pruebas"] }]));
+  expect([titulo, urge]).toEqual(["GitHub no empezó una comprobación", true]);
+  expect(dice).toContain("No es por el código");
+});
+
 test("rf_45_unir_pide_confirmar_y_une_el_commit_que_se_vio", async () => {
   const { usuario, puente } = await abrir({ pulls: [detalle(pull())] });
   expect(puente.githubPulls).not.toHaveBeenCalled();

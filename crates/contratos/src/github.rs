@@ -58,6 +58,8 @@ pub enum MotivoPull {
     Borrador,
     Choca,
     Fallo(Vec<String>),
+    /// GitHub las da por falladas sin haberlas empezado: no dicen nada del código.
+    NoArrancaron(Vec<String>),
     /// Siguen en marcha o no han empezado.
     Corren(Vec<String>),
     PidenCambios,
@@ -87,6 +89,8 @@ pub struct Comprobacion {
 pub enum EstadoComprobacion {
     Paso,
     Fallo,
+    /// Solo se sabe al ver el detalle; en la lista sale como `Fallo`.
+    NoArranco,
     Corre,
     Omitida,
 }

@@ -32,6 +32,10 @@ pub trait Traductor: Send {
     fn falta_sesion(&self) -> bool {
         false
     }
+    /// La CLI lleva ese tiempo sin decir nada.
+    fn en_silencio(&mut self, _callada: Duration) -> Vec<EventoMotor> {
+        Vec::new()
+    }
     /// Lo que quedaba a medias cuando la CLI cerró.
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         Vec::new()
@@ -43,6 +47,8 @@ pub struct SesionCli<T: Traductor> {
     proceso: Option<Proceso>,
     pendientes: VecDeque<EventoMotor>,
     terminada: bool,
+    /// Cuándo dijo algo por última vez.
+    oido: Instant,
 }
 
 impl<T: Traductor> SesionCli<T> {
@@ -59,7 +65,13 @@ impl<T: Traductor> SesionCli<T> {
         for mensaje in traductor.abrir() {
             proceso.enviar(&mensaje);
         }
-        Ok(Self { traductor, proceso: Some(proceso), pendientes: VecDeque::new(), terminada: false })
+        Ok(Self {
+            traductor,
+            proceso: Some(proceso),
+            pendientes: VecDeque::new(),
+            terminada: false,
+            oido: Instant::now(),
+        })
     }
 
     fn cerrar(&mut self) {
@@ -105,6 +117,7 @@ impl<T: Traductor> Sesion for SesionCli<T> {
             let proceso = self.proceso.as_mut().ok_or(ErrorMotor::SesionCerrada)?;
             match proceso.recibir(hasta.saturating_duration_since(Instant::now())) {
                 Llegada::Mensaje(mensaje) => {
+                    self.oido = Instant::now();
                     let paso = self.traductor.leer(&mensaje);
                     paso.enviar.iter().for_each(|m| proceso.enviar(m));
                     self.pendientes.extend(paso.eventos);
@@ -112,7 +125,12 @@ impl<T: Traductor> Sesion for SesionCli<T> {
                         return Ok(None);
                     }
                 }
-                Llegada::Nada => return Ok(None),
+                Llegada::Nada => {
+                    self.pendientes.extend(self.traductor.en_silencio(self.oido.elapsed()));
+                    if self.pendientes.is_empty() {
+                        return Ok(None);
+                    }
+                }
                 Llegada::Cerro => {
                     let motivo = proceso.motivo();
                     self.pendientes.extend(self.traductor.al_cerrar());

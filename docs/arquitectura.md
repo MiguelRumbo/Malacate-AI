@@ -316,4 +316,5 @@ stateDiagram-v2
 - [0053: Deshacer un turno regresa los archivos, no la conversación](adr/0053-deshacer-un-turno.md)
 - [0054: Un comando deja lista la copia de cada hilo nuevo](adr/0054-preparar-la-copia-de-cada-hilo.md)
 - [0055: Un hilo puede quedar encargado de su pull request](adr/0055-vigilar-un-pull-request.md)
+- [0056: Una comprobación que GitHub no empezó no es un fallo](adr/0056-lo-que-github-no-empezo.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

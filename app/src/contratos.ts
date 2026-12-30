@@ -1337,7 +1337,7 @@ principal: string, puede_publicar: boolean, };
 
 export type EstadoPull = "Abierto" | "Unido" | "Cerrado";
 
-export type MotivoPull = { "tipo": "Borrador" } | { "tipo": "Choca" } | { "tipo": "Fallo", "dato": Array<string> } | { "tipo": "Corren", "dato": Array<string> } | { "tipo": "PidenCambios" } | { "tipo": "FaltaRevision" } | { "tipo": "Atrasada" } | { "tipo": "Bloqueada" } | { "tipo": "SinSaber" } | { "tipo": "Omitidas", "dato": Array<string> } | { "tipo": "SinComprobaciones" };
+export type MotivoPull = { "tipo": "Borrador" } | { "tipo": "Choca" } | { "tipo": "Fallo", "dato": Array<string> } | { "tipo": "NoArrancaron", "dato": Array<string> } | { "tipo": "Corren", "dato": Array<string> } | { "tipo": "PidenCambios" } | { "tipo": "FaltaRevision" } | { "tipo": "Atrasada" } | { "tipo": "Bloqueada" } | { "tipo": "SinSaber" } | { "tipo": "Omitidas", "dato": Array<string> } | { "tipo": "SinComprobaciones" };
 
 export type VeredictoPull = { listo: boolean, motivos: Array<MotivoPull>, };
 
@@ -1355,7 +1355,7 @@ ajeno: boolean,
  */
 movido: number, veredicto: VeredictoPull, };
 
-export type EstadoComprobacion = "Paso" | "Fallo" | "Corre" | "Omitida";
+export type EstadoComprobacion = "Paso" | "Fallo" | "NoArranco" | "Corre" | "Omitida";
 
 export type Comprobacion = { nombre: string, grupo: string | null, estado: EstadoComprobacion, };
 
@@ -1649,7 +1649,7 @@ veces: number, estado: EstadoVigia,
  */
 problema: ErrorGitHub | null, };
 
-export type EstadoVigia = "Mirando" | "SinAvisos" | "PidenCambios";
+export type EstadoVigia = "Mirando" | "SinAvisos" | "PidenCambios" | "NoArrancaron";
 
 export type PasoExtension = "Ver" | "Leer" | "Cambiar";
 

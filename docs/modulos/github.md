@@ -1,7 +1,7 @@
 # Módulo `github`
 
-- Estado: en curso (corte 3B). Sin comprobar con GitHub de verdad
-- Contrato: `crates/contratos/src/github.rs` · versión 0.3.0
+- Estado: en curso (corte 3B). Publicar, abrir y actualizar un pull request, comprobado con GitHub de verdad en Windows 11 el 2026-12-29
+- Contrato: `crates/contratos/src/github.rs` · versión 0.4.0
 - Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
 
 ## Propósito
@@ -25,7 +25,7 @@ Ver pull requests e issues, saber si se puede unir o qué falta, publicar el tra
 | `ultima_version()` | El `latest.json` de la última versión de Malacate. `None`: no hay, o no lo trae. Sin acceso al repositorio, `SinPermiso` |
 | `bajar_de_version(version, archivo)` | Baja ese archivo, hasta 200 MB y 10 minutos. No comprueba la firma |
 
-`VeredictoPull` dice si se puede unir y los motivos, del más importante al menos. `Omitidas` y `SinComprobaciones` no detienen, pero se dicen.
+`VeredictoPull` dice si se puede unir y los motivos, del más importante al menos. `Omitidas` y `SinComprobaciones` no detienen, pero se dicen. `NoArrancaron` son las que GitHub da por falladas sin haberlas corrido; solo se sabe en el detalle ([ADR 0056](../adr/0056-lo-que-github-no-empezo.md)).
 
 `ErrorGitHub` separa lo que la persona puede arreglar: `SinPrograma`, `SinSesion`, `SinRemoto`, `SinPermiso`, `Cambio`, `RamaPrincipal`, `SinGuardar`, `Tarde`. Tras `Tarde` no se sabe si se hizo.
 
