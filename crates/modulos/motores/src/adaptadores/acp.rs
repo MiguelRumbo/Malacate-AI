@@ -12,7 +12,7 @@ use serde_json::{Map, Value, json};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Cuántas veces seguidas puede fallar el servicio de la IA antes de cortar el turno.
 const INTENTOS: u32 = 3;
@@ -118,6 +118,9 @@ pub(crate) fn rutas_de(llamada: &Value) -> Vec<PathBuf> {
     rutas
 }
 
+/// Cuánto se espera el anuncio de una acción que ya pidió permiso.
+const SIN_ANUNCIO: Duration = Duration::from_millis(500);
+
 /// En qué va la conversación; cada paso espera la respuesta del anterior.
 #[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
 enum Estado {
@@ -147,6 +150,8 @@ pub(crate) struct Traductor {
     llamadas: HashMap<String, Map<String, Value>>,
     /// Id que ve la app, id JSON-RPC y opciones ofrecidas.
     permisos: Vec<(String, Value, Value)>,
+    /// Pedidos antes de que la CLI anunciara la acción: aún no se sabe qué hace.
+    adelantados: Vec<Value>,
     consumo: Option<Consumo>,
     /// Lo de cada respuesta, si la CLI lo cuenta una por una.
     gastos: Vec<(String, Consumo)>,
@@ -201,6 +206,7 @@ impl Traductor {
             modelo_actual: None,
             llamadas: HashMap::new(),
             permisos: Vec::new(),
+            adelantados: Vec::new(),
             consumo: None,
             interrumpido: false,
             falta_sesion: false,
@@ -425,6 +431,7 @@ impl Traductor {
     fn terminar(&mut self, evento: EventoMotor) -> Vec<EventoMotor> {
         self.estado = Estado::Fin;
         self.permisos.clear();
+        self.adelantados.clear();
         let mut eventos = self.al_cerrar();
         eventos.push(evento);
         eventos
@@ -477,7 +484,10 @@ impl Traductor {
                     eventos.extend(texto.map(|t| EventoMotor::Texto(t.into())));
                 }
             }
-            Some("tool_call" | "tool_call_update") => eventos = self.accion(dato),
+            Some("tool_call" | "tool_call_update") => {
+                eventos = self.accion(dato);
+                eventos.extend(self.soltar(|suyo, m| !suyo.sin_anunciar(m)));
+            }
             Some("usage_update") => {
                 self.anotar_consumo(&dato["_meta"]["antigravity"]["turnUsage"]);
                 if let Some(usados) = dato["used"].as_u64() {
@@ -607,6 +617,30 @@ impl Traductor {
         if self.estado != Estado::Turno || self.interrumpido {
             return Paso { eventos: Vec::new(), enviar: vec![cancelado(id)] };
         }
+        if self.sin_anunciar(mensaje) {
+            self.adelantados.push(mensaje.clone());
+            return Paso::default();
+        }
+        Paso { eventos: vec![self.pedir_permiso(mensaje)], enviar: Vec::new() }
+    }
+
+    fn sin_anunciar(&self, mensaje: &Value) -> bool {
+        let parametros = &mensaje["params"];
+        let suya = parametros["sessionId"].as_str().is_none_or(|s| s == self.sesion);
+        let id = parametros["toolCall"]["toolCallId"].as_str();
+        let dicha = id.and_then(|id| self.llamadas.get(id)).is_some_and(|l| l.contains_key(DICHA));
+        self.dialecto.describir.is_some() && suya && id.is_some() && !dicha
+    }
+
+    fn soltar(&mut self, ya: impl Fn(&Self, &Value) -> bool) -> Vec<EventoMotor> {
+        let (listos, faltan): (Vec<_>, Vec<_>) =
+            std::mem::take(&mut self.adelantados).into_iter().partition(|m| ya(self, m));
+        self.adelantados = faltan;
+        listos.iter().map(|m| self.pedir_permiso(m)).collect()
+    }
+
+    fn pedir_permiso(&mut self, mensaje: &Value) -> EventoMotor {
+        let id = &mensaje["id"];
         let parametros = &mensaje["params"];
         let llamada = &parametros["toolCall"];
         // Un id repetido por un subagente, o de una acción ya terminada, no hereda lo que se sabía.
@@ -617,11 +651,7 @@ impl Traductor {
         let llamada = recordada.map(|(_, l)| Value::Object(l)).unwrap_or_else(|| llamada.clone());
         let clave = id.to_string();
         self.permisos.push((clave.clone(), id.clone(), parametros["options"].clone()));
-        let permiso = EventoMotor::Permiso(SolicitudPermiso {
-            id: clave,
-            accion: (self.dialecto.traducir)(&llamada, &self.pedido),
-        });
-        Paso { eventos: vec![permiso], enviar: Vec::new() }
+        EventoMotor::Permiso(SolicitudPermiso { id: clave, accion: (self.dialecto.traducir)(&llamada, &self.pedido) })
     }
 }
 
@@ -681,8 +711,14 @@ impl Formato for Traductor {
             return Vec::new();
         }
         let mut mensajes: Vec<Value> = self.permisos.drain(..).map(|(_, id, _)| cancelado(&id)).collect();
+        mensajes.extend(self.adelantados.drain(..).map(|m| cancelado(&m["id"])));
         mensajes.push(json!({"jsonrpc": "2.0", "method": "session/cancel", "params": {"sessionId": self.sesion}}));
         mensajes
+    }
+
+    /// Si el anuncio no llega se pregunta igual, aunque no se sepa qué es.
+    fn en_silencio(&mut self, callada: Duration) -> Vec<EventoMotor> {
+        self.soltar(|_, _| callada >= SIN_ANUNCIO)
     }
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {

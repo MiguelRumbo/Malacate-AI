@@ -1200,3 +1200,22 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - **También:** las pruebas de «IAs» del pull request 28 pedían la cuota de Copilot donde no hay cuenta. Se quitó de ahí; se corre a mano.
 - **Pruebas automáticas:** pantalla, 314 de 314; clippy y formato limpios. De Rust, en esta PC, fallan las de saltos de línea, plazos y nombres de archivo de siempre. `rf_36_si_no_se_puede_mover…` y dos `rf_60` fallan igual en la versión anterior.
 - **Sin comprobar:** con IAs reales, con un pull request real, en Linux, y el clic en el aviso de Windows.
+
+## 2026-12-29: las cinco mejoras con IAs reales (RF-106 a RF-110)
+
+- [MiguelRumbo] Gastar 5 mensajes y crear el repositorio `malacate-prueba`. Se gastaron 5: Claude 3 y Codex 2. OpenCode corrió con el modelo local; después pidió no usarlo más mientras ocupa su PC.
+- [MiguelRumbo] Hacer público `malacate-prueba`: en privado, GitHub no arrancaba las comprobaciones por el pago o el límite de gasto de la cuenta.
+
+**Comprobado en Windows 11, en Protegido y Auto:**
+- **Preparar la copia:** las tres empezaron con sus librerías puestas.
+- **Deshacer:** el archivo volvió a como estaba, y las tres notaron en el mensaje siguiente que su cambio ya no estaba.
+- **Avisos:** Windows recibió «terminó» y «te necesita».
+- **Ctrl+K:** encontró lo escrito por la persona y por Codex.
+- **Vigilar un pull request real:** Malacate lo publicó, vio la comprobación en rojo en segundos y le escribió al hilo. Claude corrigió la guía y la guardó, sin publicar. Al publicarla con el botón, GitHub quedó en verde.
+
+**Corregido:** desde su segundo mensaje, OpenCode pedía permiso antes de anunciar la acción y Malacate mostraba «una acción sin nombre». Ahora espera el anuncio. Lo cubre una prueba automática; falta verlo con OpenCode.
+**Falla sin corregir:** el primer rojo no era del código, GitHub no había arrancado el trabajo. La vigilancia no los distingue y gasta un turno.
+**Falla sin corregir:** el revisor automático de Claude, no Malacate, negó `git status`, un commit y unas pruebas («Undermining Oversight»). No siempre: otro commit sí pasó. Se le puede guardar con el botón de «Publicar».
+**Tropiezo de la prueba:** el repositorio estaba en la carpeta temporal y Codex no pudo guardar (L-0036).
+**Pruebas automáticas:** motores, 119 de 119; clippy y formato limpios.
+**Sin comprobar:** Linux, y el clic en el aviso de Windows.

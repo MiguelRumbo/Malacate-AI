@@ -322,3 +322,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Antes de estrenar una clase, búscala en `app/src`. Si existe, usa otra con el nombre del componente.
 - **Cómo detectarlo:** `grep -rn "\.nombre\b" app/src --include=*.css` da más de un archivo.
 - **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]
+
+## L-0036 · Un repositorio de prueba en la carpeta temporal no deja guardar en Git
+- **Estado:** activa
+- **Fecha:** 2026-12-29 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** aislamiento
+- **Qué pasó:** Codex no pudo guardar un commit y parecía una falla de Malacate. El repositorio de prueba estaba en `AppData\Local\Temp`.
+- **Causa:** Desde el bloqueo de Windows, Git no guarda ahí. Ya estaba escrito en `docs/modulos/aislamiento.md`.
+- **Regla:** Crea los proyectos de prueba en la carpeta de la persona, no en la temporal.
+- **Cómo detectarlo:** `unable to write file … .git/objects … Permission denied`.
+- **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]

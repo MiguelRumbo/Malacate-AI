@@ -660,6 +660,49 @@ mod pruebas {
     }
 
     #[test]
+    fn rf_95_un_permiso_que_llega_antes_que_su_accion_la_espera() {
+        let proyecto = proyecto();
+        let carpeta = nucleo::ruta_real(proyecto.path()).unwrap();
+        let nuevo = || {
+            let mut t = Traductor::nuevo(&DIALECTO, de_mentira::pedido(proyecto.path(), Modo::Auto, "hola"));
+            t.abrir();
+            t.leer(&json!({"id": 1, "result": {"protocolVersion": 1, "agentCapabilities": {}}}));
+            let modos = json!({"currentModeId": AGENTE, "availableModes": [{"id": AGENTE}]});
+            let paso = t.leer(&json!({"id": 2, "result": {"sessionId": "s1", "modes": modos}}));
+            assert_eq!(paso.enviar[0]["method"], "session/prompt");
+            t
+        };
+        let novedad = |dato: Value| json!({"method": "session/update", "params": {"sessionId": "s1", "update": dato}});
+        let pide = json!({"id": 7, "method": "session/request_permission", "params": {"sessionId": "s1",
+            "toolCall": {"toolCallId": "a", "status": "pending", "title": "bash", "rawInput": {}},
+            "options": [{"optionId": "once", "kind": "allow_once"}, {"optionId": "no", "kind": "reject_once"}]}});
+        let acciones = |eventos: &[E]| -> Vec<Accion> {
+            eventos.iter().filter_map(|e| if let E::Permiso(s) = e { Some(s.accion.clone()) } else { None }).collect()
+        };
+        let mut t = nuevo();
+        assert_eq!(t.leer(&pide), Default::default());
+        assert!(t.en_silencio(Duration::from_millis(100)).is_empty());
+        let anuncio = json!({"sessionUpdate": "tool_call", "toolCallId": "a", "title": "bash", "status": "pending"});
+        assert_eq!(t.leer(&novedad(anuncio)), Default::default());
+        let datos = json!({"sessionUpdate": "tool_call_update", "toolCallId": "a", "status": "in_progress",
+            "rawInput": {"command": "git push"}});
+        let paso = t.leer(&novedad(datos));
+        assert!(matches!(paso.eventos[0], E::AccionInicia { .. }), "{:?}", paso.eventos);
+        let espera = Accion::Ejecutar { comando: "git push".into(), carpeta: Some(carpeta) };
+        assert_eq!(acciones(&paso.eventos), [espera]);
+        assert_eq!(t.responder("7", &Decision::Permitir)[0]["result"]["outcome"]["optionId"], "once");
+
+        // Si el anuncio no llega, se pregunta igual. Al detener, no queda sin respuesta.
+        let mut t = nuevo();
+        t.leer(&pide);
+        assert!(matches!(acciones(&t.en_silencio(Duration::from_secs(1)))[..], [Accion::Desconocida { .. }]));
+        let mut t = nuevo();
+        t.leer(&pide);
+        assert_eq!(t.interrumpir()[0]["result"]["outcome"]["outcome"], "cancelled");
+        assert!(t.en_silencio(Duration::from_secs(1)).is_empty());
+    }
+
+    #[test]
     fn rf_57_el_gasto_y_la_falla_que_avisa_el_plugin() {
         let linea = format!(
             "{MARCA}{}",

@@ -1,6 +1,6 @@
 # Módulo `github`
 
-- Estado: en curso (corte 3B). Sin comprobar con GitHub de verdad
+- Estado: en curso (corte 3B). Publicar, abrir y actualizar un pull request, comprobado con GitHub de verdad en Windows 11 el 2026-12-29
 - Contrato: `crates/contratos/src/github.rs` · versión 0.3.0
 - Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
 
