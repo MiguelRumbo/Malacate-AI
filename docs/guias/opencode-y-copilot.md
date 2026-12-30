@@ -78,4 +78,5 @@ Cierra y abre Malacate, y enciéndelo en **Motores**.
 
 - Un modelo de tu equipo es menos capaz que Claude o Codex. Sirve para tareas chicas y para no detenerte al quedarte sin cuota.
 - «Trabaja en este equipo» habla del modelo. En Protegido, un comando que la IA ejecute todavía puede usar internet; para impedirlo elige [Cerrado](aislamiento.md).
-- Ninguna de las dos dice cuánto te queda.
+- Copilot dice cuánto llevas de tu plan del mes, con lo que uses también fuera de Malacate.
+- OpenCode no tiene un límite propio. Malacate cuenta lo que lleva en el mes, y en **Motores** puedes ponerle un tope para que te avise. No la detiene.

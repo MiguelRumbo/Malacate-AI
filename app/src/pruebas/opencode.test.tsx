@@ -49,20 +49,19 @@ test("RF-96: con muchos modelos se busca, y con pocos no estorba", async () => {
   expect(screen.queryByRole("searchbox")).toBeNull();
 });
 
-test("RF-98: las que no dicen cuánto queda explican por qué, sin mostrarlo como una falla", () => {
-  const cuota = (ia: "OpenCode" | "Copilot") => ({ ia, ventanas: [], leida: null, limite: null, problema: "no informa cuotas" });
+test("RF-98: la que no tiene límite propio explica por qué, sin mostrarlo como una falla", () => {
   render(
     <Motores
-      motores={[motor({ ia: "OpenCode" }), motor({ ia: "Copilot" })]}
-      cuotas={{ OpenCode: cuota("OpenCode"), Copilot: cuota("Copilot") }}
+      motores={[motor({ ia: "OpenCode" })]}
+      cuotas={{ OpenCode: { ia: "OpenCode", ventanas: [], leida: null, limite: null, problema: "no informa cuotas" } }}
+      gastos={{}}
+      alPonerTope={vi.fn()}
       actualizar={vi.fn()}
       alVolver={vi.fn()}
       panel={null}
     />,
   );
-  for (const ia of ["OpenCode", "Copilot"] as const) {
-    const suya = screen.getByRole("region", { name: textos.ias[ia] });
-    expect(suya.textContent).toContain(textos.motores.noInforma[ia]);
-    expect(suya.textContent).not.toContain(textos.motores.problema);
-  }
+  const suya = screen.getByRole("region", { name: textos.ias.OpenCode });
+  expect(suya.textContent).toContain(textos.motores.noInforma.OpenCode);
+  expect(suya.textContent).not.toContain(textos.motores.problema);
 });

@@ -118,6 +118,7 @@ export const textos = {
     sinReinicio: "No informó cuándo se reinicia",
     usado: (n: number) => `${n} % usado`,
     semana: "Semana",
+    mes: "Mes",
     horas: (n: number) => (n === 1 ? "1 hora" : `${n} horas`),
     dias: (n: number) => (n === 1 ? "1 día" : `${n} días`),
     minutos: (n: number) => `${n} min`,
@@ -127,9 +128,28 @@ export const textos = {
     /** Las que no dicen cuánto queda, y por qué. */
     noInforma: {
       OpenCode: "OpenCode no tiene un límite propio. Con modelos de este equipo no se acaba; con los de internet, el límite lo lleva cada proveedor.",
-      Copilot: "GitHub Copilot no le dice a Malacate cuánto te queda. Se ve en tu cuenta de GitHub. Si se acaba, el relevo funciona igual.",
     } as Partial<Record<Ia, string>>,
-    sinLimitePropio: "Sin medidor",
+    verLista: "Ver las IAs",
+    agotadas: (n: number) => (n === 1 ? "1 sin cuota" : `${n} sin cuota`),
+    /** Lo que contó Malacate de una IA sin límite propio. No es una cuota. */
+    gasto: {
+      titulo: "Lo que lleva este mes",
+      corto: (cuanto: string) => `Mes: ${cuanto}`,
+      esteMes: (cuanto: string) => `${cuanto} tokens este mes`,
+      nada: "Nada todavía.",
+      lleva: (cuanto: string, turnos: number) => `${cuanto} tokens en ${turnos === 1 ? "1 turno" : `${turnos} turnos`}, contados por Malacate en todos tus proyectos.`,
+      faltan: (n: number) => (n === 1 ? "De 1 turno no se supo cuánto usó: la cuenta queda corta." : `De ${n} turnos no se supo cuánto usaron: la cuenta queda corta.`),
+      equivale: (cuanto: string) => `Equivale a ${cuanto} por API. No es lo que pagaste.`,
+      tuTope: "Tu tope",
+      de: (tope: string) => `de ${tope} tokens`,
+      pasado: "Llegaste a tu tope",
+      poner: "Tu tope del mes:",
+      sinTope: "sin tope",
+      millones: "millones de tokens",
+      guardar: "Guardar",
+      mal: "Escribe un número mayor que cero, como 2.5, o déjalo vacío para no tener tope.",
+      aviso: "Es solo tuyo y para avisarte: no detiene a la IA ni lo conoce tu proveedor. No cuenta lo que uses fuera de Malacate.",
+    },
     hace: (min: number) =>
       min < 1 ? "hace menos de 1 min" : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.floor(min / 60)} h` : `hace ${Math.floor(min / 1440)} d`,
     problema: "La última lectura falló:",

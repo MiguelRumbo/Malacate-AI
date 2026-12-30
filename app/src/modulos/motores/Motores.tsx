@@ -7,7 +7,9 @@ import { visible } from "../../ui/BloqueGrana";
 import { hora } from "../../ui/hora";
 import { useAhora } from "../../ui/useAhora";
 import { llena, sinCuota, vencida } from "./cuotas";
+import type { Gastos } from "./gasto";
 import { Medidor } from "./Medidor";
+import { Tope } from "./Tope";
 import "./motores.css";
 
 const t = textos.motores;
@@ -15,13 +17,15 @@ const t = textos.motores;
 type Props = {
   motores: Motor[] | null;
   cuotas: Partial<Record<Ia, CuotaDeIa>>;
+  gastos: Gastos;
+  alPonerTope: (ia: Ia, tope: number | null) => void;
   actualizar: () => Promise<void>;
   alVolver: () => void;
   /** El panel de relevo del proyecto. */
   panel: ReactNode;
 };
 
-export function Motores({ motores, cuotas, actualizar, alVolver, panel }: Props) {
+export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVolver, panel }: Props) {
   const ahora = useAhora();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +91,7 @@ export function Motores({ motores, cuotas, actualizar, alVolver, panel }: Props)
                 </div>
               ))}
               {!cuota?.ventanas.length && <p>{t.noInforma[m.ia] ?? t.noDisponible}</p>}
+              {gastos[m.ia] && <Tope ia={m.ia} gasto={gastos[m.ia]!} ahora={ahora} alPoner={(tope) => alPonerTope(m.ia, tope)} />}
               {!t.noInforma[m.ia] && (
                 <p className="medidor-nota">
                   {cuota?.leida ? t.informado(nombre, t.hace(Math.max(0, Math.floor((ahora - cuota.leida) / 60_000)))) : t.sinInforme(nombre)}

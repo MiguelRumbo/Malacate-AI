@@ -4,7 +4,7 @@ import type { Fila, Informe, Por, Suma } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Pestanas } from "../../ui/Pestanas";
-import { conPrecio, dato, dinero, entrada, fecha, informo, numero, tiempo, tokens } from "./formato";
+import { conPrecio, dato, dinero, entrada, fecha, informo, numero, tiempo, tokens } from "../../ui/formato";
 
 const t = textos.consumo;
 export type Grupo = keyof typeof t.por & Por;

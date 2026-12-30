@@ -31,6 +31,8 @@ pub struct Arranque<'a> {
     /// A dónde va su salida, si no se lee mientras trabaja: hay CLI que al cerrar pierden lo que un tubo no alcanzó a
     /// llevarse.
     pub salida: Option<&'a File>,
+    /// Sus mensajes llevan delante su tamaño (`Content-Length`) en vez de ir uno por línea.
+    pub con_tamano: bool,
 }
 
 impl<'a> Arranque<'a> {
@@ -43,6 +45,7 @@ impl<'a> Arranque<'a> {
             entorno: None,
             agregar_entorno: &[],
             salida: None,
+            con_tamano: false,
         }
     }
 }
@@ -58,6 +61,7 @@ pub struct Proceso {
     entrada: Option<Sender<String>>,
     lineas: Receiver<String>,
     errores: Receiver<String>,
+    con_tamano: bool,
 }
 
 impl Proceso {
@@ -117,15 +121,12 @@ impl Proceso {
         let (enviar, lineas) = mpsc::sync_channel::<String>(1024);
         let de_avisos = con_avisos.then(|| enviar.clone());
         let salida = hijo.stdout.take();
+        let con_tamano = arranque.con_tamano;
         thread::spawn(move || {
             let Some(salida) = salida else { return };
             let mut lector = BufReader::new(salida);
             let mut linea = Vec::new();
-            while lector.by_ref().take(LINEA_MAXIMA).read_until(b'\n', &mut linea).is_ok_and(|n| n > 0) {
-                // Una línea sin fin agotaría la memoria: se deja de leer y el turno acaba.
-                if linea.len() as u64 == LINEA_MAXIMA {
-                    break;
-                }
+            while siguiente(&mut lector, &mut linea, con_tamano) {
                 if enviar.send(String::from_utf8_lossy(&linea).into_owned()).is_err() {
                     break;
                 }
@@ -138,13 +139,18 @@ impl Proceso {
             let aparte = Aparte { tubo: avisos, linea: Vec::new(), enviar: de_avisos };
             avisar.send(ultimas_lineas(aparte))
         });
-        Ok(Self { hijo, entrada: Some(entrada), lineas, errores })
+        Ok(Self { hijo, entrada: Some(entrada), lineas, errores, con_tamano })
     }
 
     pub fn enviar(&self, mensaje: &Value) {
         // Si la CLI ya cerró, su salida dirá por qué.
         if let Some(entrada) = &self.entrada {
-            let _ = entrada.send(format!("{mensaje}\n"));
+            let mensaje = mensaje.to_string();
+            let _ = entrada.send(if self.con_tamano {
+                format!("Content-Length: {}\r\n\r\n{mensaje}", mensaje.len())
+            } else {
+                mensaje + "\n"
+            });
         }
     }
 
@@ -217,6 +223,34 @@ impl Drop for Proceso {
     fn drop(&mut self) {
         self.matar();
     }
+}
+
+/// Una línea sin fin agotaría la memoria: se deja de leer y el turno acaba.
+fn siguiente(lector: &mut impl BufRead, linea: &mut Vec<u8>, con_tamano: bool) -> bool {
+    let mut una = |linea: &mut Vec<u8>| {
+        lector.by_ref().take(LINEA_MAXIMA).read_until(b'\n', linea).is_ok_and(|n| n > 0)
+            && (linea.len() as u64) < LINEA_MAXIMA
+    };
+    if !una(linea) {
+        return false;
+    }
+    let Some(tamano) = tamano_de(linea).filter(|_| con_tamano) else { return true };
+    // Puede traer más cabeceras; el mensaje va tras la línea vacía y no termina en salto.
+    while !linea.trim_ascii().is_empty() {
+        linea.clear();
+        if !una(linea) {
+            return false;
+        }
+    }
+    linea.clear();
+    lector.by_ref().take(tamano).read_to_end(linea).is_ok_and(|n| n as u64 == tamano)
+}
+
+/// `None`: no es esa cabecera, o dice más de lo que se está dispuesto a leer.
+fn tamano_de(linea: &[u8]) -> Option<u64> {
+    let (nombre, valor) = std::str::from_utf8(linea).ok()?.split_once(':')?;
+    let tamano = valor.trim().parse().ok().filter(|t| *t < LINEA_MAXIMA)?;
+    nombre.eq_ignore_ascii_case("content-length").then_some(tamano)
 }
 
 fn callado(programa: &str, argumentos: &[String]) {
@@ -361,4 +395,26 @@ fn ultimas_lineas(mut tubo: impl Read) -> String {
 
 pub fn buscar(nombre: &str) -> Result<PathBuf, ErrorMotor> {
     nucleo::buscar_programa(nombre).ok_or_else(|| ErrorMotor::NoInstalado(nombre.to_string()))
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    #[test]
+    fn rf_27_los_mensajes_con_tamano_se_separan_aunque_no_acaben_en_salto() {
+        let dicho = "aviso suelto\nContent-Length: 10\r\n\r\n{\"a\":\"ñ\"}content-length: 2\r\nOtra: x\r\n\r\n{}";
+        let mut lector = dicho.as_bytes();
+        let mut linea = Vec::new();
+        for esperado in ["aviso suelto\n", "{\"a\":\"ñ\"}", "{}"] {
+            assert!(siguiente(&mut lector, &mut linea, true));
+            assert_eq!(String::from_utf8_lossy(&linea), esperado);
+            linea.clear();
+        }
+        assert!(!siguiente(&mut lector, &mut linea, true));
+        for cortado in ["Content-Length: 9\r\n\r\n{}", "Content-Length: 9\r\n"] {
+            assert!(!siguiente(&mut cortado.as_bytes(), &mut Vec::new(), true));
+        }
+        assert_eq!(tamano_de(b"Content-Length: 99999999999\r\n"), None);
+    }
 }

@@ -54,7 +54,7 @@ jobs:
         shell: bash
       # Aunque lo anterior falle: son fallas distintas.
       - if: ${{ !cancelled() }}
-        run: "cargo test -p motores --locked -- --ignored --nocapture opencode:: copilot::"
+        run: "cargo test -p motores --locked -- --ignored --nocapture --skip la_cuota_de_verdad opencode:: copilot::"
       # Google no la da por npm: el archivo exacto con que se probó, con su huella.
       - if: ${{ !cancelled() && runner.os == 'Windows' }}
         shell: pwsh

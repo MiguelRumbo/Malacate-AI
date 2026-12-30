@@ -5,7 +5,7 @@ import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { NombreIa } from "../../ui/NombreIa";
-import { cifra, numero } from "./formato";
+import { cifra, numero } from "../../ui/formato";
 
 const t = textos.consumo.anterior;
 const fecha = (ms: number) => new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });

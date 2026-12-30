@@ -6,6 +6,7 @@ const t = textos.motores;
 export function nombreVentana(minutos: number | null) {
   if (minutos === null) return t.limite;
   if (minutos === 10080) return t.semana;
+  if (minutos === 43200) return t.mes;
   if (minutos % 1440 === 0) return t.dias(minutos / 1440);
   return minutos % 60 === 0 ? t.horas(minutos / 60) : t.minutos(minutos);
 }

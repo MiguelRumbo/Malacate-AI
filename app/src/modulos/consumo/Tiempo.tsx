@@ -1,7 +1,7 @@
 import type { Informe, Suma } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Barras } from "./Barras";
-import { duracion, numero, tiempo } from "./formato";
+import { duracion, numero, tiempo } from "../../ui/formato";
 import { deIa, porIa } from "./Resumen";
 
 const t = textos.consumo;

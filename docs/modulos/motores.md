@@ -133,6 +133,7 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 | Subagentes | negados: su permiso no llega por ACP y el turno se quedaría esperando | sí, y también consultan |
 | Versión mínima | 1.19.0 | 1.0.129 |
 
+- **La cuota de Copilot** se pide a `copilot --headless --stdio` con `account.getQuota`, el método de su kit oficial; ACP no la da. No gasta y tarda menos de un segundo. GitHub lo marca como experimental: si cambia, se dice que no se pudo leer y lo demás sigue. Sus mensajes van con `Content-Length` (`Arranque::con_tamano`). Con la real: `cargo test -p motores la_cuota_de_verdad -- --ignored --nocapture`.
 - **Copilot en Windows** solo se abre en proyectos en Abierto ([ADR 0050](../adr/0050-copilot-en-windows.md)).
 - **Modelos de este equipo.** `locales.rs` pregunta a Ollama, LM Studio y llama.cpp en sus puertos de siempre (o el de `OLLAMA_HOST`). Local es el que atiende uno de ellos en este equipo; los de nube de Ollama, no.
 - **Un modelo local que piensa** se declara así a OpenCode (`reasoning` e `interleaved`). Sin eso, tras usar una herramienta su pensamiento sale como respuesta o se queda a medias.
