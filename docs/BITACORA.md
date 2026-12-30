@@ -1178,3 +1178,16 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [MiguelRumbo] Probarla con Claude, hasta 3 mensajes. Gastó 1.
 - Sin nombrarle la herramienta, usó `ver_cambios` en los tres hilos. Nada se la negó y no pidió permisos. Reconoció que antes dio por buena la guía sin haberla leído, y encontró los «+» y «>» de más con sus líneas, y una versión de Node mal puesta.
 - La conversación ya traía la respuesta de OpenCode sobre los «+», que pudo ayudarle; los demás hallazgos son suyos.
+
+## 2026-12-29: medidores de Copilot y OpenCode, y lista que se pliega (RF-104, RF-105)
+
+- [MiguelRumbo] Medidor para las dos IAs nuevas, y poder plegar la lista: con más IAs satura la pantalla.
+- [Claude] **Copilot** informa su plan del mes con el método de su kit oficial. Al 100 % se releva aunque la persona permita uso extra con costo.
+- [Claude] **OpenCode** no tiene límite propio: se ve lo que Malacate contó en el mes, y la persona puede poner un tope en tokens. Avisa y no detiene. En dinero no, porque muchos modelos abiertos no tienen precio en la lista.
+- [Claude] Plegada, cada IA enseña su ventana más cerca de acabarse. `formato.ts` pasó de `consumo` a `ui`: ahora lo usan dos módulos.
+
+**Comprobado en Windows 11:** pantalla, 306 de 306; motores, 118 de 118; formato y clippy limpios. En la app, con datos aparte y sin mandar mensajes, las cinco IAs se ven con su medidor y Copilot dio 48 %.
+**Sin comprobar:** Linux, hasta que corra en GitHub; un plan de Copilot agotado, sin límite o gratuito; y el gasto de OpenCode subiendo tras un turno real.
+
+- [MiguelRumbo] Investigar T3 Code y cómo unir a Dots con Duet, con memoria y mensajes compartidos entre IAs → [T3 Code](investigacion/2026-12-29-t3-code.md) y [propuesta de buzón](planes/2026-12-29-buzon-entre-ias.md). Falta que elija.
+- [MiguelRumbo] Borrar el proyecto de prueba Calculadora, sus datos y sus hilos. Hecho.
