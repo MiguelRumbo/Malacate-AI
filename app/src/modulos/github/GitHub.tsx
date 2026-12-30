@@ -29,12 +29,14 @@ type Props = {
   alElegir: (cual: Elegido) => void;
   /** La persona lo ve en la caja y decide si lo envía. */
   alPasar: (encargo: Encargo) => void;
+  /** Para encargarlo al hilo que lo hizo, si hay. */
+  vigilar?: (pull: Pull) => ReactNode;
 };
 
 type Leido = { repo: Repositorio; pulls: Pull[]; issues: Issue[]; cuando: number };
 
 /** Se usa con `key` del proyecto y su repositorio. Sale a internet solo al abrirla, al elegir algo y al pulsar un botón. */
-export function GitHub({ puente, proyecto, repositorio, otros, elegido, alElegir, alPasar }: Props) {
+export function GitHub({ puente, proyecto, repositorio, otros, elegido, alElegir, alPasar, vigilar }: Props) {
   const [leido, setLeido] = useState<Leido | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [leyendo, setLeyendo] = useState(false);
@@ -120,7 +122,7 @@ export function GitHub({ puente, proyecto, repositorio, otros, elegido, alElegir
         {!actual ? (
           <p>{t.nada}</p>
         ) : actual.tipo === "pull" ? (
-          <DetallePull key={`p${actual.numero}`} {...{ puente, proyecto, repositorio, repo, version, alCambiar, alPasar }} numero={actual.numero} />
+          <DetallePull key={`p${actual.numero}`} {...{ puente, proyecto, repositorio, repo, version, alCambiar, alPasar, vigilar }} numero={actual.numero} />
         ) : (
           <DetalleIssue key={`i${actual.numero}`} {...{ puente, proyecto, repositorio, repo, version, alCambiar, alPasar }} numero={actual.numero} />
         )}
@@ -184,7 +186,7 @@ function useAccion(alCambiar: () => void) {
   return { ocupado, error, hacer };
 }
 
-function DetallePull({ puente, proyecto, repositorio, repo, numero, version, alCambiar, alPasar }: PropsDetalle) {
+function DetallePull({ puente, proyecto, repositorio, repo, numero, version, alCambiar, alPasar, vigilar }: PropsDetalle) {
   const { datos, error } = useDetalle<PullDetalle>(() => puente.githubPull(proyecto, repositorio, numero), version);
   const [abierto, setAbierto] = useState<"unir" | "revision" | null>(null);
   const [quien, setQuien] = useState("");
@@ -227,6 +229,7 @@ function DetallePull({ puente, proyecto, repositorio, repo, numero, version, alC
             <ExternalLink size={15} aria-hidden="true" /> {t.abrir}
           </Boton>
         </div>
+        {enCurso && !pull.ajeno && vigilar?.(pull)}
         {abierto === "unir" && pull.veredicto.listo && (
           <div className="github-confirma" role="group" aria-label={t.unir.titulo}>
             <p>{t.unir.confirma(archivos.length, visible(pull.base), repo.nombre)}</p>

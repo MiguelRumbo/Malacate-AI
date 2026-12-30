@@ -31,6 +31,7 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | función | `ruta_real` | ruta | la ruta sin enlaces ni `..`, escrita como la escriben Git y las IAs. Es la única que resuelve rutas: `clippy.toml` no deja usar `canonicalize` | `io::Error` |
 | función | `a_la_vez` | lista y función | los resultados en el mismo orden, hasta ocho a la vez | |
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
+| función | `correr_comando` | `Aislamiento`, proyecto, orden, carpeta y cuándo cortar | nada. Corre lo que la persona escribió, con el bloqueo del proyecto y hasta 15 minutos; al salir corta todo lo que abrió | `FalloComando` |
 | función | `buscar_programa`, `correr_programa` | nombre; orden, hora límite y tope | un programa del `PATH`, y lo que contestó, sin consola y sin poder preguntar. Al pasarse corta todo su grupo | `NoCorrio` |
 
 También reexporta `rusqlite`, para que los módulos usen la misma versión.
@@ -45,7 +46,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.14.0 (`crates/contratos/src/ajustes.rs`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.15.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo

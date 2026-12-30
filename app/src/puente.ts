@@ -43,7 +43,7 @@ import type {
   DelProyecto,
   Decision,
   Desglose,
-  Detalle,
+  Deshacible, Encontrado, Vigia, Detalle,
   Eleccion,
   EnCola,
   EncargoDePipeline,
@@ -172,10 +172,18 @@ export interface Puente {
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
   /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
   bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
+  /** Lo que se dijo en cualquier proyecto, lo más nuevo primero. */
+  buscar(que: string): Promise<Encontrado[]>;
+  deshacible(hilo: number): Promise<Deshacible>;
+  /** Devuelve los archivos que no se pudieron regresar. */
+  deshacer(hilo: number, turno: number): Promise<string[]>;
+  rehacer(hilo: number, turno: number): Promise<string[]>;
   /** Abre las partes de la propuesta de ese evento, como las dejó la persona. */
   abrirPropuesta(hilo: number, propuesta: number, partes: Nuevo[]): Promise<Apertura>;
   /** Lo que se le explica de Malacate a la IA del chat principal. */
   manual(proyecto: number): Promise<string>;
+  /** Con qué se prepararía una copia, según los archivos del proyecto. */
+  sugerirPreparar(proyecto: number): Promise<string | null>;
   /** Quién haría esa tarea ahora. No envía nada. */
   ensayarReparto(proyecto: number, tarea: Tarea): Promise<Eleccion>;
   /** Deja su resumen en el chat del proyecto. */
@@ -207,6 +215,10 @@ export interface Puente {
   // Lo que empieza solo. Falla con `ErrorAgenda`.
   /** De todos los proyectos. */
   agenda(): Promise<Cita[]>;
+  /** Los pull requests encargados a un hilo, de todos los proyectos. */
+  vigias(): Promise<Vigia[]>;
+  encargarPull(proyecto: number, hilo: number, numero: number): Promise<Vigia>;
+  soltarPull(hilo: number): Promise<void>;
   crearCita(proyecto: number, programa: Programa): Promise<Cita>;
   cambiarCita(id: number, programa: Programa): Promise<Cita>;
   encenderCita(id: number, encendida: boolean): Promise<Cita>;
@@ -464,7 +476,12 @@ export const puenteTauri: Puente = {
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
+  buscar: (que) => pedir("buscar", { que }),
+  deshacible: (hilo) => pedir("deshacible", { hilo }),
+  deshacer: (hilo, turno) => pedir("deshacer", { hilo, turno }),
+  rehacer: (hilo, turno) => pedir("rehacer", { hilo, turno }),
   manual: (proyecto) => pedir("manual", { proyecto }),
+  sugerirPreparar: (proyecto) => pedir("sugerir_preparar", { proyecto }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
   juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
@@ -485,6 +502,9 @@ export const puenteTauri: Puente = {
   entorno: (hilo) => pedir("entorno", { hilo }),
   equipo: () => pedir("equipo"),
   agenda: () => pedir("agenda"),
+  vigias: () => pedir("vigias"),
+  encargarPull: (proyecto, hilo, numero) => pedir("encargar_pull", { proyecto, hilo, numero }),
+  soltarPull: (hilo) => pedir("soltar_pull", { hilo }),
   crearCita: (proyecto, programa) => pedir("crear_cita", { proyecto, programa }),
   cambiarCita: (id, programa) => pedir("cambiar_cita", { id, programa }),
   encenderCita: (id, encendida) => pedir("encender_cita", { id, encendida }),
@@ -703,7 +723,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
     otros: [],
-    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "" },
+    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "", preparar: "" },
   }));
   const hilos = new Map<number, Hilo>();
   const eventos = new Map<number, Evento[]>();
@@ -778,7 +798,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -905,7 +925,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!nombre.trim()) throw { tipo: "NombreVacio" };
       if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
       const relevo = { solo: true, volver: false, esperar: true };
-      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "" } };
+      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "", preparar: "" } };
       carpeta = null;
       proyectos.push(proyecto);
       avisar({ tipo: "Proyecto", dato: proyecto });
@@ -960,6 +980,18 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     async bifurcar() {
       throw { tipo: "SinPunto" };
     },
+    async buscar() {
+      return [];
+    },
+    async deshacible() {
+      return { deshacer: null, cambios: { archivos: [], total: 0 }, rehacer: null };
+    },
+    async deshacer() {
+      throw { tipo: "SinPunto" };
+    },
+    async rehacer() {
+      throw { tipo: "SinPunto" };
+    },
     async abrirHilo(proyecto, { titulo, envio, agente }) {
       const hilo: Hilo = { id: 1000 + hilos.size, proyecto, copia: `${t.copias.base}/${1000 + hilos.size}`, padre: null, titulo, ia: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente, propuesta: null, dirigido: false };
       hilos.set(hilo.id, hilo);
@@ -967,6 +999,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
       trabajar(hilo.id, envio.texto, envio.ia);
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
+    },
+    async sugerirPreparar() {
+      return "npm ci --ignore-scripts";
     },
     async manual() {
       return t.manual;

@@ -1,7 +1,7 @@
 //! Lo que la pantalla puede pedir. Cada comando llama a un solo servicio.
 
 use crate::taller::Taller;
-use contratos::agenda::{Cita, ErrorAgenda, Programa};
+use contratos::agenda::{Cita, ErrorAgenda, Programa, Vigia};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::aislamiento::{Comprobado, ErrorAislamiento, Proteccion, Restricciones};
 use contratos::ajustes::{Ajustes, Apariencia};
@@ -155,6 +155,26 @@ pub fn bifurcar(taller: State<'_, Taller>, hilo: i64, turno: i64, titulo: String
 }
 
 #[tauri::command(async)]
+pub fn buscar(taller: State<'_, Taller>, que: String) -> Result<Vec<Encontrado>, ErrorHilos> {
+    taller.hilos.buscar(&que)
+}
+
+#[tauri::command(async)]
+pub fn deshacible(taller: State<'_, Taller>, hilo: i64) -> Result<Deshacible, ErrorHilos> {
+    taller.hilos.deshacible(hilo)
+}
+
+#[tauri::command(async)]
+pub fn deshacer(taller: State<'_, Taller>, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+    taller.hilos.deshacer(hilo, turno)
+}
+
+#[tauri::command(async)]
+pub fn rehacer(taller: State<'_, Taller>, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+    taller.hilos.rehacer(hilo, turno)
+}
+
+#[tauri::command(async)]
 pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) -> Result<Abierto, ErrorHilos> {
     if let Some(pull) = nuevo.pull {
         let traido =
@@ -168,6 +188,11 @@ pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) ->
         })?);
     }
     taller.hilos.abrir(proyecto, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn sugerir_preparar(taller: State<'_, Taller>, proyecto: i64) -> Result<Option<String>, ErrorProyectos> {
+    taller.proyectos.sugerir_preparar(proyecto)
 }
 
 #[tauri::command(async)]
@@ -1145,6 +1170,21 @@ pub fn en_tu_equipo(taller: State<'_, Taller>) -> Vec<EnTuEquipo> {
 #[tauri::command(async)]
 pub fn agenda(taller: State<'_, Taller>) -> Result<Vec<Cita>, ErrorAgenda> {
     taller.agenda.todas()
+}
+
+#[tauri::command(async)]
+pub fn vigias(taller: State<'_, Taller>) -> Result<Vec<Vigia>, ErrorAgenda> {
+    taller.agenda.vigias()
+}
+
+#[tauri::command(async)]
+pub fn encargar_pull(taller: State<'_, Taller>, proyecto: i64, hilo: i64, numero: u64) -> Result<Vigia, ErrorAgenda> {
+    taller.agenda.encargar_pull(proyecto, hilo, numero)
+}
+
+#[tauri::command(async)]
+pub fn soltar_pull(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorAgenda> {
+    taller.agenda.soltar_pull(hilo)
 }
 
 #[tauri::command(async)]

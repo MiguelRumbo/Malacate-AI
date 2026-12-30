@@ -1,7 +1,7 @@
 # Módulo `git`
 
 - Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.9.0
+- Contrato: `crates/contratos/src/git.rs` · versión 0.10.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -48,6 +48,7 @@ Para revisar ([ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md)). `desde`
 | `detalle(copia, desde, ruta, antes)` | Los tramos que cambiaron, con sus números de línea. `Binario`, `MuyGrande` (más de 1 MB) o `Enlace` (dice a dónde apunta, sin seguirlo) |
 | `archivo(copia, ruta)` | El contenido de hoy, con las mismas reglas |
 | `marcar(copia)` | Guarda cómo está todo en un commit suelto bajo `refs/malacate/`. `None`: no se pudo |
+| `regresar(copia, de, a)` | Lleva los archivos de una marca a otra. No toca ramas, commits ni lo ignorado. Devuelve los que dejó igual por pasar de 5 MB. Si falla, vuelve a `de` |
 | `soltar_marcas(carpeta, marcas)` | Las olvida |
 | `juntar(carpeta, copia, titulo)` | Guarda lo pendiente de la copia y lo une a la rama de `carpeta`. Devuelve la rama, cuántos archivos llegaron y los que chocan. O llega todo o no cambia ningún archivo ahí. Pide git 2.38 ([ADR 0036](../adr/0036-permitir-un-programa-y-juntar-un-hilo.md)) |
 | `publicado(carpeta)` | Lo último que se supo de `origin`, sin usar la red; si no hay, la rama de este equipo |

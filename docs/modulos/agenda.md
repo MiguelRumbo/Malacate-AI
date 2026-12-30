@@ -1,12 +1,12 @@
 # Módulo `agenda`
 
 - Estado: construido con IAs simuladas
-- Contrato: `crates/contratos/src/agenda.rs` · versión 0.1.0
+- Contrato: `crates/contratos/src/agenda.rs` · versión 0.2.0
 - Código: `crates/modulos/agenda/` · pantalla: `app/src/modulos/agenda/`
 
 ## Propósito
 
-Empezar un trabajo a la hora que eligió la persona, sin decidir nada por ella.
+Empezar un trabajo a la hora que eligió la persona, o contarle a un hilo que su pull request falló, sin decidir nada por ella.
 
 ## Contrato
 
@@ -17,6 +17,7 @@ Empezar un trabajo a la hora que eligió la persona, sin decidir nada por ella.
 | `encender` | Apagada no empieza. Encenderla no recupera lo que pasó | `YaPaso` |
 | `empezar` | Una vez más ahora, sin mover sus horas | `Apagada`, `YaVa` |
 | `quitar` | La olvida. Sus hilos se quedan | `NoExiste` |
+| `encargar_pull`, `soltar_pull`, `vigias` | El pull request que cada hilo tiene encargado, uno a la vez ([ADR 0055](../adr/0055-vigilar-un-pull-request.md)) | `NoEsSuyo`, `GitHub`, `Apagada`, `NoExiste` |
 | `cerrar` | Ya no empieza nada; espera a lo que se está abriendo | |
 
 `ComoFue` dice cómo resultó cada vez: `Empezo`, o por qué no. Avisa con `Agenda`; la pantalla relee.
@@ -27,11 +28,11 @@ Mira cada 15 segundos. De cada cita guarda hasta cuándo ya atendió, no la hora
 
 ## Dependencias
 
-`nucleo` y los contratos `hilos` y `pipelines`.
+`nucleo` y los contratos `hilos`, `pipelines` y `github`.
 
 ## Cómo apagarlo
 
-En Ajustes, «Hilos», «Empezar solo lo programado». Lo que ya va, sigue.
+En Ajustes, «Hilos», «Empezar solo lo programado». Lo que ya va, sigue. Tampoco vigila pull requests.
 
 ## Decisiones de diseño
 

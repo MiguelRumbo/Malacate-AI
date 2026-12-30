@@ -147,6 +147,11 @@ function Generales({
       {valor && parte === "hilos" && (
         <>
           <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.avisar} encendido={valor.avisar} alCambiar={() => void guardar({ avisar: !valor.avisar })} />
+            <span>{t.avisar}</span>
+          </div>
+          <p>{t.avisarDetalle}</p>
+          <div className="ajustes-interruptor">
             <Interruptor etiqueta={t.ayudantes} encendido={valor.ayudantes} alCambiar={() => void guardar({ ayudantes: !valor.ayudantes })} />
             <span>{t.ayudantes}</span>
           </div>

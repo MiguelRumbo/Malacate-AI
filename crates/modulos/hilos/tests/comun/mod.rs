@@ -1,6 +1,9 @@
 //! Dobles de los demás módulos: uno no depende de otro ni en pruebas.
 
 use contratos::agentes::*;
+use contratos::aislamiento::{
+    Aislamiento, Comprobado, Encerrado, ErrorAislamiento, PorAbrir, Proteccion, Restricciones,
+};
 use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
 use contratos::capacidades::*;
 use contratos::consumo::Filtro;
@@ -251,6 +254,9 @@ impl Proyectos for ProyectosDoble {
     fn obtener(&self, id: i64) -> Result<Proyecto, ErrorProyectos> {
         let proyecto = self.0.lock().unwrap().clone();
         if proyecto.id == id { Ok(proyecto) } else { Err(ErrorProyectos::NoExiste) }
+    }
+    fn sugerir_preparar(&self, _: i64) -> Result<Option<String>, ErrorProyectos> {
+        unimplemented!()
     }
     fn cambiar_reglas(&self, _: i64, _: Reglas) -> Result<Proyecto, ErrorProyectos> {
         Err(ErrorProyectos::NoExiste)
@@ -791,6 +797,8 @@ pub struct GitRoto(
     pub AtomicBool,
     /// Lo que cambió una copia: su ruta, lo de adentro y si falta guardarlo.
     pub Mutex<Vec<(String, Detalle, bool)>>,
+    /// De qué marca a cuál se regresó.
+    pub Mutex<Vec<(String, String)>>,
 );
 
 impl Git for GitRoto {
@@ -897,6 +905,10 @@ impl Git for GitRoto {
     }
     fn poner(&self, _: &Path, _: &str) -> Result<(), ErrorGit> {
         Ok(())
+    }
+    fn regresar(&self, _: &Path, de: &str, a: &str) -> Result<Vec<String>, ErrorGit> {
+        self.7.lock().unwrap().push((de.into(), a.into()));
+        Ok(Vec::new())
     }
     fn soltar_marcas(&self, _: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
         self.4.lock().unwrap().retain(|m| !marcas.contains(m));
@@ -1104,6 +1116,7 @@ impl Mundo {
                 reparto: de_fabrica(),
                 hilos: AbrirHilos::ConPermiso,
                 manual: String::new(),
+                preparar: String::new(),
             },
         })));
         let permisos = Arc::new(PermisosDoble {
@@ -1128,6 +1141,7 @@ impl Mundo {
         let extensiones = Arc::new(ExtensionesDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
         let servicios = Servicios {
+            aislamiento: Arc::new(SinBloqueo),
             proyectos: proyectos.clone(),
             permisos: permisos.clone(),
             cuotas: cuotas.clone(),
@@ -1245,5 +1259,33 @@ pub fn esperar(que: &str, mut condicion: impl FnMut() -> bool) {
     while !condicion() {
         assert!(Instant::now() < hasta, "no llegó: {que}");
         thread::sleep(Duration::from_millis(1));
+    }
+}
+
+/// Un proyecto en Abierto.
+struct SinBloqueo;
+
+impl Aislamiento for SinBloqueo {
+    fn puede(&self, _: Ia, _: Option<i64>) -> Result<(), String> {
+        Ok(())
+    }
+    fn leer(&self, _: i64) -> Result<Proteccion, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn cambiar(&self, _: i64, _: Restricciones) -> Result<Proteccion, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn encerrar(&self, que: PorAbrir) -> Result<Option<Encerrado>, ErrorAislamiento> {
+        assert_eq!((que.quien, que.proyecto), (contratos::aislamiento::Quien::Comando, Some(1)));
+        Ok(None)
+    }
+    fn comprobar(&self, _: i64) -> Result<Vec<Comprobado>, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn contenedor_de_aws(&self, _: &Path, _: &str) -> Result<Vec<String>, ErrorAislamiento> {
+        unreachable!()
+    }
+    fn tapados(&self, _: i64, _: &Path) -> Result<Vec<PathBuf>, ErrorAislamiento> {
+        unreachable!()
     }
 }

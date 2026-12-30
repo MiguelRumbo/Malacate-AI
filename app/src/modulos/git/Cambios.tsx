@@ -9,6 +9,7 @@ import { Cuenta } from "../../ui/Cuenta";
 import { Menu } from "../../ui/Menu";
 import { Pestanas } from "../../ui/Pestanas";
 import { Codigo, numeroDe, useAjuste } from "../../ui/Codigo";
+import { Deshacer } from "./Deshacer";
 import { Notas } from "./Notas";
 import "./cambios.css";
 
@@ -31,10 +32,13 @@ type Props = {
   revisores: { ia: Ia; cual: Revisor }[];
   /** Otra lectura de `cambios` cambia esto: el archivo abierto se vuelve a leer. */
   version: number;
+  /** Una IA trabaja en él. */
+  ocupado: boolean;
+  releer: () => void;
 };
 
 /** Se usa con `key` del hilo. */
-export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, revisores, version }: Props) {
+export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, revisores, version, ocupado, releer }: Props) {
   // `null`: la persona no ha tocado ninguno y se ve el primero.
   const [abiertos, setAbiertos] = useState<string[] | null>(null);
   const { ajustar, boton } = useAjuste();
@@ -64,6 +68,7 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
         {archivos.length > 0 && boton}
         <Cuenta mas={suma("mas")} menos={suma("menos")} />
       </div>
+      <Deshacer puente={puente} hilo={hilo} ocupado={ocupado} version={version} alCambiar={releer} />
       {error ? <p role="alert">{error}</p> : !cambios ? <p>{t.leyendo}</p> : !archivos.length && <p>{t.vacio}</p>}
       {archivos.length > 0 && revisores.length > 0 && (
         <Menu

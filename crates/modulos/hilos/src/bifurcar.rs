@@ -50,6 +50,9 @@ impl Interno {
         if let Some(agente) = de.agente {
             self.repo.poner_agente(nuevo, agente)?;
         }
+        if self.se_prepara(&de)? {
+            self.repo.por_preparar(nuevo)?;
+        }
         self.repo.copiar_historia(hilo, turno, nuevo)?;
         let nuevo = self.repo.hilo(nuevo)?;
         self.anunciar(Aviso::Hilo(nuevo.clone()));
@@ -58,6 +61,10 @@ impl Interno {
 
     /// Cómo estaban los archivos antes del siguiente turno que los tocó. `None`: ninguno los tocó.
     fn punto_tras(&self, hilo: i64, turno: i64) -> Result<Option<String>, ErrorHilos> {
+        // Lo deshicieron después: así estaban al deshacerlo.
+        if let Some(marca) = self.repo.hechos(hilo)?.into_iter().find(|h| h.turno == turno).and_then(|h| h.deshecho) {
+            return Ok(Some(marca));
+        }
         for (siguiente, punto) in self.repo.puntos_tras(hilo, turno)? {
             if punto.is_some() {
                 return Ok(punto);

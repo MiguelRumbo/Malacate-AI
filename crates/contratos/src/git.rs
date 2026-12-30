@@ -1,4 +1,4 @@
-//! Contrato de `git`, versión 0.9.0.
+//! Contrato de `git`, versión 0.10.0.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -240,6 +240,9 @@ pub trait Git: Send + Sync {
     fn marcar(&self, copia: &Path) -> Result<Option<String>, ErrorGit>;
     /// Deja los archivos de una copia recién creada como en esa marca, sin guardarlos en Git.
     fn poner(&self, copia: &Path, marca: &str) -> Result<(), ErrorGit>;
+    /// Lleva los archivos de como están en la marca `de`, recién hecha, a como estaban en `a`. No toca ramas, commits ni
+    /// lo que Git ignora. Devuelve los que dejó igual porque no caben en una marca. Si falla, vuelve a `de`.
+    fn regresar(&self, copia: &Path, de: &str, a: &str) -> Result<Vec<String>, ErrorGit>;
     /// Olvida esas marcas. Las que ya no estén no son un error.
     fn soltar_marcas(&self, carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit>;
     /// `None` si no es un repositorio o no tiene commits. No sale a internet.

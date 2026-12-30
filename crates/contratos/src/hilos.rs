@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.22.0.
+//! Contrato de `hilos`, versión 0.26.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -191,6 +191,8 @@ pub enum Autor {
     Principal,
     /// La app, al chat principal: ya acabaron los hilos que esperaba.
     Malacate,
+    /// La app, al hilo que tiene encargado un pull request.
+    GitHub,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -202,6 +204,8 @@ pub enum Contenido {
     Encargo(String),
     /// En el principal: sigue solo, porque acabaron los hilos que esperaba.
     Retoma(String),
+    /// Malacate le contó qué pasó con su pull request.
+    DeGitHub(String),
     /// En el principal: acabaron, pero ya siguió solo las veces que se permiten.
     SinRetomar,
     /// Las que la persona mandó con ese mensaje.
@@ -279,6 +283,18 @@ pub enum Contenido {
     PropuestaAbierta {
         propuesta: i64,
     },
+    /// La persona regresó los archivos a como estaban antes de lo último que se trabajó. Cuántos.
+    Deshecho {
+        archivos: u32,
+    },
+    /// Se arrepintió: volvieron a como estaban al deshacer.
+    Rehecho,
+    /// Empieza el comando que deja lista su copia.
+    Prepara(String),
+    /// Cómo acabó. `falla`: lo último que escribió, sin secretos.
+    Preparada {
+        falla: Option<String>,
+    },
     /// Pidió un ayudante.
     Ayudante {
         hilo: i64,
@@ -287,6 +303,35 @@ pub enum Contenido {
         por_que: String,
     },
     Fin,
+}
+
+/// Algo que se dijo en un hilo. Lo escribieron la persona o una IA: es dato.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Encontrado {
+    pub hilo: i64,
+    pub proyecto: i64,
+    pub turno: i64,
+    /// `None`: lo escribió la persona.
+    pub quien: Option<Ia>,
+    /// Milisegundos Unix.
+    pub cuando: i64,
+    /// Lo que lo rodea, para reconocerlo.
+    pub antes: String,
+    pub hallado: String,
+    pub despues: String,
+}
+
+/// Lo que se puede deshacer o rehacer ahora en un hilo.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Deshacible {
+    /// El último turno que dejó cambios. `None`: no hay, o no se sabe cómo estaban los archivos.
+    pub deshacer: Option<i64>,
+    /// Todo lo que cambió desde antes de ese turno, también lo que cambió la persona. Es lo que regresaría.
+    pub cambios: Cambios,
+    /// Lo último que se deshizo, si nadie ha trabajado después.
+    pub rehacer: Option<i64>,
 }
 
 /// Un hilo que la IA propone abrir.
@@ -582,6 +627,16 @@ pub trait Hilos: Send + Sync {
     fn entorno(&self, hilo: i64) -> Result<Entorno, ErrorHilos>;
     /// La persona lo tiene a la vista.
     fn visto(&self, hilo: i64) -> Result<(), ErrorHilos>;
+    /// Le escribe como Malacate, con lo que ya llevaba puesto y sin pasar de `Auto`. `Ocupado`: no está listo.
+    fn avisar_de_github(&self, hilo: i64, texto: &str) -> Result<(), ErrorHilos>;
+    /// Lo que se dijo en cualquier proyecto, lo más nuevo primero y sin distinguir acentos. No busca en los hilos ciegos ni en
+    /// los que están en la papelera.
+    fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos>;
+    fn deshacible(&self, hilo: i64) -> Result<Deshacible, ErrorHilos>;
+    /// Regresa los archivos a como estaban antes de ese turno, que tiene que ser el de `deshacible`. No toca commits ni lo que
+    /// Git ignora. Devuelve los que dejó igual por ser muy grandes.
+    fn deshacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
+    fn rehacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos>;
     /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
     fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos>;

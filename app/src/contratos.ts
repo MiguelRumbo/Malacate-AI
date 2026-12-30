@@ -201,7 +201,11 @@ nube: boolean,
 /**
  * Preguntar a GitHub si hay una versión nueva de Malacate. Instalarla siempre lo decide la persona.
  */
-buscar_versiones: boolean, };
+buscar_versiones: boolean, 
+/**
+ * Un aviso del sistema si algo termina o falta la persona, y Malacate no está al frente.
+ */
+avisar: boolean, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
@@ -249,7 +253,11 @@ reparto: Array<ReglaDeReparto>, hilos: AbrirHilos,
 /**
  * Lo que la persona agrega a lo que se le explica de Malacate a cada IA. Hasta `MANUAL_MAXIMO` caracteres.
  */
-manual: string, };
+manual: string, 
+/**
+ * Lo que se corre una vez en la copia de cada hilo nuevo, antes de su IA. Vacío: nada. Hasta `PREPARAR_MAXIMO`.
+ */
+preparar: string, };
 
 export type Proyecto = { id: number, nombre: string, 
 /**
@@ -408,6 +416,34 @@ export type Apertura = { abiertos: Array<Abierto>,
  */
 fallas: Array<[string, ErrorHilos]>, };
 
+export type Deshacible = { 
+/**
+ * El último turno que dejó cambios. `None`: no hay, o no se sabe cómo estaban los archivos.
+ */
+deshacer: number | null, 
+/**
+ * Todo lo que cambió desde antes de ese turno, también lo que cambió la persona. Es lo que regresaría.
+ */
+cambios: Cambios, 
+/**
+ * Lo último que se deshizo, si nadie ha trabajado después.
+ */
+rehacer: number | null, };
+
+export type Encontrado = { hilo: number, proyecto: number, turno: number, 
+/**
+ * `None`: lo escribió la persona.
+ */
+quien: Ia | null, 
+/**
+ * Milisegundos Unix.
+ */
+cuando: number, 
+/**
+ * Lo que lo rodea, para reconocerlo.
+ */
+antes: string, hallado: string, despues: string, };
+
 export type Entrega = { hilo: number, titulo: string, 
 /**
  * La última que trabajó en él.
@@ -454,7 +490,7 @@ revisor?: Revisor, };
 
 export type EnCola = { id: number, envio: Envio, autor: Autor, };
 
-export type Autor = "Persona" | "Principal" | "Malacate";
+export type Autor = "Persona" | "Principal" | "Malacate" | "GitHub";
 
 export type AbrirHilos = "Solo" | "ConPermiso";
 
@@ -506,7 +542,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "DeGitHub", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */
@@ -518,7 +554,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Prepara", "dato": string } | { "tipo": "Preparada", "dato": { falla: string | null, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -1601,7 +1637,19 @@ sigue: number | null,
  */
 veces: Array<Vez>, };
 
-export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "Base", "dato": string };
+export type ErrorAgenda = { "tipo": "NoExiste" } | { "tipo": "Apagada" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ConSecreto" } | { "tipo": "SinHora" } | { "tipo": "YaPaso" } | { "tipo": "YaVa" } | { "tipo": "SinFreno" } | { "tipo": "NoEsSuyo" } | { "tipo": "GitHub", "dato": ErrorGitHub } | { "tipo": "Base", "dato": string };
+
+export type Vigia = { hilo: number, proyecto: number, numero: number, 
+/**
+ * Las que ya le escribió, hasta `AVISOS`.
+ */
+veces: number, estado: EstadoVigia, 
+/**
+ * Por qué no se pudo mirar la última vez. Se vuelve a intentar.
+ */
+problema: ErrorGitHub | null, };
+
+export type EstadoVigia = "Mirando" | "SinAvisos" | "PidenCambios";
 
 export type PasoExtension = "Ver" | "Leer" | "Cambiar";
 

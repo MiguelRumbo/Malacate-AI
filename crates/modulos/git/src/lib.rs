@@ -123,6 +123,10 @@ impl Git for ModuloGit {
         cambios::poner(copia, marca)
     }
 
+    fn regresar(&self, copia: &Path, de: &str, a: &str) -> Result<Vec<String>, ErrorGit> {
+        cambios::regresar(copia, de, a)
+    }
+
     fn soltar_marcas(&self, carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit> {
         cambios::soltar_marcas(carpeta, marcas)
     }

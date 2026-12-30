@@ -1,4 +1,4 @@
-//! Contrato de `proyectos`, versión 0.6.0.
+//! Contrato de `proyectos`, versión 0.7.0.
 
 use crate::motores::Ia;
 use crate::permisos::Modo;
@@ -22,9 +22,13 @@ pub struct Reglas {
     /// Lo que la persona agrega a lo que se le explica de Malacate a cada IA. Hasta `MANUAL_MAXIMO` caracteres.
     #[serde(default)]
     pub manual: String,
+    /// Lo que se corre una vez en la copia de cada hilo nuevo, antes de su IA. Vacío: nada. Hasta `PREPARAR_MAXIMO`.
+    #[serde(default)]
+    pub preparar: String,
 }
 
 pub const MANUAL_MAXIMO: usize = 4_000;
+pub const PREPARAR_MAXIMO: usize = 500;
 
 /// Qué pasa cuando el chat principal reparte el trabajo en hilos.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -99,6 +103,8 @@ pub trait Proyectos: Send + Sync {
     fn agregar_repositorio(&self, id: i64, carpeta: &Path) -> Result<Proyecto, ErrorProyectos>;
     /// Deja de ser parte del proyecto. No toca la carpeta ni las copias de sus hilos.
     fn quitar_repositorio(&self, id: i64, carpeta: &Path) -> Result<Proyecto, ErrorProyectos>;
+    /// Con qué se prepararía una copia, según los archivos de librerías de su carpeta. Solo es una sugerencia.
+    fn sugerir_preparar(&self, id: i64) -> Result<Option<String>, ErrorProyectos>;
     fn cambiar_reglas(&self, id: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos>;
     /// Lee y escribe solo el reparto, sin que nadie más escriba en medio: no pisa las IAs, el modo ni el relevo.
     fn cambiar_reparto(&self, id: i64, cambio: &mut dyn FnMut(&mut Vec<Regla>)) -> Result<(), ErrorProyectos>;

@@ -73,7 +73,8 @@ fn empieza_con_una_ia_y_en_auto() {
             relevo: Relevo::default(),
             reparto: de_fabrica(),
             hilos: AbrirHilos::Solo,
-            manual: String::new()
+            manual: String::new(),
+            preparar: String::new(),
         }
     );
     assert_eq!(mesa.modulo.obtener(proyecto.id), Ok(proyecto.clone()));
@@ -188,6 +189,7 @@ fn cambiar_reglas_guarda_y_avisa() {
         reparto: de_fabrica(),
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     };
 
     let proyecto = mesa.modulo.cambiar_reglas(id, reglas.clone()).unwrap();
@@ -212,6 +214,7 @@ fn cambiar_reglas_rechaza_vacia_y_repetida() {
             reparto: de_fabrica(),
             hilos: AbrirHilos::ConPermiso,
             manual: String::new(),
+            preparar: String::new(),
         },
         Reglas {
             ias: vec![Ia::Claude, Ia::Codex, Ia::Claude],
@@ -220,6 +223,7 @@ fn cambiar_reglas_rechaza_vacia_y_repetida() {
             reparto: de_fabrica(),
             hilos: AbrirHilos::ConPermiso,
             manual: String::new(),
+            preparar: String::new(),
         },
     ] {
         let resultado = mesa.modulo.cambiar_reglas(id, reglas);
@@ -240,6 +244,7 @@ fn rf_29_sin_freno_se_guarda_por_proyecto() {
         reparto: de_fabrica(),
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     };
     mesa.modulo.cambiar_reglas(uno, reglas).unwrap();
     assert_eq!(mesa.modulo.obtener(uno).unwrap().reglas.modo, Modo::SinFreno);
@@ -256,6 +261,7 @@ fn cambiar_reglas_de_un_proyecto_que_no_existe() {
         reparto: de_fabrica(),
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     };
     assert_eq!(mesa.modulo.cambiar_reglas(7, reglas), Err(ErrorProyectos::NoExiste));
     assert_eq!(mesa.modulo.obtener(7), Err(ErrorProyectos::NoExiste));
@@ -282,6 +288,7 @@ fn todo_sigue_al_reabrir_la_base() {
         reparto: de_fabrica(),
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     };
     let guardado = mesa.modulo.cambiar_reglas(id, reglas).unwrap();
     let Mesa { dir, modulo, .. } = mesa;
@@ -333,6 +340,7 @@ fn rnf_12_un_proyecto_anterior_recibe_el_relevo_de_fabrica() {
         reparto: de_fabrica(),
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     };
     assert_eq!(mesa.modulo.obtener(id).unwrap().reglas, reglas);
 }
@@ -345,6 +353,7 @@ fn con_reparto(reparto: Vec<Regla>) -> Reglas {
         reparto,
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     }
 }
 
@@ -500,4 +509,18 @@ fn rnf_12_la_carpeta_que_guardo_la_0_1_0_en_windows_se_escribe_como_en_git() {
     let proyecto = abrir(mesa.dir.path(), Avisos::default()).obtener(id).unwrap();
     let carpetas: Vec<_> = proyecto.repositorios().collect();
     assert_eq!(carpetas, [Path::new(r"C:\casa\tienda"), Path::new(r"\\servidor\api")]);
+}
+
+#[test]
+fn rf_109_sugiere_como_preparar_la_copia_y_no_guarda_varias_lineas() {
+    let mesa = Mesa::nueva();
+    let carpeta = mesa.carpeta("casa/web");
+    let id = mesa.registrar(&carpeta).unwrap();
+    assert_eq!(mesa.modulo.sugerir_preparar(id), Ok(None));
+    fs::write(carpeta.join("package-lock.json"), "").unwrap();
+    fs::write(carpeta.join("uv.lock"), "").unwrap();
+    assert_eq!(mesa.modulo.sugerir_preparar(id), Ok(Some("npm ci --ignore-scripts && uv sync".into())));
+    let con = |preparar: &str| Reglas { preparar: preparar.into(), ..mesa.modulo.obtener(id).unwrap().reglas };
+    assert!(mesa.modulo.cambiar_reglas(id, con("npm ci")).is_ok());
+    assert!(matches!(mesa.modulo.cambiar_reglas(id, con("a\nb")), Err(ErrorProyectos::ReglaInvalida(_))));
 }

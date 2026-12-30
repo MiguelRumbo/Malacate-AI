@@ -312,4 +312,8 @@ stateDiagram-v2
 - [0046: OpenCode, con modelos de este equipo, y GitHub Copilot](adr/0046-opencode-y-copilot.md)
 - [0050: Copilot en Windows, sin encerrar y solo en Abierto](adr/0050-copilot-en-windows.md)
 - [0051: El chat principal lee los cambios de un hilo con una herramienta](adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)
+- [0052: Avisos del sistema con la biblioteca de cada uno](adr/0052-avisos-del-sistema.md)
+- [0053: Deshacer un turno regresa los archivos, no la conversación](adr/0053-deshacer-un-turno.md)
+- [0054: Un comando deja lista la copia de cada hilo nuevo](adr/0054-preparar-la-copia-de-cada-hilo.md)
+- [0055: Un hilo puede quedar encargado de su pull request](adr/0055-vigilar-un-pull-request.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

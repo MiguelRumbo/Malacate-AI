@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.14.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.15.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +33,8 @@ pub struct Ajustes {
     pub nube: bool,
     /// Preguntar a GitHub si hay una versión nueva de Malacate. Instalarla siempre lo decide la persona.
     pub buscar_versiones: bool,
+    /// Un aviso del sistema si algo termina o falta la persona, y Malacate no está al frente.
+    pub avisar: bool,
 }
 
 impl Default for Ajustes {
@@ -53,6 +55,7 @@ impl Default for Ajustes {
             escritorio: false,
             nube: false,
             buscar_versiones: true,
+            avisar: true,
         }
     }
 }

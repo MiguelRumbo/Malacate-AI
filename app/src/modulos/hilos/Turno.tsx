@@ -44,7 +44,9 @@ function resumen(eventos: Evento[], ques: string[]) {
   const archivos = new Set(ques.flatMap(archivosDe)).size;
   const comandos = ques.filter((q) => comandoDe(q) !== null).length;
   const partes = [archivos > 0 && t.archivos(archivos), comandos > 0 && t.comandos(comandos)].filter((p) => p !== false);
-  return t.y([t.trabajo(Math.floor((eventos.at(-1)!.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
+  // Deshacer se anota en el turno, pero mucho después.
+  const fin = eventos.find((e) => e.contenido.tipo === "Fin" || e.contenido.tipo === "Interrumpido") ?? eventos.at(-1)!;
+  return t.y([t.trabajo(Math.floor((fin.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
 }
 
 function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, LineaPermiso }: Props) {
@@ -115,6 +117,13 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           <p className="hilo-retoma">{visible(c.dato)}</p>
         </details>,
       );
+    else if (c.tipo === "DeGitHub")
+      salida.push(
+        <details key={numero} className="hilo-nota">
+          <summary>{textos.vigia.escribio}</summary>
+          <p className="hilo-retoma">{visible(c.dato)}</p>
+        </details>,
+      );
     else if (c.tipo === "SinRetomar")
       salida.push(
         <p key={numero} className="hilo-nota">
@@ -175,6 +184,31 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
         <p key={numero} className="hilo-nota">
           {textos.bifurcar.desde}
         </p>,
+      );
+    else if (c.tipo === "Deshecho" || c.tipo === "Rehecho")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {c.tipo === "Deshecho" ? textos.deshacer.hecho(c.dato.archivos) : textos.deshacer.rehecho}
+        </p>,
+      );
+    else if (c.tipo === "Prepara")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.preparar.corriendo} <code>{visible(c.dato)}</code>
+        </p>,
+      );
+    else if (c.tipo === "Preparada")
+      salida.push(
+        c.dato.falla === null ? (
+          <p key={numero} className="hilo-nota">
+            {textos.preparar.lista}
+          </p>
+        ) : (
+          <details key={numero} className="hilo-nota">
+            <summary>{textos.preparar.fallo}</summary>
+            <p className="hilo-retoma">{visible(c.dato.falla)}</p>
+          </details>
+        ),
       );
     else if (c.tipo === "ImagenesSinVer")
       salida.push(

@@ -312,6 +312,25 @@ impl Interno {
         let modo = anterior.as_ref().map_or(reglas.modo, |e| e.modo);
         self.enviar(principal.id, de_seguido(anterior, texto, modo), Autor::Malacate).map(drop)
     }
+
+    pub(crate) fn avisar_de_github(self: &Arc<Self>, hilo: i64, texto: &str) -> Result<(), ErrorHilos> {
+        let datos = self.repo.hilo(hilo)?;
+        if datos.copia.is_none() || datos.padre.is_some() || self.es_ciego(hilo) {
+            return Err(ErrorHilos::NoExiste);
+        }
+        if sin_carpeta(datos.situacion) {
+            return Err(ErrorHilos::EnPapelera);
+        }
+        if datos.estado != Estado::Listo || !self.repo.cola(hilo)?.is_empty() {
+            return Err(ErrorHilos::Ocupado);
+        }
+        let reglas = self.proyecto(datos.proyecto)?.reglas;
+        let anterior = self.repo.ultimo_envio(hilo)?;
+        let suyo = anterior.as_ref().map_or(reglas.modo, |e| e.modo);
+        // No hay nadie delante.
+        let modo = menor(menor(suyo, reglas.modo), Modo::Auto);
+        self.enviar(hilo, de_seguido(anterior, tapar(texto), modo), Autor::GitHub).map(drop)
+    }
 }
 
 /// Con la IA, el modelo y el esfuerzo que ya llevaba.

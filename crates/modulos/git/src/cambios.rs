@@ -13,6 +13,8 @@ const TAMANO: u64 = 1024 * 1024;
 const TAMANO_MARCA: u64 = 5 * 1024 * 1024;
 /// Se hace antes de cada turno: no puede retrasar la conversación.
 const LIMITE_MARCA: Duration = Duration::from_secs(5);
+/// Para volver atrás: escribir muchos archivos tarda, y a medias no se puede quedar.
+const LIMITE_REGRESAR: Duration = Duration::from_secs(120);
 const MARCAS: &str = "refs/malacate/";
 
 const DIFERENCIA: &[&str] = &[
@@ -303,13 +305,90 @@ pub fn marcar(copia: &Path) -> Result<Option<String>, ErrorGit> {
     Ok(Some(marca))
 }
 
+fn es_marca(marca: &str) -> Result<(), ErrorGit> {
+    let bien = marca.len() >= 40 && marca.bytes().all(|b| b.is_ascii_hexdigit());
+    bien.then_some(()).ok_or_else(|| error("Ese momento no es una marca."))
+}
+
 pub fn poner(copia: &Path, marca: &str) -> Result<(), ErrorGit> {
-    if marca.len() < 40 || !marca.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(error("Ese momento no es una marca."));
-    }
+    es_marca(marca)?;
     let repo = repo_de(copia, LIMITE_MARCA)?;
     let fuente = format!("--source={marca}");
     repo.correr(&["restore", "--quiet", &fuente, "--worktree"], &["--", ":/"], &repo.filtros()?).map(drop)
+}
+
+pub fn regresar(copia: &Path, de: &str, a: &str) -> Result<Vec<String>, ErrorGit> {
+    es_marca(de)?;
+    es_marca(a)?;
+    let repo = repo_de(copia, LIMITE_REGRESAR)?;
+    let grande =
+        |ruta: &str| fs::symlink_metadata(repo.carpeta.join(ruta)).is_ok_and(|d| d.is_file() && d.len() > TAMANO_MARCA);
+    // La marca no los guardó como están: cambiarlos sería perderlos.
+    let mut quedan: Vec<String> =
+        cambios(copia, Some(a))?.archivos.into_iter().map(|c| c.ruta).filter(|r| grande(r)).collect();
+    llevar(&repo, de, a, &mut quedan).inspect_err(|_| {
+        if let Ok(repo) = repo_de(copia, LIMITE_REGRESAR) {
+            let _ = llevar(&repo, a, de, &mut quedan.clone());
+        }
+    })?;
+    Ok(quedan)
+}
+
+fn llevar(repo: &Repo, de: &str, a: &str, quedan: &mut Vec<String>) -> Result<(), ErrorGit> {
+    let orden = ["diff-tree", "-r", "-z", "--name-status", "--no-renames", de, a, "--"];
+    let salida = repo.correr(&orden, &[], &[])?;
+    let texto = String::from_utf8(salida).map_err(|_| error("Hay un nombre de archivo que no se puede leer."))?;
+    let mut trozos = texto.split_terminator('\0');
+    let (mut sobran, mut vuelven) = (Vec::new(), Vec::new());
+    while let (Some(clase), Some(ruta)) = (trozos.next(), trozos.next()) {
+        if !quedan.iter().any(|q| q == ruta) {
+            if clase == "D" { &mut sobran } else { &mut vuelven }.push((clase == "A", ruta));
+        }
+    }
+    // Está en el disco y la marca no lo tenía: Git lo ignora desde entonces. En Windows, «A» y «a» son el mismo archivo.
+    let mismo = |ruta: &str| sobran.iter().any(|(_, s)| s.eq_ignore_ascii_case(ruta));
+    vuelven.retain(|(nuevo, ruta)| {
+        let ajeno = *nuevo && !mismo(ruta) && fs::symlink_metadata(repo.carpeta.join(ruta)).is_ok_and(|d| !d.is_dir());
+        if ajeno {
+            quedan.push(ruta.to_string());
+        }
+        !ajeno
+    });
+    for (_, ruta) in &sobran {
+        if fs::symlink_metadata(repo.carpeta.join(ruta)).is_err() {
+            continue;
+        }
+        let archivo = dentro(&repo.carpeta, ruta)?;
+        fs::remove_file(&archivo)
+            .map_err(|_| error(&format!("No pude quitar {ruta}: otro programa lo está usando.")))?;
+        // Git no guarda carpetas vacías. Con algo dentro, esto falla y se queda.
+        let mut carpeta = archivo.parent();
+        while let Some(esta) = carpeta.filter(|c| *c != repo.carpeta && fs::remove_dir(c).is_ok()) {
+            carpeta = esta.parent();
+        }
+    }
+    if vuelven.is_empty() {
+        return Ok(());
+    }
+    // Un enlace en el camino llevaría a escribir fuera.
+    for (_, ruta) in &vuelven {
+        let mut carpeta = repo.carpeta.clone();
+        for parte in Path::new(ruta).parent().into_iter().flat_map(Path::components) {
+            carpeta.push(parte);
+            if carpeta.is_symlink() {
+                return Err(error(&format!("{ruta} pasa por un enlace.")));
+            }
+        }
+    }
+    let rutas: Vec<u8> = vuelven.iter().flat_map(|(_, r)| [r.as_bytes(), b"\0"].concat()).collect();
+    let fuente = format!("--source={a}");
+    let orden = ["restore", "--quiet", &fuente, "--worktree", "--pathspec-from-file=-", "--pathspec-file-nul"];
+    let mut git = repo.preparar(&orden, &[], &repo.filtros()?);
+    git.env("GIT_LITERAL_PATHSPECS", "1").current_dir(&repo.carpeta);
+    match ejecutar(git, &rutas, repo.hasta)? {
+        (_, Some(0)) => Ok(()),
+        _ => Err(error("Git no pudo escribir los archivos.")),
+    }
 }
 
 pub fn soltar_marcas(carpeta: &Path, marcas: &[String]) -> Result<(), ErrorGit> {

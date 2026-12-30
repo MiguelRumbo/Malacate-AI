@@ -2,8 +2,10 @@
 
 mod ayudantes;
 mod bifurcar;
+mod buscar;
 mod cambios;
 mod conectores;
+mod deshacer;
 mod dirigir;
 mod espacio;
 mod imagenes;
@@ -11,6 +13,7 @@ mod lugares;
 mod manual;
 mod medir;
 mod paquete;
+mod preparar_copia;
 mod repositorio;
 mod resultados;
 mod revisar;
@@ -19,6 +22,7 @@ mod vida;
 
 use conectores::Ventanilla;
 use contratos::agentes::Agentes;
+use contratos::aislamiento::Aislamiento;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
 use contratos::capacidades::Capacidades;
@@ -50,6 +54,7 @@ use turno::Salida;
 /// Lo que `hilos` pide a los demás módulos.
 #[derive(Clone)]
 pub struct Servicios {
+    pub aislamiento: Arc<dyn Aislamiento>,
     pub proyectos: Arc<dyn Proyectos>,
     pub permisos: Arc<dyn Permisos>,
     pub cuotas: Arc<dyn Cuotas>,
@@ -575,6 +580,26 @@ impl Hilos for ModuloHilos {
         let proyecto = self.0.proyecto(proyecto)?;
         let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea));
         Ok(self.0.servicios.reparto.elegir(&caso))
+    }
+
+    fn avisar_de_github(&self, hilo: i64, texto: &str) -> Result<(), ErrorHilos> {
+        self.0.avisar_de_github(hilo, texto)
+    }
+
+    fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos> {
+        self.0.buscar(que)
+    }
+
+    fn deshacible(&self, hilo: i64) -> Result<Deshacible, ErrorHilos> {
+        self.0.deshacible(hilo)
+    }
+
+    fn deshacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+        self.0.deshacer(hilo, turno)
+    }
+
+    fn rehacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos> {
+        self.0.rehacer(hilo, turno)
     }
 
     fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos> {

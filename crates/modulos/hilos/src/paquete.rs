@@ -117,7 +117,7 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
                 let dijo = format!("(Lo pidió la IA del chat principal, no la persona.) {dijo}");
                 salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() })
             }
-            Contenido::Retoma(dijo) => {
+            Contenido::Retoma(dijo) | Contenido::DeGitHub(dijo) => {
                 let dijo = format!("(Aviso de Malacate, no de la persona.) {dijo}");
                 salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() })
             }
@@ -130,6 +130,14 @@ fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
             }
             Contenido::Dictamen(d) => {
                 salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&crate::vida::redactado(&d)))
+            }
+            Contenido::Deshecho { .. } => salida
+                .iter_mut()
+                .last()
+                .into_iter()
+                .for_each(|i| i.hizo.push("La persona deshizo estos cambios".into())),
+            Contenido::Rehecho => {
+                salida.iter_mut().last().into_iter().for_each(|i| i.hizo.push("La persona los volvió a poner".into()))
             }
             Contenido::Texto(texto) => salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&texto)),
             Contenido::AccionInicia { id, que } => {

@@ -1,6 +1,7 @@
 //! El ciclo de un turno: un hilo del sistema por cada hilo de conversación con trabajo.
 
 use crate::conectores::{Consulta, Nombrada, PLAZO, Quien, con_su_nombre, presentar};
+use crate::deshacer::DESHECHO;
 use crate::repositorio::{Sabe, espera_sola, sin_carpeta};
 use crate::resultados::creados;
 use crate::{Activos, Interno};
@@ -473,13 +474,13 @@ impl Interno {
         }
     }
 
-    fn por_que_para(&self) -> Motivo {
+    pub(crate) fn por_que_para(&self) -> Motivo {
         if self.cerrado.load(Ordering::SeqCst) { Motivo::AppCerrada } else { Motivo::Detenido }
     }
 
     fn un_turno(&self, hilo: i64, parar: &AtomicBool, primero: Option<Salida>, tarde: bool) -> Vuelta {
         let mut pendientes = Vec::new();
-        let listo = match self.preparar(hilo, primero, tarde) {
+        let mut listo = match self.preparar(hilo, primero, tarde) {
             Ok(Preparado::Listo(listo)) => listo,
             Ok(Preparado::Otra(vuelta)) => return vuelta,
             Err(motivo) => {
@@ -494,6 +495,21 @@ impl Interno {
         };
         let (turno, ia, mut salida) = (listo.turno, listo.ia, listo.salida.clone());
         let carpeta = listo.pedido.carpeta.clone();
+        // Antes de contar y marcar los archivos: lo que deje la preparación no es de la IA.
+        let corta = || parar.load(Ordering::SeqCst) || self.cerrado.load(Ordering::SeqCst);
+        match self.preparar_copia(hilo, turno, &carpeta, &corta) {
+            Ok(None) => {}
+            Ok(Some(aviso)) => listo.pedido.mensaje = format!("{}\n\n{aviso}", listo.pedido.mensaje),
+            Err(motivo) => {
+                return Vuelta::Turno(Cierre {
+                    turno: Some(turno),
+                    salida: Some(salida),
+                    motivo: Some(motivo),
+                    pendientes,
+                    creados: None,
+                });
+            }
+        }
         let antes = self.inventario(&carpeta);
         if let Some(antes) = &antes {
             // Si no se guarda, solo se pierde saber qué creó un turno que la app no alcanzó a cerrar.
@@ -562,7 +578,7 @@ impl Interno {
         // Solo el encargo de otra IA trae tarea en un ayudante; lo que la persona le escribe, no.
         let quien = match autor {
             Autor::Principal => "el chat principal",
-            Autor::Malacate => "Malacate",
+            Autor::Malacate | Autor::GitHub => "Malacate",
             Autor::Persona if antes.padre.is_some() && envio.tarea.is_some() => "la IA que te llamó",
             Autor::Persona => "la persona",
         };
@@ -601,8 +617,14 @@ impl Interno {
         let (aprobado, conoce) = aprobado(dado.as_ref(), sabia);
         sabe.instrucciones = conoce;
         let dados = dado.filter(|_| aprobado.is_some()).map(|d| d.archivos).unwrap_or_default();
-        let antes_del_mensaje: Vec<&str> =
-            paquete.iter().map(|p| p.texto.as_str()).chain(nuevas.as_deref()).chain(aprobado.as_deref()).collect();
+        let deshecho = self.repo.hechos(hilo).map_err(fallo)?.first().is_some_and(|h| h.deshecho.is_some());
+        let antes_del_mensaje: Vec<&str> = paquete
+            .iter()
+            .map(|p| p.texto.as_str())
+            .chain(nuevas.as_deref())
+            .chain(aprobado.as_deref())
+            .chain(deshecho.then_some(DESHECHO))
+            .collect();
         let mensaje = if antes_del_mensaje.is_empty() {
             texto
         } else {
@@ -657,6 +679,7 @@ impl Interno {
                 Autor::Persona => Contenido::Mensaje(dicho),
                 Autor::Principal => Contenido::Encargo(dicho),
                 Autor::Malacate => Contenido::Retoma(dicho),
+                Autor::GitHub => Contenido::DeGitHub(dicho),
             }),
             (!salida.sola && !imagenes.is_empty()).then_some(Contenido::Imagenes(imagenes)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),

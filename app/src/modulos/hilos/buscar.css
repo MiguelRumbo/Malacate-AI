@@ -1,0 +1,112 @@
+.buscador-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px 16px;
+  background: color-mix(in srgb, var(--lienzo) 70%, transparent);
+}
+
+.buscador {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  max-height: 70vh;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-caja);
+  background: var(--alzado);
+}
+
+.buscador-campo {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  color: var(--tinta3);
+}
+
+.buscador-campo input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+}
+
+.buscador-lista {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.buscador section {
+  padding: 8px 7px;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.buscador h2 {
+  margin: 0;
+  padding: 4px 8px;
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.buscador ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.buscador li button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.buscador li button:hover,
+.buscador li button:focus-visible {
+  background: var(--hundido);
+}
+
+.buscador li strong {
+  font-weight: 500;
+}
+
+.buscador small {
+  color: var(--tinta3);
+  font-size: 12px;
+}
+
+.buscador mark {
+  background: var(--grana-velo);
+  color: var(--grana-texto);
+}
+
+.buscador > p {
+  margin: 0;
+  padding: 10px 15px;
+  border-top: 1px solid var(--linea-suave);
+  color: var(--tinta2);
+  font-size: 13px;
+}
+
+.buscador > p:empty {
+  display: none;
+}

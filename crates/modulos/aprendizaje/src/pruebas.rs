@@ -47,6 +47,9 @@ impl Proyectos for Proyectan {
         }
         Ok(self.proyecto())
     }
+    fn sugerir_preparar(&self, _: i64) -> Result<Option<String>, ErrorProyectos> {
+        unimplemented!()
+    }
     fn cambiar_reglas(&self, _: i64, _: Reglas) -> Result<Proyecto, ErrorProyectos> {
         unimplemented!("aprendizaje solo cambia el reparto")
     }
@@ -112,6 +115,7 @@ fn mundo() -> Mundo {
         reparto: de_fabrica(),
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
+        preparar: String::new(),
     };
     let proyectos = Arc::new(Proyectan {
         base: base.clone(),

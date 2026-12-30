@@ -7,6 +7,7 @@ import { Boton } from "../../ui/Boton";
 import { esHoy, hora } from "../../ui/hora";
 import { Interruptor } from "../../ui/Interruptor";
 import { Menu } from "../../ui/Menu";
+import { Preparar } from "./Preparar";
 import { AbrirHilos } from "./AbrirHilos";
 import "./reparto.css";
 
@@ -172,6 +173,7 @@ export function Reparto({ puente, proyecto, motores, nombreModelo, alGuardado }:
       {lista(t.reglas, null, reglas.filter((r) => r.tareas.length > 0))}
       {lista(t.consejos, t.consejosDetalle, reglas.filter((r) => r.tareas.length === 0))}
       <AbrirHilos puente={puente} proyecto={proyecto} alGuardado={alGuardado} />
+      <Preparar puente={puente} proyecto={proyecto} alGuardado={alGuardado} />
       <Ensayo puente={puente} proyecto={proyecto} nombreModelo={nombreModelo} />
     </div>
   );

@@ -7,7 +7,7 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   nombre,
   carpeta: `/p/${nombre}`,
   otros: [],
-  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "" },
+  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "", preparar: "" },
 });
 
 export const proteccion = (mas: Partial<Proteccion> = {}): Proteccion => ({
@@ -195,6 +195,9 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
       const quien = (ia: "Claude" | "Codex") => ({ ia, modelo: null, esfuerzo: null });
       return { ...c, eleccion, partes: c.partes.map((p) => ({ ...p, quien: quien(p.letra === "A" ? "Codex" : "Claude"), hilo: p.letra === "A" ? 30 : 31, con_regla: c.ensaya && p.letra === "A" })) };
     }),
+    vigias: vi.fn<Puente["vigias"]>(async () => []),
+    encargarPull: vi.fn<Puente["encargarPull"]>(async (proyecto, hilo, numero) => ({ hilo, proyecto, numero, veces: 0, estado: "Mirando", problema: null })),
+    soltarPull: vi.fn<Puente["soltarPull"]>(async () => {}),
     agenda: vi.fn<Puente["agenda"]>(async () => datos.agenda ?? []),
     crearCita: vi.fn<Puente["crearCita"]>(async (de, programa) => cita({ proyecto: de, programa })),
     cambiarCita: vi.fn<Puente["cambiarCita"]>(async (id, programa) => cita({ id, programa })),
@@ -243,12 +246,17 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
     hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),
     hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
+    sugerirPreparar: vi.fn<Puente["sugerirPreparar"]>(async () => null),
     manual: vi.fn<Puente["manual"]>(async () => "Trabajas dentro de Malacate"),
     abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), fallas: [] })),
     ensayarReparto: vi.fn<Puente["ensayarReparto"]>(async () => ({ tipo: "Pregunta" })),
     copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
     retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),
     bifurcar: vi.fn<Puente["bifurcar"]>(async (_hilo, _turno, titulo) => ({ hilo: hiloAparte({ id: 42, titulo }), sin_guardar: 0, con_lfs: false })),
+    buscar: vi.fn<Puente["buscar"]>(async () => []),
+    deshacible: vi.fn<Puente["deshacible"]>(async () => ({ deshacer: null, cambios: { archivos: [], total: 0 }, rehacer: null })),
+    deshacer: vi.fn<Puente["deshacer"]>(async () => []),
+    rehacer: vi.fn<Puente["rehacer"]>(async () => []),
     abrirHilo: vi.fn<Puente["abrirHilo"]>(async (proyecto, { titulo }) => ({ hilo: hiloAparte({ id: 41, proyecto, titulo }), sin_guardar: 0, con_lfs: false })),
     juntarHilo: vi.fn<Puente["juntarHilo"]>(async () => ({ rama: "main", archivos: 1, choca: [] })),
     terminarHilo: vi.fn<Puente["terminarHilo"]>(async () => {}),
@@ -387,7 +395,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     borrarRespaldo: vi.fn<Puente["borrarRespaldo"]>(async () => undefined),
     guardarRespaldoEn: vi.fn<Puente["guardarRespaldoEn"]>(async () => true),
     volverARespaldo: vi.fn<Puente["volverARespaldo"]>(async () => undefined),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true }),
     versionInstalada: vi.fn<Puente["versionInstalada"]>(async () => "0.1.1"),
     buscarVersion: vi.fn<Puente["buscarVersion"]>(async () => null),
     actualizar: vi.fn<Puente["actualizar"]>(async () => true),

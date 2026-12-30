@@ -313,3 +313,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** En Windows, instala programas y abre la app que se prueba desde la terminal de la persona, no desde la consola del agente.
 - **Cómo detectarlo:** la ruta real del archivo pasa por `AppData\Local\Packages`.
 - **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]
+
+## L-0035 · Una clase de estilo con nombre común ya puede tener dueño
+- **Estado:** activa
+- **Fecha:** 2026-12-29 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** El buscador nuevo usó la clase `buscar`, que ya era del buscador de «Cambios» y del de «Contexto». El campo salió angosto y al centro, y sus reglas tocaban a los otros dos.
+- **Causa:** Los estilos de todos los módulos valen en toda la pantalla, y las pruebas no los miran.
+- **Regla:** Antes de estrenar una clase, búscala en `app/src`. Si existe, usa otra con el nombre del componente.
+- **Cómo detectarlo:** `grep -rn "\.nombre\b" app/src --include=*.css` da más de un archivo.
+- **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]

@@ -94,6 +94,9 @@ impl Git for GitDoble {
     fn poner(&self, _: &Path, _: &str) -> Result<(), ErrorGit> {
         no()
     }
+    fn regresar(&self, _: &Path, _: &str, _: &str) -> Result<Vec<String>, ErrorGit> {
+        no()
+    }
     fn soltar_marcas(&self, _: &Path, _: &[String]) -> Result<(), ErrorGit> {
         no()
     }
