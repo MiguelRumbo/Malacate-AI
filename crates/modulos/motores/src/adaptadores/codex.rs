@@ -45,13 +45,9 @@ impl Motor for MotorCodex {
     fn version(&self) -> Result<String, ErrorMotor> {
         let carpeta = std::env::temp_dir();
         let arranque = Arranque {
-            programa: PROGRAMA,
             argumentos: vec!["--version".into()],
-            carpeta: &carpeta,
             quitar_entorno: QUITAR,
-            entorno: None,
-            agregar_entorno: &[],
-            salida: None,
+            ..Arranque::nuevo(PROGRAMA, &carpeta)
         };
         Ok(ejecutar(&arranque, LIMITE)?.trim().to_string())
     }
@@ -182,13 +178,9 @@ fn saludo() -> [Value; 2] {
 fn preguntar<T>(metodo: &str, params: Value, leer: fn(&Value) -> T) -> Result<T, ErrorMotor> {
     let carpeta = std::env::temp_dir();
     let arranque = Arranque {
-        programa: PROGRAMA,
         argumentos: vec!["app-server".into()],
-        carpeta: &carpeta,
         quitar_entorno: QUITAR,
-        entorno: None,
-        agregar_entorno: &[],
-        salida: None,
+        ..Arranque::nuevo(PROGRAMA, &carpeta)
     };
     let [inicio, listo] = saludo();
     let pregunta = json!({"id": 1, "method": metodo, "params": params});

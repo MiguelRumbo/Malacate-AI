@@ -44,14 +44,12 @@ pub fn abrir<T: Traductor + 'static>(
         return Ok(Box::new(SesionCli::abrir_con(&arranque, traductor)?));
     };
     let traductor = avisar(Some(&mut encerrado), traductor);
+    let programa = encerrado.programa.to_string_lossy();
     let arranque = Arranque {
-        programa: &encerrado.programa.to_string_lossy(),
         argumentos: std::mem::take(&mut encerrado.argumentos),
-        carpeta: &carpeta,
         quitar_entorno,
         entorno: Some(&encerrado.entorno),
-        agregar_entorno: &[],
-        salida: None,
+        ..Arranque::nuevo(&programa, &carpeta)
     };
     let sesion = Box::new(SesionCli::abrir_con(&arranque, traductor)?);
     Ok(Box::new(SesionEncerrada::nueva(sesion, encerrado.guardia)))

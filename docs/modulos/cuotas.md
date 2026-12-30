@@ -50,6 +50,9 @@ Todas [Claude], 2026-12-23.
 - Una hora de reinicio pasada nunca se guarda: repetiría el turno sin pausa.
 - La app no gasta por su cuenta créditos de reinicio de cuota.
 
+- **Copilot** (2026-12-29): la ventana es el mes de su plan. Si la persona permitió uso extra con costo, al 100 % Malacate igual la da por agotada y releva: no gasta dinero sin que se lo pidan.
+- **OpenCode** no tiene cuota. Lo que lleva en el mes sale de [`consumo`](consumo.md) y el tope lo pone la persona; vive en la pantalla de este equipo, no en este módulo. Avisa y no detiene.
+
 ## Cómo probarlo
 
 `cargo test -p cuotas`. Sin red ni CLIs, con un motor doble y una base temporal. Cubre RF-19 y RF-27: sin dato, sin ventana de 5 horas, dos grupos, dato viejo, límite sin hora y reabrir la base.

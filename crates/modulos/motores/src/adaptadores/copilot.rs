@@ -19,6 +19,8 @@ const PROGRAMA: &str = "copilot";
 const LIMITE: Duration = Duration::from_secs(60);
 /// Con esta se probó que consulte al filtro.
 const VERSION_MINIMA: [u32; 3] = [1, 0, 129];
+/// Su plan se cuenta por mes de calendario.
+const MES: u32 = 30 * 24 * 60;
 /// Si Malacate corre dentro de otro Copilot, le harían creer que es el mismo.
 const QUITAR: &[&str] = &["COPILOT_AGENT_SESSION_ID", "COPILOT_ALLOW_ALL"];
 
@@ -92,7 +94,21 @@ impl Motor for MotorCopilot {
     }
 
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
-        Err(ErrorMotor::NoDisponible("Copilot no informa cuánto queda de tu plan".into()))
+        let carpeta = std::env::temp_dir();
+        // El servidor de su kit oficial: ACP no lo dice.
+        let argumentos = ["--headless", "--no-auto-update", "--stdio"].map(String::from).to_vec();
+        let arranque =
+            Arranque { argumentos, quitar_entorno: QUITAR, con_tamano: true, ..Arranque::nuevo(PROGRAMA, &carpeta) };
+        let pregunta = json!({"jsonrpc": "2.0", "id": 1, "method": "account.getQuota", "params": {}});
+        consultar(&arranque, &[pregunta], LIMITE, |m| {
+            if m["id"] != 1 || m.get("method").is_some() {
+                return None;
+            }
+            Some(match &m["error"] {
+                Value::Null => leer_cuota(&m["result"]),
+                e => Err(ErrorMotor::NoDisponible(super::texto_de(&e["message"]))),
+            })
+        })
     }
 
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
@@ -265,6 +281,22 @@ fn leer_modelos(resultado: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
         return Err(ErrorMotor::NoDisponible("Copilot no listó modelos".into()));
     }
     Ok(modelos)
+}
+
+/// Lo demás que informa es ilimitado o es de los editores, no de la CLI.
+fn leer_cuota(resultado: &Value) -> Result<Vec<Ventana>, ErrorMotor> {
+    let plan = &resultado["quotaSnapshots"]["premium_interactions"];
+    if plan["isUnlimitedEntitlement"] == true {
+        return Err(ErrorMotor::NoDisponible("Tu plan de Copilot no tiene límite".into()));
+    }
+    let queda = plan["remainingPercentage"].as_f64();
+    let queda = queda.ok_or_else(|| ErrorMotor::NoDisponible("Copilot no dijo cuánto queda de tu plan".into()))?;
+    Ok(vec![Ventana {
+        grupo: None,
+        minutos: Some(MES),
+        usado: 100.0 - queda,
+        reinicio: plan["resetDate"].as_str().and_then(super::segundos_unix),
+    }])
 }
 
 static DIALECTO: Dialecto = Dialecto {
@@ -463,6 +495,28 @@ mod pruebas {
             modelos.iter().map(|m| (m.id.as_str(), m.nombre.as_str(), m.esfuerzos.len(), m.local)).collect();
         assert_eq!(vistos, [("b", "B", 2, false), ("c", "c", 0, false)]);
         assert!(leer_modelos(&json!({})).is_err());
+    }
+
+    #[test]
+    fn rf_27_la_cuota_es_la_del_plan_y_lo_que_falta_no_se_inventa() {
+        let con = |plan: Value| {
+            leer_cuota(&json!({"quotaSnapshots": {
+            "chat": {"isUnlimitedEntitlement": true, "remainingPercentage": 100}, "premium_interactions": plan}}))
+        };
+        let plan = json!({"isUnlimitedEntitlement": false, "entitlementRequests": 200, "usedRequests": 96,
+            "remainingPercentage": 51.5, "resetDate": "2027-01-01T00:00:00.000Z"});
+        let esperada = Ventana { grupo: None, minutos: Some(43_200), usado: 48.5, reinicio: Some(1_798_761_600) };
+        assert_eq!(con(plan).unwrap(), [esperada]);
+        assert_eq!(con(json!({"remainingPercentage": 0})).unwrap()[0].reinicio, None);
+        for sin_dato in [json!({"isUnlimitedEntitlement": true, "remainingPercentage": 100}), json!({}), Value::Null] {
+            assert!(con(sin_dato).is_err());
+        }
+    }
+
+    #[test]
+    #[ignore = "usa la CLI instalada con tu sesión; pregunta la cuota y no gasta"]
+    fn la_cuota_de_verdad() {
+        println!("{:?}", MotorCopilot { aislamiento: Arc::new(Nada) }.cuota().unwrap());
     }
 
     #[test]
