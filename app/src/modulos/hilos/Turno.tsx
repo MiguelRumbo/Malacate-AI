@@ -184,6 +184,25 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           {c.tipo === "Deshecho" ? textos.deshacer.hecho(c.dato.archivos) : textos.deshacer.rehecho}
         </p>,
       );
+    else if (c.tipo === "Prepara")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.preparar.corriendo} <code>{visible(c.dato)}</code>
+        </p>,
+      );
+    else if (c.tipo === "Preparada")
+      salida.push(
+        c.dato.falla === null ? (
+          <p key={numero} className="hilo-nota">
+            {textos.preparar.lista}
+          </p>
+        ) : (
+          <details key={numero} className="hilo-nota">
+            <summary>{textos.preparar.fallo}</summary>
+            <p className="hilo-retoma">{visible(c.dato.falla)}</p>
+          </details>
+        ),
+      );
     else if (c.tipo === "ImagenesSinVer")
       salida.push(
         <p key={numero} className="hilo-nota">

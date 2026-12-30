@@ -253,7 +253,11 @@ reparto: Array<ReglaDeReparto>, hilos: AbrirHilos,
 /**
  * Lo que la persona agrega a lo que se le explica de Malacate a cada IA. Hasta `MANUAL_MAXIMO` caracteres.
  */
-manual: string, };
+manual: string, 
+/**
+ * Lo que se corre una vez en la copia de cada hilo nuevo, antes de su IA. Vacío: nada. Hasta `PREPARAR_MAXIMO`.
+ */
+preparar: string, };
 
 export type Proyecto = { id: number, nombre: string, 
 /**
@@ -550,7 +554,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Prepara", "dato": string } | { "tipo": "Preparada", "dato": { falla: string | null, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**

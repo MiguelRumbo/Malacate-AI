@@ -5,7 +5,9 @@ mod repositorio;
 use contratos::avisos::Aviso;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
-use contratos::proyectos::{AbrirHilos, ErrorProyectos, MANUAL_MAXIMO, Proyecto, Proyectos, Reglas, Relevo};
+use contratos::proyectos::{
+    AbrirHilos, ErrorProyectos, MANUAL_MAXIMO, PREPARAR_MAXIMO, Proyecto, Proyectos, Reglas, Relevo,
+};
 use contratos::reparto::{Regla, de_fabrica};
 use nucleo::{Avisos, Base, ErrorBase, carpeta_de_trabajo};
 use std::path::{Path, PathBuf};
@@ -50,6 +52,7 @@ impl Proyectos for ModuloProyectos {
             reparto: de_fabrica(),
             hilos: AbrirHilos::Solo,
             manual: String::new(),
+            preparar: String::new(),
         };
         let proyecto = repositorio::insertar(&self.base, nombre, &carpeta, &reglas)
             .map_err(de_base)?
@@ -82,6 +85,24 @@ impl Proyectos for ModuloProyectos {
         self.anunciar(proyecto.ok_or(ErrorProyectos::NoExiste)?)
     }
 
+    fn sugerir_preparar(&self, id: i64) -> Result<Option<String>, ErrorProyectos> {
+        let carpeta = self.obtener(id)?.carpeta;
+        let ordenes: Vec<&str> = [
+            ("package-lock.json", "npm ci"),
+            ("pnpm-lock.yaml", "pnpm install --frozen-lockfile"),
+            ("yarn.lock", "yarn install --frozen-lockfile"),
+            ("bun.lock", "bun install --frozen-lockfile"),
+            ("uv.lock", "uv sync"),
+            ("poetry.lock", "poetry install"),
+            ("composer.lock", "composer install"),
+            ("Gemfile.lock", "bundle install"),
+        ]
+        .into_iter()
+        .filter_map(|(archivo, orden)| carpeta.join(archivo).is_file().then_some(orden))
+        .collect();
+        Ok((!ordenes.is_empty()).then(|| ordenes.join(" && ")))
+    }
+
     fn cambiar_reglas(&self, id: i64, reglas: Reglas) -> Result<Proyecto, ErrorProyectos> {
         let regla = |motivo: &str| Err(ErrorProyectos::ReglaInvalida(motivo.into()));
         if reglas.ias.is_empty() {
@@ -92,6 +113,9 @@ impl Proyectos for ModuloProyectos {
         }
         if reglas.manual.chars().count() > MANUAL_MAXIMO {
             return regla("Lo que agregas para las IAs es demasiado largo: el tope es de 4 000 caracteres.");
+        }
+        if reglas.preparar.chars().count() > PREPARAR_MAXIMO || reglas.preparar.contains(['\n', '\r']) {
+            return regla("El comando que prepara la copia va en una línea de hasta 500 caracteres.");
         }
         revisar_reparto(&reglas.reparto).map_err(ErrorProyectos::ReglaInvalida)?;
         let proyecto =

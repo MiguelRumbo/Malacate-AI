@@ -160,6 +160,9 @@ ALTER TABLE sesiones ADD COLUMN manual TEXT NOT NULL DEFAULT '';
 /// Cómo estaban los archivos al deshacer ese turno, para rehacerlo. Los que se deshicieron juntos llevan la misma.
 const DESHECHOS: &str = "ALTER TABLE turnos ADD COLUMN deshecho TEXT;";
 
+/// 0: su copia no se prepara; 1: falta prepararla; 2: ya se preparó.
+const PREPARAR: &str = "ALTER TABLE hilos ADD COLUMN preparar INTEGER NOT NULL DEFAULT 0;";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -221,6 +224,7 @@ impl Repositorio {
                 INSTRUCCIONES,
                 DIRIGIDOS,
                 DESHECHOS,
+                PREPARAR,
             ],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
@@ -481,6 +485,22 @@ impl Repositorio {
             c.execute("UPDATE hilos SET titulo = ?2, desde = ?3 WHERE id = ?1", params![hilo, tapar(titulo), desde])
         })?;
         self.hilo(hilo)
+    }
+
+    pub fn por_preparar(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET preparar = 1 WHERE id = ?1", [hilo]))?;
+        Ok(())
+    }
+
+    pub fn preparado(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET preparar = 2 WHERE id = ?1", [hilo]))?;
+        Ok(())
+    }
+
+    /// `None`: su copia no se prepara. Si no, si ya se hizo.
+    pub fn preparacion(&self, hilo: i64) -> Result<Option<bool>, ErrorHilos> {
+        let cual: i64 = self.con(|c| c.query_row("SELECT preparar FROM hilos WHERE id = ?1", [hilo], |f| f.get(0)))?;
+        Ok((cual > 0).then_some(cual == 2))
     }
 
     pub fn desde(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {

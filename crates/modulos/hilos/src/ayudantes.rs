@@ -223,6 +223,9 @@ impl Interno {
             (creada.carpeta.to_string_lossy().into_owned(), Some(creada.desde), creada.sin_guardar, texto)
         };
         let id = self.repo.crear_ayudante(&datos, &copia, &titulo, desde.as_deref()).map_err(delegando)?;
+        if desde.is_some() && self.se_prepara(&datos).map_err(delegando)? {
+            self.repo.por_preparar(id).map_err(delegando)?;
+        }
         if let Some(agente) = &agente {
             self.repo.poner_agente(id, agente.id).map_err(delegando)?;
         }

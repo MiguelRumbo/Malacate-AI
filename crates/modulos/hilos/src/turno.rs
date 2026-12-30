@@ -474,13 +474,13 @@ impl Interno {
         }
     }
 
-    fn por_que_para(&self) -> Motivo {
+    pub(crate) fn por_que_para(&self) -> Motivo {
         if self.cerrado.load(Ordering::SeqCst) { Motivo::AppCerrada } else { Motivo::Detenido }
     }
 
     fn un_turno(&self, hilo: i64, parar: &AtomicBool, primero: Option<Salida>, tarde: bool) -> Vuelta {
         let mut pendientes = Vec::new();
-        let listo = match self.preparar(hilo, primero, tarde) {
+        let mut listo = match self.preparar(hilo, primero, tarde) {
             Ok(Preparado::Listo(listo)) => listo,
             Ok(Preparado::Otra(vuelta)) => return vuelta,
             Err(motivo) => {
@@ -495,6 +495,21 @@ impl Interno {
         };
         let (turno, ia, mut salida) = (listo.turno, listo.ia, listo.salida.clone());
         let carpeta = listo.pedido.carpeta.clone();
+        // Antes de contar y marcar los archivos: lo que deje la preparación no es de la IA.
+        let corta = || parar.load(Ordering::SeqCst) || self.cerrado.load(Ordering::SeqCst);
+        match self.preparar_copia(hilo, turno, &carpeta, &corta) {
+            Ok(None) => {}
+            Ok(Some(aviso)) => listo.pedido.mensaje = format!("{}\n\n{aviso}", listo.pedido.mensaje),
+            Err(motivo) => {
+                return Vuelta::Turno(Cierre {
+                    turno: Some(turno),
+                    salida: Some(salida),
+                    motivo: Some(motivo),
+                    pendientes,
+                    creados: None,
+                });
+            }
+        }
         let antes = self.inventario(&carpeta);
         if let Some(antes) = &antes {
             // Si no se guarda, solo se pierde saber qué creó un turno que la app no alcanzó a cerrar.

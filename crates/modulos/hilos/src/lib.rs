@@ -13,6 +13,7 @@ mod lugares;
 mod manual;
 mod medir;
 mod paquete;
+mod preparar_copia;
 mod repositorio;
 mod resultados;
 mod revisar;
@@ -21,6 +22,7 @@ mod vida;
 
 use conectores::Ventanilla;
 use contratos::agentes::Agentes;
+use contratos::aislamiento::Aislamiento;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
 use contratos::capacidades::Capacidades;
@@ -52,6 +54,7 @@ use turno::Salida;
 /// Lo que `hilos` pide a los demás módulos.
 #[derive(Clone)]
 pub struct Servicios {
+    pub aislamiento: Arc<dyn Aislamiento>,
     pub proyectos: Arc<dyn Proyectos>,
     pub permisos: Arc<dyn Permisos>,
     pub cuotas: Arc<dyn Cuotas>,

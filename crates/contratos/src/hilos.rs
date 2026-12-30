@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.24.0.
+//! Contrato de `hilos`, versión 0.25.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -285,6 +285,12 @@ pub enum Contenido {
     },
     /// Se arrepintió: volvieron a como estaban al deshacer.
     Rehecho,
+    /// Empieza el comando que deja lista su copia.
+    Prepara(String),
+    /// Cómo acabó. `falla`: lo último que escribió, sin secretos.
+    Preparada {
+        falla: Option<String>,
+    },
     /// Pidió un ayudante.
     Ayudante {
         hilo: i64,

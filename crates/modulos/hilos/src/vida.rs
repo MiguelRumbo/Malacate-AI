@@ -108,6 +108,10 @@ impl Interno {
             .map_err(|e| ErrorHilos::Git(e.0))?;
         // `crear` ya comprobó que la ruta se puede escribir como texto.
         let hilo = self.repo.abrir_hilo(proyecto.id, &creada.carpeta.to_string_lossy())?;
+        // El código de un pull request es de otra persona: nada suyo corre solo.
+        if nuevo.pull.is_none() {
+            self.repo.por_preparar(hilo.id)?;
+        }
         if let Some(agente) = nuevo.agente {
             self.repo.poner_agente(hilo.id, agente)?;
         }

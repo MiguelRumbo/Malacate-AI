@@ -7,7 +7,7 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   nombre,
   carpeta: `/p/${nombre}`,
   otros: [],
-  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "" },
+  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "", preparar: "" },
 });
 
 export const proteccion = (mas: Partial<Proteccion> = {}): Proteccion => ({
@@ -243,6 +243,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     motores: vi.fn<Puente["motores"]>(async () => datos.motores ?? [motor()]),
     hiloPrincipal: vi.fn<Puente["hiloPrincipal"]>(async (id) => ({ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),
     hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
+    sugerirPreparar: vi.fn<Puente["sugerirPreparar"]>(async () => null),
     manual: vi.fn<Puente["manual"]>(async () => "Trabajas dentro de Malacate"),
     abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), fallas: [] })),
     ensayarReparto: vi.fn<Puente["ensayarReparto"]>(async () => ({ tipo: "Pregunta" })),

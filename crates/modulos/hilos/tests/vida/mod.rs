@@ -521,3 +521,53 @@ fn rf_34_un_hilo_lee_la_copia_de_otro_y_quien_compara_a_ciegas_no() {
     mundo.hilos.borrar(pago.id).unwrap();
     assert!(!lecturas(nuevo("Otro", "avisa")).contains(&suya));
 }
+
+fn preparaciones(mundo: &Mundo, id: i64) -> Vec<Contenido> {
+    let eventos = mundo.hilos.historia(id, None, 500).unwrap().into_iter().map(|e| e.contenido);
+    eventos.filter(|c| matches!(c, Contenido::Prepara(_) | Contenido::Preparada { .. })).collect()
+}
+
+#[test]
+fn rf_109_la_copia_se_prepara_una_vez_y_antes_que_la_ia() {
+    let mundo = Mundo::nuevo();
+    let orden = "echo si>listo.txt";
+    mundo.proyectos.0.lock().unwrap().reglas.preparar = orden.into();
+    let suyo = trabajado(&mundo, "Pago");
+    assert!(copia(&suyo).join("listo.txt").exists());
+    let listo = vec![Contenido::Prepara(orden.into()), Contenido::Preparada { falla: None }];
+    assert_eq!(preparaciones(&mundo, suyo.id), listo);
+    let creados = mundo.hilos.historia(suyo.id, None, 500).unwrap();
+    let suyos = |c: &Contenido| matches!(c, Contenido::Creados(c) if c.contains(&"listo.txt".to_string()));
+    assert!(!creados.iter().any(|e| suyos(&e.contenido)), "no lo hizo la IA");
+
+    mundo.claude.guion(vec![sesion("h1"), texto("Va"), fin()]);
+    mundo.hilos.enviar(suyo.id, envio("sigue")).unwrap();
+    quieto(&mundo, suyo.id);
+    assert_eq!(preparaciones(&mundo, suyo.id), listo);
+    // El chat principal trabaja en la carpeta de la persona.
+    mundo.claude.guion(vec![sesion("p1"), texto("Va"), fin()]);
+    mundo.enviar("hola");
+    esperar("el principal", || mundo.estado() == Estado::Listo && mundo.hilos.cola(mundo.hilo).unwrap().is_empty());
+    assert!(preparaciones(&mundo, mundo.hilo).is_empty());
+}
+
+#[test]
+fn rf_109_si_falla_el_hilo_sigue_y_la_ia_lo_sabe() {
+    let mundo = Mundo::nuevo();
+    mundo.proyectos.0.lock().unwrap().reglas.preparar = "echo sin red&& exit 3".into();
+    let suyo = trabajado(&mundo, "Pago");
+    let dicho = preparaciones(&mundo, suyo.id);
+    assert!(matches!(&dicho[1], Contenido::Preparada { falla: Some(f) } if f == "sin red"), "{dicho:?}");
+    let recibido = mundo.claude.registro.mensajes().last().unwrap().clone();
+    assert!(recibido.starts_with("haz el pago") && recibido.contains("> sin red"), "{recibido}");
+}
+
+#[test]
+fn rf_109_lo_de_un_pull_request_no_corre_solo() {
+    let mundo = Mundo::nuevo();
+    mundo.proyectos.0.lock().unwrap().reglas.preparar = "echo si>listo.txt".into();
+    mundo.claude.guion(vec![sesion("h1"), texto("Va"), fin()]);
+    let abierto = mundo.hilos.abrir(1, Nuevo { pull: Some(7), ..nuevo("Revisar", "mira") }).unwrap().hilo;
+    quieto(&mundo, abierto.id);
+    assert!(preparaciones(&mundo, abierto.id).is_empty() && !copia(&abierto).join("listo.txt").exists());
+}

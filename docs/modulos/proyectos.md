@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
 - Estado: construido, con varios repositorios (3C) y las reglas de reparto (2B)
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.6.0 ([ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md), [ADR 0023](../adr/0023-varios-repositorios.md))
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.7.0 ([ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md), [ADR 0023](../adr/0023-varios-repositorios.md))
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 
@@ -21,6 +21,7 @@ Guarda qué carpetas son proyectos y qué reglas tiene cada uno. Es la única fu
 | `listar` | nada | lista de `Proyecto`, en orden de alta | ninguno |
 | `obtener` | id | `Proyecto`, con sus `Reglas` | `NoExiste` |
 | `cambiar_reglas` | id, `Reglas` | `Proyecto` | `NoExiste`, `ReglaInvalida` |
+| `sugerir_preparar` | id | con qué se prepararía la copia de un hilo, según los archivos de librerías; `None` si no hay ([ADR 0054](../adr/0054-preparar-la-copia-de-cada-hilo.md)) | `NoExiste` |
 | `cambiar_reparto` | id, un cambio sobre la lista de reglas | nada | `NoExiste`, `ReglaInvalida` |
 | `agregar_repositorio` | id, carpeta | `Proyecto` | `NoExiste`, `CarpetaEnUso`, `CarpetaInvalida` |
 | `quitar_repositorio` | id, carpeta | `Proyecto`; la carpeta no se toca | `NoExiste`, `EsPrincipal` |
@@ -52,7 +53,7 @@ No se apaga: es parte del corazón de la app.
 
 `Reglas.relevo` tiene tres interruptores: relevar solo (encendido), volver a la primera de la lista cuando recupere cuota (apagado) y esperar si no queda ninguna (encendido). Un proyecto del corte 1A los recibe así al abrirse.
 
-`cambiar_reglas` rechaza una lista de IAs vacía y una IA repetida.
+`cambiar_reglas` rechaza una lista de IAs vacía y una IA repetida. También un `preparar` de varias líneas o de más de 500 caracteres.
 
 `cambiar_reparto` lee y escribe en una sola transacción y no toca IAs, modo ni relevo. Lo usa `aprendizaje`: reescribir las reglas enteras podía devolver una IA que la persona acababa de quitar.
 

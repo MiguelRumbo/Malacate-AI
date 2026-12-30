@@ -1,7 +1,6 @@
 //! Lleva una corrida de paso en paso. Cada paso de IA es un mensaje al mismo hilo; quién lo hace lo decide el reparto.
 //! Siempre se guarda antes de actuar. Ver el ADR 0026.
 
-mod comando;
 mod recetas;
 mod repositorio;
 
@@ -11,7 +10,7 @@ use contratos::hilos::*;
 use contratos::permisos::Modo;
 use contratos::pipelines::*;
 use contratos::reparto::Eleccion;
-use nucleo::{Avisos, Base, ErrorBase, leer_ajustes, tapar};
+use nucleo::{Avisos, Base, ErrorBase, FalloComando, correr_comando, leer_ajustes, tapar};
 use recetas::{autor, constructor, es_revision};
 use repositorio::{Fase, Fila, Nota};
 use std::collections::HashMap;
@@ -285,7 +284,12 @@ impl Interno {
         let corta = Arc::new(AtomicBool::new(false));
         libre(&self.comandos).insert(id, corta.clone());
         thread::spawn(move || {
-            let fin = comando::correr(&*yo.aislamiento, proyecto, &orden, &carpeta, &corta);
+            let corta = || corta.load(Ordering::SeqCst);
+            let fin = correr_comando(&*yo.aislamiento, proyecto, &orden, &carpeta, &corta).map_err(|e| match e {
+                FalloComando::Salida(salida) => Causa::Comando { salida },
+                FalloComando::Tarde => Causa::Tarde,
+                FalloComando::Cortado => Causa::Cortado,
+            });
             let _turno = libre(&yo.turno);
             // Antes de seguir: el paso que viene puede ser otro comando.
             libre(&yo.comandos).remove(&id);

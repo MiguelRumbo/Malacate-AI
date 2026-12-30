@@ -283,6 +283,7 @@ impl Taller {
         let bases = Arc::new(bases.map_err(falla)?);
         extensiones.conectar(vec![(Extension::Docker, docker.clone()), (Extension::Bases, bases.clone())]);
         let servicios = Servicios {
+            aislamiento: aislamiento.clone(),
             instrucciones: instrucciones.clone(),
             extensiones: extensiones.clone(),
             capacidades: capacidades.clone(),

@@ -90,6 +90,7 @@ fn main() -> ExitCode {
             comandos::rehacer,
             comandos::abrir_propuesta,
             comandos::manual,
+            comandos::sugerir_preparar,
             comandos::ensayar_reparto,
             comandos::terminar_hilo,
             comandos::juntar_hilo,

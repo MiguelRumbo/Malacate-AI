@@ -273,6 +273,17 @@ export const textos = {
     Sencilla: "Cosas sencillas",
     Otra: "Otra",
   },
+  preparar: {
+    titulo: "Preparar la copia de cada hilo",
+    detalle: "Cada hilo nuevo trabaja en su propia copia, sin las librerías instaladas. Este comando corre una vez en esa copia, antes de que empiece la IA y con sus mismos límites. No corre en un hilo que nace de un pull request.",
+    comando: "Comando",
+    vacio: "Vacío: no se prepara nada",
+    guardar: "Guardar el comando",
+    usar: (orden: string) => `Usar «${orden}»`,
+    corriendo: "Preparando la copia:",
+    lista: "La copia quedó lista.",
+    fallo: "No se pudo preparar la copia. La IA siguió y ya lo sabe.",
+  },
   hilosSolos: {
     titulo: "Hilos que abre el chat principal",
     solo: "Abrir hilos sin preguntarme",

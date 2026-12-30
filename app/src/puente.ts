@@ -182,6 +182,8 @@ export interface Puente {
   abrirPropuesta(hilo: number, propuesta: number, partes: Nuevo[]): Promise<Apertura>;
   /** Lo que se le explica de Malacate a la IA del chat principal. */
   manual(proyecto: number): Promise<string>;
+  /** Con qué se prepararía una copia, según los archivos del proyecto. */
+  sugerirPreparar(proyecto: number): Promise<string | null>;
   /** Quién haría esa tarea ahora. No envía nada. */
   ensayarReparto(proyecto: number, tarea: Tarea): Promise<Eleccion>;
   /** Deja su resumen en el chat del proyecto. */
@@ -475,6 +477,7 @@ export const puenteTauri: Puente = {
   deshacer: (hilo, turno) => pedir("deshacer", { hilo, turno }),
   rehacer: (hilo, turno) => pedir("rehacer", { hilo, turno }),
   manual: (proyecto) => pedir("manual", { proyecto }),
+  sugerirPreparar: (proyecto) => pedir("sugerir_preparar", { proyecto }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
   ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
   juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
@@ -713,7 +716,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
     otros: [],
-    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "" },
+    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "", preparar: "" },
   }));
   const hilos = new Map<number, Hilo>();
   const eventos = new Map<number, Evento[]>();
@@ -915,7 +918,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!nombre.trim()) throw { tipo: "NombreVacio" };
       if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
       const relevo = { solo: true, volver: false, esperar: true };
-      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "" } };
+      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "", preparar: "" } };
       carpeta = null;
       proyectos.push(proyecto);
       avisar({ tipo: "Proyecto", dato: proyecto });
@@ -989,6 +992,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
       trabajar(hilo.id, envio.texto, envio.ia);
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
+    },
+    async sugerirPreparar() {
+      return "npm ci";
     },
     async manual() {
       return t.manual;

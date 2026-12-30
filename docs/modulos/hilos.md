@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.24.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.25.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -41,6 +41,7 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `visto(hilo)` | Quita «sin ver» | `NoExiste` |
 | `cambios(hilo, periodo)` y `detalle(…, ruta, antes)` | Qué cambió sin guardar, en el último turno o en todo el hilo | `SinPunto`, `Git`, `CopiaInvalida` |
 | `buscar(que)` | Lo que se dijo en cualquier proyecto, lo más nuevo primero. Hasta 40 resultados o 2 segundos: en una historia muy larga, lo más viejo puede no salir | |
+| `Prepara` y `Preparada` | En la historia: el comando que dejó lista la copia y, si falló, su salida ([ADR 0054](../adr/0054-preparar-la-copia-de-cada-hilo.md)) | |
 | `deshacible(hilo)`, `deshacer(hilo, turno)` y `rehacer(hilo, turno)` | Regresa los archivos a como estaban antes del último turno que dejó cambios, y se puede arrepentir ([ADR 0053](../adr/0053-deshacer-un-turno.md)) | `SinPunto`, `Ocupado`, `EsAyudante`, `EnPapelera`, `Git` |
 | `archivos(hilo)` y `archivo(hilo, ruta)` | Los de su carpeta, solo para leer. `None`: sin repositorio | `Git`, `CopiaInvalida` |
 | `ciegos`, `descubrir`, `resumen` | Los hilos de una comparación: no salen en ningún otro lado hasta descubrirlos ([ADR 0024](../adr/0024-comparar-a-ciegas.md)). Uno puede llevar una regla en ensayo, que se olvida al descubrirlo | |

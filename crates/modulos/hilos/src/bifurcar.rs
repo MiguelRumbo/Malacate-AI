@@ -50,6 +50,9 @@ impl Interno {
         if let Some(agente) = de.agente {
             self.repo.poner_agente(nuevo, agente)?;
         }
+        if self.se_prepara(&de)? {
+            self.repo.por_preparar(nuevo)?;
+        }
         self.repo.copiar_historia(hilo, turno, nuevo)?;
         let nuevo = self.repo.hilo(nuevo)?;
         self.anunciar(Aviso::Hilo(nuevo.clone()));
