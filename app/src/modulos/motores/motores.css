@@ -4,13 +4,67 @@
   list-style: none;
 }
 
-.motores li {
+.motores-cabeza,
+.motores-ia {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  column-gap: 7px;
-  padding: 5px 10px;
+}
+
+.motores-ia,
+.motores-espera {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 28px;
+  padding: 0 10px 0 5px;
   font-size: 13px;
+}
+
+.motores-ia {
+  gap: 7px;
+}
+
+.motores-ia svg,
+.motores-hueco {
+  flex: none;
+  width: 14px;
+  color: var(--tinta2);
+}
+
+.motores-nombre {
+  flex: none;
+}
+
+.motores-mas {
+  padding: 0 10px 6px 26px;
+}
+
+.motores button {
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.motores button:hover {
+  background: var(--superficie);
+}
+
+.motores .motores-flecha {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  color: var(--tinta2);
+}
+
+.motores-cabeza small {
+  padding-right: 10px;
 }
 
 .motores small {
@@ -22,17 +76,12 @@
 }
 
 .motores .motores-abrir {
-  width: 100%;
-  min-height: var(--alto-boton);
-  border: 0;
-  border-radius: var(--radio-boton);
-  background: transparent;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.motores .motores-abrir:hover {
-  background: var(--superficie);
+  flex: 1;
+  min-height: 28px;
+  padding: 0 4px;
+  color: var(--tinta3);
+  font-size: 13px;
+  font-weight: 400;
 }
 
 .medidor {
@@ -44,6 +93,13 @@
   color: var(--tinta3);
   font-size: 12px;
   font-weight: 400;
+}
+
+.medidor.corto {
+  flex: 0 1 90px;
+  grid-template-columns: minmax(16px, 1fr) 34px;
+  min-width: 0;
+  margin-left: auto;
 }
 
 .medidor-barra {
@@ -74,6 +130,29 @@
   color: var(--tinta3);
   font-size: 12px;
   font-weight: 400;
+}
+
+.motor-gasto form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.motor-gasto input {
+  box-sizing: border-box;
+  width: 80px;
+  min-height: var(--alto-boton);
+  margin: 0 6px;
+  padding: 0 8px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-boton);
+  background: var(--alzado);
+  color: var(--tinta);
+  font: inherit;
 }
 
 .motores-pantalla {

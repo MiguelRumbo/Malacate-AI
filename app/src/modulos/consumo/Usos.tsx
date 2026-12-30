@@ -4,7 +4,7 @@ import type { ClaseDeUso, FilaDeUso, InformeDeUsos, ParteDeUso, SumaDeUso } from
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { NombreIa } from "../../ui/NombreIa";
-import { conPrecio, dato, dinero, fecha, informo, numero, tokens } from "./formato";
+import { conPrecio, dato, dinero, fecha, informo, numero, tokens } from "../../ui/formato";
 
 const t = textos.consumo;
 const u = t.usos;

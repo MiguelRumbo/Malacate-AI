@@ -125,12 +125,14 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-95 | Dejar que cada IA use sus propios permisos y poner encima un filtro que no se apaga | permisos, motores, delegacion | Con la CLI de verdad y un modelo de mentira: publicar y leer una clave no ocurren en ningún modo sin un sí; crear un archivo en Auto no pregunta; con el filtro roto, nada corre |
 | RF-96 | Usar OpenCode, con modelos de este equipo o de internet | motores, aislamiento, app | Cada modelo dice si trabaja aquí o manda lo que lee a internet; sin elegir uno, nunca usa por su cuenta uno de internet; si el modelo no tiene espacio para trabajar, lo dice antes de empezar |
 | RF-97 | Usar GitHub Copilot con la sesión de la persona | motores, aislamiento | Trabaja en los cuatro modos con el filtro puesto; en Windows, solo en proyectos en Abierto, y dice por qué; si algo del proyecto lo apaga o corre programas por su cuenta, no se abre y dice qué es |
-| RF-98 | Decir de una IA que no informa su cuota por qué no se ve | cuotas, app | Lo explica, sin mostrarlo como una falla |
+| RF-98 | Decir de una IA sin límite propio por qué no se ve su cuota | cuotas, app | Lo explica, sin mostrarlo como una falla |
 | RF-99 | Usar Antigravity en Windows | motores, aislamiento, hilos, app | Trabaja en los cuatro modos en un proyecto en Abierto, con el filtro puesto; en los demás no se abre, se dice por qué y el relevo se la salta; si el filtro falla, la acción no se hace |
 | RF-100 | Que cada IA sepa qué puede hacer con Malacate | hilos, proyectos, app | La recibe la primera y la que releva, una vez por conversación; la persona la lee y agrega lo suyo por proyecto |
 | RF-101 | Que el chat principal planee y abra los hilos solo | delegacion, hilos, proyectos, app | Hasta 5 por turno, cada uno en su copia; dos partes no cambian el mismo archivo; en Plan, con un modelo de este equipo o si la persona lo prefiere, solo propone |
 | RF-102 | Que los hilos entreguen solos y el chat principal siga | hilos, app | Una vez por tanda y hasta 5 veces por mensaje de la persona; luego se detiene y lo dice; cerrar la app no repite nada |
 | RF-103 | Que el chat principal vea, corrija y detenga hilos | delegacion, hilos, app | Solo los de su proyecto; se ve quién escribió; nunca con más libertad que él; lo que detuvo la persona no lo reanuda |
+| RF-104 | Plegar los medidores, uno por uno o todos | app | Plegada, cada IA enseña la ventana más cerca de acabarse; con todo plegado se dice cuántas están sin cuota; se recuerda al volver a abrir |
+| RF-105 | Ver lo que lleva en el mes una IA sin límite propio, con un tope que pone la persona | app, consumo | Es lo que contó Malacate y lo dice; sin dato no hay medidor; el tope avisa y no detiene |
 
 ## Cómo debe comportarse
 

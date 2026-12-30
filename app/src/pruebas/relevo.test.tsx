@@ -49,8 +49,9 @@ test("la barra enseña cada ventana y «Vuelve» cuando está al 100 %", async (
   await caja();
   expect((await barra().findByRole("meter", { name: "Claude, Semana" })).getAttribute("aria-valuetext")).toBe("61 % usado");
   act(() => avisar({ tipo: "Cuota", dato: cuota({ leida: Date.now(), ventanas: [{ grupo: null, minutos: 300, usado: 100, reinicio: hasta }] }) }));
-  expect(barra().getByRole("meter", { name: "Claude, 5 horas" }).getAttribute("aria-valuenow")).toBe("100");
   expect(barra().getByText("Vuelve 23:59")).toBeTruthy();
+  await userEvent.setup().click(barra().getByRole("button", { name: /^Claude/ }));
+  expect(barra().getByRole("meter", { name: "Claude, 5 horas" }).getAttribute("aria-valuenow")).toBe("100");
 });
 
 test("un dato cuyo reinicio ya pasó no se enseña como actual", async () => {

@@ -3,7 +3,7 @@ import type { Fila, Ia, Informe, Suma } from "../../contratos";
 import { textos } from "../../textos/es";
 import { NombreIa } from "../../ui/NombreIa";
 import { Barras, type Punto } from "./Barras";
-import { cifra, conPrecio, dato, dinero, entrada, fecha, informo, numero, tokens, usd } from "./formato";
+import { cifra, conPrecio, dato, dinero, entrada, fecha, informo, numero, tokens, usd } from "../../ui/formato";
 
 const t = textos.consumo;
 const TIPOS = ["cache_leida", "entrada_nueva", "cache_escrita", "salida"] as const;

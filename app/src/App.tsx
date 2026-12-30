@@ -41,6 +41,7 @@ import { Trato } from "./modulos/hilos/trato";
 import { Controles } from "./modulos/motores/Controles";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
 import { sinCuota } from "./modulos/motores/cuotas";
+import { useGastos } from "./modulos/motores/gasto";
 import { Motores } from "./modulos/motores/Motores";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/eleccion";
 import { Relevo } from "./modulos/motores/Relevo";
@@ -125,6 +126,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [proteccion, setProteccion] = useState<{ proyecto: number; es: Proteccion } | null>(null);
   const [aAislamiento, setAAislamiento] = useState(false);
   const [cuotas, setCuotas] = useState<Cuotas>({});
+  const { gastos, ponerTope } = useGastos(puente);
   // En una ventana angosta taparía la conversación.
   const [panel, setPanel] = useState(() => window.innerWidth >= ANCHO_CON_PANEL);
   const [ampliado, setAmpliado] = useState(false);
@@ -629,6 +631,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <Motores
           motores={motores}
           cuotas={cuotas}
+          gastos={gastos}
+          alPonerTope={ponerTope}
           actualizar={actualizarCuotas}
           alVolver={alHilo}
           panel={
@@ -1206,7 +1210,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             setVista("hilo");
           }}
         />
-        <ListaMotores motores={motores} cuotas={cuotas} alAbrir={() => setVista("motores")} />
+        <ListaMotores motores={motores} cuotas={cuotas} gastos={gastos} alAbrir={() => setVista("motores")} />
         {versionNueva && (
           <button type="button" className="app-ajustes app-version" aria-haspopup="dialog" onClick={() => setViendoVersion(true)}>
             <Download size={16} aria-hidden="true" />

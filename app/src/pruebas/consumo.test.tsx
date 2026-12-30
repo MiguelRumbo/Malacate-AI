@@ -119,7 +119,10 @@ test("rf_62_exportar_usa_el_filtro_y_dice_si_se_guardo_o_fallo", async () => {
 });
 
 test("rf_62_si_el_informe_falla_se_ve_y_se_puede_reintentar", async () => {
-  const { usuario } = await abrir({}, (p) => void p.consumo.mockRejectedValueOnce("base ocupada"));
+  const { usuario } = await abrir({}, (p) =>
+    // El primero es el de la barra de Motores.
+    void p.consumo.mockRejectedValueOnce("base ocupada").mockRejectedValueOnce("base ocupada"),
+  );
   expect((await screen.findByRole("alert")).textContent).toContain("base ocupada");
   await usuario.click(boton(textos.fallo.reintentar));
   expect(await screen.findByText("19.72 USD")).toBeTruthy();

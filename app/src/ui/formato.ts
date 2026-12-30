@@ -1,5 +1,5 @@
-import type { Suma } from "../../contratos";
-import { textos } from "../../textos/es";
+import type { Suma } from "../contratos";
+import { textos } from "../textos/es";
 
 const t = textos.consumo;
 type Medida = Pick<Suma, "turnos" | "sin_tokens" | "entrada_nueva" | "cache_leida" | "cache_escrita" | "salida" | "equivalente" | "sin_precio" | "estimado">;

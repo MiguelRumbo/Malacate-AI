@@ -1286,6 +1286,7 @@ function consumoSimulado(vacio: boolean) {
     { ia: "Claude", modelo: "sonnet", precio: 3 },
     { ia: "Codex", modelo: "gpt", precio: 4 },
     { ia: "Antigravity", modelo: "gemini", precio: 0 },
+    { ia: "OpenCode", modelo: "qwen3", precio: 0 },
   ] as const;
   const tareas: Tarea[] = ["Implementar", "Diseno", "Revisar", "Documentar", "Depurar"];
   let turnos = (vacio ? [] : Array.from({ length: 90 }, (_, i) => i)).map((i) => {

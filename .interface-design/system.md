@@ -78,7 +78,7 @@ Contraste calculado en ambos modos: texto de 4.5 o más; hilos sobre la superfic
 | Telar | tabla de integraciones: una columna por IA y un nudo donde está lista |
 | Mapa | lo publicado es una línea de tinta; cada trabajo sale de ella con el color de su IA y vuelve al publicarse |
 | Caja de escribir | adjuntar, modelo, esfuerzo, modo, anillo de contexto y Enviar; mientras trabaja, Detener |
-| Medidor de cuota | nombre de la ventana, barra, porcentaje usado y reinicio; sin dato dice «No disponible», nunca 0 % |
+| Medidor de cuota | nombre de la ventana, barra, porcentaje usado y reinicio; sin dato dice «No disponible», nunca 0 %. Plegado: solo barra y porcentaje de la que está más cerca de acabarse |
 | Anillo de contexto | cuánto de la conversación cabe todavía; es distinto de la cuota |
 | Motivo | por qué se eligió una IA y qué regla se aplicó |
 | Desglose | qué ocupa la conversación, en tonos de tinta y con etiqueta; lo estimado se dice |
@@ -95,7 +95,7 @@ Estados de un hilo: trabajando, te necesita, listo sin ver, en pausa, terminado 
 - Coma de miles y punto decimal: `114,000`, `56.5 M`, `49.93 USD`.
 - Vacío no es cero: «No disponible». Lo calculado dice «estimado».
 - El equivalente por API siempre aclara que no es lo que se pagó.
-- Contexto, cuota y consumo son cosas distintas y nunca comparten medidor.
+- Contexto, cuota y consumo son cosas distintas y nunca comparten medidor. El tope que pone la persona usa la misma barra, siempre con el nombre «Tu tope».
 
 ## Movimiento
 

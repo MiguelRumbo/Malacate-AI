@@ -4,9 +4,20 @@ import { llena, nombreVentana, vencida } from "./cuotas";
 
 const t = textos.motores;
 
-/** Una ventana de cuota: nombre, barra y porcentaje. `detalle` acompaña en la pantalla Motores. */
-export function Medidor({ ia, ventana, ahora, detalle }: { ia: Ia; ventana: Ventana; ahora: number; detalle?: string }) {
-  const nombre = nombreVentana(ventana.minutos);
+type Props = {
+  ia: Ia;
+  ventana: Ventana;
+  ahora: number;
+  /** Acompaña en la pantalla Motores. */
+  detalle?: string;
+  /** Si no es una ventana que informó la IA. */
+  nombre?: string;
+  /** Solo barra y porcentaje: el nombre queda para lectores de pantalla y al pasar el ratón. */
+  corto?: boolean;
+};
+
+/** Una ventana de cuota: nombre, barra y porcentaje. */
+export function Medidor({ ia, ventana, ahora, detalle, nombre = nombreVentana(ventana.minutos), corto }: Props) {
   // Hacia abajo: 99.6 no es «100 %».
   const usado = Math.max(0, Math.min(100, Math.floor(ventana.usado)));
   const marca = llena(ventana, ahora) ? "llena" : "";
@@ -18,8 +29,8 @@ export function Medidor({ ia, ventana, ahora, detalle }: { ia: Ia; ventana: Vent
       </div>
     );
   return (
-    <div className={`medidor ${marca}`}>
-      <span>{nombre}</span>
+    <span className={`medidor ${marca} ${corto ? "corto" : ""}`} title={corto ? nombre : undefined}>
+      {!corto && <span>{nombre}</span>}
       <span
         className="medidor-barra"
         role="meter"
@@ -33,6 +44,6 @@ export function Medidor({ ia, ventana, ahora, detalle }: { ia: Ia; ventana: Vent
       </span>
       <span className="medidor-cifra">{usado} %</span>
       {detalle && <span className="medidor-nota">{detalle}</span>}
-    </div>
+    </span>
   );
 }
