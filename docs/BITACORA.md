@@ -1214,8 +1214,14 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - **Vigilar un pull request real:** Malacate lo publicó, vio la comprobación en rojo en segundos y le escribió al hilo. Claude corrigió la guía y la guardó, sin publicar. Al publicarla con el botón, GitHub quedó en verde.
 
 **Corregido:** desde su segundo mensaje, OpenCode pedía permiso antes de anunciar la acción y Malacate mostraba «una acción sin nombre». Ahora espera el anuncio. Lo cubre una prueba automática; falta verlo con OpenCode.
-**Falla sin corregir:** el primer rojo no era del código, GitHub no había arrancado el trabajo. La vigilancia no los distingue y gasta un turno.
+**Falla:** el primer rojo no era del código, GitHub no había arrancado el trabajo. La vigilancia no los distinguía y gastó un turno.
 **Falla sin corregir:** el revisor automático de Claude, no Malacate, negó `git status`, un commit y unas pruebas («Undermining Oversight»). No siempre: otro commit sí pasó. Se le puede guardar con el botón de «Publicar».
 **Tropiezo de la prueba:** el repositorio estaba en la carpeta temporal y Codex no pudo guardar (L-0036).
 **Pruebas automáticas:** motores, 119 de 119; clippy y formato limpios.
 **Sin comprobar:** Linux, y el clic en el aviso de Windows.
+
+## 2026-12-29: la vigilancia distingue lo que GitHub no empezó (RF-110)
+
+- [MiguelRumbo] Corregirla. [Claude] Cómo se reconoce → [ADR 0056](adr/0056-lo-que-github-no-empezo.md).
+- **Comprobado en Windows 11:** agenda, 11 de 11; github, 8 de 8; pantalla de GitHub, 13 de 13; clippy y formato limpios. La respuesta de GitHub sobre el trabajo real que no arrancó cumple la regla.
+- **Sin comprobar:** en la app con un caso nuevo. La prueba que recorre `gh` solo corre en Linux, en GitHub.

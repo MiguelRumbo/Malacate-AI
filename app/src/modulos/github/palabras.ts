@@ -7,7 +7,7 @@ const t = textos.github;
 const noDetiene = (m: MotivoPull) => m.tipo === "Omitidas" || m.tipo === "SinComprobaciones";
 
 function motivo(m: MotivoPull): { titulo: string; corto: string; detalle: string } {
-  if (m.tipo === "Fallo" || m.tipo === "Corren" || m.tipo === "Omitidas") {
+  if (m.tipo === "Fallo" || m.tipo === "NoArrancaron" || m.tipo === "Corren" || m.tipo === "Omitidas") {
     const { titulo, corto, detalle } = t.motivos[m.tipo];
     return { titulo: titulo(m.dato.length), corto: corto(m.dato.length), detalle: detalle(m.dato.map(visible).join(", ")) };
   }
@@ -21,7 +21,7 @@ export function veredicto(pull: Pull) {
   const [primero, ...resto] = listo ? [] : motivos.filter((m) => !noDetiene(m)).map(motivo);
   const aparte = motivos.filter(noDetiene).map((m) => motivo(m).detalle);
   const frases = primero ? [primero.detalle, ...resto.map((m) => m.detalle)] : [t.listo.detalle];
-  const urge = !listo && motivos.some((m) => m.tipo === "Fallo" || m.tipo === "Choca" || m.tipo === "PidenCambios");
+  const urge = !listo && motivos.some((m) => ["Fallo", "NoArrancaron", "Choca", "PidenCambios"].includes(m.tipo));
   return { titulo: primero?.titulo ?? t.listo.titulo, corto: primero?.corto ?? t.listo.corto, detalle: [...frases, ...aparte].join(" "), urge };
 }
 

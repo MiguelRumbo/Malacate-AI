@@ -117,9 +117,10 @@ impl ModuloAgenda {
         }
         let Some(que) = problema(&visto) else {
             // Mientras corren no se sabe si ya quedó.
-            let corren = visto.detalle.pull.veredicto.motivos.iter().any(|m| matches!(m, MotivoPull::Corren(_)));
-            if !corren {
-                nueva.estado = EstadoVigia::Mirando;
+            let hay = |cual: fn(&MotivoPull) -> bool| visto.detalle.pull.veredicto.motivos.iter().any(cual);
+            if !hay(|m| matches!(m, MotivoPull::Corren(_))) {
+                let sin_arrancar = hay(|m| matches!(m, MotivoPull::NoArrancaron(_)));
+                nueva.estado = if sin_arrancar { EstadoVigia::NoArrancaron } else { EstadoVigia::Mirando };
             }
             return self.anotar_vigia(fila, &nueva, &fila.dicho, ahora);
         };

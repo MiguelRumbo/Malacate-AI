@@ -317,6 +317,7 @@ function DetallePull({ puente, proyecto, repositorio, repo, numero, version, alC
 const ICONOS: Record<EstadoComprobacion, ReactNode> = {
   Paso: <Check size={16} aria-hidden="true" />,
   Fallo: <X size={16} aria-hidden="true" />,
+  NoArranco: <X size={16} aria-hidden="true" />,
   Corre: <Clock size={16} aria-hidden="true" />,
   Omitida: <Minus size={16} aria-hidden="true" />,
 };

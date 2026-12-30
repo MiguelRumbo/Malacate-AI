@@ -21,6 +21,26 @@ pub fn comprobaciones(rollup: &Value) -> Vec<Comprobacion> {
     lista.collect()
 }
 
+/// El trabajo de Actions de cada una que falló, en el orden de `comprobaciones`: `(posición, id)`.
+pub fn trabajos_fallados(rollup: &Value) -> Vec<(usize, u64)> {
+    let con_nombre = rollup
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| ["name", "context"].iter().any(|clave| c[clave].as_str().is_some_and(|t| !t.is_empty())));
+    let lista = con_nombre.zip(comprobaciones(rollup)).enumerate().filter_map(|(i, (c, leida))| {
+        let (_, id) = c["detailsUrl"].as_str().filter(|u| u.contains("/actions/runs/"))?.rsplit_once("/job/")?;
+        (leida.estado == EstadoComprobacion::Fallo).then_some(())?;
+        Some((i, id.parse().ok()?))
+    });
+    lista.collect()
+}
+
+/// Sin pasos ni equipo que lo corriera. Ante la duda, sí arrancó y falló.
+pub fn no_arranco(trabajo: &Value) -> bool {
+    trabajo["steps"].as_array().is_some_and(Vec::is_empty) && trabajo["runner_id"].as_u64().unwrap_or(0) == 0
+}
+
 /// `dato` es un pull request como lo da `gh ... --json`.
 pub fn veredicto(dato: &Value, comprobaciones: &[Comprobacion]) -> VeredictoPull {
     if dato["state"].as_str().is_some_and(|e| e != "OPEN") {
@@ -31,6 +51,7 @@ pub fn veredicto(dato: &Value, comprobaciones: &[Comprobacion]) -> VeredictoPull
     };
     let (fallo, corren, omitidas) =
         (de(EstadoComprobacion::Fallo), de(EstadoComprobacion::Corre), de(EstadoComprobacion::Omitida));
+    let sin_arrancar = de(EstadoComprobacion::NoArranco);
     let junta = dato["mergeStateStatus"].as_str().unwrap_or_default();
     let mut motivos = Vec::new();
     if dato["isDraft"] == true {
@@ -43,6 +64,9 @@ pub fn veredicto(dato: &Value, comprobaciones: &[Comprobacion]) -> VeredictoPull
     }
     if !fallo.is_empty() {
         motivos.push(MotivoPull::Fallo(fallo));
+    }
+    if !sin_arrancar.is_empty() {
+        motivos.push(MotivoPull::NoArrancaron(sin_arrancar));
     }
     if !corren.is_empty() {
         motivos.push(MotivoPull::Corren(corren));
@@ -112,6 +136,35 @@ mod pruebas {
         for (cambio, checks, motivo) in casos {
             assert_eq!(de(cambio.clone(), checks), VeredictoPull { listo: false, motivos: vec![motivo] }, "{cambio}");
         }
+    }
+
+    #[test]
+    fn rf_110_un_trabajo_que_github_no_empezo_no_es_un_fallo() {
+        let con = |nombre: &str, conclusion: &str, url: &str| {
+            let mut c = check(nombre, conclusion);
+            c["detailsUrl"] = url.into();
+            c
+        };
+        let de_actions = "https://github.com/ana/tienda/actions/runs/5/job/";
+        let rollup = json!([
+            {"status": "COMPLETED"},
+            con("Bien", "SUCCESS", &format!("{de_actions}1")),
+            con("Mal", "FAILURE", &format!("{de_actions}2")),
+            con("De otro", "FAILURE", "https://ejemplo.mx/job/3"),
+            con("Rara", "FAILURE", &format!("{de_actions}4/../5")),
+        ]);
+        assert_eq!(trabajos_fallados(&rollup), [(1, 2)]);
+        assert!(no_arranco(&json!({"conclusion": "failure", "steps": [], "runner_id": 0})));
+        for si in [json!({"steps": [{"name": "x"}], "runner_id": 7}), json!({"steps": [], "runner_id": 7}), json!({})] {
+            assert!(!no_arranco(&si), "{si}");
+        }
+        let mut leidas = comprobaciones(&rollup);
+        leidas[1].estado = EstadoComprobacion::NoArranco;
+        let dato = json!({"state": "OPEN", "mergeable": "MERGEABLE", "mergeStateStatus": "UNSTABLE"});
+        let v = veredicto(&dato, &leidas);
+        let motivos =
+            [MotivoPull::Fallo(vec!["De otro".into(), "Rara".into()]), MotivoPull::NoArrancaron(vec!["Mal".into()])];
+        assert_eq!((v.listo, v.motivos.as_slice()), (false, motivos.as_slice()));
     }
 
     #[test]

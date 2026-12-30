@@ -1,7 +1,7 @@
 # Módulo `agenda`
 
 - Estado: construido con IAs simuladas
-- Contrato: `crates/contratos/src/agenda.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/agenda.rs` · versión 0.3.0
 - Código: `crates/modulos/agenda/` · pantalla: `app/src/modulos/agenda/`
 
 ## Propósito
@@ -33,6 +33,8 @@ Mira cada 15 segundos. De cada cita guarda hasta cuándo ya atendió, no la hora
 ## Cómo apagarlo
 
 En Ajustes, «Hilos», «Empezar solo lo programado». Lo que ya va, sigue. Tampoco vigila pull requests.
+
+Si GitHub no empezó las comprobaciones, la vigilancia no le escribe al hilo: sale en «Te necesita» ([ADR 0056](../adr/0056-lo-que-github-no-empezo.md)).
 
 ## Decisiones de diseño
 

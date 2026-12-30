@@ -20,6 +20,8 @@ const ABIERTOS: &str = "100";
 const CERRADOS: &str = "15";
 const TEXTO: usize = 64 * 1024;
 const COMENTARIOS: usize = 200;
+/// De cuántas falladas se pregunta si llegaron a empezar: cada una es una consulta.
+const POR_ARRANCAR: usize = 10;
 /// Buscar contraseñas en más archivos haría esperar demasiado.
 const REVISADOS: usize = 300;
 const CAMPOS: &str = "number,title,author,headRefName,headRefOid,baseRefName,state,isDraft,isCrossRepository,updatedAt,mergeable,mergeStateStatus,reviewDecision,statusCheckRollup";
@@ -271,11 +273,23 @@ impl GitHub for ModuloGitHub {
         // Los últimos son los que piden algo.
         let sobran = comentarios.len().saturating_sub(COMENTARIOS);
         comentarios.drain(..sobran);
+        let mut pull = pull_de(&dato).ok_or(ErrorGitHub::NoExiste)?;
+        let mut comprobaciones = veredicto::comprobaciones(&dato["statusCheckRollup"]);
+        if pull.estado == EstadoPull::Abierto {
+            for (cual, id) in veredicto::trabajos_fallados(&dato["statusCheckRollup"]).into_iter().take(POR_ARRANCAR) {
+                // Sin respuesta se queda como fallo, que es lo que dice GitHub.
+                let trabajo = self.json(&["api", &format!("repos/{repo}/actions/jobs/{id}")]);
+                if trabajo.is_ok_and(|t| veredicto::no_arranco(&t)) {
+                    comprobaciones[cual].estado = EstadoComprobacion::NoArranco;
+                }
+            }
+            pull.veredicto = veredicto::veredicto(&dato, &comprobaciones);
+        }
         let numero_de = |v: &Value| v.as_u64().and_then(|n| n.try_into().ok()).unwrap_or(0);
         Ok(PullDetalle {
-            pull: pull_de(&dato).ok_or(ErrorGitHub::NoExiste)?,
+            pull,
             cuerpo: texto(&dato["body"]),
-            comprobaciones: veredicto::comprobaciones(&dato["statusCheckRollup"]),
+            comprobaciones,
             comentarios,
             archivos: lista(&dato["files"], |f| {
                 Some(ArchivoPull {

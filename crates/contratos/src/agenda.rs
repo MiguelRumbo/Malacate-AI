@@ -112,6 +112,8 @@ pub enum EstadoVigia {
     SinAvisos,
     /// Alguien pidió cambios en un repositorio público: lo lee la persona.
     PidenCambios,
+    /// GitHub no empezó las comprobaciones: suele ser el pago o el límite de gasto de la cuenta. Lo arregla la persona.
+    NoArrancaron,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
