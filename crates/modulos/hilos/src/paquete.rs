@@ -115,6 +115,12 @@ pub(crate) fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
                 salida.iter_mut().last().into_iter().for_each(|i| i.hizo.extend(dichas.clone()));
             }
             Contenido::Mensaje(dijo) => salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() }),
+            // La misma respuesta sigue después.
+            Contenido::Agregado(dijo) => {
+                let ia = salida.last().and_then(|i| i.quien);
+                salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() });
+                salida.push(Intervencion { quien: ia, dijo: String::new(), hizo: Vec::new() });
+            }
             Contenido::Encargo(dijo) => {
                 let dijo = format!("(Lo pidió la IA del chat principal, no la persona.) {dijo}");
                 salida.push(Intervencion { quien: None, dijo, hizo: Vec::new() })

@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.11.0.
+//! Contrato de `motores`, versión 0.12.0.
 
 use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
@@ -183,6 +183,10 @@ pub enum EventoMotor {
     /// La IA ya recibió el mensaje. El id sirve para retomar la conversación.
     Sesion(String),
     Texto(String),
+    /// La IA ya tiene lo que se le agregó con `Sesion::agregar`: su id.
+    Agregado(String),
+    /// No lo tomó. Le toca en el turno que sigue.
+    NoAgregado(String),
     /// La respuesta, en JSON y con la forma de `Pedido.formato`.
     ConFormato(String),
     /// La CLI no admite imágenes: el mensaje salió sin ellas y se lo dice a la IA.
@@ -297,4 +301,9 @@ pub trait Sesion: Send {
     fn siguiente(&mut self, espera: Duration) -> Result<Option<EventoMotor>, ErrorMotor>;
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor>;
     fn interrumpir(&mut self) -> Result<(), ErrorMotor>;
+    /// Un mensaje más para el turno en marcha. `true`: se le mandó, y dirá `Agregado` o `NoAgregado`. `false`: esta CLI no
+    /// recibe nada a media tarea, o ahora no. Uno a la vez.
+    fn agregar(&mut self, _id: &str, _texto: &str) -> Result<bool, ErrorMotor> {
+        Ok(false)
+    }
 }

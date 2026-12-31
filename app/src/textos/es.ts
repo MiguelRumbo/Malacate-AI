@@ -285,6 +285,10 @@ export const textos = {
     lista: "La copia quedó lista.",
     fallo: "No se pudo preparar la copia. La IA siguió y ya lo sabe.",
   },
+  seguido: {
+    agregado: "Lo recibió sin parar",
+    enCola: "Le llega en cuanto pueda, sin cortar lo que hace",
+  },
   pesados: {
     espera: "Espera su turno para",
     delante: "Ahora ocupa el equipo ",

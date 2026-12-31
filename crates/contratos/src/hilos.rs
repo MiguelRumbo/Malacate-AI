@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.27.0.
+//! Contrato de `hilos`, versión 0.29.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -347,6 +347,8 @@ pub enum Contenido {
     Rehecho,
     /// Empieza el comando que deja lista su copia.
     Prepara(String),
+    /// La persona lo escribió con el turno en marcha, y la IA lo recibió sin parar.
+    Agregado(String),
     /// Otro está compilando o probando: este espera. `delante`: los hilos que ocupan los turnos.
     EsperaTurno {
         comando: String,

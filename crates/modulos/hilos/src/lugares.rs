@@ -4,7 +4,7 @@ use crate::Interno;
 use crate::turno::{PASO, Salida, fallo};
 use contratos::hilos::*;
 use nucleo::{DeQuien, Entrada, tapar};
-use std::collections::{HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{MutexGuard, PoisonError};
 use std::thread;
@@ -23,6 +23,10 @@ pub(crate) struct Lugares {
 impl Interno {
     fn lugares(&self) -> MutexGuard<'_, Lugares> {
         self.lugares.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    pub(crate) fn ofrecidos(&self) -> MutexGuard<'_, HashMap<i64, i64>> {
+        self.ofrecidos.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub(crate) fn formar(&self, hilos: impl Iterator<Item = i64>) {

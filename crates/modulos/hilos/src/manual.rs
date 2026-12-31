@@ -23,7 +23,8 @@ cuando esa acabe y ya trae sus cambios.
 5. Un hilo no ve lo que aquí no esté guardado en Git con un commit.";
 
 const SOLO: &str = "Los hilos se abren al pedirlos. Después de abrirlos, dile a la persona qué abriste y termina tu \
-turno: no te quedes esperando. Malacate te escribe cuando acaben todos, con lo que entregó cada uno. Revísalo entonces. \
+turno: no te quedes esperando. La persona puede escribirte mientras trabajan: contéstale, y no repitas tú lo que ya hace un hilo. Malacate te \
+escribe conforme acaban y cuando acaben todos, con lo que entregó cada uno. Revísalo a fondo al final. \
 Con «ver_hilos» sabes cómo van; con «ver_cambios» lees lo que cambió cada uno, sin abrir su rama; con «escribir_a_hilo» mandas una corrección o más trabajo al que ya conoce esa parte; \
 con «detener_hilo» lo paras.";
 

@@ -327,21 +327,34 @@ impl Interno {
         if principal.estado != Estado::Listo || !self.repo.cola(principal.id)?.is_empty() {
             return Ok(());
         }
-        {
+        let (acabaron, siguen): (Vec<Hilo>, Vec<Hilo>) = {
             let activos = self.activos();
-            for hilo in &deben {
-                if self.ocupado(&activos, hilo)? {
-                    return Ok(());
-                }
+            let mut partes = (Vec::new(), Vec::new());
+            for hilo in deben {
+                if self.ocupado(&activos, &hilo)? { partes.1.push(hilo) } else { partes.0.push(hilo) }
             }
-        }
+            partes
+        };
         let (van_a_empezar, no_empiezan) = self.por_empezar(proyecto)?;
-        if !van_a_empezar.is_empty() {
+        let faltan: Vec<String> = siguen
+            .iter()
+            .filter_map(|h| h.titulo.clone())
+            .chain(van_a_empezar.into_iter().map(|e| e.titulo))
+            .map(|t| format!("«{}»", en_linea(&t)))
+            .collect();
+        if acabaron.is_empty() && !faltan.is_empty() {
             return Ok(());
         }
+        // El último aviso se guarda para cuando acaben todos.
+        let van = self.repo.retomas(principal.id)?;
+        let ajustes = self.repo.ajustes()?;
+        if !faltan.is_empty() && (!ajustes.contar_cada_hilo || van + 1 >= RETOMAS) {
+            return Ok(());
+        }
+        let no_empiezan = if faltan.is_empty() { no_empiezan } else { Vec::new() };
         let mut lineas = Vec::new();
         let mut alguno = false;
-        for hilo in &deben {
+        for hilo in &acabaron {
             let como = match self.repo.hilo(hilo.id)? {
                 Hilo { situacion, .. } if sin_carpeta(situacion) => "lo borró la persona".into(),
                 Hilo { situacion: Situacion::Archivado, .. } => "lo archivó la persona".into(),
@@ -355,12 +368,11 @@ impl Interno {
                     if entrego { "terminó y entregó".into() } else { "terminó sin nada que entregar".into() }
                 }
             };
-            let titulo = hilo.titulo.clone().unwrap_or_default();
-            let linea = format!("- Hilo {} «{titulo}»: {como}", hilo.id);
-            lineas.push(linea.split_whitespace().collect::<Vec<_>>().join(" "));
+            let titulo = en_linea(hilo.titulo.as_deref().unwrap_or_default());
+            lineas.push(format!("- Hilo {} «{titulo}»: {como}", hilo.id));
         }
         for e in no_empiezan {
-            let titulo = e.titulo.split_whitespace().collect::<Vec<_>>().join(" ");
+            let titulo = en_linea(&e.titulo);
             let por = match e.parado {
                 Some(Parado::Choca(archivos)) => {
                     format!("lo que dejaron los anteriores choca en {}", archivos.join(", "))
@@ -370,24 +382,31 @@ impl Interno {
             };
             lineas.push(format!("- «{titulo}», que esperaba su turno: no empezó, {por}"));
         }
-        self.repo.saldar(proyecto)?;
+        self.repo.saldar_estos(&acabaron.iter().map(|h| h.id).collect::<Vec<_>>())?;
         let reglas = self.proyecto(proyecto)?.reglas;
         // Los detuvo la persona, o ya no quiere que siga solo.
-        if !alguno || reglas.hilos != AbrirHilos::Solo || !self.repo.ajustes()?.ayudantes {
+        if !alguno || reglas.hilos != AbrirHilos::Solo || !ajustes.ayudantes {
             return Ok(());
         }
-        let van = self.repo.retomas(principal.id)?;
         let turno = self.repo.ultimo_turno(principal.id)?.map_or(0, |(turno, ..)| turno);
         if van >= RETOMAS {
             return self.guardar(principal.id, turno, &[Contenido::SinRetomar], None);
         }
-        let texto = format!(
-            "Malacate te avisa que ya no trabaja ninguno de los hilos que esperabas (aviso {} de {RETOMAS}):\n{}\n\n\
-             Revisa lo que entregaron con «ver_cambios». Si algo está mal o falta, mándalo con «escribir_a_hilo» o abre la parte que \
-             sigue. Si ya está, dile a la persona qué quedó hecho, qué no, y qué juntar.",
-            van + 1,
-            lineas.join("\n")
-        );
+        let (aviso, lineas) = (format!("aviso {} de {RETOMAS}", van + 1), lineas.join("\n"));
+        let texto = if faltan.is_empty() {
+            format!(
+                "Malacate te avisa que ya no trabaja ninguno de los hilos que esperabas ({aviso}):\n{lineas}\n\n\
+                 Revisa lo que entregaron con «ver_cambios». Si algo está mal o falta, mándalo con «escribir_a_hilo» o abre la parte que \
+                 sigue. Si ya está, dile a la persona qué quedó hecho, qué no, y qué juntar."
+            )
+        } else {
+            format!(
+                "Malacate te avisa de los que ya acabaron ({aviso}):\n{lineas}\n\nFaltan: {}. Cuéntale a la persona en \
+                 una o dos frases qué quedó de lo que acabó, y termina tu turno. La revisión a fondo es al final: \
+                 Malacate te avisa cuando acaben todos.",
+                faltan.join(", ")
+            )
+        };
         let anterior = self.repo.ultimo_envio(principal.id)?;
         let modo = anterior.as_ref().map_or(reglas.modo, |e| e.modo);
         self.enviar(principal.id, de_seguido(anterior, texto, modo), Autor::Malacate).map(drop)
@@ -411,6 +430,10 @@ impl Interno {
         let modo = menor(menor(suyo, reglas.modo), Modo::Auto);
         self.enviar(hilo, de_seguido(anterior, tapar(texto), modo), Autor::GitHub).map(drop)
     }
+}
+
+fn en_linea(titulo: &str) -> String {
+    titulo.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Con la IA, el modelo y el esfuerzo que ya llevaba.

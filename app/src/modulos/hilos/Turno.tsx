@@ -115,6 +115,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
     }
     cerrar();
     if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} imagenes={imagenes && <Imagenes puente={puente} ids={imagenes} />} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
+    else if (c.tipo === "Agregado") salida.push(<MensajePersona key={numero} texto={c.dato} pie={<small>{textos.seguido.agregado}</small>} />);
     else if (c.tipo === "Encargo") salida.push(<MensajePersona key={numero} texto={c.dato} pie={<small>{textos.hilosSolos.delPrincipal}</small>} />);
     else if (c.tipo === "Retoma")
       salida.push(

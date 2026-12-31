@@ -102,6 +102,8 @@ struct Interno {
     activos: Mutex<Activos>,
     termino: Condvar,
     cerrado: AtomicBool,
+    /// El mensaje de la cola que cada hilo ya le mandó a su IA y ella todavía no toma.
+    ofrecidos: Mutex<HashMap<i64, i64>>,
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
     /// El principal se despierta de uno en uno.
@@ -129,6 +131,7 @@ impl ModuloHilos {
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
             retomas: Mutex::default(),
+            ofrecidos: Mutex::default(),
             lugares: Mutex::default(),
             ventanillas: Mutex::default(),
             modelos: Mutex::default(),
@@ -760,7 +763,13 @@ impl Hilos for ModuloHilos {
     }
 
     fn retirar(&self, mensaje: i64) -> Result<(), ErrorHilos> {
+        // La IA ya lo tiene: quitarlo aquí no se lo quita a ella.
+        let ofrecidos = self.0.ofrecidos();
+        if ofrecidos.values().any(|m| *m == mensaje) {
+            return Err(ErrorHilos::YaEnviado);
+        }
         let hilo = self.0.repo.retirar(mensaje)?;
+        drop(ofrecidos);
         self.0.anunciar(Aviso::HiloCola { hilo });
         Ok(())
     }

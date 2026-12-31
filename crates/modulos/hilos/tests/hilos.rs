@@ -6,6 +6,7 @@ mod encadenar;
 mod imagenes;
 mod instrucciones;
 mod relevo;
+mod seguido;
 mod turnos;
 mod vida;
 

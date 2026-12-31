@@ -790,6 +790,12 @@ pub fn dirige(mundo: &Mundo) -> Llave {
     padre(mundo, fin())
 }
 
+/// Que el principal cuente solo cuando acaben todos.
+pub fn al_final(mundo: &Mundo) {
+    let ajustes = contratos::ajustes::Ajustes { contar_cada_hilo: false, ..Default::default() };
+    nucleo::guardar_ajustes(&mundo.base, &ajustes).unwrap();
+}
+
 pub fn retomas(mundo: &Mundo) -> usize {
     mundo.contenidos().iter().filter(|c| matches!(c, Contenido::Retoma(_))).count()
 }

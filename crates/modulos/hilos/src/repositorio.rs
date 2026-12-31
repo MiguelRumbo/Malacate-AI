@@ -384,6 +384,10 @@ impl Repositorio {
         self.con(|c| c.execute("UPDATE hilos SET debe = 0 WHERE proyecto = ?1", [proyecto]).map(drop))
     }
 
+    pub fn saldar_estos(&self, hilos: &[i64]) -> Result<(), ErrorHilos> {
+        self.con(|c| hilos.iter().try_for_each(|h| c.execute("UPDATE hilos SET debe = 0 WHERE id = ?1", [h]).map(drop)))
+    }
+
     /// Los que ya entregaron, si el principal recibió hasta la entrega de ese número.
     pub fn saldar_entregados(&self, principal: i64, hasta: i64) -> Result<(), ErrorHilos> {
         self.con(|c| {
@@ -1036,6 +1040,20 @@ impl Repositorio {
         })
     }
 
+    /// La IA tomó este mensaje de la cola sin abrir otro turno.
+    pub fn agregado(
+        &self,
+        hilo: i64,
+        turno: i64,
+        mensaje: i64,
+        contenido: &Contenido,
+    ) -> Result<Vec<Evento>, ErrorHilos> {
+        self.con(|c| {
+            c.execute("UPDATE mensajes SET situacion = 'enviado', turno = ?1 WHERE id = ?2", [turno, mensaje])?;
+            agregar(c, hilo, turno, std::slice::from_ref(contenido), None)
+        })
+    }
+
     pub fn guardar(
         &self,
         hilo: i64,
@@ -1146,7 +1164,7 @@ impl Repositorio {
                 "SELECT t.id, t.hilo, h.proyecto, t.ia, e.cuando, e.contenido
                  FROM turnos t JOIN hilos h ON h.id = t.hilo JOIN eventos e ON e.turno = t.id AND e.hilo = t.hilo
                  WHERE t.id >= ?1 AND t.id < ?2 AND h.situacion NOT IN ('\"EnPapelera\"', '\"Vaciado\"')
-                   AND (e.contenido LIKE '{\"tipo\":\"Mensaje\"%' OR e.contenido LIKE '{\"tipo\":\"Encargo\"%'
+                   AND (e.contenido LIKE '{\"tipo\":\"Mensaje\"%' OR e.contenido LIKE '{\"tipo\":\"Encargo\"%' OR e.contenido LIKE '{\"tipo\":\"Agregado\"%'
                         OR e.contenido LIKE '{\"tipo\":\"Texto\"%')
                  ORDER BY t.id DESC, e.numero",
             )?;
@@ -1156,7 +1174,7 @@ impl Repositorio {
                 let (turno, contenido): (i64, String) = (f.get(0)?, f.get(5)?);
                 let (de_ia, texto) = match json(serde_json::from_str(&contenido))? {
                     Contenido::Texto(texto) => (true, texto),
-                    Contenido::Mensaje(texto) | Contenido::Encargo(texto) => (false, texto),
+                    Contenido::Mensaje(texto) | Contenido::Agregado(texto) | Contenido::Encargo(texto) => (false, texto),
                     _ => continue,
                 };
                 // La respuesta llega en pedazos: una frase puede quedar entre dos.
@@ -1406,6 +1424,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
     match contenido.clone() {
         Contenido::Mensaje(texto) => Contenido::Mensaje(tapar(&texto)),
         Contenido::Encargo(texto) => Contenido::Encargo(tapar(&texto)),
+        Contenido::Agregado(texto) => Contenido::Agregado(tapar(&texto)),
         Contenido::Retoma(texto) => Contenido::Retoma(tapar(&texto)),
         Contenido::DeGitHub(texto) => Contenido::DeGitHub(tapar(&texto)),
         Contenido::Texto(texto) => Contenido::Texto(tapar(&texto)),

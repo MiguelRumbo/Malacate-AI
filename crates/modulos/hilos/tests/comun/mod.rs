@@ -47,6 +47,8 @@ pub enum Paso {
     /// Se detiene hasta que se contesten todas las peticiones.
     Respuestas,
     Espera(Llave),
+    /// Se detiene hasta que le agreguen algo, y lo toma.
+    Toma,
     Panico,
 }
 
@@ -71,6 +73,9 @@ pub struct Registro {
     pub modelos: AtomicUsize,
     /// La CLI no informa sus modelos.
     pub sin_modelos: AtomicBool,
+    /// Recibe mensajes a media tarea.
+    pub admite: AtomicBool,
+    pub agregados: Mutex<Vec<String>>,
 }
 
 impl Registro {
@@ -152,6 +157,7 @@ impl Motor for MotorDoble {
             pedidas: 0,
             retira: self.retira.load(Ordering::SeqCst),
             registro: self.registro.clone(),
+            agregado: None,
         }))
     }
 }
@@ -163,6 +169,7 @@ struct SesionDoble {
     pedidas: usize,
     retira: bool,
     registro: Arc<Registro>,
+    agregado: Option<String>,
 }
 
 impl Drop for SesionDoble {
@@ -177,6 +184,7 @@ impl Sesion for SesionDoble {
         let detenida = match self.pasos.front() {
             Some(Paso::Espera(llave)) => !llave.0.load(Ordering::SeqCst),
             Some(Paso::Respuestas) => !self.pendientes.is_empty(),
+            Some(Paso::Toma) => self.agregado.is_none(),
             None => true,
             _ => false,
         };
@@ -195,6 +203,7 @@ impl Sesion for SesionDoble {
                     accion: Accion::Escribir { rutas: vec![archivo.into()] },
                 }))
             }
+            Some(Paso::Toma) => self.agregado.take().map(EventoMotor::Agregado),
             Some(Paso::Panico) => panic!("pánico de prueba"),
             _ => None,
         })
@@ -218,6 +227,15 @@ impl Sesion for SesionDoble {
         self.pasos =
             [Paso::Emite(EventoMotor::Consumo(consumo)), Paso::Emite(EventoMotor::Error("Interrumpido".into()))].into();
         Ok(())
+    }
+
+    fn agregar(&mut self, id: &str, texto: &str) -> Result<bool, ErrorMotor> {
+        if !self.registro.admite.load(Ordering::SeqCst) {
+            return Ok(false);
+        }
+        self.registro.agregados.lock().unwrap().push(texto.into());
+        self.agregado = Some(id.into());
+        Ok(true)
     }
 }
 

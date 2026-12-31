@@ -239,6 +239,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
                 pie={
                   <>
                   {m.autor !== "Persona" && <small>{m.autor === "Principal" ? textos.hilosSolos.delPrincipal : textos.hilosSolos.retoma}</small>}
+                  {m.autor === "Persona" && estado === "Trabajando" && <small>{textos.seguido.enCola}</small>}
                   <Boton
                     onClick={() =>
                       void pedir(async () => {

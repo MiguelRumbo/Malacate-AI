@@ -714,7 +714,8 @@ fn rf_113_se_lee_por_partes_y_el_principal_lee_a_sus_hilos() {
         esperar("acabe", || mundo.cola().is_empty() && mundo.estado() == Estado::Listo);
     }
     let otro = mundo.hilos.abrir(1, crate::ayudantes::nuevo("otro")).unwrap().hilo.id;
-    esperar("el otro", || mundo.hilos.todos(1).unwrap().iter().any(|h| h.id == otro && h.estado == Estado::Listo));
+    crate::ayudantes::quieto(&mundo, otro);
+    esperar("el otro", || mundo.hilos.historia(otro, None, 9).unwrap().iter().any(|e| e.contenido == Contenido::Fin));
     let (mut antes, mut vistos) = (None, Vec::new());
     loop {
         let leido = mundo.hilos.leer_conversacion(mundo.hilo, None, Pedazo::Antes(antes)).unwrap();

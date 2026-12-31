@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Claude, Codex y Antigravity ensayadas con IAs reales el 2026-12-23; OpenCode y Copilot, con sus programas y un modelo de mentira
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.11.0 ([ADR 0048](../adr/0048-antigravity-en-windows.md))
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.12.0 ([ADR 0048](../adr/0048-antigravity-en-windows.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -22,6 +22,7 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 | `filtra` | nada | si consulta a Malacate antes de cada acción; sin eso no se abre en Acceso completo | ninguno |
 | `del_filtro` | lo que la CLI le mandó al filtro | la `Accion`, o `None` si no le toca a Malacate | ninguno |
 | `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes y filtro | `Sesion` | `NoInstalado`, `Falla` |
+| `Sesion::agregar` | id y texto | `true` si se le mandó al turno en marcha: después dirá `Agregado` o `NoAgregado`. Solo Claude y Codex ([ADR 0062](../adr/0062-la-conversacion-no-se-para.md)) | `SesionCerrada` |
 
 Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 

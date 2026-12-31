@@ -27,6 +27,7 @@ fn ultimo(mundo: &Mundo) -> String {
 #[test]
 fn rf_114_cada_parte_empieza_cuando_acaba_la_anterior() {
     let mundo = Mundo::nuevo();
+    al_final(&mundo);
     let principal = dirige(&mundo);
     let (a, b, c) = (ocupado(&mundo), ocupado(&mundo), ocupado(&mundo));
     // Cambian el mismo archivo, pero no a la vez. El título se reconoce aunque se escriba distinto.

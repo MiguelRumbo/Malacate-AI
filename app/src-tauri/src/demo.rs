@@ -686,6 +686,12 @@ impl Sesion for Turno {
         }
         Ok(Some(paso))
     }
+    fn agregar(&mut self, id: &str, texto_: &str) -> Result<bool, ErrorMotor> {
+        self.pasos.retain(|p| *p != EventoMotor::Fin);
+        self.pasos.push_front(EventoMotor::Agregado(id.into()));
+        self.pasos.push_back(texto(&format!("\n\nTambién tomo en cuenta: «{texto_}».\n")));
+        Ok(true)
+    }
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
         self.espera.take_if(|e| e == permiso).ok_or(ErrorMotor::PermisoVencido)?;
         self.pasos.push_back(match decision {

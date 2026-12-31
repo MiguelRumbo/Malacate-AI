@@ -84,6 +84,9 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
             return json(json!({"model": MODELO, "done": true, "done_reason": "load"}));
         }
         r if r.ends_with("/models") => return json(json!({"data": [{"id": MODELO, "object": "model"}]})),
+        r if r.contains("/messages/count_tokens") => return json(json!({"input_tokens": 1})),
+        r if r.contains("/v1/messages") => return como_anthropic(cuerpo),
+        r if r.ends_with("/responses") => return como_responses(cuerpo),
         r if r.contains("enerateContent") => return como_gemini(r, cuerpo),
         r if r.contains("/v1beta/") => return json(json!({"models": []})),
         r if r.ends_with("/chat/completions") => {}
@@ -141,6 +144,111 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
     let mut salida: String = pedazos.iter().map(|p| format!("data: {p}\n\n")).collect();
     salida.push_str("data: [DONE]\n\n");
     (200, "text/event-stream", salida)
+}
+
+/// Lo que hay que pedir, si la persona lo dijo y todavía no se hizo: el último «usa <herramienta> {json}».
+fn por_pedir(textos: &[String], ofrecidas: &Value) -> Option<(String, Value)> {
+    textos.iter().rev().flat_map(|t| t.lines().rev()).find_map(|l| {
+        let (cual, datos) = l[l.find("usa ")? + 4..].trim().split_once(' ')?;
+        let datos = serde_json::Deserializer::from_str(datos).into_iter::<Value>().next()?.ok()?;
+        ofrecidas.as_array()?.iter().any(|t| t["name"] == cual).then(|| (cual.to_string(), datos))
+    })
+}
+
+fn eventos(lista: &[Value]) -> (u16, &'static str, String) {
+    let linea = |e: &Value| format!("event: {}\ndata: {e}\n\n", e["type"].as_str().unwrap_or_default());
+    (200, "text/event-stream", lista.iter().map(linea).collect())
+}
+
+/// Lo que tarda en contestar un texto: da tiempo de agregarle algo mientras.
+const PIENSA: Duration = Duration::from_millis(1_500);
+
+fn como_anthropic(cuerpo: &Value) -> (u16, &'static str, String) {
+    RECIBIDO.lock().unwrap().push(cuerpo.clone());
+    let mensajes = cuerpo["messages"].as_array().cloned().unwrap_or_default();
+    let partes = |m: &Value| match &m["content"] {
+        Value::String(t) => vec![json!({"type": "text", "text": t})],
+        otra => otra.as_array().cloned().unwrap_or_default(),
+    };
+    let ya = mensajes.iter().flat_map(partes).any(|p| p["type"] == "tool_result");
+    let textos: Vec<String> =
+        mensajes.iter().flat_map(partes).filter_map(|p| p["text"].as_str().map(String::from)).collect();
+    let (bloque, delta, fin) = match por_pedir(&textos, &cuerpo["tools"]).filter(|_| !ya) {
+        Some((cual, datos)) => (
+            json!({"type": "tool_use", "id": "toolu_1", "name": cual, "input": {}}),
+            json!({"type": "input_json_delta", "partial_json": datos.to_string()}),
+            "tool_use",
+        ),
+        None => {
+            thread::sleep(PIENSA);
+            (json!({"type": "text", "text": ""}), json!({"type": "text_delta", "text": "Hola de mentira"}), "end_turn")
+        }
+    };
+    let uso = json!({"input_tokens": 1_000, "output_tokens": 50});
+    let mensaje = json!({"id": "msg_1", "type": "message", "role": "assistant", "model": cuerpo["model"], "content": [],
+        "stop_reason": null, "stop_sequence": null, "usage": uso});
+    eventos(&[
+        json!({"type": "message_start", "message": mensaje}),
+        json!({"type": "content_block_start", "index": 0, "content_block": bloque}),
+        json!({"type": "content_block_delta", "index": 0, "delta": delta}),
+        json!({"type": "content_block_stop", "index": 0}),
+        json!({"type": "message_delta", "delta": {"stop_reason": fin, "stop_sequence": null}, "usage": {"output_tokens": 50}}),
+        json!({"type": "message_stop"}),
+    ])
+}
+
+/// Como lo pide Codex.
+fn como_responses(cuerpo: &Value) -> (u16, &'static str, String) {
+    RECIBIDO.lock().unwrap().push(cuerpo.clone());
+    let entrada = cuerpo["input"].as_array().cloned().unwrap_or_default();
+    let ya = entrada.iter().any(|e| e["type"] == "function_call_output");
+    let partes = entrada.iter().filter_map(|e| e["content"].as_array()).flatten();
+    let textos: Vec<String> = partes.filter_map(|p| p["text"].as_str().map(String::from)).collect();
+    let dice = match por_pedir(&textos, &cuerpo["tools"]).filter(|_| !ya) {
+        Some((cual, datos)) => json!({"type": "function_call", "id": "fc_1", "call_id": "llamada_1", "name": cual,
+            "arguments": datos.to_string()}),
+        None => {
+            thread::sleep(PIENSA);
+            json!({"type": "message", "role": "assistant", "id": "m_1",
+                "content": [{"type": "output_text", "text": "Hola de mentira"}]})
+        }
+    };
+    let uso = json!({"input_tokens": 1_000, "input_tokens_details": null, "output_tokens": 50,
+        "output_tokens_details": null, "total_tokens": 1_050});
+    eventos(&[
+        json!({"type": "response.created", "response": {"id": "r_1"}}),
+        json!({"type": "response.output_item.done", "output_index": 0, "item": dice}),
+        json!({"type": "response.completed", "response": {"id": "r_1", "usage": uso}}),
+    ])
+}
+
+/// Un turno al que se le agrega algo cuando empieza su acción o, con `al_final`, cuando ya solo le falta contestar.
+pub fn turno_agregando(motor: &dyn Motor, pedido: Pedido, al_final: bool) -> Vec<EventoMotor> {
+    let mut sesion = motor.iniciar(pedido).unwrap();
+    let hasta = Instant::now() + Duration::from_secs(60);
+    let mut vistos = Vec::new();
+    while Instant::now() < hasta {
+        let Some(evento) = sesion.siguiente(Duration::from_millis(100)).unwrap() else { continue };
+        if let EventoMotor::Permiso(p) = &evento {
+            sesion.responder(&p.id, Decision::Permitir).unwrap();
+        }
+        let toca = match &evento {
+            EventoMotor::AccionInicia { .. } => !al_final,
+            EventoMotor::AccionTermina { .. } => al_final,
+            _ => false,
+        };
+        let acaba = evento.termina();
+        vistos.push(evento);
+        if toca {
+            // Que ya haya vuelto a preguntarle al modelo.
+            thread::sleep(if al_final { Duration::from_millis(700) } else { Duration::ZERO });
+            assert_eq!(sesion.agregar("77", "que lleve la fecha"), Ok(true));
+        }
+        if acaba {
+            return vistos;
+        }
+    }
+    panic!("no acabó: {vistos:?}");
 }
 
 fn como_gemini(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {

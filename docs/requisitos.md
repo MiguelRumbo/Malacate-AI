@@ -143,6 +143,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-113 | Que la IA que releva pueda leer la conversación completa | delegacion, contexto, hilos | El paquete lo dice; lee por partes, un turno con lo que respondió cada acción, o busca; sin secretos ni lo que no recibe; una a ciegas no la tiene |
 | RF-114 | Que un hilo empiece solo cuando acaben otros, desde lo que dejaron | hilos, delegacion, app | Lo pide el plan o la persona; si chocan o uno no termina no empieza y se dice; sigue al cerrar y abrir la app; el principal despierta una vez, al final |
 | RF-115 | Que compilar y probar vaya por turnos entre hilos y pipelines | nucleo, hilos, pipelines, ajustes, app | En orden de llegada, visible en la conversación, hasta 15 minutos; se suelta al acabar o mientras la persona contesta; se ajusta de 0 a 4 |
+| RF-116 | Que la persona pueda seguir escribiendo mientras las IAs trabajan, y se le cuente cada hilo que acaba | motores, hilos, ajustes, app | El mensaje entra al turno en marcha si la CLI lo permite y si no, le toca al acabar; no se pierde ni se repite; el principal cuenta cada hilo, con tope y ajuste |
 
 ## Cómo debe comportarse
 

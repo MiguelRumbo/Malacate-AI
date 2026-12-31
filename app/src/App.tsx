@@ -273,7 +273,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         const { contenido } = evento;
         const ia = contenido.tipo === "Inicio" ? contenido.dato.ia : null;
         // Con cada pedazo de respuesta no: se dibujaría todo otra vez.
-        if (ia || contenido.tipo === "Mensaje" || contenido.tipo === "Encargo" || contenido.tipo === "Fin" || contenido.tipo === "Interrumpido")
+        if (ia || contenido.tipo === "Mensaje" || contenido.tipo === "Agregado" || contenido.tipo === "Encargo" || contenido.tipo === "Fin" || contenido.tipo === "Interrumpido")
           setDatos(
             (d) =>
               d && {
