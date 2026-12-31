@@ -53,9 +53,10 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Trabajo | Un mapa de los trabajos frente a lo publicado (los 12 más recientes) y, debajo, la misma información como lista: las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo. En cada hilo, Pausar, Archivar, Borrar y Restaurar con su efecto al lado (`modulos/hilos/Acciones.tsx`), y la papelera | `modulos/git/Trabajo.tsx`, `Mapa.tsx` |
 | Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
 | Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
-| Ajustes: Aislamiento | Del proyecto elegido: modo de uso, comprobarlo en este equipo, lo que se abre de más, lo que quiso salir y el conector de AWS. El escudo junto al nombre del proyecto lleva aquí | `modulos/aislamiento/Aislamiento.tsx` |
-| Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Acceso completo, que pide confirmación | `modulos/permisos/Reglas.tsx` |
-| Ajustes: Hilos | Cuántos trabajan a la vez en toda la app, si se sigue junto al reloj al cerrar la ventana, cuántas compilaciones caben a la vez, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
+| Proyecto, Ajustes: Aislamiento | Solo de ese proyecto: modo de uso, comprobarlo en este equipo, lo que se abre de más, lo que quiso salir y el conector de AWS. El escudo junto al nombre del proyecto lleva aquí | `modulos/aislamiento/Aislamiento.tsx` |
+| Proyecto, Ajustes: Permisos | Solo de ese proyecto: modo inicial, lista fija, frenos propios, comandos permitidos y Acceso completo, que pide confirmación | `modulos/permisos/Reglas.tsx` |
+| Ajustes generales: Instalar las IAs | Los comandos oficiales para instalar cada IA e iniciar sesión, en Windows y Linux. Se copian; Malacate no corre ninguno. También se llega desde Motores, Agregar proyecto y Conectores y skills | `modulos/motores/GuiaCli.tsx` |
+| Ajustes generales: Hilos | Cuántos trabajan a la vez en toda la app, si se sigue junto al reloj al cerrar la ventana, cuántas compilaciones caben a la vez, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
 | Propuesta en el chat | Cada parte se cambia (nombre, objetivo, IA, modo) o se quita; «Abrir N hilos» la abre una sola vez y dice por título lo que falló. Acceso completo solo si el proyecto lo encendió | `modulos/hilos/Propuesta.tsx` |
 | Ayudante en el chat | Una línea con nombre, tipo de trabajo y motivo, que lleva a verlo. La regla que eligió la IA se ve bajo su nombre | `modulos/hilos/LineaAyudante.tsx`, `Turno.tsx` |
 | Equipo: Agentes | Por quien los pidió, cada ayudante con IA, modelo, motivo, estado, Detener, Cambiar de IA (detiene y continúa con otra del proyecto) y Abrir. Si están apagados, ofrece encenderlos | `modulos/delegacion/Agentes.tsx` |
@@ -64,7 +65,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Equipo: Integraciones | Una fila por conector o skill y una hebra por IA; el nudo dice que ya está lista. Debajo, lo que ya trae cada IA. A la derecha, qué abre, aprobarlo, qué ofrece y la ficha; o, de una IA, los conectores de su cuenta y sus skills y agentes por plugin (`LoQueTrae.tsx`) | `modulos/capacidades/` |
 | Otra app | Elegir qué ventana se presta y, en el hilo, lo que ve la IA con «Tomar el control» y «Quitar permiso». Al preguntar, Malacate se pone adelante | `modulos/escritorio/` |
 | Equipo: Aprendizaje | Preguntas, ajustes con su porqué y «Deshacer», lo que falta por saber, turnos por IA, pausa y borrado. Detalle en [aprendizaje](aprendizaje.md) | `modulos/aprendizaje/` |
-| Ajustes: Apariencia | Fondo tejido o liso, y colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
+| Ajustes generales: Apariencia | Fondo tejido o liso, y colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
 
 ## Ayudantes
 

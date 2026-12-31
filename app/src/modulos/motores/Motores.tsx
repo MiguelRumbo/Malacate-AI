@@ -21,11 +21,12 @@ type Props = {
   alPonerTope: (ia: Ia, tope: number | null) => void;
   actualizar: () => Promise<void>;
   alVolver: () => void;
+  alVerGuia: () => void;
   /** El panel de relevo del proyecto. */
   panel: ReactNode;
 };
 
-export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVolver, panel }: Props) {
+export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVolver, alVerGuia, panel }: Props) {
   const ahora = useAhora();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -50,6 +51,7 @@ export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVo
           <Boton aria-disabled={ocupado} onClick={() => void pedir()}>
             {ocupado ? t.actualizando : t.actualizar}
           </Boton>
+          <Boton onClick={alVerGuia}>{textos.guiaCli.abrir}</Boton>
         </div>
         <h1>{textos.barra.motores}</h1>
         <p className="motores-detalle">{t.detalle}</p>

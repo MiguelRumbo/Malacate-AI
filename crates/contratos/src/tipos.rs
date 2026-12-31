@@ -15,7 +15,7 @@ use crate::balanceador::{
 use crate::bases::{Cifrado, ClaseServidor, Columna, Conexion, DondeBase, ErrorBases, FichaBase, Filas, Tabla};
 use crate::capacidades::{
     Capacidad, ClaseDeHallazgo, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, EstadoConector,
-    FichaConector, Herramienta, Llega, Skill,
+    FichaConector, Herramienta, Llega, SinCuenta, Skill,
 };
 use crate::comparaciones::*;
 use crate::consumo::{
@@ -215,6 +215,7 @@ fn tipos_de_pantalla_al_dia() {
         Llega,
         ConectorDeCuenta,
         EnTuEquipo,
+        SinCuenta,
         ErrorCapacidades,
         PasoDePipeline,
         Receta,

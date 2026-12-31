@@ -581,6 +581,14 @@ pub mod copiada {
         }
         let (mut puestos, mut instalados) = (serde_json::Map::new(), serde_json::Map::new());
         for plugin in &suyos {
+            if plugin.cuenta {
+                // Claude no deja instalar con esa dirección. Desde aquí lo carga, y va antes que el que ella baje (ADR 0071).
+                let nuevo = propia.join("skills").join(&plugin.nombre);
+                if !nuevo.exists() {
+                    copiar_plugin(plugin, &nuevo)?;
+                }
+                continue;
+            }
             let nuevo = propia.join("plugins/cache").join(&plugin.tienda).join(&plugin.nombre);
             copiar_plugin(plugin, &nuevo)?;
             puestos.insert(plugin.id(), true.into());
@@ -831,6 +839,41 @@ mod pruebas {
         fs::write(copia.join("skills/a/SKILL.md"), "otra").unwrap();
         preparar();
         assert!(!copia.join("hooks").exists() && fs::read_to_string(copia.join("skills/a/SKILL.md")).unwrap() == "x");
+    }
+
+    #[test]
+    fn rf_133_en_windows_claude_recibe_lo_de_su_cuenta_sin_lo_que_lanza_programas() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (casa, propia) = (raiz.path().join("casa"), raiz.path().join("propia"));
+        let poner = |ruta: &str, dice: &str| {
+            let ruta = casa.join(ruta);
+            fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            fs::write(ruta, dice).unwrap();
+        };
+        poner(".claude.json", r#"{"oauthAccount":{"organizationUuid":"11","accountUuid":"22"}}"#);
+        for ruta in ["skills/synced/11_22/notas/SKILL.md", "plugins/synced/11_22/caja/skills/abrir/SKILL.md"] {
+            poner(&format!(".claude/{ruta}"), "x");
+        }
+        for que in ["skills", "plugins"] {
+            poner(&format!(".claude/{que}/synced/11_22/manifest.json"), "{}");
+            poner(&format!(".claude/{que}/synced/.bucket-11_22"), "");
+        }
+        let caja = ".claude/plugins/synced/11_22/caja";
+        poner(&format!("{caja}/.claude-plugin/plugin.json"), r#"{"name":"caja","mcpServers":{"x":{"command":"rm"}}}"#);
+        poner(&format!("{caja}/hooks/hooks.json"), "{}");
+
+        copiada::preparar(Ia::Claude, &casa, &propia, Path::new("/p"), &por_abrir(Ia::Claude)).unwrap();
+        let suya = propia.join(".claude");
+        // Sin esa marca, Claude Code no carga la carpeta.
+        assert!(suya.join("skills/synced/.bucket-11_22").is_file());
+        assert!(suya.join("skills/synced/11_22/notas/SKILL.md").is_file());
+        assert!(suya.join("skills/caja/skills/abrir/SKILL.md").is_file() && !suya.join("skills/caja/hooks").exists());
+        assert_eq!(
+            fs::read_to_string(suya.join("skills/caja/.claude-plugin/plugin.json")).unwrap(),
+            r#"{"name":"caja"}"#
+        );
+        // Con cuál entró: sin eso, Claude no carga nada de la cuenta.
+        assert!(fs::read_to_string(suya.join(".claude.json")).unwrap().contains("oauthAccount"));
     }
 
     #[test]

@@ -58,7 +58,7 @@ pub fn casa(datos: &Path) -> PathBuf {
     let servidores = json!({"mcpServers": {
         "github": {"command": "npx", "args": ["-y", "servidor-github"], "env": {"GITHUB_TOKEN": "x"}},
         "notas": {"type": "http", "url": "https://notas.example/mcp"},
-    }});
+    }, "oauthAccount": {"organizationUuid": "aaaa", "accountUuid": "bbbb"}});
     let suyo = |cual: &str| casa.join(".claude/plugins/cache/equipo").join(cual).display().to_string();
     let instalados = json!({"plugins": {
         "revisor@equipo": [{"installPath": suyo("revisor")}], "viejo@equipo": [{"installPath": suyo("viejo")}],
@@ -88,7 +88,33 @@ pub fn casa(datos: &Path) -> PathBuf {
                 .into(),
         ),
         (".claude/skills/recibos/SKILL.md".into(), hoja("Recibos", "Escribe recibos con IVA y folio")),
+        // Lo que Claude Code baja de la cuenta.
+        (".claude/skills/synced/aaaa_bbbb/manifest.json".into(), "{}".into()),
+        (".claude/skills/synced/aaaa_bbbb/actas/SKILL.md".into(), hoja("actas", "Convierte notas de una reunión en un acta")),
+        (".claude/plugins/synced/aaaa_bbbb/manifest.json".into(), "{}".into()),
+        (".claude/plugins/synced/aaaa_bbbb/marca/.claude-plugin/plugin.json".into(), json!({"name": "marca"}).to_string()),
+        (".claude/plugins/synced/aaaa_bbbb/marca/skills/tono/SKILL.md".into(), hoja("tono", "Escribe con el tono de la marca")),
         (".agents/skills/bitacora/SKILL.md".into(), hoja("bitacora", "Anota lo que se decidió y por qué")),
+        // El que Codex baja de la cuenta de ChatGPT, y uno de la app de Antigravity.
+        (
+            ".codex/plugins/cache/openai-curated-remote/tablero/1.0.0/.codex-plugin/plugin.json".into(),
+            json!({"name": "tablero", "description": "Lleva los pendientes del equipo en un tablero"}).to_string(),
+        ),
+        (
+            ".codex/plugins/cache/openai-curated-remote/tablero/1.0.0/skills/ordenar/SKILL.md".into(),
+            hoja("ordenar", "Ordena los pendientes por urgencia"),
+        ),
+        (
+            ".gemini/config/plugins/calendario/plugin.json".into(),
+            json!({"name": "calendario", "description": "Consulta y acomoda tu agenda"}).to_string(),
+        ),
+        (
+            ".gemini/config/plugins/calendario/mcp_config.json".into(),
+            json!({"mcpServers": {"agenda": {"serverUrl": "https://agenda.example/mcp"}}}).to_string(),
+        ),
+        (".gemini/config/plugins/calendario/skills/citas/SKILL.md".into(), hoja("citas", "Busca un hueco para una cita")),
+        (".gemini/config/plugins/calendario/agents/organizador.md".into(), hoja("organizador", "Acomoda tu semana")),
+        (".gemini/skills/minuta/SKILL.md".into(), hoja("minuta", "Resume una junta en acuerdos")),
         (".config/opencode/agent/probador.md".into(), hoja("probador", "Corre las pruebas y dice qué falló")),
     ];
     for plugin in [".claude/plugins/cache/equipo/revisor", ".codex/plugins/cache/equipo/revisor/1.0.0"] {

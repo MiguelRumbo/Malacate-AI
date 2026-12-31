@@ -1,0 +1,21 @@
+.copiable {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radio-boton);
+  background: var(--hundido);
+}
+
+.copiable code {
+  flex: 1;
+  min-width: 0;
+  background: none;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.copiable .boton {
+  flex: none;
+}

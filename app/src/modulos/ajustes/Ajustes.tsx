@@ -10,7 +10,7 @@ import { Version } from "./Version";
 import "./ajustes.css";
 
 const t = textos.ajustes;
-const PARTES = (["permisos", "aislamiento", "hilos", "github", "apariencia", "contrasenas", "datos", "version"] as const).map((id) => ({ id, nombre: t.partes[id] }));
+const PARTES = (["hilos", "ias", "github", "apariencia", "contrasenas", "datos", "version"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
@@ -22,17 +22,20 @@ type Props = {
   alVolver: () => void;
   /** Ya se guardó un cambio que se ve en toda la app. */
   alCambiar: (ajustes: Valores) => void;
-  /** Los permisos del proyecto elegido. */
-  permisos: ReactNode;
-  aislamiento: ReactNode;
-  empieza?: "permisos" | "aislamiento";
+  empieza: "hilos" | "ias";
+  /** El que está elegido en la barra. */
+  proyecto: string | undefined;
+  alVerProyecto: () => void;
   contrasenas: ReactNode;
+  /** La guía para instalar las IAs. */
+  ias: ReactNode;
   /** Lo que dio «Buscar ahora». */
   alEncontrar: (version: VersionNueva | null) => void;
   alVerVersion: () => void;
 };
 
-export function Ajustes({ puente, alVolver, alCambiar, permisos, aislamiento, empieza = "permisos", contrasenas, alEncontrar, alVerVersion }: Props) {
+/** Los de toda la app. Los de un proyecto están en `AjustesProyecto`. */
+export function Ajustes({ puente, alVolver, alCambiar, empieza, proyecto, alVerProyecto, contrasenas, ias, alEncontrar, alVerVersion }: Props) {
   const [parte, setParte] = useState<(typeof PARTES)[number]["id"]>(empieza);
   return (
     <div className="ajustes">
@@ -40,12 +43,17 @@ export function Ajustes({ puente, alVolver, alCambiar, permisos, aislamiento, em
         <Boton onClick={alVolver}>{textos.motores.volver}</Boton>
       </div>
       <h1>{t.titulo}</h1>
+      <p>{t.detalle}</p>
+      {proyecto && (
+        <div>
+          <Boton onClick={alVerProyecto}>{t.verProyecto(proyecto)}</Boton>
+        </div>
+      )}
       <Pestanas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />
-      {parte === "permisos" && (permisos ?? <p>{t.sinProyecto}</p>)}
-      {parte === "aislamiento" && (aislamiento ?? <p>{t.sinProyecto}</p>)}
+      {parte === "ias" && ias}
       {parte === "contrasenas" && contrasenas}
       {parte === "datos" && <Respaldos puente={puente} />}
-      {parte !== "permisos" && parte !== "aislamiento" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} alEncontrar={alEncontrar} alVerVersion={alVerVersion} />}
+      {parte !== "ias" && parte !== "datos" && parte !== "contrasenas" && <Generales puente={puente} parte={parte} alCambiar={alCambiar} alEncontrar={alEncontrar} alVerVersion={alVerVersion} />}
     </div>
   );
 }

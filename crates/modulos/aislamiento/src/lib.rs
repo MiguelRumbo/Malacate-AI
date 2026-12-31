@@ -126,7 +126,7 @@ fn alcance(nivel: Nivel, escribe: bool, sitios: &[String]) -> String {
         "Malacate te abrió dentro de un bloqueo del sistema operativo que la persona eligió. {disco}. Lo que está fuera \
          se ve vacío o no existe, y los archivos con claves se ven vacíos: no significa que falten. {red}. No busques \
          cómo saltártelo ni crees lo que parece faltar. Si el encargo necesita algo que no alcanzas, dilo y termina: la \
-         persona lo cambia en Ajustes › Aislamiento."
+         persona lo cambia en los ajustes del proyecto, en Aislamiento."
     )
 }
 
@@ -483,8 +483,8 @@ impl Aislamiento for ModuloAislamiento {
                 return match contenedor::revisar(&que.argumentos, &self.casa) {
                     Ok(()) => Ok(None),
                     Err(por_que) => Err(ErrorAislamiento::Fallo(format!(
-                        "ese contenedor alcanzaría tu equipo: {por_que}. Corrígelo, o déjalo fuera del bloqueo en Ajustes \
-                         › Aislamiento"
+                        "ese contenedor alcanzaría tu equipo: {por_que}. Corrígelo, o déjalo fuera del bloqueo en los \
+                         ajustes del proyecto, en Aislamiento"
                     ))),
                 };
             }

@@ -9,7 +9,7 @@ use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::balanceador::{Afinado, ErrorBalanceador, EstadoDelBalanceador, Nivel, PlanDeAfinar, PorNivel};
 use contratos::bases::{Columna, Conexion, ErrorBases, FichaBase, Filas, Tabla};
 use contratos::capacidades::{
-    Capacidad, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, FichaConector, Skill,
+    Capacidad, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, FichaConector, SinCuenta, Skill,
 };
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, InformeDeUsos, Por};
@@ -24,7 +24,7 @@ use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
 use contratos::instrucciones::{DelProyecto, ErrorInstrucciones, Manda};
-use contratos::motores::{ErrorMotor, Ia, Modelo};
+use contratos::motores::{ErrorMotor, Ia, Modelo, Motor};
 use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
@@ -34,7 +34,7 @@ use contratos::respaldos::{ClaseRespaldo, ErrorRespaldos, Respaldo};
 use contratos::terminal::{ErrorTerminal, Tamano, Tramo};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 use tauri::{AppHandle, Manager, State, Theme};
 use tauri_plugin_dialog::DialogExt;
 
@@ -1287,17 +1287,35 @@ pub fn de_cuenta(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Conecto
     taller.capacidades.de_cuenta(proyecto)
 }
 
-/// Le pregunta a la CLI de cada IA del proyecto. No usa ningún conector ni gasta. Devuelve de cuáles no se pudo saber.
+/// Le pregunta a la CLI de cada IA, también a las que no trabajan en el proyecto que se ve. No usa ningún conector ni gasta.
+/// Devuelve de cuáles no se pudo saber.
 #[tauri::command(async)]
-pub fn buscar_de_cuenta(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<(Ia, String)>, ErrorCapacidades> {
-    let ias = taller.proyectos.obtener(proyecto).map(|p| p.reglas.ias).unwrap_or_default();
+pub fn buscar_de_cuenta(taller: State<'_, Taller>) -> Result<Vec<(Ia, SinCuenta)>, ErrorCapacidades> {
+    // A la vez: cada una tarda lo que tarda su servicio.
+    let preguntar = |m: &Arc<dyn Motor>| {
+        let conectores = m.de_cuenta();
+        // Si no los dice, se queda con los que ya estén en el equipo.
+        if !matches!(conectores, Err(ErrorMotor::NoInstalado(_) | ErrorMotor::SinSesion))
+            && let Ok(Some(suyos)) = m.complementos()
+        {
+            taller.capacidades.anotar_complementos(m.ia(), suyos);
+        }
+        conectores
+    };
+    let dichos: Vec<_> = std::thread::scope(|s| {
+        let preguntas: Vec<_> = taller.motores.iter().map(|m| (m.ia(), s.spawn(|| preguntar(m)))).collect();
+        let nada = |_| Err(ErrorMotor::Falla(String::new()));
+        preguntas.into_iter().map(|(ia, p)| (ia, p.join().unwrap_or_else(nada))).collect()
+    });
     let mut fallas = Vec::new();
-    for motor in taller.motores.iter().filter(|m| ias.contains(&m.ia())) {
-        match motor.de_cuenta() {
+    for (ia, dicho) in dichos {
+        match dicho {
             // Con la sesión vencida la lista llega vacía: no por eso se pierde lo que la persona eligió.
             Ok(hay) if hay.is_empty() => {}
-            Ok(hay) => taller.capacidades.anotar_cuenta(motor.ia(), &hay)?,
-            Err(e) => fallas.push((motor.ia(), e.to_string())),
+            Ok(hay) => taller.capacidades.anotar_cuenta(ia, &hay)?,
+            Err(ErrorMotor::NoInstalado(_)) => fallas.push((ia, SinCuenta::SinInstalar)),
+            Err(ErrorMotor::SinSesion) => fallas.push((ia, SinCuenta::SinSesion)),
+            Err(_) => fallas.push((ia, SinCuenta::NoContesto)),
         }
     }
     Ok(fallas)

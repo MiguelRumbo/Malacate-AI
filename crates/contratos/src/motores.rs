@@ -1,6 +1,6 @@
-//! Contrato de `motores`, versión 0.14.0.
+//! Contrato de `motores`, versión 0.15.0.
 
-use crate::capacidades::{DeCuenta, Ofrecida, SkillDada};
+use crate::capacidades::{Complemento, DeCuenta, Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -328,6 +328,11 @@ pub trait Motor: Send + Sync {
     /// Los conectores que la persona tiene en su cuenta. Abre la CLI y los saluda, sin usar ninguno ni gastar.
     fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
         Ok(Vec::new())
+    }
+    /// Los complementos instalados en su cuenta. Mientras contesta, su CLI baja a este equipo los que falten. `None`: esa
+    /// CLI no los dice.
+    fn complementos(&self) -> Result<Option<Vec<Complemento>>, ErrorMotor> {
+        Ok(None)
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor>;
     /// Las que guarda su CLI, de la más nueva a la más vieja. Solo lee: no abre el proyecto ni cambia las suyas. `None`:

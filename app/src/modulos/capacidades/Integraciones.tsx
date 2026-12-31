@@ -1,9 +1,11 @@
 import { Plus } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Capacidad, Conector, ConectorDeCuenta, EnTuEquipo, FichaConector, Ia, Skill } from "../../contratos";
+import type { Capacidad, ClaseDeHallazgo, Conector, ConectorDeCuenta, EnTuEquipo, FichaConector, Ia, SinCuenta, Skill } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
+import { Boton } from "../../ui/Boton";
 import { Menu } from "../../ui/Menu";
+import { preguntarCuentas } from "./cuenta";
 import { DetalleConector, DetalleSkill } from "./Detalle";
 import { FormularioConector } from "./FormularioConector";
 import { contar, LoQueTrae } from "./LoQueTrae";
@@ -16,18 +18,22 @@ type Props = {
   proyecto: number;
   /** Las que el proyecto permite. */
   ias: Ia[];
+  /** Las que están en este equipo, trabajen o no en el proyecto. */
+  instaladas: Ia[];
   apagadas: boolean;
+  alVerGuia: () => void;
 };
 type Panel = { que: "nuevo"; ficha?: FichaConector } | { que: "editar"; id: number } | { que: "conector"; id: number } | { que: "skill"; id: number } | { que: "trae"; ia: Ia };
 
 /** Se usa con `key` del proyecto. */
-export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
+export function Integraciones({ puente, proyecto, ias, instaladas, apagadas, alVerGuia }: Props) {
   const [conectores, setConectores] = useState<Conector[] | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [hallado, setHallado] = useState<EnTuEquipo[] | null>(null);
   const [cuenta, setCuenta] = useState<ConectorDeCuenta[]>([]);
   /** De quiénes no se pudo saber qué hay en su cuenta. `null`: no se ha preguntado. */
-  const [sinSaber, setSinSaber] = useState<Ia[] | null>(null);
+  const [sinSaber, setSinSaber] = useState<[Ia, SinCuenta][] | null>(null);
+  const [preguntando, setPreguntando] = useState(false);
   /** Agentes que se trajeron desde esta pantalla. */
   const [traidos, setTraidos] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel | null>(null);
@@ -49,7 +55,26 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
     [puente, proyecto],
   );
   useEffect(() => void releer().catch(decir), [releer, decir]);
-  useEffect(() => void puente.enTuEquipo(proyecto).then(setHallado, decir), [puente, proyecto, decir]);
+  const buscar = useCallback(() => puente.enTuEquipo(proyecto).then(setHallado), [puente, proyecto]);
+  useEffect(() => void buscar().catch(decir), [buscar, decir]);
+
+  /** Lo de las cuentas y, con lo que sus programas acaban de bajar, lo del equipo. */
+  const revisar = useCallback(
+    async (otraVez: boolean) => {
+      setPreguntando(true);
+      try {
+        setSinSaber(await preguntarCuentas(puente, otraVez));
+        await Promise.all([releer(), buscar()]);
+      } catch (e) {
+        decir(e);
+      }
+      setPreguntando(false);
+    },
+    [puente, releer, buscar, decir],
+  );
+  useEffect(() => {
+    if (!apagadas) void revisar(false);
+  }, [revisar, apagadas]);
 
   /** `haciendo`: lo que se dice mientras dura. */
   async function pedir(haciendo: string, accion: () => Promise<unknown>) {
@@ -123,17 +148,30 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
   /** Un renglón sin nada que usar: el hilo de cada IA sigue de largo. */
   const tramos = ias.map((ia) => <span key={ia} aria-hidden="true" className={`uso ia-${ia}`} />);
 
+  /** Lo que hay en su cuenta, o por qué no se sabe. */
+  const dichoDeCuenta = (ia: Ia, cosas: { clase: ClaseDeHallazgo }[]) => {
+    const servicio = t.servicios[ia];
+    if (!servicio) return t.noDice[ia];
+    const falta = sinSaber?.find(([cual]) => cual === ia)?.[1];
+    // Lo que ya se sabía se sigue viendo mientras se pregunta otra vez.
+    const que = falta ? t.faltan[falta] : contar(cosas) || (preguntando ? t.preguntando : sinSaber ? t.cuentaVacia : t.sinRevisar);
+    return t.enSuCuenta(servicio, que);
+  };
+
   /** La IA, cuánto trae y su nudo en su propia columna. */
   const filaDe = (ia: Ia) => {
     const suyas = hallado?.filter((h) => h.ia === ia) ?? [];
-    const enCuenta = cuenta.filter((c) => c.ia === ia).map(() => ({ clase: "Conector" as const }));
     const abierta = panel?.que === "trae" && panel.ia === ia;
     const llega = suyas.some((h) => h.llega === "Sola" || h.llega === "Dada");
+    const [enCuenta, enEquipo] = [true, false].map((deCuenta) => suyas.filter((h) => h.cuenta === deCuenta && h.llega !== "Apagada"));
+    const conectoresSuyos = cuenta.filter((c) => c.ia === ia).map(() => ({ clase: "Conector" as const }));
     return (
       <Fragment key={`trae-${ia}`}>
         <button type="button" className="integracion" data-origen={`trae-${ia}`} aria-expanded={abierta} onClick={() => ver(abierta ? null : { que: "trae", ia }, `trae-${ia}`)}>
           <strong>{textos.ias[ia]}</strong>
-          <small>{contar([...suyas.filter((h) => h.llega !== "Apagada"), ...enCuenta]) || t.nadaTrae}</small>
+          <small>{!hallado ? t.buscandoEquipo : contar(enEquipo!) ? t.enEquipo(contar(enEquipo!)) : t.nadaTrae}</small>
+          <small>{dichoDeCuenta(ia, [...conectoresSuyos, ...enCuenta!])}</small>
+          {!ias.includes(ia) && <small>{t.noTrabaja}</small>}
         </button>
         {ias.map((otra) => (
           <span key={otra} className={["uso", `ia-${otra}`, otra === ia && llega && "lista"].filter(Boolean).join(" ")}>
@@ -184,13 +222,23 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
         {/* Con un panel abierto, el error se dice ahí. */}
         {error && !panel && <p role="alert">{error}</p>}
         {conectores && (
-          <div className="integraciones-tabla" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${ias.length}, 132px)` }}>
+          <div className="integraciones-tabla" style={{ gridTemplateColumns: `minmax(240px, 1fr) repeat(${ias.length}, minmax(104px, 132px))` }}>
             <span />
             {ias.map((ia) => (
               <span key={ia} className={`integraciones-ia ia-${ia}`}>
                 <span className="punto" aria-hidden="true" /> {textos.ias[ia]}
               </span>
             ))}
+            <div className="integraciones-hallada">
+              <h2>
+                {t.yaTrae} <small>{t.yaTraeDetalle}</small>
+              </h2>
+              <Boton aria-disabled={preguntando} onClick={() => !preguntando && void revisar(true)}>
+                {t.revisar}
+              </Boton>
+            </div>
+            {tramos}
+            {[...ias, ...instaladas.filter((ia) => !ias.includes(ia))].map(filaDe)}
             <h2>
               {t.conectores} <small>{t.conectoresDetalle}</small>
             </h2>
@@ -211,15 +259,6 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
               <>
                 <p>{t.sinSkills}</p>
                 {tramos}
-              </>
-            )}
-            {hallado && (
-              <>
-                <h2>
-                  {t.yaTrae} <small>{t.yaTraeDetalle}</small>
-                </h2>
-                {tramos}
-                {ias.map(filaDe)}
               </>
             )}
           </div>
@@ -261,8 +300,10 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
             ia={panel.ia}
             cosas={hallado?.filter((h) => h.ia === panel.ia) ?? []}
             cuenta={cuenta.filter((c) => c.ia === panel.ia)}
-            buscada={!!sinSaber}
-            fallo={!!sinSaber?.includes(panel.ia)}
+            buscada={!!sinSaber && !preguntando}
+            falta={sinSaber?.find(([ia]) => ia === panel.ia)?.[1] ?? null}
+            preguntando={preguntando}
+            aqui={ias.includes(panel.ia)}
             tiene={tiene}
             {...comun}
             alConfigurar={(ficha) => ver({ que: "nuevo", ficha })}
@@ -273,7 +314,7 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
                 setTraidos((antes) => [...antes, h.nombre]);
               })
             }
-            alBuscarCuenta={() => void pedir(t.buscandoCuenta, async () => setSinSaber((await puente.buscarDeCuenta(proyecto)).map(([ia]) => ia)))}
+            alVerGuia={alVerGuia}
             alUsarDeCuenta={(c) => void pedir(t.guardando, () => puente.usarDeCuenta(proyecto, c.ia, c.id, !c.usa))}
             alCerrar={() => ver(null)}
           />

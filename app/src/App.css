@@ -123,6 +123,12 @@
   white-space: nowrap;
 }
 
+/* En una ventana angosta bajan de renglón. */
+.app-cabecera .pestanas {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+}
+
 .app-cabecera .app-entorno {
   flex: none;
 }

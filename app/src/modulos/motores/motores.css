@@ -331,3 +331,39 @@
 .motores-suelta span {
   flex: 1 1 320px;
 }
+
+.guia-cli,
+.guia-cli > section {
+  width: 100%;
+}
+
+.guia-cli > section {
+  padding-top: 16px;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.guia-cli h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.guia-cli small {
+  color: var(--tinta3);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.guia-cli ol {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.guia-cli li .copiable {
+  margin-top: 6px;
+}

@@ -21,8 +21,13 @@ const AJENOS: [&str; 8] = [
     "<teammate-message",
 ];
 
+/// Su carpeta de configuración.
+pub(crate) fn suya() -> Option<PathBuf> {
+    su_lugar("CLAUDE_CONFIG_DIR", ".claude")
+}
+
 pub(crate) fn carpeta() -> Option<PathBuf> {
-    su_lugar("CLAUDE_CONFIG_DIR", ".claude").map(|c| c.join("projects"))
+    suya().map(|c| c.join("projects"))
 }
 
 /// Los de `subagents` van más adentro: son de otra conversación.

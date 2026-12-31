@@ -57,7 +57,7 @@ test("RF-98: la que no tiene límite propio explica por qué, sin mostrarlo como
       gastos={{}}
       alPonerTope={vi.fn()}
       actualizar={vi.fn()}
-      alVolver={vi.fn()}
+      alVolver={vi.fn()} alVerGuia={vi.fn()}
       panel={null}
     />,
   );

@@ -1,5 +1,5 @@
-//! Contrato de `capacidades`, versión 0.5.0. Conectores y skills que se configuran una vez, y lo que cada IA ya trae. Ver los ADR
-//! 0027 y 0065.
+//! Contrato de `capacidades`, versión 0.7.0. Conectores y skills que se configuran una vez, y lo que cada IA ya trae. Ver los ADR
+//! 0027, 0065 y 0071.
 
 use crate::delegacion::Dicho;
 use crate::motores::Ia;
@@ -76,6 +76,8 @@ pub enum Capacidad {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub enum ClaseDeHallazgo {
+    /// Un plugin entero. Lo que trae va aparte, con su nombre en `plugin`.
+    Complemento,
     Conector,
     Skill,
     Agente,
@@ -113,6 +115,19 @@ pub struct EnTuEquipo {
     pub llega: Llega,
     /// Para configurarlo aquí sin escribirlo otra vez. `None` si no se entendió o llevaba una clave.
     pub ficha: Option<FichaConector>,
+    /// Su CLI la bajó de la cuenta de la persona, o es de un plugin que bajó de ahí.
+    pub cuenta: bool,
+}
+
+/// Por qué no se supo qué hay en la cuenta de una IA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum SinCuenta {
+    /// Su programa no está en este equipo.
+    SinInstalar,
+    /// Está, y nadie ha entrado en él.
+    SinSesion,
+    NoContesto,
 }
 
 /// Un conector que la persona tiene en su cuenta de esa IA, no en este equipo.
@@ -125,6 +140,14 @@ pub struct DeCuenta {
     pub direccion: String,
     /// Falso: le falta algo que la persona arregla en su cuenta, como volver a iniciar sesión.
     pub listo: bool,
+}
+
+/// Un complemento que la persona instaló en su cuenta, como lo dice su CLI.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Complemento {
+    /// `nombre@tienda`, como en `EnTuEquipo.plugin`.
+    pub id: String,
+    pub encendido: bool,
 }
 
 /// Uno de la cuenta, como lo ve la persona.
@@ -224,6 +247,8 @@ pub trait Capacidades: Send + Sync {
     fn agente_hallado(&self, ia: Ia, nombre: &str) -> Option<(PathBuf, String)>;
     /// Guarda lo que esa CLI dijo que hay en la cuenta. El que ya no está deja de usarse.
     fn anotar_cuenta(&self, ia: Ia, hay: &[DeCuenta]) -> Result<(), ErrorCapacidades>;
+    /// Lo mismo con los complementos. Vale mientras Malacate siga abierto.
+    fn anotar_complementos(&self, ia: Ia, hay: Vec<Complemento>);
     /// Los que se anotaron, de todas las IAs.
     fn de_cuenta(&self, proyecto: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades>;
     fn usar_de_cuenta(&self, proyecto: i64, ia: Ia, id: &str, si: bool) -> Result<(), ErrorCapacidades>;

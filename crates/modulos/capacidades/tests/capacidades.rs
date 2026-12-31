@@ -627,6 +627,111 @@ fn rf_119_le_da_a_cada_ia_las_suyas_que_no_carga_sola() {
 }
 
 #[test]
+fn rf_133_ensena_lo_que_claude_bajo_de_la_cuenta() {
+    let mundo = Mundo::nuevo();
+    con_plugins(&mundo);
+    let skill = |nombre: &str| SKILL.replace("revisar", nombre);
+    mundo.poner(".claude.json", r#"{"oauthAccount":{"organizationUuid":"11","accountUuid":"22"}}"#);
+    let (skills, plugins) = (".claude/skills/synced/11_22", ".claude/plugins/synced/11_22");
+    for lugar in [skills, plugins] {
+        mundo.poner(&format!("{lugar}/manifest.json"), "{}");
+    }
+    mundo.poner(&format!("{skills}/recibos/SKILL.md"), &skill("recibos"));
+    // Una que también está en este equipo: vale la de aquí.
+    mundo.poner(&format!("{skills}/propia/SKILL.md"), &skill("propia"));
+    mundo.poner(".claude/skills/propia/SKILL.md", &skill("propia"));
+    mundo.poner(&format!("{plugins}/caja/.claude-plugin/plugin.json"), "{}");
+    mundo.poner(&format!("{plugins}/caja/skills/abrir/SKILL.md"), &skill("abrir"));
+    mundo.poner(".codex/skills/.system/dibujar/SKILL.md", &skill("dibujar"));
+
+    let todo = mundo.modulo.en_tu_equipo(1);
+    let de = |ia, nombre: &str| {
+        let suyas: Vec<_> = todo.iter().filter(|h| h.ia == ia && h.nombre == nombre).collect();
+        assert!(suyas.len() < 2, "repetida: {nombre}");
+        suyas.first().map(|h| (h.cuenta, h.llega, h.plugin.as_deref()))
+    };
+    assert_eq!(de(Ia::Claude, "recibos"), Some((true, Llega::Sola, None)));
+    assert_eq!(de(Ia::Claude, "propia"), Some((false, Llega::Sola, None)));
+    assert_eq!(de(Ia::Claude, "caja:abrir"), Some((true, Llega::Sola, Some("caja@synced"))));
+    assert_eq!(de(Ia::Codex, "dibujar"), Some((false, Llega::Sola, None)));
+    assert_eq!(de(Ia::OpenCode, "recibos"), None, "es de la cuenta de Claude");
+
+    // Se puede compartir con las demás, como cualquier otra.
+    mundo.modulo.sumar_hallada(1, Ia::Claude, "recibos", &[Ia::Codex]).unwrap();
+    assert!(mundo.modulo.skills_de(1, Ia::Codex, Modo::Auto).iter().any(|s| s.nombre == "recibos"));
+}
+
+#[test]
+fn rf_133_ensena_los_plugins_de_antigravity_y_sus_carpetas_de_skills() {
+    let mundo = Mundo::nuevo();
+    let skill = |nombre: &str| SKILL.replace("revisar", nombre);
+    let uno = ".gemini/config/plugins/calendario";
+    mundo.poner(&format!("{uno}/plugin.json"), r#"{"description":"Tu agenda"}"#);
+    mundo.poner(&format!("{uno}/skills/citas/SKILL.md"), &skill("citas"));
+    mundo.poner(&format!("{uno}/mcp_config.json"), r#"{"mcpServers":{"agenda":{"serverUrl":"https://agenda.test"}}}"#);
+    mundo.poner(".gemini/config/plugins/viejo/plugin.json", "{}");
+    mundo.poner(".gemini/config/config.json", r#"{"plugins":{"viejo":{"enabled":false}}}"#);
+    mundo.poner(".gemini/config/skills/propia/SKILL.md", &skill("propia"));
+    mundo.poner(".agents/skills/comun/SKILL.md", &skill("comun"));
+    mundo.poner(".gemini/antigravity-cli/skills/de-la-cli/SKILL.md", &skill("de-la-cli"));
+    mundo.poner(".gemini/skills/vieja/SKILL.md", &skill("vieja"));
+
+    let todo = mundo.modulo.en_tu_equipo(1);
+    let suyo = |nombre: &str| {
+        let h = todo.iter().find(|h| h.ia == Ia::Antigravity && h.nombre == nombre);
+        h.map(|h| (h.clase, h.llega, h.plugin.as_deref()))
+    };
+    use ClaseDeHallazgo::{Complemento, Conector, Skill};
+    let sola = if cfg!(windows) { Llega::Dada } else { Llega::Sola };
+    let plugin = Some("calendario@antigravity");
+    assert_eq!(suyo("calendario"), Some((Complemento, Llega::Sola, plugin)));
+    assert_eq!(suyo("viejo"), Some((Complemento, Llega::Apagada, Some("viejo@antigravity"))));
+    assert_eq!(suyo("calendario:citas"), Some((Skill, sola, plugin)));
+    assert_eq!(suyo("agenda"), Some((Conector, Llega::PorConfigurar, plugin)));
+    assert_eq!(suyo("propia"), Some((Skill, sola, None)));
+    // Encerrada no llega a estas: se las da Malacate.
+    for nombre in ["comun", "de-la-cli", "vieja"] {
+        assert_eq!(suyo(nombre), Some((Skill, Llega::Dada, None)), "{nombre}");
+    }
+}
+
+#[test]
+fn rf_133_ensena_los_complementos_de_chatgpt_aunque_no_hayan_bajado() {
+    let mundo = Mundo::nuevo();
+    let tienda = "openai-curated-remote";
+    for nombre in ["tablero", "apagado"] {
+        let raiz = format!(".codex/plugins/cache/{tienda}/{nombre}/1.0.0");
+        mundo.poner(&format!("{raiz}/.codex-plugin/plugin.json"), "{}");
+        mundo.poner(&format!("{raiz}/skills/resumir/SKILL.md"), &SKILL.replace("revisar", "resumir"));
+    }
+    let mira = |nombre: &str| {
+        let todo = mundo.modulo.en_tu_equipo(1);
+        todo.into_iter().find(|h| h.ia == Ia::Codex && h.nombre == nombre).map(|h| (h.cuenta, h.llega))
+    };
+    assert_eq!(mira("apagado:resumir"), Some((true, Llega::Dada)), "sin preguntar no se sabe que está apagado");
+    let uno = |nombre: &str, encendido| Complemento { id: format!("{nombre}@{tienda}"), encendido };
+    let hay = vec![uno("tablero", true), uno("apagado", false), uno("nuevo", true)];
+    mundo.modulo.anotar_complementos(Ia::Codex, hay);
+    assert_eq!(mira("tablero"), Some((true, Llega::Sola)));
+    assert_eq!(mira("tablero:resumir"), Some((true, Llega::Dada)));
+    assert_eq!(mira("apagado:resumir"), Some((true, Llega::Apagada)));
+    assert_eq!(mira("nuevo"), Some((true, Llega::NoLlega)));
+    let dadas = mundo.modulo.skills_de(1, Ia::Codex, Modo::Auto);
+    assert_eq!(dadas.iter().filter(|s| s.nombre.ends_with("resumir")).count(), 1, "la apagada no se le da");
+}
+
+#[test]
+fn rf_133_ensena_las_carpetas_de_skills_que_la_persona_sumo() {
+    let mundo = Mundo::nuevo();
+    mundo.poner("mias/una/SKILL.md", &SKILL.replace("revisar", "una"));
+    mundo.poner(".copilot/settings.json", r#"{"skillDirectories":["~/mias","relativa"]}"#);
+    mundo.poner(".config/opencode/opencode.json", r#"{"skills":{"paths":["~/mias/una"]}}"#);
+    let todo = mundo.modulo.en_tu_equipo(1);
+    let ias: Vec<Ia> = todo.iter().filter(|h| h.nombre == "una").map(|h| h.ia).collect();
+    assert_eq!(ias, [Ia::OpenCode, Ia::Copilot]);
+}
+
+#[test]
 fn rf_122_los_conectores_de_la_cuenta_nacen_apagados() {
     let mundo = Mundo::nuevo();
     let m = &mundo.modulo;

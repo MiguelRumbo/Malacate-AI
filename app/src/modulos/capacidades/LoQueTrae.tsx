@@ -1,12 +1,14 @@
 import { useState } from "react";
-import type { ClaseDeHallazgo, ConectorDeCuenta, EnTuEquipo, FichaConector, Ia } from "../../contratos";
+import type { ClaseDeHallazgo, ConectorDeCuenta, EnTuEquipo, FichaConector, Ia, SinCuenta } from "../../contratos";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 
 const t = textos.integraciones;
-const CLASES = ["Skill", "Agente", "Conector", "Instrucciones"] as const;
+const DE_CUENTA = "@cuenta";
+const SUELTAS = "@sueltas";
+const CLASES = ["Complemento", "Skill", "Agente", "Conector", "Instrucciones"] as const;
 
 /** «69 skills, 26 agentes y 2 conectores». */
 export function contar(cosas: { clase: ClaseDeHallazgo }[]): string {
@@ -18,34 +20,39 @@ type Props = {
   ia: Ia;
   cosas: EnTuEquipo[];
   cuenta: ConectorDeCuenta[];
-  /** Ya se le preguntó a la cuenta en esta pantalla. */
+  /** Ya contestó su cuenta. */
   buscada: boolean;
-  /** No se le pudo preguntar. */
-  fallo: boolean;
+  /** Por qué no se sabe qué hay en su cuenta. */
+  falta: SinCuenta | null;
+  preguntando: boolean;
+  /** Trabaja en este proyecto. */
+  aqui: boolean;
   /** Ya está en Malacate. */
   tiene: (h: EnTuEquipo) => boolean;
   ocupado: string | null;
   error: string | null;
   alConfigurar: (ficha: FichaConector) => void;
   alTraer: (h: EnTuEquipo) => void;
-  alBuscarCuenta: () => void;
+  alVerGuia: () => void;
   alUsarDeCuenta: (c: ConectorDeCuenta) => void;
   alCerrar: () => void;
 };
 
 /** Lo que una IA tiene por su cuenta: en este equipo, por plugin, y en su cuenta. Se usa con `key` de la IA. */
-export function LoQueTrae({ ia, cosas, cuenta, buscada, fallo, tiene, ocupado, error, alConfigurar, alTraer, alBuscarCuenta, alUsarDeCuenta, alCerrar }: Props) {
+export function LoQueTrae({ ia, cosas, cuenta, buscada, falta, preguntando, aqui, tiene, ocupado, error, alConfigurar, alTraer, alVerGuia, alUsarDeCuenta, alCerrar }: Props) {
   const [texto, setTexto] = useState("");
   const nombreIa = textos.ias[ia];
   const servicio = t.servicios[ia];
   const llano = (x: string) => x.toLocaleLowerCase("es").normalize("NFD").replace(/\p{M}/gu, "");
   const busca = llano(texto.trim());
   const vistas = busca ? cosas.filter((h) => llano(`${h.nombre} ${h.detalle}`).includes(busca)) : cosas;
-  // Primero lo suelto; después, cada plugin.
-  const grupos = [...new Set(vistas.map((h) => h.plugin))].sort((a, b) => (a === null ? -1 : b === null ? 1 : a.localeCompare(b)));
+  // Primero lo de su cuenta; después lo suelto y cada plugin.
+  const grupoDe = (h: EnTuEquipo) => h.plugin ?? (h.cuenta ? DE_CUENTA : SUELTAS);
+  const orden = (g: string) => [DE_CUENTA, SUELTAS].indexOf(g) + 1 || 3;
+  const grupos = [...new Set(vistas.map(grupoDe))].sort((a, b) => orden(a) - orden(b) || a.localeCompare(b));
 
   const accion = (h: EnTuEquipo) => {
-    if (h.clase === "Instrucciones" || h.llega === "Apagada") return null;
+    if (h.clase === "Complemento" || h.clase === "Instrucciones" || h.llega === "Apagada") return null;
     if (tiene(h)) return <small>{t.yaEsta}</small>;
     const nombre = visible(h.nombre);
     if (h.clase !== "Conector")
@@ -88,11 +95,14 @@ export function LoQueTrae({ ia, cosas, cuenta, buscada, fallo, tiene, ocupado, e
       </h2>
       {error && <p role="alert">{error}</p>}
       {ocupado && <p role="status">{ocupado}</p>}
+      {!aqui && <p>{t.noTrabaja}</p>}
       {servicio && (
         <section aria-label={t.enCuenta(servicio)}>
           <h3>{t.enCuenta(servicio)}</h3>
           {cuenta.length > 0 && <p>{t.enCuentaDetalle}</p>}
-          {fallo ? <p role="alert">{t.noSePudoCuenta(nombreIa)}</p> : buscada && !cuenta.length && <p>{t.nadaEnCuenta}</p>}
+          {preguntando && <p role="status">{t.buscandoCuenta}</p>}
+          {falta ? <p role="alert">{t.noSePudo[falta](nombreIa)}</p> : buscada && !cuenta.length && <p>{t.nadaEnCuenta(servicio)}</p>}
+          {falta && falta !== "NoContesto" && <Boton onClick={alVerGuia}>{textos.guiaCli.abrir}</Boton>}
           <ul>
             {cuenta.map((c) => (
               <li key={c.id} className="integraciones-hallada">
@@ -100,26 +110,32 @@ export function LoQueTrae({ ia, cosas, cuenta, buscada, fallo, tiene, ocupado, e
                   <strong>{visible(c.nombre)}</strong>
                   {!c.listo && <small className="integraciones-para">{t.porConectar}</small>}
                 </span>
-                <Interruptor etiqueta={t.usarDeCuenta(visible(c.nombre))} encendido={c.usa} disabled={!!ocupado || (!c.listo && !c.usa)} alCambiar={() => alUsarDeCuenta(c)} />
+                <Interruptor etiqueta={t.usarDeCuenta(visible(c.nombre))} encendido={c.usa} disabled={!!ocupado || !aqui || (!c.listo && !c.usa)} alCambiar={() => alUsarDeCuenta(c)} />
               </li>
             ))}
           </ul>
-          <Boton aria-disabled={!!ocupado} onClick={alBuscarCuenta}>
-            {t.buscarCuenta}
-          </Boton>
+          {t.loQueNoSeVe[ia] && <p>{t.loQueNoSeVe[ia]}</p>}
         </section>
       )}
+      {t.noDice[ia] && <p>{t.noDice[ia]}</p>}
       {cosas.length > 8 && <input type="search" className="integraciones-busca" aria-label={t.buscarEn(nombreIa)} placeholder={t.buscarEn(nombreIa)} value={texto} onChange={(e) => setTexto(e.target.value)} />}
       {!cosas.length ? <p>{t.nadaTrae}</p> : !vistas.length ? <p>{t.sinCoincidencias}</p> : <p>{t.traerDetalle}</p>}
-      {grupos.map((plugin) => {
-        const suyas = vistas.filter((h) => h.plugin === plugin);
+      {grupos.map((grupo) => {
+        const todas = vistas.filter((h) => grupoDe(h) === grupo);
+        const complemento = todas.find((h) => h.clase === "Complemento");
+        const suyas = todas.filter((h) => h !== complemento);
+        const porBajar = complemento?.llega === "NoLlega";
+        const suelto = grupo === DE_CUENTA || grupo === SUELTAS;
+        const nombre = grupo === DE_CUENTA ? t.skillsDeCuenta(servicio ?? nombreIa) : grupo === SUELTAS ? t.sueltas : visible(grupo.split("@")[0]!);
         return (
           // Al buscar se abren todos.
-          <details key={`${plugin} ${!!busca}`} open={!!busca || grupos.length === 1 || (plugin === null && suyas.length < 8)}>
+          <details key={`${grupo} ${!!busca}`} open={!!busca || grupos.length === 1 || (suelto && suyas.length < 8)}>
             <summary>
-              <strong>{plugin === null ? t.sueltas : visible(plugin.split("@")[0]!)}</strong>
-              <small>{[contar(suyas), estado(suyas)].filter(Boolean).join(" · ")}</small>
+              <strong>{nombre}</strong>
+              <small>{[contar(suyas), !suelto && todas[0]!.cuenta && t.pluginDeCuenta, estado(suyas.length ? suyas : todas)].filter(Boolean).join(" · ")}</small>
             </summary>
+            {complemento?.detalle && <p>{visible(complemento.detalle)}</p>}
+            {complemento && !suyas.length && <p>{porBajar ? t.porBajar(nombreIa) : t.sinPartes}</p>}
             <ul>{suyas.map(fila)}</ul>
           </details>
         );

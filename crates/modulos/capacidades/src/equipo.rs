@@ -1,7 +1,7 @@
 //! Lo que cada CLI ya tiene por su cuenta. Solo lee su configuración: no abre ningún programa ni copia una clave.
 
 use crate::{ficha_valida, skills};
-use contratos::capacidades::{ClaseDeHallazgo, EnTuEquipo, FichaConector, Llega};
+use contratos::capacidades::{ClaseDeHallazgo, Complemento, EnTuEquipo, FichaConector, Llega};
 use contratos::motores::Ia;
 use nucleo::Plugin;
 use serde_json::Value;
@@ -61,6 +61,7 @@ struct Fuente {
     origen: Origen,
     /// Su nombre y si está encendido.
     plugin: Option<(String, bool)>,
+    cuenta: bool,
     raiz: Option<PathBuf>,
     rutas: Vec<PathBuf>,
 }
@@ -79,7 +80,8 @@ fn skill_llega(ia: Ia, origen: Origen, como: Como) -> Llega {
     let sola = match (ia, origen) {
         (Ia::Claude, _) | (Ia::Codex | Ia::OpenCode | Ia::Copilot, Origen::Suya) => true,
         // En Windows trabaja con una carpeta propia.
-        (Ia::Antigravity, _) => !cfg!(windows),
+        (Ia::Antigravity, Origen::Suya | Origen::Plugin) => !cfg!(windows),
+        (Ia::Antigravity, _) => !como.encerrada && !cfg!(windows),
         (_, Origen::Compartida) => !como.encerrada,
         // Malacate le apaga los plugins, que también traen ganchos y servidores, menos con Acceso completo.
         (Ia::Codex, Origen::Plugin) => como.libre && !(como.encerrada && cfg!(windows)),
@@ -94,13 +96,46 @@ fn hijos(carpeta: &Path) -> Vec<PathBuf> {
     hijos
 }
 
-fn plugins(l: &Lugares, ia: Ia) -> Vec<Plugin> {
+/// Las carpetas de skills que la persona sumó en la configuración de su CLI.
+fn sumadas(l: &Lugares, ia: Ia) -> Vec<PathBuf> {
+    let (archivos, donde) = match ia {
+        Ia::Copilot => (vec![l.copilot.join("settings.json")], "/skillDirectories"),
+        Ia::OpenCode => {
+            (["config.json", "opencode.json", "opencode.jsonc"].map(|a| l.opencode.join(a)).to_vec(), "/skills/paths")
+        }
+        Ia::Antigravity => (vec![l.gemini.join("config/skills.json")], "/entries"),
+        Ia::Claude | Ia::Codex => return Vec::new(),
+    };
+    let casa = l.agentes.parent().unwrap_or(&l.agentes);
+    let leidos: Vec<Value> = archivos.iter().map(|a| leer_json(a)).collect();
+    let dichas = leidos.iter().filter_map(|v| v.pointer(donde)?.as_array()).flatten();
+    let ruta = |d: &Value| {
+        let dicha = d.as_str().or(d["path"].as_str())?;
+        let ruta = dicha.strip_prefix("~/").map_or(PathBuf::from(dicha), |r| casa.join(r));
+        // Una relativa depende del proyecto.
+        ruta.is_absolute().then_some(ruta)
+    };
+    dichas.filter_map(ruta).collect()
+}
+
+/// `dichos`: los de la cuenta, si su CLI ya contestó.
+fn plugins(l: &Lugares, ia: Ia, dichos: &[Complemento]) -> Vec<Plugin> {
+    let mut suyos = plugins_de(l, ia);
+    for plugin in suyos.iter_mut().filter(|p| p.cuenta) {
+        let dicho = dichos.iter().find(|c| c.id == plugin.id());
+        plugin.encendido = dicho.map_or(plugin.encendido, |c| c.encendido);
+    }
+    suyos
+}
+
+fn plugins_de(l: &Lugares, ia: Ia) -> Vec<Plugin> {
     match ia {
         Ia::Claude => nucleo::plugins_de_claude(&l.claude),
         Ia::Codex => nucleo::plugins_de_codex(&l.codex, &de_codex(&config_de_codex(l)).1),
         Ia::Copilot => nucleo::plugins_de_copilot(&l.copilot),
+        Ia::Antigravity => nucleo::plugins_de_antigravity(&l.gemini.join("config")),
         // OpenCode llama así a otra cosa: programas suyos.
-        Ia::OpenCode | Ia::Antigravity => Vec::new(),
+        Ia::OpenCode => Vec::new(),
     }
 }
 
@@ -113,6 +148,7 @@ fn de_plugins(plugins: &[Plugin], ia: Ia, cuales: fn(&Plugin) -> &Vec<PathBuf>) 
         ia,
         origen: Origen::Plugin,
         plugin: Some((p.id(), p.encendido)),
+        cuenta: p.cuenta,
         raiz: Some(p.raiz.clone()),
         rutas: cuales(p).clone(),
     };
@@ -123,8 +159,19 @@ fn skills_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallado
     let compartidas = l.agentes.join("skills");
     let sueltas = match ia {
         Ia::Claude => vec![(Origen::Suya, l.claude.join("skills"))],
-        Ia::Codex => vec![(Origen::Suya, l.codex.join("skills")), (Origen::Compartida, compartidas)],
-        Ia::Antigravity => vec![(Origen::Suya, l.gemini.join("config/skills"))],
+        Ia::Codex => vec![
+            (Origen::Suya, l.codex.join("skills")),
+            // Las que Codex trae de fábrica.
+            (Origen::Suya, l.codex.join("skills/.system")),
+            (Origen::Compartida, compartidas),
+        ],
+        // Las dos últimas solo las lee su CLI, no su app.
+        Ia::Antigravity => vec![
+            (Origen::Suya, l.gemini.join("config/skills")),
+            (Origen::Compartida, compartidas),
+            (Origen::Compartida, l.gemini.join("antigravity-cli/skills")),
+            (Origen::Compartida, l.gemini.join("skills")),
+        ],
         Ia::OpenCode => vec![
             (Origen::Suya, l.opencode.join("skill")),
             (Origen::Suya, l.opencode.join("skills")),
@@ -133,8 +180,27 @@ fn skills_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallado
         ],
         Ia::Copilot => vec![(Origen::Suya, l.copilot.join("skills")), (Origen::Compartida, compartidas)],
     };
-    let suelta = |(origen, c): (Origen, PathBuf)| Fuente { ia, origen, plugin: None, raiz: None, rutas: hijos(&c) };
-    let fuentes = sueltas.into_iter().map(suelta).chain(de_plugins(plugins, ia, |p| &p.skills));
+    let suelta = |(origen, c): (Origen, PathBuf)| Fuente {
+        ia,
+        origen,
+        plugin: None,
+        cuenta: false,
+        raiz: None,
+        rutas: hijos(&c),
+    };
+    let de_sumada = |c: PathBuf| Fuente {
+        rutas: if c.join("SKILL.md").is_file() { vec![c.clone()] } else { hijos(&c) },
+        ..suelta((Origen::Compartida, PathBuf::new()))
+    };
+    // Las que Claude bajó de la cuenta. Con el mismo nombre, Claude deja la de este equipo.
+    let bajadas = nucleo::de_la_cuenta_de_claude(&l.claude, "skills").filter(|_| ia == Ia::Claude);
+    let bajadas = bajadas.map(|c| Fuente { cuenta: true, ..suelta((Origen::Suya, c)) });
+    let fuentes = sueltas
+        .into_iter()
+        .map(suelta)
+        .chain(sumadas(l, ia).into_iter().map(de_sumada))
+        .chain(bajadas)
+        .chain(de_plugins(plugins, ia, |p| &p.skills));
     let mut todas: Vec<Hallado> = Vec::new();
     for fuente in fuentes {
         for ruta in &fuente.rutas {
@@ -157,7 +223,8 @@ fn agentes_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallad
         Ia::Copilot => vec![l.copilot.join("agents")],
         Ia::Antigravity => Vec::new(),
     };
-    let suelto = |c: PathBuf| Fuente { ia, origen: Origen::Suya, plugin: None, raiz: None, rutas: hijos(&c) };
+    let suelto =
+        |c: PathBuf| Fuente { ia, origen: Origen::Suya, plugin: None, cuenta: false, raiz: None, rutas: hijos(&c) };
     // Codex no carga los agentes de sus plugins.
     let de_plugins = if ia == Ia::Codex { Vec::new() } else { de_plugins(plugins, ia, |p| &p.agentes) };
     let mut todos = Vec::new();
@@ -184,11 +251,12 @@ fn hallado(
         _ if fuente.plugin.as_ref().is_some_and(|(_, si)| !si) => Llega::Apagada,
         ClaseDeHallazgo::Skill => skill_llega(ia, fuente.origen, como),
         _ if ia == Ia::OpenCode || (ia, fuente.origen) == (Ia::Copilot, Origen::Plugin) => Llega::NoLlega,
+        _ if ia == Ia::Antigravity && cfg!(windows) => Llega::NoLlega,
         _ => Llega::Sola,
     };
     let plugin = fuente.plugin.as_ref().map(|(id, _)| id.clone());
     Hallado {
-        visto: EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha: None },
+        visto: EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha: None, cuenta: fuente.cuenta },
         ruta: Some(ruta.into()),
         raiz: fuente.raiz.clone().unwrap_or_else(|| ruta.into()),
     }
@@ -206,7 +274,7 @@ fn instrucciones_de(l: &Lugares, ia: Ia) -> Option<Hallado> {
     let ruta = candidatas.into_iter().find(|r| leer(r).is_some_and(|t| !t.trim().is_empty()))?;
     let nombre = ruta.file_name()?.to_string_lossy().into_owned();
     let (clase, detalle, llega) = (ClaseDeHallazgo::Instrucciones, String::new(), Llega::Sola);
-    let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin: None, llega, ficha: None };
+    let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin: None, llega, ficha: None, cuenta: false };
     Some(Hallado { visto, raiz: ruta.clone(), ruta: Some(ruta) })
 }
 
@@ -215,8 +283,9 @@ fn conectores_de(l: &Lugares, ia: Ia, plugins: &[Plugin]) -> Vec<Hallado> {
     let mut sumar = |nombre: &str, plugin: Option<&Plugin>, ficha| {
         let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(80).collect();
         let llega = if plugin.is_some_and(|p| !p.encendido) { Llega::Apagada } else { Llega::PorConfigurar };
+        let cuenta = plugin.is_some_and(|p| p.cuenta);
         let (clase, detalle, plugin) = (ClaseDeHallazgo::Conector, String::new(), plugin.map(Plugin::id));
-        let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha };
+        let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha, cuenta };
         todos.push(Hallado { visto, ruta: None, raiz: PathBuf::new() });
     };
     let archivos = match ia {
@@ -246,10 +315,29 @@ fn conectores_de(l: &Lugares, ia: Ia, plugins: &[Plugin]) -> Vec<Hallado> {
     todos
 }
 
-/// Todo lo que tiene esa IA en este equipo.
-pub fn buscar(l: &Lugares, ia: Ia, como: Como) -> Vec<Hallado> {
-    let plugins = plugins(l, ia);
+/// Los plugins enteros: alguno no trae nada que se pueda ver. De los de la cuenta, también los que no han bajado.
+fn complementos_de(ia: Ia, plugins: &[Plugin], dichos: &[Complemento]) -> Vec<Hallado> {
+    let uno = |id: String, encendido: bool, aqui: bool, detalle: &str, cuenta: bool| {
+        let nombre = id.split('@').next().unwrap_or_default().to_string();
+        let llega = match (encendido, aqui) {
+            (false, _) => Llega::Apagada,
+            (true, true) => Llega::Sola,
+            (true, false) => Llega::NoLlega,
+        };
+        let (clase, detalle) = (ClaseDeHallazgo::Complemento, skills::corto(detalle, 300));
+        let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin: Some(id), llega, ficha: None, cuenta };
+        Hallado { visto, ruta: None, raiz: PathBuf::new() }
+    };
+    let faltan = dichos.iter().filter(|c| !plugins.iter().any(|p| p.id() == c.id));
+    let faltan = faltan.map(|c| uno(c.id.clone(), c.encendido, false, "", true));
+    plugins.iter().map(|p| uno(p.id(), p.encendido, true, &p.detalle, p.cuenta)).chain(faltan).collect()
+}
+
+/// Todo lo que tiene esa IA en este equipo. `dichos`: los complementos de su cuenta, si su CLI ya contestó.
+pub fn buscar(l: &Lugares, ia: Ia, como: Como, dichos: &[Complemento]) -> Vec<Hallado> {
+    let plugins = plugins(l, ia, dichos);
     let mut todo: Vec<Hallado> = instrucciones_de(l, ia).into_iter().collect();
+    todo.extend(complementos_de(ia, &plugins, dichos));
     todo.extend(skills_de(l, ia, &plugins, como));
     todo.extend(agentes_de(l, ia, &plugins, como));
     todo.extend(conectores_de(l, ia, &plugins));
@@ -257,8 +345,8 @@ pub fn buscar(l: &Lugares, ia: Ia, como: Como) -> Vec<Hallado> {
 }
 
 /// Las suyas que su CLI no carga así como se abre.
-pub fn por_dar(l: &Lugares, ia: Ia, como: Como) -> Vec<Hallado> {
-    let mut suyas = skills_de(l, ia, &plugins(l, ia), como);
+pub fn por_dar(l: &Lugares, ia: Ia, como: Como, dichos: &[Complemento]) -> Vec<Hallado> {
+    let mut suyas = skills_de(l, ia, &plugins(l, ia, dichos), como);
     suyas.retain(|h| h.visto.llega == Llega::Dada);
     suyas
 }

@@ -32,7 +32,10 @@ pub use comando::{FalloComando, correr_comando};
 pub use equipo::leer_equipo;
 pub use jsonc::sin_comentarios;
 pub use nombres::{es_credencial, es_protegida};
-pub use plugins::{Plugin, catalogos_de_claude, plugins_de_claude, plugins_de_codex, plugins_de_copilot};
+pub use plugins::{
+    Plugin, catalogos_de_claude, de_la_cuenta_de_claude, plugins_de_antigravity, plugins_de_claude, plugins_de_codex,
+    plugins_de_copilot,
+};
 pub use procesos::{buscar_programa, colgar, cortar, cortar_grupo, en_su_grupo, sin_consola};
 pub use programas::{Dicho, NoCorrio, correr_programa};
 pub use registros::{cuando_fue, por_lineas};

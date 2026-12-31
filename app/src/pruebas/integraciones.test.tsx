@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
 import { App } from "../App";
-import type { Conector, EnTuEquipo, Ia, Solicitud } from "../contratos";
+import type { Conector, ConectorDeCuenta, EnTuEquipo, Ia, Solicitud } from "../contratos";
 import { textos } from "../textos/es";
 import { doble, motor, proyecto } from "./doble";
 
@@ -93,7 +93,7 @@ test("RF-50: rf_50_se_agrega_uno_y_un_error_no_borra_lo_escrito", async () => {
   await screen.findByRole("button", { name: t.encender });
 });
 
-const suyo = (cambio: Partial<EnTuEquipo> = {}): EnTuEquipo => ({ ia: "Claude", clase: "Skill", nombre: "metodo:revisar", detalle: "Revisa un cambio", plugin: "metodo@dev", llega: "Sola", ficha: null, ...cambio });
+const suyo = (cambio: Partial<EnTuEquipo> = {}): EnTuEquipo => ({ ia: "Claude", clase: "Skill", nombre: "metodo:revisar", detalle: "Revisa un cambio", plugin: "metodo@dev", llega: "Sola", ficha: null, cuenta: false, ...cambio });
 
 test("RF-119: rf_119_ensena_lo_que_ya_trae_cada_ia_y_de_donde", async () => {
   const enTuEquipo = [
@@ -106,7 +106,7 @@ test("RF-119: rf_119_ensena_lo_que_ya_trae_cada_ia_y_de_donde", async () => {
   ];
   const { usuario, puente } = await abrir({ enTuEquipo });
   // Sin pedirlo: se lee al entrar.
-  await usuario.click(await screen.findByRole("button", { name: /^Claude ?1 skill, 1 agente y 2 conectores$/ }));
+  await usuario.click(await screen.findByRole("button", { name: /^Claude ?En este equipo: 1 skill, 1 agente y 2 conectores/ }));
   const panel = within(await screen.findByRole("complementary", { name: t.trae("Claude") }));
   expect(panel.getByText(`1 skill y 1 agente · ${t.llega.Sola}`)).toBeTruthy();
   expect(panel.getByText(`1 skill · ${t.llega.Apagada("Claude")}`)).toBeTruthy();
@@ -121,14 +121,14 @@ test("RF-119: rf_119_ensena_lo_que_ya_trae_cada_ia_y_de_donde", async () => {
   await usuario.click(panel.getByRole("button", { name: `${t.configurar}: github` }));
   expect(screen.getByLabelText<HTMLInputElement>(t.nombre).value).toBe("github");
 
-  await usuario.click(screen.getByRole("button", { name: /^Codex ?1 skill$/ }));
+  await usuario.click(screen.getByRole("button", { name: /^Codex ?En este equipo: 1 skill/ }));
   expect(within(screen.getByRole("complementary", { name: t.trae("Codex") })).getByText(`1 skill · ${t.llega.Dada}`)).toBeTruthy();
 });
 
 test("RF-119: rf_119_se_busca_entre_muchas", async () => {
   const muchas = Array.from({ length: 12 }, (_, n) => suyo({ nombre: `metodo:s${n}`, detalle: n === 7 ? "Escribe la documentación" : "Otra" }));
   const { usuario } = await abrir({ enTuEquipo: muchas });
-  await usuario.click(await screen.findByRole("button", { name: /^Claude ?12 skills$/ }));
+  await usuario.click(await screen.findByRole("button", { name: /^Claude ?En este equipo: 12 skills/ }));
   const panel = within(screen.getByRole("complementary", { name: t.trae("Claude") }));
   await usuario.type(panel.getByRole("searchbox"), "documentacion");
   expect(panel.getAllByRole("listitem").map((l) => l.querySelector("strong")!.textContent)).toEqual(["s7"]);
@@ -136,32 +136,105 @@ test("RF-119: rf_119_se_busca_entre_muchas", async () => {
   expect(panel.getByText(t.sinCoincidencias)).toBeTruthy();
 });
 
-test("RF-122: rf_122_los_de_la_cuenta_se_buscan_y_se_encienden_uno_por_uno", async () => {
-  const { usuario, puente } = await abrir({ enTuEquipo: [] });
-  await usuario.click(await screen.findByRole("button", { name: new RegExp(`^Codex ?${t.nadaTrae}`) }));
-  expect(puente.buscarDeCuenta).not.toHaveBeenCalled();
-  puente.deCuenta.mockResolvedValue([
-    { ia: "Codex", id: "a", nombre: "Notas", listo: true, usa: false },
-    { ia: "Codex", id: "b", nombre: "Correo", listo: false, usa: false },
-  ]);
-  await usuario.click(boton(t.buscarCuenta));
+const deCuenta = (cambio: Partial<ConectorDeCuenta> = {}): ConectorDeCuenta => ({ ia: "Codex", id: "a", nombre: "Notas", listo: true, usa: false, ...cambio });
+
+test("RF-122: rf_122_los_de_la_cuenta_se_encienden_uno_por_uno", async () => {
+  const { usuario, puente } = await abrir({ deCuenta: [deCuenta(), deCuenta({ id: "b", nombre: "Correo", listo: false })] });
+  await usuario.click(await screen.findByRole("button", { name: /^Codex.*En tu cuenta de ChatGPT: 2 conectores/ }));
   const notas = await screen.findByRole("switch", { name: t.usarDeCuenta("Notas") });
   expect(notas.getAttribute("aria-checked")).toBe("false");
   // Al que le falta algo no se puede encender.
   expect(screen.getByRole<HTMLButtonElement>("switch", { name: t.usarDeCuenta("Correo") }).disabled).toBe(true);
   await usuario.click(notas);
   expect(puente.usarDeCuenta).toHaveBeenCalledWith(1, "Codex", "a", true);
-  // Antigravity no tiene conectores en su cuenta.
-  await usuario.click(screen.getByRole("button", { name: /^Antigravity/ }));
-  expect(screen.queryByRole("button", { name: t.buscarCuenta })).toBeNull();
 });
 
-test("RF-122: rf_122_si_no_se_pudo_preguntar_se_dice", async () => {
+test("RF-133: rf_133_al_entrar_se_pregunta_solo_a_las_cuentas_y_no_en_cada_visita", async () => {
   const { usuario, puente } = await abrir();
-  puente.buscarDeCuenta.mockResolvedValue([["Claude", "no está"]]);
-  await usuario.click(await screen.findByRole("button", { name: /^Claude ?No encontré/ }));
-  await usuario.click(boton(t.buscarCuenta));
-  expect((await screen.findByRole("alert")).textContent).toBe(t.noSePudoCuenta("Claude"));
+  await waitFor(() => expect(puente.buscarDeCuenta).toHaveBeenCalledTimes(1));
+  // Lo que sus programas acaban de bajar se vuelve a leer.
+  puente.enTuEquipo.mockResolvedValue([suyo({ nombre: "actas", plugin: null, cuenta: true })]);
+  puente.deCuenta.mockResolvedValue([deCuenta({ ia: "Claude" })]);
+  await usuario.click(boton(t.revisar));
+  await usuario.click(await screen.findByRole("button", { name: /^Claude.*En tu cuenta de Claude: 1 skill y 1 conector/ }));
+  const panel = within(screen.getByRole("complementary", { name: t.trae("Claude") }));
+  expect(panel.getByRole("switch", { name: t.usarDeCuenta("Notas") })).toBeTruthy();
+  expect(panel.getByText(t.skillsDeCuenta("Claude"))).toBeTruthy();
+  expect(panel.getByText("actas")).toBeTruthy();
+  expect(puente.buscarDeCuenta).toHaveBeenCalledTimes(2);
+
+  await usuario.click(boton(textos.pestanas.contexto));
+  await usuario.click(boton(textos.equipo.integraciones));
+  await screen.findByRole("button", { name: /^Claude.*1 skill y 1 conector/ });
+  expect(puente.buscarDeCuenta).toHaveBeenCalledTimes(2);
+});
+
+test("RF-133: rf_133_dice_que_falta_en_cada_cuenta", async () => {
+  const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()] });
+  todo.puente.buscarDeCuenta.mockResolvedValue([["Claude", "SinSesion"]]);
+  const usuario = userEvent.setup();
+  render(<App puente={todo.puente} />);
+  await usuario.click(await screen.findByRole("button", { name: textos.equipo.integraciones }));
+  await usuario.click(await screen.findByRole("button", { name: new RegExp(`^Claude.*${t.faltan.SinSesion}`) }));
+  expect((await screen.findByRole("alert")).textContent).toBe(t.noSePudo.SinSesion("Claude"));
+  // De ahí se llega al comando para entrar.
+  await usuario.click(boton(textos.guiaCli.abrir));
+  expect(await screen.findByText("claude auth login")).toBeTruthy();
+  // Al volver con la sesión abierta, se pregunta otra vez sin pulsar nada.
+  todo.puente.buscarDeCuenta.mockResolvedValue([]);
+  await usuario.click(boton(textos.equipo.integraciones));
+  await screen.findByRole("button", { name: new RegExp(`^Claude.*${t.cuentaVacia}`) });
+});
+
+test("RF-133: rf_133_salen_todas_las_ias_del_equipo_aunque_no_trabajen_en_el_proyecto", async () => {
+  const base = proyecto(1, "Uno");
+  const { usuario } = await abrir({
+    proyectos: [{ ...base, reglas: { ...base.reglas, ias: ["Claude"] } }],
+    motores: [motor(), { ...motor(), ia: "Codex" }, { ...motor(), ia: "OpenCode" }, { ...motor(), ia: "Copilot", version: null }],
+    deCuenta: [deCuenta()],
+  });
+  const codex = await screen.findByRole("button", { name: /^Codex.*1 conector/ });
+  expect(codex.textContent).toContain(t.noTrabaja);
+  expect(boton(/^OpenCode.*equipo/).textContent).toContain(t.noDice.OpenCode);
+  expect(screen.queryByRole("button", { name: /^GitHub Copilot|^Copilot/ })).toBeNull();
+  await usuario.click(codex);
+  // Se ve, y no se enciende para quien no trabaja aquí.
+  expect(screen.getByRole<HTMLButtonElement>("switch", { name: t.usarDeCuenta("Notas") }).disabled).toBe(true);
+  expect(screen.getByText(t.loQueNoSeVe.Codex!)).toBeTruthy();
+});
+
+test("RF-133: rf_133_salen_los_complementos_de_chatgpt_y_de_antigravity", async () => {
+  const uno = (ia: Ia, id: string, cambio: Partial<EnTuEquipo> = {}) => suyo({ ia, clase: "Complemento", nombre: id.split("@")[0]!, detalle: "", plugin: id, ...cambio });
+  const { usuario } = await abrir({
+    enTuEquipo: [
+      uno("Codex", "tablero@remoto", { cuenta: true, detalle: "Lleva los pendientes" }),
+      suyo({ ia: "Codex", nombre: "tablero:ordenar", plugin: "tablero@remoto", cuenta: true, llega: "Dada" }),
+      uno("Codex", "facturas@remoto", { cuenta: true, llega: "NoLlega" }),
+      uno("Codex", "correo@remoto", { cuenta: true }),
+      uno("Antigravity", "calendario@antigravity"),
+      suyo({ ia: "Antigravity", nombre: "calendario:citas", plugin: "calendario@antigravity" }),
+    ],
+    motores: [motor(), { ...motor(), ia: "Codex" }, { ...motor(), ia: "Antigravity" }],
+  });
+  await usuario.click(await screen.findByRole("button", { name: /^Codex.*En tu cuenta de ChatGPT: 3 complementos y 1 skill/ }));
+  const codex = within(screen.getByRole("complementary", { name: t.trae("Codex") }));
+  expect(codex.getByText("Lleva los pendientes")).toBeTruthy();
+  expect(codex.getByText(t.porBajar("Codex"))).toBeTruthy();
+  expect(codex.getByText(t.sinPartes)).toBeTruthy();
+  // El complemento es el título de su grupo, no una fila más.
+  expect(codex.getAllByText("tablero")).toHaveLength(1);
+  await usuario.click(boton(/^Antigravity.*En este equipo: 1 complemento y 1 skill/));
+  const antigravity = within(screen.getByRole("complementary", { name: t.trae("Antigravity") }));
+  expect(antigravity.getByText("calendario")).toBeTruthy();
+  expect(antigravity.getByText(t.noDice.Antigravity!)).toBeTruthy();
+});
+
+test("RF-133: rf_133_con_todo_apagado_no_pregunta", async () => {
+  const ajustes = { ...(await doble().puente.ajustes()), capacidades: false };
+  const { puente } = await abrir({ ajustes });
+  await screen.findByText(t.apagadas);
+  expect(boton(/^Claude/).textContent).toContain(t.sinRevisar);
+  expect(puente.buscarDeCuenta).not.toHaveBeenCalled();
 });
 
 test("RF-50: rf_50_el_permiso_ensena_lo_que_se_manda", async () => {
