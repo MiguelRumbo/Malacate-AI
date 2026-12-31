@@ -1071,3 +1071,62 @@ fn rf_101_cada_hilo_se_avisa_con_el_plan_del_que_salio() {
         .collect();
     assert!(abiertos.iter().all(|a| dichos.contains(&a.hilo.id)), "{dichos:?}");
 }
+
+#[test]
+fn rf_127_el_hilo_cuenta_sus_fallos_y_recuerda_su_trabajo() {
+    let mundo = Mundo::nuevo();
+    let quien = Envio { ia: None, modelo: None, esfuerzo: None, ..envio("arregla el pago") };
+    let nuevo = |tarea| Nuevo {
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: Envio { tarea, ..quien.clone() },
+        agente: None,
+        pull: None,
+        desde: None,
+        ciego: false,
+        ensaya: None,
+    };
+    let cae =
+        |id| esperar("se cae", || matches!(hilo(&mundo.hilos, id).estado, Estado::Interrumpido(Motivo::Error(_))));
+    mundo.claude.guion(vec![sesion("a"), falla()]);
+    let suyo = mundo.hilos.abrir(1, nuevo(Some(Tarea::Depurar))).unwrap().hilo.id;
+    cae(suyo);
+    assert_eq!(ultimo_caso(&mundo).fallos, 0);
+    mundo.claude.guion(vec![sesion("a"), falla()]);
+    mundo.continuar(suyo, None);
+    esperar("otra vez", || pedidos(&mundo) == 2);
+    cae(suyo);
+    assert_eq!(ultimo_caso(&mundo).fallos, 1);
+    mundo.claude.guion(vec![sesion("a"), texto("ya"), fin()]);
+    mundo.continuar(suyo, None);
+    quieto(&mundo, suyo);
+    assert_eq!((ultimo_caso(&mundo).fallos, ultimo_caso(&mundo).tarea), (2, Some(Tarea::Depurar)));
+
+    // Lo que se agrega después es parte del mismo trabajo, y el turno lo dice.
+    mundo.claude.guion(vec![sesion("a"), texto("más"), fin()]);
+    mundo.hilos.enviar(suyo, quien.clone()).unwrap();
+    esperar("el que sigue", || pedidos(&mundo) == 4);
+    quieto(&mundo, suyo);
+    assert_eq!((ultimo_caso(&mundo).fallos, ultimo_caso(&mundo).tarea), (0, Some(Tarea::Depurar)));
+    let eventos = mundo.hilos.historia(suyo, None, 500).unwrap();
+    let dicen = eventos.iter().filter(|e| matches!(e.contenido, Contenido::Inicio { tarea: Some(Tarea::Depurar), .. }));
+    assert_eq!(dicen.count(), 4);
+
+    // Una revisión no cambia de qué trata el hilo, y el chat principal no hereda nada.
+    mundo.claude.guion(vec![sesion("a"), texto("bien"), fin()]);
+    mundo.hilos.enviar(suyo, Envio { tarea: Some(Tarea::Revisar), ..quien.clone() }).unwrap();
+    esperar("la revisión", || pedidos(&mundo) == 5);
+    quieto(&mundo, suyo);
+    mundo.claude.guion(vec![sesion("a"), texto("más"), fin()]);
+    mundo.hilos.enviar(suyo, quien.clone()).unwrap();
+    esperar("el de después", || pedidos(&mundo) == 6);
+    quieto(&mundo, suyo);
+    assert_eq!(ultimo_caso(&mundo).tarea, Some(Tarea::Depurar));
+    mundo.claude.guion(vec![sesion("p"), texto("hola"), fin()]);
+    mundo.hilos.enviar(mundo.hilo, Envio { tarea: Some(Tarea::Depurar), ..quien.clone() }).unwrap();
+    esperar("el principal", || pedidos(&mundo) == 7 && mundo.estado() == Estado::Listo);
+    mundo.claude.guion(vec![sesion("p"), texto("hola"), fin()]);
+    mundo.hilos.enviar(mundo.hilo, quien.clone()).unwrap();
+    esperar("el principal", || pedidos(&mundo) == 8 && mundo.estado() == Estado::Listo);
+    assert_eq!(ultimo_caso(&mundo).tarea, None);
+}

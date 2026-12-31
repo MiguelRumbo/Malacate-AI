@@ -825,12 +825,12 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     hilo.situacion = situacion;
     avisar({ tipo: "Hilo", dato: { ...hilo } });
   };
-  const inicio = (ia: Ia, paquete: number | null = null): Contenido => ({ tipo: "Inicio", dato: { ia, modelo: null, esfuerzo: null, modo: "Auto", paquete } });
-  const trabajar = (hilo: number, texto: string, pedida: Ia | null) => {
+  const inicio = (ia: Ia, paquete: number | null = null, tarea: Tarea | null = null): Contenido => ({ tipo: "Inicio", dato: { ia, modelo: null, esfuerzo: null, modo: "Auto", paquete, ...(tarea && { tarea }) } });
+  const trabajar = (hilo: number, texto: string, pedida: Ia | null, tarea: Tarea | null = null) => {
     estado(hilo, { tipo: "Trabajando" });
     const ia = pedida ?? proyectos.find((p) => p.id === hilo)?.reglas.ias[0] ?? "Claude";
     hiloDe(hilo).ia = ia;
-    anotar(hilo, inicio(ia));
+    anotar(hilo, inicio(ia, null, tarea));
     relojes.set(
       hilo,
       setTimeout(() => {
@@ -997,7 +997,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       hilos.set(hilo.id, hilo);
       copias.push({ carpeta: hilo.copia!, rama: `hilo/${hilo.id}`, estado: { tipo: "Sana", dato: { cambios: 0, adelante: 0 } }, movida: Date.now() });
       anotar(hilo.id, { tipo: "Mensaje", dato: envio.texto });
-      trabajar(hilo.id, envio.texto, envio.ia);
+      trabajar(hilo.id, envio.texto, envio.ia, envio.tarea);
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
     },
     async sugerirPreparar() {

@@ -1258,3 +1258,13 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en la app en Linux, con datos de ejemplo:** Aislamiento en claro y en oscuro; elegir ventana en oscuro. Pantalla, 316 de 316. El README ya enseña Aislamiento también en oscuro.
 **Sin comprobar:** Windows, donde dibuja otro navegador.
+
+## 2026-12-31: el tipo de trabajo elige la IA (RF-125 a RF-127)
+
+- [MiguelRumbo] Que la IA de cada tarea se elija en automático; preguntó si con un modelo pequeño dentro de Malacate o dándole la herramienta a la IA principal. Con el análisis delante, construirlo en una rama aparte.
+- [Claude] Ninguno de los dos: quien escribe dice el tipo y las reglas eligen → [ADR 0068](adr/0068-el-tipo-de-trabajo-elige-la-ia.md), con [lo medido](investigacion/2026-12-31-elegir-la-ia-sola.md).
+- [Claude] Los menús que abren hacia arriba ahora miran si caben: con la conversación corta, el de «Corregir» quedaba cortado.
+
+**Comprobado en Linux, con motores simulados y sin gastar mensajes:** pantalla, 323 de 323; Rust, 856 de 857; clippy, formato y tipos limpios. La ventana compilada, en claro y en oscuro con datos de ejemplo.
+**La que no pasó:** `leer_no_ejecuta_nada_del_repositorio`, de `git`, que aquí no se tocó. En esa máquina de la nube, Git no llega a usar `fsmonitor` y la prueba se queda sin su control.
+**Sin comprobar:** IAs reales, Windows, y cuánto acierta la propuesta con el uso.

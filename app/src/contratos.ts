@@ -271,7 +271,7 @@ otros: Array<string>, reglas: Reglas, };
 
 export type ErrorProyectos = { "tipo": "CarpetaEnUso", "dato": { proyecto: string, } } | { "tipo": "CarpetaInvalida", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NombreVacio" } | { "tipo": "NoExiste" } | { "tipo": "ReglaInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
-export type PorQue = "SinCuota" | "APeticion" | "Reglas";
+export type PorQue = "SinCuota" | "APeticion" | "Reglas" | "Fallos";
 
 export type Tarea = "Planear" | "Implementar" | "Reorganizar" | "Depurar" | "Revisar" | "Diseno" | "Terminal" | "Investigar" | "Documentar" | "Pruebas" | "Sencilla" | "Otra";
 
@@ -550,7 +550,11 @@ paquete: number | null,
 /**
  * El texto de la regla de reparto que la eligió.
  */
-regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
+regla?: string, 
+/**
+ * El tipo de trabajo con que se repartió.
+ */
+tarea?: Tarea, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
 /**
  * Milisegundos Unix.
  */

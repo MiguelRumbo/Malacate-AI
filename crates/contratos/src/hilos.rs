@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.26.0.
+//! Contrato de `hilos`, versión 0.27.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -229,6 +229,10 @@ pub enum Contenido {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         regla: Option<String>,
+        /// El tipo de trabajo con que se repartió.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        tarea: Option<Tarea>,
     },
     /// El nudo: cambió la IA.
     Relevo {

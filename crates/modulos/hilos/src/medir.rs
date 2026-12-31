@@ -85,7 +85,7 @@ fn medir(turno: i64, hilo: i64, proyecto: i64, dicha: Option<Tarea>, eventos: &[
         if let Contenido::Espero { desde } = evento.contenido {
             espero = evento.cuando - desde;
         }
-        if let Contenido::Inicio { ia, modelo, esfuerzo, modo, .. } = &evento.contenido {
+        if let Contenido::Inicio { ia, modelo, esfuerzo, modo, tarea, .. } = &evento.contenido {
             medicion = Some(Medicion {
                 turno,
                 hilo,
@@ -95,7 +95,7 @@ fn medir(turno: i64, hilo: i64, proyecto: i64, dicha: Option<Tarea>, eventos: &[
                 esfuerzo: esfuerzo.clone(),
                 modo: *modo,
                 // Solo si cada escritura pregunta se sabe todo lo que cambió.
-                tarea: dicha.or_else(|| por_archivos(eventos).filter(|_| *modo == Modo::Preguntar)),
+                tarea: dicha.or(*tarea).or_else(|| por_archivos(eventos).filter(|_| *modo == Modo::Preguntar)),
                 inicio: evento.cuando,
                 fin,
                 primer_texto: None,
@@ -171,7 +171,15 @@ mod pruebas {
     }
 
     fn en_modo(modo: Modo) -> Contenido {
-        Contenido::Inicio { ia: Ia::Claude, modelo: None, esfuerzo: None, modo, paquete: None, regla: None }
+        Contenido::Inicio {
+            ia: Ia::Claude,
+            modelo: None,
+            esfuerzo: None,
+            modo,
+            paquete: None,
+            regla: None,
+            tarea: None,
+        }
     }
 
     #[test]

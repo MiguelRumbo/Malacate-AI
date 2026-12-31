@@ -4,11 +4,11 @@ import type { Motor, Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
-import { esHoy, hora } from "../../ui/hora";
 import { Interruptor } from "../../ui/Interruptor";
 import { Menu } from "../../ui/Menu";
 import { Preparar } from "./Preparar";
 import { AbrirHilos } from "./AbrirHilos";
+import { Respuesta } from "./Respuesta";
 import "./reparto.css";
 
 const t = textos.quien;
@@ -325,21 +325,4 @@ function Ensayo({ puente, proyecto, nombreModelo }: Pick<Props, "puente" | "proy
       {error && <p role="alert">{error}</p>}
     </section>
   );
-}
-
-const cuando = (segundos: number) => (esHoy(segundos) ? textos.nudo.hoy : textos.nudo.otroDia)(hora(segundos)).toLowerCase();
-
-function Respuesta({ eleccion: e, nombreModelo }: { eleccion: Eleccion; nombreModelo: Props["nombreModelo"] }) {
-  if (e.tipo === "Trabaja") {
-    const { ia, modelo, regla } = e.dato;
-    return (
-      <>
-        <strong>{t.hace(textos.ias[ia], nombreModelo(ia, modelo))}</strong>
-        <p>{regla ? t.porRegla(visible(regla)) : t.sinRegla}</p>
-      </>
-    );
-  }
-  if (e.tipo === "Espera") return <p>{t.espera(textos.ias[e.dato.ia], cuando(e.dato.hasta))}</p>;
-  if (e.tipo === "SinCuota") return <p>{e.dato.reinicio === null ? t.sinCuota : t.sinCuotaHasta(cuando(e.dato.reinicio))}</p>;
-  return <p>{e.tipo === "Pregunta" ? t.pregunta : e.tipo === "SinModo" ? t.sinModo : t.sinPermitidas}</p>;
 }

@@ -1,4 +1,4 @@
-//! Contrato de `reparto`, versión 0.3.0.
+//! Contrato de `reparto`, versión 0.4.0.
 
 use crate::motores::{Ia, Modelo};
 use crate::proyectos::Relevo;
@@ -17,6 +17,8 @@ pub struct Caso {
     pub intentadas: Vec<Ia>,
     /// La que hizo el último turno.
     pub actual: Option<Ia>,
+    /// Cuántas veces seguidas acabó mal el trabajo de `actual` en esta conversación.
+    pub fallos: u8,
     /// La que eligió la persona.
     pub pedida: Option<Ia>,
     pub relevo: Relevo,
@@ -156,7 +158,12 @@ pub enum PorQue {
     APeticion,
     /// Cambió la lista del proyecto, su orden, o la otra no ofrece el modo.
     Reglas,
+    /// La otra falló `FALLOS` veces seguidas.
+    Fallos,
 }
+
+/// Con estos seguidos, el siguiente mensaje lo lleva otra IA.
+pub const FALLOS: u8 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "tipo", content = "dato")]

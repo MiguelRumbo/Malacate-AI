@@ -8,6 +8,7 @@ mod conectores;
 mod deshacer;
 mod dirigir;
 mod espacio;
+mod fallos;
 mod imagenes;
 mod lugares;
 mod manual;
@@ -353,6 +354,9 @@ impl Interno {
         if salida.sola || salida.tarde || espera_sola(&hilo.estado) || autor != Autor::Persona {
             envio.modo = menor(envio.modo, proyecto.reglas.modo);
         }
+        if envio.tarea.is_none() {
+            envio.tarea = self.tarea_del_hilo(&hilo)?;
+        }
         Ok(Some((hilo, proyecto, envio, autor)))
     }
 
@@ -367,6 +371,7 @@ impl Interno {
         caso.agotadas.retain(|(ia, _)| salida.forzada != Some(*ia));
         caso.intentadas.clone_from(&salida.intentadas);
         caso.actual = self.repo.ultima_ia(hilo)?;
+        caso.fallos = fallos::seguidos(&self.repo.acabados(hilo, fallos::TURNOS)?);
         caso.pedida = pedida;
         if envio.tarea == Some(Tarea::Revisar) {
             let inicio = match self.repo.hilo(hilo)?.padre {
@@ -401,6 +406,7 @@ impl Interno {
             agotadas,
             intentadas: Vec::new(),
             actual: None,
+            fallos: 0,
             pedida: None,
             relevo: proyecto.reglas.relevo,
             tarea,

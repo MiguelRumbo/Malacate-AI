@@ -1,7 +1,7 @@
 # Módulo `reparto`
 
 - Estado: relevo (corte 1B) y reglas de reparto (corte 2B) construidos; falta que `hilos` y la pantalla los usen y probarlo con IAs reales
-- Contrato: `crates/contratos/src/reparto.rs` · versión 0.3.0
+- Contrato: `crates/contratos/src/reparto.rs` · versión 0.4.0
 - Código: `crates/modulos/reparto/` · pantalla: el menú de IAs, en `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
 
@@ -15,7 +15,7 @@ Es la única puerta que decide quién trabaja: al empezar, al delegar y al relev
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona, las reglas de relevo, el tipo de tarea, la empresa que construyó, las reglas de reparto, los modelos de cada IA y lo gastado | `Eleccion`: trabaja una IA (con modelo, esfuerzo, texto de la regla que decidió, y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
+| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona, las reglas de relevo, el tipo de tarea, la empresa que construyó, las reglas de reparto, los modelos de cada IA, lo gastado y cuántas veces seguidas falló la actual | `Eleccion`: trabaja una IA (con modelo, esfuerzo, texto de la regla que decidió, y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
 
 Es una **función sin efectos**: recibe todo como dato, incluidas las cuotas, y las mismas entradas dan la misma respuesta.
 
@@ -45,6 +45,9 @@ Ninguna: `hilos` le pasa todo.
 5. Con «otra empresa» y sabiendo quién construyó, se quita a esa empresa. Se mira el modelo ya resuelto: el Claude de Antigravity es de Anthropic; sin modelo, Antigravity cuenta como Google. En OpenCode y Copilot, un modelo que no es de Anthropic, OpenAI ni Google cuenta como «otra» empresa. Lo que pide la persona no se quita.
 6. Trabaja la primera con cuota que no se haya intentado ya con este mensaje. Si no queda ninguna, espera a la que vuelva antes; si no puede y fue «otra empresa» quien quitó a alguna, pregunta; si no, se detiene.
 7. Si hay que cambiar de IA por falta de cuota y el proyecto no releva solo, pregunta.
+8. **Con dos fallos seguidos** de la actual, y si el proyecto releva solo, sigue otra: primero las demás de la regla, después las del proyecto y al final ella misma, por si es la única con cuota. «Sencilla» se trata entonces como implementar, y la misma IA puede seguir con su modelo fuerte. La que pidió la persona gana siempre ([ADR 0068](../adr/0068-el-tipo-de-trabajo-elige-la-ia.md)).
+
+**De dónde sale el tipo.** Lo dice quien propone los hilos, el agente o el pipeline. En «Abrir hilo» se propone por palabras y la persona lo cambia (`app/src/modulos/reparto/sugerir.ts`). Un mensaje que no lo dice usa el de su hilo; en el chat principal, ninguno.
 
 **Modelo y esfuerzo.** La regla pide una familia (`opus`): primero el id igual, después el primer id o nombre que la contenga, sin distinguir mayúsculas. Si no está, va el modelo de fábrica y el turno sigue. El esfuerzo solo va si el modelo hallado lo ofrece (sin familia, va tal cual). Si la persona pidió la IA, no van modelo, esfuerzo ni regla.
 
@@ -73,8 +76,8 @@ De las [doce reglas propuestas](../investigacion/virtudes-ia.md#reglas-de-fábri
 | Propuesta | Por qué no |
 |---|---|
 | 7. Haiku no automatiza la terminal | Ninguna regla de fábrica lleva Haiku a la terminal; una regla dice a quién usar, no a quién prohibir |
-| 8. El modelo más caro solo tras un fallo; preguntar si cuesta aparte | `Caso` no dice si algo falló ni qué cuesta dinero |
-| 9. Esfuerzo medio; subirlo tras un fallo | `Caso` no cuenta fallos; las de fábrica dejan el esfuerzo de cada CLI |
+| 8. El modelo más caro solo tras un fallo; preguntar si cuesta aparte | Tras dos fallos cambia la IA, pero `Caso` no dice qué modelo es más caro ni qué cuesta dinero |
+| 9. Esfuerzo medio; subirlo tras un fallo | Las de fábrica dejan el esfuerzo de cada CLI |
 | 11. Con solo modelos débiles para algo delicado, esperar o preguntar | No hay dato de qué modelo es débil ni qué tarea es delicada |
 | 12. Tres ayudantes y nunca dos en la misma copia | Es un límite que aplica la app ([`delegacion`](delegacion.md)), no una elección |
 
@@ -104,4 +107,6 @@ Malacate avisa cuando sus resultados contradigan una regla. No se concluye nada 
 ## Pendientes y riesgos
 
 - Las virtudes de cada IA cambian con cada versión.
+- El cambio tras dos fallos va a la siguiente de la regla, que no siempre es más fuerte.
+- La propuesta por palabras acertó 29 de 31 en hilos nuevos y 6 de 10 en mensajes largos ([medición](../investigacion/2026-12-31-elegir-la-ia-sola.md)). Falta verla en uso.
 - Con tipo de tarea, `hilos` debe pasar en `actual` la IA que acaba de fallar en el mismo turno; sin ella el cambio no deja nudo ni pregunta.

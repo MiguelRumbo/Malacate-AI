@@ -1,6 +1,6 @@
 import { ArrowDown, GitFork } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { Envio, Evento, Hilo, Ia } from "../../contratos";
+import type { Envio, Evento, Hilo, Ia, Tarea } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Anillo } from "../../ui/Anillo";
@@ -30,6 +30,8 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   permisos: ReactNode;
   hayPermiso: boolean;
   alRevisarIas: () => void;
+  /** Para corregir lo que decidió el reparto en el último turno. */
+  corregir: (hecho: { turno: number; ia: Ia; tarea: Tarea }) => ReactNode;
   /** Abre otro hilo desde ese turno. */
   alBifurcar: (turno: number) => Promise<void>;
   /** A quién le llega lo que se escribe. Sin `hilo`, al chat del proyecto. */
@@ -155,6 +157,9 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     }
   }
 
+  const hecho = turnos.at(-1)?.[1].find((e) => e.contenido.tipo === "Inicio")?.contenido;
+  const corrige = hecho?.tipo === "Inicio" && hecho.dato.tarea && hilo.copia !== null && hilo.padre === null && !enMarcha ? { ia: hecho.dato.ia, tarea: hecho.dato.tarea } : null;
+
   const [bifurcando, setBifurcando] = useState(false);
   async function bifurcar(turno: number) {
     setBifurcando(true);
@@ -208,6 +213,11 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               nombreModelo={props.nombreModelo}
               LineaPermiso={props.LineaPermiso}
             />
+            {corrige && i === turnos.length - 1 && (
+              <Riel ia={corrige.ia} trabajando={false}>
+                {props.corregir({ turno, ...corrige })}
+              </Riel>
+            )}
             {hilo.padre === null && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
               <button type="button" className="hilo-bifurcar" disabled={bifurcando} title={textos.bifurcar.detalle} onClick={() => void bifurcar(turno)}>
                 <GitFork size={13} aria-hidden="true" />

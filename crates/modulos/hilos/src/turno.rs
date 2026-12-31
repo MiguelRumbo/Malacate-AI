@@ -582,7 +582,7 @@ impl Interno {
             Autor::Persona if antes.padre.is_some() && envio.tarea.is_some() => "la IA que te llamó",
             Autor::Persona => "la persona",
         };
-        let Envio { texto, ia: para, modelo, esfuerzo, modo, imagenes, formato, revisor, .. } = envio;
+        let Envio { texto, ia: para, modelo, esfuerzo, modo, tarea, imagenes, formato, revisor } = envio;
         // Un revisor trabaja en una sesión de paso: ni sigue la de esa IA ni la reemplaza.
         let sesion = if revisor.is_some() { None } else { self.repo.sesion(hilo, ia).map_err(fallo)? };
         // Lo que ya recibió una IA no se le repite: podría hacerlo dos veces.
@@ -683,7 +683,7 @@ impl Interno {
             }),
             (!salida.sola && !imagenes.is_empty()).then_some(Contenido::Imagenes(imagenes)),
             releva.map(|(de, por_que)| Contenido::Relevo { de, a: ia, por_que }),
-            Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id), regla }),
+            Some(Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete: paquete.map(|p| p.id), regla, tarea }),
         ]
         .into_iter()
         .flatten()

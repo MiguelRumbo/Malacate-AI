@@ -94,3 +94,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.corregir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--tinta3);
+  font-size: 12px;
+}
+
+.corregir [role="status"]:empty {
+  display: none;
+}

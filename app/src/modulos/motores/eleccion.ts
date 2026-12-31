@@ -1,7 +1,7 @@
-import type { Ia, Modo } from "../../contratos";
+import type { Ia, Modo, Tarea } from "../../contratos";
 import type { Motor } from "../../puente";
 
-export type Eleccion = { ia: Ia | null; modelo: string | null; esfuerzo: string | null; modo: Modo };
+export type Eleccion = { ia: Ia | null; modelo: string | null; esfuerzo: string | null; modo: Modo; tarea?: Tarea };
 
 export const usable = (motor: Motor) => motor.version !== null && motor.modos.length > 0;
 
@@ -29,7 +29,7 @@ export function eleccionValida(motores: Motor[], ias: Ia[], ultima: Ia | null, p
   if (!puede(motor, pedido)) return { ia, motor, eleccion: null };
   const modelo = suya ? motor.modelos.find((m) => m.id === elegida.modelo) : undefined;
   const esfuerzo = elegida.esfuerzo && modelo?.esfuerzos.includes(elegida.esfuerzo) ? elegida.esfuerzo : null;
-  const eleccion: Eleccion = { ia: suya, modelo: modelo?.id ?? null, esfuerzo, modo: modoPara(motor, pedido)! };
+  const eleccion: Eleccion = { ia: suya, modelo: modelo?.id ?? null, esfuerzo, modo: modoPara(motor, pedido)!, ...(elegida.tarea && { tarea: elegida.tarea }) };
   return { ia, motor, eleccion };
 }
 
