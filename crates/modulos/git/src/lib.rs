@@ -414,8 +414,7 @@ impl Repo {
             .arg(argumento("--work-tree=", &self.carpeta))
             .args(ajustes_de_orden)
             .args(orden);
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
+        nucleo::sin_consola(&mut git);
         git
     }
 }

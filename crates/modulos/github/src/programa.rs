@@ -55,8 +55,7 @@ pub fn correr_hasta(
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut orden, 0x0800_0000);
+    nucleo::sin_consola(&mut orden);
     let mut hijo = orden.spawn().map_err(|_| ErrorGitHub::SinPrograma)?;
     let entrada = entrada.to_string();
     let mut tubo = hijo.stdin.take();

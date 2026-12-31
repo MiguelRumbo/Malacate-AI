@@ -29,7 +29,7 @@ pub use comando::{FalloComando, correr_comando};
 pub use equipo::leer_equipo;
 pub use jsonc::sin_comentarios;
 pub use nombres::{es_credencial, es_protegida};
-pub use procesos::{buscar_programa, colgar, cortar, cortar_grupo, en_su_grupo};
+pub use procesos::{buscar_programa, colgar, cortar, cortar_grupo, en_su_grupo, sin_consola};
 pub use programas::{Dicho, NoCorrio, correr_programa};
 pub use respaldos::{Limpieza, Respaldos};
 pub use rusqlite;

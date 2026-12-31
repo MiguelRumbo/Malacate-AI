@@ -33,6 +33,7 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | función | `tapar` | texto | el mismo texto con los secretos reconocibles tapados | |
 | función | `correr_comando` | `Aislamiento`, proyecto, orden, carpeta y cuándo cortar | nada. Corre lo que la persona escribió, con el bloqueo del proyecto y hasta 15 minutos; al salir corta todo lo que abrió | `FalloComando` |
 | función | `buscar_programa`, `correr_programa` | nombre; orden, hora límite y tope | un programa del `PATH`, y lo que contestó, sin consola y sin poder preguntar. Al pasarse corta todo su grupo | `NoCorrio` |
+| función | `sin_consola`, `en_su_grupo` | `Command` | lo mismo, para que Windows no le abra una ventana de terminal. Todo programa pasa por una de las dos; una prueba lee el código y falla si alguno no lo hace (RF-111) | |
 
 También reexporta `rusqlite`, para que los módulos usen la misma versión.
 
