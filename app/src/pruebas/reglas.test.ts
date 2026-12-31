@@ -61,3 +61,8 @@ test("rf_47_sin_movimiento", () => {
   expect(movimientos).toBeGreaterThan(0);
   expect(leer("ui/Riel.css")).toMatch(/no-preference[\s\S]*animation:[^;]*latido[^;]*infinite/);
 });
+
+test("lo no elegido no parece elegido en oscuro", () => {
+  // WebKit en Linux rellena lo no elegido con el color que contrasta con el acento: con el azul de fábrica, blanco.
+  expect(leer("ui/tokens.css")).toMatch(/:root \{[^}]*accent-color: var\(--tinta\);/);
+});

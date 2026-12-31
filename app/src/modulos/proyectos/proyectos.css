@@ -205,7 +205,6 @@
 .proyectos-nuevo input[type="checkbox"] {
   flex: none;
   margin: 0;
-  accent-color: var(--tinta);
 }
 
 .proyectos-nuevo .confianza {

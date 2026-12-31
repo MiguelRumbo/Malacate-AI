@@ -331,3 +331,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Crea los proyectos de prueba en la carpeta de la persona, no en la temporal.
 - **Cómo detectarlo:** `unable to write file … .git/objects … Permission denied`.
 - **Origen:** docs/BITACORA.md (2026-12-29) · [Claude]
+
+## L-0037 · Lo que dibuja el sistema cambia de un sistema a otro
+- **Estado:** activa
+- **Fecha:** 2026-12-30 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** En Linux con tema oscuro, los modos de aislamiento sin elegir parecían elegidos. Las pruebas de la pantalla no lo ven: no dibujan.
+- **Causa:** Cada pantalla ponía, o no, el color de acento de sus opciones, y WebKit rellena lo no elegido según ese color.
+- **Regla:** El color de opciones y casillas sale de `ui/tokens.css`, no de cada módulo. Una pantalla con controles del sistema se mira en Linux, en claro y en oscuro.
+- **Cómo detectarlo:** `lo no elegido no parece elegido en oscuro`, en `reglas.test.ts`, y una captura en cada tema.
+- **Origen:** docs/BITACORA.md (2026-12-30) · [Claude]
