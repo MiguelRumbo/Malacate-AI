@@ -969,11 +969,16 @@ mod pruebas {
         assert!(!csv.contains("tienda") && hijos.iter().all(|h| !csv.contains(h.titulo.as_deref().unwrap())), "{csv}");
 
         let historia = || taller.hilos.historia(principal, None, 200).unwrap();
-        // RF-101 y RF-102: los abre, entregan y sigue una vez.
+        // RF-101 y RF-102: los abre, entregan y sigue solo. RF-116: puede contar cada uno al acabar.
         taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
         let cuantos = |c: fn(&Contenido) -> bool| historia().iter().filter(|e| c(&e.contenido)).count();
-        esperar("que siga solo", || (cuantos(|c| matches!(c, Contenido::Retoma(_))) == 1).then_some(()));
-        esperar("el fin", quietos);
+        let ultimo = |c: fn(&Contenido) -> bool| historia().iter().rfind(|e| c(&e.contenido)).map_or(0, |e| e.numero);
+        esperar("que cuente al último", || {
+            let entrega = ultimo(|c| matches!(c, Contenido::Entrega(_)));
+            let siguio = ultimo(|c| matches!(c, Contenido::Retoma(_))) > entrega;
+            // Lo que se envíe con el turno en marcha se le agrega a ese turno.
+            (siguio && todos().len() == 5 && quietos().is_some()).then_some(())
+        });
         assert_eq!((todos().len(), cuantos(|c| matches!(c, Contenido::Entrega(_)))), (5, 2));
         let antes = historia().last().unwrap().numero;
 
