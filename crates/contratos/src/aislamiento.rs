@@ -128,7 +128,7 @@ impl std::fmt::Display for ErrorAislamiento {
             Self::SinSoporte(por_que) => write!(
                 f,
                 "Este proyecto pide un bloqueo real y este equipo no puede darlo: {por_que}. No se abrió nada. Se \
-                 cambia en Ajustes › Aislamiento"
+                 cambia en los ajustes del proyecto, en Aislamiento"
             ),
             Self::RutaInvalida(cual) => write!(f, "No se puede usar esa ruta: {cual}"),
             Self::SitioInvalido(cual) => write!(f, "Ese sitio no se entiende: {cual}"),

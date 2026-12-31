@@ -58,7 +58,7 @@ pub fn casa(datos: &Path) -> PathBuf {
     let servidores = json!({"mcpServers": {
         "github": {"command": "npx", "args": ["-y", "servidor-github"], "env": {"GITHUB_TOKEN": "x"}},
         "notas": {"type": "http", "url": "https://notas.example/mcp"},
-    }});
+    }, "oauthAccount": {"organizationUuid": "aaaa", "accountUuid": "bbbb"}});
     let suyo = |cual: &str| casa.join(".claude/plugins/cache/equipo").join(cual).display().to_string();
     let instalados = json!({"plugins": {
         "revisor@equipo": [{"installPath": suyo("revisor")}], "viejo@equipo": [{"installPath": suyo("viejo")}],
@@ -88,6 +88,12 @@ pub fn casa(datos: &Path) -> PathBuf {
                 .into(),
         ),
         (".claude/skills/recibos/SKILL.md".into(), hoja("Recibos", "Escribe recibos con IVA y folio")),
+        // Lo que Claude Code baja de la cuenta.
+        (".claude/skills/synced/aaaa_bbbb/manifest.json".into(), "{}".into()),
+        (".claude/skills/synced/aaaa_bbbb/actas/SKILL.md".into(), hoja("actas", "Convierte notas de una reunión en un acta")),
+        (".claude/plugins/synced/aaaa_bbbb/manifest.json".into(), "{}".into()),
+        (".claude/plugins/synced/aaaa_bbbb/marca/.claude-plugin/plugin.json".into(), json!({"name": "marca"}).to_string()),
+        (".claude/plugins/synced/aaaa_bbbb/marca/skills/tono/SKILL.md".into(), hoja("tono", "Escribe con el tono de la marca")),
         (".agents/skills/bitacora/SKILL.md".into(), hoja("bitacora", "Anota lo que se decidió y por qué")),
         (".config/opencode/agent/probador.md".into(), hoja("probador", "Corre las pruebas y dice qué falló")),
     ];

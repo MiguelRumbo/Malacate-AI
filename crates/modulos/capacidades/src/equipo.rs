@@ -61,6 +61,7 @@ struct Fuente {
     origen: Origen,
     /// Su nombre y si está encendido.
     plugin: Option<(String, bool)>,
+    cuenta: bool,
     raiz: Option<PathBuf>,
     rutas: Vec<PathBuf>,
 }
@@ -113,6 +114,7 @@ fn de_plugins(plugins: &[Plugin], ia: Ia, cuales: fn(&Plugin) -> &Vec<PathBuf>) 
         ia,
         origen: Origen::Plugin,
         plugin: Some((p.id(), p.encendido)),
+        cuenta: p.cuenta,
         raiz: Some(p.raiz.clone()),
         rutas: cuales(p).clone(),
     };
@@ -123,7 +125,12 @@ fn skills_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallado
     let compartidas = l.agentes.join("skills");
     let sueltas = match ia {
         Ia::Claude => vec![(Origen::Suya, l.claude.join("skills"))],
-        Ia::Codex => vec![(Origen::Suya, l.codex.join("skills")), (Origen::Compartida, compartidas)],
+        Ia::Codex => vec![
+            (Origen::Suya, l.codex.join("skills")),
+            // Las que Codex trae de fábrica.
+            (Origen::Suya, l.codex.join("skills/.system")),
+            (Origen::Compartida, compartidas),
+        ],
         Ia::Antigravity => vec![(Origen::Suya, l.gemini.join("config/skills"))],
         Ia::OpenCode => vec![
             (Origen::Suya, l.opencode.join("skill")),
@@ -133,8 +140,18 @@ fn skills_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallado
         ],
         Ia::Copilot => vec![(Origen::Suya, l.copilot.join("skills")), (Origen::Compartida, compartidas)],
     };
-    let suelta = |(origen, c): (Origen, PathBuf)| Fuente { ia, origen, plugin: None, raiz: None, rutas: hijos(&c) };
-    let fuentes = sueltas.into_iter().map(suelta).chain(de_plugins(plugins, ia, |p| &p.skills));
+    let suelta = |(origen, c): (Origen, PathBuf)| Fuente {
+        ia,
+        origen,
+        plugin: None,
+        cuenta: false,
+        raiz: None,
+        rutas: hijos(&c),
+    };
+    // Las que Claude bajó de la cuenta. Con el mismo nombre, Claude deja la de este equipo.
+    let bajadas = nucleo::de_la_cuenta_de_claude(&l.claude, "skills").filter(|_| ia == Ia::Claude);
+    let bajadas = bajadas.map(|c| Fuente { cuenta: true, ..suelta((Origen::Suya, c)) });
+    let fuentes = sueltas.into_iter().map(suelta).chain(bajadas).chain(de_plugins(plugins, ia, |p| &p.skills));
     let mut todas: Vec<Hallado> = Vec::new();
     for fuente in fuentes {
         for ruta in &fuente.rutas {
@@ -157,7 +174,8 @@ fn agentes_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallad
         Ia::Copilot => vec![l.copilot.join("agents")],
         Ia::Antigravity => Vec::new(),
     };
-    let suelto = |c: PathBuf| Fuente { ia, origen: Origen::Suya, plugin: None, raiz: None, rutas: hijos(&c) };
+    let suelto =
+        |c: PathBuf| Fuente { ia, origen: Origen::Suya, plugin: None, cuenta: false, raiz: None, rutas: hijos(&c) };
     // Codex no carga los agentes de sus plugins.
     let de_plugins = if ia == Ia::Codex { Vec::new() } else { de_plugins(plugins, ia, |p| &p.agentes) };
     let mut todos = Vec::new();
@@ -188,7 +206,7 @@ fn hallado(
     };
     let plugin = fuente.plugin.as_ref().map(|(id, _)| id.clone());
     Hallado {
-        visto: EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha: None },
+        visto: EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha: None, cuenta: fuente.cuenta },
         ruta: Some(ruta.into()),
         raiz: fuente.raiz.clone().unwrap_or_else(|| ruta.into()),
     }
@@ -206,7 +224,7 @@ fn instrucciones_de(l: &Lugares, ia: Ia) -> Option<Hallado> {
     let ruta = candidatas.into_iter().find(|r| leer(r).is_some_and(|t| !t.trim().is_empty()))?;
     let nombre = ruta.file_name()?.to_string_lossy().into_owned();
     let (clase, detalle, llega) = (ClaseDeHallazgo::Instrucciones, String::new(), Llega::Sola);
-    let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin: None, llega, ficha: None };
+    let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin: None, llega, ficha: None, cuenta: false };
     Some(Hallado { visto, raiz: ruta.clone(), ruta: Some(ruta) })
 }
 
@@ -215,8 +233,9 @@ fn conectores_de(l: &Lugares, ia: Ia, plugins: &[Plugin]) -> Vec<Hallado> {
     let mut sumar = |nombre: &str, plugin: Option<&Plugin>, ficha| {
         let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(80).collect();
         let llega = if plugin.is_some_and(|p| !p.encendido) { Llega::Apagada } else { Llega::PorConfigurar };
+        let cuenta = plugin.is_some_and(|p| p.cuenta);
         let (clase, detalle, plugin) = (ClaseDeHallazgo::Conector, String::new(), plugin.map(Plugin::id));
-        let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha };
+        let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha, cuenta };
         todos.push(Hallado { visto, ruta: None, raiz: PathBuf::new() });
     };
     let archivos = match ia {

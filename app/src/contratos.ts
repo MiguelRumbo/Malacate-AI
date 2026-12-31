@@ -1353,7 +1353,13 @@ plugin: string | null, llega: Llega,
 /**
  * Para configurarlo aquí sin escribirlo otra vez. `None` si no se entendió o llevaba una clave.
  */
-ficha: FichaConector | null, };
+ficha: FichaConector | null, 
+/**
+ * Su CLI la bajó de la cuenta de la persona, o es de un plugin que bajó de ahí.
+ */
+cuenta: boolean, };
+
+export type SinCuenta = "SinInstalar" | "SinSesion" | "NoContesto";
 
 export type ErrorCapacidades = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | { "tipo": "NombreInvalido" } | { "tipo": "MuyLargo" } | { "tipo": "YaEsta" } | { "tipo": "ConSecreto" } | { "tipo": "ProgramaInvalido" } | { "tipo": "DireccionInvalida" } | { "tipo": "VariableInvalida", "dato": string } | { "tipo": "Cambio" } | { "tipo": "NoEsSkill" } | { "tipo": "ConEnlaces", "dato": string } | { "tipo": "Base", "dato": string };
 

@@ -134,19 +134,22 @@ impl Motor for MotorClaude {
         argumentos.extend(["--no-session-persistence", "--settings"].map(String::from));
         argumentos.push(ajustes.to_string());
         let carpeta = std::env::temp_dir();
-        let mut proceso = Proceso::abrir(&arranque(argumentos, &carpeta))?;
+        // Al abrir baja también las skills de la cuenta. Con esto las baja aunque nadie le escriba (ADR 0071).
+        let bajando = [("CLAUDE_CODE_SYNC_SKILLS".into(), "1".into())];
+        let mut proceso = Proceso::abrir(&Arranque { agregar_entorno: &bajando, ..arranque(argumentos, &carpeta) })?;
+        let suya = previas::claude::suya();
+        let bajo = || suya.as_deref().is_none_or(|c| nucleo::de_la_cuenta_de_claude(c, "skills").is_some());
         proceso.enviar(&control("inicio", "initialize"));
         proceso.enviar(&control("dato", "mcp_status"));
         let hasta = Instant::now() + LIMITE;
         loop {
             match proceso.recibir(hasta.saturating_duration_since(Instant::now())) {
+                Llegada::Mensaje(m) if sin_sesion(&m) => return Err(ErrorMotor::SinSesion),
                 Llegada::Mensaje(m) if m["response"]["request_id"] == "dato" => {
-                    let suyos = leer_de_cuenta(&m["response"]["response"]);
-                    // Primero pide la lista, y al conectarse sabe si les falta iniciar sesión.
-                    let lleva = LIMITE - hasta.saturating_duration_since(Instant::now());
-                    let espera = if suyos.is_empty() { LIMITE / 10 } else { LIMITE / 2 };
-                    if !suyos.is_empty() && suyos.iter().all(|(_, sigue)| !sigue) || lleva > espera {
-                        return Ok(suyos.into_iter().map(|(d, _)| d).collect());
+                    let (suyos, sigue) = leer_de_cuenta(&m["response"]["response"]);
+                    let falta = hasta.saturating_duration_since(Instant::now());
+                    if falta < LIMITE / 10 || !sigue && (bajo() || falta < LIMITE / 2) {
+                        return Ok(suyos);
                     }
                     std::thread::sleep(Duration::from_millis(700));
                     proceso.enviar(&control("dato", "mcp_status"));
@@ -272,8 +275,14 @@ fn leer_modelos(respuesta: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
         .collect())
 }
 
-/// Con si todavía se está conectando.
-fn leer_de_cuenta(estado: &Value) -> Vec<(DeCuenta, bool)> {
+/// Lo dice al saludar. Con una clave de API sí hay sesión, y ningún conector.
+fn sin_sesion(mensaje: &Value) -> bool {
+    mensaje["response"]["request_id"] == "inicio" && mensaje["response"]["response"]["account"]["tokenSource"] == "none"
+}
+
+/// Los que hay, y si todavía le falta: pide la lista por su lado, y después se conecta a cada uno.
+fn leer_de_cuenta(estado: &Value) -> (Vec<DeCuenta>, bool) {
+    let mut sigue = estado["connectorsPending"] == true;
     let uno = |s: &Value| {
         if s["scope"] != "claudeai" && s["source"] != "claudeai" {
             return None;
@@ -285,9 +294,11 @@ fn leer_de_cuenta(estado: &Value) -> Vec<(DeCuenta, bool)> {
             direccion: s["config"]["url"].as_str()?.into(),
             listo: !["needs-auth", "failed", "disabled"].contains(&estado),
         };
-        Some((suyo, estado == "pending"))
+        sigue |= estado == "pending";
+        Some(suyo)
     };
-    estado["mcpServers"].as_array().into_iter().flatten().filter_map(uno).collect()
+    let suyos = estado["mcpServers"].as_array().into_iter().flatten().filter_map(uno).collect();
+    (suyos, sigue)
 }
 
 fn leer_cuota(respuesta: &Value) -> Result<Vec<Ventana>, ErrorMotor> {
@@ -1265,9 +1276,71 @@ mod pruebas {
         let uno = |nombre: &str, estado: &str| json!({"name":nombre,"status":estado,"scope":"claudeai","config":{"id":"i","url":"https://x.test"}});
         let estado = json!({"mcpServers":[uno("claude.ai Notas","connected"), uno("claude.ai Correo","needs-auth"),
             uno("claude.ai Mapas","pending"), {"name":"local","status":"failed","scope":"user","config":{}}]});
-        let leidos: Vec<_> = leer_de_cuenta(&estado).into_iter().map(|(d, sigue)| (d.nombre, d.listo, sigue)).collect();
-        let fila = |n: &str, listo, sigue| (n.to_string(), listo, sigue);
-        assert_eq!(leidos, [fila("Notas", true, false), fila("Correo", false, false), fila("Mapas", true, true)]);
+        let (leidos, sigue) = leer_de_cuenta(&estado);
+        let leidos: Vec<_> = leidos.into_iter().map(|d| (d.nombre, d.listo)).collect();
+        assert_eq!(leidos, [("Notas".to_string(), true), ("Correo".into(), false), ("Mapas".into(), true)]);
+        assert!(sigue, "uno se está conectando");
+    }
+
+    #[test]
+    fn rf_133_no_dice_que_no_hay_mientras_la_lista_viene_en_camino() {
+        // Así contesta Claude Code 2.1.358 al abrir: vacía, y después con todos.
+        assert_eq!(leer_de_cuenta(&json!({"mcpServers":[],"connectorsPending":true})), (Vec::new(), true));
+        assert_eq!(leer_de_cuenta(&json!({"mcpServers":[]})), (Vec::new(), false));
+        let saludo =
+            |cuenta: Value| json!({"response":{"request_id":"inicio","response":{"commands":[],"account":cuenta}}});
+        assert!(sin_sesion(&saludo(json!({"tokenSource":"none","apiProvider":"firstParty"}))));
+        assert!(!sin_sesion(&saludo(json!({"email":"x@example.test","subscriptionType":"Claude Max"}))));
+    }
+
+    /// Lo que Claude bajó de la cuenta lo carga aunque la abra Malacate, y sin sesión lo dice. No sale a internet.
+    #[test]
+    #[ignore = "usa la CLI instalada, con una cuenta de mentira y sin enviar mensajes"]
+    fn la_cli_de_verdad_carga_las_skills_de_la_cuenta() {
+        let casa = tempfile::tempdir().unwrap();
+        let poner = |ruta: &str, dice: &str| {
+            let ruta = casa.path().join(ruta);
+            std::fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            std::fs::write(ruta, dice).unwrap();
+        };
+        let (org, cuenta) = ("11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222");
+        let quien = json!({"organizationUuid":org,"accountUuid":cuenta,"emailAddress":"x@example.test"});
+        poner(".claude.json", &json!({"hasCompletedOnboarding":true,"oauthAccount":quien}).to_string());
+        let suyas = format!("skills/synced/{org}_{cuenta}");
+        poner(&format!("skills/synced/.bucket-{org}_{cuenta}"), "");
+        poner(&format!("{suyas}/notas/SKILL.md"), "---\nname: notas\ndescription: De mentira\n---\nx\n");
+        let una = json!({"skillId":"s","name":"notas","description":"De mentira","source":"user","updatedAt":"2026-01-01T00:00:00Z"});
+        poner(&format!("{suyas}/manifest.json"), &json!({"lastUpdated":1,"skills":[una]}).to_string());
+        poner("skills/caja/.claude-plugin/plugin.json", r#"{"name":"caja"}"#);
+        poner("skills/caja/skills/abrir/SKILL.md", "---\nname: abrir\ndescription: De mentira\n---\nx\n");
+        assert!(nucleo::de_la_cuenta_de_claude(casa.path(), "skills").is_some());
+
+        let lejos = [("CLAUDE_CONFIG_DIR", casa.path().as_os_str()), ("HTTPS_PROXY", "http://127.0.0.1:9".as_ref())];
+        let lejos = lejos.map(|(n, v)| (n.into(), v.to_os_string()));
+        // Dentro de otra sesión de Claude Code, sus variables cambian de cuenta.
+        let ajenas: Vec<String> = std::env::vars_os()
+            .filter_map(|(n, _)| n.into_string().ok())
+            .filter(|n| ["CLAUDE", "ANTHROPIC_", "NO_PROXY", "no_proxy"].iter().any(|a| n.starts_with(a)))
+            .collect();
+        let quitar: Vec<&str> = ajenas.iter().map(String::as_str).collect();
+        let saludar = || {
+            let que = Arranque { agregar_entorno: &lejos, quitar_entorno: &quitar, ..arranque(base(), casa.path()) };
+            proceso::consultar(&que, &[control("inicio", "initialize")], LIMITE, |m| {
+                (m["response"]["request_id"] == "inicio").then(|| Ok(m.clone()))
+            })
+            .unwrap()
+        };
+        assert!(sin_sesion(&saludar()));
+        let entro = json!({"accessToken":"de mentira","refreshToken":"de mentira","expiresAt":4_102_444_800_000_u64,
+            "scopes":["user:inference","user:profile"],"subscriptionType":"max"});
+        poner(".credentials.json", &json!({"claudeAiOauth":entro}).to_string());
+        let dicho = saludar();
+        assert!(!sin_sesion(&dicho));
+        let ordenes = dicho["response"]["response"]["commands"].as_array().unwrap();
+        let hay = |n: &str| ordenes.iter().find(|c| c["name"] == n);
+        assert_eq!(hay("notas").unwrap()["source"], "synced");
+        // Así le llegan en Windows los plugins de la cuenta (ADR 0071).
+        assert!(hay("caja:abrir").is_some());
     }
 
     #[test]

@@ -627,6 +627,41 @@ fn rf_119_le_da_a_cada_ia_las_suyas_que_no_carga_sola() {
 }
 
 #[test]
+fn rf_133_ensena_lo_que_claude_bajo_de_la_cuenta() {
+    let mundo = Mundo::nuevo();
+    con_plugins(&mundo);
+    let skill = |nombre: &str| SKILL.replace("revisar", nombre);
+    mundo.poner(".claude.json", r#"{"oauthAccount":{"organizationUuid":"11","accountUuid":"22"}}"#);
+    let (skills, plugins) = (".claude/skills/synced/11_22", ".claude/plugins/synced/11_22");
+    for lugar in [skills, plugins] {
+        mundo.poner(&format!("{lugar}/manifest.json"), "{}");
+    }
+    mundo.poner(&format!("{skills}/recibos/SKILL.md"), &skill("recibos"));
+    // Una que también está en este equipo: vale la de aquí.
+    mundo.poner(&format!("{skills}/propia/SKILL.md"), &skill("propia"));
+    mundo.poner(".claude/skills/propia/SKILL.md", &skill("propia"));
+    mundo.poner(&format!("{plugins}/caja/.claude-plugin/plugin.json"), "{}");
+    mundo.poner(&format!("{plugins}/caja/skills/abrir/SKILL.md"), &skill("abrir"));
+    mundo.poner(".codex/skills/.system/dibujar/SKILL.md", &skill("dibujar"));
+
+    let todo = mundo.modulo.en_tu_equipo(1);
+    let de = |ia, nombre: &str| {
+        let suyas: Vec<_> = todo.iter().filter(|h| h.ia == ia && h.nombre == nombre).collect();
+        assert!(suyas.len() < 2, "repetida: {nombre}");
+        suyas.first().map(|h| (h.cuenta, h.llega, h.plugin.as_deref()))
+    };
+    assert_eq!(de(Ia::Claude, "recibos"), Some((true, Llega::Sola, None)));
+    assert_eq!(de(Ia::Claude, "propia"), Some((false, Llega::Sola, None)));
+    assert_eq!(de(Ia::Claude, "caja:abrir"), Some((true, Llega::Sola, Some("caja@synced"))));
+    assert_eq!(de(Ia::Codex, "dibujar"), Some((false, Llega::Sola, None)));
+    assert_eq!(de(Ia::OpenCode, "recibos"), None, "es de la cuenta de Claude");
+
+    // Se puede compartir con las demás, como cualquier otra.
+    mundo.modulo.sumar_hallada(1, Ia::Claude, "recibos", &[Ia::Codex]).unwrap();
+    assert!(mundo.modulo.skills_de(1, Ia::Codex, Modo::Auto).iter().any(|s| s.nombre == "recibos"));
+}
+
+#[test]
 fn rf_122_los_conectores_de_la_cuenta_nacen_apagados() {
     let mundo = Mundo::nuevo();
     let m = &mundo.modulo;

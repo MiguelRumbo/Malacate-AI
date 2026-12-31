@@ -1,5 +1,5 @@
-//! Contrato de `capacidades`, versión 0.5.0. Conectores y skills que se configuran una vez, y lo que cada IA ya trae. Ver los ADR
-//! 0027 y 0065.
+//! Contrato de `capacidades`, versión 0.6.0. Conectores y skills que se configuran una vez, y lo que cada IA ya trae. Ver los ADR
+//! 0027, 0065 y 0071.
 
 use crate::delegacion::Dicho;
 use crate::motores::Ia;
@@ -113,6 +113,19 @@ pub struct EnTuEquipo {
     pub llega: Llega,
     /// Para configurarlo aquí sin escribirlo otra vez. `None` si no se entendió o llevaba una clave.
     pub ficha: Option<FichaConector>,
+    /// Su CLI la bajó de la cuenta de la persona, o es de un plugin que bajó de ahí.
+    pub cuenta: bool,
+}
+
+/// Por qué no se supo qué hay en la cuenta de una IA.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum SinCuenta {
+    /// Su programa no está en este equipo.
+    SinInstalar,
+    /// Está, y nadie ha entrado en él.
+    SinSesion,
+    NoContesto,
 }
 
 /// Un conector que la persona tiene en su cuenta de esa IA, no en este equipo.

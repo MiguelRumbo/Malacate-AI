@@ -82,6 +82,10 @@ impl Motor for MotorCodex {
     }
 
     fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
+        // Sin sesión contestaría que no hay ninguno. Con una clave de API tampoco los hay, y sí hay cuenta.
+        if preguntar("account/read", json!({}), |r| r["account"].is_null())? {
+            return Err(ErrorMotor::SinSesion);
+        }
         let (mut suyas, mut cursor) = (Vec::new(), None);
         for _ in 0..20 {
             let params = json!({"limit": 100, "cursor": cursor});

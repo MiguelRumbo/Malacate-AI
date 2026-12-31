@@ -25,7 +25,7 @@ const PARA_ABRIR: Duration = Duration::from_secs(120);
 const PARA_USAR: Duration = Duration::from_secs(5 * 60);
 /// Encerrado, Windows no le deja conectarse directo a otro programa del equipo, y `uv` no puede instalar.
 const DE_ESTE_EQUIPO: &str = ". Si usa un programa de este equipo, como Blender, o se instala con uv, déjalo fuera del \
-    bloqueo en Ajustes › Aislamiento";
+    bloqueo en los ajustes del proyecto, en Aislamiento";
 pub const LINEA: u64 = 8 << 20;
 const HERRAMIENTAS: usize = 128;
 const PAGINAS: usize = 20;
