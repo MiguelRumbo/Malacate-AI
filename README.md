@@ -36,7 +36,7 @@ Está pensada para quien dirige proyectos de software con IA: decide, revisa res
 ## Funciones
 
 > [!TIP]
-> **Lo nuevo en la 0.3.1:** la tarjeta de video en «Este equipo», para saber si cabe un modelo local. **En la 0.3.0:** el chat principal que dirige, OpenCode, GitHub Copilot, Antigravity en Windows, deshacer, buscar, avisos y pull requests vigilados. [Todas las novedades](https://github.com/MiguelRumbo/Malacate-AI/releases).
+> **Lo nuevo en la 0.4.0:** las IAs siguen con la ventana cerrada, les escribes mientras trabajan, traes tus conversaciones de otras IAs, usas los conectores y skills que cada una ya trae, y Malacate elige la IA, el modelo y el esfuerzo de cada trabajo. **En la 0.3.0:** el chat principal que dirige, OpenCode, GitHub Copilot, Antigravity en Windows, deshacer, buscar, avisos y pull requests vigilados. [Todas las novedades](https://github.com/MiguelRumbo/Malacate-AI/releases).
 
 ### Relevo entre IAs
 
@@ -207,7 +207,7 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 
 ## Estado
 
-Al 30 de diciembre de 2026, con la versión 0.3.1:
+Al 31 de diciembre de 2026, con la versión 0.4.0:
 
 | | Windows 11 | Ubuntu |
 |---|---|---|
@@ -224,12 +224,14 @@ Al 30 de diciembre de 2026, con la versión 0.3.1:
 | PostgreSQL y SQLite | ✅ | ✅ |
 | MySQL, MariaDB y DynamoDB | 🧪 | ✅ |
 | Medidor de GPU | ✅ con NVIDIA, no con otras | 🧪 con NVIDIA y AMD |
+| Seguir con la ventana cerrada, hilos encadenados y elección automática | 🧪 con IAs simuladas | 🧪 con IAs simuladas |
+| Traer conversaciones, y conectores de tu cuenta | 🧪 con datos de mentira | 🧪 con datos de mentira |
 | Terminal para ti | ⚠️ Puede quedar en negro | ✅ |
 | Actualizar desde la app | ✅ | 🧪 |
 
 ✅ Funciona en nuestras pruebas · 🧪 Construido, sin probar ahí · ⚠️ Con fallas conocidas · ❌ No disponible
 
-- **En Ubuntu,** las IAs reales se probaron con una versión anterior. La 0.3.1 ha pasado ahí las pruebas automáticas y se ha abierto con datos de ejemplo. OpenCode y Copilot se probaron con sus programas y un modelo de mentira, todavía sin una cuenta ni un modelo reales.
+- **En Ubuntu,** las IAs reales se probaron con una versión anterior. La 0.4.0 ha pasado ahí las pruebas automáticas y se ha abierto con datos de ejemplo. OpenCode y Copilot se probaron con sus programas y un modelo de mentira, todavía sin una cuenta ni un modelo reales.
 - **Sobre todo con IAs simuladas:** los pipelines, los agentes, las comparaciones, el navegador de las IAs y el uso de otras apps.
 
 En la [documentación](docs/README.md#módulos) está el estado de cada módulo. No hay versión para macOS.

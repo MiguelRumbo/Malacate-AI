@@ -1322,3 +1322,10 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en su Windows 11, sin gastar mensajes:** ninguna prueba de Rust falla que no fallara ya en `main`. Fallan 25 desde antes, casi todas por rutas y finales de línea. De la pantalla falla a veces `rf_46_se_senala_algo_y_la_nota_llega_al_hilo`, también en `main`.
 **Sin comprobar:** IAs reales, conectores con una cuenta de verdad y «Salir» en el icono junto al reloj.
+
+## 2026-12-31: versión 0.4.0
+
+- [MiguelRumbo] Publicar la 0.4.0 con lo que ya está en `main` y limpiar las ramas. Solo queda pendiente la prueba de los inicios de sesión (RF-120).
+- [Claude] Las [notas](versiones/v0.4.0.md) suman la elección automática y lo que ya trae cada IA, que se unieron después de escribirlas.
+
+**Sin comprobar:** lo nuevo con IAs reales, y actualizar desde la 0.3.1 con los datos de siempre.
