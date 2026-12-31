@@ -85,6 +85,7 @@ impl Interno {
         })?;
         let archivos = ve.cambios.total.saturating_sub(quedan.len() as u32);
         self.guardar(hilo, self.ultimo_de(hilo, turno)?, &[Contenido::Deshecho { archivos }], None)?;
+        self.calificar(hilo, false);
         Ok(quedan)
     }
 
@@ -98,9 +99,15 @@ impl Interno {
         let quedan = git.regresar(&carpeta, &ahora, &marca).map_err(de_git);
         let _ = git.soltar_marcas(&carpeta, &[ahora]);
         let quedan = quedan?;
+        let regresan = self.repo.hechos(hilo)?.into_iter().filter(|h| h.deshecho.as_ref() == Some(&marca));
+        let regresan: Vec<i64> = regresan.map(|h| h.turno).collect();
         self.repo.olvidar_deshecho(hilo, &marca)?;
         let _ = git.soltar_marcas(&carpeta, &[marca]);
         self.guardar(hilo, turno, &[Contenido::Rehecho], None)?;
+        for turno in regresan {
+            let _ = self.servicios.aprendizaje.olvidar_calificacion(turno);
+        }
+        self.calificar(hilo, false);
         Ok(quedan)
     }
 

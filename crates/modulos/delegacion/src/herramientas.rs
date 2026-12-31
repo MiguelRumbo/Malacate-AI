@@ -1,5 +1,6 @@
 //! MCP: lo que ve la IA. El hilo que pide sale de la llave, nunca de los argumentos.
 
+use contratos::balanceador::{Nivel, Puntos};
 use contratos::capacidades::Ofrecida;
 use contratos::delegacion::*;
 use contratos::git::ClaseCambio;
@@ -167,6 +168,18 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
     let objetivo = json!({"type": "string", "maxLength": OBJETIVO, "description": "Qué debe hacer, con su contexto"});
     let numero = json!({"ayudante": {"type": "integer", "minimum": 1, "description": "El que dio «delegar»"}});
     let lectura = json!({"readOnlyHint": true});
+    let factor = |que: &str| json!({"type": "integer", "minimum": 0, "maximum": 3, "description": que});
+    // No es obligatorio: sin él vale lo que suele pedir esa clase de trabajo.
+    let mut peso = objeto(json!({
+        "alcance": factor("0 un detalle, 1 un archivo, 2 varias partes, 3 muchas partes o servicios"),
+        "riesgo": factor("0 se arregla fácil, 3 dinero, claves, datos personales o algo que no se puede deshacer"),
+        "incertidumbre": factor("0 se sabe cómo hacerlo, 3 hay que investigar o decidir"),
+        "contexto": factor("0 cabe en un archivo, 3 hay que entender casi todo el proyecto"),
+        "verificacion": factor("0 una prueba lo comprueba, 3 solo se sabe usándolo"),
+    }));
+    peso["description"] = "Qué tan pesado es, de 0 a 3 por factor. Con esto Malacate elige IA, modelo y esfuerzo: \
+                           no lo infles, porque gasta la cuota de la persona"
+        .into();
     let mut herramientas = vec![
         json!({
             "name": "delegar",
@@ -189,6 +202,7 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
             "annotations": lectura,
         }),
     ];
+    herramientas[0]["inputSchema"]["properties"]["peso"] = peso.clone();
     herramientas.push(json!({
         "name": "proponer_recuerdo",
         "description": "Propone a la persona guardar una decisión del proyecto para que toda IA la conozca. No se \
@@ -218,7 +232,8 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
             "type": "array", "maxItems": ARCHIVOS, "items": {"type": "string", "maxLength": TITULO * 2},
             "description": "Archivos o carpetas del proyecto que va a cambiar. Vacío si no cambia ninguno",
         });
-        let parte = objeto(json!({"titulo": titulo, "objetivo": objetivo, "tarea": tarea, "archivos": archivos}));
+        let mut parte = objeto(json!({"titulo": titulo, "objetivo": objetivo, "tarea": tarea, "archivos": archivos}));
+        parte["properties"]["peso"] = peso;
         let hilo = json!({"type": "integer", "minimum": 1, "description": "El número que da «ver_hilos»"});
         let mut revisar = json!({
             "name": "ver_cambios",
@@ -235,7 +250,8 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
                 "description": "Reparte un plan en hilos: cada parte la hace otra IA en su propia copia y rama. Según el \
                                 proyecto, se abren al instante o quedan como propuesta para la persona. Cada elemento de \
                                 «partes» es un objeto con «titulo», «objetivo» (todo lo que ese hilo debe saber), «tarea» \
-                                (implementar, documentar, pruebas, revisar u otra) y «archivos» (lista de los que va a cambiar).",
+                                (implementar, documentar, pruebas, revisar u otra), «archivos» (lista de los que va a cambiar) y «peso» \
+                                (qué tan pesado es).",
                 "inputSchema": objeto(json!({
                     "partes": {"type": "array", "minItems": 1, "maxItems": PARTES, "items": parte},
                 })),
@@ -270,6 +286,7 @@ fn usar(a: &dyn Ayudantes, hilo: i64, herramienta: &str, datos: &Value) -> Resul
         "delegar" => {
             let encargo = Encargo {
                 tarea: tarea(datos)?,
+                nivel: nivel(datos),
                 titulo: texto(datos, "titulo", TITULO)?,
                 objetivo: texto(datos, "objetivo", OBJETIVO)?,
                 agente: match &datos["agente"] {
@@ -299,6 +316,7 @@ fn usar(a: &dyn Ayudantes, hilo: i64, herramienta: &str, datos: &Value) -> Resul
                     // Solo ayuda a elegir la IA: por eso no se rechaza un plan.
                     tarea: tarea(p).unwrap_or(Tarea::Otra),
                     archivos: archivos(p)?,
+                    nivel: nivel(p),
                 })
             });
             a.abrir_hilos(hilo, partes.collect::<Result<_, String>>()?).map(abiertos).map_err(explicar)
@@ -342,6 +360,19 @@ fn tarea(datos: &Value) -> Result<Tarea, String> {
         .find(|(nombre, _)| pedida == Some(nombre))
         .map(|(_, t)| *t)
         .ok_or_else(|| format!("«tarea» debe ser una de: {}", TAREAS.map(|(n, _)| n).join(", ")))
+}
+
+/// `None` si falta o está mal: solo ayuda a elegir.
+fn nivel(datos: &Value) -> Option<Nivel> {
+    let de = |cual: &str| datos["peso"][cual].as_u64().and_then(|n| u8::try_from(n).ok()).filter(|n| *n <= 3);
+    let puntos = Puntos {
+        alcance: de("alcance")?,
+        riesgo: de("riesgo")?,
+        incertidumbre: de("incertidumbre")?,
+        contexto: de("contexto")?,
+        verificacion: de("verificacion")?,
+    };
+    Some(puntos.nivel())
 }
 
 fn numero(datos: &Value, campo: &str) -> Result<i64, String> {

@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.27.0 (`Inicio` guarda el tipo de trabajo y un hilo propio lo recuerda, [ADR 0068](../adr/0068-el-tipo-de-trabajo-elige-la-ia.md); `Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.28.0 (`Envio`, `Parte` e `Inicio` llevan el nivel del trabajo, [ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md); `Inicio` guarda el tipo de trabajo y un hilo propio lo recuerda, [ADR 0068](../adr/0068-el-tipo-de-trabajo-elige-la-ia.md); `Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -20,7 +20,8 @@ Se construye con `ModuloHilos::abrir(base, avisos, servicios)`, donde `Servicios
 | `abrir(proyecto, nuevo)` | Crea la copia y el hilo, y le envía su objetivo. Con `pull`, la copia nace de lo que trae ese pull request. Dice cuántos archivos sin guardar no viajaron | `TextoVacio`, `IaNoPermitida`, `ModoNoDisponible`, `Git`, `CopiaInvalida` |
 | `manual(proyecto)` | Lo que se le explica a la IA del chat principal | `NoExiste` |
 | `abrir_propuesta(hilo, propuesta, partes)` | Abre las partes como las dejó la persona, una sola vez | `NoExiste`, `TextoVacio`, `YaAbierta`; las de cada parte van en `fallas` |
-| `ensayar(proyecto, tarea)` | Quién haría esa tarea ahora. No guarda ni envía nada | `NoExiste` |
+| `ensayar(proyecto, tarea, nivel)` | Quién haría esa tarea ahora. No guarda ni envía nada | `NoExiste` |
+| `balance(proyecto, tarea)` | Las mejores combinaciones en cada nivel | `NoExiste` |
 | `juntar(hilo)` | Lleva lo de su copia a la carpeta del proyecto, en este equipo. No lo termina. Espera a que ni él ni el chat del proyecto estén trabajando | `Git`, `CopiaInvalida`, `EsAyudante`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `terminar(hilo)` | Deja su entrega en el principal. Si ya no estaba abierto, no hace nada | `NadaQueEntregar`, `Ocupado`, `EsPrincipal`, `EnPapelera` |
 | `archivar(hilo)` | Lo saca de la vista; no toca su carpeta | `Ocupado`, `EsPrincipal`, `EnPapelera` |
@@ -158,7 +159,10 @@ Sin permiso para abrir, `abrir_hilos` guarda las partes en el chat principal y n
 
 ## Reparto
 
-Cada turno pasa a `reparto` la tarea del envío, las reglas del proyecto, lo gastado de la ventana más llena de cada IA y, para un ayudante que revisa, la empresa que construyó. La lista de modelos solo se pregunta si una regla aplicable pide modelo, y se recuerda.
+Cada turno pasa a `reparto` la tarea del envío, las reglas del proyecto, lo gastado de la ventana más llena de cada IA y, para un ayudante que revisa, la empresa que construyó. La lista de modelos se le pregunta a cada IA del proyecto la primera vez que hace falta, a todas a la vez, y se recuerda. No se le pregunta al [balanceador](balanceador.md) si está apagado o si ya decide una regla de la persona o una aprendida.
+
+- **Nivel:** el del envío; si no lo dice, el que recuerda el hilo; si no, el que suele pedir su tipo. Tras dos fallos seguidos sube uno.
+- **Cómo quedó** (`calificar.rs`): al cerrar un turno, deshacerlo, rehacerlo o juntar el hilo se le dice a `aprendizaje` qué trabajo quedó bien o mal. Los hilos a ciegas no cuentan.
 
 - `pedida` es solo lo que la persona eligió (o forzó): lo que pide quita el modelo de las reglas. A mitad de un mensaje que una IA ya recibió, sigue la misma y no se vuelve a la primera.
 - El modelo y esfuerzo de la regla valen solo si la persona no eligió los suyos para esa IA. `Inicio.regla` guarda el texto de la regla.

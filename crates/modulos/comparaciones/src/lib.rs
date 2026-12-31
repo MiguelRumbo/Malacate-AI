@@ -186,6 +186,7 @@ impl Comparaciones for ModuloComparaciones {
                 esfuerzo: parte.quien.esfuerzo,
                 modo: que.modo,
                 tarea: Some(que.tarea),
+                nivel: None,
                 imagenes: Vec::new(),
                 formato: None,
                 revisor: None,

@@ -1,7 +1,7 @@
 # Módulo `reparto`
 
 - Estado: relevo (corte 1B) y reglas de reparto (corte 2B) construidos; falta que `hilos` y la pantalla los usen y probarlo con IAs reales
-- Contrato: `crates/contratos/src/reparto.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/reparto.rs` · versión 0.5.0
 - Código: `crates/modulos/reparto/` · pantalla: el menú de IAs, en `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
 
@@ -15,7 +15,7 @@ Es la única puerta que decide quién trabaja: al empezar, al delegar y al relev
 
 | Método | Recibe | Devuelve | Errores |
 |---|---|---|---|
-| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona, las reglas de relevo, el tipo de tarea, la empresa que construyó, las reglas de reparto, los modelos de cada IA, lo gastado y cuántas veces seguidas falló la actual | `Eleccion`: trabaja una IA (con modelo, esfuerzo, texto de la regla que decidió, y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
+| `elegir` | `Caso`: IAs permitidas en orden, las que ofrecen el modo, las agotadas con su hora, las ya intentadas con este mensaje, la actual, la que pidió la persona, las reglas de relevo, el tipo de tarea, la empresa que construyó, las reglas de reparto, los modelos de cada IA, lo gastado, lo que propone el [balanceador](balanceador.md) y cuántas veces seguidas falló la actual | `Eleccion`: trabaja una IA (con modelo, esfuerzo, texto de la regla que decidió, y a quién releva y por qué), espera hasta una hora, pregunta, sin cuota, sin modo o sin permitidas | ninguno |
 
 Es una **función sin efectos**: recibe todo como dato, incluidas las cuotas, y las mismas entradas dan la misma respuesta.
 
@@ -54,6 +54,10 @@ Ninguna: `hilos` le pasa todo.
 **Motivo y relevo.** El texto de la regla solo sale si la IA elegida vino de su `usa`. Sin tipo de tarea todo se comporta como en el corte 1B. Con tipo de tarea, el primer turno no cuenta como relevo (ni pregunta), salvo que la persona hubiera pedido una IA sin cuota.
 
 Al relevar, la IA que entra recibe el paquete de [`contexto`](contexto.md), que **no depende de un resumen de la IA agotada**.
+
+## Con el balanceador
+
+`Caso.sugeridas` trae lo mejor de cada IA y empresa, ya en orden. Ocupa el lugar de la regla de fábrica de ese tipo de trabajo y vale también donde no había regla. Las reglas de la persona y las aprendidas le ganan. «No revisa quien construyó» se sigue aplicando. Vacía, todo queda como abajo ([ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md)).
 
 ## Reglas de fábrica
 

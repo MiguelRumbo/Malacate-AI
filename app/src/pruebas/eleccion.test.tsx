@@ -61,7 +61,7 @@ test("RF-125: rf_125_al_abrir_se_propone_el_trabajo_y_se_dice_quien_lo_haria", a
   expect(tipo().textContent).toContain(textos.tareas.Depurar);
   expect(screen.getByText(n.sugerida)).toBeTruthy();
   expect(await screen.findByText(q.hace("Claude", "Opus"))).toBeTruthy();
-  expect(puente.ensayarReparto).toHaveBeenLastCalledWith(1, "Depurar");
+  expect(puente.ensayarReparto).toHaveBeenLastCalledWith(1, "Depurar", null);
   await usuario.click(boton(n.empezar));
   expect(puente.abrirHilo.mock.calls[0]![1].envio).toMatchObject({ ia: null, tarea: "Depurar" });
 });
@@ -136,4 +136,21 @@ test("RF-126: rf_126_en_el_chat_principal_no_hay_nada_que_corregir", async () =>
   await abrir({ eventos: hecho });
   await screen.findByText("Ya");
   expect(screen.queryByRole("button", { name: c.etiqueta })).toBeNull();
+});
+
+test("RF-129: rf_129_al_abrir_se_propone_cuanto_pide_y_viaja_con_el_mensaje", async () => {
+  const { usuario, puente } = await abrir();
+  const cuanto = () => boton(new RegExp(`^${textos.balance.cuanto}`));
+  await usuario.click(boton(n.abrir));
+  await usuario.type(await screen.findByLabelText(n.titulo), "Total");
+  await usuario.type(screen.getByLabelText(n.objetivo), "Arregla el total");
+  expect(cuanto().textContent).toContain(textos.balance.normal);
+  await usuario.type(screen.getByLabelText(n.objetivo), " de los pagos");
+  expect(cuanto().textContent).toContain(textos.balance.niveles.Alto.nombre);
+  await waitFor(() => expect(puente.ensayarReparto).toHaveBeenLastCalledWith(1, "Depurar", "Alto"));
+  // Lo que elige la persona gana a lo que se propuso.
+  await usuario.click(cuanto());
+  await usuario.click(opcion(new RegExp(`^${textos.balance.niveles.Ligero.nombre}`)));
+  await usuario.click(boton(n.empezar));
+  expect(puente.abrirHilo.mock.calls[0]![1].envio).toMatchObject({ ia: null, tarea: "Depurar", nivel: "Ligero" });
 });

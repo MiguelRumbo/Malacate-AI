@@ -57,6 +57,7 @@ impl Manos for Mias {
             esfuerzo: None,
             modo,
             tarea: None,
+            nivel: None,
             imagenes: Vec::new(),
             formato: None,
             revisor: None,

@@ -4,6 +4,7 @@ use agenda::{Mias, ModuloAgenda};
 use agentes::ModuloAgentes;
 use aislamiento::ModuloAislamiento;
 use aprendizaje::ModuloAprendizaje;
+use balanceador::ModuloBalanceador;
 use bases::ModuloBases;
 use capacidades::{Lugares, ModuloCapacidades};
 use comparaciones::ModuloComparaciones;
@@ -13,6 +14,7 @@ use contratos::agenda::Agenda;
 use contratos::agentes::Agentes;
 use contratos::aislamiento::Aislamiento;
 use contratos::aprendizaje::Aprendizaje;
+use contratos::balanceador::Balanceador;
 use contratos::bases::Bases;
 use contratos::capacidades::Capacidades;
 use contratos::comparaciones::Comparaciones;
@@ -100,6 +102,7 @@ pub struct Taller {
     pub cuotas: Arc<dyn Cuotas>,
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
+    pub balanceador: Arc<dyn Balanceador>,
     pub agentes: Arc<dyn Agentes>,
     pub capacidades: Arc<dyn Capacidades>,
     pub instrucciones: Arc<dyn Instrucciones>,
@@ -272,6 +275,17 @@ impl Taller {
             ModuloAprendizaje::abrir(base.clone(), proyectos.clone(), cuotas.clone())
                 .map_err(|e| falla(format!("{e:?}")))?,
         );
+        let github = Arc::new(ModuloGitHub::abrir(base.clone(), git.clone()));
+        let de_github = github.clone();
+        let piezas = balanceador::Piezas {
+            aprendizaje: aprendizaje.clone(),
+            proyectos: proyectos.clone(),
+            motores: motores.clone(),
+            bajar: Box::new(move || de_github.catalogo().map_err(|e| format!("{e:?}"))),
+            aparte: datos.join("afinar"),
+        };
+        let balanceador = ModuloBalanceador::abrir(base.clone(), avisos.clone(), piezas);
+        let balanceador: Arc<dyn Balanceador> = Arc::new(balanceador.map_err(|e| falla(format!("{e:?}")))?);
         let agentes: Arc<dyn Agentes> =
             Arc::new(ModuloAgentes::abrir(base.clone()).map_err(|e| falla(format!("{e:?}")))?);
         let capacidades = ModuloCapacidades::abrir(base.clone(), permisos.clone(), aislamiento.clone(), datos, lugares);
@@ -313,11 +327,11 @@ impl Taller {
             delegacion: delegacion.clone(),
             consumo: consumo.clone(),
             aprendizaje: aprendizaje.clone(),
+            balanceador: balanceador.clone(),
             motores: motores.clone(),
             copias,
             imagenes: datos.join("imagenes"),
         };
-        let github = Arc::new(ModuloGitHub::abrir(base.clone(), git.clone()));
         let hilos = ModuloHilos::abrir(base.clone(), avisos.clone(), servicios);
         let hilos = Arc::new(hilos.map_err(|e| falla(format!("{e:?}")))?);
         let ayudantes: Arc<dyn Ayudantes> = hilos.clone();
@@ -351,6 +365,7 @@ impl Taller {
             cuotas,
             consumo,
             aprendizaje,
+            balanceador,
             agentes,
             capacidades,
             instrucciones,
@@ -497,6 +512,7 @@ mod pruebas {
             esfuerzo: None,
             modo: Modo::Auto,
             tarea: None,
+            nivel: None,
             imagenes: vec![],
             formato: None,
             revisor: None,
@@ -509,8 +525,10 @@ mod pruebas {
         const VIAJA: &[&str] = &[
             "agentes",
             "aprendizaje_ajustes",
+            "aprendizaje_calificado",
             "aprendizaje_comparado",
             "aprendizaje_hechos",
+            "aprendizaje_probado",
             "citas",
             "comparaciones",
             "comparaciones_partes",
@@ -544,6 +562,7 @@ mod pruebas {
             "aislamiento",
             "aislamiento_estrenos",
             "ajustes",
+            "balanceador_catalogo",
             "bases_conexiones",
             "capacidades_en_uso",
             "citas_veces",
@@ -1017,7 +1036,7 @@ mod pruebas {
         for (ia, usado) in [(Ia::Claude, 85.0), (Ia::Codex, 50.0), (Ia::Antigravity, 5.0)] {
             taller.cuotas.anotar(ia, &[Ventana { grupo: None, minutos: Some(300), usado, reinicio: None }]).unwrap();
         }
-        let quien = |tarea| match taller.hilos.ensayar(p.id, tarea).unwrap() {
+        let quien = |tarea| match taller.hilos.ensayar(p.id, tarea, None).unwrap() {
             Eleccion::Trabaja { ia, regla, .. } => (ia, regla),
             otra => panic!("{otra:?}"),
         };

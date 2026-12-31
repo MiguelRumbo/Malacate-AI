@@ -1,10 +1,12 @@
 //! Todo el SQL del módulo.
 
 use crate::buscar::Dicho;
+use crate::calificar::Turno as PorCalificar;
 use crate::deshacer::Hecho;
 use crate::fallos::Acabado;
 use crate::turno::Salida;
 use contratos::ajustes::Ajustes;
+use contratos::balanceador::Nivel;
 use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::{Ia, UsoAnotado};
@@ -684,19 +686,50 @@ impl Repositorio {
         })
     }
 
-    /// Con la que se envió por última vez a este hilo, sin contar revisiones.
-    pub fn ultima_tarea(&self, hilo: i64) -> Result<Option<Tarea>, ErrorHilos> {
+    /// Los últimos turnos cerrados, del más viejo al más nuevo, con lo que dice cómo quedaron.
+    pub fn para_calificar(&self, hilo: i64, cuantos: u32) -> Result<Vec<PorCalificar>, ErrorHilos> {
         self.con(|c| {
-            let tarea: Option<String> = c
+            let mut turnos: Vec<PorCalificar> = c
+                .prepare(
+                    "SELECT id, aparte, deshecho IS NOT NULL FROM turnos WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2",
+                )?
+                .query_map(params![hilo, cuantos], |f| {
+                    let (id, aparte, deshecho) = (f.get(0)?, f.get(1)?, f.get(2)?);
+                    Ok(PorCalificar { id, cuando: 0, aparte, deshecho, eventos: Vec::new() })
+                })?
+                .collect::<Result<_, _>>()?;
+            turnos.reverse();
+            let mut como = c.prepare(
+                "SELECT numero, turno, cuando, contenido FROM eventos WHERE turno = ?1
+                 AND json_extract(contenido, '$.tipo') IN ('Inicio', 'Consumo', 'Fin', 'Interrumpido', 'Dictamen')
+                 ORDER BY numero",
+            )?;
+            for turno in &mut turnos {
+                for uno in como.query_map([turno.id], evento)? {
+                    let uno = uno?;
+                    turno.cuando = uno.cuando;
+                    turno.eventos.push(uno.contenido);
+                }
+            }
+            Ok(turnos)
+        })
+    }
+
+    /// Con la que se envió por última vez a este hilo, sin contar revisiones.
+    pub fn ultimo_trabajo(&self, hilo: i64) -> Result<Option<(Tarea, Option<Nivel>)>, ErrorHilos> {
+        self.con(|c| {
+            let trabajo: Option<(String, Option<String>)> = c
                 .query_row(
-                    "SELECT json_extract(envio, '$.tarea') FROM mensajes WHERE hilo = ?1 AND situacion = 'enviado'
+                    "SELECT json_extract(envio, '$.tarea'), json_extract(envio, '$.nivel') FROM mensajes WHERE hilo = ?1 AND situacion = 'enviado'
                      AND json_extract(envio, '$.tarea') IS NOT NULL AND json_extract(envio, '$.tarea') <> 'Revisar'
                      ORDER BY id DESC LIMIT 1",
                     [hilo],
-                    |f| f.get(0),
+                    |f| Ok((f.get(0)?, f.get(1)?)),
                 )
                 .optional()?;
-            tarea.map(|t| json(serde_json::from_value(t.into()))).transpose()
+            let Some((tarea, nivel)) = trabajo else { return Ok(None) };
+            let nivel = nivel.map(|n| json(serde_json::from_value(n.into()))).transpose()?;
+            Ok(Some((json(serde_json::from_value(tarea.into()))?, nivel)))
         })
     }
 
@@ -1339,8 +1372,8 @@ fn tapado(contenido: &Contenido) -> Contenido {
             rama: e.rama.as_deref().map(tapar),
             ..e
         }),
-        Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla, tarea } => {
-            Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla: regla.as_deref().map(tapar), tarea }
+        Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla, tarea, nivel } => {
+            Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla: regla.as_deref().map(tapar), tarea, nivel }
         }
         Contenido::Ayudante { hilo, titulo, tarea, por_que } => {
             Contenido::Ayudante { hilo, titulo: tapar(&titulo), tarea, por_que: tapar(&por_que) }
@@ -1353,6 +1386,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
                     objetivo: tapar(&p.objetivo),
                     tarea: p.tarea,
                     archivos: p.archivos.iter().map(|a| tapar(a)).collect(),
+                    nivel: p.nivel,
                 })
                 .collect(),
         ),

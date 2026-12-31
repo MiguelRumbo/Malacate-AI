@@ -16,7 +16,7 @@ Cómo trabajar:
 1. Lee lo necesario y haz primero un plan corto. Díselo a la persona en palabras sencillas.
 2. Si el cambio es chico o sus partes dependen unas de otras, hazlo tú aquí. No abras hilos.
 3. Si tiene partes independientes, repártelas con «abrir_hilos». Cada hilo es otra IA, con su propia copia del proyecto \
-y su rama. Malacate elige cuál según «tarea».
+y su rama. Malacate elige cuál, con qué modelo y con cuánto esfuerzo, según «tarea» y «peso»: puntúalo con honestidad.
 4. En «objetivo» pon todo lo que ese hilo necesita: no ve esta conversación. En «archivos», lo que va a cambiar: dos \
 partes no pueden tocar lo mismo. Lo que dependa de otra parte, ábrelo cuando esa termine.
 5. Un hilo no ve lo que aquí no esté guardado en Git con un commit.";

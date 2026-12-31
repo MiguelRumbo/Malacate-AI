@@ -82,13 +82,21 @@ fn candidatas(caso: &Caso, sirven: &[Ia], sin_cuota: &dyn Fn(Ia) -> bool) -> (Ve
         let manda_la_persona = valen().any(|r| r.origen == Origen::Persona);
         valen().filter(|r| !manda_la_persona || r.origen != Origen::Aprendida).min_by_key(|r| r.tareas.len())
     });
+    // Lo que escribió la persona y lo que ya se le aprendió ganan a lo publicado.
+    let de_fabrica = regla.is_none_or(|r| r.origen == Origen::Fabrica);
+    let balancea = tarea.is_some() && de_fabrica && caso.sugeridas.iter().any(|s| sirven.contains(&s.ia));
     let vetada = caso.construyo.filter(|_| regla.is_some_and(|r| r.otra_empresa));
     let permitida = |c: &Candidata| vetada != Some(Empresa::de(c.ia, c.modelo.as_deref()));
-    let usa: Vec<Candidata> = regla
-        .into_iter()
-        .flat_map(|r| r.usa.iter().map(|p| preferida(caso, &r.texto, p)))
-        .filter(|c| sirven.contains(&c.ia))
-        .collect();
+    let sugerida = |s: &Sugerida| Candidata {
+        ia: s.ia,
+        modelo: Some(s.modelo.clone()),
+        esfuerzo: s.esfuerzo.clone(),
+        regla: Some(s.por_que.clone()),
+    };
+    let propuestas = caso.sugeridas.iter().filter(|_| balancea).map(sugerida);
+    let de_la_regla = regla.into_iter().filter(|_| !balancea);
+    let de_la_regla = de_la_regla.flat_map(|r| r.usa.iter().map(|p| preferida(caso, &r.texto, p)));
+    let usa: Vec<Candidata> = propuestas.chain(de_la_regla).filter(|c| sirven.contains(&c.ia)).collect();
 
     let pedida = caso.pedida.filter(|ia| sirven.contains(ia));
     let sigue = caso.actual.filter(|ia| !caso.relevo.volver && sirven.contains(ia));
@@ -164,6 +172,7 @@ mod pruebas {
             reglas: vec![],
             modelos: vec![],
             gastado: vec![],
+            sugeridas: vec![],
         }
     }
 
@@ -560,5 +569,54 @@ mod pruebas {
         for (nombre, caso, esperado) in casos {
             assert_eq!(elegir(&caso), esperado, "{nombre}");
         }
+    }
+
+    #[test]
+    fn rf_130_el_balanceador_ocupa_el_lugar_de_las_reglas_de_fabrica() {
+        let sugerida = |ia, modelo: &str| Sugerida {
+            ia,
+            modelo: modelo.into(),
+            esfuerzo: Some("high".into()),
+            por_que: format!("por {modelo}"),
+        };
+        let sugeridas =
+            vec![sugerida(Codex, "gpt-6.3-astra"), sugerida(Claude, "sonnet"), sugerida(Antigravity, "gemini")];
+        let con = |cual, reglas| Caso { sugeridas: sugeridas.clone(), ..tarea(cual, reglas) };
+        let trabaja = |ia, modelo: &str, releva| Eleccion::Trabaja {
+            ia,
+            modelo: Some(modelo.into()),
+            esfuerzo: Some("high".into()),
+            regla: Some(format!("por {modelo}")),
+            releva,
+        };
+        let astra = || trabaja(Codex, "gpt-6.3-astra", None);
+        assert_eq!(elegir(&con(Tarea::Implementar, de_fabrica())), astra());
+        // También donde no había regla.
+        assert_eq!(elegir(&con(Tarea::Investigar, de_fabrica())), astra());
+        // Sin cuota, la que sigue.
+        let agotada = Caso { agotadas: vec![(Codex, 90)], ..con(Tarea::Implementar, de_fabrica()) };
+        assert_eq!(elegir(&agotada), trabaja(Claude, "sonnet", None));
+        // Quien construyó no revisa.
+        let revisa = Caso { construyo: Some(Empresa::OpenAi), ..con(Tarea::Revisar, de_fabrica()) };
+        assert_eq!(elegir(&revisa), trabaja(Claude, "sonnet", None));
+        // Lo que escribió la persona o se le aprendió va primero.
+        for origen in [Origen::Persona, Origen::Aprendida] {
+            let mut suya = de_fabrica();
+            suya[0].origen = origen;
+            let eleccion = elegir(&con(Tarea::Implementar, suya));
+            assert!(matches!(eleccion, Eleccion::Trabaja { ia: Claude, esfuerzo: None, .. }), "{eleccion:?}");
+        }
+        // La que ya trabaja sigue, con el modelo que toca; y la que pide la persona no se discute.
+        let sigue = Caso { actual: Some(Claude), ..con(Tarea::Implementar, de_fabrica()) };
+        assert!(
+            matches!(elegir(&sigue), Eleccion::Trabaja { ia: Claude, modelo: Some(m), releva: None, .. } if m == "sonnet")
+        );
+        let pide = Caso { pedida: Some(Antigravity), ..con(Tarea::Implementar, de_fabrica()) };
+        assert!(matches!(elegir(&pide), Eleccion::Trabaja { ia: Antigravity, modelo: None, .. }));
+        // Sin tipo de trabajo no hay nada que balancear.
+        assert!(matches!(
+            elegir(&Caso { tarea: None, ..con(Tarea::Otra, vec![]) }),
+            Eleccion::Trabaja { modelo: None, .. }
+        ));
     }
 }

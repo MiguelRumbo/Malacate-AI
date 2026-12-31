@@ -1,4 +1,4 @@
-import type { Tarea } from "../../contratos";
+import type { NivelDeTrabajo, Tarea } from "../../contratos";
 
 /**
  * Lo que delata cada trabajo, de lo más claro a lo menos. Se busca sin acentos ni mayúsculas.
@@ -30,4 +30,15 @@ const plano = (texto: string) =>
 export function sugerirTarea(texto: string): Tarea | null {
   const dicho = plano(texto);
   return SENALES.find(([, senal]) => senal.test(dicho))?.[0] ?? null;
+}
+
+const GRANDE = /\b(todo el (proyecto|sistema|repo\w*|codigo)|toda la (app|aplicacion|base)|desde cero|arquitectura|migr(a|ar|acion)\w*|reescrib\w+)\b/;
+const DELICADO =
+  /\b(pagos?|cobr\w+|tarjetas?|dinero|factur\w+|contrasenas?|claves?|tokens?|login|inici\w* (de )?sesion|autentic\w+|permisos|seguridad|cifr\w+|datos personales|produccion|borr\w+ (la|los|las) (base|datos|tablas?)|migr(a|ar|acion)\w*)\b/;
+
+/** Cuánto pide, si lo escrito lo delata. `null`: lo normal para ese tipo de trabajo. Igual que en el puntaje, el riesgo manda. */
+export function sugerirNivel(texto: string): NivelDeTrabajo | null {
+  const dicho = plano(texto);
+  const [grande, delicado] = [GRANDE.test(dicho), DELICADO.test(dicho)];
+  return grande && delicado ? "Critico" : grande || delicado ? "Alto" : null;
 }

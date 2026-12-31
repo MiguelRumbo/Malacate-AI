@@ -1,5 +1,6 @@
-//! Contrato de `aprendizaje`, versión 0.2.0.
+//! Contrato de `aprendizaje`, versión 0.3.0.
 
+use crate::balanceador::Nivel;
 use crate::motores::Ia;
 use crate::reparto::{Preferencia, Tarea};
 use serde::{Deserialize, Serialize};
@@ -110,6 +111,47 @@ pub struct Comparado {
     pub cuando: i64,
 }
 
+/// Cómo quedó el trabajo de un turno, según lo que pasó después: nunca según lo que dijo la IA de sí misma.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Calificado {
+    pub turno: i64,
+    pub proyecto: i64,
+    pub ia: Ia,
+    pub modelo: String,
+    pub esfuerzo: Option<String>,
+    pub tarea: Tarea,
+    pub nivel: Nivel,
+    pub bien: bool,
+    /// Milisegundos Unix.
+    pub cuando: i64,
+}
+
+/// Una respuesta de la prueba que la persona corre con sus IAs.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Probado {
+    pub ia: Ia,
+    pub modelo: String,
+    pub esfuerzo: Option<String>,
+    pub tarea: Tarea,
+    pub nivel: Nivel,
+    pub bien: bool,
+    pub cuando: i64,
+}
+
+/// Lo que ha hecho una combinación en un tipo de trabajo, en todos los proyectos sin pausa.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rendido {
+    pub ia: Ia,
+    pub modelo: String,
+    pub esfuerzo: Option<String>,
+    pub tarea: Tarea,
+    pub nivel: Nivel,
+    pub bien: u32,
+    pub de: u32,
+    /// Viene de la prueba y no del trabajo real.
+    pub de_prueba: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "tipo", content = "dato")]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -126,6 +168,14 @@ pub trait Aprendizaje: Send + Sync {
     fn observar(&self, hecho: &Hecho) -> Result<(), ErrorAprendizaje>;
     /// La misma dos veces cuenta una. En pausa no guarda nada y no falla.
     fn comparar(&self, comparado: &Comparado) -> Result<(), ErrorAprendizaje>;
+    /// La última palabra de ese turno. En pausa no guarda nada y no falla.
+    fn calificar(&self, calificado: &Calificado) -> Result<(), ErrorAprendizaje>;
+    /// Ya no se puede decir si quedó bien o mal.
+    fn olvidar_calificacion(&self, turno: i64) -> Result<(), ErrorAprendizaje>;
+    fn anotar_prueba(&self, probado: &Probado) -> Result<(), ErrorAprendizaje>;
+    /// Quita lo que dejaron las pruebas; lo del trabajo real queda.
+    fn borrar_pruebas(&self) -> Result<(), ErrorAprendizaje>;
+    fn rendido(&self) -> Result<Vec<Rendido>, ErrorAprendizaje>;
     fn aprendido(&self, proyecto: i64) -> Result<Aprendido, ErrorAprendizaje>;
     /// Con un no, no se vuelve a preguntar lo mismo.
     fn responder(&self, ajuste: i64, si: bool) -> Result<(), ErrorAprendizaje>;

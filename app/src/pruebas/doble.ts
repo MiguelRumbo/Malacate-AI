@@ -7,7 +7,7 @@ export const proyecto = (id: number, nombre: string): Proyecto => ({
   nombre,
   carpeta: `/p/${nombre}`,
   otros: [],
-  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "", preparar: "" },
+  reglas: { ias: ["Claude"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: [], hilos: "ConPermiso", manual: "", preparar: "", balance: { encendido: true, aparte: ["fable"] } },
 });
 
 export const proteccion = (mas: Partial<Proteccion> = {}): Proteccion => ({
@@ -249,6 +249,13 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     sugerirPreparar: vi.fn<Puente["sugerirPreparar"]>(async () => null),
     manual: vi.fn<Puente["manual"]>(async () => "Trabajas dentro de Malacate"),
     abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), fallas: [] })),
+    balance: vi.fn<Puente["balance"]>(async () => []),
+    estadoDelBalanceador: vi.fn<Puente["estadoDelBalanceador"]>(async () => ({ fecha: "2026-12-31", pruebas: [], modelos: 42 })),
+    actualizarBalanceador: vi.fn<Puente["actualizarBalanceador"]>(async () => false),
+    planearAfinacion: vi.fn<Puente["planearAfinacion"]>(async () => ({ mensajes: 0, combinaciones: [], aviso: "" })),
+    afinarBalanceador: vi.fn<Puente["afinarBalanceador"]>(async () => ({ mensajes: 0, combinaciones: [], detenida: false })),
+    detenerAfinacion: vi.fn<Puente["detenerAfinacion"]>(async () => {}),
+    borrarAfinaciones: vi.fn<Puente["borrarAfinaciones"]>(async () => {}),
     ensayarReparto: vi.fn<Puente["ensayarReparto"]>(async () => ({ tipo: "Pregunta" })),
     copias: vi.fn<Puente["copias"]>(async () => datos.copias ?? []),
     retomarCopia: vi.fn<Puente["retomarCopia"]>(async (proyecto, copia) => ({ id: 40, proyecto, copia, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false })),

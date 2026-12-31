@@ -10,10 +10,11 @@ const cuando = (segundos: number) => (esHoy(segundos) ? textos.nudo.hoy : textos
 /** Quién lo haría y por qué. */
 export function Respuesta({ eleccion: e, nombreModelo }: { eleccion: Eleccion; nombreModelo: (ia: Ia, id: string | null) => string | null }) {
   if (e.tipo === "Trabaja") {
-    const { ia, modelo, regla } = e.dato;
+    const { ia, modelo, esfuerzo, regla } = e.dato;
+    const cuanto = esfuerzo && (textos.esfuerzos.nombres as Record<string, string>)[esfuerzo];
     return (
       <>
-        <strong>{t.hace(textos.ias[ia], nombreModelo(ia, modelo))}</strong>
+        <strong>{t.hace(textos.ias[ia], nombreModelo(ia, modelo), cuanto?.toLowerCase())}</strong>
         <p>{regla ? t.porRegla(visible(regla)) : t.sinRegla}</p>
       </>
     );

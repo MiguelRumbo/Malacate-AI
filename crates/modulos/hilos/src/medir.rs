@@ -28,6 +28,7 @@ impl Interno {
             if matches!(catch_unwind(AssertUnwindSafe(aprende)), Ok(Ok(()))) {
                 self.avisos.publicar(Aviso::Aprendido { proyecto });
             }
+            self.calificar(hilo, false);
         }
     }
 }
@@ -179,6 +180,7 @@ mod pruebas {
             paquete: None,
             regla: None,
             tarea: None,
+            nivel: None,
         }
     }
 

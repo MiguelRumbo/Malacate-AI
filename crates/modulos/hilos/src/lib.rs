@@ -3,6 +3,7 @@
 mod ayudantes;
 mod bifurcar;
 mod buscar;
+mod calificar;
 mod cambios;
 mod conectores;
 mod deshacer;
@@ -26,6 +27,7 @@ use contratos::agentes::Agentes;
 use contratos::aislamiento::Aislamiento;
 use contratos::aprendizaje::Aprendizaje;
 use contratos::avisos::Aviso;
+use contratos::balanceador::{Balanceador, Nivel, Opcion, Peticion, PorNivel};
 use contratos::capacidades::Capacidades;
 use contratos::consumo::Consumos;
 use contratos::contexto::Contexto;
@@ -40,7 +42,7 @@ use contratos::motores::{Ia, Modelo, Motor};
 use contratos::navegador::Navegador;
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{AbrirHilos, ErrorProyectos, Proyecto, Proyectos};
-use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
+use contratos::reparto::{Caso, Eleccion, Empresa, FALLOS, Origen, Regla, Reparto, Sugerida, Tarea};
 use lugares::Lugares;
 use nucleo::{Avisos, Base};
 pub use repositorio::tapar_pendientes;
@@ -64,6 +66,7 @@ pub struct Servicios {
     pub git: Arc<dyn Git>,
     pub consumo: Arc<dyn Consumos>,
     pub aprendizaje: Arc<dyn Aprendizaje>,
+    pub balanceador: Arc<dyn Balanceador>,
     pub agentes: Arc<dyn Agentes>,
     pub capacidades: Arc<dyn Capacidades>,
     pub instrucciones: Arc<dyn Instrucciones>,
@@ -87,6 +90,9 @@ pub struct ModuloHilos(Arc<Interno>);
 
 /// Un hilo que espera cuota elige cada segundo: a una CLI que falló no se le pregunta cada vez.
 const OTRO_INTENTO: Duration = Duration::from_secs(300);
+
+/// Las que se muestran por nivel.
+const OPCIONES: usize = 4;
 
 /// Por hilo con un turno en marcha, su señal de detenerse.
 type Activos = HashMap<i64, Arc<AtomicBool>>;
@@ -354,8 +360,10 @@ impl Interno {
         if salida.sola || salida.tarde || espera_sola(&hilo.estado) || autor != Autor::Persona {
             envio.modo = menor(envio.modo, proyecto.reglas.modo);
         }
-        if envio.tarea.is_none() {
-            envio.tarea = self.tarea_del_hilo(&hilo)?;
+        if envio.tarea.is_none()
+            && let Some((tarea, nivel)) = self.trabajo_del_hilo(&hilo)?
+        {
+            (envio.tarea, envio.nivel) = (Some(tarea), envio.nivel.or(nivel));
         }
         Ok(Some((hilo, proyecto, envio, autor)))
     }
@@ -365,13 +373,14 @@ impl Interno {
         // Solo cuenta lo que la persona eligió de verdad: lo que pide quita el modelo de las reglas.
         let recibido = self.repo.recibido(salida.mensaje, None)?;
         let pedida = salida.forzada.or(envio.ia.filter(|_| !salida.sola && !recibido));
-        let mut caso = self.caso(proyecto, envio.modo, envio.tarea);
+        let fallos = fallos::seguidos(&self.repo.acabados(hilo, fallos::TURNOS)?);
+        let mut caso = self.caso(proyecto, envio.modo, envio.tarea, nivel_tras(envio, fallos));
         // A mitad de un mensaje que una IA ya tiene no se vuelve a la primera.
         caso.relevo.volver &= salida.sola || !recibido;
         caso.agotadas.retain(|(ia, _)| salida.forzada != Some(*ia));
         caso.intentadas.clone_from(&salida.intentadas);
         caso.actual = self.repo.ultima_ia(hilo)?;
-        caso.fallos = fallos::seguidos(&self.repo.acabados(hilo, fallos::TURNOS)?);
+        caso.fallos = fallos;
         caso.pedida = pedida;
         if envio.tarea == Some(Tarea::Revisar) {
             let inicio = match self.repo.hilo(hilo)?.padre {
@@ -385,15 +394,12 @@ impl Interno {
     }
 
     /// Lo que se sabe para una conversación que todavía no tiene historia.
-    fn caso(&self, proyecto: &Proyecto, modo: Modo, tarea: Option<Tarea>) -> Caso {
+    fn caso(&self, proyecto: &Proyecto, modo: Modo, tarea: Option<Tarea>, nivel: Option<Nivel>) -> Caso {
         let permitidas = proyecto.reglas.ias.clone();
         let agotadas =
             permitidas.iter().filter_map(|ia| Some((*ia, self.servicios.cuotas.agotada(*ia).ok()??))).collect();
-        // Sin cuotas que leer, reparto sigue el orden del proyecto.
-        let gastado = self.servicios.cuotas.todas().unwrap_or_default().into_iter().filter_map(|c| {
-            let lleno = c.ventanas.iter().map(|v| v.usado).reduce(f64::max)?;
-            Some((c.ia, lleno.round().clamp(0.0, 100.0) as u8))
-        });
+        let gastado = self.gastado();
+        let disponibles = self.disponibles(proyecto.id, modo);
         let reglas = proyecto.reglas.reparto.clone();
         let piden_modelo = reglas
             .iter()
@@ -401,8 +407,12 @@ impl Interno {
             .flat_map(|r| &r.usa)
             .filter(|p| p.modelo.is_some() && permitidas.contains(&p.ia));
         let modelos = self.modelos(piden_modelo.map(|p| p.ia).collect());
+        let sugeridas = match tarea {
+            Some(tarea) => self.sugeridas(proyecto, &disponibles, &gastado, tarea, nivel),
+            None => Vec::new(),
+        };
         Caso {
-            disponibles: self.disponibles(proyecto.id, modo),
+            disponibles,
             agotadas,
             intentadas: Vec::new(),
             actual: None,
@@ -413,9 +423,76 @@ impl Interno {
             construyo: None,
             reglas,
             modelos,
-            gastado: gastado.collect(),
+            gastado,
+            sugeridas,
             permitidas,
         }
+    }
+
+    /// Lo gastado de la ventana más llena de cada una. Sin cuotas que leer, reparto sigue el orden del proyecto.
+    fn gastado(&self) -> Vec<(Ia, u8)> {
+        let todas = self.servicios.cuotas.todas().unwrap_or_default().into_iter();
+        let gastado = todas.filter_map(|c| {
+            let lleno = c.ventanas.iter().map(|v| v.usado).reduce(f64::max)?;
+            Some((c.ia, lleno.round().clamp(0.0, 100.0) as u8))
+        });
+        gastado.collect()
+    }
+
+    fn balance(&self, id: i64, tarea: Tarea) -> Result<Vec<PorNivel>, ErrorHilos> {
+        let proyecto = self.proyecto(id)?;
+        let disponibles = self.disponibles(id, proyecto.reglas.modo);
+        let gastado = self.gastado();
+        let por_nivel = |nivel| {
+            let mut opciones = self.opciones(&proyecto, &disponibles, &gastado, tarea, nivel);
+            opciones.truncate(OPCIONES);
+            PorNivel { nivel, opciones }
+        };
+        Ok(Nivel::TODOS.map(por_nivel).into())
+    }
+
+    /// Todas las combinaciones de las IAs del proyecto que se pueden usar, en orden.
+    fn opciones(
+        &self,
+        proyecto: &Proyecto,
+        disponibles: &[Ia],
+        gastado: &[(Ia, u8)],
+        tarea: Tarea,
+        nivel: Nivel,
+    ) -> Vec<Opcion> {
+        let ias = proyecto.reglas.ias.iter().copied().filter(|ia| disponibles.contains(ia)).collect();
+        self.servicios.balanceador.ordenar(&Peticion {
+            tarea,
+            nivel,
+            modelos: self.modelos(ias),
+            gastado: gastado.to_vec(),
+            aparte: proyecto.reglas.balance.aparte.clone(),
+        })
+    }
+
+    /// Lo que propone el balanceador: lo mejor de cada IA y, dentro de ella, de cada empresa.
+    fn sugeridas(
+        &self,
+        proyecto: &Proyecto,
+        disponibles: &[Ia],
+        gastado: &[(Ia, u8)],
+        tarea: Tarea,
+        nivel: Option<Nivel>,
+    ) -> Vec<Sugerida> {
+        // Si decide una regla de la persona o una aprendida, no hace falta preguntarle a cada CLI.
+        let suya = |r: &Regla| r.encendida && r.origen != Origen::Fabrica && r.tareas.contains(&tarea);
+        if !proyecto.reglas.balance.encendido || proyecto.reglas.reparto.iter().any(suya) {
+            return Vec::new();
+        }
+        let opciones = self.opciones(proyecto, disponibles, gastado, tarea, nivel.unwrap_or(Nivel::de(tarea)));
+        let mut vistas: Vec<(Ia, Empresa)> = Vec::new();
+        let nueva = |o: &Opcion| {
+            let ya = vistas.contains(&(o.ia, o.empresa));
+            vistas.push((o.ia, o.empresa));
+            !ya
+        };
+        let sugerida = |o: Opcion| Sugerida { ia: o.ia, modelo: o.modelo, esfuerzo: o.esfuerzo, por_que: o.por_que };
+        opciones.into_iter().filter(nueva).map(sugerida).collect()
     }
 
     /// Guarda el mensaje antes de volver; el turno corre aparte.
@@ -457,24 +534,35 @@ impl Interno {
     /// Preguntar a una CLI tarda: se guarda lo que contesta. Si falla, el turno sigue con su modelo de fábrica.
     fn modelos(&self, ias: Vec<Ia>) -> Vec<(Ia, Vec<Modelo>)> {
         let guardados = || self.modelos.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut salida: Vec<(Ia, Vec<Modelo>)> = Vec::new();
-        for ia in ias {
-            if salida.iter().any(|(de, _)| *de == ia) {
-                continue;
-            }
+        let de = |ia: Ia| {
             let sirve =
                 |(cuando, lista): &&(Instant, Vec<Modelo>)| !lista.is_empty() || cuando.elapsed() < OTRO_INTENTO;
             let guardada = guardados().get(&ia).filter(sirve).map(|(_, lista)| lista.clone());
-            let lista = guardada.unwrap_or_else(|| {
+            guardada.unwrap_or_else(|| {
                 let motor = self.servicios.motores.iter().find(|m| m.ia() == ia);
                 let lista = motor.and_then(|m| m.modelos().ok()).unwrap_or_default();
                 guardados().insert(ia, (Instant::now(), lista.clone()));
                 lista
-            });
-            salida.push((ia, lista));
+            })
+        };
+        let mut distintas: Vec<Ia> = Vec::new();
+        for ia in ias {
+            if !distintas.contains(&ia) {
+                distintas.push(ia);
+            }
         }
-        salida
+        // A la vez: la primera vez se le pregunta a todas las del proyecto.
+        std::thread::scope(|s| {
+            let preguntas: Vec<_> = distintas.iter().map(|ia| (*ia, s.spawn(move || de(*ia)))).collect();
+            preguntas.into_iter().map(|(ia, p)| (ia, p.join().unwrap_or_default())).collect()
+        })
     }
+}
+
+/// Tras dos fallos el trabajo pedía más de lo que se creía.
+fn nivel_tras(envio: &Envio, fallos: u8) -> Option<Nivel> {
+    let nivel = envio.nivel.or(envio.tarea.map(Nivel::de));
+    if fallos >= FALLOS { nivel.map(Nivel::sube) } else { nivel }
 }
 
 /// El que deja menos libertad.
@@ -582,10 +670,14 @@ impl Hilos for ModuloHilos {
         self.abrir_partes(hilo, propuesta, partes, Autor::Persona)
     }
 
-    fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos> {
+    fn ensayar(&self, proyecto: i64, tarea: Tarea, nivel: Option<Nivel>) -> Result<Eleccion, ErrorHilos> {
         let proyecto = self.0.proyecto(proyecto)?;
-        let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea));
+        let caso = self.0.caso(&proyecto, proyecto.reglas.modo, Some(tarea), nivel);
         Ok(self.0.servicios.reparto.elegir(&caso))
+    }
+
+    fn balance(&self, proyecto: i64, tarea: Tarea) -> Result<Vec<PorNivel>, ErrorHilos> {
+        self.0.balance(proyecto, tarea)
     }
 
     fn avisar_de_github(&self, hilo: i64, texto: &str) -> Result<(), ErrorHilos> {

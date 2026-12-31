@@ -1,5 +1,6 @@
-//! Contrato de `delegacion`, versión 0.8.0. Ver los ADR 0016, 0027, 0039, 0045, 0049 y 0051.
+//! Contrato de `delegacion`, versión 0.9.0. Ver los ADR 0016, 0027, 0039, 0045, 0049 y 0051.
 
+use crate::balanceador::Nivel;
 use crate::capacidades::Ofrecida;
 use crate::git::Cambio;
 use crate::hilos::{Apertura, Hilo, Parte};
@@ -91,6 +92,8 @@ impl From<String> for Dicho {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Encargo {
     pub tarea: Tarea,
+    /// Cuánto pide, según el peso que le puso quien la encarga.
+    pub nivel: Option<Nivel>,
     /// Un nombre corto para que la persona lo reconozca.
     pub titulo: String,
     pub objetivo: String,

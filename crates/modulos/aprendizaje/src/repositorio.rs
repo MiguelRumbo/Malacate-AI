@@ -1,6 +1,7 @@
 //! Todo el SQL del módulo.
 
-use contratos::aprendizaje::{Comparado, Final, Hecho, Que};
+use contratos::aprendizaje::{Calificado, Comparado, Final, Hecho, Probado, Que, Rendido};
+use contratos::balanceador::Nivel;
 use contratos::motores::Ia;
 use contratos::reparto::{Preferencia, Tarea};
 use nucleo::rusqlite::types::Type;
@@ -34,6 +35,17 @@ CREATE TABLE aprendizaje_pausas (proyecto INTEGER PRIMARY KEY)",
     cuando INTEGER NOT NULL,
     elegida TEXT NOT NULL,
     otra TEXT NOT NULL
+)",
+    "CREATE TABLE aprendizaje_calificado (
+    turno INTEGER PRIMARY KEY,
+    proyecto INTEGER NOT NULL,
+    cuando INTEGER NOT NULL,
+    datos TEXT NOT NULL
+);
+CREATE TABLE aprendizaje_probado (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    cuando INTEGER NOT NULL,
+    datos TEXT NOT NULL
 )",
 ];
 
@@ -97,6 +109,64 @@ pub fn comparados(base: &Base, proyecto: i64) -> Result<Vec<(Ia, Ia)>, ErrorBase
             .query_map([proyecto], |f| Ok((de_texto(f, 0)?, de_texto(f, 1)?)))?
             .collect()
     })
+}
+
+type Trabajo = (Ia, String, Option<String>, Tarea, Nivel, bool);
+
+/// La última palabra reemplaza a la anterior.
+pub fn guardar_calificado(base: &Base, q: &Calificado) -> Result<(), ErrorBase> {
+    let datos = (q.ia, &q.modelo, &q.esfuerzo, q.tarea, q.nivel, q.bien);
+    base.con(|c| {
+        c.execute(
+            "INSERT OR REPLACE INTO aprendizaje_calificado VALUES (?1, ?2, ?3, ?4)",
+            (q.turno, q.proyecto, q.cuando, texto(&datos)?),
+        )
+        .map(drop)
+    })
+}
+
+pub fn quitar_calificado(base: &Base, turno: i64) -> Result<(), ErrorBase> {
+    base.con(|c| c.execute("DELETE FROM aprendizaje_calificado WHERE turno = ?1", [turno]).map(drop))
+}
+
+pub fn guardar_probado(base: &Base, p: &Probado) -> Result<(), ErrorBase> {
+    let datos = (p.ia, &p.modelo, &p.esfuerzo, p.tarea, p.nivel, p.bien);
+    base.con(|c| {
+        c.execute("INSERT INTO aprendizaje_probado (cuando, datos) VALUES (?1, ?2)", (p.cuando, texto(&datos)?))
+            .map(drop)
+    })
+}
+
+pub fn quitar_probados(base: &Base) -> Result<(), ErrorBase> {
+    base.con(|c| c.execute("DELETE FROM aprendizaje_probado", []).map(drop))?;
+    base.limpiar()
+}
+
+/// Lo de los proyectos sin pausa y lo de las pruebas, sumado por combinación, tipo y nivel.
+pub fn rendido(base: &Base) -> Result<Vec<Rendido>, ErrorBase> {
+    let filas: Vec<(bool, Trabajo)> = base.con(|c| {
+        c.prepare(
+            "SELECT 0, datos FROM aprendizaje_calificado
+             WHERE proyecto NOT IN (SELECT proyecto FROM aprendizaje_pausas)
+             UNION ALL SELECT 1, datos FROM aprendizaje_probado",
+        )?
+        .query_map([], |f| Ok((f.get(0)?, de_texto(f, 1)?)))?
+        .collect()
+    })?;
+    let mut todos: Vec<Rendido> = Vec::new();
+    for (de_prueba, (ia, modelo, esfuerzo, tarea, nivel, bien)) in filas {
+        let igual = |r: &&mut Rendido| {
+            (r.ia, &r.modelo, &r.esfuerzo, r.tarea, r.nivel, r.de_prueba)
+                == (ia, &modelo, &esfuerzo, tarea, nivel, de_prueba)
+        };
+        if let Some(r) = todos.iter_mut().find(igual) {
+            r.de += 1;
+            r.bien += u32::from(bien);
+        } else {
+            todos.push(Rendido { ia, modelo, esfuerzo, tarea, nivel, bien: bien.into(), de: 1, de_prueba });
+        }
+    }
+    Ok(todos)
 }
 
 /// Del más viejo al más nuevo.
@@ -174,6 +244,7 @@ pub fn borrar(base: &Base, proyecto: i64) -> Result<(), ErrorBase> {
         cambio.execute("DELETE FROM aprendizaje_hechos WHERE proyecto = ?1", [proyecto])?;
         cambio.execute("DELETE FROM aprendizaje_ajustes WHERE proyecto = ?1", [proyecto])?;
         cambio.execute("DELETE FROM aprendizaje_comparado WHERE proyecto = ?1", [proyecto])?;
+        cambio.execute("DELETE FROM aprendizaje_calificado WHERE proyecto = ?1", [proyecto])?;
         cambio.commit()
     })?;
     base.limpiar()

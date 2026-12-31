@@ -3,6 +3,7 @@
 mod repositorio;
 
 use contratos::avisos::Aviso;
+use contratos::balanceador::Balance;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
 use contratos::proyectos::{
@@ -53,6 +54,7 @@ impl Proyectos for ModuloProyectos {
             hilos: AbrirHilos::Solo,
             manual: String::new(),
             preparar: String::new(),
+            balance: Balance::default(),
         };
         let proyecto = repositorio::insertar(&self.base, nombre, &carpeta, &reglas)
             .map_err(de_base)?

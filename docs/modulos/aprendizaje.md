@@ -1,9 +1,9 @@
 # Módulo `aprendizaje`
 
 - Estado: construidos el módulo y la pantalla (corte 2C); falta que `hilos` le entregue los hechos
-- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.2.0
+- Contrato: `crates/contratos/src/aprendizaje.rs` · versión 0.3.0
 - Código: `crates/modulos/aprendizaje/` · pantalla: `app/src/modulos/aprendizaje/`
-- Decisiones: [ADR 0008](../adr/0008-aprendizaje-continuo.md) y [ADR 0018](../adr/0018-aprendizaje-por-hechos.md)
+- Decisiones: [ADR 0008](../adr/0008-aprendizaje-continuo.md), [ADR 0018](../adr/0018-aprendizaje-por-hechos.md) y [ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md)
 
 ## Propósito
 
@@ -15,6 +15,10 @@ Cuenta cómo acaba cada turno y ajusta el reparto, diciendo qué cambió y con c
 |---|---|---|
 | `observar` | Guarda el hecho (uno por turno) y revisa los ajustes. En pausa no guarda | `Fallo`, `NoExiste` |
 | `comparar` | Cuenta con cuál se quedó la persona a ciegas. No cambia ninguna regla ([ADR 0024](../adr/0024-comparar-a-ciegas.md)) | `Fallo` |
+| `calificar` | Si el trabajo de un turno quedó bien o mal. La última palabra reemplaza a la anterior; en pausa no guarda | `Fallo` |
+| `olvidar_calificacion` | Ya no se sabe cómo quedó | `Fallo` |
+| `anotar_prueba`, `borrar_pruebas` | Lo que contestó una IA en la prueba de la persona, y olvidarlo | `Fallo` |
+| `rendido` | Por combinación, tipo y nivel: cuántos bien y de cuántos, sin los proyectos en pausa. Lo usa el [balanceador](balanceador.md) | `Fallo` |
 | `aprendido` | Preguntas, ajustes activos y apagados, y lo que aún no se puede saber | `NoExiste` |
 | `responder` | Sí o no a una pregunta | `NoExiste`, `YaResuelto`, `Fallo` |
 | `deshacer` | Quita la regla del ajuste | `NoExiste`, `YaResuelto` |
@@ -68,7 +72,7 @@ La regla va arriba de la lista, con origen «aprendida». La de `Programa` conse
 
 ## Cómo probarlo
 
-`cargo test -p aprendizaje`, sin red ni cuota: RF-48, RF-49 y RF-53, cambio de versión, tres fallos, cortes, llamadas a la vez y 60 días inventados. La pantalla, con `npm --prefix app test` (`pruebas/aprendizaje.test.tsx`); en el navegador, `?escena=aprendizaje`.
+`cargo test -p aprendizaje`, sin red ni cuota: RF-48, RF-49, RF-53 y RF-131, cambio de versión, tres fallos, cortes, llamadas a la vez y 60 días inventados. La pantalla, con `npm --prefix app test` (`pruebas/aprendizaje.test.tsx`); en el navegador, `?escena=aprendizaje`.
 
 ## Pendientes y riesgos
 

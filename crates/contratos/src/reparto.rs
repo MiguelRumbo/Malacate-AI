@@ -1,4 +1,4 @@
-//! Contrato de `reparto`, versión 0.4.0.
+//! Contrato de `reparto`, versión 0.5.0.
 
 use crate::motores::{Ia, Modelo};
 use crate::proyectos::Relevo;
@@ -32,6 +32,17 @@ pub struct Caso {
     pub modelos: Vec<(Ia, Vec<Modelo>)>,
     /// Lo gastado de su ventana más llena, de 0 a 100. Falta quien no informa.
     pub gastado: Vec<(Ia, u8)>,
+    /// Lo que propone el balanceador, de mejor a peor. Ocupa el lugar de las reglas de fábrica; vacía, deciden ellas.
+    pub sugeridas: Vec<Sugerida>,
+}
+
+/// Una combinación con el id exacto de la CLI, y por qué se propone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sugerida {
+    pub ia: Ia,
+    pub modelo: String,
+    pub esfuerzo: Option<String>,
+    pub por_que: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

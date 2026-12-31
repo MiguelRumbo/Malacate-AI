@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Abierto, Agente, Comparacion, Eleccion, Entorno, Envio, Ia, Preferencia, Tarea } from "../../contratos";
+import type { Abierto, Agente, Comparacion, Eleccion, Entorno, Envio, Ia, NivelDeTrabajo, Preferencia, Tarea } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -8,6 +8,7 @@ import { Menu } from "../../ui/Menu";
 
 const t = textos.abrirHilo;
 const TAREAS = Object.keys(textos.tareas) as Tarea[];
+const NIVELES = Object.keys(textos.balance.niveles) as NivelDeTrabajo[];
 
 type Props = {
   puente: Puente;
@@ -19,6 +20,8 @@ type Props = {
   controles: ReactNode;
   /** Qué trabajo parece, por lo escrito. */
   proponer: (texto: string) => Tarea | null;
+  /** Cuánto pide, si lo escrito lo delata. */
+  pesar: (texto: string) => NivelDeTrabajo | null;
   quienLoHaria: (eleccion: Eleccion) => ReactNode;
   /** La elección se puso sola, por lo aprendido. */
   puesto: boolean;
@@ -36,7 +39,7 @@ type Props = {
 };
 
 /** Se usa con `key` del proyecto. */
-export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, proponer, quienLoHaria, puesto, inicial, agentes, conAgente = null, rivales, alComparar, alAbierto, alCancelar }: Props) {
+export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, proponer, pesar, quienLoHaria, puesto, inicial, agentes, conAgente = null, rivales, alComparar, alAbierto, alCancelar }: Props) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [objetivo, setObjetivo] = useState(inicial?.objetivo ?? "");
   const [repositorio, setRepositorio] = useState<string | null>(inicial?.repositorio ?? null);
@@ -51,9 +54,13 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pr
   const [suya, setSuya] = useState<Tarea | null | undefined>();
   const sugerida = proponer(`${titulo}. ${objetivo}`);
   const tarea = suya === undefined ? sugerida : suya;
+  const [suNivel, setSuNivel] = useState<NivelDeTrabajo | null | undefined>();
+  const pesado = pesar(`${titulo}. ${objetivo}`);
+  const nivel = suNivel === undefined ? pesado : suNivel;
   // Si la persona ya eligió IA, las reglas no eligen.
   const porReglas = !agente && eleccion?.ia === null ? tarea : null;
-  const [haria, setHaria] = useState<{ tarea: Tarea; eleccion: Eleccion } | null>(null);
+  const [haria, setHaria] = useState<{ de: string; eleccion: Eleccion } | null>(null);
+  const ensayo = `${porReglas} ${nivel}`;
   const [otra, setOtra] = useState<Ia | null>(null);
   const una = eleccion?.ia ?? rivales[0] ?? null;
   const contrarias = rivales.filter((ia) => ia !== una);
@@ -74,9 +81,9 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pr
     if (!porReglas) return;
     let vivo = true;
     // Es un adelanto: si no se puede saber, se abre igual.
-    puente.ensayarReparto(proyecto.id, porReglas).then((dicho) => vivo && setHaria({ tarea: porReglas, eleccion: dicho }), () => {});
+    puente.ensayarReparto(proyecto.id, porReglas, nivel).then((dicho) => vivo && setHaria({ de: ensayo, eleccion: dicho }), () => {});
     return () => void (vivo = false);
-  }, [puente, proyecto.id, porReglas]);
+  }, [puente, proyecto.id, porReglas, nivel, ensayo]);
 
   async function abrir(e: FormEvent) {
     e.preventDefault();
@@ -98,7 +105,7 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pr
         ];
         return alComparar(await puente.comparar(proyecto.id, { titulo: titulo.trim(), objetivo, repositorio, ias, modo, tarea: tarea ?? "Implementar", ensaya: null }));
       }
-      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: null, envio: { ...eleccion, texto: objetivo, ...(tarea && { tarea }) }, pull }));
+      alAbierto(await puente.abrirHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: null, envio: { ...eleccion, texto: objetivo, ...(tarea && { tarea }), ...(tarea && nivel && { nivel }) }, pull }));
     } catch (fallo) {
       setError(explicar(fallo));
       setOcupado(false);
@@ -161,7 +168,19 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pr
             alElegir={(id) => setSuya((id || null) as Tarea | null)}
           />
           {suya === undefined && sugerida && <small>{t.sugerida}</small>}
-          {porReglas && haria?.tarea === porReglas && (
+        </div>
+      )}
+      {porReglas && (
+        <div className="campo">
+          <span>{textos.balance.cuanto}</span>
+          <Menu
+            etiqueta={textos.balance.cuanto}
+            valor={nivel ?? ""}
+            opciones={[{ id: "", nombre: textos.balance.normal, detalle: textos.balance.normalDetalle }, ...NIVELES.map((id) => ({ id, ...textos.balance.niveles[id] }))]}
+            alElegir={(id) => setSuNivel((id || null) as NivelDeTrabajo | null)}
+          />
+          {suNivel === undefined && pesado && <small>{textos.balance.pesado}</small>}
+          {haria?.de === ensayo && (
             <div className="abrir-haria" role="status">
               {quienLoHaria(haria.eleccion)}
             </div>

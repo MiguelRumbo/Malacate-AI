@@ -1,0 +1,160 @@
+{
+"subconjunto": "agent",
+"categoria": "overall",
+"fecha": "2026-11-22",
+"leido_en": "https://huggingface.co/datasets/lmarena-ai/leaderboard-dataset/viewer/agent",
+"columnas": [
+"modelo",
+"costo"
+],
+"filas": [
+[
+"Claude Fable 5.2 (Max)",
+9.148
+],
+[
+"Claude Opus 5.5 (Max)",
+5.794
+],
+[
+"Gemini 4 Neon (High)",
+2.484
+],
+[
+"Gemini 4 Carbon (High)",
+1.353
+],
+[
+"Claude Sonnet 5.5 (Max)",
+3.949
+],
+[
+"GPT-6 Astra (Max)",
+4.768
+],
+[
+"GPT-6.2 Astra (Max)",
+3.343
+],
+[
+"Claude Opus 5.5 (High)",
+1.934
+],
+[
+"Gemini 4 Hydrogen (High)",
+1.497
+],
+[
+"Claude Fable 5.1 (Max)",
+7.262
+],
+[
+"GPT-6.2 Sol (Max)",
+1.019
+],
+[
+"GPT-6.1 Sol (Max)",
+0.989
+],
+[
+"GPT-6.1 Terra (Max)",
+0.827
+],
+[
+"Gemini 4 Argon (High)",
+0.785
+],
+[
+"GPT-6.1 Sol (Medium)",
+0.379
+],
+[
+"Claude Sonnet 5.5 (High)",
+0.753
+],
+[
+"Qwen4-Max (xHigh)",
+1.154
+],
+[
+"GPT-6 Sol (Max)",
+1.747
+],
+[
+"Claude Opus 5 (Max)",
+4.357
+],
+[
+"Claude Fable 5 (High)",
+3.568
+],
+[
+"GPT-6.1 Terra (Medium)",
+0.149
+],
+[
+"GPT-5.6 Sol (xHigh)",
+1.309
+],
+[
+"Gemini 3.8 Flash (High)",
+0.717
+],
+[
+"MiMo-V2.6-Pro",
+0.161
+],
+[
+"Claude Sonnet 5 (High)",
+1.002
+],
+[
+"GPT-6 Luna (Max)",
+0.0794
+],
+[
+"GLM-5.3 (Max)",
+0.865
+],
+[
+"Kimi K3 (Max)",
+1.044
+],
+[
+"Claude Haiku 5.5 (High)",
+0.101
+],
+[
+"Qwen3.8-Max",
+1.191
+],
+[
+"MiMo-V2.6-Flash",
+0.0775
+],
+[
+"GPT-5.6 Terra (xHigh)",
+0.529
+],
+[
+"GPT-6 Luna (Medium)",
+0.0238
+],
+[
+"Gemini 3.7 Flash (High)",
+0.492
+],
+[
+"GLM-5.3-Flash",
+0.142
+],
+[
+"Qwen3.8-27B",
+0.43
+],
+[
+"GPT-6 Luna (Low)",
+0.00917
+]
+]
+}

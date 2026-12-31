@@ -42,7 +42,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
         repositorio: null,
         agente: null,
         titulo: p.titulo.trim(),
-        envio: { ...elecciones[i]!, texto: p.objetivo, tarea: p.tarea },
+        envio: { ...elecciones[i]!, texto: p.objetivo, tarea: p.tarea, ...(p.nivel && { nivel: p.nivel }) },
       }));
       const { abiertos, fallas } = await puente.abrirPropuesta(hilo, numero, nuevas);
       setFallas(fallas.map(([titulo, error]) => t.falla(visible(titulo), explicar(error))));
@@ -98,7 +98,10 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
           {lista.map((p, i) => (
             <fieldset key={p.n} disabled={ocupado}>
               <legend>{t.parte(p.n)}</legend>
-              <small>{t.tarea(textos.tareas[p.tarea])}</small>
+              <small>
+                {t.tarea(textos.tareas[p.tarea])}
+                {p.nivel && ` · ${textos.balance.trabajo(p.nivel)}`}
+              </small>
               <label className="campo">
                 <span>{t.nombre}</span>
                 <input type="text" value={p.titulo} maxLength={80} onChange={(e) => cambiar(p.n, { titulo: e.target.value })} />

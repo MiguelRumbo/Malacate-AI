@@ -7,6 +7,7 @@ pub mod aislamiento;
 pub mod ajustes;
 pub mod aprendizaje;
 pub mod avisos;
+pub mod balanceador;
 pub mod bases;
 pub mod capacidades;
 pub mod comparaciones;

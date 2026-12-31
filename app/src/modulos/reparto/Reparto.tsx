@@ -8,6 +8,7 @@ import { Interruptor } from "../../ui/Interruptor";
 import { Menu } from "../../ui/Menu";
 import { Preparar } from "./Preparar";
 import { AbrirHilos } from "./AbrirHilos";
+import { Balance } from "./Balance";
 import { Respuesta } from "./Respuesta";
 import "./reparto.css";
 
@@ -149,6 +150,7 @@ export function Reparto({ puente, proyecto, motores, nombreModelo, alGuardado }:
   return (
     <div className="equipo">
       <h1>{t.titulo}</h1>
+      <Balance puente={puente} proyecto={proyecto} alGuardado={alGuardado} />
       <p>{t.detalle}</p>
       <div className="equipo-botones">
         <Boton onClick={() => setEditando(nueva())}>{t.nueva}</Boton>

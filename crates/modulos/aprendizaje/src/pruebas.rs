@@ -1,5 +1,6 @@
 use super::*;
 use Ia::*;
+use contratos::balanceador::{Balance, Nivel};
 use contratos::cuotas::{CuotaDeIa, ErrorCuotas};
 use contratos::motores::Ventana;
 use contratos::permisos::Modo;
@@ -116,6 +117,7 @@ fn mundo() -> Mundo {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     };
     let proyectos = Arc::new(Proyectan {
         base: base.clone(),
@@ -691,4 +693,49 @@ fn con_veinte_mil_turnos_aprender_no_hace_esperar() {
     // Sin optimizar y en una máquina ocupada tiene que sobrar.
     assert!(empezo.elapsed().as_millis() < 900, "{:?}", empezo.elapsed());
     assert_eq!(repositorio::hechos(&m.modulo.base, 1).unwrap().len(), 20_002);
+}
+
+#[test]
+fn rf_131_suma_lo_que_quedo_bien_por_combinacion() {
+    let m = mundo();
+    let base = |turno, proyecto, bien| Calificado {
+        turno,
+        proyecto,
+        ia: Claude,
+        modelo: "opus".into(),
+        esfuerzo: Some("high".into()),
+        tarea: Tarea::Depurar,
+        nivel: Nivel::Alto,
+        bien,
+        cuando: INICIO,
+    };
+    let califica = |c: Calificado| m.modulo.calificar(&c).unwrap();
+    let suma = || {
+        let todo = m.modulo.rendido().unwrap();
+        todo.into_iter().map(|r| (r.nivel, r.bien, r.de, r.de_prueba)).collect::<Vec<_>>()
+    };
+    califica(base(1, 1, true));
+    califica(base(2, 1, false));
+    // La última palabra del mismo turno reemplaza a la anterior.
+    califica(base(2, 1, true));
+    califica(Calificado { nivel: Nivel::Medio, ..base(3, 1, false) });
+    assert_eq!(suma(), [(Nivel::Alto, 2, 2, false), (Nivel::Medio, 0, 1, false)]);
+    m.modulo.olvidar_calificacion(3).unwrap();
+    assert_eq!(suma(), [(Nivel::Alto, 2, 2, false)]);
+
+    // Las pruebas van aparte y se quitan sin tocar lo demás.
+    let Calificado { ia, modelo, esfuerzo, tarea, nivel, .. } = base(0, 1, true);
+    m.modulo.anotar_prueba(&Probado { ia, modelo, esfuerzo, tarea, nivel, bien: false, cuando: INICIO }).unwrap();
+    assert_eq!(suma(), [(Nivel::Alto, 2, 2, false), (Nivel::Alto, 0, 1, true)]);
+    m.modulo.borrar_pruebas().unwrap();
+    assert_eq!(suma(), [(Nivel::Alto, 2, 2, false)]);
+
+    // En pausa no se usa ni se guarda; al borrar, no queda nada.
+    m.modulo.pausar(1, true).unwrap();
+    califica(base(4, 1, true));
+    assert_eq!(suma(), []);
+    m.modulo.pausar(1, false).unwrap();
+    assert_eq!(suma(), [(Nivel::Alto, 2, 2, false)]);
+    m.modulo.borrar(1).unwrap();
+    assert_eq!(suma(), []);
 }

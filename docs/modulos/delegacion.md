@@ -1,7 +1,7 @@
 # Módulo `delegacion`
 
 - Estado: construido, etapa 2 (corte 2B), con IAs simuladas. Falta probarlo con las reales y en Windows 11
-- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.8.0
+- Contrato: `crates/contratos/src/delegacion.rs` · versión 0.9.0
 - Código: `crates/modulos/delegacion/` · sin pantalla propia
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23 ([ADR 0007](../adr/0007-reparto-y-delegacion.md), [ADR 0016](../adr/0016-servidor-de-ayudantes.md))
 
@@ -24,15 +24,17 @@ Necesita el puerto `Ayudantes`, que cumple [`hilos`](hilos.md). Aparte del contr
 
 | Herramienta | Recibe | Devuelve |
 |---|---|---|
-| `delegar` | `tarea`, `titulo` (hasta 120), `objetivo` (hasta 20 000), `solo_lectura` y, si se quiere, `agente` por su nombre | al instante: número, IA, modelo, motivo y archivos sin guardar que no viajaron |
+| `delegar` | `tarea`, `titulo` (hasta 120), `objetivo` (hasta 20 000), `solo_lectura` y, si se quiere, `agente` por su nombre y `peso` | al instante: número, IA, modelo, motivo y archivos sin guardar que no viajaron |
 | `estado` | `ayudante` | en qué va y con qué IA |
 | `resultado` | `ayudante` | lo que respondió, sus archivos y su rama, marcado como dato |
 | `proponer_recuerdo` | `texto`, hasta 2,000 caracteres | que quedó propuesta; la persona decide. En cualquier hilo que no sea ayudante |
-| `abrir_hilos` | `partes`: de 1 a 5 con `titulo`, `objetivo`, `tarea` y `archivos` (los que va a cambiar) | los que se abrieron, con su número; o que quedó como propuesta |
+| `abrir_hilos` | `partes`: de 1 a 5 con `titulo`, `objetivo`, `tarea`, `archivos` (los que va a cambiar) y, si se quiere, `peso` | los que se abrieron, con su número; o que quedó como propuesta |
 | `ver_hilos` | nada | en qué va cada hilo del proyecto, su rama y lo último que respondió, marcado como dato |
 | `ver_cambios` | `hilo` y, si se quiere, `archivo` | lo que cambió desde que nació, línea por línea, y qué falta guardar en Git ([ADR 0051](../adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)) |
 | `escribir_a_hilo` | `hilo` y `texto` | que quedó guardado |
 | `detener_hilo` | `hilo` | que se está deteniendo |
+
+`peso` son cinco números de 0 a 3 (`alcance`, `riesgo`, `incertidumbre`, `contexto`, `verificacion`). De ellos sale el nivel con que se elige la IA ([ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md)). Si falta o está mal, no se rechaza nada: vale lo normal de esa `tarea`.
 
 Las cinco últimas solo las tiene el chat principal (`Alcance::Dirigir`, [ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md)). Los límites los pone [`hilos`](hilos.md#dirigir-hilos).
 

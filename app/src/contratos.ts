@@ -257,7 +257,11 @@ manual: string,
 /**
  * Lo que se corre una vez en la copia de cada hilo nuevo, antes de su IA. Vacío: nada. Hasta `PREPARAR_MAXIMO`.
  */
-preparar: string, };
+preparar: string, 
+/**
+ * Un proyecto de antes lo recibe encendido.
+ */
+balance: Balance, };
 
 export type Proyecto = { id: number, nombre: string, 
 /**
@@ -314,6 +318,88 @@ regla: string | null,
  * A quién releva y por qué. `None` si sigue la misma o es la primera.
  */
 releva: [Ia, PorQue] | null, } } | { "tipo": "Espera", "dato": { ia: Ia, hasta: number, } } | { "tipo": "Pregunta" } | { "tipo": "SinCuota", "dato": { reinicio: number | null, } } | { "tipo": "SinModo" } | { "tipo": "SinPermitidas" };
+
+export type NivelDeTrabajo = "Ligero" | "Medio" | "Alto" | "Critico";
+
+export type Balance = { 
+/**
+ * Apagado, elige como antes: las reglas de fábrica y el orden del proyecto.
+ */
+encendido: boolean, 
+/**
+ * Familias que solo trabajan si la persona las pide, como `fable`.
+ */
+aparte: Array<string>, };
+
+export type Sustento = "Medido" | "Estimado" | "Heredado";
+
+export type OpcionDeBalance = { ia: Ia, modelo: string, nombre: string, esfuerzo: string | null, 
+/**
+ * En puntos de Agent Arena, con lo aprendido ya sumado.
+ */
+nota: number, 
+/**
+ * Lo que sumó o quitó el uso propio.
+ */
+aprendido: number, 
+/**
+ * Más o menos cuánto puede fallar la nota.
+ */
+duda: number, sustento: Sustento, 
+/**
+ * Llega a lo que pide el nivel, contando la duda.
+ */
+alcanza: boolean, 
+/**
+ * Dólares de API por un trabajo típico: sirve para comparar, no es lo que se paga. `None`: no se sabe.
+ */
+gasto: number | null, 
+/**
+ * Trabajos propios que cuentan, y cuántos salieron bien.
+ */
+casos: number, bien: number, 
+/**
+ * Por qué está en ese lugar, para la persona.
+ */
+por_que: string, };
+
+export type BalancePorNivel = { nivel: NivelDeTrabajo, opciones: Array<OpcionDeBalance>, };
+
+export type PruebaPublicada = { id: string, nombre: string, mide: string, fuente: string, autor: string, fecha: string, };
+
+export type EstadoDelBalanceador = { 
+/**
+ * Cuándo se armó el catálogo que se usa.
+ */
+fecha: string, pruebas: Array<PruebaPublicada>, modelos: number, };
+
+export type CombinacionProbada = { ia: Ia, modelo: string, nombre: string, esfuerzo: string | null, bien: number, de: number, 
+/**
+ * Por qué no siguió: sin cuota, sin sesión o un error. Eso no cuenta como mala respuesta.
+ */
+fallo: string | null, };
+
+export type PlanDeAfinar = { 
+/**
+ * A lo más, y nunca más que el tope. Cero: no hay dos combinaciones que comparar.
+ */
+mensajes: number, combinaciones: Array<CombinacionProbada>, 
+/**
+ * Qué mide y qué no.
+ */
+aviso: string, };
+
+export type Afinado = { 
+/**
+ * Los que se mandaron.
+ */
+mensajes: number, 
+/**
+ * De la mejor a la peor. Las que se fueron en la primera vuelta contestaron menos.
+ */
+combinaciones: Array<CombinacionProbada>, detenida: boolean, };
+
+export type ErrorBalanceador = { "tipo": "CatalogoInvalido", "dato": string } | { "tipo": "NoSePudoBajar", "dato": string } | { "tipo": "Ocupado" } | { "tipo": "Fallo", "dato": string };
 
 export type Motivo = { "tipo": "AppCerrada" } | { "tipo": "Detenido" } | { "tipo": "SinCuota", "dato": { 
 /**
@@ -408,7 +494,11 @@ export type Parte = { titulo: string, objetivo: string, tarea: Tarea,
 /**
  * Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
  */
-archivos: Array<string>, };
+archivos: Array<string>, 
+/**
+ * Cuánto pide, según el peso que le puso la IA que la repartió.
+ */
+nivel?: NivelDeTrabajo, };
 
 export type Apertura = { abiertos: Array<Abierto>, 
 /**
@@ -475,6 +565,10 @@ modelo: string | null, esfuerzo: string | null, modo: Modo,
  * Con ella deciden las reglas de reparto. `None`: sigue la que venía o la primera del proyecto.
  */
 tarea?: Tarea, 
+/**
+ * Cuánto pide el trabajo. `None`: lo que suele pedir su tipo.
+ */
+nivel?: NivelDeTrabajo, 
 /**
  * Las de `guardar_imagen`, en orden.
  */
@@ -554,7 +648,11 @@ regla?: string,
 /**
  * El tipo de trabajo con que se repartió.
  */
-tarea?: Tarea, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
+tarea?: Tarea, 
+/**
+ * Y cuánto pedía.
+ */
+nivel?: NivelDeTrabajo, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQue, } } | { "tipo": "Espero", "dato": { 
 /**
  * Milisegundos Unix.
  */
@@ -1323,7 +1421,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Nube", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Nube", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Afinando", "dato": { van: number, de: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**

@@ -141,6 +141,11 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-125 | Al abrir un hilo a mano, Malacate propone el tipo de trabajo y enseña quién lo haría | reparto, hilos, app | Lo propone por lo escrito, sin red ni gastar; si no está claro no propone; la persona lo cambia o lo quita; el hilo lo recuerda en los mensajes que siguen |
 | RF-126 | Ver bajo el último turno de un hilo por qué trabajó esa IA, y corregirlo | reparto, app | Otra IA u otro trabajo desde el próximo mensaje; «Siempre» deja una regla de la persona; no repite lo hecho ni gasta |
 | RF-127 | Tras dos fallos seguidos de una IA en un hilo, sigue otra | reparto, hilos | Cuentan un error, un turno deshecho y una revisión en contra; no cuenta lo que detuvo la persona ni quedarse sin cuota; nunca cambia a la que ella eligió, y no reintenta sola |
+| RF-128 | Un catálogo de modelos y esfuerzos que se actualiza solo | balanceador, github, app | Uno viaja con la app y sirve sin red; se baja el nuevo con la búsqueda de versiones o con un botón; uno raro o más viejo no entra; cada dato dice su fuente y su fecha |
+| RF-129 | Cada trabajo tiene un peso, y de él sale cuánto pide | balanceador, delegacion, hilos, app | El puntaje de 0 a 18 da cuatro niveles; con riesgo máximo nunca baja de exigente; lo pone la IA que reparte o se propone por palabras; la persona lo cambia; sin peso vale lo normal de su tipo |
+| RF-130 | El balanceador elige IA, modelo y esfuerzo | balanceador, reparto, hilos, app | De las que dan el nivel, la que menos gasta, contando la cuota; lo crítico, a la mejor; dice por qué; lo elegido a mano y las reglas de la persona o aprendidas ganan; Fable solo si se pide; se apaga por proyecto |
+| RF-131 | El uso propio corrige lo publicado | aprendizaje, balanceador, hilos | Cuenta lo juntado, lo deshecho y lo que dijo la revisión; no los errores del programa ni la cuota; con menos de 3 casos no cambia nada; se pausa y se borra con el aprendizaje |
+| RF-132 | Probar las combinaciones con las IAs de la persona | balanceador, app | Enseña qué mandaría y cuántos mensajes antes de mandar; nunca pasa del tope ni sale sola; las mismas preguntas para todas; descarta pronto; se detiene; lo aprendido se puede olvidar |
 
 ## Cómo debe comportarse
 

@@ -90,6 +90,12 @@ import type {
   PullDetalle,
   Regla,
   ReglaDeReparto,
+  Afinado,
+  BalancePorNivel,
+  EstadoDelBalanceador,
+  NivelDeTrabajo,
+  OpcionDeBalance,
+  PlanDeAfinar,
   Reglas,
   Respaldo,
   Repositorio,
@@ -185,7 +191,17 @@ export interface Puente {
   /** Con qué se prepararía una copia, según los archivos del proyecto. */
   sugerirPreparar(proyecto: number): Promise<string | null>;
   /** Quién haría esa tarea ahora. No envía nada. */
-  ensayarReparto(proyecto: number, tarea: Tarea): Promise<Eleccion>;
+  ensayarReparto(proyecto: number, tarea: Tarea, nivel?: NivelDeTrabajo | null): Promise<Eleccion>;
+  /** Lo mejor para esa tarea en cada nivel. No envía nada. */
+  balance(proyecto: number, tarea: Tarea): Promise<BalancePorNivel[]>;
+  estadoDelBalanceador(): Promise<EstadoDelBalanceador>;
+  /** `false`: ya se tenía lo más nuevo. */
+  actualizarBalanceador(): Promise<boolean>;
+  planearAfinacion(proyecto: number, tope: number): Promise<PlanDeAfinar>;
+  /** Manda mensajes de verdad a las IAs del proyecto. */
+  afinarBalanceador(proyecto: number, tope: number): Promise<Afinado>;
+  detenerAfinacion(): Promise<void>;
+  borrarAfinaciones(): Promise<void>;
   /** Deja su resumen en el chat del proyecto. */
   terminarHilo(hilo: number): Promise<void>;
   /** Lleva lo de su copia a la carpeta del proyecto. Si choca, no cambia nada. */
@@ -483,7 +499,14 @@ export const puenteTauri: Puente = {
   manual: (proyecto) => pedir("manual", { proyecto }),
   sugerirPreparar: (proyecto) => pedir("sugerir_preparar", { proyecto }),
   abrirPropuesta: (hilo, propuesta, partes) => pedir("abrir_propuesta", { hilo, propuesta, partes }),
-  ensayarReparto: (proyecto, tarea) => pedir("ensayar_reparto", { proyecto, tarea }),
+  ensayarReparto: (proyecto, tarea, nivel = null) => pedir("ensayar_reparto", { proyecto, tarea, nivel }),
+  balance: (proyecto, tarea) => pedir("balance", { proyecto, tarea }),
+  estadoDelBalanceador: () => pedir("estado_del_balanceador"),
+  actualizarBalanceador: () => pedir("actualizar_balanceador"),
+  planearAfinacion: (proyecto, tope) => pedir("planear_afinacion", { proyecto, tope }),
+  afinarBalanceador: (proyecto, tope) => pedir("afinar_balanceador", { proyecto, tope }),
+  detenerAfinacion: () => pedir("detener_afinacion"),
+  borrarAfinaciones: () => pedir("borrar_afinaciones"),
   juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
   terminarHilo: (hilo) => pedir("terminar_hilo", { hilo }),
   archivarHilo: (hilo) => pedir("archivar_hilo", { hilo }),
@@ -696,6 +719,44 @@ export function puenteDelEntorno(escena: string | null): Puente {
   return isTauri() ? puenteTauri : crearPuenteSimulado(escena);
 }
 
+/** Con la forma de lo publicado el 31 de diciembre de 2026, para ver la pantalla en un navegador. */
+function balanceSimulado(ias: Ia[]): BalancePorNivel[] {
+  const opcion = (ia: Ia, modelo: string, nombre: string, esfuerzo: string, nota: number, gasto: number, mas: Partial<OpcionDeBalance> = {}): OpcionDeBalance => ({
+    ia,
+    modelo,
+    nombre,
+    esfuerzo,
+    nota,
+    aprendido: 0,
+    duda: 27,
+    sustento: "Estimado",
+    alcanza: true,
+    gasto,
+    casos: 0,
+    bien: 0,
+    por_que: "",
+    ...mas,
+  });
+  const tabla: [NivelDeTrabajo, OpcionDeBalance[]][] = [
+    ["Ligero", [opcion("Codex", "gpt-6-luna", "GPT-6 Luna", "medium", 1082, 0.024), opcion("Claude", "haiku", "Haiku", "low", 1098, 0.035)]],
+    ["Medio", [opcion("Codex", "gpt-6.3-astra", "GPT-6.3 Astra", "medium", 1352, 0.91, { duda: 20, sustento: "Medido" }), opcion("Claude", "sonnet", "Sonnet", "medium", 1352, 1.02, { aprendido: 30, casos: 12, bien: 11 })]],
+    ["Alto", [opcion("Codex", "gpt-6.3-astra", "GPT-6.3 Astra", "xhigh", 1415, 2), opcion("Claude", "opus", "Opus", "high", 1427, 2.37, { duda: 20, sustento: "Medido" })]],
+    ["Critico", [opcion("Claude", "opus", "Opus", "xhigh", 1465, 3.73)]],
+  ];
+  return tabla.map(([nivel, opciones]) => ({ nivel, opciones: opciones.filter((o) => ias.includes(o.ia)).map((o) => ({ ...o, por_que: textos.simulado.balance(textos.balance.trabajo(nivel)) })) }));
+}
+
+function estadoSimulado(): EstadoDelBalanceador {
+  const { pruebas } = textos.simulado;
+  return { fecha: "2026-12-31", modelos: 42, pruebas: pruebas.map((p) => ({ ...p, autor: "Arena (arena.ai), CC BY 4.0" })) };
+}
+
+function afinacionSimulada(ias: Ia[], tope: number): PlanDeAfinar {
+  const todas = balanceSimulado(ias).flatMap((n) => n.opciones);
+  const combinaciones = todas.slice(0, tope < 30 ? 4 : 8).map(({ ia, modelo, nombre, esfuerzo }) => ({ ia, modelo, nombre, esfuerzo, bien: 0, de: 0, fallo: null }));
+  return { mensajes: combinaciones.length < 2 ? 0 : tope, combinaciones, aviso: textos.simulado.avisoDeAfinar };
+}
+
 /** Datos inventados en memoria, para ver la app en un navegador sin Tauri. */
 export function crearPuenteSimulado(escena: string | null = null): Puente {
   const t = textos.simulado;
@@ -723,7 +784,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     nombre,
     carpeta: `${t.carpeta}-${i + 1}`,
     otros: [],
-    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "", preparar: "" },
+    reglas: { ias: i ? ["Codex"] : ["Claude", "Codex"], modo: "Auto", relevo: { solo: true, volver: false, esperar: true }, reparto: reparto(), hilos: "ConPermiso", manual: "", preparar: "", balance: { encendido: true, aparte: ["fable"] } },
   }));
   const hilos = new Map<number, Hilo>();
   const eventos = new Map<number, Evento[]>();
@@ -925,7 +986,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!nombre.trim()) throw { tipo: "NombreVacio" };
       if (!carpeta) throw { tipo: "CarpetaInvalida", dato: "" };
       const relevo = { solo: true, volver: false, esperar: true };
-      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "", preparar: "" } };
+      const proyecto: Proyecto = { id: proyectos.length + 1, nombre, carpeta, otros: [], reglas: { ias: [ia], modo: "Auto", relevo, reparto: reparto(), hilos: "Solo", manual: "", preparar: "", balance: { encendido: true, aparte: ["fable"] } } };
       carpeta = null;
       proyectos.push(proyecto);
       avisar({ tipo: "Proyecto", dato: proyecto });
@@ -1014,9 +1075,30 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       anotar(hilo, { tipo: "PropuestaAbierta", dato: { propuesta } });
       return { abiertos, fallas: [] };
     },
-    async ensayarReparto(id, tarea) {
+    async balance(id) {
+      const ias = proyectos.find((p) => p.id === id)?.reglas.ias ?? [];
+      return balanceSimulado(ias);
+    },
+    estadoDelBalanceador: async () => estadoSimulado(),
+    actualizarBalanceador: async () => false,
+    planearAfinacion: async (id, tope) => afinacionSimulada(proyectos.find((p) => p.id === id)!.reglas.ias, tope),
+    async afinarBalanceador(id, tope) {
+      const plan = afinacionSimulada(proyectos.find((p) => p.id === id)!.reglas.ias, tope);
+      for (let van = 1; van <= plan.mensajes; van += 1) {
+        await new Promise((r) => setTimeout(r, 60));
+        avisar({ tipo: "Afinando", dato: { van, de: plan.mensajes } });
+      }
+      const combinaciones = plan.combinaciones.map((c, i) => ({ ...c, de: i < 2 ? 8 : 2, bien: i === 0 ? 7 : i === 1 ? 6 : 1 }));
+      return { mensajes: plan.mensajes, combinaciones, detenida: false };
+    },
+    detenerAfinacion: async () => {},
+    borrarAfinaciones: async () => {},
+    async ensayarReparto(id, tarea, nivel) {
       const reglas = proyectos.find((p) => p.id === id)?.reglas;
       if (!reglas) throw { tipo: "NoExiste" };
+      const una = balanceSimulado(reglas.ias).find((n) => n.nivel === (nivel ?? "Medio"))?.opciones[0];
+      if (reglas.balance.encendido && una && !reglas.reparto.some((r) => r.encendida && r.origen !== "Fabrica" && r.tareas.includes(tarea)))
+        return { tipo: "Trabaja", dato: { ia: una.ia, modelo: una.modelo, esfuerzo: una.esfuerzo, regla: una.por_que, releva: null } };
       const suya = reglas.reparto.find((r) => r.encendida && r.tareas.includes(tarea));
       const ia = suya?.usa.find((u) => reglas.ias.includes(u.ia))?.ia;
       return { tipo: "Trabaja", dato: { ia: ia ?? reglas.ias[0]!, modelo: null, esfuerzo: null, regla: ia ? suya!.texto : null, releva: null } };

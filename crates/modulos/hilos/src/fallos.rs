@@ -1,6 +1,7 @@
 //! Cuándo una IA se atoró en una conversación. Solo mira cómo acabaron sus turnos, nunca el texto. Ver el ADR 0068.
 
 use crate::Interno;
+use contratos::balanceador::Nivel;
 use contratos::hilos::{Contenido, ErrorHilos, Hilo, Motivo};
 use contratos::motores::Ia;
 use contratos::reparto::Tarea;
@@ -55,11 +56,11 @@ pub(crate) fn seguidos(turnos: &[Acabado]) -> u8 {
 
 impl Interno {
     /// Lo que la persona agrega en un hilo propio es parte de su trabajo, salvo tras una revisión.
-    pub(crate) fn tarea_del_hilo(&self, hilo: &Hilo) -> Result<Option<Tarea>, ErrorHilos> {
+    pub(crate) fn trabajo_del_hilo(&self, hilo: &Hilo) -> Result<Option<(Tarea, Option<Nivel>)>, ErrorHilos> {
         if hilo.copia.is_none() || hilo.padre.is_some() {
             return Ok(None);
         }
-        self.repo.ultima_tarea(hilo.id)
+        self.repo.ultimo_trabajo(hilo.id)
     }
 }
 

@@ -1,4 +1,4 @@
-//! Contrato de `github`, versión 0.3.0. Usa el programa oficial `gh` con la sesión de la persona.
+//! Contrato de `github`, versión 0.5.0. Usa el programa oficial `gh` con la sesión de la persona.
 
 use crate::git::Cambios;
 use serde::{Deserialize, Serialize};
@@ -227,6 +227,10 @@ pub trait GitHub: Send + Sync {
     fn unir(&self, carpeta: &Path, numero: u64, commit: &str) -> Result<(), ErrorGitHub>;
     /// El `latest.json` de la última versión publicada de Malacate, tal cual. `None`: no hay, o no lo trae.
     fn ultima_version(&self) -> Result<Option<String>, ErrorGitHub> {
+        Ok(None)
+    }
+    /// El catálogo de modelos que Malacate publica cada semana, tal cual. `None`: todavía no hay.
+    fn catalogo(&self) -> Result<Option<String>, ErrorGitHub> {
         Ok(None)
     }
     /// Baja un archivo de esa versión de Malacate. Sin comprobar: eso lo hace quien instala.

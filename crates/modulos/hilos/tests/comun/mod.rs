@@ -4,7 +4,10 @@ use contratos::agentes::*;
 use contratos::aislamiento::{
     Aislamiento, Comprobado, Encerrado, ErrorAislamiento, PorAbrir, Proteccion, Restricciones,
 };
-use contratos::aprendizaje::{Aprendido, Aprendizaje, Comparado, ErrorAprendizaje, Hecho};
+use contratos::aprendizaje::{
+    Aprendido, Aprendizaje, Calificado, Comparado, ErrorAprendizaje, Hecho, Probado, Rendido,
+};
+use contratos::balanceador::*;
 use contratos::capacidades::*;
 use contratos::consumo::Filtro;
 use contratos::consumo::*;
@@ -23,7 +26,7 @@ use contratos::proyectos::*;
 use contratos::reparto::{Caso, Eleccion, PorQue, Reparto, de_fabrica};
 use hilos::{ModuloHilos, Servicios};
 use nucleo::{Avisos, Base, ahora};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -959,7 +962,34 @@ impl Agentes for AgentesDoble {
 }
 
 #[derive(Default)]
-pub struct AprendizajeDoble(pub Mutex<Vec<Hecho>>);
+pub struct AprendizajeDoble(pub Mutex<Vec<Hecho>>, pub Mutex<BTreeMap<i64, Calificado>>);
+
+/// Vacío, deciden las reglas de fábrica.
+#[derive(Default)]
+pub struct BalanceadorDoble {
+    pub opciones: Mutex<Vec<contratos::balanceador::Opcion>>,
+    pub pedidas: Mutex<Vec<Peticion>>,
+}
+
+impl Balanceador for BalanceadorDoble {
+    fn ordenar(&self, peticion: &Peticion) -> Vec<contratos::balanceador::Opcion> {
+        self.pedidas.lock().unwrap().push(peticion.clone());
+        self.opciones.lock().unwrap().clone()
+    }
+    fn estado(&self) -> EstadoDelBalanceador {
+        unimplemented!()
+    }
+    fn actualizar(&self) -> Result<bool, ErrorBalanceador> {
+        unimplemented!()
+    }
+    fn planear(&self, _: i64, _: u32) -> Result<PlanDeAfinar, ErrorBalanceador> {
+        unimplemented!()
+    }
+    fn afinar(&self, _: i64, _: u32) -> Result<Afinado, ErrorBalanceador> {
+        unimplemented!()
+    }
+    fn detener(&self) {}
+}
 
 impl Aprendizaje for AprendizajeDoble {
     fn observar(&self, hecho: &Hecho) -> Result<(), ErrorAprendizaje> {
@@ -971,6 +1001,23 @@ impl Aprendizaje for AprendizajeDoble {
     }
     fn comparar(&self, _: &Comparado) -> Result<(), ErrorAprendizaje> {
         unimplemented!()
+    }
+    fn calificar(&self, calificado: &Calificado) -> Result<(), ErrorAprendizaje> {
+        self.1.lock().unwrap().insert(calificado.turno, calificado.clone());
+        Ok(())
+    }
+    fn olvidar_calificacion(&self, turno: i64) -> Result<(), ErrorAprendizaje> {
+        self.1.lock().unwrap().remove(&turno);
+        Ok(())
+    }
+    fn anotar_prueba(&self, _: &Probado) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn borrar_pruebas(&self) -> Result<(), ErrorAprendizaje> {
+        unimplemented!()
+    }
+    fn rendido(&self) -> Result<Vec<Rendido>, ErrorAprendizaje> {
+        unimplemented!("los hilos no lo leen")
     }
     fn aprendido(&self, _: i64) -> Result<Aprendido, ErrorAprendizaje> {
         unimplemented!()
@@ -1072,6 +1119,7 @@ pub struct Mundo {
     pub contexto: Arc<ContextoDoble>,
     pub consumo: Arc<ConsumosDoble>,
     pub aprendizaje: Arc<AprendizajeDoble>,
+    pub balanceador: Arc<BalanceadorDoble>,
     pub agentes: Arc<AgentesDoble>,
     pub capacidades: Arc<CapacidadesDoble>,
     pub instrucciones: Arc<InstruccionesDoble>,
@@ -1117,6 +1165,7 @@ impl Mundo {
                 hilos: AbrirHilos::ConPermiso,
                 manual: String::new(),
                 preparar: String::new(),
+                balance: Balance::default(),
             },
         })));
         let permisos = Arc::new(PermisosDoble {
@@ -1132,6 +1181,7 @@ impl Mundo {
         });
         let (cuotas, contexto, consumo) = <(Arc<CuotasDoble>, Arc<ContextoDoble>, Arc<ConsumosDoble>)>::default();
         let aprendizaje = Arc::new(AprendizajeDoble::default());
+        let balanceador = Arc::new(BalanceadorDoble::default());
         let agentes = Arc::new(AgentesDoble::default());
         let git = Arc::new(GitRoto::default());
         let capacidades = Arc::new(CapacidadesDoble::default());
@@ -1151,6 +1201,7 @@ impl Mundo {
             git: git.clone(),
             consumo: consumo.clone(),
             aprendizaje: aprendizaje.clone(),
+            balanceador: balanceador.clone(),
             agentes: agentes.clone(),
             capacidades: capacidades.clone(),
             instrucciones: instrucciones.clone(),
@@ -1175,6 +1226,7 @@ impl Mundo {
             contexto,
             consumo,
             aprendizaje,
+            balanceador,
             agentes,
             capacidades,
             instrucciones,
@@ -1248,6 +1300,7 @@ pub fn envio(texto: &str) -> Envio {
         esfuerzo: Some("alto".into()),
         modo: Modo::Auto,
         tarea: None,
+        nivel: None,
         imagenes: Vec::new(),
         formato: None,
         revisor: None,

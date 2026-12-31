@@ -1268,3 +1268,23 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Comprobado en Linux, con motores simulados y sin gastar mensajes:** pantalla, 323 de 323; Rust, 856 de 857; clippy, formato y tipos limpios. La ventana compilada, en claro y en oscuro con datos de ejemplo.
 **La que no pasó:** `leer_no_ejecuta_nada_del_repositorio`, de `git`, que aquí no se tocó. En esa máquina de la nube, Git no llega a usar `fsmonitor` y la prueba se queda sin su control.
 **Sin comprobar:** IAs reales, Windows, y cuánto acierta la propuesta con el uso.
+
+## 2026-12-31: un balanceador que se actualiza y aprende
+
+**Contexto:** MiguelRumbo pidió que la elección automática tuviera un balanceador: IAs, modelos y esfuerzos al día, ordenados por tipo de trabajo según pruebas de internet; un peso por tarea; pruebas para afinarlo, y aprendizaje con el uso.
+
+**Hecho:**
+- feat(balanceador): catálogo con fuente y fecha, notas por tipo y esfuerzo, elección por nivel y prueba con tope de mensajes (RF-128, RF-130, RF-132).
+- feat(delegacion, hilos): el peso de cada trabajo da su nivel (RF-129).
+- feat(aprendizaje): lo juntado, lo deshecho y lo revisado corrigen lo publicado (RF-131).
+- ci: el catálogo se arma cada lunes en la rama `catalogo`.
+
+**Decisiones:**
+- [MiguelRumbo] Las cinco piezas, y que las pruebas y el uso lo afinen.
+- [Claude] Solo entran al catálogo los datos abiertos de Arena; los de los sitios que no dejan copiar quedan fuera → [ADR 0069](adr/0069-balanceador-con-datos-publicados-y-uso-propio.md), con [las fuentes y las simulaciones](investigacion/2026-12-31-balanceador.md).
+- [Claude] El puntaje es el de la skill `balanceador` de `dev-stack`.
+- [Claude] La prueba con IAs reales no sale sola: enseña cuántos mensajes mandaría y espera el botón.
+
+**Comprobado en Linux, con motores simulados y sin gastar mensajes:** pantalla, 330 de 330; Rust, 882 de 883; catálogo, 5 de 5; clippy, formato y tipos limpios. La ventana compilada, en claro y en oscuro.
+**La que no pasó:** la misma de `git` de la entrada anterior, por la misma causa.
+**Sin comprobar:** IAs reales, Windows, y la primera bajada del trabajo semanal, que solo corre desde `main`.
