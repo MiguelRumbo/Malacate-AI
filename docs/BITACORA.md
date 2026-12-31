@@ -1268,4 +1268,5 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [Claude] Las notas de la [0.4.0](versiones/v0.4.0.md) quedan escritas. No se cambió la versión ni se publicó nada.
 
 **Comprobado en Linux, sin gastar cuota:** todas las pruebas de Rust y de la pantalla; la app con IAs simuladas; Claude Code y Codex instalados reciben un mensaje a media tarea; se leen las conversaciones que dejaron las CLIs reales de Claude, Codex, OpenCode y Copilot con un modelo de mentira.
-**Sin comprobar:** en su Windows, que ya no parpadee, el ícono junto al reloj y la foto de la página. Con IAs reales, nada de esto.
+**Comprobado en un Windows de GitHub:** abriendo la app con unas CLI de mentira como las que deja npm, `main` enseñó 14 ventanas de terminal en 45 segundos y esta rama, ninguna.
+**Sin comprobar:** en su Windows, el icono junto al reloj y la foto de la página. Con IAs reales, nada de esto.
