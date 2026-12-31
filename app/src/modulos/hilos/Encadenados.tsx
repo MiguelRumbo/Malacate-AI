@@ -71,11 +71,13 @@ export function Encadenados({ puente, lista, nombreDe, alAbierto }: Props) {
           const nombre = visible(e.titulo);
           return (
             <li key={e.id}>
-              <strong title={visible(e.objetivo)}>{nombre}</strong>
-              <span className={`proyectos-estado ${e.parado ? "detenido" : "pausa"}`}>
-                <MarcaEstado marca={e.parado ? "detenido" : "pausa"} />
-                <span>{dichoDe(e, nombreDe)}</span>
-              </span>
+              <div>
+                <strong title={visible(e.objetivo)}>{nombre}</strong>
+                <span className={`proyectos-estado ${e.parado ? "detenido" : "pausa"}`}>
+                  <MarcaEstado marca={e.parado ? "detenido" : "pausa"} />
+                  <span>{dichoDe(e, nombreDe)}</span>
+                </span>
+              </div>
               <div>
                 <Boton aria-label={t.abrirYa(nombre)} title={t.abrirYaDetalle} disabled={ocupado !== null} onClick={() => void hacer(e.id, () => puente.abrirEncadenado(e.id))}>
                   {ocupado === e.id ? textos.abrirHilo.abriendo : t.abrir}
