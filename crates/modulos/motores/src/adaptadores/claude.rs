@@ -3,6 +3,7 @@
 use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use super::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, exigir_version, imagenes, leidos_por, segundos_unix, texto_de};
 use crate::encerrada::{self, por_abrir};
+use crate::previas;
 use crate::proceso::{self, Arranque};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
@@ -150,6 +151,15 @@ impl Motor for MotorClaude {
             encerrado.argumentos.extend(["--append-system-prompt".into(), nota]);
             traductor
         })
+    }
+
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        Ok(Some(previas::claude::carpeta().map(|c| previas::claude::todas(&c)).unwrap_or_default()))
+    }
+
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let carpeta = previas::claude::carpeta().ok_or_else(|| previas::no_esta(id))?;
+        previas::claude::una(&carpeta, id)
     }
 }
 
@@ -696,7 +706,7 @@ fn orden_de(revisor: Revisor) -> &'static str {
 
 /// Una de un servidor va como «servidor/herramienta», igual que en las otras CLI: `hilos` le pone el nombre que la persona
 /// conoce.
-fn describir(herramienta: &str, entrada: &Value) -> String {
+pub(crate) fn describir(herramienta: &str, entrada: &Value) -> String {
     let de_servidor = herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__"));
     let herramienta = &de_servidor.map_or(herramienta.to_string(), |(servidor, suya)| format!("{servidor}/{suya}"));
     let dato = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"]

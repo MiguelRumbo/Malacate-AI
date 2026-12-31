@@ -47,7 +47,11 @@ import type {
   Eleccion,
   EnCola,
   Recorrida,
+  Asomo,
   Captura,
+  Cual,
+  Fuera,
+  Traidas,
   Encadenado,
   EncargoDePipeline,
   EnTuEquipo,
@@ -216,6 +220,9 @@ export interface Puente {
   pedirRecorrido(hilo: number): Promise<EnCola>;
   recorrido(hilo: number): Promise<Recorrida | null>;
   capturas(hilo: number): Promise<Captura[]>;
+  deFuera(proyecto: number): Promise<Fuera>;
+  asomarse(proyecto: number, cual: Cual): Promise<Asomo>;
+  traer(proyecto: number, cuales: Cual[]): Promise<Traidas>;
   /** La copiada en el sistema. Vacía: no hay. */
   imagenCopiada(): Promise<ArrayBuffer>;
   retirar(mensaje: number): Promise<void>;
@@ -515,6 +522,9 @@ export const puenteTauri: Puente = {
   pedirRecorrido: (hilo) => pedir("pedir_recorrido", { hilo }),
   recorrido: (hilo) => pedir("recorrido", { hilo }),
   capturas: (hilo) => pedir("capturas", { hilo }),
+  deFuera: (proyecto) => pedir("de_fuera", { proyecto }),
+  asomarse: (proyecto, cual) => pedir("asomarse", { proyecto, cual }),
+  traer: (proyecto, cuales) => pedir("traer_conversaciones", { proyecto, cuales }),
   imagenCopiada: () => pedir("imagen_copiada"),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
@@ -1048,6 +1058,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     },
     recorrido: async () => null,
     capturas: async () => [],
+    deFuera: async () => ({ conversaciones: [], ajenas: 0, sin_leer: [] }),
+    asomarse: async () => ({ mensajes: 0, primero: "", ultimo: "" }),
+    traer: async () => ({ hilos: [], fallas: [] }),
     async sugerirPreparar() {
       return "npm ci --ignore-scripts";
     },

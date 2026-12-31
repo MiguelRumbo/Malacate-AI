@@ -20,6 +20,7 @@ mod recorrido;
 mod repositorio;
 mod resultados;
 mod revisar;
+mod traer;
 mod turno;
 mod vida;
 
@@ -433,6 +434,7 @@ impl Interno {
         interno.revisar(proyecto, &envio)?;
         let proyecto = interno.proyecto(proyecto)?;
         interno.comprobar(&proyecto, envio.modo, envio.ia)?;
+        interno.darle_carpeta(hilo)?;
         // La eligió viéndola agotada: se intenta de todos modos.
         let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste, autor)?;
@@ -702,6 +704,18 @@ impl Hilos for ModuloHilos {
 
     fn juntar(&self, hilo: i64) -> Result<Juntada, ErrorHilos> {
         self.0.juntar(hilo)
+    }
+
+    fn de_fuera(&self, proyecto: i64) -> Result<Fuera, ErrorHilos> {
+        self.0.de_fuera(proyecto)
+    }
+
+    fn asomarse(&self, proyecto: i64, cual: &Cual) -> Result<Asomo, ErrorHilos> {
+        self.0.asomarse(proyecto, cual)
+    }
+
+    fn traer(&self, proyecto: i64, cuales: &[Cual]) -> Result<Traidas, ErrorHilos> {
+        self.0.traer(proyecto, cuales)
     }
 
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {

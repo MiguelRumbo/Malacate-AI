@@ -571,8 +571,10 @@ mod pruebas {
             "proyectos_repositorios",
             "reglas_de_permiso",
             "sesiones",
+            "sesiones_suyas",
             "skills",
             "solicitudes",
+            "traidas",
             "ventanas",
             "vigias",
         ];

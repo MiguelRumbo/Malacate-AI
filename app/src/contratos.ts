@@ -343,7 +343,7 @@ hasta: number,
  */
 desde: number, } } | { "tipo": "EsperaLugar" } | { "tipo": "Interrumpido", "dato": Motivo };
 
-export type Situacion = "Abierto" | "Terminado" | "Archivado" | "EnPapelera" | "Vaciado";
+export type Situacion = "Abierto" | "Terminado" | "Archivado" | "Traido" | "EnPapelera" | "Vaciado";
 
 export type Hilo = { id: number, proyecto: number, 
 /**
@@ -584,7 +584,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "DeGitHub", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "DeGitHub", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Traida", "dato": { ia: Ia, carpeta: string, recortados: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */
@@ -608,7 +608,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "NadaQueContar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinAnterior" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "NadaQueContar" } | { "tipo": "DeOtroProyecto" } | { "tipo": "NoSeLee", "dato": string } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinAnterior" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -740,11 +740,47 @@ captura: string | null, };
 
 export type Donde = { ruta: string, desde: number | null, hasta: number | null, };
 
+export type Asomo = { mensajes: number, primero: string, ultimo: string, };
+
 export type Captura = { 
 /**
  * Igual en el antes y en el después.
  */
 nombre: string, antes: boolean, imagen: number, };
+
+export type Cual = { ia: Ia, id: string, };
+
+export type DeFuera = { ia: Ia, id: string, titulo: string, 
+/**
+ * Donde empezó.
+ */
+carpeta: string, 
+/**
+ * Milisegundos Unix.
+ */
+movida: number, de: Duenio, 
+/**
+ * Ya está en este proyecto.
+ */
+traida: boolean, };
+
+export type Duenio = { "tipo": "Este" } | { "tipo": "Nadie" } | { "tipo": "Varios", "dato": Array<string> };
+
+export type Fuera = { 
+/**
+ * De la más nueva a la más vieja.
+ */
+conversaciones: Array<DeFuera>, 
+/**
+ * Las de otros proyectos.
+ */
+ajenas: number, 
+/**
+ * Por qué no se pudieron leer las de esa IA. Sin motivo: su aplicación no las deja leer.
+ */
+sin_leer: Array<[Ia, string | null]>, };
+
+export type Traidas = { hilos: Array<Hilo>, fallas: Array<[Cual, ErrorHilos]>, };
 
 export type Recorrida = { recorrido: Recorrido, 
 /**

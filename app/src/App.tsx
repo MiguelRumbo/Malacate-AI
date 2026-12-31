@@ -40,6 +40,7 @@ import { detenido, Necesita } from "./modulos/hilos/Necesita";
 import { Buscar } from "./modulos/hilos/Buscar";
 import { AvisoListo } from "./modulos/hilos/AvisoListo";
 import { PanelHilo, PESTANAS_PANEL, type PestanaPanel } from "./PanelHilo";
+import { Traer } from "./modulos/hilos/Traer";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Trato } from "./modulos/hilos/trato";
 import { Controles } from "./modulos/motores/Controles";
@@ -299,6 +300,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     (datos?.hilos ?? []).filter((h) => h.proyecto === p.id).map((h) => ({ ...h, estado: estados[h.id] ?? h.estado }));
   const hilos = proyecto ? hilosDe(proyecto) : [];
   const hilo = hilos.find((h) => h.id === abiertos[proyecto!.id] && h.situacion !== "EnPapelera") ?? hilos.find(esPrincipal);
+  /** Todavía no tiene carpeta: no hay cambios, terminal ni nada que publicar. */
+  const traido = hilo?.situacion === "Traido";
 
   const deProyecto = proyecto?.id;
   useEffect(() => {
@@ -332,7 +335,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     </div>
   );
 
-  const enBarra = (h: Hilo) => h.copia !== null && h.padre === null && (h.situacion === "Abierto" || h.situacion === "Terminado");
+  const enBarra = (h: Hilo) => h.copia !== null && h.padre === null && (h.situacion === "Abierto" || h.situacion === "Terminado" || h.situacion === "Traido");
   const nombreDe = (h: Hilo): string => {
     if (h.padre === null) return h.copia === null ? textos.necesita.chat : nombreHilo(h);
     const padre = datos?.hilos.find((x) => x.id === h.padre);
@@ -882,7 +885,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         <Boton className="app-nuevo" onClick={() => nuevoHilo()}>
           <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
         </Boton>
-        {vista === "hilo" && !panel && (
+        {vista === "hilo" && !panel && !traido && (
           <Boton className="app-entorno" aria-label={textos.panel.ver} title={textos.panel.ver} onClick={() => setPanel(true)}>
             <PanelRight size={16} aria-hidden="true" />
           </Boton>
@@ -1042,6 +1045,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             }}
             pideDe={(id) => deHilo(id)[0]}
             ahora={ahora}
+            traer={<Traer key={proyecto.id} puente={puente} proyecto={proyecto} ahora={ahora} />}
             repositorios={<Repositorios key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
             acciones={(h, nombre, alHecho) => <Acciones puente={puente} hilo={h} nombre={nombre} alHecho={alHecho} />}
           />
@@ -1062,7 +1066,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             <div>
               <strong>{hilo.padre !== null ? nombreDe(hilo) : hilo.titulo ? nombreHilo(hilo) : nombreCopia({ carpeta: hilo.copia! })}</strong>
               <small>
-                {textos.trabajo.hilo(proyecto.nombre)} <RamaDelHilo key={hilo.id} puente={puente} hilo={hilo} />
+                {traido ? textos.traer.cabecera : <>{textos.trabajo.hilo(proyecto.nombre)} <RamaDelHilo key={hilo.id} puente={puente} hilo={hilo} /></>}
               </small>
               {(hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && (
                 <small>{hilo.situacion === "Terminado" ? textos.abrirHilo.entregado : textos.abrirHilo.archivado}</small>
@@ -1070,12 +1074,17 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               {conLfs.includes(hilo.id) && <small>{textos.abrirHilo.conLfs}</small>}
             </div>
             <span className="app-entregar">
-              {conGitHub && hilo.padre === null && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
+              {traido && (
+                <Boton title={textos.traer.quitarDetalle} onClick={() => void puente.borrarHilo(hilo.id).then(() => verHilo(hilos.find(esPrincipal)!), (e) => setFallo(explicar(e)))}>
+                  {textos.traer.quitar}
+                </Boton>
+              )}
+              {conGitHub && hilo.padre === null && !traido && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
                 <Boton title={textos.publicar.botonDetalle} onClick={() => setVista("publicar")}>
                   <GitPullRequestArrow size={16} aria-hidden="true" /> {textos.publicar.boton}
                 </Boton>
               )}
-              {conNube && conGitHub && conTerminal && hilo.padre === null && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
+              {conNube && conGitHub && conTerminal && hilo.padre === null && !traido && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
                 <Boton title={textos.nube.botonDetalle} onClick={() => setVista("nube")}>
                   <CloudUpload size={16} aria-hidden="true" /> {textos.nube.boton}
                 </Boton>
@@ -1094,7 +1103,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           </div>
         )}
         {entregando === hilo.id && <Entregar key={hilo.id} puente={puente} hilo={hilo} alCerrar={() => setEntregando(null)} />}
-        {hilo.copia && <Librerias key={`librerias-${hilo.id}`} puente={puente} hilo={hilo} conTerminal={conTerminal} alVerTerminal={() => verPestana(proyecto.id, "terminal")} />}
+        {hilo.copia && !traido && <Librerias key={`librerias-${hilo.id}`} puente={puente} hilo={hilo} conTerminal={conTerminal} alVerTerminal={() => verPestana(proyecto.id, "terminal")} />}
         {avisoFallo}
         <div className="app-hilo">
           <Resguardo key={hilo.id}>
@@ -1128,7 +1137,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             />
             </Trato.Provider>
           </Resguardo>
-          {panel && (
+          {panel && !traido && (
             <PanelHilo
               key={`panel-${hilo.id}`}
               puente={puente}

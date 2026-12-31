@@ -141,7 +141,7 @@ test("sin Git dice «No disponible» y un paquete sin relevo se anuncia discreto
   const { puente } = doble({ eventos: [ev(1, inicio("Claude", { paquete: 8 }))] });
   puente.paquete.mockResolvedValue(paquete({ archivos: null }));
   render(<App puente={puente} />);
-  await usuario.click(await screen.findByRole("button", { name: /Recibió las novedades del proyecto/ }));
+  await usuario.click(await screen.findByRole("button", { name: /Recibió lo que le faltaba saber/ }));
   expect(await screen.findByText("No disponible", { selector: ".recibido dd" })).toBeTruthy();
 });
 

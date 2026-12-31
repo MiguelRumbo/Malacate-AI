@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.30.0.
+//! Contrato de `hilos`, versión 0.31.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -89,6 +89,8 @@ pub enum Situacion {
     Terminado,
     /// Fuera de la vista, con su carpeta donde estaba. Escribirle lo abre otra vez.
     Archivado,
+    /// Viene de fuera de Malacate y no tiene carpeta. Escribirle se la da y lo abre.
+    Traido,
     /// Su carpeta está en la papelera.
     EnPapelera,
     /// Su carpeta se borró para siempre. Quedan la rama y la conversación.
@@ -320,6 +322,12 @@ pub enum Contenido {
     /// Lo de antes viene de otro hilo; aquí empieza otro camino.
     Bifurcado {
         de: i64,
+    },
+    /// Lo de antes pasó en otra aplicación. `recortados`: los mensajes más viejos que no entraron.
+    Traida {
+        ia: Ia,
+        carpeta: String,
+        recortados: u32,
     },
     /// Contestó con la forma que se le pidió.
     Dictamen(Dictamen),
@@ -683,6 +691,10 @@ pub enum ErrorHilos {
     NadaQueEntregar,
     /// No hay cambios que contar.
     NadaQueContar,
+    /// Esa conversación es de la carpeta de otro proyecto.
+    DeOtroProyecto,
+    /// La aplicación que la guarda no la deja leer. Por qué.
+    NoSeLee(String),
     /// Hay que restaurarlo antes.
     EnPapelera,
     /// Solo se borra para siempre lo que está en la papelera.
@@ -704,6 +716,68 @@ pub enum ErrorHilos {
 
 /// Bytes de un mensaje. Más no cabe en la memoria de ninguna IA y detendría la app mientras se guarda.
 pub const MENSAJE_MAXIMO: usize = 512 * 1024;
+
+/// Una conversación de fuera de Malacate, como la llama su CLI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Cual {
+    pub ia: Ia,
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct DeFuera {
+    pub ia: Ia,
+    pub id: String,
+    pub titulo: String,
+    /// Donde empezó.
+    pub carpeta: PathBuf,
+    /// Milisegundos Unix.
+    pub movida: i64,
+    pub de: Duenio,
+    /// Ya está en este proyecto.
+    pub traida: bool,
+}
+
+/// De qué proyecto es, por las carpetas en que se trabajó. Las de otro no se ofrecen: solo se cuentan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Duenio {
+    Este,
+    /// Ninguna de sus carpetas es de un proyecto.
+    Nadie,
+    /// También trabajó en la carpeta de estos.
+    Varios(Vec<String>),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Fuera {
+    /// De la más nueva a la más vieja.
+    pub conversaciones: Vec<DeFuera>,
+    /// Las de otros proyectos.
+    pub ajenas: u32,
+    /// Por qué no se pudieron leer las de esa IA. Sin motivo: su aplicación no las deja leer.
+    pub sin_leer: Vec<(Ia, Option<String>)>,
+}
+
+/// Para reconocerla antes de traerla.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Asomo {
+    pub mensajes: u32,
+    pub primero: String,
+    pub ultimo: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Traidas {
+    pub hilos: Vec<Hilo>,
+    pub fallas: Vec<(Cual, ErrorHilos)>,
+}
 
 pub trait Hilos: Send + Sync {
     /// El chat principal del proyecto. Lo crea si falta.
@@ -782,6 +856,11 @@ pub trait Hilos: Send + Sync {
     fn recorrido(&self, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos>;
     /// La última de cada nombre, antes y después.
     fn capturas(&self, hilo: i64) -> Result<Vec<Captura>, ErrorHilos>;
+    /// Las que la persona tuvo con cada IA fuera de Malacate y pueden entrar a este proyecto. Tarda: lee sus registros.
+    fn de_fuera(&self, proyecto: i64) -> Result<Fuera, ErrorHilos>;
+    fn asomarse(&self, proyecto: i64, cual: &Cual) -> Result<Asomo, ErrorHilos>;
+    /// Cada una entra como un hilo `Traido`. La original no cambia.
+    fn traer(&self, proyecto: i64, cuales: &[Cual]) -> Result<Traidas, ErrorHilos>;
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos>;
     /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
     fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos>;

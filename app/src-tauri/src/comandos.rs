@@ -334,6 +334,26 @@ pub fn recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<Option<Recorrid
     taller.hilos.recorrido(hilo)
 }
 
+/// Aparte: leer los registros de cada CLI tarda.
+#[tauri::command(async)]
+pub fn de_fuera(taller: State<'_, Taller>, proyecto: i64) -> Result<Fuera, ErrorHilos> {
+    taller.hilos.de_fuera(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn asomarse(taller: State<'_, Taller>, proyecto: i64, cual: Cual) -> Result<Asomo, ErrorHilos> {
+    taller.hilos.asomarse(proyecto, &cual)
+}
+
+#[tauri::command(async)]
+pub fn traer_conversaciones(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cuales: Vec<Cual>,
+) -> Result<Traidas, ErrorHilos> {
+    taller.hilos.traer(proyecto, &cuales)
+}
+
 #[tauri::command(async)]
 pub fn capturas(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
     taller.hilos.capturas(hilo)

@@ -56,6 +56,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
 | Consumo y horarios | Revelan cuándo, cuánto y con qué trabaja la persona | Solo números y los nombres de skills, plugins, conectores, herramientas y subagentes, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
 | Importar registros de una CLI | Se leen conversaciones de otros proyectos | Opcional y por proyecto; lista fija de campos numéricos | RF-65 |
+| Traer una conversación de fuera | Una IA ve lo de otro proyecto, o una clave que salió en la terminal | Solo entra al proyecto de su carpeta, y se revisa otra vez al traerla; sin salidas de comandos; secretos tapados; no se envía hasta que la persona escribe | RF-118 |
 | Archivos adjuntos | Un secreto o un archivo privado llega a una empresa no deseada | Aviso antes de guardar y elección de IAs por archivo; la apagada no ve ni el nombre | RF-54 |
 | Archivos adjuntos | Abrirlos deja a la IA salir de su copia | Solo lectura, con la ruta resuelta, y solo con programas que nada más leen | RF-54 |
 | Hábitos guardados | Se conserva más de lo que la persona espera | Solo conteos, en este equipo, visibles y borrables | RF-53 |

@@ -3,6 +3,7 @@
 use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use crate::adaptadores::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, es_limite, exigir_version, texto_de};
 use crate::encerrada::{self, por_abrir};
+use crate::previas;
 use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
@@ -24,6 +25,9 @@ const VERSION_MINIMA: [u32; 3] = [0, 180, 0];
 const SIN_REVISAR: &str = "Malacate no pudo revisar esto y no se hizo. Avisa a la persona.";
 /// Con ella recibe el conector su llave. Su nombre hace que Codex no se la pase a lo que corre.
 const LLAVE: &str = "MALACATE_TOKEN";
+
+/// De cien en cien. Más viejas que esas no se ofrecen.
+const PAGINAS_DE_PREVIAS: usize = 20;
 
 pub struct MotorCodex {
     pub aislamiento: Arc<dyn Aislamiento>,
@@ -122,6 +126,26 @@ impl Motor for MotorCodex {
             traductor.nota = encerrado.map(|e| e.nota.clone());
             traductor
         })
+    }
+
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        let mut todas = Vec::new();
+        let mut cursor = None::<String>;
+        for _ in 0..PAGINAS_DE_PREVIAS {
+            let params = json!({"limit": 100, "modelProviders": [], "cursor": cursor});
+            let (pagina, sigue) = preguntar("thread/list", params, previas::codex::leer_lista)?;
+            todas.extend(pagina);
+            cursor = sigue;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        Ok(Some(todas))
+    }
+
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let params = json!({"threadId": id, "includeTurns": true});
+        preguntar("thread/read", params, previas::codex::leer_una)?.ok_or_else(|| previas::no_esta(id))
     }
 }
 
@@ -267,7 +291,7 @@ fn toml(valor: &str) -> String {
 }
 
 /// `None` para lo que no es una acción, como el razonamiento.
-fn que_hace(item: &Value) -> Option<String> {
+pub(crate) fn que_hace(item: &Value) -> Option<String> {
     let t = |campo: &str| item[campo].as_str().unwrap_or_default();
     Some(match item["type"].as_str()? {
         "commandExecution" => format!("comando: {}", sin_consola(t("command")).chars().take(400).collect::<String>()),

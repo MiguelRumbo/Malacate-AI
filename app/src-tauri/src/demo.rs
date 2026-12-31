@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -27,6 +27,70 @@ pub fn motores() -> Motores {
     Ia::TODAS.map(|ia| Arc::new(Simulada(ia)) as Arc<dyn Motor>).into()
 }
 
+/// Las de los proyectos al abrir: de ahí salen las conversaciones «de fuera».
+static CARPETAS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Inventadas: las de verdad no se leen en modo simulado.
+fn de_antes(ia: Ia) -> Vec<(Previa, Vec<Intercambio>)> {
+    let carpetas = CARPETAS.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let dia = 86_400_000;
+    let una = |n: i64, titulo: &str, carpetas: Vec<PathBuf>, pide: &str, dijo: &str| {
+        let movida = nucleo::ahora() - n * dia;
+        let respuesta = vec![Dicha::Accion("Bash: npm test".into()), Dicha::Texto(dijo.into())];
+        let dichas = vec![Intercambio { cuando: movida, persona: pide.into(), modelo: None, partes: respuesta }];
+        (Previa { id: format!("{ia:?}-{n}").to_lowercase(), titulo: titulo.into(), carpetas, movida }, dichas)
+    };
+    let mut todas = Vec::new();
+    for (n, carpeta) in (1..).zip(&carpetas) {
+        match ia {
+            Ia::Claude => {
+                let pide = "¿Por qué el total no incluye el envío?";
+                todas.push(una(
+                    n,
+                    "El total sin el envío",
+                    vec![carpeta.clone()],
+                    pide,
+                    "Se sumaba antes de elegir la dirección. Ya lo corregí.",
+                ));
+            }
+            Ia::Codex => {
+                let pide = "Haz que el recibo salga en PDF";
+                todas.push(una(
+                    n + 4,
+                    "Recibo en PDF",
+                    vec![carpeta.join("src")],
+                    pide,
+                    "Listo. El recibo se baja desde el pedido.",
+                ));
+            }
+            _ => {}
+        }
+    }
+    match ia {
+        Ia::Claude if carpetas.len() > 1 => {
+            todas.push(una(
+                20,
+                "Los mismos colores en los dos",
+                carpetas[..2].to_vec(),
+                "Usa los mismos colores en los dos",
+                "Los puse en los dos.",
+            ));
+        }
+        Ia::OpenCode => {
+            let suelta = std::env::temp_dir().join("borrador");
+            todas.push(una(
+                9,
+                "Ideas para el catálogo",
+                vec![suelta],
+                "Dame ideas para el catálogo",
+                "Tres secciones: café, equipo y regalos.",
+            ));
+        }
+        _ => {}
+    }
+    todas
+}
+
 /// Aparte de los de verdad, que en modo simulado no se tocan.
 pub fn registros(datos: &Path) -> Registros {
     Registros { claude: Some(datos.join("registros/claude")), codex: Some(datos.join("registros/codex")) }
@@ -34,6 +98,7 @@ pub fn registros(datos: &Path) -> Registros {
 
 /// Unas sesiones de hace días, para probar «Lo de antes de Malacate».
 pub fn inventar_registros(datos: &Path, proyectos: &[Proyecto]) {
+    *CARPETAS.lock().unwrap_or_else(PoisonError::into_inner) = proyectos.iter().map(|p| p.carpeta.clone()).collect();
     let hoy = nucleo::ahora() / 86_400_000;
     for proyecto in proyectos {
         let cwd = proyecto.carpeta.display().to_string();
@@ -635,6 +700,14 @@ impl Motor for Simulada {
     fn del_filtro(&self, dicho: &str) -> Option<Accion> {
         let comando = serde_json::from_str::<Value>(dicho).ok()?["comando"].as_str()?.to_string();
         Some(Accion::Ejecutar { comando, carpeta: None })
+    }
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        let suyas = || de_antes(self.0).into_iter().map(|(previa, _)| previa).collect();
+        Ok((self.0 != Ia::Antigravity).then(suyas))
+    }
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let suya = de_antes(self.0).into_iter().find(|(previa, _)| previa.id == id);
+        suya.ok_or_else(|| ErrorMotor::NoDisponible("Ya no está".into()))
     }
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         // Lo que se le explica de Malacate no es lo que se le pide.

@@ -208,7 +208,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
               nombreModelo={props.nombreModelo}
               LineaPermiso={props.LineaPermiso}
             />
-            {hilo.padre === null && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
+            {hilo.padre === null && hilo.situacion !== "Traido" && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
               <button type="button" className="hilo-bifurcar" disabled={bifurcando} title={textos.bifurcar.detalle} onClick={() => void bifurcar(turno)}>
                 <GitFork size={13} aria-hidden="true" />
                 {textos.bifurcar.accion}

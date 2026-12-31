@@ -8,6 +8,7 @@ mod instrucciones;
 mod recorrido;
 mod relevo;
 mod seguido;
+mod traer;
 mod turnos;
 mod vida;
 

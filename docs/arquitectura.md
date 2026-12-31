@@ -324,4 +324,5 @@ stateDiagram-v2
 - [0061: Compilar y probar van por turnos en toda la app](adr/0061-turnos-para-lo-pesado.md)
 - [0062: Lo que la persona escribe llega a la IA que trabaja, sin cortarla](adr/0062-la-conversacion-no-se-para.md)
 - [0063: La IA del hilo cuenta sus cambios paso a paso, con fotos de antes y después](adr/0063-recorrido-de-los-cambios.md)
+- [0064: Las conversaciones de fuera entran como hilos, cada una solo a su proyecto](adr/0064-traer-conversaciones-de-fuera.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

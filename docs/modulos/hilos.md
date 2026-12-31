@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.30.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.31.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -182,6 +182,18 @@ RF-117, [ADR 0063](../adr/0063-recorrido-de-los-cambios.md).
 | `capturas(hilo)` | La última foto de cada nombre, antes y después |
 
 En la conversación el pedido se ve corto; `preparar` le agrega los archivos y las fotos de ese momento. `tomar_captura` corre después de que `navegador` dejó mirar la página y ata la imagen al mensaje del turno, para que no se borre con las que nadie mandó.
+
+## Traer de fuera (`traer.rs`)
+
+RF-118, [ADR 0064](../adr/0064-traer-conversaciones-de-fuera.md).
+
+| Método | Qué hace |
+|---|---|
+| `de_fuera(proyecto)` | Las que pueden entrar, de quién es cada una, cuántas son de otros y qué CLI no se pudo leer |
+| `asomarse(proyecto, cual)` | Cómo empezó y en qué quedó |
+| `traer(proyecto, cuales)` | Un hilo `Traido` por cada una. Las que no entran dicen por qué |
+
+`traidas` guarda de dónde vino cada hilo; `sesiones_suyas`, toda sesión que abrió Malacate. `enviar` a un `Traido` crea su copia antes de guardar el mensaje: si no se puede, el mensaje sigue en la caja.
 
 ## Propuestas
 

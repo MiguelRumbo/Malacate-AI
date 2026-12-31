@@ -248,6 +248,9 @@ impl Interno {
     /// Primero se anota y luego se mueve: si la app muere en medio, `restaurar` y `vaciar` ven dónde quedó.
     pub(crate) fn borrar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         let _mudanza = self.mudanza();
+        if self.repo.hilo(hilo)?.situacion == Situacion::Traido {
+            return self.quitar_traida(hilo);
+        }
         // Mover la carpeta de su padre, nunca.
         if self.comparte_carpeta(&self.repo.hilo(hilo)?)? {
             return Err(ErrorHilos::EsAyudante);
@@ -283,7 +286,7 @@ impl Interno {
         let datos = self.repo.hilo(hilo)?;
         match datos.situacion {
             Situacion::Abierto => return Ok(()),
-            Situacion::Vaciado => return Err(ErrorHilos::NoExiste),
+            Situacion::Vaciado | Situacion::Traido => return Err(ErrorHilos::NoExiste),
             Situacion::Terminado | Situacion::Archivado => {}
             Situacion::EnPapelera => {
                 let proyecto = self.proyecto(datos.proyecto)?;

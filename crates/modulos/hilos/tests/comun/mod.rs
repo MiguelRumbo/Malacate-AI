@@ -84,6 +84,9 @@ impl Registro {
     }
 }
 
+/// Una conversación de fuera, con lo que se dijo.
+pub type Entera = (Previa, Vec<Intercambio>);
+
 pub struct MotorDoble {
     ia: Ia,
     guiones: Mutex<VecDeque<Result<Vec<Paso>, ErrorMotor>>>,
@@ -93,6 +96,8 @@ pub struct MotorDoble {
     pub retira: AtomicBool,
     /// En este proyecto no puede trabajar.
     pub aqui_no: AtomicBool,
+    /// Las que guarda su CLI. `None`: no las deja leer.
+    pub previas: Mutex<Option<Vec<Entera>>>,
 }
 
 impl MotorDoble {
@@ -133,6 +138,14 @@ impl Motor for MotorDoble {
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Ok(Vec::new())
+    }
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        Ok(self.previas.lock().unwrap().as_ref().map(|p| p.iter().map(|(p, _)| p.clone()).collect()))
+    }
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let todas = self.previas.lock().unwrap();
+        let suya = todas.iter().flatten().find(|(p, _)| p.id == id).cloned();
+        suya.ok_or_else(|| ErrorMotor::NoDisponible("ya no está".into()))
     }
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         let manual = pedido.mensaje.split_once("\n</malacate>\n\n").map(|(m, r)| (m.to_string(), r.to_string()));
@@ -239,7 +252,8 @@ impl Sesion for SesionDoble {
     }
 }
 
-pub struct ProyectosDoble(pub Mutex<Proyecto>);
+/// Lo segundo, los demás proyectos.
+pub struct ProyectosDoble(pub Mutex<Proyecto>, pub Mutex<Vec<Proyecto>>);
 
 impl ProyectosDoble {
     pub fn ias(&self, ias: Vec<Ia>) {
@@ -267,11 +281,11 @@ impl Proyectos for ProyectosDoble {
         Err(ErrorProyectos::NombreVacio)
     }
     fn listar(&self) -> Result<Vec<Proyecto>, ErrorProyectos> {
-        Ok(vec![self.0.lock().unwrap().clone()])
+        let otros = self.1.lock().unwrap().clone();
+        Ok(std::iter::once(self.0.lock().unwrap().clone()).chain(otros).collect())
     }
     fn obtener(&self, id: i64) -> Result<Proyecto, ErrorProyectos> {
-        let proyecto = self.0.lock().unwrap().clone();
-        if proyecto.id == id { Ok(proyecto) } else { Err(ErrorProyectos::NoExiste) }
+        self.listar()?.into_iter().find(|p| p.id == id).ok_or(ErrorProyectos::NoExiste)
     }
     fn sugerir_preparar(&self, _: i64) -> Result<Option<String>, ErrorProyectos> {
         unimplemented!()
@@ -1131,6 +1145,7 @@ pub fn motor(ia: Ia, base: &Base) -> Arc<MotorDoble> {
         base: base.clone(),
         retira: AtomicBool::new(false),
         aqui_no: AtomicBool::new(false),
+        previas: Mutex::default(),
     })
 }
 
@@ -1141,21 +1156,24 @@ impl Mundo {
         let avisos = Avisos::default();
         let claude = motor(Ia::Claude, &base);
         let codex = motor(Ia::Codex, &base);
-        let proyectos = Arc::new(ProyectosDoble(Mutex::new(Proyecto {
-            id: 1,
-            nombre: "prueba".into(),
-            carpeta: carpeta.path().into(),
-            otros: vec![],
-            reglas: Reglas {
-                ias: vec![Ia::Claude],
-                modo: Modo::Auto,
-                relevo: Relevo::default(),
-                reparto: de_fabrica(),
-                hilos: AbrirHilos::ConPermiso,
-                manual: String::new(),
-                preparar: String::new(),
-            },
-        })));
+        let proyectos = Arc::new(ProyectosDoble(
+            Mutex::new(Proyecto {
+                id: 1,
+                nombre: "prueba".into(),
+                carpeta: carpeta.path().into(),
+                otros: vec![],
+                reglas: Reglas {
+                    ias: vec![Ia::Claude],
+                    modo: Modo::Auto,
+                    relevo: Relevo::default(),
+                    reparto: de_fabrica(),
+                    hilos: AbrirHilos::ConPermiso,
+                    manual: String::new(),
+                    preparar: String::new(),
+                },
+            }),
+            Mutex::default(),
+        ));
         let permisos = Arc::new(PermisosDoble {
             contestado: Mutex::default(),
             veredicto: Mutex::new(Veredicto::Preguntar {

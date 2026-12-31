@@ -206,6 +206,12 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           {textos.bifurcar.desde}
         </p>,
       );
+    else if (c.tipo === "Traida")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.traer.nota(textos.ias[c.dato.ia], visible(c.dato.carpeta), c.dato.recortados)}
+        </p>,
+      );
     else if (c.tipo === "Deshecho" || c.tipo === "Rehecho")
       salida.push(
         <p key={numero} className="hilo-nota">

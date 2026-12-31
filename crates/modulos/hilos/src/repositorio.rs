@@ -11,7 +11,7 @@ use contratos::motores::{Ia, UsoAnotado};
 use contratos::permisos::Modo;
 use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 const TABLAS: &str = "
 CREATE TABLE hilos (id INTEGER PRIMARY KEY, proyecto INTEGER NOT NULL UNIQUE, estado TEXT NOT NULL);
@@ -178,6 +178,17 @@ CREATE TABLE encadenados (
 );
 ";
 
+/// De dónde vino cada hilo traído, y toda sesión que abrió Malacate: esas no se traen, porque ya están aquí. `sesiones`
+/// solo guarda la última de cada IA.
+const TRAIDAS: &str = "
+CREATE TABLE traidas (hilo INTEGER PRIMARY KEY REFERENCES hilos (id), ia TEXT NOT NULL, sesion TEXT NOT NULL, carpeta TEXT NOT NULL, UNIQUE (ia, sesion));
+CREATE TABLE sesiones_suyas (ia TEXT NOT NULL, sesion TEXT NOT NULL, PRIMARY KEY (ia, sesion));
+INSERT OR IGNORE INTO sesiones_suyas SELECT ia, sesion FROM sesiones;
+CREATE TRIGGER sesion_suya AFTER INSERT ON sesiones BEGIN
+    INSERT OR IGNORE INTO sesiones_suyas VALUES (NEW.ia, NEW.sesion);
+END;
+";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -185,6 +196,39 @@ pub(crate) struct SinMedir {
     pub envio: Option<Envio>,
     /// La persona cambió de IA, modelo o esfuerzo con este mensaje. Lo que sigue puesto, o un reintento, no es elegir.
     pub eligio: bool,
+}
+
+/// De dónde viene un hilo traído.
+pub(crate) struct Vino {
+    pub cual: Cual,
+    pub titulo: String,
+    pub carpeta: String,
+    /// Va al final.
+    pub nota: Contenido,
+}
+
+impl Vino {
+    /// Lo que habría mandado desde aquí.
+    fn envio(&self, texto: &str) -> Envio {
+        Envio {
+            texto: tapar(texto),
+            ia: Some(self.cual.ia),
+            modelo: None,
+            esfuerzo: None,
+            modo: Modo::Preguntar,
+            tarea: None,
+            imagenes: Vec::new(),
+            formato: None,
+            revisor: None,
+        }
+    }
+}
+
+/// Un intercambio de los que vienen.
+pub(crate) struct Contado {
+    pub cuando: i64,
+    pub persona: String,
+    pub contenidos: Vec<Contenido>,
 }
 
 /// Lo que una sesión ya recibió, además de la conversación.
@@ -241,6 +285,7 @@ impl Repositorio {
                 DESHECHOS,
                 PREPARAR,
                 ENCADENADOS,
+                TRAIDAS,
             ],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
@@ -587,6 +632,92 @@ impl Repositorio {
         self.hilo(hilo)
     }
 
+    pub fn sesiones_suyas(&self, ia: Ia) -> Result<HashSet<String>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT sesion FROM sesiones_suyas WHERE ia = ?1")?
+                .query_map([json(serde_json::to_string(&ia))?], |f| f.get(0))?
+                .collect()
+        })
+    }
+
+    /// En qué proyecto está cada una de esa IA.
+    pub fn traidas(&self, ia: Ia) -> Result<HashMap<String, i64>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare("SELECT t.sesion, h.proyecto FROM traidas t JOIN hilos h ON h.id = t.hilo WHERE t.ia = ?1")?
+                .query_map([json(serde_json::to_string(&ia))?], |f| Ok((f.get(0)?, f.get(1)?)))?
+                .collect()
+        })
+    }
+
+    pub fn de_donde_vino(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
+        self.con(|c| c.query_row("SELECT carpeta FROM traidas WHERE hilo = ?1", [hilo], |f| f.get(0)).optional())
+    }
+
+    pub fn olvidar_traida(&self, hilo: i64) -> Result<(), ErrorHilos> {
+        self.con(|c| c.execute("DELETE FROM traidas WHERE hilo = ?1", [hilo]).map(drop))
+    }
+
+    /// Entra completa o no entra. Cada intercambio es un turno, con su hora de entonces.
+    pub fn traer(&self, proyecto: i64, copia: &str, de: &Vino, turnos: &[Contado]) -> Result<Hilo, ErrorHilos> {
+        let hilo = self.con(|c| {
+            let texto_de_ia = json(serde_json::to_string(&de.cual.ia))?;
+            c.execute(
+                "INSERT INTO hilos (proyecto, copia, estado, titulo, situacion) VALUES (?1, ?2, ?3, ?4, ?5)",
+                params![
+                    proyecto,
+                    copia,
+                    json(serde_json::to_string(&Estado::Listo))?,
+                    tapar(&de.titulo),
+                    json(serde_json::to_string(&Situacion::Traido))?
+                ],
+            )?;
+            let hilo = c.last_insert_rowid();
+            c.execute(
+                "INSERT INTO traidas (hilo, ia, sesion, carpeta) VALUES (?1, ?2, ?3, ?4)",
+                params![hilo, texto_de_ia, de.cual.id, de.carpeta],
+            )?;
+            let mut anotar =
+                c.prepare("INSERT INTO eventos (hilo, turno, cuando, contenido) VALUES (?1, ?2, ?3, ?4)")?;
+            let (mut turno, mut cuando) = (0, 0);
+            for contado in turnos {
+                let envio = de.envio(&contado.persona);
+                c.execute(
+                    "INSERT INTO mensajes (hilo, envio, situacion) VALUES (?1, ?2, 'enviado')",
+                    params![hilo, json(serde_json::to_string(&envio))?],
+                )?;
+                let mensaje = c.last_insert_rowid();
+                c.execute(
+                    "INSERT INTO turnos (hilo, mensaje, ia, recibido, medido) VALUES (?1, ?2, ?3, 1, 1)",
+                    params![hilo, mensaje, texto_de_ia],
+                )?;
+                turno = c.last_insert_rowid();
+                cuando = contado.cuando;
+                c.execute("UPDATE mensajes SET turno = ?1 WHERE id = ?2", [turno, mensaje])?;
+                for contenido in contado.contenidos.iter().map(tapado) {
+                    anotar.execute(params![hilo, turno, cuando, json(serde_json::to_string(&contenido))?])?;
+                }
+            }
+            anotar.execute(params![hilo, turno, cuando, json(serde_json::to_string(&de.nota))?])?;
+            c.execute(
+                "UPDATE hilos SET visto = (SELECT MAX(numero) FROM eventos WHERE hilo = ?1) WHERE id = ?1",
+                [hilo],
+            )?;
+            Ok(hilo)
+        })?;
+        self.hilo(hilo)
+    }
+
+    /// Ya tiene dónde trabajar.
+    pub fn con_carpeta(&self, hilo: i64, copia: &str, desde: &str) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            c.execute(
+                "UPDATE hilos SET copia = ?2, desde = ?3, preparar = 1 WHERE id = ?1",
+                params![hilo, copia, desde],
+            )?;
+            situar(c, hilo, Situacion::Abierto)
+        })
+    }
+
     /// Lo que ya está en disco pasa a ser un hilo.
     pub fn nombrar(&self, hilo: i64, titulo: &str, desde: &str) -> Result<Hilo, ErrorHilos> {
         self.con(|c| {
@@ -812,6 +943,7 @@ impl Repositorio {
         self.con(|c| {
             c.query_row(
                 "SELECT EXISTS (SELECT 1 FROM turnos WHERE hilo = ?1 AND ia <> ?2)
+                     OR EXISTS (SELECT 1 FROM traidas WHERE hilo = ?1)
                      OR EXISTS (SELECT 1 FROM eventos WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"EspacioLiberado\"%')",
                 params![hilo, json(serde_json::to_string(&ia))?],
                 |f| f.get(0),
@@ -1369,7 +1501,7 @@ impl Repositorio {
 
 /// Su carpeta no está donde el hilo trabajaba.
 pub(crate) fn sin_carpeta(situacion: Situacion) -> bool {
-    matches!(situacion, Situacion::EnPapelera | Situacion::Vaciado)
+    matches!(situacion, Situacion::EnPapelera | Situacion::Vaciado | Situacion::Traido)
 }
 
 fn situar(c: &Transaction, hilo: i64, situacion: Situacion) -> rusqlite::Result<()> {
