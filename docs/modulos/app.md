@@ -16,6 +16,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Lo que la pantalla puede pedir | `app/src-tauri/src/comandos.rs` |
 | Ventana, avisos y cierre | `app/src-tauri/src/main.rs` |
 | Comprobar e instalar una versión nueva | `app/src-tauri/src/actualizar.rs` ([ADR 0038](../adr/0038-malacate-se-actualiza.md)) |
+| Seguir sin la ventana, y el icono junto al reloj | `app/src-tauri/src/bandeja.rs` ([ADR 0058](../adr/0058-seguir-con-la-ventana-cerrada.md)) |
 | IAs simuladas | `app/src-tauri/src/demo.rs` |
 | Hablar con el motor desde la pantalla | `app/src/puente.ts`, el único que importa Tauri |
 | Piezas, pantallas y textos | `app/src/ui/`, `app/src/modulos/`, `app/src/textos/es.ts` |
@@ -25,7 +26,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 1. Toma el candado de la carpeta de datos antes de abrir la base: una segunda app vencería los permisos de la primera.
 2. Abre los módulos. Si algo falla, lo dice en un diálogo y se cierra sin cambiar nada.
 3. Pasa cada `Aviso` a la pantalla por un único evento, `aviso`.
-4. Al cerrar con una IA trabajando, pregunta. Si la persona acepta, detiene los turnos y espera a que terminen sus procesos.
+4. Con la X se esconde la ventana y todo sigue; vuelve desde el icono junto al reloj, al tocar un aviso o abriendo Malacate otra vez. «Salir» en el icono, o la X con ese ajuste apagado, la cierran del todo: si una IA trabaja, pregunta, detiene los turnos y espera a que terminen sus procesos. Si el sistema no enseña iconos, la X pregunta solo cuando hay algo en marcha.
 
 ## Pantallas
 
@@ -54,13 +55,13 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
 | Ajustes: Aislamiento | Del proyecto elegido: modo de uso, comprobarlo en este equipo, lo que se abre de más, lo que quiso salir y el conector de AWS. El escudo junto al nombre del proyecto lleva aquí | `modulos/aislamiento/Aislamiento.tsx` |
 | Ajustes: Permisos | Del proyecto elegido: modo inicial, lista fija, frenos propios, comandos permitidos y Acceso completo, que pide confirmación | `modulos/permisos/Reglas.tsx` |
-| Ajustes: Hilos | Cuántos trabajan a la vez en toda la app, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
+| Ajustes: Hilos | Cuántos trabajan a la vez en toda la app, si se sigue junto al reloj al cerrar la ventana, cuántas compilaciones caben a la vez, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
 | Propuesta en el chat | Cada parte se cambia (nombre, objetivo, IA, modo) o se quita; «Abrir N hilos» la abre una sola vez y dice por título lo que falló. Acceso completo solo si el proyecto lo encendió | `modulos/hilos/Propuesta.tsx` |
 | Ayudante en el chat | Una línea con nombre, tipo de trabajo y motivo, que lleva a verlo. La regla que eligió la IA se ve bajo su nombre | `modulos/hilos/LineaAyudante.tsx`, `Turno.tsx` |
 | Equipo: Agentes | Por quien los pidió, cada ayudante con IA, modelo, motivo, estado, Detener, Cambiar de IA (detiene y continúa con otra del proyecto) y Abrir. Si están apagados, ofrece encenderlos | `modulos/delegacion/Agentes.tsx` |
 | Consumo | Desde la barra, o desde el Entorno de un hilo. Alcance (todo, proyecto, hilo) y periodo (hoy, 7 días, 30 días, todo), en cuatro vistas; abajo, pausar por proyecto, qué se guarda y borrar | `modulos/consumo/` |
 | Equipo: Reparto | El [balanceador](balanceador.md): qué toca en cada nivel, de dónde sale, buscar datos nuevos y la prueba con tope (`Balance.tsx`). Reglas en orden (botones o arrastrar), encender, editar, agregar y quitar con confirmación; los consejos aparte; «Probar con un ejemplo». El comando que prepara la copia de cada hilo, con una sugerencia (`Preparar.tsx`) | `modulos/reparto/Reparto.tsx` |
-| Equipo: Integraciones | Una fila por conector o skill y una hebra por IA; el nudo dice que ya está lista. A la derecha, qué abre, aprobarlo, qué ofrece, la ficha y lo que cada CLI ya tiene | `modulos/capacidades/` |
+| Equipo: Integraciones | Una fila por conector o skill y una hebra por IA; el nudo dice que ya está lista. Debajo, lo que ya trae cada IA. A la derecha, qué abre, aprobarlo, qué ofrece y la ficha; o, de una IA, los conectores de su cuenta y sus skills y agentes por plugin (`LoQueTrae.tsx`) | `modulos/capacidades/` |
 | Otra app | Elegir qué ventana se presta y, en el hilo, lo que ve la IA con «Tomar el control» y «Quitar permiso». Al preguntar, Malacate se pone adelante | `modulos/escritorio/` |
 | Equipo: Aprendizaje | Preguntas, ajustes con su porqué y «Deshacer», lo que falta por saber, turnos por IA, pausa y borrado. Detalle en [aprendizaje](aprendizaje.md) | `modulos/aprendizaje/` |
 | Ajustes: Apariencia | Fondo tejido o liso, y colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |

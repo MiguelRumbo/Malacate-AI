@@ -94,6 +94,9 @@ impl Navegador for ModuloNavegador {
     fn terminar(&self, hilo: i64) {
         self.0.terminar(hilo);
     }
+    fn foto(&self, hilo: i64) -> Result<Vec<u8>, String> {
+        self.0.foto(hilo)
+    }
     fn deja_ir(&self, hilo: i64, direccion: &str) -> bool {
         self.0.deja_ir(hilo, direccion)
     }

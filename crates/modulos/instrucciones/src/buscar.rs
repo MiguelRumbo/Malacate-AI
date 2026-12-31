@@ -1,7 +1,7 @@
 //! Qué archivos para IAs hay en una carpeta y cuáles carga cada CLI por su cuenta. Solo mira: no los abre con ninguna IA.
 //! Las reglas de carga salen de la documentación de cada una y de lo que se midió. Ver el ADR 0040.
 
-use contratos::instrucciones::{Carga, ClaseDeArchivo};
+use contratos::instrucciones::{Carga, ClaseDeArchivo, Manda};
 use contratos::motores::Ia;
 use nucleo::{cabecera, campo, es_credencial, ruta_real};
 use std::collections::BTreeSet;
@@ -143,6 +143,7 @@ pub struct Vista<'a> {
     con_claude: bool,
     /// Los que suma con `@ruta` lo que Claude carga al empezar.
     importados: BTreeSet<String>,
+    manda: Manda,
 }
 
 const DE_CLAUDE: &[&str] = &["CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md"];
@@ -165,7 +166,11 @@ impl<'a> Vista<'a> {
             }
             tanda = nuevos;
         }
-        Self { raiz, con_claude, importados }
+        Self { raiz, con_claude, importados, manda: Manda::Archivos }
+    }
+
+    pub fn con(self, manda: Manda) -> Self {
+        Self { manda, ..self }
     }
 
     pub fn importa(&self, ruta: &str) -> bool {
@@ -174,7 +179,9 @@ impl<'a> Vista<'a> {
 
     /// Como la abre Malacate. Un archivo que no está en esta copia no lo carga nadie.
     pub fn carga(&self, ia: Ia, ruta: &str) -> Carga {
-        if !self.raiz.join(ruta).is_file() {
+        // Copilot y Antigravity no tienen cómo dejar de cargarlos.
+        let apagados = self.manda == Manda::Encendido && ia == Ia::Claude;
+        if apagados || !self.raiz.join(ruta).is_file() {
             return Carga::No;
         }
         match ia {

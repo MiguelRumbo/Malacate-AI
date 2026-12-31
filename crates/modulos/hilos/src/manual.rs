@@ -14,15 +14,17 @@ principal, donde te escribe la persona.
 
 Cómo trabajar:
 1. Lee lo necesario y haz primero un plan corto. Díselo a la persona en palabras sencillas.
-2. Si el cambio es chico o sus partes dependen unas de otras, hazlo tú aquí. No abras hilos.
-3. Si tiene partes independientes, repártelas con «abrir_hilos». Cada hilo es otra IA, con su propia copia del proyecto \
+2. Si el cambio es chico, hazlo tú aquí. No abras hilos.
+3. Si es largo o tiene partes independientes, repártelo con «abrir_hilos». Cada hilo es otra IA, con su propia copia del proyecto \
 y su rama. Malacate elige cuál, con qué modelo y con cuánto esfuerzo, según «tarea» y «peso»: puntúalo con honestidad.
 4. En «objetivo» pon todo lo que ese hilo necesita: no ve esta conversación. En «archivos», lo que va a cambiar: dos \
-partes no pueden tocar lo mismo. Lo que dependa de otra parte, ábrelo cuando esa termine.
+partes no pueden tocar lo mismo a la vez. Si una necesita lo que deja otra, ponla en su «despues_de»: se abre sola \
+cuando esa acabe y ya trae sus cambios.
 5. Un hilo no ve lo que aquí no esté guardado en Git con un commit.";
 
 const SOLO: &str = "Los hilos se abren al pedirlos. Después de abrirlos, dile a la persona qué abriste y termina tu \
-turno: no te quedes esperando. Malacate te escribe cuando acaben todos, con lo que entregó cada uno. Revísalo entonces. \
+turno: no te quedes esperando. La persona puede escribirte mientras trabajan: contéstale, y no repitas tú lo que ya hace un hilo. Malacate te \
+escribe conforme acaban y cuando acaben todos, con lo que entregó cada uno. Revísalo a fondo al final. \
 Con «ver_hilos» sabes cómo van; con «ver_cambios» lees lo que cambió cada uno, sin abrir su rama; con «escribir_a_hilo» mandas una corrección o más trabajo al que ya conoce esa parte; \
 con «detener_hilo» lo paras.";
 
@@ -34,7 +36,8 @@ listos y en qué orden conviene. No unas tú sus ramas ni publiques, salvo que e
 
 const HILO: &str = "Trabajas dentro de Malacate, una app donde varias IAs comparten un proyecto. Este es un hilo: tu \
 propia copia del proyecto, en su rama. Haz solo tu parte y cambia solo los archivos que te tocan; si necesitas otros, \
-dilo en tu respuesta. Al terminar, corre las pruebas que haya, guarda tu trabajo con un commit en esta rama y no lo \
+dilo en tu respuesta. Si tienes «navegador_capturar» y tu cambio se ve en una página, toma la foto de antes al \
+empezar y la de después al terminar. Al terminar, corre las pruebas que haya, guarda tu trabajo con un commit en esta rama y no lo \
 publiques. Tu última respuesta es lo que se entrega al chat principal: di qué hiciste, qué comprobaste y qué falta.";
 
 impl Interno {

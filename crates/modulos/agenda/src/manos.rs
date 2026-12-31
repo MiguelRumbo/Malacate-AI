@@ -62,7 +62,17 @@ impl Manos for Mias {
             formato: None,
             revisor: None,
         };
-        let nuevo = Nuevo { titulo, repositorio, envio, agente, ciego: false, ensaya: None, pull: None, desde: None };
+        let nuevo = Nuevo {
+            titulo,
+            repositorio,
+            envio,
+            agente,
+            ciego: false,
+            ensaya: None,
+            despues_de: Vec::new(),
+            pull: None,
+            desde: None,
+        };
         let abierto = self.hilos.abrir(proyecto, nuevo).map_err(ComoFue::Hilo)?;
         Ok(Abierta { hilo: Some(abierto.hilo.id), corrida: None })
     }

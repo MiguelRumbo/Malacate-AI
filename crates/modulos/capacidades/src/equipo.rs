@@ -1,8 +1,9 @@
 //! Lo que cada CLI ya tiene por su cuenta. Solo lee su configuración: no abre ningún programa ni copia una clave.
 
 use crate::{ficha_valida, skills};
-use contratos::capacidades::{ClaseDeHallazgo, EnTuEquipo, FichaConector};
+use contratos::capacidades::{ClaseDeHallazgo, EnTuEquipo, FichaConector, Llega};
 use contratos::motores::Ia;
+use nucleo::Plugin;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -22,8 +23,47 @@ pub struct Lugares {
     pub agentes: PathBuf,
 }
 
-/// El segundo dato es la carpeta de una skill.
-pub type Hallado = (EnTuEquipo, Option<PathBuf>);
+/// De quién la carga su CLI: no todas llegan igual.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Origen {
+    /// La carpeta de esa CLI.
+    Suya,
+    /// Una que leen varias.
+    Compartida,
+    Plugin,
+}
+
+/// Cómo abriría Malacate a la IA en ese proyecto.
+#[derive(Clone, Copy)]
+pub struct Como {
+    pub encerrada: bool,
+    /// Acceso completo.
+    pub libre: bool,
+}
+
+pub struct Hallado {
+    pub visto: EnTuEquipo,
+    /// La carpeta de una skill, o el archivo de un agente.
+    pub ruta: Option<PathBuf>,
+    /// Lo que hay que poder leer para usarla.
+    pub raiz: PathBuf,
+}
+
+impl Hallado {
+    pub fn es(&self, ia: Ia, clase: ClaseDeHallazgo, nombre: &str) -> bool {
+        (self.visto.ia, self.visto.clase) == (ia, clase) && self.visto.nombre == nombre
+    }
+}
+
+/// Un lugar con skills o agentes.
+struct Fuente {
+    ia: Ia,
+    origen: Origen,
+    /// Su nombre y si está encendido.
+    plugin: Option<(String, bool)>,
+    raiz: Option<PathBuf>,
+    rutas: Vec<PathBuf>,
+}
 
 fn leer(ruta: &Path) -> Option<String> {
     fs::metadata(ruta).ok().filter(|m| m.is_file() && m.len() <= MAXIMO)?;
@@ -34,55 +74,214 @@ fn leer_json(ruta: &Path) -> Value {
     leer(ruta).and_then(|t| serde_json::from_str(&nucleo::sin_comentarios(&t)).ok()).unwrap_or_default()
 }
 
-pub fn buscar(l: &Lugares) -> Vec<Hallado> {
-    let mut todo = Vec::new();
-    let mut sumar = |ia, clase, nombre: &str, ficha, ruta| {
-        let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(80).collect();
-        todo.push((EnTuEquipo { ia, clase, nombre, ficha }, ruta));
+/// Lo que cada CLI carga sola, medido con ellas (ADR 0065). Lo demás se lo da Malacate.
+fn skill_llega(ia: Ia, origen: Origen, como: Como) -> Llega {
+    let sola = match (ia, origen) {
+        (Ia::Claude, _) | (Ia::Codex | Ia::OpenCode | Ia::Copilot, Origen::Suya) => true,
+        // En Windows trabaja con una carpeta propia.
+        (Ia::Antigravity, _) => !cfg!(windows),
+        (_, Origen::Compartida) => !como.encerrada,
+        // Malacate le apaga los plugins, que también traen ganchos y servidores, menos con Acceso completo.
+        (Ia::Codex, Origen::Plugin) => como.libre && !(como.encerrada && cfg!(windows)),
+        (_, Origen::Plugin) => false,
     };
-    for (ia, archivo) in [
-        (Ia::Claude, l.claude_json.clone()),
-        (Ia::Antigravity, l.gemini.join("config/mcp_config.json")),
-        (Ia::Antigravity, l.gemini.join("settings.json")),
-        (Ia::Copilot, l.copilot.join("mcp-config.json")),
-    ] {
-        for (nombre, datos) in leer_json(&archivo)["mcpServers"].as_object().into_iter().flatten() {
-            sumar(ia, ClaseDeHallazgo::Conector, nombre, de_json(nombre, datos), None);
-        }
+    if sola { Llega::Sola } else { Llega::Dada }
+}
+
+fn hijos(carpeta: &Path) -> Vec<PathBuf> {
+    let mut hijos: Vec<PathBuf> = fs::read_dir(carpeta).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    hijos.sort();
+    hijos
+}
+
+fn plugins(l: &Lugares, ia: Ia) -> Vec<Plugin> {
+    match ia {
+        Ia::Claude => nucleo::plugins_de_claude(&l.claude),
+        Ia::Codex => nucleo::plugins_de_codex(&l.codex, &de_codex(&config_de_codex(l)).1),
+        Ia::Copilot => nucleo::plugins_de_copilot(&l.copilot),
+        // OpenCode llama así a otra cosa: programas suyos.
+        Ia::OpenCode | Ia::Antigravity => Vec::new(),
     }
-    for archivo in ["config.json", "opencode.json", "opencode.jsonc"] {
-        for (nombre, datos) in leer_json(&l.opencode.join(archivo))["mcp"].as_object().into_iter().flatten() {
-            sumar(Ia::OpenCode, ClaseDeHallazgo::Conector, nombre, de_opencode(nombre, datos), None);
-        }
-    }
-    for (nombre, si) in leer_json(&l.claude.join("settings.json"))["enabledPlugins"].as_object().into_iter().flatten() {
-        if *si != Value::Bool(false) {
-            sumar(Ia::Claude, ClaseDeHallazgo::Plugin, nombre, None, None);
-        }
-    }
-    for (clase, nombre, ficha) in de_codex(&leer(&l.codex.join("config.toml")).unwrap_or_default()) {
-        sumar(Ia::Codex, clase, &nombre, ficha, None);
-    }
-    for (ia, carpeta) in [
-        (Ia::Claude, l.claude.join("skills")),
-        (Ia::Codex, l.codex.join("skills")),
-        (Ia::Codex, l.agentes.join("skills")),
-        (Ia::Antigravity, l.gemini.join("config/skills")),
-        (Ia::OpenCode, l.opencode.join("skill")),
-        (Ia::OpenCode, l.opencode.join("skills")),
-        (Ia::Copilot, l.copilot.join("skills")),
-    ] {
-        let mut suyas: Vec<PathBuf> = fs::read_dir(carpeta).into_iter().flatten().flatten().map(|e| e.path()).collect();
-        suyas.sort();
-        for ruta in suyas {
-            if let Some((nombre, _)) = skills::presentacion(&ruta) {
-                sumar(ia, ClaseDeHallazgo::Skill, &nombre, None, Some(ruta));
+}
+
+fn config_de_codex(l: &Lugares) -> String {
+    leer(&l.codex.join("config.toml")).unwrap_or_default()
+}
+
+fn de_plugins(plugins: &[Plugin], ia: Ia, cuales: fn(&Plugin) -> &Vec<PathBuf>) -> Vec<Fuente> {
+    let una = |p: &Plugin| Fuente {
+        ia,
+        origen: Origen::Plugin,
+        plugin: Some((p.id(), p.encendido)),
+        raiz: Some(p.raiz.clone()),
+        rutas: cuales(p).clone(),
+    };
+    plugins.iter().map(una).collect()
+}
+
+fn skills_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallado> {
+    let compartidas = l.agentes.join("skills");
+    let sueltas = match ia {
+        Ia::Claude => vec![(Origen::Suya, l.claude.join("skills"))],
+        Ia::Codex => vec![(Origen::Suya, l.codex.join("skills")), (Origen::Compartida, compartidas)],
+        Ia::Antigravity => vec![(Origen::Suya, l.gemini.join("config/skills"))],
+        Ia::OpenCode => vec![
+            (Origen::Suya, l.opencode.join("skill")),
+            (Origen::Suya, l.opencode.join("skills")),
+            (Origen::Compartida, l.claude.join("skills")),
+            (Origen::Compartida, compartidas),
+        ],
+        Ia::Copilot => vec![(Origen::Suya, l.copilot.join("skills")), (Origen::Compartida, compartidas)],
+    };
+    let suelta = |(origen, c): (Origen, PathBuf)| Fuente { ia, origen, plugin: None, raiz: None, rutas: hijos(&c) };
+    let fuentes = sueltas.into_iter().map(suelta).chain(de_plugins(plugins, ia, |p| &p.skills));
+    let mut todas: Vec<Hallado> = Vec::new();
+    for fuente in fuentes {
+        for ruta in &fuente.rutas {
+            let Some((nombre, detalle)) = skills::presentacion(ruta) else { continue };
+            let suya = hallado((&fuente, como), ClaseDeHallazgo::Skill, nombre, detalle, ruta);
+            // La misma en dos carpetas es una sola: vale la primera.
+            if !todas.iter().any(|h| h.visto.nombre == suya.visto.nombre) {
+                todas.push(suya);
             }
         }
     }
+    todas
+}
+
+fn agentes_de(l: &Lugares, ia: Ia, plugins: &[Plugin], como: Como) -> Vec<Hallado> {
+    let sueltos = match ia {
+        Ia::Claude => vec![l.claude.join("agents")],
+        Ia::Codex => vec![l.codex.join("agents")],
+        Ia::OpenCode => vec![l.opencode.join("agent"), l.opencode.join("agents")],
+        Ia::Copilot => vec![l.copilot.join("agents")],
+        Ia::Antigravity => Vec::new(),
+    };
+    let suelto = |c: PathBuf| Fuente { ia, origen: Origen::Suya, plugin: None, raiz: None, rutas: hijos(&c) };
+    // Codex no carga los agentes de sus plugins.
+    let de_plugins = if ia == Ia::Codex { Vec::new() } else { de_plugins(plugins, ia, |p| &p.agentes) };
+    let mut todos = Vec::new();
+    for fuente in sueltos.into_iter().map(suelto).chain(de_plugins) {
+        for ruta in &fuente.rutas {
+            let Some((nombre, detalle)) = agente(ia, ruta) else { continue };
+            todos.push(hallado((&fuente, como), ClaseDeHallazgo::Agente, nombre, detalle, ruta));
+        }
+    }
+    todos
+}
+
+fn hallado(
+    (fuente, como): (&Fuente, Como),
+    clase: ClaseDeHallazgo,
+    nombre: String,
+    detalle: String,
+    ruta: &Path,
+) -> Hallado {
+    let ia = fuente.ia;
+    let apodo = fuente.plugin.as_ref().and_then(|(id, _)| id.split('@').next());
+    let nombre = apodo.map_or(nombre.clone(), |p| format!("{p}:{nombre}"));
+    let llega = match clase {
+        _ if fuente.plugin.as_ref().is_some_and(|(_, si)| !si) => Llega::Apagada,
+        ClaseDeHallazgo::Skill => skill_llega(ia, fuente.origen, como),
+        _ if ia == Ia::OpenCode || (ia, fuente.origen) == (Ia::Copilot, Origen::Plugin) => Llega::NoLlega,
+        _ => Llega::Sola,
+    };
+    let plugin = fuente.plugin.as_ref().map(|(id, _)| id.clone());
+    Hallado {
+        visto: EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha: None },
+        ruta: Some(ruta.into()),
+        raiz: fuente.raiz.clone().unwrap_or_else(|| ruta.into()),
+    }
+}
+
+/// Las instrucciones de la persona para todos sus proyectos. Las carga cada CLI.
+fn instrucciones_de(l: &Lugares, ia: Ia) -> Option<Hallado> {
+    let candidatas = match ia {
+        Ia::Claude => vec![l.claude.join("CLAUDE.md")],
+        Ia::Codex => vec![l.codex.join("AGENTS.override.md"), l.codex.join("AGENTS.md")],
+        Ia::OpenCode => vec![l.opencode.join("AGENTS.md")],
+        Ia::Copilot => vec![l.copilot.join("copilot-instructions.md")],
+        Ia::Antigravity => Vec::new(),
+    };
+    let ruta = candidatas.into_iter().find(|r| leer(r).is_some_and(|t| !t.trim().is_empty()))?;
+    let nombre = ruta.file_name()?.to_string_lossy().into_owned();
+    let (clase, detalle, llega) = (ClaseDeHallazgo::Instrucciones, String::new(), Llega::Sola);
+    let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin: None, llega, ficha: None };
+    Some(Hallado { visto, raiz: ruta.clone(), ruta: Some(ruta) })
+}
+
+fn conectores_de(l: &Lugares, ia: Ia, plugins: &[Plugin]) -> Vec<Hallado> {
+    let mut todos = Vec::new();
+    let mut sumar = |nombre: &str, plugin: Option<&Plugin>, ficha| {
+        let nombre: String = nombre.chars().filter(|c| !c.is_control()).take(80).collect();
+        let llega = if plugin.is_some_and(|p| !p.encendido) { Llega::Apagada } else { Llega::PorConfigurar };
+        let (clase, detalle, plugin) = (ClaseDeHallazgo::Conector, String::new(), plugin.map(Plugin::id));
+        let visto = EnTuEquipo { ia, clase, nombre, detalle, plugin, llega, ficha };
+        todos.push(Hallado { visto, ruta: None, raiz: PathBuf::new() });
+    };
+    let archivos = match ia {
+        Ia::Claude => vec![(l.claude_json.clone(), "mcpServers")],
+        Ia::Antigravity => vec![
+            (l.gemini.join("config/mcp_config.json"), "mcpServers"),
+            (l.gemini.join("settings.json"), "mcpServers"),
+        ],
+        Ia::Copilot => vec![(l.copilot.join("mcp-config.json"), "mcpServers")],
+        Ia::OpenCode => {
+            ["config.json", "opencode.json", "opencode.jsonc"].map(|a| (l.opencode.join(a), "mcp")).to_vec()
+        }
+        Ia::Codex => Vec::new(),
+    };
+    for (archivo, donde) in archivos {
+        for (nombre, datos) in leer_json(&archivo)[donde].as_object().into_iter().flatten() {
+            let ficha = if ia == Ia::OpenCode { de_opencode(nombre, datos) } else { de_json(nombre, datos) };
+            sumar(nombre, None, ficha);
+        }
+    }
+    if ia == Ia::Codex {
+        de_codex(&config_de_codex(l)).0.into_iter().for_each(|(nombre, ficha)| sumar(&nombre, None, ficha));
+    }
+    for plugin in plugins {
+        plugin.conectores.iter().for_each(|(nombre, datos)| sumar(nombre, Some(plugin), de_json(nombre, datos)));
+    }
+    todos
+}
+
+/// Todo lo que tiene esa IA en este equipo.
+pub fn buscar(l: &Lugares, ia: Ia, como: Como) -> Vec<Hallado> {
+    let plugins = plugins(l, ia);
+    let mut todo: Vec<Hallado> = instrucciones_de(l, ia).into_iter().collect();
+    todo.extend(skills_de(l, ia, &plugins, como));
+    todo.extend(agentes_de(l, ia, &plugins, como));
+    todo.extend(conectores_de(l, ia, &plugins));
     todo
 }
 
+/// Las suyas que su CLI no carga así como se abre.
+pub fn por_dar(l: &Lugares, ia: Ia, como: Como) -> Vec<Hallado> {
+    let mut suyas = skills_de(l, ia, &plugins(l, ia), como);
+    suyas.retain(|h| h.visto.llega == Llega::Dada);
+    suyas
+}
+
+/// Su nombre y para qué sirve. Codex los escribe en TOML; las demás, como una skill.
+fn agente(ia: Ia, ruta: &Path) -> Option<(String, String)> {
+    let texto = leer(ruta)?;
+    let archivo = ruta.file_stem()?.to_string_lossy().trim_end_matches(".agent").to_string();
+    let dice = |clave: &str| {
+        if ia != Ia::Codex {
+            return nucleo::campo(&nucleo::cabecera(&texto).0, clave);
+        }
+        let linea = texto
+            .lines()
+            .take_while(|l| !l.starts_with('['))
+            .find_map(|l| l.split_once('=').filter(|(n, _)| n.trim() == clave));
+        linea.and_then(|(_, v)| serde_json::from_str(v.trim()).ok())
+    };
+    let termina = ruta.extension().is_some_and(|e| e == if ia == Ia::Codex { "toml" } else { "md" });
+    let nombre = skills::corto(&dice("name").unwrap_or(archivo), 64);
+    let detalle = skills::corto(&dice("description").unwrap_or_default(), 300);
+    (termina && !nombre.is_empty()).then_some((nombre, detalle))
+}
 fn ficha(nombre: &str, programa: &str, argumentos: Vec<String>, variables: Vec<String>) -> Option<FichaConector> {
     let nombre = nombre.replace('/', "-");
     let ficha = FichaConector { nombre, para_que: String::new(), programa: programa.into(), argumentos, variables };
@@ -125,8 +324,11 @@ fn de_opencode(nombre: &str, datos: &Value) -> Option<FichaConector> {
     ficha(nombre, &programa, orden, variables)
 }
 
+/// Sus conectores, y sus plugins con si están encendidos.
+type DeCodex = (Vec<(String, Option<FichaConector>)>, Vec<(String, bool)>);
+
 /// Lo justo de TOML para leer sus tablas `mcp_servers` y `plugins`. Lo que no se entiende queda solo con su nombre.
-fn de_codex(texto: &str) -> Vec<(ClaseDeHallazgo, String, Option<FichaConector>)> {
+fn de_codex(texto: &str) -> DeCodex {
     #[derive(Default)]
     struct Servidor {
         nombre: String,
@@ -136,12 +338,13 @@ fn de_codex(texto: &str) -> Vec<(ClaseDeHallazgo, String, Option<FichaConector>)
         dudoso: bool,
     }
     let mut servidores: Vec<Servidor> = Vec::new();
-    let mut plugins = Vec::new();
+    let mut plugins: Vec<(String, bool)> = Vec::new();
+    let mut en_plugin = false;
     // En qué tabla se está: el servidor, y si es su `env`.
     let mut actual: Option<(usize, bool)> = None;
     for linea in texto.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         if let Some(tabla) = linea.strip_prefix('[').and_then(|l| l.split(']').next()) {
-            actual = None;
+            (actual, en_plugin) = (None, false);
             let partes = partes(tabla);
             match partes.iter().map(String::as_str).collect::<Vec<_>>()[..] {
                 ["mcp_servers", nombre] | ["mcp_servers", nombre, _] => {
@@ -152,10 +355,16 @@ fn de_codex(texto: &str) -> Vec<(ClaseDeHallazgo, String, Option<FichaConector>)
                     let env = partes.get(2).is_some_and(|p| p == "env");
                     actual = (partes.len() == 2 || env).then_some((donde, env));
                 }
-                ["plugins", nombre] => plugins.push(nombre.to_string()),
+                ["plugins", nombre] => {
+                    plugins.push((nombre.to_string(), true));
+                    en_plugin = true;
+                }
                 _ => {}
             }
             continue;
+        }
+        if en_plugin && let Some(("enabled", dice)) = linea.split_once('=').map(|(n, v)| (n.trim(), v.trim())) {
+            plugins.last_mut().into_iter().for_each(|p| p.1 = !dice.starts_with("false"));
         }
         let (Some((donde, env)), Some((clave, valor))) = (actual, linea.split_once('=')) else { continue };
         let (suyo, clave, valor) = (&mut servidores[donde], clave.trim().trim_matches('"'), valor.trim());
@@ -179,9 +388,9 @@ fn de_codex(texto: &str) -> Vec<(ClaseDeHallazgo, String, Option<FichaConector>)
         let Servidor { nombre, programa, argumentos, variables, dudoso } = s;
         let entendida = programa.filter(|_| !dudoso);
         let suya = entendida.and_then(|p| ficha(&nombre, &p, argumentos.unwrap_or_default(), variables));
-        (ClaseDeHallazgo::Conector, nombre, suya)
+        (nombre, suya)
     });
-    conectores.chain(plugins.into_iter().map(|p| (ClaseDeHallazgo::Plugin, p, None))).collect()
+    (conectores.collect(), plugins)
 }
 
 /// `mcp_servers."con.punto".env` en sus partes.

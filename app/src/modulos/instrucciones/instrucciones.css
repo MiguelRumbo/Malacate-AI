@@ -171,3 +171,65 @@
 .archivos-ia > header p {
   margin-top: 4px;
 }
+
+.archivos-ia-mando {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+  margin: 28px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.archivos-ia-mando legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.archivos-ia-mando label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-bloque);
+  cursor: pointer;
+}
+
+.archivos-ia-mando label:has(:checked) {
+  border-color: var(--tinta);
+  background: var(--hundido);
+}
+
+.archivos-ia-mando input {
+  accent-color: var(--tinta);
+}
+
+.archivos-ia-mando strong,
+.archivos-ia-mando dt {
+  font-weight: 500;
+}
+
+.archivos-ia-mando > p,
+.archivos-ia-mando > details {
+  grid-column: 1 / -1;
+}
+
+.archivos-ia-mando dl {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 0 0;
+}
+
+.archivos-ia-mando dd {
+  margin: 2px 0 0;
+  color: var(--tinta2);
+  font-weight: 400;
+}
+
+.archivos-ia .archivos-ia-igual {
+  color: var(--tinta);
+}

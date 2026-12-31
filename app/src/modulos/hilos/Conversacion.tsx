@@ -218,7 +218,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
                 {props.corregir({ turno, ...corrige })}
               </Riel>
             )}
-            {hilo.padre === null && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
+            {hilo.padre === null && hilo.situacion !== "Traido" && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
               <button type="button" className="hilo-bifurcar" disabled={bifurcando} title={textos.bifurcar.detalle} onClick={() => void bifurcar(turno)}>
                 <GitFork size={13} aria-hidden="true" />
                 {textos.bifurcar.accion}
@@ -249,6 +249,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
                 pie={
                   <>
                   {m.autor !== "Persona" && <small>{m.autor === "Principal" ? textos.hilosSolos.delPrincipal : textos.hilosSolos.retoma}</small>}
+                  {m.autor === "Persona" && estado === "Trabajando" && <small>{textos.seguido.enCola}</small>}
                   <Boton
                     onClick={() =>
                       void pedir(async () => {

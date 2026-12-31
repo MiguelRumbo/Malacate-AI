@@ -1,7 +1,7 @@
 # Módulo `contexto`
 
 - Estado: construido hasta el corte 4A: paquete, decisiones, adjuntos y propuestas de las IAs
-- Contrato: `crates/contratos/src/contexto.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/contexto.rs` · versión 0.5.0
 - Código: `crates/modulos/contexto/` · pantalla: `app/src/modulos/contexto/`
 - Decisiones: [ADR 0013](../adr/0013-relevo-entre-ias.md) y [ADR 0014](../adr/0014-contexto-y-rescate.md)
 
@@ -15,6 +15,7 @@ Arma lo que una IA necesita saber para continuar un trabajo. Guarda las decision
 |---|---|---|---|
 | `armar` | `Material`: proyecto, IA que lo recibe, lo que ya sabía, objetivo, turnos que no vio, estado de Git | `Paquete`, ya guardado | `Base` |
 | `paquete` | id | el `Paquete` exacto que se armó | `NoExiste`, `Base` |
+| `para_ella` | proyecto, IA, texto | el texto como lo puede ver esa IA: sin secretos ni los nombres de lo que no recibe | `Base` |
 | `decisiones` | proyecto | lista de `Decision`, en orden de creación | `Base` |
 | `guardar_decision` | proyecto, texto | `Decision` | `TextoVacio`, `MuyLargo`, `Base` |
 | `guardar_leccion` | proyecto, texto, prueba y, si se quiere, la propuesta de la que sale | `Decision` con su prueba ([ADR 0028](../adr/0028-lecciones-y-ensayo-de-reglas.md)) | `TextoVacio`, `SinPrueba`, `MuyLargo`, `NoExiste`, `Base` |
@@ -46,7 +47,7 @@ No se apaga: es parte del corazón de la app.
 2. Las decisiones del proyecto, aparte: esas sí son de la persona y se respetan.
 3. Los archivos a su alcance, si hay: nombre, ruta y si van completos. Igual que las decisiones, la lista reemplaza a la anterior.
 4. Un solo JSON con `objetivo`, `git` (`rama`, `archivos_cambiados`, `total`, `ultimos_commits`) y `conversacion` (`quien`, `dijo`, `hizo`). Cada acción de `hizo` dice si falló, se negó o quedó sin terminar.
-5. Si quedaron turnos fuera, cuántos.
+5. Si quedaron turnos fuera, cuántos, y que la conversación completa se lee con `leer_conversacion` ([ADR 0059](../adr/0059-leer-la-conversacion-completa.md)).
 6. Entre `<archivos>` y `</archivos>`, el texto completo de lo fijado que esa sesión no tenía.
 
 No lleva el mensaje actual: lo agrega quien envía. La lista de decisiones dice que reemplaza a la anterior; si no hay ninguna también lo dice, para que la IA olvide las que se quitaron.

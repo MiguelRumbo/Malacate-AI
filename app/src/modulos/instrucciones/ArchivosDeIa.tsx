@@ -110,12 +110,54 @@ export function ArchivosDeIa({ puente, proyecto, leido, ias, ahora, alCambiarAge
     </section>
   );
 
+  const juntar = (nombres: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(nombres);
+  /** Las que cargan sus archivos diga lo que diga Malacate. */
+  const sinRemedio = proyecto.reglas.ias.filter((x) => x === "Copilot" || x === "Antigravity").map((x) => textos.ias[x]);
+  const enciendeAlgo = propuestas.some((p) => p.encendida && (p.que.tipo === "Instruccion" || p.que.tipo === "Bloqueo"));
+  const mando = conLectores.length > 0 && (
+    <fieldset className="archivos-ia-mando">
+      <legend>{t.manda}</legend>
+      {(["Archivos", "Encendido"] as const).map((uno) => (
+        <label key={uno}>
+          <input type="radio" name="manda" checked={datos.manda === uno} disabled={ocupado} onChange={() => void pedir(() => puente.mandarArchivos(proyecto.id, uno))} />
+          <span>
+            <strong>{t.mandan[uno].titulo}</strong>
+            <small>{t.mandan[uno].detalle}</small>
+          </span>
+        </label>
+      ))}
+      {datos.manda === "Encendido" && !enciendeAlgo && <p role="status">{t.nadaEncendido}</p>}
+      {datos.manda === "Encendido" && sinRemedio.length > 0 && <p>{t.menos(juntar(sinRemedio), sinRemedio.length)}</p>}
+      <details>
+        <summary>{t.chocan}</summary>
+        <dl>
+          {t.ganan.map(([que, quien]) => (
+            <div key={que}>
+              <dt>{que}</dt>
+              <dd>{quien}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </fieldset>
+  );
+
+  /** Quiénes leen el archivo por su cuenta: para ellas, apagarla aquí no cambia nada. */
+  const igual = (p: Propuesta) => {
+    if (p.encendida || (p.que.tipo !== "Instruccion" && p.que.tipo !== "Bloqueo")) return null;
+    const lectores = archivos.find((a) => a.repositorio === p.repositorio && a.ruta === p.archivo)?.lectores ?? [];
+    const ias = lectores.filter((l) => l.carga !== "No").map((l) => textos.ias[l.ia]);
+    if (!ias.length) return null;
+    return (ias.length === 1 ? t.igualLaLee : t.igualLaLeen)(juntar(ias), donde(p.repositorio, p.archivo));
+  };
+
   const fila = (p: Propuesta) => (
     <li key={p.id}>
       <div>
         {p.que.tipo === "Permiso" ? <code>{titulo(p)}</code> : <strong>{titulo(p)}</strong>}
         {p.que.tipo === "Bloqueo" && <small>{p.que.dato.freno ? t.conFreno(visible(p.que.dato.freno)) : t.soloTexto}</small>}
         {p.que.tipo === "Agente" && <small>{t.hasta(textos.modos[p.que.dato.modo].nombre)}</small>}
+        {igual(p) && <small className="archivos-ia-igual">{igual(p)}</small>}
         {p.vieja && <small className="archivos-ia-vieja">{t.vieja}</small>}
         <details>
           <summary>{t.dondeLoDice(donde(p.repositorio, p.archivo))}</summary>
@@ -135,6 +177,7 @@ export function ArchivosDeIa({ puente, proyecto, leido, ias, ahora, alCambiarAge
       {(error || leido.error) && <p role="alert">{error ?? leido.error}</p>}
       {!archivos.length && <p>{t.ninguno}</p>}
       {pregunta}
+      {mando}
       {GRUPOS.map((grupo) => {
         const suyas = propuestas.filter((p) => p.que.tipo === grupo);
         const apagadas = suyas.filter((p) => !p.encendida && !p.vieja);

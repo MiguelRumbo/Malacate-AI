@@ -2,15 +2,16 @@
 
 use crate::taller::Motores;
 use consumo::Registros;
+use contratos::capacidades::DeCuenta;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo, Opcion, Pregunta};
 use contratos::proyectos::Proyecto;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
-use std::path::Path;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::sleep;
 use std::time::Duration;
 
@@ -27,6 +28,70 @@ pub fn motores() -> Motores {
     Ia::TODAS.map(|ia| Arc::new(Simulada(ia)) as Arc<dyn Motor>).into()
 }
 
+/// Las de los proyectos al abrir: de ahí salen las conversaciones «de fuera».
+static CARPETAS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
+
+/// Inventadas: las de verdad no se leen en modo simulado.
+fn de_antes(ia: Ia) -> Vec<(Previa, Vec<Intercambio>)> {
+    let carpetas = CARPETAS.lock().unwrap_or_else(PoisonError::into_inner).clone();
+    let dia = 86_400_000;
+    let una = |n: i64, titulo: &str, carpetas: Vec<PathBuf>, pide: &str, dijo: &str| {
+        let movida = nucleo::ahora() - n * dia;
+        let respuesta = vec![Dicha::Accion("Bash: npm test".into()), Dicha::Texto(dijo.into())];
+        let dichas = vec![Intercambio { cuando: movida, persona: pide.into(), modelo: None, partes: respuesta }];
+        (Previa { id: format!("{ia:?}-{n}").to_lowercase(), titulo: titulo.into(), carpetas, movida }, dichas)
+    };
+    let mut todas = Vec::new();
+    for (n, carpeta) in (1..).zip(&carpetas) {
+        match ia {
+            Ia::Claude => {
+                let pide = "¿Por qué el total no incluye el envío?";
+                todas.push(una(
+                    n,
+                    "El total sin el envío",
+                    vec![carpeta.clone()],
+                    pide,
+                    "Se sumaba antes de elegir la dirección. Ya lo corregí.",
+                ));
+            }
+            Ia::Codex => {
+                let pide = "Haz que el recibo salga en PDF";
+                todas.push(una(
+                    n + 4,
+                    "Recibo en PDF",
+                    vec![carpeta.join("src")],
+                    pide,
+                    "Listo. El recibo se baja desde el pedido.",
+                ));
+            }
+            _ => {}
+        }
+    }
+    match ia {
+        Ia::Claude if carpetas.len() > 1 => {
+            todas.push(una(
+                20,
+                "Los mismos colores en los dos",
+                carpetas[..2].to_vec(),
+                "Usa los mismos colores en los dos",
+                "Los puse en los dos.",
+            ));
+        }
+        Ia::OpenCode => {
+            let suelta = std::env::temp_dir().join("borrador");
+            todas.push(una(
+                9,
+                "Ideas para el catálogo",
+                vec![suelta],
+                "Dame ideas para el catálogo",
+                "Tres secciones: café, equipo y regalos.",
+            ));
+        }
+        _ => {}
+    }
+    todas
+}
+
 /// Aparte de los de verdad, que en modo simulado no se tocan.
 pub fn registros(datos: &Path) -> Registros {
     Registros { claude: Some(datos.join("registros/claude")), codex: Some(datos.join("registros/codex")) }
@@ -34,6 +99,7 @@ pub fn registros(datos: &Path) -> Registros {
 
 /// Unas sesiones de hace días, para probar «Lo de antes de Malacate».
 pub fn inventar_registros(datos: &Path, proyectos: &[Proyecto]) {
+    *CARPETAS.lock().unwrap_or_else(PoisonError::into_inner) = proyectos.iter().map(|p| p.carpeta.clone()).collect();
     let hoy = nucleo::ahora() / 86_400_000;
     for proyecto in proyectos {
         let cwd = proyecto.carpeta.display().to_string();
@@ -75,6 +141,34 @@ fn texto(que: &str) -> EventoMotor {
 }
 
 /// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba. «inconforme»: siempre.
+/// Cuenta los cambios de mentira, con las rutas y las fotos que Malacate le nombró.
+fn recorrido(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
+    if !pedido.mensaje.contains("Cuéntame el recorrido") {
+        return None;
+    }
+    let rutas: Vec<&str> =
+        pedido.mensaje.lines().filter_map(|l| l.strip_prefix("- ")?.split(" (+").next()).take(4).collect();
+    let foto = pedido.mensaje.split_once("Capturas que se tomaron: «").and_then(|(_, r)| r.split('»').next());
+    let archivos = |r: &[&str]| r.iter().map(|r| json!({"ruta": r, "desde": 1, "hasta": 3})).collect::<Vec<_>>();
+    let mitad = rutas.len().div_ceil(2);
+    let dicho = json!({
+        "resumen": "La tienda ya dice el total antes de pagar, y los precios se guardan en un solo lugar.",
+        "pasos": [
+            {"titulo": "El botón de pago dice cuánto vas a pagar", "captura": foto, "archivos": archivos(&rutas[..mitad]),
+                "porque": "Antes solo decía «Pagar» y había que buscar el total arriba."},
+            {"titulo": "Los precios viven en un solo archivo", "captura": null, "archivos": archivos(&rutas[mitad..]),
+                "porque": "Estaban repetidos y podían no coincidir. No se nota al usarla."},
+        ],
+        "probar": ["Abre la tienda y agrega dos cosas.", "Mira que el botón diga la suma."],
+        "cuidado": ["No se probó con más de cien artículos."],
+    });
+    let respuesta = match ia {
+        Ia::Claude | Ia::Codex => EventoMotor::ConFormato(dicho.to_string()),
+        _ => texto(&dicho.to_string()),
+    };
+    Some(vec![texto("Leo lo que cambió.\n\n"), respuesta])
+}
+
 fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     if !mensaje.contains("VEREDICTO:") {
@@ -364,6 +458,12 @@ fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
             pedidos.push(("navegador_entrar", json!({})));
             continue;
         }
+        if que == "captura" {
+            let momento = palabras.next().unwrap_or("despues");
+            let nombre = palabras.next().unwrap_or("Portada");
+            pedidos.push(("navegador_capturar", json!({"nombre": nombre, "momento": momento})));
+            continue;
+        }
         match (que, elemento) {
             ("pulsa", Some(n)) => pedidos.push(("navegador_pulsar", json!({"elemento": n}))),
             ("escribe", Some(n)) => {
@@ -494,6 +594,23 @@ fn con_extension(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
     avisar(pasos);
 }
 
+/// Compila de mentira: le pregunta a Malacate como lo haría la CLI y tarda un rato.
+fn compilar(llave: PathBuf) -> Box<dyn Sesion> {
+    let (enviar, vienen) = mpsc::channel();
+    std::thread::spawn(move || {
+        let que = "Bash: cargo build".to_string();
+        let _ = enviar.send(vec![EventoMotor::AccionInicia { id: "compila".into(), que }]);
+        let dicho = json!({"comando": "cargo build"}).to_string();
+        let bien = delegacion::filtro(&llave, dicho.as_bytes()).is_ok();
+        sleep(Duration::from_secs(if bien { 12 } else { 0 }));
+        let salida = if bien { "Finished (de mentira)" } else { "No se corrió" }.to_string();
+        let fin = EventoMotor::AccionTermina { id: "compila".into(), bien, salida };
+        let _ = enviar.send(vec![fin, texto("Compilado, sin errores.\n")]);
+    });
+    let pasos = [EventoMotor::Sesion("simulada".into()), texto("Compilo el proyecto.\n\n")];
+    Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) })
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -556,6 +673,19 @@ impl Motor for Simulada {
         }
         Ok(vec![modelo("grande", "Grande", &["low", "medium", "high"]), modelo("ligero", "Ligero", &[])])
     }
+    fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
+        let uno = |nombre: &str, listo| DeCuenta {
+            id: format!("inventado-{}", nombre.to_lowercase()),
+            nombre: nombre.into(),
+            direccion: format!("https://{}.example/mcp", nombre.to_lowercase()),
+            listo,
+        };
+        Ok(match self.0 {
+            Ia::Claude => vec![uno("Notas", true), uno("Mapas", true), uno("Correo", false)],
+            Ia::Codex => vec![uno("Notas", true)],
+            _ => Vec::new(),
+        })
+    }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         let vuelve = nucleo::ahora() / 1000 + 7200;
         let ventana = |grupo: Option<&str>, minutos, usado| Ventana {
@@ -578,6 +708,21 @@ impl Motor for Simulada {
             Ia::OpenCode | Ia::Copilot => return Err(ErrorMotor::NoDisponible("no informa su cuota".into())),
         })
     }
+    fn filtra(&self) -> bool {
+        true
+    }
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        let comando = serde_json::from_str::<Value>(dicho).ok()?["comando"].as_str()?.to_string();
+        Some(Accion::Ejecutar { comando, carpeta: None })
+    }
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        let suyas = || de_antes(self.0).into_iter().map(|(previa, _)| previa).collect();
+        Ok((self.0 != Ia::Antigravity).then(suyas))
+    }
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let suya = de_antes(self.0).into_iter().find(|(previa, _)| previa.id == id);
+        suya.ok_or_else(|| ErrorMotor::NoDisponible("Ya no está".into()))
+    }
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         // Lo que se le explica de Malacate no es lo que se le pide.
         if let Some((_, resto)) = pedido.mensaje.split_once("</malacate>\n\n") {
@@ -590,6 +735,9 @@ impl Motor for Simulada {
         let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
         let pide = mensaje.to_lowercase();
         let primera = pide.split_whitespace().next().unwrap_or_default();
+        if let Some(filtro) = pedido.filtro.clone().filter(|_| pide.contains("compila")) {
+            return Ok(compilar(filtro.llave));
+        }
         let extension = ["docker", "consulta"].contains(&primera);
         let (navega, ventana) = (pide.contains("navega"), pide.contains("ventana"));
         if extension || navega || ventana || pide.contains("conector") {
@@ -632,7 +780,11 @@ impl Motor for Simulada {
             return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
         }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
-        let pasos_de = || veredicto(self.0, &pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
+        let pasos_de = || {
+            veredicto(self.0, &pedido)
+                .or_else(|| recorrido(self.0, &pedido))
+                .unwrap_or_else(|| guion(self.0, &pedido.mensaje))
+        };
         pasos.extend(repartido.unwrap_or_else(pasos_de));
         Ok(Box::new(Turno { pasos, espera: None, vienen: None }))
     }
@@ -658,6 +810,12 @@ impl Sesion for Turno {
             self.espera = Some(solicitud.id.clone());
         }
         Ok(Some(paso))
+    }
+    fn agregar(&mut self, id: &str, texto_: &str) -> Result<bool, ErrorMotor> {
+        self.pasos.retain(|p| *p != EventoMotor::Fin);
+        self.pasos.push_front(EventoMotor::Agregado(id.into()));
+        self.pasos.push_back(texto(&format!("\n\nTambién tomo en cuenta: «{texto_}».\n")));
+        Ok(true)
     }
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor> {
         self.espera.take_if(|e| e == permiso).ok_or(ErrorMotor::PermisoVencido)?;

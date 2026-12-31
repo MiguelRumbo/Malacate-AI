@@ -53,6 +53,8 @@ Cada proyecto y cada IA tienen su carpeta personal en `encierros/` de los datos 
 
 **OpenCode** puede hablar con muchos servicios: `PorAbrir.servicios` dice cuál es el del modelo elegido, también si está en este equipo, y solo ese se abre. De su sesión y su configuración entra solo lo de ese proveedor, y una sesión renovada adentro vuelve a la de verdad. **Copilot** recibe quién es la persona, no en qué carpetas confía; en Linux alcanza en el llavero solo su propia clave.
 
+**Lo que ya trae cada IA** entra para leer ([ADR 0065](../adr/0065-lo-que-ya-trae-cada-ia.md)): los plugins de Claude, Codex y Copilot, y los agentes de Codex sin sus servidores. En Windows los de Claude se copian en cada turno sin ganchos ni servidores (`copiada::plugins_de_claude`), porque de una carpeta de solo lectura no encuentra nada.
+
 ### Git dentro del bloqueo
 
 La IA guarda, crea y borra ramas, une y etiqueta. No cambia lo que hace que Git lance programas: `config`, `hooks`, `info`, `modules` ni las copias de los otros hilos.

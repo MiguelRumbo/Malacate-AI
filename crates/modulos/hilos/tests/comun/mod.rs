@@ -50,6 +50,8 @@ pub enum Paso {
     /// Se detiene hasta que se contesten todas las peticiones.
     Respuestas,
     Espera(Llave),
+    /// Se detiene hasta que le agreguen algo, y lo toma.
+    Toma,
     Panico,
 }
 
@@ -74,6 +76,9 @@ pub struct Registro {
     pub modelos: AtomicUsize,
     /// La CLI no informa sus modelos.
     pub sin_modelos: AtomicBool,
+    /// Recibe mensajes a media tarea.
+    pub admite: AtomicBool,
+    pub agregados: Mutex<Vec<String>>,
 }
 
 impl Registro {
@@ -81,6 +86,9 @@ impl Registro {
         self.recibidos.lock().unwrap().iter().map(|p| p.mensaje.clone()).collect()
     }
 }
+
+/// Una conversación de fuera, con lo que se dijo.
+pub type Entera = (Previa, Vec<Intercambio>);
 
 pub struct MotorDoble {
     ia: Ia,
@@ -91,6 +99,8 @@ pub struct MotorDoble {
     pub retira: AtomicBool,
     /// En este proyecto no puede trabajar.
     pub aqui_no: AtomicBool,
+    /// Las que guarda su CLI. `None`: no las deja leer.
+    pub previas: Mutex<Option<Vec<Entera>>>,
 }
 
 impl MotorDoble {
@@ -115,8 +125,12 @@ impl Motor for MotorDoble {
     fn filtra(&self) -> bool {
         true
     }
-    /// El texto es el comando.
+    /// El texto es el comando, o lo que usa de «Notas», un conector de la cuenta.
     fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        if let Some(datos) = dicho.strip_prefix("notas ") {
+            let (conector, herramienta) = ("Notas".into(), "buscar".into());
+            return Some(Accion::Conector { conector, herramienta, datos: datos.into() });
+        }
         (!dicho.is_empty()).then(|| Accion::Ejecutar { comando: dicho.into(), carpeta: None })
     }
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -131,6 +145,14 @@ impl Motor for MotorDoble {
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         Ok(Vec::new())
+    }
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        Ok(self.previas.lock().unwrap().as_ref().map(|p| p.iter().map(|(p, _)| p.clone()).collect()))
+    }
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let todas = self.previas.lock().unwrap();
+        let suya = todas.iter().flatten().find(|(p, _)| p.id == id).cloned();
+        suya.ok_or_else(|| ErrorMotor::NoDisponible("ya no está".into()))
     }
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         let manual = pedido.mensaje.split_once("\n</malacate>\n\n").map(|(m, r)| (m.to_string(), r.to_string()));
@@ -155,6 +177,7 @@ impl Motor for MotorDoble {
             pedidas: 0,
             retira: self.retira.load(Ordering::SeqCst),
             registro: self.registro.clone(),
+            agregado: None,
         }))
     }
 }
@@ -166,6 +189,7 @@ struct SesionDoble {
     pedidas: usize,
     retira: bool,
     registro: Arc<Registro>,
+    agregado: Option<String>,
 }
 
 impl Drop for SesionDoble {
@@ -180,6 +204,7 @@ impl Sesion for SesionDoble {
         let detenida = match self.pasos.front() {
             Some(Paso::Espera(llave)) => !llave.0.load(Ordering::SeqCst),
             Some(Paso::Respuestas) => !self.pendientes.is_empty(),
+            Some(Paso::Toma) => self.agregado.is_none(),
             None => true,
             _ => false,
         };
@@ -198,6 +223,7 @@ impl Sesion for SesionDoble {
                     accion: Accion::Escribir { rutas: vec![archivo.into()] },
                 }))
             }
+            Some(Paso::Toma) => self.agregado.take().map(EventoMotor::Agregado),
             Some(Paso::Panico) => panic!("pánico de prueba"),
             _ => None,
         })
@@ -222,9 +248,19 @@ impl Sesion for SesionDoble {
             [Paso::Emite(EventoMotor::Consumo(consumo)), Paso::Emite(EventoMotor::Error("Interrumpido".into()))].into();
         Ok(())
     }
+
+    fn agregar(&mut self, id: &str, texto: &str) -> Result<bool, ErrorMotor> {
+        if !self.registro.admite.load(Ordering::SeqCst) {
+            return Ok(false);
+        }
+        self.registro.agregados.lock().unwrap().push(texto.into());
+        self.agregado = Some(id.into());
+        Ok(true)
+    }
 }
 
-pub struct ProyectosDoble(pub Mutex<Proyecto>);
+/// Lo segundo, los demás proyectos.
+pub struct ProyectosDoble(pub Mutex<Proyecto>, pub Mutex<Vec<Proyecto>>);
 
 impl ProyectosDoble {
     pub fn ias(&self, ias: Vec<Ia>) {
@@ -252,11 +288,11 @@ impl Proyectos for ProyectosDoble {
         Err(ErrorProyectos::NombreVacio)
     }
     fn listar(&self) -> Result<Vec<Proyecto>, ErrorProyectos> {
-        Ok(vec![self.0.lock().unwrap().clone()])
+        let otros = self.1.lock().unwrap().clone();
+        Ok(std::iter::once(self.0.lock().unwrap().clone()).chain(otros).collect())
     }
     fn obtener(&self, id: i64) -> Result<Proyecto, ErrorProyectos> {
-        let proyecto = self.0.lock().unwrap().clone();
-        if proyecto.id == id { Ok(proyecto) } else { Err(ErrorProyectos::NoExiste) }
+        self.listar()?.into_iter().find(|p| p.id == id).ok_or(ErrorProyectos::NoExiste)
     }
     fn sugerir_preparar(&self, _: i64) -> Result<Option<String>, ErrorProyectos> {
         unimplemented!()
@@ -484,6 +520,7 @@ impl Delegacion for DelegacionDoble {
 pub struct CapacidadesDoble {
     pub ofrece: Mutex<Vec<(Ia, Ofrecida)>>,
     pub skills: Mutex<Vec<SkillDada>>,
+    pub de_cuenta: Mutex<Vec<(Ia, DeCuenta)>>,
     pub abiertos: Mutex<Vec<i64>>,
     pub usadas: Mutex<Vec<(i64, String, String)>>,
 }
@@ -516,8 +553,23 @@ impl Capacidades for CapacidadesDoble {
     fn repartir(&self, _: i64, _: Capacidad, _: &[Ia]) -> Result<(), ErrorCapacidades> {
         Err(ErrorCapacidades::NoExiste)
     }
-    fn en_tu_equipo(&self) -> Vec<EnTuEquipo> {
+    fn en_tu_equipo(&self, _: i64) -> Vec<EnTuEquipo> {
         Vec::new()
+    }
+    fn agente_hallado(&self, _: Ia, _: &str) -> Option<(PathBuf, String)> {
+        None
+    }
+    fn anotar_cuenta(&self, _: Ia, _: &[DeCuenta]) -> Result<(), ErrorCapacidades> {
+        Ok(())
+    }
+    fn de_cuenta(&self, _: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades> {
+        Ok(Vec::new())
+    }
+    fn usar_de_cuenta(&self, _: i64, _: Ia, _: &str, _: bool) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn elegidos_de_cuenta(&self, _: i64, ia: Ia) -> Vec<DeCuenta> {
+        self.de_cuenta.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, d)| d.clone()).collect()
     }
     fn sumar_hallada(&self, _: i64, _: Ia, _: &str, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
         Err(ErrorCapacidades::NoExiste)
@@ -533,7 +585,7 @@ impl Capacidades for CapacidadesDoble {
     fn terminar(&self, hilo: i64) {
         self.abiertos.lock().unwrap().retain(|h| *h != hilo);
     }
-    fn skills_de(&self, _: i64, _: Ia) -> Vec<SkillDada> {
+    fn skills_de(&self, _: i64, _: Ia, _: Modo) -> Vec<SkillDada> {
         self.skills.lock().unwrap().clone()
     }
 }
@@ -542,11 +594,15 @@ impl Capacidades for CapacidadesDoble {
 #[derive(Default)]
 pub struct NavegadorDoble {
     pub ofrece: AtomicBool,
+    pub fotografia: AtomicBool,
     pub usadas: Mutex<Vec<(i64, String, Accion)>>,
     pub terminados: Mutex<Vec<i64>>,
 }
 
 impl Navegador for NavegadorDoble {
+    fn foto(&self, _: i64) -> Result<Vec<u8>, String> {
+        Ok(b"\x89PNG\r\n\x1a\nfoto".to_vec())
+    }
     fn con_banco(&self, _: Arc<dyn contratos::credenciales::Credenciales>) {}
     fn sitio(&self, _: &str) -> Option<String> {
         None
@@ -575,7 +631,9 @@ impl Navegador for NavegadorDoble {
             detalle: String::new(),
             entrada: "{}".into(),
         };
-        if self.ofrece.load(Ordering::SeqCst) { vec![suya] } else { Vec::new() }
+        let foto = Ofrecida { clave: "navegador_capturar".into(), herramienta: "capturar".into(), ..suya.clone() };
+        let da = |si: &AtomicBool, cual| si.load(Ordering::SeqCst).then_some(cual);
+        da(&self.ofrece, suya).into_iter().chain(da(&self.fotografia, foto)).collect()
     }
     fn preparar(&self, _: i64, _: &str, datos: &str) -> Result<Accion, String> {
         if datos == "{}" {
@@ -703,6 +761,9 @@ impl Contexto for ContextoDoble {
         let texto = format!("PAQUETE {id}");
         Ok(Paquete { id, texto, objetivo, decisiones: 0, adjuntos: 0, archivos: None, turnos, omitidos: 0 })
     }
+    fn para_ella(&self, _: i64, ia: Ia, texto: &str) -> Result<String, ErrorContexto> {
+        Ok(texto.replace(&format!("ajeno para {ia}"), "[no]"))
+    }
     fn paquete(&self, _: i64) -> Result<Paquete, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
     }
@@ -803,6 +864,14 @@ pub struct GitRoto(
     /// De qué marca a cuál se regresó.
     pub Mutex<Vec<(String, String)>>,
 );
+
+impl GitRoto {
+    /// Lo que una copia cambió desde que nació, sin guardar.
+    pub fn cambia(&self, rutas: &[&str]) {
+        let puesto = |r: &&str| (r.to_string(), Detalle::Binario, true);
+        self.6.lock().unwrap().extend(rutas.iter().map(puesto));
+    }
+}
 
 impl Git for GitRoto {
     fn estado(&self, _: &Path) -> Result<Option<EstadoGit>, ErrorGit> {
@@ -927,10 +996,11 @@ impl Git for GitRoto {
         Ok(None)
     }
     fn guardar(&self, _: &Path, _: &str) -> Result<String, ErrorGit> {
-        unimplemented!("hilos no guarda en Git")
+        unimplemented!("en estas copias nunca falta guardar")
     }
-    fn por_salir(&self, _: &Path) -> Result<PorSalir, ErrorGit> {
-        unimplemented!("hilos no publica")
+    fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit> {
+        let rama = copia.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        Ok(PorSalir { rama, commit: "c0".into(), desde: None, titulos: Vec::new(), total: 0, sin_guardar: 0 })
     }
     fn publicar(&self, _: &Path, _: &Publicacion) -> Result<(), ErrorGit> {
         unimplemented!("hilos no publica")
@@ -1082,6 +1152,7 @@ impl Consumos for ConsumosDoble {
 #[derive(Default)]
 pub struct InstruccionesDoble {
     pub da: Mutex<Option<Dado>>,
+    pub manda: Mutex<Manda>,
     pub anotadas: Mutex<Vec<(Ia, Como, Vec<PathBuf>)>>,
 }
 
@@ -1098,6 +1169,15 @@ impl Instrucciones for InstruccionesDoble {
     }
     fn encender(&self, _: i64, _: bool) -> Result<(), ErrorInstrucciones> {
         unimplemented!("los hilos no encienden nada")
+    }
+    fn mandar(&self, _: i64, _: Manda) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no deciden quién manda")
+    }
+    fn manda(&self, _: i64) -> Manda {
+        *self.manda.lock().unwrap()
+    }
+    fn traer_agente(&self, _: i64, _: &str, _: &Path, _: &str) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no traen agentes")
     }
     fn para(&self, _: &Sitio, _: Ia) -> Option<Dado> {
         self.da.lock().unwrap().clone()
@@ -1129,6 +1209,7 @@ pub struct Mundo {
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
+    pub turnos: Arc<nucleo::Turnos>,
     pub servicios: Servicios,
     pub hilos: Arc<ModuloHilos>,
     pub hilo: i64,
@@ -1142,6 +1223,7 @@ pub fn motor(ia: Ia, base: &Base) -> Arc<MotorDoble> {
         base: base.clone(),
         retira: AtomicBool::new(false),
         aqui_no: AtomicBool::new(false),
+        previas: Mutex::default(),
     })
 }
 
@@ -1152,22 +1234,25 @@ impl Mundo {
         let avisos = Avisos::default();
         let claude = motor(Ia::Claude, &base);
         let codex = motor(Ia::Codex, &base);
-        let proyectos = Arc::new(ProyectosDoble(Mutex::new(Proyecto {
-            id: 1,
-            nombre: "prueba".into(),
-            carpeta: carpeta.path().into(),
-            otros: vec![],
-            reglas: Reglas {
-                ias: vec![Ia::Claude],
-                modo: Modo::Auto,
-                relevo: Relevo::default(),
-                reparto: de_fabrica(),
-                hilos: AbrirHilos::ConPermiso,
-                manual: String::new(),
-                preparar: String::new(),
-                balance: Balance::default(),
-            },
-        })));
+        let proyectos = Arc::new(ProyectosDoble(
+            Mutex::new(Proyecto {
+                id: 1,
+                nombre: "prueba".into(),
+                carpeta: carpeta.path().into(),
+                otros: vec![],
+                reglas: Reglas {
+                    ias: vec![Ia::Claude],
+                    modo: Modo::Auto,
+                    relevo: Relevo::default(),
+                    reparto: de_fabrica(),
+                    hilos: AbrirHilos::ConPermiso,
+                    manual: String::new(),
+                    preparar: String::new(),
+                    balance: Balance::default(),
+                },
+            }),
+            Mutex::default(),
+        ));
         let permisos = Arc::new(PermisosDoble {
             contestado: Mutex::default(),
             veredicto: Mutex::new(Veredicto::Preguntar {
@@ -1190,6 +1275,7 @@ impl Mundo {
         let instrucciones = Arc::new(InstruccionesDoble::default());
         let extensiones = Arc::new(ExtensionesDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
+        let turnos = Arc::new(nucleo::Turnos::default());
         let servicios = Servicios {
             aislamiento: Arc::new(SinBloqueo),
             proyectos: proyectos.clone(),
@@ -1197,6 +1283,7 @@ impl Mundo {
             cuotas: cuotas.clone(),
             reparto: reparto.clone(),
             delegacion: delegacion.clone(),
+            turnos: turnos.clone(),
             contexto: contexto.clone(),
             git: git.clone(),
             consumo: consumo.clone(),
@@ -1236,6 +1323,7 @@ impl Mundo {
             git,
             reparto,
             delegacion,
+            turnos,
             servicios,
             hilos,
             hilo,

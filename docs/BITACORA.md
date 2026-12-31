@@ -1259,6 +1259,30 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Comprobado en la app en Linux, con datos de ejemplo:** Aislamiento en claro y en oscuro; elegir ventana en oscuro. Pantalla, 316 de 316. El README ya enseña Aislamiento también en oscuro.
 **Sin comprobar:** Windows, donde dibuja otro navegador.
 
+## 2026-12-31: seis ideas, la conversación que no se para y las terminales de Windows (RF-111 a RF-118)
+
+- [MiguelRumbo] Construir las seis ideas en una rama, con el arreglo de las terminales que parpadean en Windows. «La 6 hay que revisarla en como traer las conversaciones de las diferentes IAs y que no se crucen, porque acá es por proyecto».
+- [MiguelRumbo] Que la conversación no se pare: mandar mensajes mientras los hilos trabajan y que se atiendan en paralelo.
+- [MiguelRumbo] La X deja a Malacate junto al reloj y «Salir» la apaga. Cada conversación traída es un hilo aparte en el proyecto de su carpeta, y él marca cuáles. El recorrido se pide con un botón.
+- [Claude] Cómo → ADR [0058](adr/0058-seguir-con-la-ventana-cerrada.md) a [0064](adr/0064-traer-conversaciones-de-fuera.md). Suben de versión los contratos `motores` 0.13.0, `hilos` 0.31.0, `navegador` 0.5.0, `delegacion` 0.9.0 y `contexto` 0.5.0.
+- [Claude] Las notas de la [0.4.0](versiones/v0.4.0.md) quedan escritas. No se cambió la versión ni se publicó nada.
+
+**Comprobado en Linux, sin gastar cuota:** todas las pruebas de Rust y de la pantalla; la app con IAs simuladas; Claude Code y Codex instalados reciben un mensaje a media tarea; se leen las conversaciones que dejaron las CLIs reales de Claude, Codex, OpenCode y Copilot con un modelo de mentira.
+**Comprobado en un Windows de GitHub:** abriendo la app con unas CLI de mentira como las que deja npm, `main` enseñó 14 ventanas de terminal en 45 segundos y esta rama, ninguna.
+**Sin comprobar:** en su Windows, el icono junto al reloj y la foto de la página. Con IAs reales, nada de esto.
+
+## 2026-12-31: lo que ya trae cada IA, los conectores de la cuenta y quién manda (RF-119, RF-121 y RF-122)
+
+- [MiguelRumbo] Malacate debe leer, enseñar y dejar usar las skills y conectores que cada IA ya trae, «desde sus servidores»; probarlo con su stack; y saber «cual respeta si la regla de malacate o la de Claude.md».
+- [Claude] Las skills de los plugins le llegan a su IA aunque Malacate la abra sin plugins: se las da como texto → [ADR 0065](adr/0065-lo-que-ya-trae-cada-ia.md). En Windows, Claude encerrada no tenía ninguno de sus plugins.
+- [Claude] Los conectores de la cuenta nacen apagados, se eligen por proyecto y cada uso pregunta → [ADR 0066](adr/0066-conectores-de-la-cuenta.md).
+- [Claude] «Quién manda»: cada archivo completo, o solo lo encendido → [ADR 0067](adr/0067-quien-manda.md). Apagar una regla no se la quitaba a Claude, y ahora se dice.
+- [Claude] Se quita el botón «Buscar» de lo que hay en el equipo: sale solo, y se vuelve a leer al entrar.
+
+**Instalar dev-stack en Linux:** en Claude entraron 10 de 11 plugins a la primera. `impeccable` falló porque se baja por SSH y no había; entra con `git config --global url.https://github.com/.insteadOf git@github.com:`. En Codex, los 10 plugins y 21 agentes de su instalador. En Copilot, 4 de los que se probaron; `c4-skills` no, porque no trae `plugin.json`. `agent-browser` pide aparte su programa, y no se instaló.
+**Comprobado con las CLIs de verdad y un modelo de mentira:** Claude, Codex y Copilot abren y leen `metodo` de dev-stack, en Protegido y en Abierto. Los conectores, con cuentas de mentira.
+**Sin comprobar:** una cuenta de verdad, IAs reales y la app en Windows ([los pasos](guias/probar-lo-que-trae-cada-ia.md)). Antigravity no se pudo instalar.
+
 ## 2026-12-31: el tipo de trabajo elige la IA (RF-125 a RF-127)
 
 - [MiguelRumbo] Que la IA de cada tarea se elija en automático; preguntó si con un modelo pequeño dentro de Malacate o dándole la herramienta a la IA principal. Con el análisis delante, construirlo en una rama aparte.
@@ -1288,3 +1312,13 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Comprobado en Linux, con motores simulados y sin gastar mensajes:** pantalla, 330 de 330; Rust, 882 de 883; catálogo, 5 de 5; clippy, formato y tipos limpios. La ventana compilada, en claro y en oscuro.
 **La que no pasó:** la misma de `git` de la entrada anterior, por la misma causa.
 **Sin comprobar:** IAs reales, Windows, y la primera bajada del trabajo semanal, que solo corre desde `main`.
+
+## 2026-12-31: las tres ramas de la nube, juntas y probadas en Windows
+
+- [MiguelRumbo] Revisar en Windows lo nuevo y unirlo a `main` si pasa. La prueba de los inicios de sesión queda pendiente.
+- [Claude] Al juntarlas, los contratos quedan así: `motores` 0.14.0, `hilos` 0.32.0 y `delegacion` 0.10.0.
+- [Claude] Un hilo que espera a otro también guarda su tipo de trabajo y su nivel: cada rama traía la mitad.
+- [Claude] Si el manual o una herramienta hablan de repartir, dicen las dos cosas: «despues_de» y «peso».
+
+**Comprobado en su Windows 11, sin gastar mensajes:** ninguna prueba de Rust falla que no fallara ya en `main`. Fallan 25 desde antes, casi todas por rutas y finales de línea. De la pantalla falla a veces `rf_46_se_senala_algo_y_la_nota_llega_al_hilo`, también en `main`.
+**Sin comprobar:** IAs reales, conectores con una cuenta de verdad y «Salir» en el icono junto al reloj.

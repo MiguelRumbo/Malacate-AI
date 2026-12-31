@@ -1,10 +1,10 @@
-//! Contrato de `instrucciones`, versión 0.1.0. Los archivos que un proyecto trae escritos para las IAs. Malacate los lee
+//! Contrato de `instrucciones`, versión 0.2.0. Los archivos que un proyecto trae escritos para las IAs. Malacate los lee
 //! y nunca los cambia.
 
 use crate::agentes::Ficha;
 use crate::motores::Ia;
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
@@ -108,9 +108,21 @@ pub struct Propuesta {
     pub vieja: bool,
 }
 
+/// Qué vale de lo que un proyecto trae escrito, cuando la IA carga ese archivo por su cuenta (ADR 0067).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Manda {
+    /// Cada IA carga sus archivos completos. Apagar algo aquí no se lo quita.
+    #[default]
+    Archivos,
+    /// La IA no carga los archivos: recibe solo lo encendido. Copilot y Antigravity los cargan igual.
+    Encendido,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct DelProyecto {
+    pub manda: Manda,
     pub archivos: Vec<ArchivoDeIa>,
     pub propuestas: Vec<Propuesta>,
     /// Los que se mandarían a interpretar ahora, y cuántos tokens suman, más o menos.
@@ -190,6 +202,11 @@ pub trait Instrucciones: Send + Sync {
     fn interpretar(&self, proyecto: i64, ia: Ia) -> Result<(), ErrorInstrucciones>;
     fn detener(&self, proyecto: i64);
     fn decir_no(&self, proyecto: i64, no: bool) -> Result<(), ErrorInstrucciones>;
+    /// Vale desde el siguiente mensaje.
+    fn mandar(&self, proyecto: i64, manda: Manda) -> Result<(), ErrorInstrucciones>;
+    fn manda(&self, proyecto: i64) -> Manda;
+    /// Suma al equipo un agente que la persona ya tiene en una de sus CLIs, con ese nombre.
+    fn traer_agente(&self, proyecto: i64, nombre: &str, ruta: &Path, texto: &str) -> Result<(), ErrorInstrucciones>;
     /// Encender un bloqueo pone su freno; un permiso, su regla; un agente, lo suma al equipo. Apagar lo deshace.
     fn encender(&self, id: i64, encendida: bool) -> Result<(), ErrorInstrucciones>;
     /// Lo encendido que esa IA no carga sola ahí. `None`: nada.

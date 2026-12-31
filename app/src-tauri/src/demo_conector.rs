@@ -59,15 +59,45 @@ pub fn casa(datos: &Path) -> PathBuf {
         "github": {"command": "npx", "args": ["-y", "servidor-github"], "env": {"GITHUB_TOKEN": "x"}},
         "notas": {"type": "http", "url": "https://notas.example/mcp"},
     }});
-    let archivos = [
-        (".claude.json", servidores.to_string()),
-        (".claude/settings.json", json!({"enabledPlugins": {"revisor@equipo": true}}).to_string()),
-        (".codex/config.toml", "[mcp_servers.documentos]\ncommand = \"uvx\"\nargs = [\"documentos\"]\n".into()),
+    let suyo = |cual: &str| casa.join(".claude/plugins/cache/equipo").join(cual).display().to_string();
+    let instalados = json!({"plugins": {
+        "revisor@equipo": [{"installPath": suyo("revisor")}], "viejo@equipo": [{"installPath": suyo("viejo")}],
+    }});
+    let puestos = json!({"enabledPlugins": {"revisor@equipo": true, "viejo@equipo": false}}).to_string();
+    let hoja = |nombre: &str, para: &str| format!("---\nname: {nombre}\ndescription: {para}\n---\nHazlo por partes.\n");
+    let revisar = hoja("revisar", "Revisa un cambio antes de entregarlo");
+    let planear = hoja("planear", "Parte un encargo en pasos que se pueden comprobar");
+    let mut archivos = vec![
+        (".claude.json".to_string(), servidores.to_string()),
+        (".claude/settings.json".into(), puestos),
+        (".claude/plugins/installed_plugins.json".into(), instalados.to_string()),
+        (".claude/plugins/cache/equipo/viejo/skills/copiar/SKILL.md".into(), hoja("copiar", "Copia un texto")),
         (
-            ".claude/skills/recibos/SKILL.md",
-            "---\nname: Recibos\ndescription: Escribe recibos con IVA y folio\n---\nUsa siempre centavos.\n".into(),
+            ".claude/plugins/cache/equipo/revisor/.mcp.json".into(),
+            json!({"mcpServers": {"tablero": {"command": "npx", "args": ["-y", "tablero"]}}}).to_string(),
         ),
+        (".claude/CLAUDE.md".into(), "Contesta en español.\n".into()),
+        (
+            ".codex/config.toml".into(),
+            "[plugins.\"revisor@equipo\"]\nenabled = true\n[mcp_servers.documentos]\ncommand = \"uvx\"\nargs = [\"documentos\"]\n"
+                .into(),
+        ),
+        (
+            ".codex/agents/explorador.toml".into(),
+            "name = \"explorador\"\ndescription = \"Busca en el código sin cambiarlo\"\ndeveloper_instructions = \"Solo lee.\"\n"
+                .into(),
+        ),
+        (".claude/skills/recibos/SKILL.md".into(), hoja("Recibos", "Escribe recibos con IVA y folio")),
+        (".agents/skills/bitacora/SKILL.md".into(), hoja("bitacora", "Anota lo que se decidió y por qué")),
+        (".config/opencode/agent/probador.md".into(), hoja("probador", "Corre las pruebas y dice qué falló")),
     ];
+    for plugin in [".claude/plugins/cache/equipo/revisor", ".codex/plugins/cache/equipo/revisor/1.0.0"] {
+        archivos.extend([
+            (format!("{plugin}/skills/revisar/SKILL.md"), revisar.clone()),
+            (format!("{plugin}/skills/planear/SKILL.md"), planear.clone()),
+            (format!("{plugin}/agents/lector.md"), hoja("lector", "Lee un módulo y lo resume")),
+        ]);
+    }
     for (ruta, texto) in archivos {
         let ruta = casa.join(ruta);
         let _ = ruta.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(ruta, texto));

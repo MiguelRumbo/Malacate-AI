@@ -1,9 +1,10 @@
 //! Los conectores y las skills dentro de un turno.
 
 use crate::comun::*;
-use contratos::capacidades::{Ofrecida, SkillDada};
+use contratos::capacidades::{DeCuenta, Ofrecida, SkillDada};
 use contratos::delegacion::{Alcance, Ayudantes, Dicho};
 use contratos::hilos::*;
+use contratos::instrucciones::Manda;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Permisos, Respuesta, Veredicto};
 use std::path::PathBuf;
@@ -118,6 +119,7 @@ fn rf_50_con_los_ayudantes_apagados_quedan_los_conectores() {
         nombre: "Recibos".into(),
         detalle: "Escribe recibos".into(),
         carpeta: "/s/1".into(),
+        raiz: "/s/1".into(),
     });
     mundo.claude.guion(vec![Paso::Emite(EventoMotor::Fin)]);
     mundo.enviar("sigue");
@@ -130,8 +132,13 @@ fn rf_50_con_los_ayudantes_apagados_quedan_los_conectores() {
 #[test]
 fn rf_50_las_skills_llegan_como_carpetas_que_puede_leer() {
     let mundo = Mundo::nuevo();
-    let carpeta = PathBuf::from("/s/1");
-    let skill = SkillDada { nombre: "Recibos".into(), detalle: "Escribe recibos".into(), carpeta: carpeta.clone() };
+    let raiz = PathBuf::from("/s");
+    let skill = SkillDada {
+        nombre: "Recibos".into(),
+        detalle: "Escribe recibos".into(),
+        carpeta: "/s/1".into(),
+        raiz: raiz.clone(),
+    };
     mundo.capacidades.skills.lock().unwrap().push(skill);
     let turno = |n: usize| {
         mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s".into())), Paso::Emite(EventoMotor::Fin)]);
@@ -141,10 +148,10 @@ fn rf_50_las_skills_llegan_como_carpetas_que_puede_leer() {
     };
     let primero = turno(1);
     assert!(primero.mensaje.contains("- Recibos: Escribe recibos (/s/1)"), "{}", primero.mensaje);
-    assert!(primero.mensaje.ends_with("Mensaje actual:\nhola") && primero.lecturas == [carpeta.clone()]);
+    assert!(primero.mensaje.ends_with("Mensaje actual:\nhola") && primero.lecturas == [raiz.clone()]);
     // Ya lo sabe: no se repite, pero la sigue pudiendo leer.
     let segundo = turno(2);
-    assert!(segundo.mensaje == "hola" && segundo.lecturas == [carpeta], "{}", segundo.mensaje);
+    assert!(segundo.mensaje == "hola" && segundo.lecturas == [raiz], "{}", segundo.mensaje);
     mundo.capacidades.skills.lock().unwrap().clear();
     let tercero = turno(3);
     assert!(tercero.mensaje.contains("Ya no tienes las skills") && tercero.lecturas.is_empty());
@@ -272,7 +279,8 @@ fn rf_77_lo_contestado_llega_a_la_ia_y_queda_sin_secretos() {
 fn rf_88_la_ia_recibe_los_nombres_y_lo_que_uso_llega_al_consumo() {
     let mundo = Mundo::nuevo();
     ofrecer(&mundo, Ia::Claude);
-    let skill = SkillDada { nombre: "Recibos".into(), detalle: "x".into(), carpeta: "/s/1".into() };
+    let skill =
+        SkillDada { nombre: "Recibos".into(), detalle: "x".into(), carpeta: "/s/1".into(), raiz: "/s/1".into() };
     mundo.capacidades.skills.lock().unwrap().push(skill.clone());
     let uso = UsoAnotado {
         clase: ClaseDeUso::Conector,
@@ -340,4 +348,52 @@ fn rf_95_lo_que_detiene_el_filtro_se_pregunta_una_sola_vez() {
     esperar("la última", || !mundo.permisos.pendientes().unwrap().is_empty());
     segunda.abrir();
     assert!(pide.join().unwrap().is_err());
+}
+
+#[test]
+fn rf_122_un_conector_de_la_cuenta_pregunta_antes_de_cada_uso() {
+    let mundo = Mundo::nuevo();
+    let notas = DeCuenta { id: "a".into(), nombre: "Notas".into(), direccion: String::new(), listo: true };
+    mundo.capacidades.de_cuenta.lock().unwrap().push((Ia::Claude, notas.clone()));
+    *mundo.instrucciones.manda.lock().unwrap() = Manda::Encendido;
+    let (primera, segunda) = (Llave::default(), Llave::default());
+    let accion =
+        |datos: &str| Accion::Conector { conector: "Notas".into(), herramienta: "buscar".into(), datos: datos.into() };
+    let despues = SolicitudPermiso { id: "suya".into(), accion: accion("ayer") };
+    mundo.claude.guion(vec![
+        Paso::Emite(EventoMotor::Sesion("s".into())),
+        Paso::Espera(primera.clone()),
+        Paso::Emite(EventoMotor::Permiso(despues)),
+        Paso::Espera(segunda.clone()),
+        Paso::Emite(EventoMotor::Fin),
+    ]);
+    mundo.enviar("busca");
+    esperar("el pedido", || !mundo.claude.registro.recibidos.lock().unwrap().is_empty());
+    let pedido = mundo.claude.registro.recibidos.lock().unwrap()[0].clone();
+    assert_eq!((pedido.de_cuenta, pedido.sin_archivos), (vec![notas], true));
+
+    let usa = |datos: &str| {
+        let (hilos, hilo, dicho) = (mundo.hilos.clone(), mundo.hilo, format!("notas {datos}"));
+        thread::spawn(move || hilos.filtrar(hilo, &dicho))
+    };
+    let pide = usa("hoy");
+    esperar("la pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    let solicitud = mundo.permisos.pendientes().unwrap().remove(0);
+    assert_eq!(solicitud.accion, accion("hoy"), "se ve lo que manda");
+    mundo.permisos.resolver(solicitud.id, false).unwrap();
+    assert!(pide.join().unwrap().unwrap_err().contains("No autorizado"));
+
+    // La CLI lo consulta otra vez por su cuenta: ya está contestado.
+    let pide = usa("ayer");
+    esperar("otra pregunta", || !mundo.permisos.pendientes().unwrap().is_empty());
+    mundo.permisos.resolver(2, true).unwrap();
+    assert_eq!(pide.join().unwrap(), Ok(()));
+    primera.abrir();
+    esperar("la respuesta", || !mundo.claude.registro.respuestas.lock().unwrap().is_empty());
+    assert_eq!(mundo.claude.registro.respuestas.lock().unwrap()[0], ("suya".into(), Decision::Permitir));
+
+    // Con permiso de antes, no pregunta.
+    *mundo.permisos.veredicto.lock().unwrap() = Veredicto::Permitir;
+    assert_eq!(usa("mañana").join().unwrap(), Ok(()));
+    segunda.abrir();
 }

@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, Contenido, Copia, Corrida, Credencial, CuotaDeIa, Decision, DelProyecto, EnTuEquipo, Entorno, Estado, EstadoBanco, Evento, Filtro, Hilo, Informe, InformeDeUsos, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proteccion, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
+import type { Encadenado, Adjunto, Agente, Ajustes, Aprendido, Aviso, Cambios, Candidata, Candidato, Cita, Comparacion, Conector, ConectorDeCuenta, Contenido, Copia, Corrida, Credencial, CuotaDeIa, Decision, DelProyecto, EnTuEquipo, Entorno, Estado, EstadoBanco, Evento, Filtro, Hilo, Informe, InformeDeUsos, Mapa, Nota, Paquete, Pipeline, Por, Suma, Proteccion, Proyecto, PullDetalle, Receta, Recuerdo, Regla, Respaldo, Resultado, Salida, Skill, Solicitud } from "../contratos";
 import type { Motor, Puente } from "../puente";
 
 export const proyecto = (id: number, nombre: string): Proyecto => ({
@@ -175,7 +175,7 @@ export const suma = (mas: Partial<Suma> = {}): Suma => ({
 export const informe = (mas: Partial<Informe> = {}): Informe => ({ total: suma(), filas: [{ clave: "Claude", suma: suma() }], precios: "2026-12-23", ...mas });
 
 /** Puente doble: datos en memoria, cada método es un espía y `avisar` manda avisos. El hilo lleva el número de su proyecto. */
-export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; archivosDeIa?: DelProyecto; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; banco?: EstadoBanco; proteccion?: Proteccion; tapados?: string[]; credenciales?: Credencial[]; informes?: (filtro: Filtro, por: Por) => Informe; usos?: InformeDeUsos } = {}) {
+export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; eventos?: Evento[]; encadenados?: Encadenado[]; estado?: Estado; pendientes?: Solicitud[]; cuotas?: CuotaDeIa[]; decisiones?: Decision[]; recuerdos?: Recuerdo[]; agentes?: Agente[]; archivosDeIa?: DelProyecto; conectores?: Conector[]; skills?: Skill[]; enTuEquipo?: EnTuEquipo[]; deCuenta?: ConectorDeCuenta[]; pipelines?: Pipeline[]; corridas?: Corrida[]; agenda?: Cita[]; copias?: Copia[]; adjuntos?: Adjunto[]; candidatos?: Candidato[]; comparaciones?: Comparacion[]; reglas?: Regla[]; entorno?: Entorno; hilos?: Hilo[]; resultados?: Resultado[]; cambios?: Cambios; mapa?: Mapa; notas?: Nota[]; pulls?: PullDetalle[]; salida?: Salida; ajustes?: Ajustes; respaldos?: Respaldo[]; banco?: EstadoBanco; proteccion?: Proteccion; tapados?: string[]; credenciales?: Credencial[]; informes?: (filtro: Filtro, por: Por) => Informe; usos?: InformeDeUsos } = {}) {
   const oyentes = new Set<(a: Aviso) => void>();
   const proyectos = datos.proyectos ?? [proyecto(1, "Uno")];
   const puente = {
@@ -248,7 +248,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     hilos: vi.fn<Puente["hilos"]>(async (id) => [{ id, proyecto: id, copia: null, titulo: null, ia: null, padre: null, situacion: "Abierto", estado: datos.estado ?? { tipo: "Listo" }, sin_ver: false, movido: null, antes: null, agente: null, propuesta: null, dirigido: false }, ...(datos.hilos ?? []).filter((h) => h.proyecto === id)]),
     sugerirPreparar: vi.fn<Puente["sugerirPreparar"]>(async () => null),
     manual: vi.fn<Puente["manual"]>(async () => "Trabajas dentro de Malacate"),
-    abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), fallas: [] })),
+    abrirPropuesta: vi.fn<Puente["abrirPropuesta"]>(async (_hilo, _propuesta, partes) => ({ abiertos: partes.map((p, i) => ({ hilo: hiloAparte({ id: 90 + i, titulo: p.titulo }), sin_guardar: 0, con_lfs: false })), esperan: [], fallas: [] })),
     balance: vi.fn<Puente["balance"]>(async () => []),
     estadoDelBalanceador: vi.fn<Puente["estadoDelBalanceador"]>(async () => ({ fecha: "2026-12-31", pruebas: [], modelos: 42 })),
     actualizarBalanceador: vi.fn<Puente["actualizarBalanceador"]>(async () => false),
@@ -265,6 +265,16 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     deshacer: vi.fn<Puente["deshacer"]>(async () => []),
     rehacer: vi.fn<Puente["rehacer"]>(async () => []),
     abrirHilo: vi.fn<Puente["abrirHilo"]>(async (proyecto, { titulo }) => ({ hilo: hiloAparte({ id: 41, proyecto, titulo }), sin_guardar: 0, con_lfs: false })),
+    encadenarHilo: vi.fn<Puente["encadenarHilo"]>(async (proyecto, { titulo, envio, despues_de }) => ({ id: 1, proyecto, titulo, objetivo: envio.texto, tras: despues_de ?? [], propuesta: null, dirigido: false, parado: null })),
+    encadenados: vi.fn<Puente["encadenados"]>(async (id) => (datos.encadenados ?? []).filter((e) => e.proyecto === id)),
+    abrirEncadenado: vi.fn<Puente["abrirEncadenado"]>(async () => ({ hilo: hiloAparte({ id: 43 }), sin_guardar: 0, con_lfs: false })),
+    quitarEncadenado: vi.fn<Puente["quitarEncadenado"]>(async () => {}),
+    pedirRecorrido: vi.fn<Puente["pedirRecorrido"]>(async () => ({ id: 1, autor: "Persona", envio: { texto: "", ia: null, modelo: null, esfuerzo: null, modo: "Plan" } })),
+    recorrido: vi.fn<Puente["recorrido"]>(async () => null),
+    capturas: vi.fn<Puente["capturas"]>(async () => []),
+    deFuera: vi.fn<Puente["deFuera"]>(async () => ({ conversaciones: [], ajenas: 0, sin_leer: [] })),
+    asomarse: vi.fn<Puente["asomarse"]>(async () => ({ mensajes: 0, primero: "", ultimo: "" })),
+    traer: vi.fn<Puente["traer"]>(async () => ({ hilos: [], fallas: [] })),
     juntarHilo: vi.fn<Puente["juntarHilo"]>(async () => ({ rama: "main", archivos: 1, choca: [] })),
     terminarHilo: vi.fn<Puente["terminarHilo"]>(async () => {}),
     equipo: vi.fn<Puente["equipo"]>(async () => ({ sistema: "Ubuntu", nucleos: 8, cpu: 18, gpu: { uso: 98, memoria: { usado: 5 * 1024 ** 3, total: 16 * 1024 ** 3 } }, memoria: { usado: 14, total: 32 }, disco: null })),
@@ -342,6 +352,10 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     quitarCapacidad: vi.fn<Puente["quitarCapacidad"]>(async () => {}),
     repartirCapacidad: vi.fn<Puente["repartirCapacidad"]>(async () => {}),
     enTuEquipo: vi.fn<Puente["enTuEquipo"]>(async () => datos.enTuEquipo ?? []),
+    traerAgente: vi.fn<Puente["traerAgente"]>(async () => {}),
+    deCuenta: vi.fn<Puente["deCuenta"]>(async () => datos.deCuenta ?? []),
+    buscarDeCuenta: vi.fn<Puente["buscarDeCuenta"]>(async () => []),
+    usarDeCuenta: vi.fn<Puente["usarDeCuenta"]>(async () => {}),
     pipelines: vi.fn<Puente["pipelines"]>(async () => datos.pipelines ?? []),
     crearPipeline: vi.fn<Puente["crearPipeline"]>(async (de, receta) => ({ id: 70, proyecto: de, receta, sin_parar: 1 })),
     cambiarPipeline: vi.fn<Puente["cambiarPipeline"]>(async (id, receta) => ({ id, proyecto: 1, receta, sin_parar: 1 })),
@@ -355,11 +369,12 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     detenerCorrida: vi.fn<Puente["detenerCorrida"]>(async () => {}),
     dejarCorrida: vi.fn<Puente["dejarCorrida"]>(async () => corrida()),
     agentes: vi.fn<Puente["agentes"]>(async () => datos.agentes ?? []),
-    archivosDeIa: vi.fn<Puente["archivosDeIa"]>(async () => structuredClone(datos.archivosDeIa ?? { archivos: [], propuestas: [], por_interpretar: [], tokens: 0, dijo_no: false, en_marcha: null })),
+    archivosDeIa: vi.fn<Puente["archivosDeIa"]>(async () => structuredClone(datos.archivosDeIa ?? { manda: "Archivos", archivos: [], propuestas: [], por_interpretar: [], tokens: 0, dijo_no: false, en_marcha: null })),
     interpretarArchivos: vi.fn<Puente["interpretarArchivos"]>(async () => {}),
     detenerInterpretar: vi.fn<Puente["detenerInterpretar"]>(async () => {}),
     noInterpretar: vi.fn<Puente["noInterpretar"]>(async () => {}),
     encenderPropuesta: vi.fn<Puente["encenderPropuesta"]>(async () => {}),
+    mandarArchivos: vi.fn<Puente["mandarArchivos"]>(async () => {}),
     crearAgente: vi.fn<Puente["crearAgente"]>(async (de, ficha) => agente({ id: 60, proyecto: de, ficha })),
     cambiarAgente: vi.fn<Puente["cambiarAgente"]>(async (id, ficha) => agente({ id, ficha })),
     encenderAgente: vi.fn<Puente["encenderAgente"]>(async (id, encendido) => agente({ id, encendido })),
@@ -402,7 +417,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     borrarRespaldo: vi.fn<Puente["borrarRespaldo"]>(async () => undefined),
     guardarRespaldoEn: vi.fn<Puente["guardarRespaldoEn"]>(async () => true),
     volverARespaldo: vi.fn<Puente["volverARespaldo"]>(async () => undefined),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 }),
     versionInstalada: vi.fn<Puente["versionInstalada"]>(async () => "0.1.1"),
     buscarVersion: vi.fn<Puente["buscarVersion"]>(async () => null),
     actualizar: vi.fn<Puente["actualizar"]>(async () => true),

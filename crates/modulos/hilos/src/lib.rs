@@ -8,17 +8,21 @@ mod cambios;
 mod conectores;
 mod deshacer;
 mod dirigir;
+mod encadenar;
 mod espacio;
 mod fallos;
 mod imagenes;
+mod leer;
 mod lugares;
 mod manual;
 mod medir;
 mod paquete;
 mod preparar_copia;
+mod recorrido;
 mod repositorio;
 mod resultados;
 mod revisar;
+mod traer;
 mod turno;
 mod vida;
 
@@ -43,8 +47,9 @@ use contratos::navegador::Navegador;
 use contratos::permisos::{Modo, Permisos, Respuesta};
 use contratos::proyectos::{AbrirHilos, ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Empresa, FALLOS, Origen, Regla, Reparto, Sugerida, Tarea};
+use encadenar::NoCrea;
 use lugares::Lugares;
-use nucleo::{Avisos, Base};
+use nucleo::{Avisos, Base, Turnos};
 pub use repositorio::tapar_pendientes;
 use repositorio::{Repositorio, en_marcha, espera_sola, estado_tapado, sin_carpeta};
 use std::collections::HashMap;
@@ -74,6 +79,8 @@ pub struct Servicios {
     pub escritorio: Arc<dyn Escritorio>,
     pub extensiones: Arc<dyn Extensiones>,
     pub delegacion: Arc<dyn Delegacion>,
+    /// De toda la app: los comparten los hilos y los pipelines.
+    pub turnos: Arc<Turnos>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
     pub copias: PathBuf,
@@ -104,6 +111,8 @@ struct Interno {
     activos: Mutex<Activos>,
     termino: Condvar,
     cerrado: AtomicBool,
+    /// El mensaje de la cola que cada hilo ya le mandó a su IA y ella todavía no toma.
+    ofrecidos: Mutex<HashMap<i64, i64>>,
     /// Una sola carpeta de hilo cambia de lugar a la vez.
     mudanza: Mutex<()>,
     /// El principal se despierta de uno en uno.
@@ -131,6 +140,7 @@ impl ModuloHilos {
             cerrado: AtomicBool::new(false),
             mudanza: Mutex::default(),
             retomas: Mutex::default(),
+            ofrecidos: Mutex::default(),
             lugares: Mutex::default(),
             ventanillas: Mutex::default(),
             modelos: Mutex::default(),
@@ -162,6 +172,11 @@ impl ModuloHilos {
         interno.formar(esperan.iter().filter(|(_, _, e)| *e == Estado::EsperaLugar).map(|(_, hilo, _)| *hilo));
         for (salida, hilo, _) in esperan {
             interno.lanzar(&mut interno.activos(), hilo, salida);
+        }
+        let con_encadenados = interno.repo.recuperar_encadenados()?;
+        if !con_encadenados.is_empty() {
+            let suyo = interno.clone();
+            std::thread::spawn(move || con_encadenados.into_iter().for_each(|p| suyo.soltar_encadenados(p)));
         }
         Ok(Self(interno))
     }
@@ -502,6 +517,7 @@ impl Interno {
         interno.revisar(proyecto, &envio)?;
         let proyecto = interno.proyecto(proyecto)?;
         interno.comprobar(&proyecto, envio.modo, envio.ia)?;
+        interno.darle_carpeta(hilo)?;
         // La eligió viéndola agotada: se intenta de todos modos.
         let insiste = envio.ia.is_some_and(|ia| matches!(interno.servicios.cuotas.agotada(ia), Ok(Some(_))));
         let (id, al_guardar) = interno.repo.encolar(hilo, &envio, insiste, autor)?;
@@ -565,6 +581,20 @@ fn nivel_tras(envio: &Envio, fallos: u8) -> Option<Nivel> {
     if fallos >= FALLOS { nivel.map(Nivel::sube) } else { nivel }
 }
 
+impl Interno {
+    /// Con lo que diga la ficha de su agente, si lleva uno.
+    fn con_agente(&self, proyecto: i64, mut nuevo: Nuevo) -> Result<Nuevo, ErrorHilos> {
+        if let Some(agente) = nuevo.agente {
+            let ficha = self.agente(proyecto, |a| a.id == agente)?.ficha;
+            let envio = &mut nuevo.envio;
+            envio.modo = menor(envio.modo, ficha.modo);
+            envio.tarea = envio.tarea.or(Some(ficha.tarea));
+            envio.ia = envio.ia.or(ficha.ia);
+        }
+        Ok(nuevo)
+    }
+}
+
 /// El que deja menos libertad.
 fn menor(a: Modo, b: Modo) -> Modo {
     let orden = [Modo::Plan, Modo::Preguntar, Modo::Auto, Modo::SinFreno];
@@ -576,18 +606,15 @@ impl ModuloHilos {
     fn abrir_parte(
         &self,
         proyecto: i64,
-        mut nuevo: Nuevo,
+        nuevo: Nuevo,
         propuesta: Option<i64>,
         autor: Autor,
     ) -> Result<Abierto, ErrorHilos> {
-        if let Some(agente) = nuevo.agente {
-            let ficha = self.0.agente(proyecto, |a| a.id == agente)?.ficha;
-            let envio = &mut nuevo.envio;
-            envio.modo = menor(envio.modo, ficha.modo);
-            envio.tarea = envio.tarea.or(Some(ficha.tarea));
-            envio.ia = envio.ia.or(ficha.ia);
-        }
-        let (hilo, creada) = self.0.crear(proyecto, &nuevo)?;
+        let nuevo = self.0.con_agente(proyecto, nuevo)?;
+        let (hilo, creada) = self.0.crear(proyecto, &nuevo, None).map_err(|e| match e {
+            NoCrea::Error(error) => error,
+            NoCrea::Choca(archivos) => ErrorHilos::Git(archivos.join(", ")),
+        })?;
         if let Some(propuesta) = propuesta {
             let dirigido = self.0.proyecto(proyecto)?.reglas.hilos == AbrirHilos::Solo;
             self.0.repo.salio_de(hilo, propuesta, dirigido)?;
@@ -618,21 +645,60 @@ impl ModuloHilos {
             return Err(ErrorHilos::YaAbierta);
         }
         let (mut abiertos, mut fallas) = (Vec::new(), Vec::new());
-        for parte in partes {
+        // En qué quedó cada parte, por su título: de eso dependen las que siguen.
+        let mut puestas: HashMap<String, Tras> = HashMap::new();
+        let (mut siguen, solas): (Vec<Nuevo>, Vec<Nuevo>) = partes.into_iter().partition(|p| !p.despues_de.is_empty());
+        for parte in solas {
             let titulo = parte.titulo.clone();
             match self.abrir_parte(proyecto, parte, Some(propuesta), autor) {
-                Ok(abierto) => abiertos.push(abierto),
+                Ok(abierto) => {
+                    puestas.insert(llano(&titulo), Tras::Hilo(abierto.hilo.id));
+                    abiertos.push(abierto);
+                }
                 Err(error) => fallas.push((titulo, error)),
             }
         }
-        if abiertos.is_empty() {
+        let mut ids = Vec::new();
+        // Cada vuelta guarda una que ya tenga puestas a todas las que espera.
+        while let Some(n) = siguen.iter().position(|p| resuelta(p, &puestas).is_some()) {
+            let parte = siguen.remove(n);
+            let titulo = parte.titulo.clone();
+            let despues_de = resuelta(&parte, &puestas).unwrap_or_default();
+            let parte = Nuevo { despues_de, ..parte };
+            match interno.guardar_encadenado(proyecto, parte, Some(propuesta), autor) {
+                Ok(id) => {
+                    puestas.insert(llano(&titulo), Tras::Encadenado(id));
+                    ids.push(id);
+                }
+                Err(error) => fallas.push((titulo, error)),
+            }
+        }
+        fallas.extend(siguen.into_iter().map(|p| (p.titulo, ErrorHilos::SinAnterior)));
+        if abiertos.is_empty() && ids.is_empty() {
             interno.repo.soltar_propuesta(propuesta)?;
         } else {
             let turno = interno.repo.ultimo_turno(hilo)?.map_or(0, |(turno, ..)| turno);
             interno.guardar(hilo, turno, &[Contenido::PropuestaAbierta { propuesta }], None)?;
         }
-        Ok(Apertura { abiertos, fallas })
+        // Puede que ya hubieran acabado los que esperaba.
+        interno.soltar_encadenados(proyecto);
+        let esperan = interno.encadenados(proyecto)?.into_iter().filter(|e| ids.contains(&e.id)).collect();
+        Ok(Apertura { abiertos, esperan, fallas })
     }
+}
+
+/// Para reconocer un título aunque cambien las mayúsculas o los espacios.
+pub(crate) fn llano(titulo: &str) -> String {
+    titulo.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
+}
+
+/// A quién espera, ya con sus números. `None`: falta alguno.
+fn resuelta(parte: &Nuevo, puestas: &HashMap<String, Tras>) -> Option<Vec<Tras>> {
+    let cual = |t: &Tras| match t {
+        Tras::Parte(titulo) => puestas.get(&llano(titulo)).cloned(),
+        otro => Some(otro.clone()),
+    };
+    parte.despues_de.iter().map(cual).collect()
 }
 
 impl Hilos for ModuloHilos {
@@ -668,6 +734,32 @@ impl Hilos for ModuloHilos {
 
     fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos> {
         self.abrir_partes(hilo, propuesta, partes, Autor::Persona)
+    }
+
+    fn encadenar(&self, proyecto: i64, nuevo: Nuevo) -> Result<Encadenado, ErrorHilos> {
+        let id = self.0.guardar_encadenado(proyecto, nuevo, None, Autor::Persona)?;
+        let suyo = self.0.encadenados(proyecto)?.into_iter().find(|e| e.id == id).ok_or(ErrorHilos::NoExiste)?;
+        // Aparte: crear su copia puede tardar.
+        let interno = self.0.clone();
+        std::thread::spawn(move || interno.soltar_encadenados(proyecto));
+        Ok(suyo)
+    }
+
+    fn encadenados(&self, proyecto: i64) -> Result<Vec<Encadenado>, ErrorHilos> {
+        self.0.encadenados(proyecto)
+    }
+
+    fn abrir_encadenado(&self, id: i64) -> Result<Abierto, ErrorHilos> {
+        let pendiente = self.0.repo.encadenado(id)?.ok_or(ErrorHilos::NoExiste)?;
+        self.0.abrir_encadenado(pendiente)
+    }
+
+    fn quitar_encadenado(&self, id: i64) -> Result<(), ErrorHilos> {
+        let proyecto = self.0.repo.quitar_encadenado(id)?.ok_or(ErrorHilos::NoExiste)?;
+        self.0.anunciar(Aviso::Encadenados { proyecto });
+        // El principal ya no lo espera.
+        let _ = self.0.retomar(proyecto);
+        Ok(())
     }
 
     fn ensayar(&self, proyecto: i64, tarea: Tarea, nivel: Option<Nivel>) -> Result<Eleccion, ErrorHilos> {
@@ -710,6 +802,18 @@ impl Hilos for ModuloHilos {
 
     fn juntar(&self, hilo: i64) -> Result<Juntada, ErrorHilos> {
         self.0.juntar(hilo)
+    }
+
+    fn de_fuera(&self, proyecto: i64) -> Result<Fuera, ErrorHilos> {
+        self.0.de_fuera(proyecto)
+    }
+
+    fn asomarse(&self, proyecto: i64, cual: &Cual) -> Result<Asomo, ErrorHilos> {
+        self.0.asomarse(proyecto, cual)
+    }
+
+    fn traer(&self, proyecto: i64, cuales: &[Cual]) -> Result<Traidas, ErrorHilos> {
+        self.0.traer(proyecto, cuales)
     }
 
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
@@ -772,7 +876,13 @@ impl Hilos for ModuloHilos {
     }
 
     fn retirar(&self, mensaje: i64) -> Result<(), ErrorHilos> {
+        // La IA ya lo tiene: quitarlo aquí no se lo quita a ella.
+        let ofrecidos = self.0.ofrecidos();
+        if ofrecidos.values().any(|m| *m == mensaje) {
+            return Err(ErrorHilos::YaEnviado);
+        }
         let hilo = self.0.repo.retirar(mensaje)?;
+        drop(ofrecidos);
         self.0.anunciar(Aviso::HiloCola { hilo });
         Ok(())
     }
@@ -856,6 +966,18 @@ impl Hilos for ModuloHilos {
             self.0.anunciar(Aviso::Hilo(self.0.repo.hilo(hilo)?));
         }
         Ok(())
+    }
+
+    fn pedir_recorrido(&self, hilo: i64) -> Result<EnCola, ErrorHilos> {
+        self.0.pedir_recorrido(hilo)
+    }
+
+    fn recorrido(&self, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos> {
+        self.0.recorrido(hilo)
+    }
+
+    fn capturas(&self, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
+        self.0.capturas(hilo)
     }
 
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {

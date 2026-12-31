@@ -9,7 +9,8 @@
 }
 
 .ajustes h1,
-.ajustes h2 {
+.ajustes h2,
+.ajustes h3 {
   margin: 0;
 }
 
@@ -20,6 +21,11 @@
 
 .ajustes h2 {
   font-size: 15px;
+}
+
+.ajustes h3 {
+  margin-top: 8px;
+  font-size: 14px;
 }
 
 .ajustes p {

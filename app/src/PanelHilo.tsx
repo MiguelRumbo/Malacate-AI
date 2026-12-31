@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Cambios as Lista, Envio, Hilo, Ia, Nota, Periodo, Proyecto, Revisor } from "./contratos";
 import type { Puente } from "./puente";
 import { explicar, textos } from "./textos/es";
@@ -37,11 +37,13 @@ type Props = {
   alVerConsumo: () => void;
   /** Los del proyecto, para el chat principal. */
   hilos: HiloConMarca[];
+  esperan: ReactNode;
+  cuantosEsperan: number;
   alVerHilo: (hilo: Hilo) => void;
 };
 
 /** Lo que acompaña a un hilo, junto a su conversación. Se usa con `key` del hilo. */
-export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, revisores, alVerConsumo, hilos, alVerHilo, ...panel }: Props) {
+export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, conTerminal, alElegir, envio, relevos, revisores, alVerConsumo, hilos, esperan, cuantosEsperan, alVerHilo, ...panel }: Props) {
   const pestana = pedida === "navegador" && !conVista ? "detalles" : pedida;
   const [notas, setNotas] = useState<Nota[]>([]);
   const leerNotas = useCallback(() => puente.notas(hilo.id).then(setNotas), [puente, hilo.id]);
@@ -95,7 +97,7 @@ export function PanelHilo({ puente, proyecto, hilo, pestana: pedida, conVista, c
         </Navegador>
       ) : (
         <>
-          {principal && <HilosDelProyecto hilos={hilos} alVer={alVerHilo} />}
+          {principal && <HilosDelProyecto hilos={hilos} esperan={esperan} cuantos={cuantosEsperan} alVer={alVerHilo} />}
           <Entorno puente={puente} proyecto={proyecto} hilo={hilo} relevos={relevos} alVerConsumo={alVerConsumo} />
         </>
       )}

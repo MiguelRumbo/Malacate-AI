@@ -14,8 +14,8 @@ use crate::balanceador::{
 };
 use crate::bases::{Cifrado, ClaseServidor, Columna, Conexion, DondeBase, ErrorBases, FichaBase, Filas, Tabla};
 use crate::capacidades::{
-    Capacidad, ClaseDeHallazgo, Conector, EnTuEquipo, ErrorCapacidades, EstadoConector, FichaConector, Herramienta,
-    Skill,
+    Capacidad, ClaseDeHallazgo, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, EstadoConector,
+    FichaConector, Herramienta, Llega, Skill,
 };
 use crate::comparaciones::*;
 use crate::consumo::{
@@ -33,7 +33,8 @@ use crate::extensiones::{AccesoIa, EstadoExtension, Extension};
 use crate::git::*;
 use crate::github::*;
 use crate::instrucciones::{
-    ArchivoDeIa, Carga, ClaseDeArchivo, DelProyecto, ErrorInstrucciones, EstadoDeArchivo, Lector, Propuesta, QueDice,
+    ArchivoDeIa, Carga, ClaseDeArchivo, DelProyecto, ErrorInstrucciones, EstadoDeArchivo, Lector, Manda, Propuesta,
+    QueDice,
 };
 use crate::navegador::*;
 use crate::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
@@ -108,6 +109,9 @@ fn tipos_de_pantalla_al_dia() {
         Estado,
         Situacion,
         Hilo,
+        Tras,
+        Encadenado,
+        Parado,
         Nuevo,
         Abierto,
         Parte,
@@ -140,6 +144,17 @@ fn tipos_de_pantalla_al_dia() {
         Dictamen,
         Revisor,
         Formato,
+        Recorrido,
+        Escala,
+        Donde,
+        Asomo,
+        Captura,
+        Cual,
+        DeFuera,
+        Duenio,
+        Fuera,
+        Traidas,
+        Recorrida,
         Candidato,
         ErrorContexto,
         EstadoCopia,
@@ -181,6 +196,7 @@ fn tipos_de_pantalla_al_dia() {
         Agente,
         ErrorAgentes,
         ClaseDeArchivo,
+        Manda,
         Carga,
         Lector,
         EstadoDeArchivo,
@@ -196,6 +212,8 @@ fn tipos_de_pantalla_al_dia() {
         Skill,
         Capacidad,
         ClaseDeHallazgo,
+        Llega,
+        ConectorDeCuenta,
         EnTuEquipo,
         ErrorCapacidades,
         PasoDePipeline,

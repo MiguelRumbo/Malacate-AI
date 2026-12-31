@@ -1,7 +1,9 @@
-//! Contrato de `capacidades`, versión 0.4.0. Conectores y skills que se configuran una vez. Ver el ADR 0027.
+//! Contrato de `capacidades`, versión 0.5.0. Conectores y skills que se configuran una vez, y lo que cada IA ya trae. Ver los ADR
+//! 0027 y 0065.
 
 use crate::delegacion::Dicho;
 use crate::motores::Ia;
+use crate::permisos::Modo;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
@@ -76,18 +78,65 @@ pub enum Capacidad {
 pub enum ClaseDeHallazgo {
     Conector,
     Skill,
-    Plugin,
+    Agente,
+    /// Las instrucciones de la persona para todos sus proyectos, como `~/.claude/CLAUDE.md`.
+    Instrucciones,
 }
 
-/// Algo que una CLI ya tiene por su cuenta. Malacate solo lo enseña.
+/// Si le llega a su IA cuando Malacate la abre en ese proyecto, con el bloqueo y el modo que tiene ahora.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Llega {
+    /// La carga la CLI.
+    Sola,
+    /// La CLI no la carga así como se abre, y Malacate se la da.
+    Dada,
+    /// Un conector no se abre fuera de los permisos de Malacate: hay que configurarlo aquí.
+    PorConfigurar,
+    /// Un agente que esa IA no carga así como se abre.
+    NoLlega,
+    /// El plugin está apagado en esa CLI.
+    Apagada,
+}
+
+/// Algo que una CLI ya tiene por su cuenta en este equipo.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct EnTuEquipo {
     pub ia: Ia,
     pub clase: ClaseDeHallazgo,
+    /// Como la llama su IA: la de un plugin va como `plugin:nombre`.
     pub nombre: String,
+    pub detalle: String,
+    /// El plugin que la trae, como `metodo@dev-stack`. `None`: está suelta.
+    pub plugin: Option<String>,
+    pub llega: Llega,
     /// Para configurarlo aquí sin escribirlo otra vez. `None` si no se entendió o llevaba una clave.
     pub ficha: Option<FichaConector>,
+}
+
+/// Un conector que la persona tiene en su cuenta de esa IA, no en este equipo.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeCuenta {
+    /// El que le puso el servicio.
+    pub id: String,
+    pub nombre: String,
+    /// Lo que su CLI pide para nombrarlo otra vez. Vacío si con el id basta.
+    pub direccion: String,
+    /// Falso: le falta algo que la persona arregla en su cuenta, como volver a iniciar sesión.
+    pub listo: bool,
+}
+
+/// Uno de la cuenta, como lo ve la persona.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct ConectorDeCuenta {
+    pub ia: Ia,
+    pub id: String,
+    pub nombre: String,
+    pub listo: bool,
+    /// Lo eligió para ese proyecto. Nace en no.
+    pub usa: bool,
 }
 
 /// Una herramienta de un conector, como la recibe la IA en un turno.
@@ -107,8 +156,10 @@ pub struct Ofrecida {
 pub struct SkillDada {
     pub nombre: String,
     pub detalle: String,
-    /// La copia de Malacate, con su `SKILL.md`.
+    /// La copia de Malacate o la que instaló la persona, con su `SKILL.md`.
     pub carpeta: PathBuf,
+    /// Lo que puede leer para usarla: la carpeta misma, o la del plugin que la trae.
+    pub raiz: PathBuf,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -165,15 +216,26 @@ pub trait Capacidades: Send + Sync {
     /// Quiénes la usan en ese proyecto. Vale desde su siguiente turno.
     fn repartir(&self, proyecto: i64, cual: Capacidad, ias: &[Ia]) -> Result<(), ErrorCapacidades>;
     /// Lee la configuración de cada CLI cuando la persona lo pide. No abre nada ni guarda nada.
-    fn en_tu_equipo(&self) -> Vec<EnTuEquipo>;
+    fn en_tu_equipo(&self, proyecto: i64) -> Vec<EnTuEquipo>;
     /// Copia una skill que se encontró ahí, por su nombre: la ruta no viene de la pantalla.
     fn sumar_hallada(&self, proyecto: i64, ia: Ia, nombre: &str, ias: &[Ia]) -> Result<i64, ErrorCapacidades>;
 
+    /// El archivo de un agente que se encontró ahí, con su texto.
+    fn agente_hallado(&self, ia: Ia, nombre: &str) -> Option<(PathBuf, String)>;
+    /// Guarda lo que esa CLI dijo que hay en la cuenta. El que ya no está deja de usarse.
+    fn anotar_cuenta(&self, ia: Ia, hay: &[DeCuenta]) -> Result<(), ErrorCapacidades>;
+    /// Los que se anotaron, de todas las IAs.
+    fn de_cuenta(&self, proyecto: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades>;
+    fn usar_de_cuenta(&self, proyecto: i64, ia: Ia, id: &str, si: bool) -> Result<(), ErrorCapacidades>;
+
+    /// Los que esa IA recibe en ese proyecto. Cada uso pregunta.
+    fn elegidos_de_cuenta(&self, proyecto: i64, ia: Ia) -> Vec<DeCuenta>;
     /// Lo que esa IA puede usar en ese turno. No abre ningún programa todavía.
     fn empezar(&self, hilo: i64, proyecto: i64, ia: Ia) -> Vec<Ofrecida>;
     /// Con `datos` en JSON. Quien llama ya preguntó si se puede.
     fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, FalloAlUsar>;
     /// Cierra lo que se abrió para ese turno. Se puede llamar de más.
     fn terminar(&self, hilo: i64);
-    fn skills_de(&self, proyecto: i64, ia: Ia) -> Vec<SkillDada>;
+    /// Las que se le reparten en el proyecto y las que ya son suyas pero su CLI no carga así como se abre.
+    fn skills_de(&self, proyecto: i64, ia: Ia, modo: Modo) -> Vec<SkillDada>;
 }

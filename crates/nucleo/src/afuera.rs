@@ -29,7 +29,12 @@ pub fn abrir_afuera(url: &str) -> io::Result<()> {
     } else {
         Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" })
     };
-    let mut hijo = orden.arg(url).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
+    let mut hijo = crate::sin_consola(&mut orden)
+        .arg(url)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
     // Que no quede como proceso sin recoger.
     std::thread::spawn(move || hijo.wait());
     Ok(())

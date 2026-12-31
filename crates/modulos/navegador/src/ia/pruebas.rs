@@ -13,6 +13,9 @@ struct Falsa {
 }
 
 impl Ventanas for Falsa {
+    fn foto(&self, _: i64) -> R<Vec<u8>> {
+        Ok(vec![1, 2, 3])
+    }
     fn ir(&self, _: i64, direccion: &str) -> R<()> {
         self.hecho.lock().unwrap().push(format!("ir {direccion}"));
         *self.donde.lock().unwrap() = Some(direccion.into());
@@ -65,7 +68,7 @@ fn con_pagina() -> (Arc<DeIa>, Arc<Falsa>) {
     let (de_ia, falsa) = (Arc::new(DeIa::default()), Arc::new(Falsa::default()));
     assert!(de_ia.empezar(1).is_empty(), "sin ventanas no se ofrece");
     de_ia.conectar(falsa.clone());
-    assert_eq!(de_ia.empezar(1).len(), 4);
+    assert_eq!(de_ia.empezar(1).len(), 5);
     (de_ia, falsa)
 }
 
@@ -362,4 +365,21 @@ fn rf_84_como_se_llama_un_sitio() {
     ] {
         assert_eq!(sitio(escrito).as_deref(), es, "{escrito}");
     }
+}
+
+#[test]
+fn rf_117_la_foto_se_toma_de_una_pagina_permitida() {
+    let (de_ia, falsa) = con_pagina();
+    let datos = json!({"nombre": "Botón  de pago", "momento": "antes"});
+    assert!(paso(&de_ia, "navegador_capturar", &datos).is_err() && de_ia.foto(1).is_err(), "no hay página");
+    abrir(&de_ia, "http://localhost:3000").unwrap();
+    let dicho = de_ia.preparar(1, "navegador_capturar", &datos.to_string()).unwrap();
+    let hecho = de_ia.usar(1, "navegador_capturar", &datos.to_string(), &dicho).unwrap();
+    assert_eq!(hecho, "Guardada la de antes: «Botón de pago».");
+    assert_eq!(de_ia.foto(1), Ok(vec![1, 2, 3]));
+    for mal in [json!({"nombre": "", "momento": "antes"}), json!({"nombre": "x", "momento": "hoy"})] {
+        assert!(paso(&de_ia, "navegador_capturar", &mal).is_err());
+    }
+    *falsa.donde.lock().unwrap() = Some("https://otra.com/".into());
+    assert!(de_ia.foto(1).is_err(), "se fue a donde no debía");
 }

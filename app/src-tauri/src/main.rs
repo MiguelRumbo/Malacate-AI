@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizar;
+mod bandeja;
 mod comandos;
 mod demo;
 mod demo_conector;
@@ -83,6 +84,10 @@ fn main() -> ExitCode {
             comandos::copias,
             comandos::retomar_copia,
             comandos::abrir_hilo,
+            comandos::encadenar_hilo,
+            comandos::encadenados,
+            comandos::abrir_encadenado,
+            comandos::quitar_encadenado,
             comandos::bifurcar,
             comandos::buscar,
             comandos::deshacible,
@@ -115,6 +120,12 @@ fn main() -> ExitCode {
             comandos::continuar,
             comandos::entorno,
             comandos::visto,
+            comandos::pedir_recorrido,
+            comandos::recorrido,
+            comandos::capturas,
+            comandos::de_fuera,
+            comandos::asomarse,
+            comandos::traer_conversaciones,
             comandos::cambios,
             comandos::detalle,
             comandos::archivos,
@@ -149,6 +160,11 @@ fn main() -> ExitCode {
             comandos::quitar_capacidad,
             comandos::repartir_capacidad,
             comandos::en_tu_equipo,
+            comandos::traer_agente,
+            comandos::de_cuenta,
+            comandos::buscar_de_cuenta,
+            comandos::usar_de_cuenta,
+            comandos::mandar_archivos,
             comandos::agenda,
             comandos::vigias,
             comandos::encargar_pull,
@@ -312,6 +328,13 @@ fn main() -> ExitCode {
                     return Ok(());
                 }
                 let salida = app.handle().clone();
+                // Sigue sin su ventana, o la persona no la encontró: que la enseñe.
+                if let Some(taller::NoAbre { ya_abierta: Some(datos), .. }) = error.downcast_ref()
+                    && bandeja::pedir_que_vuelva(datos)
+                {
+                    salida.exit(0);
+                    return Ok(());
+                }
                 app.dialog()
                     .message(error.to_string())
                     .title("Malacate no se pudo abrir")
@@ -426,11 +449,12 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         .disable_drag_drop_handler()
         .build()?;
     notificar::vigilar(app);
+    bandeja::poner(app, &datos);
     let app = app.clone();
     ventana.on_window_event(move |evento| {
         if let WindowEvent::CloseRequested { api, .. } = evento {
             api.prevent_close();
-            cerrar(&app);
+            bandeja::al_cerrar(&app);
         }
     });
     Ok(())

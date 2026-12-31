@@ -8,7 +8,9 @@ use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::balanceador::{Afinado, ErrorBalanceador, EstadoDelBalanceador, Nivel, PlanDeAfinar, PorNivel};
 use contratos::bases::{Columna, Conexion, ErrorBases, FichaBase, Filas, Tabla};
-use contratos::capacidades::{Capacidad, Conector, EnTuEquipo, ErrorCapacidades, FichaConector, Skill};
+use contratos::capacidades::{
+    Capacidad, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, FichaConector, Skill,
+};
 use contratos::comparaciones::{AComparar, Comparacion, ErrorComparaciones, Letra, Quedo};
 use contratos::consumo::{ErrorConsumo, Filtro, Hallazgo, Informe, InformeDeUsos, Por};
 use contratos::contexto::{Adjunto, Candidato, Decision, ErrorContexto, Paquete, Prueba, Recuerdo};
@@ -21,7 +23,7 @@ use contratos::extensiones::{AccesoIa, EstadoExtension, Extension};
 use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
-use contratos::instrucciones::{DelProyecto, ErrorInstrucciones};
+use contratos::instrucciones::{DelProyecto, ErrorInstrucciones, Manda};
 use contratos::motores::{ErrorMotor, Ia, Modelo};
 use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
@@ -192,6 +194,26 @@ pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) ->
 }
 
 #[tauri::command(async)]
+pub fn encadenar_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Encadenado, ErrorHilos> {
+    taller.hilos.encadenar(proyecto, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn encadenados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Encadenado>, ErrorHilos> {
+    taller.hilos.encadenados(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn abrir_encadenado(taller: State<'_, Taller>, id: i64) -> Result<Abierto, ErrorHilos> {
+    taller.hilos.abrir_encadenado(id)
+}
+
+#[tauri::command(async)]
+pub fn quitar_encadenado(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.quitar_encadenado(id)
+}
+
+#[tauri::command(async)]
 pub fn sugerir_preparar(taller: State<'_, Taller>, proyecto: i64) -> Result<Option<String>, ErrorProyectos> {
     taller.proyectos.sugerir_preparar(proyecto)
 }
@@ -348,6 +370,41 @@ pub fn entorno(taller: State<'_, Taller>, hilo: i64) -> Result<Entorno, ErrorHil
 #[tauri::command(async)]
 pub fn visto(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
     taller.hilos.visto(hilo)
+}
+
+#[tauri::command(async)]
+pub fn pedir_recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<EnCola, ErrorHilos> {
+    taller.hilos.pedir_recorrido(hilo)
+}
+
+#[tauri::command(async)]
+pub fn recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos> {
+    taller.hilos.recorrido(hilo)
+}
+
+/// Aparte: leer los registros de cada CLI tarda.
+#[tauri::command(async)]
+pub fn de_fuera(taller: State<'_, Taller>, proyecto: i64) -> Result<Fuera, ErrorHilos> {
+    taller.hilos.de_fuera(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn asomarse(taller: State<'_, Taller>, proyecto: i64, cual: Cual) -> Result<Asomo, ErrorHilos> {
+    taller.hilos.asomarse(proyecto, &cual)
+}
+
+#[tauri::command(async)]
+pub fn traer_conversaciones(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cuales: Vec<Cual>,
+) -> Result<Traidas, ErrorHilos> {
+    taller.hilos.traer(proyecto, &cuales)
+}
+
+#[tauri::command(async)]
+pub fn capturas(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
+    taller.hilos.capturas(hilo)
 }
 
 #[tauri::command(async)]
@@ -1208,8 +1265,58 @@ pub fn repartir_capacidad(
 }
 
 #[tauri::command(async)]
-pub fn en_tu_equipo(taller: State<'_, Taller>) -> Vec<EnTuEquipo> {
-    taller.capacidades.en_tu_equipo()
+pub fn en_tu_equipo(taller: State<'_, Taller>, proyecto: i64) -> Vec<EnTuEquipo> {
+    taller.capacidades.en_tu_equipo(proyecto)
+}
+
+/// La pantalla dice cuál, no su ruta: Malacate la vuelve a buscar.
+#[tauri::command(async)]
+pub fn traer_agente(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ia: Ia,
+    nombre: String,
+) -> Result<(), ErrorInstrucciones> {
+    let hallado = taller.capacidades.agente_hallado(ia, &nombre);
+    let (ruta, texto) = hallado.ok_or(ErrorInstrucciones::NoExiste)?;
+    taller.instrucciones.traer_agente(proyecto, &nombre, &ruta, &texto)
+}
+
+#[tauri::command(async)]
+pub fn de_cuenta(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades> {
+    taller.capacidades.de_cuenta(proyecto)
+}
+
+/// Le pregunta a la CLI de cada IA del proyecto. No usa ningún conector ni gasta. Devuelve de cuáles no se pudo saber.
+#[tauri::command(async)]
+pub fn buscar_de_cuenta(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<(Ia, String)>, ErrorCapacidades> {
+    let ias = taller.proyectos.obtener(proyecto).map(|p| p.reglas.ias).unwrap_or_default();
+    let mut fallas = Vec::new();
+    for motor in taller.motores.iter().filter(|m| ias.contains(&m.ia())) {
+        match motor.de_cuenta() {
+            // Con la sesión vencida la lista llega vacía: no por eso se pierde lo que la persona eligió.
+            Ok(hay) if hay.is_empty() => {}
+            Ok(hay) => taller.capacidades.anotar_cuenta(motor.ia(), &hay)?,
+            Err(e) => fallas.push((motor.ia(), e.to_string())),
+        }
+    }
+    Ok(fallas)
+}
+
+#[tauri::command(async)]
+pub fn usar_de_cuenta(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    ia: Ia,
+    id: String,
+    si: bool,
+) -> Result<(), ErrorCapacidades> {
+    taller.capacidades.usar_de_cuenta(proyecto, ia, &id, si)
+}
+
+#[tauri::command(async)]
+pub fn mandar_archivos(taller: State<'_, Taller>, proyecto: i64, manda: Manda) -> Result<(), ErrorInstrucciones> {
+    taller.instrucciones.mandar(proyecto, manda)
 }
 
 /// De todos los proyectos.

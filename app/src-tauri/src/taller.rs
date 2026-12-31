@@ -51,7 +51,7 @@ use instrucciones::ModuloInstrucciones;
 use motores::{MotorAntigravity, MotorClaude, MotorCodex, MotorCopilot, MotorOpenCode};
 use navegador::ModuloNavegador;
 use nube::{ModuloNube, Piezas};
-use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, candado};
+use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, Turnos, candado};
 use permisos::ModuloPermisos;
 use pipelines::ModuloPipelines;
 use proyectos::ModuloProyectos;
@@ -69,6 +69,8 @@ pub struct NoAbre {
     pub texto: String,
     /// Si el problema son los datos, de dónde se puede volver a unos que sí abren.
     pub respaldos: Option<Respaldos>,
+    /// Otra app tiene abiertos esos datos: dónde están.
+    pub ya_abierta: Option<PathBuf>,
 }
 
 impl NoAbre {
@@ -229,10 +231,12 @@ impl Taller {
         let falla = |que: String| NoAbre {
             texto: format!("No pude abrir tus datos. No se cambió nada. Detalle: {que}"),
             respaldos: Some(respaldos.clone()),
+            ya_abierta: None,
         };
         let candado = candado(datos).map_err(|e| match e {
             ErrorCandado::YaAbierta => {
-                NoAbre { texto: "Malacate ya está abierta en otra ventana.".into(), respaldos: None }
+                let texto = "Malacate ya está abierta en otra ventana.".into();
+                NoAbre { texto, respaldos: None, ya_abierta: Some(datos.into()) }
             }
             otro => falla(otro.to_string()),
         })?;
@@ -310,7 +314,9 @@ impl Taller {
         let bases = ModuloBases::abrir(base.clone(), datos, extensiones.interruptor(Extension::Bases));
         let bases = Arc::new(bases.map_err(falla)?);
         extensiones.conectar(vec![(Extension::Docker, docker.clone()), (Extension::Bases, bases.clone())]);
+        let turnos = Arc::new(Turnos::default());
         let servicios = Servicios {
+            turnos: turnos.clone(),
             aislamiento: aislamiento.clone(),
             instrucciones: instrucciones.clone(),
             extensiones: extensiones.clone(),
@@ -346,7 +352,8 @@ impl Taller {
             proyectos.clone(),
         );
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
-        let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone(), aislamiento.clone());
+        let pipelines =
+            ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone(), aislamiento.clone(), turnos);
         let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
         let agenda = la_agenda(&base, &avisos, hilos.clone(), pipelines.clone(), github.clone()).map_err(falla)?;
         let suyos = hilos.clone();
@@ -572,7 +579,11 @@ mod pruebas {
             "instrucciones_lecturas",
             "instrucciones_noes",
             "instrucciones_propuestas",
+            "instrucciones_solo_encendido",
+            "de_cuenta",
+            "de_cuenta_en_uso",
             "docker_prestados",
+            "encadenados",
             "extensiones",
             "lecturas",
             "migraciones",
@@ -582,8 +593,10 @@ mod pruebas {
             "proyectos_repositorios",
             "reglas_de_permiso",
             "sesiones",
+            "sesiones_suyas",
             "skills",
             "solicitudes",
+            "traidas",
             "ventanas",
             "vigias",
         ];
@@ -978,11 +991,16 @@ mod pruebas {
         assert!(!csv.contains("tienda") && hijos.iter().all(|h| !csv.contains(h.titulo.as_deref().unwrap())), "{csv}");
 
         let historia = || taller.hilos.historia(principal, None, 200).unwrap();
-        // RF-101 y RF-102: los abre, entregan y sigue una vez.
+        // RF-101 y RF-102: los abre, entregan y sigue solo. RF-116: puede contar cada uno al acabar.
         taller.hilos.enviar(principal, envio("divide el trabajo")).unwrap();
         let cuantos = |c: fn(&Contenido) -> bool| historia().iter().filter(|e| c(&e.contenido)).count();
-        esperar("que siga solo", || (cuantos(|c| matches!(c, Contenido::Retoma(_))) == 1).then_some(()));
-        esperar("el fin", quietos);
+        let ultimo = |c: fn(&Contenido) -> bool| historia().iter().rfind(|e| c(&e.contenido)).map_or(0, |e| e.numero);
+        esperar("que cuente al último", || {
+            let entrega = ultimo(|c| matches!(c, Contenido::Entrega(_)));
+            let siguio = ultimo(|c| matches!(c, Contenido::Retoma(_))) > entrega;
+            // Lo que se envíe con el turno en marcha se le agrega a ese turno.
+            (siguio && todos().len() == 5 && quietos().is_some()).then_some(())
+        });
         assert_eq!((todos().len(), cuantos(|c| matches!(c, Contenido::Entrega(_)))), (5, 2));
         let antes = historia().last().unwrap().numero;
 
@@ -1003,6 +1021,7 @@ mod pruebas {
                 agente: None,
                 ciego: false,
                 ensaya: None,
+                despues_de: Vec::new(),
                 pull: None,
                 desde: None,
                 repositorio: None,
@@ -1088,6 +1107,7 @@ mod pruebas {
             agente: None,
             ciego: false,
             ensaya: None,
+            despues_de: Vec::new(),
             pull: None,
             desde: None,
             repositorio: None,
@@ -1128,6 +1148,80 @@ mod pruebas {
         taller.hilos.cerrar();
     }
 
+    /// Con Git de verdad: el que espera nace de lo que dejaron los otros, guardado o no.
+    #[test]
+    fn rf_114_un_hilo_encadenado_trae_los_cambios_de_los_anteriores() {
+        use contratos::hilos::{Parado, Periodo, Tras};
+        let raiz = tempfile::tempdir().unwrap();
+        let base = nucleo::ruta_real(raiz.path()).unwrap();
+        let (carpeta, casa) = (base.join("tienda"), base.join("casa"));
+        std::fs::create_dir(&carpeta).unwrap();
+        std::fs::create_dir(&casa).unwrap();
+        git(&carpeta, &["init", "-q"]);
+        git(&carpeta, &["config", "user.name", "Prueba"]);
+        git(&carpeta, &["config", "user.email", "prueba@ejemplo.test"]);
+        git(&carpeta, &["config", "commit.gpgsign", "false"]);
+        std::fs::write(carpeta.join("precios.txt"), "10\n").unwrap();
+        git(&carpeta, &["add", "-A"]);
+        git(&carpeta, &["commit", "-qm", "uno"]);
+        let taller =
+            Taller::abrir(&base.join("datos"), &casa, |_| demo::motores(), Registros::default(), lugares(&casa))
+                .unwrap();
+        let proyecto = taller.proyectos.registrar(&carpeta, "Tienda", Ia::Claude).unwrap().id;
+        let nuevo = |titulo: &str, despues_de| Nuevo {
+            agente: None,
+            ciego: false,
+            ensaya: None,
+            despues_de,
+            pull: None,
+            desde: None,
+            repositorio: None,
+            titulo: titulo.into(),
+            envio: envio("hola"),
+        };
+        let acabado = |titulo: &str| {
+            let listo = |h: &Hilo| h.titulo.as_deref() == Some(titulo) && h.estado == Estado::Listo && h.ia.is_some();
+            esperar(titulo, || taller.hilos.todos(proyecto).unwrap().into_iter().find(listo))
+        };
+        for (titulo, archivo, guardado) in [("a", "a.txt", true), ("b", "b.txt", false), ("c", "precios.txt", true)] {
+            taller.hilos.abrir(proyecto, nuevo(titulo, vec![])).unwrap();
+            let copia = acabado(titulo).copia.unwrap();
+            std::fs::write(copia.join(archivo), format!("{titulo}\n")).unwrap();
+            if guardado {
+                git(&copia, &["add", "-A"]);
+                git(&copia, &["commit", "-qm", titulo]);
+            }
+        }
+        let de = |titulos: &[&str]| titulos.iter().map(|t| Tras::Hilo(acabado(t).id)).collect::<Vec<_>>();
+        taller.hilos.encadenar(proyecto, nuevo("los tres", de(&["a", "b", "c"]))).unwrap();
+        let suyo = acabado("los tres");
+        let copia = suyo.copia.unwrap();
+        // En Windows, Git puede entregarlos con otro final de línea.
+        let leer = |archivo: &str| std::fs::read_to_string(copia.join(archivo)).unwrap().replace("\r\n", "\n");
+        assert_eq!([leer("a.txt"), leer("b.txt"), leer("precios.txt")], ["a\n", "b\n", "c\n"]);
+        assert_eq!(taller.hilos.cambios(suyo.id, Periodo::TodoElHilo).unwrap().total, 0, "nada de eso lo hizo él");
+        assert_eq!(std::fs::read_to_string(carpeta.join("precios.txt")).unwrap(), "10\n");
+
+        // Dos que cambiaron lo mismo: no se inventa cuál vale, y no queda una copia a medias.
+        taller.hilos.abrir(proyecto, nuevo("d", vec![])).unwrap();
+        std::fs::write(acabado("d").copia.unwrap().join("precios.txt"), "d\n").unwrap();
+        let copias = || taller.git.copias(&carpeta).unwrap().len();
+        let antes = copias();
+        taller.hilos.encadenar(proyecto, nuevo("imposible", de(&["c", "d"]))).unwrap();
+        let parado = esperar("que se diga", || taller.hilos.encadenados(proyecto).unwrap().remove(0).parado);
+        assert_eq!((parado, copias()), (Parado::Choca(vec!["precios.txt".into()]), antes));
+
+        // Lo que ya se juntó con el proyecto no hace falta traerlo de su rama.
+        taller.hilos.juntar(acabado("a").id).unwrap();
+        std::fs::write(carpeta.join("nuevo.txt"), "x\n").unwrap();
+        git(&carpeta, &["add", "-A"]);
+        git(&carpeta, &["commit", "-qm", "del proyecto"]);
+        taller.hilos.encadenar(proyecto, nuevo("despues", de(&["a"]))).unwrap();
+        let copia = acabado("despues").copia.unwrap();
+        assert!(copia.join("a.txt").exists() && copia.join("nuevo.txt").exists());
+        taller.hilos.cerrar();
+    }
+
     /// Con Git de verdad: el segundo mensaje cambia el archivo otra vez, y el camino nuevo sale del primero.
     #[test]
     fn rf_81_se_sigue_por_otro_camino_desde_un_turno() {
@@ -1148,6 +1242,7 @@ mod pruebas {
             agente: None,
             ciego: false,
             ensaya: None,
+            despues_de: Vec::new(),
             pull: None,
             desde: None,
             repositorio: None,
@@ -1225,6 +1320,7 @@ mod pruebas {
             agente: None,
             ciego: false,
             ensaya: None,
+            despues_de: Vec::new(),
             pull: None,
             desde: None,
             repositorio: None,
@@ -1305,6 +1401,7 @@ mod pruebas {
                 agente: None,
                 ciego: false,
                 ensaya: None,
+                despues_de: Vec::new(),
                 pull: None,
                 desde: None,
                 repositorio: repositorio.cloned(),
@@ -1383,6 +1480,7 @@ mod pruebas {
             ensaya: None,
             agente: None,
             ciego: false,
+            despues_de: Vec::new(),
             pull: None,
             desde: None,
             repositorio: None,

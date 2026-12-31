@@ -3,9 +3,11 @@
 use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use crate::adaptadores::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, es_limite, exigir_version, texto_de};
 use crate::encerrada::{self, por_abrir};
+use crate::previas;
 use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
+use contratos::capacidades::DeCuenta;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
 use serde_json::{Map, Value, json};
@@ -24,6 +26,9 @@ const VERSION_MINIMA: [u32; 3] = [0, 180, 0];
 const SIN_REVISAR: &str = "Malacate no pudo revisar esto y no se hizo. Avisa a la persona.";
 /// Con ella recibe el conector su llave. Su nombre hace que Codex no se la pase a lo que corre.
 const LLAVE: &str = "MALACATE_TOKEN";
+
+/// De cien en cien. Más viejas que esas no se ofrecen.
+const PAGINAS_DE_PREVIAS: usize = 20;
 
 pub struct MotorCodex {
     pub aislamiento: Arc<dyn Aislamiento>,
@@ -76,6 +81,20 @@ impl Motor for MotorCodex {
         true
     }
 
+    fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
+        let (mut suyas, mut cursor) = (Vec::new(), None);
+        for _ in 0..20 {
+            let params = json!({"limit": 100, "cursor": cursor});
+            let (pagina, sigue) = preguntar("app/list", params, leer_de_cuenta)?;
+            suyas.extend(pagina);
+            cursor = sigue;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        Ok(suyas)
+    }
+
     fn del_filtro(&self, dicho: &str) -> Option<Accion> {
         let dicho: Value = serde_json::from_str(dicho).unwrap_or_default();
         let dato = &dicho["tool_input"];
@@ -94,7 +113,12 @@ impl Motor for MotorCodex {
             },
             otra => {
                 let (servidor, nombre) = otra.strip_prefix("mcp__")?.split_once("__")?;
-                Accion::Herramienta { nombre: format!("{servidor}/{nombre}") }
+                match de_la_cuenta(servidor, nombre) {
+                    Some((conector, herramienta)) => {
+                        Accion::Conector { conector, herramienta, datos: dato.to_string() }
+                    }
+                    None => Accion::Herramienta { nombre: format!("{servidor}/{nombre}") },
+                }
             }
         })
     }
@@ -122,6 +146,26 @@ impl Motor for MotorCodex {
             traductor.nota = encerrado.map(|e| e.nota.clone());
             traductor
         })
+    }
+
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        let mut todas = Vec::new();
+        let mut cursor = None::<String>;
+        for _ in 0..PAGINAS_DE_PREVIAS {
+            let params = json!({"limit": 100, "modelProviders": [], "cursor": cursor});
+            let (pagina, sigue) = preguntar("thread/list", params, previas::codex::leer_lista)?;
+            todas.extend(pagina);
+            cursor = sigue;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        Ok(Some(todas))
+    }
+
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let params = json!({"threadId": id, "includeTurns": true});
+        preguntar("thread/read", params, previas::codex::leer_una)?.ok_or_else(|| previas::no_esta(id))
     }
 }
 
@@ -196,6 +240,32 @@ fn preguntar<T>(metodo: &str, params: Value, leer: fn(&Value) -> T) -> Result<T,
     })
 }
 
+/// Una de la cuenta que eligió la persona. Codex no la consulta: antes de cada uso pregunta el filtro.
+const ELEGIDA: &str = r#"{enabled=true,default_tools_approval_mode="approve"}"#;
+
+/// Todos los conectores de la cuenta son un solo servidor: `codex_apps/notas__buscar`.
+fn de_la_cuenta(servidor: &str, herramienta: &str) -> Option<(String, String)> {
+    if servidor != "codex_apps" {
+        return None;
+    }
+    let (suyo, herramienta) = herramienta.split_once("__").unwrap_or(("Aplicaciones", herramienta));
+    Some((format!("{} · cuenta de ChatGPT", suyo.replace(['_', '/'], " ").trim()), herramienta.to_string()))
+}
+
+/// La lista trae también los que se podrían conectar: solo cuentan los que ya lo están.
+fn leer_de_cuenta(resultado: &Value) -> (Vec<DeCuenta>, Option<String>) {
+    let uno = |a: &Value| {
+        Some(DeCuenta {
+            id: a["id"].as_str()?.into(),
+            nombre: a["name"].as_str()?.into(),
+            direccion: String::new(),
+            listo: a["isEnabled"] != false,
+        })
+    };
+    let suyas = lista(&resultado["data"]).iter().filter(|a| a["isAccessible"] == true);
+    (suyas.filter_map(uno).collect(), texto(&resultado["nextCursor"]))
+}
+
 fn lista(valor: &Value) -> &[Value] {
     valor.as_array().map_or(&[], Vec::as_slice)
 }
@@ -267,7 +337,7 @@ fn toml(valor: &str) -> String {
 }
 
 /// `None` para lo que no es una acción, como el razonamiento.
-fn que_hace(item: &Value) -> Option<String> {
+pub(crate) fn que_hace(item: &Value) -> Option<String> {
     let t = |campo: &str| item[campo].as_str().unwrap_or_default();
     Some(match item["type"].as_str()? {
         "commandExecution" => format!("comando: {}", sin_consola(t("command")).chars().take(400).collect::<String>()),
@@ -285,7 +355,10 @@ fn que_hace(item: &Value) -> Option<String> {
                 .collect();
             format!("archivos: {}", cambios.join(", "))
         }
-        "mcpToolCall" => format!("herramienta: {}/{}", t("server"), t("tool")),
+        "mcpToolCall" => match de_la_cuenta(t("server"), t("tool")) {
+            Some((conector, suya)) => format!("herramienta: {conector}: {suya}"),
+            None => format!("herramienta: {}/{}", t("server"), t("tool")),
+        },
         "webSearch" => format!("búsqueda: {}", t("query")),
         _ => return None,
     })
@@ -455,6 +528,9 @@ struct Traductor {
     /// El encierro bloqueó algo y Codex todavía no pide permiso.
     bloqueo: bool,
     empujado: bool,
+    /// El mensaje que se le mandó a medio turno y todavía no acepta: su número de petición y su id.
+    agregando: Option<(u64, String)>,
+    peticiones: u64,
     ventanas: Vec<Ventana>,
     /// Total del hilo antes de este turno, si se conoce.
     base: Option<UsoAnotado>,
@@ -486,11 +562,18 @@ impl Traductor {
             config: Map::new(),
             bloqueo: false,
             empujado: false,
+            agregando: None,
+            peticiones: 100,
             ventanas: Vec::new(),
             total: None,
             suma: [None; 5],
             usos: Usos::default(),
         }
+    }
+
+    /// Los que se le pasan. Nadie preguntaría sin el filtro: Codex los usa sin consultar.
+    fn de_cuenta(&self) -> impl Iterator<Item = &DeCuenta> {
+        self.pedido.de_cuenta.iter().filter(|_| self.pedido.filtro.is_some())
     }
 
     fn frenado(&self) -> bool {
@@ -569,6 +652,10 @@ impl Traductor {
     }
 
     fn respuesta(&mut self, m: &Value) -> Paso {
+        if let Some((_, id)) = self.agregando.take_if(|(n, _)| m["id"] == *n) {
+            let evento = if m["error"].is_null() { EventoMotor::Agregado(id) } else { EventoMotor::NoAgregado(id) };
+            return Paso { eventos: vec![evento], enviar: Vec::new() };
+        }
         if let Some(error) = m.get("error") {
             // Un fallo al interrumpir o al empujar no cambia nada: el turno sigue su curso.
             if m["id"] == 4 || m["id"] == 5 {
@@ -929,8 +1016,9 @@ impl Traductor {
                 let (cual, herramienta) = if propio {
                     de_malacate(t("tool"), &self.pedido.ofrecidas)
                 } else {
-                    let cual = Cual::nuevo(ClaseDeUso::Conector, t("server"), item["pluginId"].as_str());
-                    (cual, t("tool").to_string())
+                    let suya = de_la_cuenta(t("server"), t("tool"));
+                    let (servidor, suya) = suya.unwrap_or((t("server").into(), t("tool").into()));
+                    (Cual::nuevo(ClaseDeUso::Conector, &servidor, item["pluginId"].as_str()), suya)
                 };
                 self.usos.usa(PRINCIPAL, id, cual, Some(&herramienta));
             }
@@ -1001,7 +1089,10 @@ impl crate::sesion::Traductor for Traductor {
         let mut apagadas = Vec::new();
         if self.frenado() {
             // Los conectores y complementos personales podrían aprobar o actuar solos.
-            apagadas.extend(["apps", "plugins"]);
+            apagadas.push("plugins");
+            if self.de_cuenta().next().is_none() {
+                apagadas.push("apps");
+            }
             // Su búsqueda web no consulta.
             ajustes.push(r#"web_search="disabled""#.into());
             if !self.encerrada() {
@@ -1018,6 +1109,10 @@ impl crate::sesion::Traductor for Traductor {
                 ajustes.push(format!(r#"hooks.PreToolUse=[{{matcher=".*",hooks=[{gancho}]}}]"#));
             }
             None => apagadas.push("hooks"),
+        }
+        let elegidas: Vec<String> = self.de_cuenta().map(|d| format!("{}={ELEGIDA}", toml(&d.id))).collect();
+        if !elegidas.is_empty() {
+            ajustes.push(format!("apps={{_default={{enabled=false}},{}}}", elegidas.join(",")));
         }
         argumentos.extend(apagadas.into_iter().flat_map(|a| ["--disable".to_string(), a.into()]));
         if let Some(a) = &self.pedido.ayudantes {
@@ -1095,6 +1190,20 @@ impl crate::sesion::Traductor for Traductor {
         }
     }
 
+    fn agregar(&mut self, id: &str, texto: &str) -> Vec<Value> {
+        // Un turno que acaba en formato, o de un revisor, contesta solo a lo que se le pidió.
+        let cabe = self.pedido.formato.is_none() && self.pedido.revisor.is_none();
+        let (Some(hilo), Some(turno)) = (&self.hilo, &self.turno) else { return Vec::new() };
+        if !cabe || self.interrumpido || self.terminado || self.agregando.is_some() {
+            return Vec::new();
+        }
+        self.peticiones += 1;
+        self.agregando = Some((self.peticiones, id.into()));
+        let input = json!([{"type": "text", "text": texto}]);
+        let params = json!({"threadId": hilo, "expectedTurnId": turno, "input": input});
+        vec![json!({"id": self.peticiones, "method": "turn/steer", "params": params})]
+    }
+
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
         if self.terminado { Vec::new() } else { self.consumo().into_iter().chain(self.usos.sacar()).collect() }
     }
@@ -1122,6 +1231,8 @@ mod pruebas {
             revisor: None,
             skills: Vec::new(),
             ofrecidas: Vec::new(),
+            de_cuenta: Vec::new(),
+            sin_archivos: false,
         }
     }
 
@@ -1302,6 +1413,36 @@ mod pruebas {
 
     fn consumo(eventos: &[EventoMotor]) -> Vec<&Consumo> {
         eventos.iter().filter_map(|e| if let EventoMotor::Consumo(c) = e { Some(c) } else { None }).collect()
+    }
+
+    #[test]
+    fn rf_122_de_la_cuenta_entran_solo_las_elegidas() {
+        let notas =
+            |id: &str| DeCuenta { id: id.into(), nombre: "Notas".into(), direccion: String::new(), listo: true };
+        let con = |filtro| {
+            let mut p = con_filtro(Modo::Auto);
+            p.de_cuenta = vec![notas("a-1"), notas("b")];
+            p.filtro = if filtro { p.filtro } else { None };
+            let args = Traductor::nuevo(p).argumentos();
+            let apagado = args.windows(2).any(|a| a == ["--disable", "apps"]);
+            (apagado, args.into_iter().find(|a| a.starts_with("apps=")))
+        };
+        assert_eq!(con(false), (true, None), "nadie preguntaría");
+        let uno = r#"{enabled=true,default_tools_approval_mode="approve"}"#;
+        assert_eq!(con(true), (false, Some(format!(r#"apps={{_default={{enabled=false}},"a-1"={uno},"b"={uno}}}"#))));
+
+        let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        let dicho =
+            json!({"cwd": "/p", "tool_name": "mcp__codex_apps__mis_notas__buscar", "tool_input": {"texto": "ayer"}});
+        let usa = Accion::Conector {
+            conector: "mis notas · cuenta de ChatGPT".into(),
+            herramienta: "buscar".into(),
+            datos: r#"{"texto":"ayer"}"#.into(),
+        };
+        assert_eq!(motor.del_filtro(&dicho.to_string()), Some(usa));
+        let pagina = json!({"data": [{"id": "a", "name": "Notas", "isAccessible": true, "isEnabled": true},
+            {"id": "b", "name": "Otra", "isAccessible": false}], "nextCursor": "2"});
+        assert_eq!(leer_de_cuenta(&pagina), (vec![notas("a")], Some("2".into())));
     }
 
     #[test]
@@ -2061,6 +2202,13 @@ mod pruebas {
     }
 
     #[test]
+    #[ignore = "usa la CLI instalada y los conectores de tu cuenta, sin usar ninguno ni enviar mensajes"]
+    fn consulta_los_conectores_de_la_cuenta() {
+        let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        println!("{:#?}", motor.de_cuenta().unwrap());
+    }
+
+    #[test]
     fn rf_88_anota_conectores_y_las_skills_que_lee() {
         use crate::adaptadores::usos::pruebas::{cortas, de};
         use ClaseDeUso::*;
@@ -2097,5 +2245,59 @@ mod pruebas {
             ]
         );
         assert_eq!(usos[1].tokens.as_ref().unwrap()[0].salida, Some(3));
+    }
+
+    #[test]
+    fn rf_116_lo_agregado_va_al_turno_en_marcha() {
+        for acepta in [true, false] {
+            let mut t = Traductor::nuevo(pedido(Modo::Auto));
+            t.abrir();
+            assert!(t.agregar("7", "antes de abrir").is_empty());
+            t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            t.leer(&hilo_abierto());
+            t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
+            let va = t.agregar("7", "que diga la fecha");
+            assert_eq!((&va[0]["method"], &va[0]["params"]["expectedTurnId"]), (&json!("turn/steer"), &json!("t1")));
+            assert!(t.agregar("8", "otro").is_empty(), "de a uno");
+            let respuesta = if acepta {
+                json!({"id": va[0]["id"], "result": {"turnId": "t1"}})
+            } else {
+                json!({"id": va[0]["id"], "error": {"message": "no active turn to steer"}})
+            };
+            let esperado = if acepta { EventoMotor::Agregado("7".into()) } else { EventoMotor::NoAgregado("7".into()) };
+            assert_eq!(t.leer(&respuesta).eventos, [esperado]);
+            t.interrumpir();
+            assert!(t.agregar("9", "tarde").is_empty());
+        }
+    }
+
+    fn revisar_agregado(eventos: &[EventoMotor], al_final: bool) {
+        let donde = |que: &EventoMotor| eventos.iter().position(|e| e == que);
+        let tomo = donde(&EventoMotor::Agregado("77".into())).unwrap_or_else(|| panic!("no lo tomó: {eventos:?}"));
+        let acabo = eventos.iter().position(|e| matches!(e, EventoMotor::AccionTermina { bien: true, .. })).unwrap();
+        assert!(!al_final || tomo > acabo, "{eventos:?}");
+        assert_eq!(eventos.iter().filter(|e| e.termina()).count(), 1);
+        assert_eq!(eventos.last(), Some(&EventoMotor::Fin), "{eventos:?}");
+        let ultimo = super::super::de_mentira::recibido().pop().unwrap().to_string();
+        assert!(ultimo.contains("que lleve la fecha"), "no le llegó al modelo");
+    }
+
+    #[test]
+    #[ignore = "usa la CLI instalada con un modelo de mentira y sin cuenta; no gasta"]
+    fn la_cli_de_verdad_toma_lo_agregado() {
+        use super::super::de_mentira;
+        let suya = std::env::var("CODEX_HOME").expect("usaría tu cuenta");
+        let config = std::fs::read_to_string(std::path::Path::new(&suya).join("config.toml")).unwrap();
+        assert!(config.contains("127.0.0.1:11434"), "usaría tu cuenta");
+        let _turno = de_mentira::TURNO.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        de_mentira::encender();
+        let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        for al_final in [false, true] {
+            let carpeta = de_mentira::proyecto();
+            de_mentira::recibido();
+            let pedido =
+                de_mentira::pedido(carpeta.path(), Modo::SinFreno, r#"usa exec_command {"cmd": "sleep 2; echo ya"}"#);
+            revisar_agregado(&de_mentira::turno_agregando(&motor, pedido, al_final), al_final);
+        }
     }
 }

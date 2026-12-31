@@ -810,7 +810,7 @@ button.nudo-titulo {
   list-style: none;
 }
 
-.hilos-proyecto button {
+.hilos-proyecto button:not(.boton) {
   display: grid;
   gap: 2px;
   width: 100%;
@@ -825,7 +825,7 @@ button.nudo-titulo {
   cursor: pointer;
 }
 
-.hilos-proyecto button:hover {
+.hilos-proyecto button:not(.boton):hover {
   background: var(--hundido);
 }
 
@@ -834,4 +834,38 @@ button.nudo-titulo {
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+ul.encadenados {
+  align-self: stretch;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+ul.encadenados li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 0;
+  border-top: 1px solid var(--linea-suave);
+}
+
+ul.encadenados li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+ul.encadenados li > div + div {
+  flex-direction: row;
+  gap: 8px;
+}
+
+ul.encadenados .proyectos-estado > span:nth-child(2) {
+  white-space: normal;
 }

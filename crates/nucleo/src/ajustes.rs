@@ -19,8 +19,12 @@ const ESCRITORIO: &str = "escritorio";
 const NUBE: &str = "nube";
 const BUSCAR_VERSIONES: &str = "buscar_versiones";
 const AVISAR: &str = "avisar";
+const SEGUNDO_PLANO: &str = "segundo_plano";
+const CONTAR: &str = "contar_cada_hilo";
+const PESADOS: &str = "pesados_a_la_vez";
 const VISTA: &str = "vista";
 const HILOS_MAXIMOS: u8 = 8;
+const PESADOS_MAXIMOS: u8 = 4;
 
 fn nombre(apariencia: Apariencia) -> &'static str {
     match apariencia {
@@ -58,6 +62,12 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
         nube: leer(NUBE)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.nube),
         buscar_versiones: leer(BUSCAR_VERSIONES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.buscar_versiones),
         avisar: leer(AVISAR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.avisar),
+        segundo_plano: leer(SEGUNDO_PLANO)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.segundo_plano),
+        contar_cada_hilo: leer(CONTAR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.contar_cada_hilo),
+        pesados_a_la_vez: leer(PESADOS)?
+            .and_then(|a| a.parse().ok())
+            .filter(|n| *n <= PESADOS_MAXIMOS)
+            .unwrap_or(inicial.pesados_a_la_vez),
     })
 }
 
@@ -82,6 +92,9 @@ pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> 
         (NUBE, ajustes.nube.to_string()),
         (BUSCAR_VERSIONES, ajustes.buscar_versiones.to_string()),
         (AVISAR, ajustes.avisar.to_string()),
+        (SEGUNDO_PLANO, ajustes.segundo_plano.to_string()),
+        (CONTAR, ajustes.contar_cada_hilo.to_string()),
+        (PESADOS, ajustes.pesados_a_la_vez.min(PESADOS_MAXIMOS).to_string()),
     ];
     base.con(|c| {
         let mut guardar = c.prepare("INSERT OR REPLACE INTO ajustes (clave, valor) VALUES (?1, ?2)")?;

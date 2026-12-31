@@ -10,7 +10,7 @@ const t = textos.instrucciones;
 const lector = (mas: Partial<Lector> = {}): Lector => ({ ia: "Claude", carga: "Sola", solas: 0, abiertas: 0, entregadas: 0, ultima: null, ...mas });
 const archivo = (mas: Partial<ArchivoDeIa> = {}): ArchivoDeIa => ({ repositorio: "/p/Uno", ruta: "CLAUDE.md", clase: "Instrucciones", bytes: 10, estado: "Nuevo", lectores: [lector()], ...mas });
 const propuesta = (id: number, que: QueDice, mas: Partial<Propuesta> = {}): Propuesta => ({ id, proyecto: 1, repositorio: "/p/Uno", archivo: "CLAUDE.md", que, cita: "- cita", encendida: false, vieja: false, ...mas });
-const trae = (mas: Partial<DelProyecto> = {}): DelProyecto => ({ archivos: [archivo()], propuestas: [], por_interpretar: ["CLAUDE.md"], tokens: 1200, dijo_no: false, en_marcha: null, ...mas });
+const trae = (mas: Partial<DelProyecto> = {}): DelProyecto => ({ manda: "Archivos", archivos: [archivo()], propuestas: [], por_interpretar: ["CLAUDE.md"], tokens: 1200, dijo_no: false, en_marcha: null, ...mas });
 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
@@ -110,4 +110,24 @@ test("RF-86: rf_86_al_agregar_un_proyecto_con_archivos_se_ensenan", async () => 
   await usuario.click(within(screen.getByRole("form", { name: textos.proyectos.agregar })).getByRole("button", { name: textos.proyectos.agregar }));
   expect(await screen.findByRole("button", { name: t.si })).toBeTruthy();
   expect(puente.interpretarArchivos).not.toHaveBeenCalled();
+});
+
+test("RF-121: rf_121_se_ve_quien_la_lee_aunque_este_apagada_y_se_puede_cambiar", async () => {
+  const lectores = [lector(), lector({ ia: "Codex", carga: "No" })];
+  const apagada = propuesta(1, { tipo: "Instruccion", dato: { texto: "Responde en inglés" } });
+  const encendida = propuesta(2, { tipo: "Instruccion", dato: { texto: "Usa pnpm" } }, { encendida: true });
+  const suyo = { archivos: [archivo({ lectores })], propuestas: [apagada, encendida], por_interpretar: [] };
+  const { usuario, puente } = await abrir({ archivosDeIa: trae(suyo) });
+  expect(await screen.findByText(t.igualLaLee("Claude", "CLAUDE.md"))).toBeTruthy();
+  expect(screen.getAllByText(/^Apagada, pero/)).toHaveLength(1);
+  const mando = within(screen.getByRole("group", { name: t.manda }));
+  expect(mando.getByRole<HTMLInputElement>("radio", { name: new RegExp(t.mandan.Archivos.titulo) }).checked).toBe(true);
+
+  // Ya nadie carga el archivo: apagada es apagada.
+  const sinCargar = lectores.map((l) => ({ ...l, carga: "No" as const }));
+  puente.archivosDeIa.mockResolvedValue(trae({ ...suyo, manda: "Encendido", archivos: [archivo({ lectores: sinCargar })], propuestas: [apagada, { ...encendida, encendida: false }] }));
+  await usuario.click(mando.getByRole("radio", { name: new RegExp(t.mandan.Encendido.titulo) }));
+  expect(puente.mandarArchivos).toHaveBeenCalledWith(1, "Encendido");
+  expect(await screen.findByText(t.nadaEncendido)).toBeTruthy();
+  expect(screen.queryByText(/^Apagada, pero/)).toBeNull();
 });

@@ -13,6 +13,8 @@ mod windows;
 pub use foto::Foto;
 pub use manejador::{Boton, EnPantalla, Gesto, Manejador, Marco};
 pub use teclas::Tecla;
+#[cfg(windows)]
+pub use windows::fotografiar;
 
 use contratos::capacidades::Ofrecida;
 use contratos::delegacion::Dicho;

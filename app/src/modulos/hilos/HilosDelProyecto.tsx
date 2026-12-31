@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Hilo } from "../../contratos";
 import { textos } from "../../textos/es";
 import type { Marca } from "../../ui/estados";
@@ -13,8 +14,8 @@ const GRUPOS: { nombre: string; marcas: Marca[] }[] = [
 ];
 
 /** Junto al chat principal: en qué va cada hilo, agrupado por lo que pide de la persona. */
-export function HilosDelProyecto({ hilos, alVer }: { hilos: HiloConMarca[]; alVer: (hilo: Hilo) => void }) {
-  if (!hilos.length) return null;
+export function HilosDelProyecto({ hilos, esperan, cuantos, alVer }: { hilos: HiloConMarca[]; /** Los que empiezan después. */ esperan: ReactNode; cuantos: number; alVer: (hilo: Hilo) => void }) {
+  if (!hilos.length && !cuantos) return null;
   return (
     <section className="hilos-proyecto" aria-label={t.panel}>
       {GRUPOS.map(({ nombre, marcas }) => {
@@ -42,6 +43,14 @@ export function HilosDelProyecto({ hilos, alVer }: { hilos: HiloConMarca[]; alVe
           )
         );
       })}
+      {cuantos > 0 && (
+        <div>
+          <h2>
+            {textos.encadenados.titulo} <span>{cuantos}</span>
+          </h2>
+          {esperan}
+        </div>
+      )}
     </section>
   );
 }

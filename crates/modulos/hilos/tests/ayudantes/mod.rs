@@ -27,11 +27,11 @@ fn encargo(titulo: &str, solo_lectura: bool) -> Encargo {
     }
 }
 
-fn sesion(id: &str) -> Paso {
+pub fn sesion(id: &str) -> Paso {
     Paso::Emite(EventoMotor::Sesion(id.into()))
 }
 
-fn falla() -> Paso {
+pub fn falla() -> Paso {
     Paso::Emite(EventoMotor::Error("se cayó".into()))
 }
 
@@ -45,25 +45,25 @@ fn padre(mundo: &Mundo, final_: Paso) -> Llave {
 }
 
 /// Un guion que deja al que lo reciba trabajando.
-fn ocupado(mundo: &Mundo) -> Llave {
+pub fn ocupado(mundo: &Mundo) -> Llave {
     let llave = Llave::default();
     mundo.claude.guion(vec![sesion("a"), Paso::Espera(llave.clone()), texto("hecho"), fin()]);
     llave
 }
 
-fn hilo(hilos: &ModuloHilos, id: i64) -> Hilo {
+pub fn hilo(hilos: &ModuloHilos, id: i64) -> Hilo {
     hilos.todos(1).unwrap().into_iter().find(|h| h.id == id).unwrap()
 }
 
-fn quieto(mundo: &Mundo, id: i64) {
+pub fn quieto(mundo: &Mundo, id: i64) {
     esperar("que acabe", || mundo.hilos.cola(id).unwrap().is_empty() && hilo(&mundo.hilos, id).estado == Estado::Listo);
 }
 
-fn pedido(mundo: &Mundo, n: usize) -> Pedido {
+pub fn pedido(mundo: &Mundo, n: usize) -> Pedido {
     mundo.claude.registro.recibidos.lock().unwrap()[n].clone()
 }
 
-fn pedidos(mundo: &Mundo) -> usize {
+pub fn pedidos(mundo: &Mundo) -> usize {
     mundo.claude.registro.mensajes().len()
 }
 
@@ -574,21 +574,23 @@ fn el_permiso_de_un_ayudante_queda_pendiente_con_su_hilo() {
     quieto(&mundo, id);
 }
 
-fn parte(titulo: &str) -> Parte {
+pub fn parte(titulo: &str) -> Parte {
     Parte {
         titulo: titulo.into(),
         objetivo: "haz esto".into(),
         tarea: Tarea::Implementar,
         archivos: vec![],
         nivel: None,
+        despues_de: vec![],
     }
 }
 
-fn nuevo(titulo: &str) -> Nuevo {
+pub fn nuevo(titulo: &str) -> Nuevo {
     Nuevo {
         agente: None,
         ciego: false,
         ensaya: None,
+        despues_de: Vec::new(),
         pull: None,
         desde: None,
         repositorio: None,
@@ -780,17 +782,23 @@ fn rf_51_no_puede_mas_que_quien_lo_pide() {
     assert!(matches!(mundo.hilos.delegar(mundo.hilo, pide("Nadie")), Err(ErrorDelegar::Invalido(_))));
 }
 
-fn con_archivos(titulo: &str, archivo: &str) -> Parte {
+pub fn con_archivos(titulo: &str, archivo: &str) -> Parte {
     Parte { archivos: vec![archivo.into()], ..parte(titulo) }
 }
 
 /// El proyecto deja que el chat principal abra hilos, y ya trabaja hasta que se abra la llave.
-fn dirige(mundo: &Mundo) -> Llave {
+pub fn dirige(mundo: &Mundo) -> Llave {
     mundo.proyectos.hilos(AbrirHilos::Solo);
     padre(mundo, fin())
 }
 
-fn retomas(mundo: &Mundo) -> usize {
+/// Que el principal cuente solo cuando acaben todos.
+pub fn al_final(mundo: &Mundo) {
+    let ajustes = contratos::ajustes::Ajustes { contar_cada_hilo: false, ..Default::default() };
+    nucleo::guardar_ajustes(&mundo.base, &ajustes).unwrap();
+}
+
+pub fn retomas(mundo: &Mundo) -> usize {
     mundo.contenidos().iter().filter(|c| matches!(c, Contenido::Retoma(_))).count()
 }
 
@@ -941,7 +949,7 @@ fn rf_103_el_principal_solo_manda_en_lo_que_le_toca() {
     let escribe = |a| mundo.hilos.escribir_a_hilo(mundo.hilo, a, "sigue");
     // Con permiso, los mira pero no los dirige.
     assert!(matches!(escribe(de_la_persona), Err(ErrorDelegar::Invalido(_))));
-    assert_eq!(mundo.hilos.ver_hilos(mundo.hilo).unwrap().len(), 1);
+    assert_eq!(mundo.hilos.ver_hilos(mundo.hilo).unwrap().hilos.len(), 1);
     mundo.proyectos.hilos(AbrirHilos::Solo);
     for malo in [mundo.hilo, 99] {
         assert!(matches!(escribe(malo), Err(ErrorDelegar::Invalido(_))));
@@ -1084,6 +1092,7 @@ fn rf_127_el_hilo_cuenta_sus_fallos_y_recuerda_su_trabajo() {
     let mundo = Mundo::nuevo();
     let quien = Envio { ia: None, modelo: None, esfuerzo: None, ..envio("arregla el pago") };
     let nuevo = |tarea| Nuevo {
+        despues_de: vec![],
         titulo: "Pago".into(),
         repositorio: None,
         envio: Envio { tarea, ..quien.clone() },
@@ -1181,6 +1190,7 @@ fn rf_130_el_nivel_llega_al_balanceador_y_sube_tras_dos_fallos() {
     assert_eq!(tabla.iter().map(|p| (p.nivel, p.opciones.len())).collect::<Vec<_>>(), Nivel::TODOS.map(|n| (n, 4)));
 
     let nuevo = Nuevo {
+        despues_de: vec![],
         titulo: "Pago".into(),
         repositorio: None,
         envio: Envio { nivel: Some(Nivel::Ligero), ..quien.clone() },

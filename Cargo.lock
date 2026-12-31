@@ -1183,6 +1183,7 @@ name = "ensayo"
 version = "0.3.1"
 dependencies = [
  "aislamiento",
+ "capacidades",
  "contratos",
  "motores",
  "nucleo",
@@ -2923,6 +2924,7 @@ version = "0.3.1"
 dependencies = [
  "contratos",
  "rusqlite",
+ "serde_json",
  "sysinfo",
  "tempfile",
 ]

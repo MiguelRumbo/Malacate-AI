@@ -11,6 +11,7 @@ import { Pestanas } from "../../ui/Pestanas";
 import { Codigo, numeroDe, useAjuste } from "../../ui/Codigo";
 import { Deshacer } from "./Deshacer";
 import { Notas } from "./Notas";
+import { ElRecorrido } from "./ElRecorrido";
 import "./cambios.css";
 
 const t = textos.cambios;
@@ -70,6 +71,21 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
       </div>
       <Deshacer puente={puente} hilo={hilo} ocupado={ocupado} version={version} alCambiar={releer} />
       {error ? <p role="alert">{error}</p> : !cambios ? <p>{t.leyendo}</p> : !archivos.length && <p>{t.vacio}</p>}
+      {archivos.length > 0 && (
+        <ElRecorrido
+          puente={puente}
+          hilo={hilo}
+          version={version}
+          ocupado={ocupado}
+          alAbrir={({ ruta }) => {
+            const suya = archivos.findIndex((a) => a.ruta === ruta);
+            if (suya < 0) return setFallo(t.noEsta(visible(ruta)));
+            setCuantos((n) => Math.max(n, suya + 1));
+            setAbiertos([...new Set([...vistos, ruta])]);
+            requestAnimationFrame(() => document.getElementById(`cambio-${suya}`)?.scrollIntoView({ block: "start" }));
+          }}
+        />
+      )}
       {archivos.length > 0 && revisores.length > 0 && (
         <Menu
           etiqueta={t.revisar.etiqueta}
@@ -81,8 +97,8 @@ export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, 
       )}
       {archivos.length > 0 && (
         <ul className="cambios-lista por-archivo" aria-label={t.archivos}>
-          {archivos.slice(0, cuantos).map((a) => (
-            <li key={a.ruta}>
+          {archivos.slice(0, cuantos).map((a, i) => (
+            <li key={a.ruta} id={`cambio-${i}`}>
               <button
                 type="button"
                 aria-expanded={vistos.includes(a.ruta)}

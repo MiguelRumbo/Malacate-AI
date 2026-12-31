@@ -56,6 +56,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
 | Consumo y horarios | Revelan cuándo, cuánto y con qué trabaja la persona | Solo números y los nombres de skills, plugins, conectores, herramientas y subagentes, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
 | Importar registros de una CLI | Se leen conversaciones de otros proyectos | Opcional y por proyecto; lista fija de campos numéricos | RF-65 |
+| Traer una conversación de fuera | Una IA ve lo de otro proyecto, o una clave que salió en la terminal | Solo entra al proyecto de su carpeta, y se revisa otra vez al traerla; sin salidas de comandos; secretos tapados; no se envía hasta que la persona escribe | RF-118 |
 | Archivos adjuntos | Un secreto o un archivo privado llega a una empresa no deseada | Aviso antes de guardar y elección de IAs por archivo; la apagada no ve ni el nombre | RF-54 |
 | Archivos adjuntos | Abrirlos deja a la IA salir de su copia | Solo lectura, con la ruta resuelta, y solo con programas que nada más leen | RF-54 |
 | Hábitos guardados | Se conserva más de lo que la persona espera | Solo conteos, en este equipo, visibles y borrables | RF-53 |
@@ -84,6 +85,9 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Conectores | Su respuesta da órdenes a la IA | Viaja marcada como información; cada uso pregunta con los datos a la vista | RF-50 |
 | Conectores | Una herramienta permitida cambia lo que hace | Si cambia su descripción, se olvida el permiso y se rechaza ese uso | RF-50 |
 | Skills | Un enlace lleva a la IA a leer otra parte del equipo | Se copia sin enlaces ni credenciales, y la IA solo la puede leer | RF-50 |
+| Plugins de una IA | Sus ganchos o servidores corren sin que nadie pregunte | Encerrada, Claude en Windows los recibe sin ellos; Codex y Copilot no los abren y solo leen sus skills | RF-119 |
+| Agentes de Codex | Traen servidores con sus claves | Entran en una copia sin esa parte | RF-119 |
+| Conectores de la cuenta | Una IA en Auto lee el correo | Nacen apagados, se eligen por proyecto y cada uso pregunta; sin el filtro no se abren | RF-122 |
 | Agentes | Un agente da más permisos que quien lo pide, o lo trae un repositorio | Vale el modo más estricto; el de un repositorio llega apagado, con sus instrucciones a la vista, y nunca en Acceso completo | RF-51, RF-86 |
 | Archivos de IA del proyecto | Un repositorio se da permisos escribiéndolos en su `CLAUDE.md` | Todo llega apagado; un permiso se enciende de uno en uno, con el comando exacto que está en el archivo, y nada de la lista fija se puede encender | RF-86 |
 | Archivos de IA del proyecto | El archivo le da órdenes a la IA que lo interpreta, o ella inventa algo | Trabaja en una carpeta vacía, en Plan y con todo negado; se descarta lo que no cite el archivo | RF-86 |
@@ -93,6 +97,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Pipelines | Un comando no termina, llena el disco o deja algo corriendo | 15 minutos, 64 MB y se corta todo su grupo | RF-60 |
 | Agenda | Gasta la cuota o publica sin nadie delante | Una vez al día por cita, ninguna si la anterior sigue; no hay Acceso completo y lo delicado espera a la persona | RF-76 |
 | Imagen de un mensaje | Enseña algo privado, trae el lugar donde se tomó o no es una imagen | Se avisa que sale del equipo; se vuelve a dibujar sin sus datos ocultos, y el motor solo acepta PNG, JPEG o WebP por su contenido | RF-79 |
+| Foto de una página, antes y después | Enseña algo privado | La IA no la recibe; se queda en este equipo; no se toma si Malacate escribió ahí una contraseña ni de un sitio sin permiso | RF-117 |
 | Nube de una IA | Se va código del trabajo, otras ramas o lo que no está guardado | Viene apagada y cada proyecto dice quién lo recibe; se ve antes; la CLI corre en una copia que solo tiene la rama ya publicada | RF-71 |
 | Nube de una IA | El encargo se vuelve una opción de la CLI, o su salida enseña un enlace falso | Es un solo argumento, y solo se guardan enlaces del sitio de esa IA | RF-71 |
 | Terminal | Una IA o una página escribe en ella, o lee lo que sale | Solo la abre y la usa la ventana principal; lo que pasa ahí no va a ninguna IA ni se guarda. Se puede apagar | RF-75 |
@@ -159,6 +164,8 @@ Nadie los ha aceptado todavía; los decide MiguelRumbo.
 - Con el mouse y el teclado prestados, lo que se hace en la pantalla queda fuera del aislamiento.
 - En Claude falta comprobar con una sesión real: ajustes del repo que ejecutan programas, y `@ruta` o `/comando` dentro del mensaje.
 - **El comando de un pipeline** corre con los permisos de la persona y sin preguntar. Lo escribe ella, pero puede ejecutar un script que la IA acaba de cambiar.
+- **Lo que contesta un conector de la cuenta** le llega a la IA sin pasar por Malacate: no se marca como información ni se le tapan claves ([ADR 0066](adr/0066-conectores-de-la-cuenta.md)).
+- **Un plugin de Claude en Linux** entra completo, de solo lectura: sus ganchos corren, encerrados con ella. En «Abierto» corren sin esa pared, en los dos sistemas.
 - **El programa de un conector** corre con los permisos de la persona y con internet: no se encierra. Puede cambiar lo que hace por dentro sin cambiar su descripción, y con `npx` sin versión fija puede bajar otra.
 - **Lo programado** usa los permisos que la persona ya dio para siempre en ese proyecto, igual que cualquier hilo en Auto.
 - **La terminal** ejecuta lo que se escriba con los permisos de la persona y sin freno, como cualquier terminal. Una IA podría dejar en la carpeta un archivo que se ejecute al correr un comando ahí.

@@ -1,14 +1,15 @@
-import type { Capacidad, Conector, Ia, Skill } from "../contratos";
+import type { Capacidad, Conector, ConectorDeCuenta, Ia, Skill } from "../contratos";
 import type { Puente } from "../puente";
 import { textos } from "../textos/es";
 
-type Suyo = Pick<Puente, "conectores" | "crearConector" | "cambiarConector" | "encenderConector" | "apagarConector" | "skills" | "elegirSkill" | "sumarHallada" | "quitarCapacidad" | "repartirCapacidad" | "enTuEquipo">;
+type Suyo = Pick<Puente, "conectores" | "crearConector" | "cambiarConector" | "encenderConector" | "apagarConector" | "skills" | "elegirSkill" | "sumarHallada" | "quitarCapacidad" | "repartirCapacidad" | "enTuEquipo" | "traerAgente" | "deCuenta" | "buscarDeCuenta" | "usarDeCuenta">;
 
 /** Integraciones en memoria, para ver la app sin su motor. */
 export function capacidadesSimuladas(): Suyo {
   let ultimo = 0;
   const conectores: Conector[] = [];
   const skills: Skill[] = [];
+  const deCuenta: ConectorDeCuenta[] = [];
   const usan = new Map<string, Ia[]>();
   const llave = (proyecto: number, { tipo, dato }: Capacidad) => `${proyecto} ${tipo} ${dato}`;
   const de = (proyecto: number, tipo: Capacidad["tipo"], id: number) => usan.get(llave(proyecto, { tipo, dato: id })) ?? [];
@@ -54,6 +55,17 @@ export function capacidadesSimuladas(): Suyo {
     async repartirCapacidad(proyecto, cual, ias) {
       usan.set(llave(proyecto, cual), ias);
     },
-    enTuEquipo: async () => [{ ia: "Claude", clase: "Plugin", nombre: "revisor@equipo", ficha: null }],
+    enTuEquipo: async () => textos.simulado.trae.map(([ia, clase, nombre, detalle, plugin, llega]) => ({ ia, clase, nombre, detalle, plugin, llega, ficha: null })),
+    traerAgente: async () => {},
+    deCuenta: async () => structuredClone(deCuenta),
+    async buscarDeCuenta() {
+      if (!deCuenta.length) deCuenta.push(...textos.simulado.cuenta.map(([ia, nombre, listo]) => ({ ia, id: nombre, nombre, listo, usa: false })));
+      return [];
+    },
+    async usarDeCuenta(_, ia, id, si) {
+      const suyo = deCuenta.find((c) => c.ia === ia && c.id === id);
+      if (!suyo) throw { tipo: "NoExiste" };
+      suyo.usa = si;
+    },
   };
 }

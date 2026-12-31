@@ -45,6 +45,8 @@ impl Opciones {
             revisor: None,
             skills: Vec::new(),
             ofrecidas: Vec::new(),
+            de_cuenta: Vec::new(),
+            sin_archivos: false,
         }
     }
 }

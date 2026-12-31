@@ -106,7 +106,7 @@ pub fn presentacion(carpeta: &Path) -> Option<(String, String)> {
     (!nombre.is_empty() && !detalle.is_empty()).then_some((nombre, detalle))
 }
 
-fn corto(texto: &str, maximo: usize) -> String {
+pub fn corto(texto: &str, maximo: usize) -> String {
     let visibles = texto.split_whitespace().collect::<Vec<_>>().join(" ");
     visibles.chars().filter(|c| !c.is_control()).take(maximo).collect()
 }

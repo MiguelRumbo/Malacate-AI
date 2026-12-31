@@ -125,6 +125,8 @@ impl Prueba<'_> {
         let motor = self.motores.iter().find(|m| m.ia() == quien.ia);
         let motor = motor.ok_or_else(|| No::Ia("No está instalada.".into()))?;
         let mut sesion = motor.iniciar(Pedido {
+            de_cuenta: Vec::new(),
+            sin_archivos: false,
             proyecto: Some(self.proyecto),
             carpeta: self.carpeta.into(),
             mensaje: texto.into(),
