@@ -237,6 +237,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
+name = "balanceador"
+version = "0.3.1"
+dependencies = [
+ "contratos",
+ "nucleo",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "base64"
 version = "0.21.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2556,6 +2567,7 @@ dependencies = [
  "agentes",
  "aislamiento",
  "aprendizaje",
+ "balanceador",
  "bases",
  "capacidades",
  "comparaciones",

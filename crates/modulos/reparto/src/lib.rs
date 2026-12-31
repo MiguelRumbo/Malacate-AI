@@ -36,6 +36,8 @@ impl Reparto for ModuloReparto {
                 PorQue::APeticion
             } else if sin_cuota(de) {
                 PorQue::SinCuota
+            } else if cambia_por_fallos(caso) && sirven.contains(&de) {
+                PorQue::Fallos
             } else {
                 PorQue::Reglas
             };
@@ -62,22 +64,39 @@ fn sin_preferencia(ia: Ia) -> Candidata {
     Candidata { ia, modelo: None, esfuerzo: None, regla: None }
 }
 
+/// Cambiar de IA sin preguntar es lo que permite el relevo automático.
+fn cambia_por_fallos(caso: &Caso) -> bool {
+    caso.fallos >= FALLOS && caso.relevo.solo
+}
+
 /// En orden de prioridad. El `bool` dice si «otra empresa» quitó alguna.
 fn candidatas(caso: &Caso, sirven: &[Ia], sin_cuota: &dyn Fn(Ia) -> bool) -> (Vec<Candidata>, bool) {
+    let cambia = caso.actual.filter(|_| cambia_por_fallos(caso));
+    // Si lo sencillo falló dos veces, no lo era.
+    let sube = cambia.is_some() && caso.tarea == Some(Tarea::Sencilla);
+    let tarea = if sube { Some(Tarea::Implementar) } else { caso.tarea };
     // La más específica; `min_by_key` se queda con la de más arriba si empatan.
-    let regla = caso.tarea.and_then(|tarea| {
+    let regla = tarea.and_then(|tarea| {
         let valen = || caso.reglas.iter().filter(|r| r.encendida && r.tareas.contains(&tarea));
         // Lo que escribió la persona gana a lo aprendido, aunque sea menos específico.
         let manda_la_persona = valen().any(|r| r.origen == Origen::Persona);
         valen().filter(|r| !manda_la_persona || r.origen != Origen::Aprendida).min_by_key(|r| r.tareas.len())
     });
+    // Lo que escribió la persona y lo que ya se le aprendió ganan a lo publicado.
+    let de_fabrica = regla.is_none_or(|r| r.origen == Origen::Fabrica);
+    let balancea = tarea.is_some() && de_fabrica && caso.sugeridas.iter().any(|s| sirven.contains(&s.ia));
     let vetada = caso.construyo.filter(|_| regla.is_some_and(|r| r.otra_empresa));
     let permitida = |c: &Candidata| vetada != Some(Empresa::de(c.ia, c.modelo.as_deref()));
-    let usa: Vec<Candidata> = regla
-        .into_iter()
-        .flat_map(|r| r.usa.iter().map(|p| preferida(caso, &r.texto, p)))
-        .filter(|c| sirven.contains(&c.ia))
-        .collect();
+    let sugerida = |s: &Sugerida| Candidata {
+        ia: s.ia,
+        modelo: Some(s.modelo.clone()),
+        esfuerzo: s.esfuerzo.clone(),
+        regla: Some(s.por_que.clone()),
+    };
+    let propuestas = caso.sugeridas.iter().filter(|_| balancea).map(sugerida);
+    let de_la_regla = regla.into_iter().filter(|_| !balancea);
+    let de_la_regla = de_la_regla.flat_map(|r| r.usa.iter().map(|p| preferida(caso, &r.texto, p)));
+    let usa: Vec<Candidata> = propuestas.chain(de_la_regla).filter(|c| sirven.contains(&c.ia)).collect();
 
     let pedida = caso.pedida.filter(|ia| sirven.contains(ia));
     let sigue = caso.actual.filter(|ia| !caso.relevo.volver && sirven.contains(ia));
@@ -94,7 +113,16 @@ fn candidatas(caso: &Caso, sirven: &[Ia], sin_cuota: &dyn Fn(Ia) -> bool) -> (Ve
         }
     }
 
-    let resto: Vec<Candidata> = sigue.chain(usa.iter().cloned()).chain(demas).collect();
+    let resto: Vec<Candidata> = match cambia {
+        // La que falló queda al final, por si no hay otra. En lo que era sencillo basta con su modelo fuerte.
+        Some(fallo) => {
+            let (suyas, otras): (Vec<_>, Vec<_>) = usa.iter().cloned().partition(|c| c.ia == fallo);
+            let suyas = suyas.into_iter().filter(|_| sube);
+            let las_demas = demas.iter().filter(|c| c.ia != fallo).cloned();
+            otras.into_iter().chain(suyas).chain(las_demas).chain(sigue).chain(demas.iter().cloned()).collect()
+        }
+        None => sigue.chain(usa.iter().cloned()).chain(demas).collect(),
+    };
     let estorbo = !resto.iter().all(permitida);
     // Lo que pide la persona va primero y ninguna regla lo quita.
     let antes = pedida.map(sin_preferencia);
@@ -136,6 +164,7 @@ mod pruebas {
             agotadas: vec![],
             intentadas: vec![],
             actual: Some(Claude),
+            fallos: 0,
             pedida: None,
             relevo: Relevo::default(),
             tarea: None,
@@ -143,6 +172,7 @@ mod pruebas {
             reglas: vec![],
             modelos: vec![],
             gastado: vec![],
+            sugeridas: vec![],
         }
     }
 
@@ -478,5 +508,115 @@ mod pruebas {
             let decide = de_fabrica().into_iter().find(|r| r.tareas.contains(&cual)).map(|r| r.texto);
             assert_eq!(regla, decide, "{cual:?}");
         }
+    }
+
+    #[test]
+    fn rf_127_tras_dos_fallos_sigue_otra() {
+        let codigo = || de_fabrica().into_iter().next().unwrap();
+        let sencillo = || de_fabrica().into_iter().nth(3).unwrap();
+        let falla =
+            |tarea_, actual, fallos| Caso { actual: Some(actual), fallos, ..tarea(tarea_, vec![codigo(), sencillo()]) };
+        let sigue = |ia, modelo: Option<&str>, regla: Option<Regla>, de: Option<Ia>| Eleccion::Trabaja {
+            ia,
+            modelo: modelo.map(Into::into),
+            esfuerzo: None,
+            regla: regla.map(|r| r.texto),
+            releva: de.map(|de| (de, PorQue::Fallos)),
+        };
+        let casos = [
+            ("uno no basta", falla(Tarea::Implementar, Claude, 1), sigue(Claude, Some("claude-opus-9"), None, None)),
+            (
+                "la siguiente de la regla",
+                falla(Tarea::Implementar, Claude, 2),
+                sigue(Codex, Some("gpt-astra"), Some(codigo()), Some(Claude)),
+            ),
+            (
+                "lo sencillo sube al modelo que programa",
+                falla(Tarea::Sencilla, Codex, 2),
+                sigue(Claude, Some("claude-opus-9"), Some(codigo()), Some(Codex)),
+            ),
+            (
+                "sola en el proyecto, sube de modelo",
+                Caso { permitidas: vec![Codex], ..falla(Tarea::Sencilla, Codex, 2) },
+                sigue(Codex, Some("gpt-astra"), Some(codigo()), None),
+            ),
+            (
+                "fuera de la regla también hay otra",
+                Caso { permitidas: vec![Claude, Antigravity], ..falla(Tarea::Implementar, Claude, 3) },
+                sigue(Antigravity, None, None, Some(Claude)),
+            ),
+            (
+                "sin tarea, la siguiente del proyecto",
+                Caso { fallos: 2, ..caso() },
+                sigue(Codex, None, None, Some(Claude)),
+            ),
+            (
+                "si las otras no tienen cuota, no espera",
+                Caso { agotadas: vec![(Codex, 90), (Antigravity, 90)], ..falla(Tarea::Implementar, Claude, 2) },
+                sigue(Claude, Some("claude-opus-9"), None, None),
+            ),
+            (
+                "sin relevo automático no cambia",
+                Caso { relevo: Relevo { solo: false, ..Relevo::default() }, ..falla(Tarea::Implementar, Claude, 2) },
+                sigue(Claude, Some("claude-opus-9"), None, None),
+            ),
+            (
+                "la que pide la persona gana",
+                Caso { pedida: Some(Claude), ..falla(Tarea::Implementar, Claude, 5) },
+                sigue(Claude, None, None, None),
+            ),
+        ];
+        for (nombre, caso, esperado) in casos {
+            assert_eq!(elegir(&caso), esperado, "{nombre}");
+        }
+    }
+
+    #[test]
+    fn rf_130_el_balanceador_ocupa_el_lugar_de_las_reglas_de_fabrica() {
+        let sugerida = |ia, modelo: &str| Sugerida {
+            ia,
+            modelo: modelo.into(),
+            esfuerzo: Some("high".into()),
+            por_que: format!("por {modelo}"),
+        };
+        let sugeridas =
+            vec![sugerida(Codex, "gpt-6.3-astra"), sugerida(Claude, "sonnet"), sugerida(Antigravity, "gemini")];
+        let con = |cual, reglas| Caso { sugeridas: sugeridas.clone(), ..tarea(cual, reglas) };
+        let trabaja = |ia, modelo: &str, releva| Eleccion::Trabaja {
+            ia,
+            modelo: Some(modelo.into()),
+            esfuerzo: Some("high".into()),
+            regla: Some(format!("por {modelo}")),
+            releva,
+        };
+        let astra = || trabaja(Codex, "gpt-6.3-astra", None);
+        assert_eq!(elegir(&con(Tarea::Implementar, de_fabrica())), astra());
+        // También donde no había regla.
+        assert_eq!(elegir(&con(Tarea::Investigar, de_fabrica())), astra());
+        // Sin cuota, la que sigue.
+        let agotada = Caso { agotadas: vec![(Codex, 90)], ..con(Tarea::Implementar, de_fabrica()) };
+        assert_eq!(elegir(&agotada), trabaja(Claude, "sonnet", None));
+        // Quien construyó no revisa.
+        let revisa = Caso { construyo: Some(Empresa::OpenAi), ..con(Tarea::Revisar, de_fabrica()) };
+        assert_eq!(elegir(&revisa), trabaja(Claude, "sonnet", None));
+        // Lo que escribió la persona o se le aprendió va primero.
+        for origen in [Origen::Persona, Origen::Aprendida] {
+            let mut suya = de_fabrica();
+            suya[0].origen = origen;
+            let eleccion = elegir(&con(Tarea::Implementar, suya));
+            assert!(matches!(eleccion, Eleccion::Trabaja { ia: Claude, esfuerzo: None, .. }), "{eleccion:?}");
+        }
+        // La que ya trabaja sigue, con el modelo que toca; y la que pide la persona no se discute.
+        let sigue = Caso { actual: Some(Claude), ..con(Tarea::Implementar, de_fabrica()) };
+        assert!(
+            matches!(elegir(&sigue), Eleccion::Trabaja { ia: Claude, modelo: Some(m), releva: None, .. } if m == "sonnet")
+        );
+        let pide = Caso { pedida: Some(Antigravity), ..con(Tarea::Implementar, de_fabrica()) };
+        assert!(matches!(elegir(&pide), Eleccion::Trabaja { ia: Antigravity, modelo: None, .. }));
+        // Sin tipo de trabajo no hay nada que balancear.
+        assert!(matches!(
+            elegir(&Caso { tarea: None, ..con(Tarea::Otra, vec![]) }),
+            Eleccion::Trabaja { modelo: None, .. }
+        ));
     }
 }

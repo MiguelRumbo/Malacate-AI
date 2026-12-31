@@ -8,6 +8,10 @@ use crate::ajustes::{Ajustes, Apariencia, Fondo};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
+use crate::balanceador::{
+    Afinado, Balance, ErrorBalanceador, EstadoDelBalanceador, Nivel as NivelDeTrabajo, Opcion as OpcionDeBalance,
+    PlanDeAfinar, PorNivel, Probada, Publicada, Sustento,
+};
 use crate::bases::{Cifrado, ClaseServidor, Columna, Conexion, DondeBase, ErrorBases, FichaBase, Filas, Tabla};
 use crate::capacidades::{
     Capacidad, ClaseDeHallazgo, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, EstadoConector,
@@ -90,6 +94,17 @@ fn tipos_de_pantalla_al_dia() {
         Preferencia,
         ReglaDeReparto,
         Eleccion,
+        NivelDeTrabajo,
+        Balance,
+        Sustento,
+        OpcionDeBalance,
+        PorNivel,
+        Publicada,
+        EstadoDelBalanceador,
+        Probada,
+        PlanDeAfinar,
+        Afinado,
+        ErrorBalanceador,
         Motivo,
         Estado,
         Situacion,

@@ -1282,3 +1282,43 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Instalar dev-stack en Linux:** en Claude entraron 10 de 11 plugins a la primera. `impeccable` falló porque se baja por SSH y no había; entra con `git config --global url.https://github.com/.insteadOf git@github.com:`. En Codex, los 10 plugins y 21 agentes de su instalador. En Copilot, 4 de los que se probaron; `c4-skills` no, porque no trae `plugin.json`. `agent-browser` pide aparte su programa, y no se instaló.
 **Comprobado con las CLIs de verdad y un modelo de mentira:** Claude, Codex y Copilot abren y leen `metodo` de dev-stack, en Protegido y en Abierto. Los conectores, con cuentas de mentira.
 **Sin comprobar:** una cuenta de verdad, IAs reales y la app en Windows ([los pasos](guias/probar-lo-que-trae-cada-ia.md)). Antigravity no se pudo instalar.
+
+## 2026-12-31: el tipo de trabajo elige la IA (RF-125 a RF-127)
+
+- [MiguelRumbo] Que la IA de cada tarea se elija en automático; preguntó si con un modelo pequeño dentro de Malacate o dándole la herramienta a la IA principal. Con el análisis delante, construirlo en una rama aparte.
+- [Claude] Ninguno de los dos: quien escribe dice el tipo y las reglas eligen → [ADR 0068](adr/0068-el-tipo-de-trabajo-elige-la-ia.md), con [lo medido](investigacion/2026-12-31-elegir-la-ia-sola.md).
+- [Claude] Los menús que abren hacia arriba ahora miran si caben: con la conversación corta, el de «Corregir» quedaba cortado.
+
+**Comprobado en Linux, con motores simulados y sin gastar mensajes:** pantalla, 323 de 323; Rust, 856 de 857; clippy, formato y tipos limpios. La ventana compilada, en claro y en oscuro con datos de ejemplo.
+**La que no pasó:** `leer_no_ejecuta_nada_del_repositorio`, de `git`, que aquí no se tocó. En esa máquina de la nube, Git no llega a usar `fsmonitor` y la prueba se queda sin su control.
+**Sin comprobar:** IAs reales, Windows, y cuánto acierta la propuesta con el uso.
+
+## 2026-12-31: un balanceador que se actualiza y aprende
+
+**Contexto:** MiguelRumbo pidió que la elección automática tuviera un balanceador: IAs, modelos y esfuerzos al día, ordenados por tipo de trabajo según pruebas de internet; un peso por tarea; pruebas para afinarlo, y aprendizaje con el uso.
+
+**Hecho:**
+- feat(balanceador): catálogo con fuente y fecha, notas por tipo y esfuerzo, elección por nivel y prueba con tope de mensajes (RF-128, RF-130, RF-132).
+- feat(delegacion, hilos): el peso de cada trabajo da su nivel (RF-129).
+- feat(aprendizaje): lo juntado, lo deshecho y lo revisado corrigen lo publicado (RF-131).
+- ci: el catálogo se arma cada lunes en la rama `catalogo`.
+
+**Decisiones:**
+- [MiguelRumbo] Las cinco piezas, y que las pruebas y el uso lo afinen.
+- [Claude] Solo entran al catálogo los datos abiertos de Arena; los de los sitios que no dejan copiar quedan fuera → [ADR 0069](adr/0069-balanceador-con-datos-publicados-y-uso-propio.md), con [las fuentes y las simulaciones](investigacion/2026-12-31-balanceador.md).
+- [Claude] El puntaje es el de la skill `balanceador` de `dev-stack`.
+- [Claude] La prueba con IAs reales no sale sola: enseña cuántos mensajes mandaría y espera el botón.
+
+**Comprobado en Linux, con motores simulados y sin gastar mensajes:** pantalla, 330 de 330; Rust, 882 de 883; catálogo, 5 de 5; clippy, formato y tipos limpios. La ventana compilada, en claro y en oscuro.
+**La que no pasó:** la misma de `git` de la entrada anterior, por la misma causa.
+**Sin comprobar:** IAs reales, Windows, y la primera bajada del trabajo semanal, que solo corre desde `main`.
+
+## 2026-12-31: las tres ramas de la nube, juntas y probadas en Windows
+
+- [MiguelRumbo] Revisar en Windows lo nuevo y unirlo a `main` si pasa. La prueba de los inicios de sesión queda pendiente.
+- [Claude] Al juntarlas, los contratos quedan así: `motores` 0.14.0, `hilos` 0.32.0 y `delegacion` 0.10.0.
+- [Claude] Un hilo que espera a otro también guarda su tipo de trabajo y su nivel: cada rama traía la mitad.
+- [Claude] Si el manual o una herramienta hablan de repartir, dicen las dos cosas: «despues_de» y «peso».
+
+**Comprobado en su Windows 11, sin gastar mensajes:** ninguna prueba de Rust falla que no fallara ya en `main`. Fallan 25 desde antes, casi todas por rutas y finales de línea. De la pantalla falla a veces `rf_46_se_senala_algo_y_la_nota_llega_al_hilo`, también en `main`.
+**Sin comprobar:** IAs reales, conectores con una cuenta de verdad y «Salir» en el icono junto al reloj.

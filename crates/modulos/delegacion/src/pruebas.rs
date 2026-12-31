@@ -52,7 +52,8 @@ impl Ayudantes for Doble {
         self.anotar(hilo, format!("filtrar {dicho}")).map_err(|_| "Publica cambios".into())
     }
     fn delegar(&self, padre: i64, encargo: Encargo) -> Result<Delegado, ErrorDelegar> {
-        let Encargo { tarea, titulo, objetivo, agente, solo_lectura } = encargo;
+        let Encargo { tarea, nivel, titulo, objetivo, agente, solo_lectura } = encargo;
+        let titulo = nivel.map_or(titulo.clone(), |n| format!("{titulo} ({n:?})"));
         let objetivo = agente.map_or(objetivo.clone(), |a| format!("{objetivo} por {a}"));
         self.anotar(padre, format!("delegar {tarea:?} {titulo} {objetivo} {solo_lectura}"))?;
         Ok(Delegado {
@@ -99,7 +100,18 @@ impl Ayudantes for Doble {
         vec!["Corre las pruebas antes".into()]
     }
     fn abrir_hilos(&self, hilo: i64, partes: Vec<Parte>) -> Result<Option<Apertura>, ErrorDelegar> {
-        let titulos: Vec<_> = partes.iter().map(|p| format!("{}:{:?}:{:?}", p.titulo, p.tarea, p.archivos)).collect();
+        let titulos: Vec<_> = partes
+            .iter()
+            .map(|p| {
+                format!(
+                    "{}{}:{:?}:{:?}",
+                    p.titulo,
+                    p.nivel.map_or(String::new(), |n| format!(" ({n:?})")),
+                    p.tarea,
+                    p.archivos
+                )
+            })
+            .collect();
         self.anotar(hilo, format!("abrir {}", titulos.join(",")))?;
         Ok(None)
     }
@@ -776,4 +788,24 @@ fn rf_95_los_ayudantes_tambien_por_http() {
     }
     assert_eq!(e.doble.vistos().len(), 1);
     assert!(!format!("{web:?}").contains(&web.llave));
+}
+
+#[test]
+fn rf_129_el_peso_es_opcional_y_uno_mal_puesto_no_estorba() {
+    let e = escena();
+    let suyo = secreto(&e.modulo.abrir(1, Alcance::Dirigir).unwrap());
+    let peso = json!({"alcance":1,"riesgo":2,"incertidumbre":1,"contexto":0,"verificacion":1});
+    let mut encargo = json!({"tarea":"depurar","titulo":"Mira","objetivo":"x","solo_lectura":true});
+    let mut alto = peso.clone();
+    alto["riesgo"] = 9.into();
+    for (con, espera) in
+        [(peso.clone(), "Mira (Medio)"), (alto, "Mira"), (Value::Null, "Mira"), (json!("alto"), "Mira")]
+    {
+        encargo["peso"] = con;
+        hablar(&suyo, &llamada("delegar", encargo.clone())).unwrap();
+        assert_eq!(e.doble.vistos().last().unwrap().1, format!("delegar Depurar {espera} x true"));
+    }
+    let parte = json!({"titulo":"A","objetivo":"a","tarea":"otra","archivos":[],"peso":peso});
+    hablar(&suyo, &llamada("abrir_hilos", json!({"partes":[parte]}))).unwrap();
+    assert!(e.doble.vistos().last().unwrap().1.contains("A (Medio):Otra"), "{:?}", e.doble.vistos());
 }

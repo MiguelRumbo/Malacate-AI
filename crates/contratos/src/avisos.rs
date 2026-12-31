@@ -51,6 +51,11 @@ pub enum Aviso {
     Aprendido {
         proyecto: i64,
     },
+    /// Mensajes que van de la prueba con las IAs de la persona.
+    Afinando {
+        van: u32,
+        de: u32,
+    },
     Permiso(Solicitud),
     PermisoResuelto {
         id: i64,

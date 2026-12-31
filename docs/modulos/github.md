@@ -1,7 +1,7 @@
 # Módulo `github`
 
 - Estado: en curso (corte 3B). Publicar, abrir y actualizar un pull request, comprobado con GitHub de verdad en Windows 11 el 2026-12-29
-- Contrato: `crates/contratos/src/github.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/github.rs` · versión 0.5.0
 - Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
 
 ## Propósito
@@ -20,6 +20,7 @@ Ver pull requests e issues, saber si se puede unir o qué falta, publicar el tra
 | `traer(carpeta, numero)` | Baja lo de un pull request para empezar un hilo ahí. `Ajeno` si viene de la copia de otra cuenta |
 | `en_el_servidor(carpeta, rama)` | El commit que GitHub tiene en esa rama, si existe |
 | `publicar(copia, commit, nuevo)` | Sube ese commit y, si se pide, abre su pull request. Si ya hay uno, lo actualiza |
+| `catalogo()` | El catálogo de modelos de la rama `catalogo` de Malacate, si ya existe ([ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md)) |
 | `comentar`, `pedir_revision` | Escriben en GitHub al instante |
 | `unir(numero, commit)` | Une ese commit, como el repositorio lo permita, o nada |
 | `ultima_version()` | El `latest.json` de la última versión de Malacate. `None`: no hay, o no lo trae. Sin acceso al repositorio, `SinPermiso` |

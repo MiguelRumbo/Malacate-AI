@@ -198,6 +198,7 @@ export const textos = {
     SinCuota: (de: string, a: string) => `${de} llegó a su límite. Siguió ${a}.`,
     APeticion: (_de: string, a: string) => `Cambiaste a ${a}.`,
     Reglas: (_de: string, a: string) => `Siguió ${a}.`,
+    Fallos: (de: string, a: string) => `A ${de} no le salió dos veces seguidas. Siguió ${a}.`,
     hoy: (hora: string) => `A las ${hora}`,
     otroDia: (hora: string) => `El ${hora}`,
     soloPaquete: "Recibió lo que le faltaba saber",
@@ -388,7 +389,8 @@ export const textos = {
     ayudanteDe: (padre: string, titulo: string) => `Ayudante de ${padre}: ${titulo}`,
     trabajo: (tarea: string) => `Trabajo: ${tarea}`,
     esfuerzo: (nombre: string) => `Esfuerzo: ${nombre}`,
-    regla: (texto: string) => `Regla: «${texto}»`,
+    // El balanceador ya se explica solo.
+    regla: (texto: string) => (texto.startsWith("Balanceador, ") ? texto : `Regla: «${texto}»`),
     detener: "Detener",
     cambiar: "Cambiar de IA",
     abrir: "Abrir",
@@ -948,8 +950,8 @@ export const textos = {
     probar: "Probar con un ejemplo",
     tarea: "Tipo de trabajo",
     ensayar: "Ver quién lo haría",
-    hace: (ia: string, modelo: string | null) => `Lo haría ${ia}${modelo ? ` con ${modelo}` : ""}.`,
-    porRegla: (texto: string) => `Por la regla «${texto}».`,
+    hace: (ia: string, modelo: string | null, esfuerzo?: string | null) => `Lo haría ${ia}${modelo ? ` con ${modelo}` : ""}${esfuerzo ? `, esfuerzo ${esfuerzo}` : ""}.`,
+    porRegla: (texto: string) => (texto.startsWith("Balanceador, ") ? texto : `Por la regla «${texto}».`),
     sinRegla: "Ninguna regla lo decidió: sale del orden del proyecto y de la cuota.",
     espera: (ia: string, hora: string) => `Esperaría a ${ia}: vuelve ${hora}.`,
     pregunta: "Se detendría a preguntarte antes de seguir.",
@@ -958,10 +960,88 @@ export const textos = {
     sinModo: "Ninguna IA del proyecto ofrece el modo con el que trabaja.",
     sinPermitidas: "El proyecto no tiene ninguna IA permitida.",
   },
+  balance: {
+    titulo: "Balanceador",
+    encender: "Elegir IA, modelo y esfuerzo según el trabajo",
+    siEncendido: "Usa la opción que da el nivel y gasta menos, según pruebas publicadas y lo que te ha salido bien. Tus reglas y lo que eliges a mano van primero.",
+    siApagado: "Apagado: deciden las reglas de abajo y el orden del proyecto.",
+    quien: "Quién haría cada nivel de trabajo",
+    para: "Trabajo que se muestra",
+    leyendo: "Viendo qué modelos tienes…",
+    nadie: "Ninguno de los modelos de este proyecto está en los datos publicados. Deciden las reglas de abajo.",
+    mandaRegla: (texto: string) => `Para este trabajo decide tu regla «${texto}». Esto es lo que elegiría sin ella.`,
+    niveles: {
+      Ligero: { nombre: "Ligero", detalle: "Un cambio chico y fácil de comprobar" },
+      Medio: { nombre: "Medio", detalle: "Varias partes, sin riesgo" },
+      Alto: { nombre: "Exigente", detalle: "Riesgo, dudas o mucho contexto" },
+      Critico: { nombre: "Crítico", detalle: "Si sale mal, cuesta caro" },
+    },
+    cuanto: "Cuánto pide",
+    normal: "Lo normal",
+    normalDetalle: "Lo que suele pedir ese tipo de trabajo",
+    pesado: "Subió por lo que escribiste. Cámbialo si no es para tanto.",
+    trabajo: (nivel: string) => `trabajo ${({ Ligero: "ligero", Medio: "medio", Alto: "exigente", Critico: "crítico" } as Record<string, string>)[nivel]}`,
+    nota: (nota: number, duda: number) => `${nota} ± ${duda} puntos`,
+    sustento: { Medido: "medido", Estimado: "estimado", Heredado: "de la versión anterior" },
+    gasto: (dolares: number) => (dolares ? `gasto ≈ US$${dolares.toFixed(dolares < 0.1 ? 3 : 2)}` : "sin costo"),
+    contigo: (bien: number, de: number, aprendido: number) => `contigo ${bien} de ${de} bien${aprendido ? ` (${aprendido > 0 ? "+" : ""}${aprendido})` : ""}`,
+    noLlega: "no llega del todo",
+    acerto: (bien: number, de: number) => `${bien} de ${de}`,
+    otras: "Las que siguen",
+    aparte: "Usar Fable solo cuando yo lo elija",
+    aparteDetalle: "Así no se gasta sola la cuota del modelo más caro.",
+    datos: (modelos: number, fecha: string) => `De dónde sale: ${modelos} modelos, datos del ${fecha}`,
+    comoSeLee:
+      "«Medido» es ese modelo con ese esfuerzo en ese tipo de trabajo. «Estimado» se calculó desde otro esfuerzo u otro tipo de trabajo. El gasto son dólares de API por un trabajo típico: con tu suscripción no los pagas, solo sirven para comparar.",
+    huecos: "No hay pruebas abiertas que midan revisar código ni planear: ahí todo es estimado. Lo que más corrige la tabla es tu propio uso.",
+    buscar: "Buscar datos nuevos",
+    buscando: "Buscando…",
+    nuevos: "Listo, ya hay datos nuevos.",
+    iguales: "Ya tienes lo más nuevo.",
+    afinar: {
+      titulo: "Probar con mis IAs",
+      detalle: "Malacate les manda preguntas y compara. Gasta mensajes de tus cuentas, así que primero te enseña qué mandaría.",
+      tope: "Tope",
+      mensajes: (n: number) => `Hasta ${n} mensajes`,
+      rinde: { 16: "Solo descarta lo que falla", 32: "Cambia poco la tabla", 64: "Empieza a distinguir", 128: "La que más afina, y la que más gasta" } as Record<number, string>,
+      ver: "Ver qué mandaría",
+      sinRivales: "Hacen falta al menos dos combinaciones que comparar. Agrega otra IA al proyecto.",
+      plan: (n: number, mensajes: number) => `Empiezan ${n} combinaciones. Las que van peor salen pronto y las mejores contestan más. Son hasta ${mensajes} mensajes:`,
+      mandar: (n: number) => `Mandar hasta ${n} mensajes`,
+      van: (van: number, de: number) => `Van ${van} de ${de} mensajes`,
+      detener: "Detener",
+      deteniendo: "Deteniendo…",
+      lista: (n: number) => `Listo. Se mandaron ${n} mensajes. De mejor a peor:`,
+      detenida: (n: number) => `La detuviste con ${n} mensajes. Lo que se supo hasta ahí:`,
+      borrar: "Olvidar las pruebas",
+      borradas: "Listo. Solo cuenta tu trabajo real.",
+    },
+    errores: {
+      CatalogoInvalido: (que: string) => `Los datos nuevos no sirven (${que}). Sigues con los que tenías.`,
+      NoSePudoBajar: () => "No pude bajar los datos nuevos. Hace falta GitHub encendido y con sesión. Sigues con los que tenías.",
+      Ocupado: () => "Ya hay una prueba en marcha.",
+      Fallo: (que: string) => `No se pudo: ${que}`,
+    },
+  },
+  corregir: {
+    como: (ia: string, tarea: string) => `${ia} lo hizo como «${tarea}».`,
+    boton: "Corregir",
+    etiqueta: "Corregir quién lo hace o qué trabajo es",
+    otraIa: "Que siga otra IA",
+    otroTrabajo: "Era otro trabajo",
+    sigue: (ia: string, modelo: string | null) => `Desde tu próximo mensaje sigue ${ia}${modelo ? `, con ${modelo}` : ""}.`,
+    cuenta: (tarea: string) => `Ahora cuenta como «${tarea}».`,
+    siempre: (tarea: string) => `Siempre para «${tarea}»`,
+    regla: (tarea: string, ia: string) => `«${tarea}» lo hace ${ia}`,
+    guardada: "Guardado. Lo cambias en Equipo, Reparto.",
+  },
   abrirHilo: {
     abrir: "Abrir hilo",
     empezar: "Abrir y empezar",
     puesto: "Puesto porque lo eliges siempre",
+    sinTarea: "Sin decir",
+    sinTareaDetalle: "Empieza la primera IA de tu lista",
+    sugerida: "Propuesto por lo que escribiste. Cámbialo si no es.",
     abriendo: "Abriendo…",
     detalle: (proyecto: string) => `Un trabajo aparte de ${proyecto}, en su propia copia del código. Conoce las decisiones y los archivos del proyecto, no lo que se habló en su chat.`,
     titulo: "Nombre",
@@ -2446,6 +2526,12 @@ export const textos = {
 
   /** Datos inventados del puente simulado. */
   simulado: {
+    balance: (trabajo: string) => `Balanceador, ${trabajo}: da el nivel y es lo que menos gasta.`,
+    avisoDeAfinar: "Son preguntas cortas de leer y seguir código, con una respuesta que Malacate comprueba sola. No miden diseño ni proyectos grandes: por eso cada una cuenta la mitad que un trabajo real.",
+    pruebas: [
+      { id: "agente", nombre: "Agent Arena, general", mide: "Trabajos con herramientas que pidió gente real", fuente: "https://arena.ai/leaderboard/agent", fecha: "2026-12-23" },
+      { id: "web", nombre: "Code Arena, páginas web", mide: "Qué página prefirió la gente", fuente: "https://arena.ai/leaderboard/code", fecha: "2026-12-29" },
+    ],
     manual: "Trabajas dentro de Malacate, una app donde varias IAs comparten un proyecto. Lo que pidas con «abrir_hilos» queda como propuesta y la persona decide qué se abre.",
     pideVentana: "Blender, para hacer la casa que pediste con techo rojo",
     motivoVentana: "Lo que se vea en esa ventana se le manda a la IA",
@@ -2708,6 +2794,13 @@ export function explicarEscritorio(error: unknown): string {
 export function explicarAislamiento(error: unknown): string {
   const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
   const suyos: Record<string, ((que: string) => string) | undefined> = textos.aislamiento.errores;
+  return suyos[tipo ?? ""]?.(String(dato)) ?? explicar(error);
+}
+
+/** Lo mismo para `ErrorBalanceador`. */
+export function explicarBalance(error: unknown): string {
+  const { tipo, dato } = (error ?? {}) as { tipo?: string; dato?: unknown };
+  const suyos: Record<string, ((que: string) => string) | undefined> = textos.balance.errores;
   return suyos[tipo ?? ""]?.(String(dato)) ?? explicar(error);
 }
 

@@ -1,5 +1,6 @@
-//! Contrato de `proyectos`, versión 0.7.0.
+//! Contrato de `proyectos`, versión 0.8.0.
 
+use crate::balanceador::Balance;
 use crate::motores::Ia;
 use crate::permisos::Modo;
 use crate::reparto::{Regla, de_fabrica};
@@ -25,6 +26,9 @@ pub struct Reglas {
     /// Lo que se corre una vez en la copia de cada hilo nuevo, antes de su IA. Vacío: nada. Hasta `PREPARAR_MAXIMO`.
     #[serde(default)]
     pub preparar: String,
+    /// Un proyecto de antes lo recibe encendido.
+    #[serde(default)]
+    pub balance: Balance,
 }
 
 pub const MANUAL_MAXIMO: usize = 4_000;

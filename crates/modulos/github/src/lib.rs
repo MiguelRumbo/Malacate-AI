@@ -478,6 +478,20 @@ impl GitHub for ModuloGitHub {
         String::from_utf8(bytes).map(Some).map_err(ilegible)
     }
 
+    fn catalogo(&self) -> Result<Option<String>, ErrorGitHub> {
+        let gh = self.gh()?;
+        // En su propia rama: se actualiza sin pasar por `main` ni sacar una versión.
+        let ruta = format!("repos/{MALACATE}/contents/catalogo.json?ref=catalogo");
+        let bajado = programa::correr(&gh, &["api", &ruta, "-H", "Accept: application/vnd.github.raw+json"], "");
+        match bajado {
+            Ok(bytes) => String::from_utf8(bytes)
+                .map(Some)
+                .map_err(|_| ErrorGitHub::Fallo("GitHub contestó algo que no se entiende.".into())),
+            Err(ErrorGitHub::NoExiste) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
     fn bajar_de_version(&self, version: &str, archivo: &str) -> Result<Vec<u8>, ErrorGitHub> {
         if !version_valida(version) || !archivo_valido(archivo) {
             return Err(ErrorGitHub::NoExiste);

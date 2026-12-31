@@ -1,7 +1,7 @@
 # Módulo `proyectos`
 
 - Estado: construido, con varios repositorios (3C) y las reglas de reparto (2B)
-- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.7.0 ([ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md), [ADR 0023](../adr/0023-varios-repositorios.md))
+- Contrato: `crates/contratos/src/proyectos.rs` · versión 0.8.0 (`Reglas.balance`, [ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md); [ADR 0049](../adr/0049-el-chat-principal-abre-y-dirige-hilos.md), [ADR 0023](../adr/0023-varios-repositorios.md))
 - Código: `crates/modulos/proyectos/` · pantalla: `app/src/modulos/proyectos/`
 - Aprobado por: [MiguelRumbo], 2026-12-23, con el plan de la etapa 1
 

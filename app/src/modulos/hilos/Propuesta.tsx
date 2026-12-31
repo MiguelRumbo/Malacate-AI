@@ -54,7 +54,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
         repositorio: null,
         agente: null,
         titulo: p.titulo.trim(),
-        envio: { ...elecciones[i]!, texto: p.objetivo, tarea: p.tarea },
+        envio: { ...elecciones[i]!, texto: p.objetivo, tarea: p.tarea, ...(p.nivel && { nivel: p.nivel }) },
         ...(tras(p).length > 0 && { despues_de: tras(p) }),
       }));
       const { abiertos, esperan, fallas } = await puente.abrirPropuesta(hilo, numero, nuevas);
@@ -112,7 +112,10 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
           {lista.map((p, i) => (
             <fieldset key={p.n} disabled={ocupado}>
               <legend>{t.parte(p.n)}</legend>
-              <small>{t.tarea(textos.tareas[p.tarea])}</small>
+              <small>
+                {t.tarea(textos.tareas[p.tarea])}
+                {p.nivel && ` · ${textos.balance.trabajo(p.nivel)}`}
+              </small>
               {tras(p).length > 0 && <small>{t.tras(tras(p).map((d) => (d.tipo === "Parte" ? `«${d.dato}»` : trato.nombreTras(d))).join(", "))}</small>}
               <label className="campo">
                 <span>{t.nombre}</span>

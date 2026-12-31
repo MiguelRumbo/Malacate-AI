@@ -94,3 +94,93 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.corregir {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  color: var(--tinta3);
+  font-size: 12px;
+}
+
+.corregir [role="status"]:empty {
+  display: none;
+}
+
+.equipo ul.balance {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.balance > li {
+  display: grid;
+  grid-template-columns: minmax(110px, 170px) 1fr;
+  gap: 4px 16px;
+}
+
+.balance > li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.balance > li > div > small {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 10px;
+}
+
+.balance summary {
+  width: fit-content;
+  color: var(--tinta3);
+  font-size: 12px;
+}
+
+.balance details li,
+.balance-probadas li {
+  padding: 4px 0;
+  border: 0;
+}
+
+.equipo ol.balance-probadas {
+  padding-left: 20px;
+  list-style: decimal;
+}
+
+.editor h3 {
+  margin: 0;
+  font-size: 14px;
+}
+
+.balance-pie {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--linea-suave);
+}
+
+.balance-pie > .opcion {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.balance-pie > .opcion input {
+  margin: 3px 0 0;
+}
+
+.balance-pie > .opcion small {
+  display: block;
+}
+
+.balance-pie > details ul {
+  padding-left: 20px;
+}
+
+.balance-pie > details li {
+  padding: 4px 0;
+  border: 0;
+}

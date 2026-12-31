@@ -1,5 +1,6 @@
-//! Contrato de `hilos`, versión 0.31.0.
+//! Contrato de `hilos`, versión 0.32.0.
 
+use crate::balanceador::{Nivel, PorNivel};
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
 use crate::permisos::{Modo, Respuesta, Solicitud};
@@ -201,6 +202,10 @@ pub struct Envio {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
     pub tarea: Option<Tarea>,
+    /// Cuánto pide el trabajo. `None`: lo que suele pedir su tipo.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub nivel: Option<Nivel>,
     /// Las de `guardar_imagen`, en orden.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional, as = "Option<Vec<i64>>"))]
@@ -344,6 +349,14 @@ pub enum Contenido {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(test, ts(optional))]
         regla: Option<String>,
+        /// El tipo de trabajo con que se repartió.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        tarea: Option<Tarea>,
+        /// Y cuánto pedía.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(test, ts(optional))]
+        nivel: Option<Nivel>,
     },
     /// El nudo: cambió la IA.
     Relevo {
@@ -474,6 +487,10 @@ pub struct Parte {
     /// Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
     #[serde(default)]
     pub archivos: Vec<String>,
+    /// Cuánto pide, según el peso que le puso la IA que la repartió.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub nivel: Option<Nivel>,
     /// Empieza cuando acaben, desde lo que dejaron.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(test, ts(optional, as = "Option<Vec<Tras>>"))]
@@ -798,7 +815,9 @@ pub trait Hilos: Send + Sync {
     /// Ya no se abrirá. Los que lo esperaban a él quedan parados.
     fn quitar_encadenado(&self, id: i64) -> Result<(), ErrorHilos>;
     /// Quién haría esa tarea ahora, según las reglas del proyecto. No envía nada.
-    fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos>;
+    fn ensayar(&self, proyecto: i64, tarea: Tarea, nivel: Option<Nivel>) -> Result<Eleccion, ErrorHilos>;
+    /// Lo mejor de lo que hay en ese proyecto para esa tarea, en cada nivel. No envía nada.
+    fn balance(&self, proyecto: i64, tarea: Tarea) -> Result<Vec<PorNivel>, ErrorHilos>;
     /// Abre otro hilo con la conversación hasta ese turno y los archivos como quedaron entonces. No envía nada, y el
     /// original sigue igual.
     fn bifurcar(&self, hilo: i64, turno: i64, titulo: &str) -> Result<Abierto, ErrorHilos>;

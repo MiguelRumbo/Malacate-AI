@@ -223,6 +223,8 @@ fn contado(ia: Ia, dicha: Intercambio) -> Contado {
     let persona = dicha.persona;
     let mut contenidos = vec![Contenido::Mensaje(persona.clone())];
     contenidos.push(Contenido::Inicio {
+        tarea: None,
+        nivel: None,
         ia,
         modelo: dicha.modelo,
         esfuerzo: None,

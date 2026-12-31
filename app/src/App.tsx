@@ -63,7 +63,10 @@ import { Reglas } from "./modulos/permisos/Reglas";
 import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
 import { ArchivosDeIa } from "./modulos/instrucciones/ArchivosDeIa";
 import { useArchivosDeIa } from "./modulos/instrucciones/useArchivosDeIa";
+import { Corregir } from "./modulos/reparto/Corregir";
 import { Reparto } from "./modulos/reparto/Reparto";
+import { Respuesta } from "./modulos/reparto/Respuesta";
+import { sugerirNivel, sugerirTarea } from "./modulos/reparto/sugerir";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
@@ -208,7 +211,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   useEffect(() => {
     if (!buscaSola) return;
     let vivo = true;
-    const buscar = () => void puente.buscarVersion().then((v) => vivo && setVersionNueva(v), () => {});
+    const buscar = () => {
+      puente.buscarVersion().then((v) => vivo && setVersionNueva(v), () => {});
+      puente.actualizarBalanceador().catch(() => {});
+    };
     buscar();
     const reloj = setInterval(buscar, 6 * 3_600_000);
     return () => {
@@ -762,6 +768,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           principal={principal.id}
           eleccion={eleccion}
           controles={controles}
+          proponer={sugerirTarea}
+          pesar={sugerirNivel}
+          quienLoHaria={(suya) => <Respuesta eleccion={suya} nombreModelo={modeloDe} />}
           puesto={puesto}
           rivales={conComparar && eleccion ? paraPropuesta(proyecto).ias.filter((ia) => puede(motores?.find((m) => m.ia === ia), eleccion.modo)) : []}
           anteriores={[
@@ -1125,6 +1134,18 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               nombreModelo={modeloDe}
               LineaPermiso={LineaPermiso}
               alRevisarIas={revisarIas}
+              corregir={({ turno, ...hecho }) => (
+                <Corregir
+                  key={turno}
+                  puente={puente}
+                  proyecto={proyecto}
+                  {...hecho}
+                  otras={relevos(proyecto).map((r) => r.ia).filter((ia) => ia !== hecho.ia)}
+                  nombreModelo={modeloDe}
+                  alElegir={(cambio) => elegir(hilo.id, cambio)}
+                  alGuardado={alGuardado}
+                />
+              )}
               alBifurcar={async (turno) => {
                 const nombres = hilos.filter((h) => h.proyecto === hilo.proyecto).map((h) => h.titulo ?? "");
                 alAbierto(await puente.bifurcar(hilo.id, turno, otroCamino(hilo.titulo ?? textos.bifurcar.principal, nombres)));

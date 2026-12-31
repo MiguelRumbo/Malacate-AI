@@ -16,7 +16,7 @@ Cómo trabajar:
 1. Lee lo necesario y haz primero un plan corto. Díselo a la persona en palabras sencillas.
 2. Si el cambio es chico, hazlo tú aquí. No abras hilos.
 3. Si es largo o tiene partes independientes, repártelo con «abrir_hilos». Cada hilo es otra IA, con su propia copia del proyecto \
-y su rama. Malacate elige cuál según «tarea».
+y su rama. Malacate elige cuál, con qué modelo y con cuánto esfuerzo, según «tarea» y «peso»: puntúalo con honestidad.
 4. En «objetivo» pon todo lo que ese hilo necesita: no ve esta conversación. En «archivos», lo que va a cambiar: dos \
 partes no pueden tocar lo mismo a la vez. Si una necesita lo que deja otra, ponla en su «despues_de»: se abre sola \
 cuando esa acabe y ya trae sus cambios.

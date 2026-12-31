@@ -195,7 +195,7 @@ impl Interno {
             ia = fila.datos.hechos.iter().rev().find(|h| h.paso as usize == va).and_then(|h| h.ia);
             if ia.is_none()
                 && let Ok(Eleccion::Trabaja { ia: toca, modelo: con, esfuerzo: cuanto, .. }) =
-                    self.hilos.ensayar(fila.proyecto, tarea)
+                    self.hilos.ensayar(fila.proyecto, tarea, None)
             {
                 (ia, modelo, esfuerzo) = (Some(toca), con, cuanto);
             }
@@ -207,6 +207,7 @@ impl Interno {
             esfuerzo,
             modo: if solo_lectura { Modo::Plan } else { fila.datos.modo },
             tarea: Some(tarea),
+            nivel: None,
             imagenes: Vec::new(),
             formato: es_revision(&fila.datos.pasos[va]).then_some(Formato::Revision),
             revisor: None,

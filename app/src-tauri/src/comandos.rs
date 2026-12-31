@@ -6,6 +6,7 @@ use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::aislamiento::{Comprobado, ErrorAislamiento, Proteccion, Restricciones};
 use contratos::ajustes::{Ajustes, Apariencia};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
+use contratos::balanceador::{Afinado, ErrorBalanceador, EstadoDelBalanceador, Nivel, PlanDeAfinar, PorNivel};
 use contratos::bases::{Columna, Conexion, ErrorBases, FichaBase, Filas, Tabla};
 use contratos::capacidades::{
     Capacidad, Conector, ConectorDeCuenta, EnTuEquipo, ErrorCapacidades, FichaConector, Skill,
@@ -233,8 +234,53 @@ pub fn abrir_propuesta(
 }
 
 #[tauri::command(async)]
-pub fn ensayar_reparto(taller: State<'_, Taller>, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos> {
-    taller.hilos.ensayar(proyecto, tarea)
+pub fn ensayar_reparto(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    tarea: Tarea,
+    nivel: Option<Nivel>,
+) -> Result<Eleccion, ErrorHilos> {
+    taller.hilos.ensayar(proyecto, tarea, nivel)
+}
+
+#[tauri::command(async)]
+pub fn balance(taller: State<'_, Taller>, proyecto: i64, tarea: Tarea) -> Result<Vec<PorNivel>, ErrorHilos> {
+    taller.hilos.balance(proyecto, tarea)
+}
+
+#[tauri::command(async)]
+pub fn estado_del_balanceador(taller: State<'_, Taller>) -> EstadoDelBalanceador {
+    taller.balanceador.estado()
+}
+
+#[tauri::command(async)]
+pub fn actualizar_balanceador(taller: State<'_, Taller>) -> Result<bool, ErrorBalanceador> {
+    taller.balanceador.actualizar()
+}
+
+#[tauri::command(async)]
+pub fn planear_afinacion(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    tope: u32,
+) -> Result<PlanDeAfinar, ErrorBalanceador> {
+    taller.balanceador.planear(proyecto, tope)
+}
+
+/// Manda mensajes de verdad: la pantalla lo llama solo desde el botón que dice cuántos.
+#[tauri::command(async)]
+pub fn afinar_balanceador(taller: State<'_, Taller>, proyecto: i64, tope: u32) -> Result<Afinado, ErrorBalanceador> {
+    taller.balanceador.afinar(proyecto, tope)
+}
+
+#[tauri::command(async)]
+pub fn detener_afinacion(taller: State<'_, Taller>) {
+    taller.balanceador.detener();
+}
+
+#[tauri::command(async)]
+pub fn borrar_afinaciones(taller: State<'_, Taller>) -> Result<(), ErrorAprendizaje> {
+    taller.aprendizaje.borrar_pruebas()
 }
 
 #[tauri::command(async)]

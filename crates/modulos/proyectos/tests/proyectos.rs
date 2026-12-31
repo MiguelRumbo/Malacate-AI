@@ -1,4 +1,5 @@
 use contratos::avisos::Aviso;
+use contratos::balanceador::Balance;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
 use contratos::proyectos::{AbrirHilos, ErrorProyectos, Proyectos, Reglas, Relevo};
@@ -75,6 +76,7 @@ fn empieza_con_una_ia_y_en_auto() {
             hilos: AbrirHilos::Solo,
             manual: String::new(),
             preparar: String::new(),
+            balance: Balance::default(),
         }
     );
     assert_eq!(mesa.modulo.obtener(proyecto.id), Ok(proyecto.clone()));
@@ -190,6 +192,7 @@ fn cambiar_reglas_guarda_y_avisa() {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     };
 
     let proyecto = mesa.modulo.cambiar_reglas(id, reglas.clone()).unwrap();
@@ -215,6 +218,7 @@ fn cambiar_reglas_rechaza_vacia_y_repetida() {
             hilos: AbrirHilos::ConPermiso,
             manual: String::new(),
             preparar: String::new(),
+            balance: Balance::default(),
         },
         Reglas {
             ias: vec![Ia::Claude, Ia::Codex, Ia::Claude],
@@ -224,6 +228,7 @@ fn cambiar_reglas_rechaza_vacia_y_repetida() {
             hilos: AbrirHilos::ConPermiso,
             manual: String::new(),
             preparar: String::new(),
+            balance: Balance::default(),
         },
     ] {
         let resultado = mesa.modulo.cambiar_reglas(id, reglas);
@@ -245,6 +250,7 @@ fn rf_29_sin_freno_se_guarda_por_proyecto() {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     };
     mesa.modulo.cambiar_reglas(uno, reglas).unwrap();
     assert_eq!(mesa.modulo.obtener(uno).unwrap().reglas.modo, Modo::SinFreno);
@@ -262,6 +268,7 @@ fn cambiar_reglas_de_un_proyecto_que_no_existe() {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     };
     assert_eq!(mesa.modulo.cambiar_reglas(7, reglas), Err(ErrorProyectos::NoExiste));
     assert_eq!(mesa.modulo.obtener(7), Err(ErrorProyectos::NoExiste));
@@ -289,6 +296,7 @@ fn todo_sigue_al_reabrir_la_base() {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     };
     let guardado = mesa.modulo.cambiar_reglas(id, reglas).unwrap();
     let Mesa { dir, modulo, .. } = mesa;
@@ -341,6 +349,7 @@ fn rnf_12_un_proyecto_anterior_recibe_el_relevo_de_fabrica() {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     };
     assert_eq!(mesa.modulo.obtener(id).unwrap().reglas, reglas);
 }
@@ -354,6 +363,7 @@ fn con_reparto(reparto: Vec<Regla>) -> Reglas {
         hilos: AbrirHilos::ConPermiso,
         manual: String::new(),
         preparar: String::new(),
+        balance: Balance::default(),
     }
 }
 

@@ -1,14 +1,18 @@
 //! Todo el SQL del módulo.
 
 use crate::buscar::Dicho;
+use crate::calificar::Turno as PorCalificar;
 use crate::deshacer::Hecho;
 use crate::encadenar::Pendiente;
+use crate::fallos::Acabado;
 use crate::turno::Salida;
 use contratos::ajustes::Ajustes;
+use contratos::balanceador::Nivel;
 use contratos::git::Inventario;
 use contratos::hilos::*;
 use contratos::motores::{Ia, UsoAnotado};
 use contratos::permisos::Modo;
+use contratos::reparto::Tarea;
 use nucleo::rusqlite::{self, Connection, OptionalExtension, Row, Transaction, params};
 use nucleo::{Base, ahora, tapar};
 use std::collections::{HashMap, HashSet};
@@ -217,6 +221,7 @@ impl Vino {
             esfuerzo: None,
             modo: Modo::Preguntar,
             tarea: None,
+            nivel: None,
             imagenes: Vec::new(),
             formato: None,
             revisor: None,
@@ -895,6 +900,76 @@ impl Repositorio {
                 json(serde_json::from_str(&f.get::<_, String>(0)?))
             })
             .optional()
+        })
+    }
+
+    /// Los últimos turnos, del más nuevo al más viejo, con lo que dice cómo acabaron.
+    pub fn acabados(&self, hilo: i64, cuantos: u32) -> Result<Vec<Acabado>, ErrorHilos> {
+        self.con(|c| {
+            let turnos: Vec<(i64, String, bool)> = c
+                .prepare("SELECT id, ia, aparte FROM turnos WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2")?
+                .query_map(params![hilo, cuantos], |f| Ok((f.get(0)?, f.get(1)?, f.get(2)?)))?
+                .collect::<Result<_, _>>()?;
+            let mut como = c.prepare(
+                "SELECT numero, turno, cuando, contenido FROM eventos WHERE turno = ?1
+                 AND json_extract(contenido, '$.tipo') IN ('Fin', 'Interrumpido', 'Dictamen', 'Deshecho', 'Rehecho')
+                 ORDER BY numero",
+            )?;
+            turnos
+                .into_iter()
+                .map(|(id, ia, aparte)| {
+                    let eventos =
+                        como.query_map([id], evento)?.map(|e| e.map(|e| e.contenido)).collect::<Result<_, _>>()?;
+                    Ok(Acabado { ia: json(serde_json::from_str(&ia))?, aparte, eventos })
+                })
+                .collect()
+        })
+    }
+
+    /// Los últimos turnos cerrados, del más viejo al más nuevo, con lo que dice cómo quedaron.
+    pub fn para_calificar(&self, hilo: i64, cuantos: u32) -> Result<Vec<PorCalificar>, ErrorHilos> {
+        self.con(|c| {
+            let mut turnos: Vec<PorCalificar> = c
+                .prepare(
+                    "SELECT id, aparte, deshecho IS NOT NULL FROM turnos WHERE hilo = ?1 ORDER BY id DESC LIMIT ?2",
+                )?
+                .query_map(params![hilo, cuantos], |f| {
+                    let (id, aparte, deshecho) = (f.get(0)?, f.get(1)?, f.get(2)?);
+                    Ok(PorCalificar { id, cuando: 0, aparte, deshecho, eventos: Vec::new() })
+                })?
+                .collect::<Result<_, _>>()?;
+            turnos.reverse();
+            let mut como = c.prepare(
+                "SELECT numero, turno, cuando, contenido FROM eventos WHERE turno = ?1
+                 AND json_extract(contenido, '$.tipo') IN ('Inicio', 'Consumo', 'Fin', 'Interrumpido', 'Dictamen')
+                 ORDER BY numero",
+            )?;
+            for turno in &mut turnos {
+                for uno in como.query_map([turno.id], evento)? {
+                    let uno = uno?;
+                    turno.cuando = uno.cuando;
+                    turno.eventos.push(uno.contenido);
+                }
+            }
+            Ok(turnos)
+        })
+    }
+
+    /// Con la que se envió por última vez a este hilo, sin contar revisiones.
+    pub fn ultimo_trabajo(&self, hilo: i64) -> Result<Option<(Tarea, Option<Nivel>)>, ErrorHilos> {
+        self.con(|c| {
+            let trabajo: Option<(String, Option<String>)> = c
+                .query_row(
+                    "SELECT json_extract(envio, '$.tarea'), json_extract(envio, '$.nivel') FROM mensajes WHERE hilo = ?1 AND situacion = 'enviado'
+                     AND json_extract(envio, '$.tarea') IS NOT NULL AND json_extract(envio, '$.tarea') <> 'Revisar'
+                     ORDER BY id DESC LIMIT 1",
+                    [hilo],
+                    |f| Ok((f.get(0)?, f.get(1)?)),
+                )
+                .optional()?;
+            let Some((tarea, nivel)) = trabajo else { return Ok(None) };
+            let nivel = nivel.map(|n| json(serde_json::from_value(n.into()))).transpose()?;
+            Ok(Some((json(serde_json::from_value(tarea.into()))?, nivel)))
         })
     }
 
@@ -1626,8 +1701,8 @@ fn tapado(contenido: &Contenido) -> Contenido {
             rama: e.rama.as_deref().map(tapar),
             ..e
         }),
-        Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla } => {
-            Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla: regla.as_deref().map(tapar) }
+        Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla, tarea, nivel } => {
+            Contenido::Inicio { ia, modelo, esfuerzo, modo, paquete, regla: regla.as_deref().map(tapar), tarea, nivel }
         }
         Contenido::Ayudante { hilo, titulo, tarea, por_que } => {
             Contenido::Ayudante { hilo, titulo: tapar(&titulo), tarea, por_que: tapar(&por_que) }
@@ -1640,6 +1715,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
                     objetivo: tapar(&p.objetivo),
                     tarea: p.tarea,
                     archivos: p.archivos.iter().map(|a| tapar(a)).collect(),
+                    nivel: p.nivel,
                     despues_de: p.despues_de,
                 })
                 .collect(),

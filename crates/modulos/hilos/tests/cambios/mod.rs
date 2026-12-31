@@ -3,6 +3,7 @@
 use crate::comun::*;
 use crate::reabrir;
 use contratos::avisos::Aviso;
+use contratos::balanceador::Nivel;
 use contratos::git::ClaseLinea;
 use contratos::hilos::*;
 use contratos::motores::*;
@@ -207,4 +208,23 @@ fn rf_108_se_encuentra_lo_que_dijo_la_persona_y_lo_que_dijo_la_ia() {
     assert_eq!(uno("pago")[0].quien, None);
     assert_eq!(uno("listo").len() + uno("lista").len(), 2);
     assert!(uno("a").is_empty() && uno("no está en ningún lado").is_empty());
+}
+
+#[test]
+fn rf_131_deshacer_cuenta_en_contra_y_rehacer_lo_olvida() {
+    let mundo = Mundo::nuevo();
+    let anotadas = || mundo.aprendizaje.1.lock().unwrap().values().map(|c| (c.turno, c.bien)).collect::<Vec<_>>();
+    mundo.claude.guion(vec![Paso::Emite(EventoMotor::Sesion("s1".into())), fin()]);
+    let tarea = Some(contratos::reparto::Tarea::Implementar);
+    mundo.hilos.enviar(mundo.hilo, Envio { tarea, ..envio("uno") }).unwrap();
+    esperar("el turno", || mundo.contenidos().contains(&Contenido::Fin) && mundo.estado() == Estado::Listo);
+    // Terminar no dice si quedó bien.
+    assert_eq!(anotadas(), []);
+    let turno = mundo.hilos.deshacible(mundo.hilo).unwrap().deshacer.unwrap();
+    mundo.hilos.deshacer(mundo.hilo, turno).unwrap();
+    assert_eq!(anotadas(), [(turno, false)]);
+    let suya = mundo.aprendizaje.1.lock().unwrap()[&turno].clone();
+    assert_eq!((suya.modelo.as_str(), suya.esfuerzo.as_deref(), suya.nivel), ("m1", Some("alto"), Nivel::Medio));
+    mundo.hilos.rehacer(mundo.hilo, turno).unwrap();
+    assert_eq!(anotadas(), []);
 }

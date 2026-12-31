@@ -1,4 +1,4 @@
-//! Contrato de `reparto`, versión 0.3.0.
+//! Contrato de `reparto`, versión 0.5.0.
 
 use crate::motores::{Ia, Modelo};
 use crate::proyectos::Relevo;
@@ -17,6 +17,8 @@ pub struct Caso {
     pub intentadas: Vec<Ia>,
     /// La que hizo el último turno.
     pub actual: Option<Ia>,
+    /// Cuántas veces seguidas acabó mal el trabajo de `actual` en esta conversación.
+    pub fallos: u8,
     /// La que eligió la persona.
     pub pedida: Option<Ia>,
     pub relevo: Relevo,
@@ -30,6 +32,17 @@ pub struct Caso {
     pub modelos: Vec<(Ia, Vec<Modelo>)>,
     /// Lo gastado de su ventana más llena, de 0 a 100. Falta quien no informa.
     pub gastado: Vec<(Ia, u8)>,
+    /// Lo que propone el balanceador, de mejor a peor. Ocupa el lugar de las reglas de fábrica; vacía, deciden ellas.
+    pub sugeridas: Vec<Sugerida>,
+}
+
+/// Una combinación con el id exacto de la CLI, y por qué se propone.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Sugerida {
+    pub ia: Ia,
+    pub modelo: String,
+    pub esfuerzo: Option<String>,
+    pub por_que: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -156,7 +169,12 @@ pub enum PorQue {
     APeticion,
     /// Cambió la lista del proyecto, su orden, o la otra no ofrece el modo.
     Reglas,
+    /// La otra falló `FALLOS` veces seguidas.
+    Fallos,
 }
+
+/// Con estos seguidos, el siguiente mensaje lo lleva otra IA.
+pub const FALLOS: u8 = 2;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(tag = "tipo", content = "dato")]

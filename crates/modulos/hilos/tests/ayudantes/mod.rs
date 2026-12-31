@@ -18,6 +18,7 @@ use std::thread;
 
 fn encargo(titulo: &str, solo_lectura: bool) -> Encargo {
     Encargo {
+        nivel: None,
         tarea: Tarea::Implementar,
         titulo: titulo.into(),
         objetivo: "haz tu parte".into(),
@@ -399,9 +400,9 @@ fn rf_38_revisar_dice_quien_construyo() {
 #[test]
 fn rf_38_ensayar_no_envia_nada() {
     let mundo = Mundo::nuevo();
-    let eleccion = mundo.hilos.ensayar(1, Tarea::Diseno).unwrap();
+    let eleccion = mundo.hilos.ensayar(1, Tarea::Diseno, None).unwrap();
     assert!(matches!(eleccion, Eleccion::Trabaja { ia: Ia::Claude, regla: Some(_), .. }), "{eleccion:?}");
-    assert_eq!(mundo.hilos.ensayar(99, Tarea::Diseno), Err(ErrorHilos::NoExiste));
+    assert_eq!(mundo.hilos.ensayar(99, Tarea::Diseno, None), Err(ErrorHilos::NoExiste));
     assert!(mundo.contenidos().is_empty() && mundo.cola().is_empty() && pedidos(&mundo) == 0);
 }
 
@@ -579,6 +580,7 @@ pub fn parte(titulo: &str) -> Parte {
         objetivo: "haz esto".into(),
         tarea: Tarea::Implementar,
         archivos: vec![],
+        nivel: None,
         despues_de: vec![],
     }
 }
@@ -1083,4 +1085,169 @@ fn rf_101_cada_hilo_se_avisa_con_el_plan_del_que_salio() {
         .filter_map(|a| if let Aviso::Hilo(h) = a { h.propuesta.map(|_| h.id) } else { None })
         .collect();
     assert!(abiertos.iter().all(|a| dichos.contains(&a.hilo.id)), "{dichos:?}");
+}
+
+#[test]
+fn rf_127_el_hilo_cuenta_sus_fallos_y_recuerda_su_trabajo() {
+    let mundo = Mundo::nuevo();
+    let quien = Envio { ia: None, modelo: None, esfuerzo: None, ..envio("arregla el pago") };
+    let nuevo = |tarea| Nuevo {
+        despues_de: vec![],
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: Envio { tarea, ..quien.clone() },
+        agente: None,
+        pull: None,
+        desde: None,
+        ciego: false,
+        ensaya: None,
+    };
+    let cae =
+        |id| esperar("se cae", || matches!(hilo(&mundo.hilos, id).estado, Estado::Interrumpido(Motivo::Error(_))));
+    mundo.claude.guion(vec![sesion("a"), falla()]);
+    let suyo = mundo.hilos.abrir(1, nuevo(Some(Tarea::Depurar))).unwrap().hilo.id;
+    cae(suyo);
+    assert_eq!(ultimo_caso(&mundo).fallos, 0);
+    mundo.claude.guion(vec![sesion("a"), falla()]);
+    mundo.continuar(suyo, None);
+    esperar("otra vez", || pedidos(&mundo) == 2);
+    cae(suyo);
+    assert_eq!(ultimo_caso(&mundo).fallos, 1);
+    mundo.claude.guion(vec![sesion("a"), texto("ya"), fin()]);
+    mundo.continuar(suyo, None);
+    quieto(&mundo, suyo);
+    assert_eq!((ultimo_caso(&mundo).fallos, ultimo_caso(&mundo).tarea), (2, Some(Tarea::Depurar)));
+
+    // Lo que se agrega después es parte del mismo trabajo, y el turno lo dice.
+    mundo.claude.guion(vec![sesion("a"), texto("más"), fin()]);
+    mundo.hilos.enviar(suyo, quien.clone()).unwrap();
+    esperar("el que sigue", || pedidos(&mundo) == 4);
+    quieto(&mundo, suyo);
+    assert_eq!((ultimo_caso(&mundo).fallos, ultimo_caso(&mundo).tarea), (0, Some(Tarea::Depurar)));
+    let eventos = mundo.hilos.historia(suyo, None, 500).unwrap();
+    let dicen = eventos.iter().filter(|e| matches!(e.contenido, Contenido::Inicio { tarea: Some(Tarea::Depurar), .. }));
+    assert_eq!(dicen.count(), 4);
+
+    // Una revisión no cambia de qué trata el hilo, y el chat principal no hereda nada.
+    mundo.claude.guion(vec![sesion("a"), texto("bien"), fin()]);
+    mundo.hilos.enviar(suyo, Envio { tarea: Some(Tarea::Revisar), ..quien.clone() }).unwrap();
+    esperar("la revisión", || pedidos(&mundo) == 5);
+    quieto(&mundo, suyo);
+    mundo.claude.guion(vec![sesion("a"), texto("más"), fin()]);
+    mundo.hilos.enviar(suyo, quien.clone()).unwrap();
+    esperar("el de después", || pedidos(&mundo) == 6);
+    quieto(&mundo, suyo);
+    assert_eq!(ultimo_caso(&mundo).tarea, Some(Tarea::Depurar));
+    mundo.claude.guion(vec![sesion("p"), texto("hola"), fin()]);
+    mundo.hilos.enviar(mundo.hilo, Envio { tarea: Some(Tarea::Depurar), ..quien.clone() }).unwrap();
+    esperar("el principal", || pedidos(&mundo) == 7 && mundo.estado() == Estado::Listo);
+    mundo.claude.guion(vec![sesion("p"), texto("hola"), fin()]);
+    mundo.hilos.enviar(mundo.hilo, quien.clone()).unwrap();
+    esperar("el principal", || pedidos(&mundo) == 8 && mundo.estado() == Estado::Listo);
+    assert_eq!(ultimo_caso(&mundo).tarea, None);
+}
+
+fn opcion(ia: Ia, modelo: &str, empresa: Empresa) -> contratos::balanceador::Opcion {
+    contratos::balanceador::Opcion {
+        ia,
+        modelo: modelo.into(),
+        nombre: modelo.into(),
+        esfuerzo: Some("high".into()),
+        empresa,
+        nota: 1_400,
+        aprendido: 0,
+        duda: 10,
+        sustento: contratos::balanceador::Sustento::Medido,
+        alcanza: true,
+        gasto: Some(1.0),
+        casos: 0,
+        bien: 0,
+        por_que: format!("Balanceador: {modelo}"),
+    }
+}
+
+#[test]
+fn rf_130_el_nivel_llega_al_balanceador_y_sube_tras_dos_fallos() {
+    use contratos::balanceador::Nivel;
+    let mundo = Mundo::nuevo();
+    let quien = Envio { ia: None, modelo: None, esfuerzo: None, tarea: Some(Tarea::Depurar), ..envio("arregla") };
+    let pedidas = || mundo.balanceador.pedidas.lock().unwrap().clone();
+    let opciones = vec![
+        opcion(Ia::Claude, "opus", Empresa::Anthropic),
+        opcion(Ia::Claude, "haiku", Empresa::Anthropic),
+        opcion(Ia::Copilot, "claude-opus-5.6", Empresa::Anthropic),
+        opcion(Ia::Copilot, "gpt-6.3-astra", Empresa::OpenAi),
+    ];
+    *mundo.balanceador.opciones.lock().unwrap() = opciones;
+    mundo.hilos.ensayar(1, Tarea::Depurar, None).unwrap();
+    assert_eq!(pedidas().last().unwrap().nivel, Nivel::Medio);
+    assert_eq!(pedidas().last().unwrap().aparte, ["fable"]);
+    // A reparto llega lo mejor de cada IA y, dentro de ella, de cada empresa.
+    let sugeridas = ultimo_caso(&mundo).sugeridas;
+    let modelos: Vec<&str> = sugeridas.iter().map(|s| s.modelo.as_str()).collect();
+    assert_eq!(modelos, ["opus", "claude-opus-5.6", "gpt-6.3-astra"]);
+    let tabla = mundo.hilos.balance(1, Tarea::Depurar).unwrap();
+    assert_eq!(tabla.iter().map(|p| (p.nivel, p.opciones.len())).collect::<Vec<_>>(), Nivel::TODOS.map(|n| (n, 4)));
+
+    let nuevo = Nuevo {
+        despues_de: vec![],
+        titulo: "Pago".into(),
+        repositorio: None,
+        envio: Envio { nivel: Some(Nivel::Ligero), ..quien.clone() },
+        agente: None,
+        pull: None,
+        desde: None,
+        ciego: false,
+        ensaya: None,
+    };
+    let cae =
+        |id| esperar("se cae", || matches!(hilo(&mundo.hilos, id).estado, Estado::Interrumpido(Motivo::Error(_))));
+    mundo.claude.guion(vec![sesion("a"), falla()]);
+    let suyo = mundo.hilos.abrir(1, nuevo).unwrap().hilo.id;
+    cae(suyo);
+    assert_eq!(pedidas().last().unwrap().nivel, Nivel::Ligero);
+    mundo.claude.guion(vec![sesion("a"), falla()]);
+    mundo.continuar(suyo, None);
+    esperar("otra vez", || pedidos(&mundo) == 2);
+    cae(suyo);
+    assert_eq!(pedidas().last().unwrap().nivel, Nivel::Ligero);
+    mundo.claude.guion(vec![sesion("a"), texto("ya"), fin()]);
+    mundo.continuar(suyo, None);
+    quieto(&mundo, suyo);
+    assert_eq!(pedidas().last().unwrap().nivel, Nivel::Medio);
+
+    // Lo que se agrega sin decirlo hereda el nivel, y el turno lo dice.
+    mundo.claude.guion(vec![sesion("a"), texto("más"), fin()]);
+    mundo.hilos.enviar(suyo, Envio { tarea: None, ..quien.clone() }).unwrap();
+    esperar("el que sigue", || pedidos(&mundo) == 4);
+    quieto(&mundo, suyo);
+    assert_eq!(pedidas().last().unwrap().nivel, Nivel::Ligero);
+    let eventos = mundo.hilos.historia(suyo, None, 500).unwrap();
+    let dicen = |e: &&Evento| matches!(e.contenido, Contenido::Inicio { nivel: Some(Nivel::Ligero), .. });
+    assert_eq!(eventos.iter().filter(dicen).count(), 4);
+
+    // Lo que reparte una IA llega con su peso.
+    let _padre = padre(&mundo, fin());
+    delegado(&mundo, Encargo { nivel: Some(Nivel::Alto), ..encargo("paga", true) });
+    assert_eq!(pedidas().last().unwrap().nivel, Nivel::Alto);
+}
+
+#[test]
+fn rf_130_con_una_regla_de_la_persona_o_apagado_no_se_pregunta() {
+    let mundo = Mundo::nuevo();
+    let pedidas = || mundo.balanceador.pedidas.lock().unwrap().len();
+    mundo.hilos.ensayar(1, Tarea::Depurar, None).unwrap();
+    assert_eq!(pedidas(), 1);
+    mundo.proyectos.0.lock().unwrap().reglas.balance.encendido = false;
+    mundo.hilos.ensayar(1, Tarea::Depurar, None).unwrap();
+    assert_eq!(pedidas(), 1);
+    let mut proyecto = mundo.proyectos.0.lock().unwrap();
+    let reglas = &mut proyecto.reglas;
+    reglas.balance.encendido = true;
+    reglas.reparto[0].origen = contratos::reparto::Origen::Persona;
+    drop(proyecto);
+    mundo.hilos.ensayar(1, Tarea::Depurar, None).unwrap();
+    assert_eq!(pedidas(), 1);
+    mundo.hilos.ensayar(1, Tarea::Diseno, None).unwrap();
+    assert_eq!(pedidas(), 2);
 }

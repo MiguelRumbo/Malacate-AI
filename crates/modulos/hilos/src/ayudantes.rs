@@ -240,6 +240,8 @@ impl Interno {
             esfuerzo: None,
             modo,
             tarea: Some(tarea),
+            // Un agente trae su propio oficio: lo que pesaba el encargo ya no lo describe.
+            nivel: encargo.nivel.filter(|_| agente.is_none()),
             imagenes: Vec::new(),
             formato: None,
             revisor: None,

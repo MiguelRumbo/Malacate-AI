@@ -328,4 +328,6 @@ stateDiagram-v2
 - [0065: Lo que ya trae cada IA se enseña, y le llega aunque trabaje encerrada](adr/0065-lo-que-ya-trae-cada-ia.md)
 - [0066: Los conectores de la cuenta de cada IA se eligen por proyecto](adr/0066-conectores-de-la-cuenta.md)
 - [0067: Qué regla vale cuando Malacate y los archivos se contradicen](adr/0067-quien-manda.md)
+- [0068: El tipo de trabajo elige la IA, sin un modelo que decida](adr/0068-el-tipo-de-trabajo-elige-la-ia.md)
+- [0069: Un balanceador elige IA, modelo y esfuerzo con datos publicados y con el uso propio](adr/0069-balanceador-con-datos-publicados-y-uso-propio.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

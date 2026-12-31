@@ -269,6 +269,30 @@ impl Aprendizaje for ModuloAprendizaje {
         repositorio::guardar_comparado(&self.base, comparado).map_err(de_base)
     }
 
+    fn calificar(&self, calificado: &Calificado) -> Result<(), ErrorAprendizaje> {
+        let _turno = self.esperar();
+        if repositorio::en_pausa(&self.base, calificado.proyecto).map_err(de_base)? {
+            return Ok(());
+        }
+        repositorio::guardar_calificado(&self.base, calificado).map_err(de_base)
+    }
+
+    fn olvidar_calificacion(&self, turno: i64) -> Result<(), ErrorAprendizaje> {
+        repositorio::quitar_calificado(&self.base, turno).map_err(de_base)
+    }
+
+    fn anotar_prueba(&self, probado: &Probado) -> Result<(), ErrorAprendizaje> {
+        repositorio::guardar_probado(&self.base, probado).map_err(de_base)
+    }
+
+    fn borrar_pruebas(&self) -> Result<(), ErrorAprendizaje> {
+        repositorio::quitar_probados(&self.base).map_err(de_base)
+    }
+
+    fn rendido(&self) -> Result<Vec<Rendido>, ErrorAprendizaje> {
+        repositorio::rendido(&self.base).map_err(de_base)
+    }
+
     fn aprendido(&self, proyecto: i64) -> Result<Aprendido, ErrorAprendizaje> {
         let _turno = self.esperar();
         let ias = self.reglas(proyecto)?.ias;

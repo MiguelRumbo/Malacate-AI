@@ -1,0 +1,1598 @@
+{
+ "version": 1,
+ "fecha": "2026-12-31",
+ "pruebas": [
+  {
+   "id": "agente",
+   "nombre": "Agent Arena, general",
+   "mide": "Trabajos con herramientas que pidió gente real: si terminó y si quedó conforme",
+   "fuente": "https://arena.ai/leaderboard/agent",
+   "autor": "Arena (arena.ai), CC BY 4.0",
+   "fecha": "2026-12-23",
+   "parecido": 0,
+   "pares": 49
+  },
+  {
+   "id": "codigo",
+   "nombre": "Agent Arena, código",
+   "mide": "Lo mismo, solo en programación: escribir, depurar y probar",
+   "fuente": "https://arena.ai/leaderboard/agent/code",
+   "autor": "Arena (arena.ai), CC BY 4.0",
+   "fecha": "2026-12-30",
+   "parecido": 0,
+   "pares": 15
+  },
+  {
+   "id": "web",
+   "nombre": "Code Arena, web",
+   "mide": "Cuál de dos páginas prefiere la gente",
+   "fuente": "https://arena.ai/leaderboard/code/webdev",
+   "autor": "Arena (arena.ai), CC BY 4.0",
+   "fecha": "2026-12-29",
+   "parecido": 43,
+   "pares": 40
+  },
+  {
+   "id": "busqueda",
+   "nombre": "Search Arena",
+   "mide": "Cuál de dos respuestas con búsqueda en internet prefiere la gente",
+   "fuente": "https://arena.ai/leaderboard/search",
+   "autor": "Arena (arena.ai), CC BY 4.0",
+   "fecha": "2026-11-19",
+   "parecido": 83,
+   "pares": 9
+  }
+ ],
+ "curva": {
+  "low": {
+   "puntos": -98,
+   "pares": 1
+  },
+  "medium": {
+   "puntos": -58,
+   "pares": 4
+  },
+  "high": {
+   "puntos": -53,
+   "pares": 2
+  },
+  "xhigh": {
+   "puntos": -12,
+   "pares": 0
+  },
+  "max": {
+   "puntos": 0,
+   "pares": 0
+  }
+ },
+ "curva_costo": {
+  "low": 0.12,
+  "medium": 0.25,
+  "high": 0.35,
+  "xhigh": 0.55,
+  "max": 1
+ },
+ "de_general_a_codigo": 32,
+ "modelos": [
+  {
+   "nombre": "Claude Fable 5",
+   "familia": "claude-fable",
+   "version": [
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1185,
+     "duda": 10,
+     "publicado": 1185
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1117,
+     "duda": 4,
+     "publicado": 1626
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "high",
+     "nota": 1211,
+     "duda": 6,
+     "publicado": 1228
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 3.568,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Fable 5.1",
+   "familia": "claude-fable",
+   "version": [
+    5,
+    1
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1253,
+     "duda": 15,
+     "publicado": 1253
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1275,
+     "duda": 25,
+     "publicado": 1275
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1242,
+     "duda": 4,
+     "publicado": 1740
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "high",
+     "nota": 1225,
+     "duda": 6,
+     "publicado": 1237
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 7.262,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Fable 5.2",
+   "familia": "claude-fable",
+   "version": [
+    5,
+    2
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1449,
+     "duda": 12,
+     "publicado": 1449
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1480,
+     "duda": 25,
+     "publicado": 1480
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1324,
+     "duda": 6,
+     "publicado": 1816
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 9.148,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Haiku 5.5",
+   "familia": "claude-haiku",
+   "version": [
+    5,
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1111,
+     "duda": 6,
+     "publicado": 1111
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1082,
+     "duda": 4,
+     "publicado": 1593
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 0.101,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Opus 5",
+   "familia": "claude-opus",
+   "version": [
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1188,
+     "duda": 11,
+     "publicado": 1188
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1189,
+     "duda": 4,
+     "publicado": 1692
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1151,
+     "duda": 4,
+     "publicado": 1657
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "high",
+     "nota": 1228,
+     "duda": 6,
+     "publicado": 1238
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 4.357,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Opus 5.5",
+   "familia": "claude-opus",
+   "version": [
+    5,
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1388,
+     "duda": 14,
+     "publicado": 1388
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1287,
+     "duda": 8,
+     "publicado": 1287
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1426,
+     "duda": 25,
+     "publicado": 1426
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "high",
+     "nota": 1316,
+     "duda": 25,
+     "publicado": 1316
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1330,
+     "duda": 5,
+     "publicado": 1821
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "medium",
+     "nota": 1187,
+     "duda": 6,
+     "publicado": 1214
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 5.794,
+     "medido": true
+    },
+    {
+     "esfuerzo": "high",
+     "dolares": 1.934,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Opus 5.6",
+   "familia": "claude-opus",
+   "version": [
+    5,
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1365,
+     "duda": 12,
+     "publicado": 1365
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "high",
+     "nota": 1445,
+     "duda": 25,
+     "publicado": 1445
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1431,
+     "duda": 11,
+     "publicado": 1914
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1375,
+     "duda": 9,
+     "publicado": 1862
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 2.373,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Sonnet 5",
+   "familia": "claude-sonnet",
+   "version": [
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1098,
+     "duda": 11,
+     "publicado": 1098
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1024,
+     "duda": 4,
+     "publicado": 1540
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 1.002,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Sonnet 5.5",
+   "familia": "claude-sonnet",
+   "version": [
+    5,
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1290,
+     "duda": 20,
+     "publicado": 1290
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1231,
+     "duda": 14,
+     "publicado": 1231
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1354,
+     "duda": 25,
+     "publicado": 1354
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1273,
+     "duda": 4,
+     "publicado": 1769
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1209,
+     "duda": 4,
+     "publicado": 1710
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 3.949,
+     "medido": true
+    },
+    {
+     "esfuerzo": "high",
+     "dolares": 0.753,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Claude Sonnet 5.6",
+   "familia": "claude-sonnet",
+   "version": [
+    5,
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1341,
+     "duda": 12,
+     "publicado": 1341
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1384,
+     "duda": 25,
+     "publicado": 1384
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 2.155,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "DeepSeek-V4.1-Flash-20261214",
+   "familia": "deepseek-flash",
+   "version": [
+    4,
+    1
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1154,
+     "duda": 8,
+     "publicado": 1154
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1193,
+     "duda": 4,
+     "publicado": 1695
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "Gemini 4 Argon",
+   "familia": "gemini-argon",
+   "version": [
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1227,
+     "duda": 6,
+     "publicado": 1227
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1180,
+     "duda": 4,
+     "publicado": 1684
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 0.785,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Gemini 4 Carbon",
+   "familia": "gemini-carbon",
+   "version": [
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1314,
+     "duda": 4,
+     "publicado": 1314
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "high",
+     "nota": 1303,
+     "duda": 25,
+     "publicado": 1303
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1261,
+     "duda": 5,
+     "publicado": 1758
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 1.353,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Gemini 3.7 Flash",
+   "familia": "gemini-flash",
+   "version": [
+    3,
+    7
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1052,
+     "duda": 7,
+     "publicado": 1052
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1077,
+     "duda": 4,
+     "publicado": 1589
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 0.492,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Gemini 3.8 Flash",
+   "familia": "gemini-flash",
+   "version": [
+    3,
+    8
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "high",
+     "nota": 1106,
+     "duda": 6,
+     "publicado": 1106
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "high",
+     "nota": 1073,
+     "duda": 4,
+     "publicado": 1585
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 0.717,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Gemini Helium",
+   "familia": "gemini-helium",
+   "version": [],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1283,
+     "duda": 12,
+     "publicado": 1283
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1257,
+     "duda": 8,
+     "publicado": 1754
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "Gemini 4 Hydrogen",
+   "familia": "gemini-hydrogen",
+   "version": [
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1265,
+     "duda": 8,
+     "publicado": 1265
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1196,
+     "duda": 5,
+     "publicado": 1698
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 1.497,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Gemini 4 Neon",
+   "familia": "gemini-neon",
+   "version": [
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1336,
+     "duda": 8,
+     "publicado": 1336
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "xhigh",
+     "nota": 1335,
+     "duda": 25,
+     "publicado": 1335
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1263,
+     "duda": 5,
+     "publicado": 1760
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "high",
+     "dolares": 2.484,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GLM-5.3",
+   "familia": "glm",
+   "version": [
+    5,
+    3
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1102,
+     "duda": 7,
+     "publicado": 1102
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1111,
+     "duda": 4,
+     "publicado": 1620
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 0.865,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GLM-5.4",
+   "familia": "glm",
+   "version": [
+    5,
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1132,
+     "duda": 10,
+     "publicado": 1132
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1191,
+     "duda": 5,
+     "publicado": 1693
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "GLM-5.3-Flash",
+   "familia": "glm-flash",
+   "version": [
+    5,
+    3
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": null,
+     "nota": 1068,
+     "duda": 5,
+     "publicado": 1068
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": null,
+     "nota": 1102,
+     "duda": 4,
+     "publicado": 1612
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": null,
+     "dolares": 0.142,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6 Astra",
+   "familia": "gpt-astra",
+   "version": [
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1257,
+     "duda": 14,
+     "publicado": 1257
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1271,
+     "duda": 25,
+     "publicado": 1271
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1270,
+     "duda": 4,
+     "publicado": 1766
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "max",
+     "nota": 1215,
+     "duda": 7,
+     "publicado": 1231
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 4.768,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6.2 Astra",
+   "familia": "gpt-astra",
+   "version": [
+    6,
+    2
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1247,
+     "duda": 9,
+     "publicado": 1247
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1273,
+     "duda": 25,
+     "publicado": 1273
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1283,
+     "duda": 6,
+     "publicado": 1778
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "max",
+     "nota": 1151,
+     "duda": 17,
+     "publicado": 1191
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 3.343,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6.3 Astra",
+   "familia": "gpt-astra",
+   "version": [
+    6,
+    3
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1395,
+     "duda": 13,
+     "publicado": 1395
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "medium",
+     "nota": 1311,
+     "duda": 13,
+     "publicado": 1311
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1427,
+     "duda": 25,
+     "publicado": 1427
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "medium",
+     "nota": 1358,
+     "duda": 25,
+     "publicado": 1358
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1452,
+     "duda": 10,
+     "publicado": 1933
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 3.639,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6 Luna",
+   "familia": "gpt-luna",
+   "version": [
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1092,
+     "duda": 4,
+     "publicado": 1092
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "medium",
+     "nota": 1050,
+     "duda": 4,
+     "publicado": 1050
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "low",
+     "nota": 1013,
+     "duda": 4,
+     "publicado": 1013
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1068,
+     "duda": 4,
+     "publicado": 1581
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "max",
+     "nota": 1094,
+     "duda": 5,
+     "publicado": 1157
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 0.0794,
+     "medido": true
+    },
+    {
+     "esfuerzo": "medium",
+     "dolares": 0.0238,
+     "medido": true
+    },
+    {
+     "esfuerzo": "low",
+     "dolares": 0.00917,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-5.6 Sol",
+   "familia": "gpt-sol",
+   "version": [
+    5,
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1147,
+     "duda": 9,
+     "publicado": 1147
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1106,
+     "duda": 4,
+     "publicado": 1615
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "xhigh",
+     "nota": 1257,
+     "duda": 5,
+     "publicado": 1256
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "xhigh",
+     "dolares": 1.309,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6 Sol",
+   "familia": "gpt-sol",
+   "version": [
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1176,
+     "duda": 11,
+     "publicado": 1176
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1169,
+     "duda": 4,
+     "publicado": 1674
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "max",
+     "nota": 1122,
+     "duda": 6,
+     "publicado": 1174
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 1.747,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6.1 Sol",
+   "familia": "gpt-sol",
+   "version": [
+    6,
+    1
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1234,
+     "duda": 7,
+     "publicado": 1234
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "medium",
+     "nota": 1203,
+     "duda": 6,
+     "publicado": 1203
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1253,
+     "duda": 4,
+     "publicado": 1750
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "max",
+     "nota": 1214,
+     "duda": 6,
+     "publicado": 1230
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 0.989,
+     "medido": true
+    },
+    {
+     "esfuerzo": "medium",
+     "dolares": 0.379,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6.2 Sol",
+   "familia": "gpt-sol",
+   "version": [
+    6,
+    2
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1222,
+     "duda": 10,
+     "publicado": 1222
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1260,
+     "duda": 25,
+     "publicado": 1260
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1259,
+     "duda": 6,
+     "publicado": 1756
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": "max",
+     "nota": 1131,
+     "duda": 16,
+     "publicado": 1179
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 1.019,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-5.6 Terra",
+   "familia": "gpt-terra",
+   "version": [
+    5,
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1066,
+     "duda": 6,
+     "publicado": 1066
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1003,
+     "duda": 4,
+     "publicado": 1521
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "xhigh",
+     "dolares": 0.529,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "GPT-6.1 Terra",
+   "familia": "gpt-terra",
+   "version": [
+    6,
+    1
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1236,
+     "duda": 6,
+     "publicado": 1236
+    },
+    {
+     "prueba": "agente",
+     "esfuerzo": "medium",
+     "nota": 1166,
+     "duda": 4,
+     "publicado": 1166
+    },
+    {
+     "prueba": "codigo",
+     "esfuerzo": "max",
+     "nota": 1264,
+     "duda": 25,
+     "publicado": 1264
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1191,
+     "duda": 5,
+     "publicado": 1694
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 0.827,
+     "medido": true
+    },
+    {
+     "esfuerzo": "medium",
+     "dolares": 0.149,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Grok 4.7",
+   "familia": "grok",
+   "version": [
+    4,
+    7
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1101,
+     "duda": 10,
+     "publicado": 1101
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1134,
+     "duda": 4,
+     "publicado": 1641
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "Kimi K3",
+   "familia": "kimi-k",
+   "version": [
+    3
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1100,
+     "duda": 5,
+     "publicado": 1100
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1153,
+     "duda": 4,
+     "publicado": 1659
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "max",
+     "dolares": 1.044,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Kimi K3.2 Flash",
+   "familia": "kimi-k-flash",
+   "version": [
+    3,
+    2
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1221,
+     "duda": 14,
+     "publicado": 1221
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1276,
+     "duda": 7,
+     "publicado": 1772
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "Kimi K3.1 Pro",
+   "familia": "kimi-k-pro",
+   "version": [
+    3,
+    1
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1156,
+     "duda": 6,
+     "publicado": 1156
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1178,
+     "duda": 4,
+     "publicado": 1682
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "MiMo-V2.6-Flash",
+   "familia": "mimo-flash",
+   "version": [
+    2,
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": null,
+     "nota": 1092,
+     "duda": 4,
+     "publicado": 1092
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": null,
+     "nota": 1128,
+     "duda": 4,
+     "publicado": 1635
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": null,
+     "dolares": 0.0775,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "MiMo-V2.6-Pro",
+   "familia": "mimo-pro",
+   "version": [
+    2,
+    6
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": null,
+     "nota": 1108,
+     "duda": 4,
+     "publicado": 1108
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": null,
+     "nota": 1118,
+     "duda": 4,
+     "publicado": 1627
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": null,
+     "dolares": 0.161,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "MiniMax-M4",
+   "familia": "minimax-m",
+   "version": [
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": null,
+     "nota": 1214,
+     "duda": 9,
+     "publicado": 1214
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": null,
+     "nota": 1236,
+     "duda": 6,
+     "publicado": 1735
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "Mistral 5 Flash",
+   "familia": "mistral-flash",
+   "version": [
+    5
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "max",
+     "nota": 1152,
+     "duda": 10,
+     "publicado": 1152
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "max",
+     "nota": 1150,
+     "duda": 7,
+     "publicado": 1656
+    }
+   ],
+   "costos": []
+  },
+  {
+   "nombre": "Qwen3.8-27B",
+   "familia": "qwen-b",
+   "version": [
+    3,
+    8,
+    27
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": null,
+     "nota": 1037,
+     "duda": 6,
+     "publicado": 1037
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": null,
+     "nota": 1079,
+     "duda": 4,
+     "publicado": 1591
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": null,
+     "dolares": 0.43,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Qwen3.8-Max",
+   "familia": "qwen-max",
+   "version": [
+    3,
+    8
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": null,
+     "nota": 1100,
+     "duda": 5,
+     "publicado": 1100
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": null,
+     "nota": 1166,
+     "duda": 7,
+     "publicado": 1670
+    },
+    {
+     "prueba": "busqueda",
+     "esfuerzo": null,
+     "nota": 1265,
+     "duda": 9,
+     "publicado": 1261
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": null,
+     "dolares": 1.191,
+     "medido": true
+    }
+   ]
+  },
+  {
+   "nombre": "Qwen4-Max",
+   "familia": "qwen-max",
+   "version": [
+    4
+   ],
+   "notas": [
+    {
+     "prueba": "agente",
+     "esfuerzo": "xhigh",
+     "nota": 1166,
+     "duda": 8,
+     "publicado": 1166
+    },
+    {
+     "prueba": "web",
+     "esfuerzo": "xhigh",
+     "nota": 1235,
+     "duda": 6,
+     "publicado": 1734
+    }
+   ],
+   "costos": [
+    {
+     "esfuerzo": "xhigh",
+     "dolares": 1.154,
+     "medido": true
+    }
+   ]
+  }
+ ]
+}

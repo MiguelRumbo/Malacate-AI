@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Ia } from "../contratos";
 import { textos } from "../textos/es";
 import "./Menu.css";
@@ -16,6 +16,7 @@ type Props = {
   opciones: readonly Opcion[];
   alElegir: (id: string) => void;
   icono?: ReactNode;
+  /** Si arriba no cabe, abre hacia abajo. */
   haciaArriba?: boolean;
   /** Texto fijo del botón, para un menú que hace algo en vez de enseñar lo elegido. */
   rotulo?: string;
@@ -23,6 +24,7 @@ type Props = {
 
 export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba = false, rotulo }: Props) {
   const [abierto, setAbierto] = useState(false);
+  const [cabeArriba, setCabeArriba] = useState(true);
   const [busca, setBusca] = useState("");
   const boton = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLDivElement>(null);
@@ -31,6 +33,13 @@ export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba =
   const buscado = busca.trim().toLowerCase();
   const vistas = buscado ? opciones.filter((o) => o.nombre.toLowerCase().includes(buscado)) : opciones;
   const activas = () => [...(lista.current?.querySelectorAll<HTMLButtonElement>("button:enabled") ?? [])];
+
+  useLayoutEffect(() => {
+    if (!abierto || !lista.current) return setCabeArriba(true);
+    let caja = lista.current.parentElement;
+    while (caja && !/auto|scroll/.test(getComputedStyle(caja).overflowY)) caja = caja.parentElement;
+    if (lista.current.getBoundingClientRect().top < (caja?.getBoundingClientRect().top ?? 0)) setCabeArriba(false);
+  }, [abierto]);
 
   useEffect(() => {
     if (!abierto) return setBusca("");
@@ -92,7 +101,7 @@ export function Menu({ etiqueta, valor, opciones, alElegir, icono, haciaArriba =
         <ChevronDown size={14} aria-hidden="true" />
       </button>
       {abierto && (
-        <div ref={lista} className={`menu-lista ${haciaArriba ? "arriba" : ""}`}>
+        <div ref={lista} className={`menu-lista ${haciaArriba && cabeArriba ? "arriba" : ""}`}>
           {larga && <input type="search" aria-label={`${textos.menus.buscar}: ${etiqueta}`} placeholder={textos.menus.buscar} maxLength={60} value={busca} onChange={(e) => setBusca(e.target.value)} />}
           {vistas.length === 0 && <p role="status">{textos.menus.sinResultados}</p>}
           <div role="menu" aria-label={etiqueta}>

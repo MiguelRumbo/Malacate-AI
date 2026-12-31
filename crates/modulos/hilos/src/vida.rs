@@ -223,7 +223,11 @@ impl Interno {
         let destino = destino.ok_or_else(|| ErrorHilos::CopiaInvalida("Ya no es una copia de este proyecto".into()))?;
         let nombre = || copia.file_name().unwrap_or_default().to_string_lossy().into_owned();
         let titulo = datos.titulo.unwrap_or_else(nombre);
-        self.servicios.git.juntar(destino, &copia, &titulo).map_err(|e| ErrorHilos::Git(e.0))
+        let juntada = self.servicios.git.juntar(destino, &copia, &titulo).map_err(|e| ErrorHilos::Git(e.0))?;
+        if juntada.choca.is_empty() {
+            self.calificar(hilo, true);
+        }
+        Ok(juntada)
     }
 
     pub(crate) fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
