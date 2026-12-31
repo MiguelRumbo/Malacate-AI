@@ -39,6 +39,7 @@ import type {
   Corrida,
   Comprobado,
   Credencial,
+  Cuenta,
   CuotaDeIa,
   DelProyecto,
   Decision,
@@ -78,6 +79,7 @@ import type {
   PaginaDeIa,
   VersionNueva,
   Paquete,
+  PasoEntrada,
   Pipeline,
   Periodo,
   Por,
@@ -125,6 +127,9 @@ import { textos } from "./textos/es";
 
 export type Motor = { ia: Ia; version: string | null; problema: string | null; modelos: Modelo[]; modos: Modo[] };
 
+/** Por dónde va quien está entrando en una cuenta. */
+export type Entrando = { ia: Ia; cuenta: string; paso: PasoEntrada };
+
 export interface Puente {
   extensiones(): Promise<EstadoExtension[]>;
   ponerExtension(cual: Extension, encendida: boolean): Promise<void>;
@@ -163,6 +168,13 @@ export interface Puente {
   /** No toca la carpeta. */
   quitarRepositorio(proyecto: number, carpeta: string): Promise<Proyecto>;
   motores(): Promise<Motor[]>;
+  // Las cuentas de cada IA. Fallan con un texto.
+  cuentas(ia: Ia): Promise<Cuenta[]>;
+  /** Abre la página oficial en el navegador. Cancela la que hubiera. */
+  entrar(ia: Ia, cuenta: string): Promise<void>;
+  entrando(): Promise<Entrando | null>;
+  abrirEntrada(): Promise<void>;
+  cancelarEntrada(): Promise<void>;
   hiloPrincipal(proyecto: number): Promise<Hilo>;
   /** El principal y los de copias. */
   hilos(proyecto: number): Promise<Hilo[]>;
@@ -470,6 +482,11 @@ export const puenteTauri: Puente = {
   seguirComparacion: (id) => pedir("seguir_comparacion", { id }),
   elegirComparada: (id, eleccion) => pedir("elegir_comparada", { id, eleccion }),
   motores: () => pedir("motores"),
+  cuentas: (ia) => pedir("cuentas", { ia }),
+  entrar: (ia, cuenta) => pedir("entrar", { ia, cuenta }),
+  entrando: () => pedir("entrando"),
+  abrirEntrada: () => pedir("abrir_entrada"),
+  cancelarEntrada: () => pedir("cancelar_entrada"),
   hiloPrincipal: (proyecto) => pedir("hilo_principal", { proyecto }),
   hilos: (proyecto) => pedir("hilos", { proyecto }),
   copias: (proyecto) => pedir("copias", { proyecto }),
@@ -734,6 +751,16 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let turno = 0;
   const ahora = () => Math.floor(Date.now() / 1000);
   const ventana = (minutos: number, usado: number, en: number, grupo: string | null = null) => ({ grupo, minutos, usado, reinicio: ahora() + en });
+  let entrando: Entrando | null = null;
+  const boton = { tipo: "Boton" } as const;
+  const cuentasDe: Partial<Record<Ia, Cuenta[]>> = {
+    Claude: [{ id: "claude", nombre: "Claude", dentro: false, plan: null, como: { tipo: "Comando", dato: "claude auth login" } }],
+    Codex: [{ id: "chatgpt", nombre: "ChatGPT", dentro: true, plan: "Plus", como: boton }],
+    OpenCode: [
+      { id: "openai", nombre: "ChatGPT", dentro: false, plan: null, como: boton },
+      { id: "github-copilot", nombre: "GitHub Copilot", dentro: false, plan: null, como: boton },
+    ],
+  };
   const cuotas: CuotaDeIa[] = [
     {
       ia: "Claude",
@@ -943,6 +970,23 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       const proyecto = proyectos.find((p) => p.id === id)!;
       proyecto.otros = proyecto.otros.filter((o) => o !== cual);
       return structuredClone(proyecto);
+    },
+    cuentas: async (ia) => structuredClone(cuentasDe[ia] ?? []),
+    async entrar(ia, cuenta) {
+      const conCodigo = cuenta.includes("copilot");
+      entrando = { ia, cuenta, paso: { tipo: "Preparando" } };
+      const suya = entrando;
+      setTimeout(() => (suya.paso = { tipo: "Pagina", dato: { url: "https://github.com/login/device", codigo: conCodigo ? "AB12-CD34" : null } }), 600);
+      setTimeout(() => {
+        if (entrando !== suya) return;
+        suya.paso = { tipo: "Dentro" };
+        cuentasDe[ia]!.find((c) => c.id === cuenta)!.dentro = true;
+      }, 8000);
+    },
+    entrando: async () => structuredClone(entrando),
+    abrirEntrada: async () => {},
+    async cancelarEntrada() {
+      entrando = null;
     },
     motores: async () => [
       { ia: "Claude", version: "1.0", problema: null, modelos: [{ id: "opus", nombre: "Opus", esfuerzos: ["low", "medium", "high"], local: false }], modos: ["Plan", "Preguntar", "Auto", "SinFreno"] },

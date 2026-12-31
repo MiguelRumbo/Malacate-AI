@@ -4,6 +4,7 @@ use super::acp::{Dialecto, HERRAMIENTA, Pasajera, Traductor, rutas_de, textos};
 use super::codex::{de_parche, orden_del_filtro};
 use super::exigir_version;
 use crate::encerrada::{self, por_abrir};
+use crate::entrar;
 use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
@@ -109,6 +110,25 @@ impl Motor for MotorCopilot {
                 e => Err(ErrorMotor::NoDisponible(super::texto_de(&e["message"]))),
             })
         })
+    }
+
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        let dentro = match self.modelos() {
+            Ok(_) => Some(true),
+            Err(ErrorMotor::SinSesion) => Some(false),
+            Err(_) => None,
+        };
+        let (id, nombre) = ("copilot".into(), "GitHub Copilot".into());
+        Ok(vec![Cuenta { id, nombre, dentro, plan: None, como: ComoEntrar::Boton }])
+    }
+
+    fn entrar(&self, _: &str) -> Result<Box<dyn Entrada>, ErrorMotor> {
+        let carpeta = std::env::temp_dir();
+        // Con una llave en el entorno la usaría en vez de preguntar.
+        let quitar = [QUITAR, &["COPILOT_GITHUB_TOKEN", "GH_TOKEN", "GITHUB_TOKEN"]].concat();
+        let argumentos = vec!["login".into()];
+        let arranque = Arranque { argumentos, quitar_entorno: &quitar, ..Arranque::nuevo(PROGRAMA, &carpeta) };
+        Ok(Box::new(entrar::PorPrograma::nueva(&arranque)?))
     }
 
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {

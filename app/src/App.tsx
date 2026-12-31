@@ -42,6 +42,7 @@ import { PanelHilo, PESTANAS_PANEL, type PestanaPanel } from "./PanelHilo";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Trato } from "./modulos/hilos/trato";
 import { Controles } from "./modulos/motores/Controles";
+import { Cuentas } from "./modulos/motores/Cuentas";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
 import { sinCuota } from "./modulos/motores/cuotas";
 import { useGastos } from "./modulos/motores/gasto";
@@ -665,6 +666,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alPonerTope={ponerTope}
           actualizar={actualizarCuotas}
           alVolver={alHilo}
+          cuentas={(ia) => <Cuentas puente={puente} ia={ia} alEntrar={() => (revisarIas(), void puente.actualizarCuotas().catch(() => {}))} />}
           panel={
             proyecto && (
               <Relevo

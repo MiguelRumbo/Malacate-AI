@@ -331,3 +331,58 @@
 .motores-suelta span {
   flex: 1 1 320px;
 }
+
+.cuentas {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.cuentas li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 4px 0;
+}
+
+.cuentas small {
+  margin-left: 8px;
+  color: var(--tinta2);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.cuentas li > p,
+.cuentas-paso {
+  flex-basis: 100%;
+}
+
+.cuentas p {
+  margin: 4px 0;
+  font-weight: 400;
+}
+
+.cuentas code {
+  font-family: var(--letra-mono);
+  user-select: all;
+}
+
+.cuentas .cuentas-codigo {
+  font-size: 16px;
+}
+
+.cuentas-paso {
+  padding: 8px 12px;
+  border-radius: var(--radio-boton);
+  background: var(--hundido);
+}
+
+.cuentas-botones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}

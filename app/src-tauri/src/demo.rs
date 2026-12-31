@@ -524,6 +524,19 @@ fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<Even
     }
 }
 
+struct EntradaDeMentira(Option<std::time::Instant>);
+
+impl Entrada for EntradaDeMentira {
+    fn siguiente(&mut self, espera: Duration) -> Result<Option<PasoEntrada>, ErrorMotor> {
+        let Some(desde) = self.0 else {
+            self.0 = Some(std::time::Instant::now());
+            return Ok(Some(PasoEntrada::SuPagina));
+        };
+        std::thread::sleep(espera);
+        Ok((desde.elapsed() > Duration::from_secs(5)).then_some(PasoEntrada::Dentro))
+    }
+}
+
 impl Motor for Simulada {
     fn ia(&self) -> Ia {
         self.0
@@ -555,6 +568,23 @@ impl Motor for Simulada {
             ]);
         }
         Ok(vec![modelo("grande", "Grande", &["low", "medium", "high"]), modelo("ligero", "Ligero", &[])])
+    }
+    /// Sin salir a ninguna página.
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        let una = |id: &str, nombre: &str, dentro: bool| {
+            let como = if id == "claude" { ComoEntrar::Comando("claude auth login".into()) } else { ComoEntrar::Boton };
+            Cuenta { id: id.into(), nombre: nombre.into(), dentro: Some(dentro), plan: None, como }
+        };
+        Ok(match self.0 {
+            Ia::Claude => vec![una("claude", "Claude", false)],
+            Ia::Codex => vec![Cuenta { plan: Some("Plus".into()), ..una("chatgpt", "ChatGPT", true) }],
+            Ia::Antigravity => vec![una("google", "Google", false)],
+            Ia::OpenCode => vec![una("openai", "ChatGPT", false), una("github-copilot", "GitHub Copilot", false)],
+            Ia::Copilot => vec![una("copilot", "GitHub Copilot", false)],
+        })
+    }
+    fn entrar(&self, _: &str) -> Result<Box<dyn Entrada>, ErrorMotor> {
+        Ok(Box::new(EntradaDeMentira(None)))
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         let vuelve = nucleo::ahora() / 1000 + 7200;

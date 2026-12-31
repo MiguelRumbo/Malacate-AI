@@ -2,6 +2,7 @@
 
 mod adaptadores;
 mod encerrada;
+mod entrar;
 mod proceso;
 mod sesion;
 

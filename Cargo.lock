@@ -2692,6 +2692,7 @@ name = "motores"
 version = "0.3.1"
 dependencies = [
  "contratos",
+ "getrandom 0.3.4",
  "nucleo",
  "serde_json",
  "tempfile",

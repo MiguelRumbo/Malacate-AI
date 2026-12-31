@@ -3,6 +3,7 @@
 use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use super::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, exigir_version, imagenes, leidos_por, segundos_unix, texto_de};
 use crate::encerrada::{self, por_abrir};
+use crate::entrar;
 use crate::proceso::{self, Arranque};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
@@ -109,6 +110,13 @@ impl Motor for MotorClaude {
         leer_cuota(&preguntar("get_usage")?)
     }
 
+    /// Sin botón: Anthropic no deja que otra app ofrezca su inicio de sesión.
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        let carpeta = std::env::temp_dir();
+        let argumentos = ["auth", "status", "--json"].map(String::from).to_vec();
+        entrar::dicho(&arranque(argumentos, &carpeta), LIMITE).and_then(|d| leer_cuenta(&d)).map(|c| vec![c])
+    }
+
     fn filtra(&self) -> bool {
         true
     }
@@ -200,6 +208,18 @@ fn preguntar(subtipo: &str) -> Result<Value, ErrorMotor> {
                 Err(ErrorMotor::NoDisponible(texto_de(&r["error"])))
             }
         })
+    })
+}
+
+fn leer_cuenta(dicho: &str) -> Result<Cuenta, ErrorMotor> {
+    let dicho: Value =
+        serde_json::from_str(dicho).map_err(|_| ErrorMotor::NoDisponible("no dijo si hay sesión".into()))?;
+    Ok(Cuenta {
+        id: "claude".into(),
+        nombre: "Claude".into(),
+        dentro: dicho["loggedIn"].as_bool(),
+        plan: dicho["subscriptionType"].as_str().map(entrar::plan),
+        como: ComoEntrar::Comando("claude auth login".into()),
     })
 }
 

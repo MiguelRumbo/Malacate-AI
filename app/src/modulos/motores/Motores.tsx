@@ -21,11 +21,13 @@ type Props = {
   alPonerTope: (ia: Ia, tope: number | null) => void;
   actualizar: () => Promise<void>;
   alVolver: () => void;
+  /** Las cuentas de cada una. */
+  cuentas?: (ia: Ia) => ReactNode;
   /** El panel de relevo del proyecto. */
   panel: ReactNode;
 };
 
-export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVolver, panel }: Props) {
+export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVolver, cuentas, panel }: Props) {
   const ahora = useAhora();
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +70,7 @@ export function Motores({ motores, cuotas, gastos, alPonerTope, actualizar, alVo
               </h2>
               {m.version && <p>{t.version(m.version)}</p>}
               {m.problema && <p className="agotada">{m.problema}</p>}
+              {m.version && cuentas?.(m.ia)}
               {grupos.map((grupo) => (
                 <div key={grupo ?? ""}>
                   {grupo && <h3>{grupo}</h3>}

@@ -4,13 +4,15 @@ use std::io;
 use std::process::{Command, Stdio};
 
 /// Nada más estas: una dirección que escribió otro no se abre sola.
-const PERMITIDAS: [&str; 5] = [
+const PERMITIDAS: [&str; 6] = [
     "https://github.com/",
     "http://localhost:",
     "http://127.0.0.1:",
     // Las sesiones de nube.
     "https://claude.ai/code/",
     "https://chatgpt.com/codex/",
+    // La página oficial para entrar con ChatGPT.
+    "https://auth.openai.com/oauth/authorize?",
 ];
 
 pub fn se_puede_abrir(url: &str) -> bool {
@@ -41,11 +43,18 @@ mod pruebas {
 
     #[test]
     fn solo_se_abre_github_y_este_equipo() {
-        for url in ["https://github.com/ana/tienda/pull/3", "http://localhost:5173/", "http://127.0.0.1:3000/a?b=1&c"] {
+        for url in [
+            "https://github.com/ana/tienda/pull/3",
+            "http://localhost:5173/",
+            "http://127.0.0.1:3000/a?b=1&c",
+            "https://auth.openai.com/oauth/authorize?a=1&b=http%3A%2F%2F127.0.0.1",
+        ] {
             assert!(se_puede_abrir(url), "{url}");
         }
         for url in [
             "https://github.com.malo.test/",
+            "https://auth.openai.com/otra",
+            "https://auth.openai.com.malo.test/oauth/authorize?",
             "http://localhost@malo.test/",
             "file:///etc/passwd",
             "https://github.com/a b",

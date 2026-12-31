@@ -3,6 +3,7 @@
 use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use crate::adaptadores::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, es_limite, exigir_version, texto_de};
 use crate::encerrada::{self, por_abrir};
+use crate::entrar;
 use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
@@ -70,6 +71,19 @@ impl Motor for MotorCodex {
 
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         preguntar("account/rateLimits/read", Value::Null, leer_cuota)
+    }
+
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        preguntar("account/read", json!({}), leer_cuenta).map(|c| vec![c])
+    }
+
+    fn entrar(&self, _: &str) -> Result<Box<dyn Entrada>, ErrorMotor> {
+        let carpeta = std::env::temp_dir();
+        let argumentos = vec!["app-server".into()];
+        let arranque = Arranque { argumentos, quitar_entorno: QUITAR, ..Arranque::nuevo(PROGRAMA, &carpeta) };
+        let [inicio, listo] = saludo();
+        let pide = json!({"id": 1, "method": "account/login/start", "params": {"type": "chatgpt"}});
+        Ok(Box::new(entrar::PorRpc::nueva(&arranque, &[inicio, listo, pide], de_entrada)?))
     }
 
     fn filtra(&self) -> bool {
@@ -172,6 +186,34 @@ fn saludo() -> [Value; 2] {
     let cliente = json!({"name": "malacate", "title": "Malacate", "version": env!("CARGO_PKG_VERSION")});
     let params = json!({"clientInfo": cliente, "capabilities": {"experimentalApi": true}});
     [json!({"id": 0, "method": "initialize", "params": params}), json!({"method": "initialized"})]
+}
+
+/// Sin su correo: para saber quién es basta el plan.
+fn leer_cuenta(resultado: &Value) -> Cuenta {
+    let suya = &resultado["account"];
+    let plan = suya["planType"].as_str().map(entrar::plan);
+    Cuenta {
+        id: "chatgpt".into(),
+        nombre: "ChatGPT".into(),
+        dentro: Some(!suya.is_null()),
+        plan,
+        como: ComoEntrar::Boton,
+    }
+}
+
+fn de_entrada(m: &Value) -> Option<Result<PasoEntrada, ErrorMotor>> {
+    let falla = |e: &Value| Err(ErrorMotor::Falla(texto_de(e)));
+    if m["method"] == "account/login/completed" {
+        let dato = &m["params"];
+        return Some(if dato["success"] == true { Ok(PasoEntrada::Dentro) } else { falla(&dato["error"]) });
+    }
+    if m["id"] != 1 || m.get("method").is_some() {
+        return None;
+    }
+    Some(match m["result"]["authUrl"].as_str() {
+        Some(url) => Ok(PasoEntrada::Pagina { url: url.into(), codigo: None }),
+        None => falla(&m["error"]["message"]),
+    })
 }
 
 /// Una pregunta sin abrir conversaciones.
@@ -1153,6 +1195,24 @@ mod pruebas {
         json!({"id": 6, "result": {"data": [{"hooks": [
             {"key": "suyo", "command": mia, "source": "user", "currentHash": "h0"},
             {"key": "mio", "command": mia, "source": "sessionFlags", "currentHash": "h1"}]}]}})
+    }
+
+    #[test]
+    fn rf_120_entrar_con_chatgpt_abre_su_pagina_y_no_guarda_quien_es() {
+        let pagina = json!({"id": 1, "result": {"type": "chatgpt", "loginId": "x", "authUrl": "https://auth.openai.com/oauth/authorize?a"}});
+        let url = "https://auth.openai.com/oauth/authorize?a".to_string();
+        assert_eq!(de_entrada(&pagina), Some(Ok(PasoEntrada::Pagina { url, codigo: None })));
+        let fin = |bien| {
+            de_entrada(&json!({"method": "account/login/completed", "params": {"success": bien, "error": "cancelado"}}))
+        };
+        assert_eq!(fin(true), Some(Ok(PasoEntrada::Dentro)));
+        assert_eq!(fin(false), Some(Err(ErrorMotor::Falla("cancelado".into()))));
+        assert_eq!(de_entrada(&json!({"id": 0, "result": {}})), None);
+        let suya =
+            leer_cuenta(&json!({"account": {"type": "chatgpt", "email": "ana@ejemplo.test", "planType": "plus"}}));
+        assert_eq!((suya.dentro, suya.plan.as_deref()), (Some(true), Some("Plus")));
+        assert!(!format!("{suya:?}").contains("ana@"));
+        assert_eq!(leer_cuenta(&json!({"account": null})).dentro, Some(false));
     }
 
     #[test]

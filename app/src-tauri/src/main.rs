@@ -7,6 +7,7 @@ mod demo;
 mod demo_conector;
 mod demo_github;
 mod demo_nube;
+mod entradas;
 mod notificar;
 mod portapapeles;
 mod taller;
@@ -78,6 +79,11 @@ fn main() -> ExitCode {
             comandos::agregar_repositorio,
             comandos::quitar_repositorio,
             comandos::motores,
+            entradas::cuentas,
+            entradas::entrar,
+            entradas::entrando,
+            entradas::abrir_entrada,
+            entradas::cancelar_entrada,
             comandos::hilo_principal,
             comandos::hilos,
             comandos::copias,
@@ -393,6 +399,7 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
     app.manage(taller);
     app.manage(vista::Detenida::default());
     app.manage(vista::Foto::default());
+    app.manage(entradas::Entradas::default());
     app.state::<Taller>().navegador.conectar(std::sync::Arc::new(vista::DeIas::nuevas(app)));
     let pantalla = app.clone();
     std::thread::spawn(move || {

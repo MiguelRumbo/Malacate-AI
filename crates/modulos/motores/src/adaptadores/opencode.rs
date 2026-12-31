@@ -5,6 +5,7 @@ use super::codex::de_parche;
 use super::locales::{self, Servidor};
 use super::{con_o_sin_filtro, exigir_version};
 use crate::encerrada::{self, por_abrir};
+use crate::entrar;
 use crate::proceso::{Arranque, buscar, ejecutar};
 use crate::sesion::Traductor as _;
 use contratos::aislamiento::Aislamiento;
@@ -98,6 +99,20 @@ impl Motor for MotorOpenCode {
         Err(ErrorMotor::NoDisponible("OpenCode no informa cuotas: las lleva cada proveedor".into()))
     }
 
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        let servidor = entrar::Servicio::abrir(&programa(), PROGRAMA)?;
+        let todo = servidor.pedir(LIMITE, "/provider", None).ok_or_else(entrar::sin_respuesta)?;
+        Ok(leer_cuentas(&todo))
+    }
+
+    fn entrar(&self, cuenta: &str) -> Result<Box<dyn Entrada>, ErrorMotor> {
+        let (id, _) = CUENTAS
+            .into_iter()
+            .find(|(id, _)| *id == cuenta)
+            .ok_or_else(|| ErrorMotor::Falla("no la conozco".into()))?;
+        Ok(Box::new(entrar::PorServicio::nueva(entrar::Servicio::abrir(&programa(), PROGRAMA)?, id)))
+    }
+
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         con_o_sin_filtro(&mut pedido)?;
         exigir_version("OpenCode", &self.version()?, VERSION_MINIMA)?;
@@ -148,6 +163,20 @@ impl Motor for MotorOpenCode {
             traductor
         })
     }
+}
+
+/// Las que entran con un plan de la persona y sin llave de API. Las demás, con `opencode auth login`.
+const CUENTAS: [(&str, &str); 2] = [("openai", "ChatGPT"), ("github-copilot", "GitHub Copilot")];
+
+fn leer_cuentas(todo: &Value) -> Vec<Cuenta> {
+    let conectados = todo["connected"].as_array();
+    let fuente = |id: &str| todo["all"].as_array()?.iter().find(|p| p["id"] == id)?["source"].as_str();
+    let una = |(id, nombre): (&str, &str)| {
+        // Con una llave suelta en el entorno la da por conectada sin que nadie haya entrado.
+        let dentro = conectados.map(|c| c.iter().any(|x| x == id) && fuente(id) != Some("env"));
+        Cuenta { id: id.into(), nombre: nombre.into(), dentro, plan: None, como: ComoEntrar::Boton }
+    };
+    CUENTAS.into_iter().map(una).collect()
 }
 
 const SIN_MODELO: &str = "Elige un modelo de OpenCode. No encontré ninguno en este equipo, y Malacate no manda tu proyecto a \

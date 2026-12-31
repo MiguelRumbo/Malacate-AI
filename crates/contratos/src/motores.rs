@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.11.0.
+//! Contrato de `motores`, versión 0.12.0.
 
 use crate::capacidades::{Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
@@ -49,6 +49,46 @@ pub struct Ventana {
     pub usado: f64,
     /// Segundos Unix.
     pub reinicio: Option<i64>,
+}
+
+/// Una cuenta con que esa IA puede trabajar. Malacate no ve su contraseña ni su llave: solo si hay alguien dentro.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Cuenta {
+    pub id: String,
+    pub nombre: String,
+    /// `None`: la IA no lo dice.
+    pub dentro: Option<bool>,
+    /// El plan, si la IA lo informa.
+    pub plan: Option<String>,
+    pub como: ComoEntrar,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum ComoEntrar {
+    /// Desde Malacate: `Motor::entrar`.
+    Boton,
+    /// Solo desde su programa, con este comando.
+    Comando(String),
+}
+
+/// Por dónde va quien está entrando.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum PasoEntrada {
+    Preparando,
+    /// Hay que abrir esta página y, si trae código, escribirlo ahí.
+    Pagina {
+        url: String,
+        codigo: Option<String>,
+    },
+    /// Su programa abre la página por su cuenta.
+    SuPagina,
+    Dentro,
+    Fallo(String),
 }
 
 /// Servidor MCP que se entrega a la IA solo durante este turno.
@@ -289,6 +329,20 @@ pub trait Motor: Send + Sync {
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor>;
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor>;
+    /// Con qué cuentas puede trabajar y si hay alguien dentro. No gasta.
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        Ok(Vec::new())
+    }
+    /// Empieza a entrar en una de `cuentas`. La sesión la guarda su programa, como si se entrara desde él.
+    fn entrar(&self, _cuenta: &str) -> Result<Box<dyn Entrada>, ErrorMotor> {
+        Err(ErrorMotor::NoDisponible("esta IA no deja entrar desde aquí".into()))
+    }
+}
+
+/// Alguien entrando en su cuenta. Al soltarla se cancela.
+pub trait Entrada: Send {
+    /// `None` si no hubo novedades en ese tiempo. Tras `Dentro` o un error, no se vuelve a llamar.
+    fn siguiente(&mut self, espera: Duration) -> Result<Option<PasoEntrada>, ErrorMotor>;
 }
 
 /// Un turno en marcha. Al soltarla se cierra la CLI con todo lo que abrió.

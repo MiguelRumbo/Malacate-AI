@@ -1,0 +1,51 @@
+name: Entrar
+
+# Hasta dónde llega el botón de iniciar sesión con los programas de verdad, en Linux y en Windows 11: sin cuentas y sin gastar (ADR 0070).
+on:
+  workflow_dispatch:
+  push:
+    branches: ["prueba/inicios-de-sesion"]
+    paths: [".github/workflows/entrar.yml", "crates/contratos/**", "crates/nucleo/**", "crates/modulos/motores/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: entrar-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  entrar:
+    name: Entrar (${{ matrix.maquina }})
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [ubuntu-24.04, windows-11-arm]
+    runs-on: ${{ matrix.maquina }}
+    timeout-minutes: 25
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1
+      RUSTFLAGS: -D warnings
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install 1.100.1 --profile minimal
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: npm install --global @openai/codex@0.180.0 @github/copilot@1.0.129 opencode-ai@1.19.6 @anthropic-ai/claude-code@2.1.358
+      - run: cargo test -p nucleo --locked solo_se_abre
+      - run: cargo test -p motores --locked rf_120
+      # Todas aunque una falle: son programas distintos.
+      - run: cargo test -p motores --locked entrar_de_verdad -- --ignored --nocapture --test-threads=1 --skip antigravity
+      # El mismo archivo que prueba «IAs», con su huella.
+      - if: ${{ !cancelled() && runner.os == 'Windows' }}
+        shell: pwsh
+        env:
+          DE: https://storage.googleapis.com/antigravity-public/antigravity-cli/1.6.4-4620199824064512/windows-arm/cli_windows_arm64.exe
+          SHA512: 341f64047dc01d631ff023af9f739989812cd476f9d5137e1e986a286154308f57fdf298b05fe659db6fb5d92cc0cde8ef722db683bce0fc1a2c5f8f05a6ab2d
+        run: |
+          $carpeta = New-Item -ItemType Directory "$env:RUNNER_TEMP/agy"
+          Invoke-WebRequest $env:DE -OutFile "$carpeta/agy.exe"
+          if ((Get-FileHash "$carpeta/agy.exe" -Algorithm SHA512).Hash -ne $env:SHA512) { throw 'No es el archivo que se probó' }
+          $env:PATH = "$carpeta;$env:PATH"
+          cargo test -p motores --locked entrar_de_verdad_antigravity -- --ignored --nocapture

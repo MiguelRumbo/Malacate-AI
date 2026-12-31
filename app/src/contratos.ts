@@ -56,6 +56,20 @@ esfuerzos: Array<string>,
  */
 local: boolean, };
 
+export type Cuenta = { id: string, nombre: string, 
+/**
+ * `None`: la IA no lo dice.
+ */
+dentro: boolean | null, 
+/**
+ * El plan, si la IA lo informa.
+ */
+plan: string | null, como: ComoEntrar, };
+
+export type ComoEntrar = { "tipo": "Boton" } | { "tipo": "Comando", "dato": string };
+
+export type PasoEntrada = { "tipo": "Preparando" } | { "tipo": "Pagina", "dato": { url: string, codigo: string | null, } } | { "tipo": "SuPagina" } | { "tipo": "Dentro" } | { "tipo": "Fallo", "dato": string };
+
 export type Consumo = { modelo: string | null, entrada_nueva: number | null, cache_leida: number | null, cache_escrita: number | null, salida: number | null, 
 /**
  * Ya va dentro de `salida`.

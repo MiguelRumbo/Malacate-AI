@@ -209,15 +209,27 @@ fn pedir(puerto: u16, ruta: &str, cuerpo: Option<Value>) -> Option<Value> {
 }
 
 fn pedir_con(espera: Duration, puerto: u16, ruta: &str, cuerpo: Option<Value>) -> Option<Value> {
+    pedir_como(None, espera, puerto, ruta, cuerpo)
+}
+
+/// `quien`: usuario y contraseña, ya en base64.
+pub(crate) fn pedir_como(
+    quien: Option<&str>,
+    espera: Duration,
+    puerto: u16,
+    ruta: &str,
+    cuerpo: Option<Value>,
+) -> Option<Value> {
     let donde = SocketAddr::from((Ipv4Addr::LOCALHOST, puerto));
     let mut tubo = TcpStream::connect_timeout(&donde, CONECTAR).ok()?;
     tubo.set_read_timeout(Some(espera)).ok()?;
     tubo.set_write_timeout(Some(CONTESTAR)).ok()?;
     let metodo = if cuerpo.is_some() { "POST" } else { "GET" };
     let cuerpo = cuerpo.map(|c| c.to_string()).unwrap_or_default();
+    let quien = quien.map(|q| format!("Authorization: Basic {q}\r\n")).unwrap_or_default();
     // La versión 1.0 no contesta por pedazos.
     let mensaje = format!(
-        "{metodo} {ruta} HTTP/1.0\r\nHost: 127.0.0.1:{puerto}\r\nContent-Type: application/json\r\n\
+        "{metodo} {ruta} HTTP/1.0\r\nHost: 127.0.0.1:{puerto}\r\n{quien}Content-Type: application/json\r\n\
          Content-Length: {}\r\nConnection: close\r\n\r\n{cuerpo}",
         cuerpo.len()
     );

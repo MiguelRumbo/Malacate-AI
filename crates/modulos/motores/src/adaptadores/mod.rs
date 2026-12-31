@@ -7,7 +7,7 @@ pub mod codex;
 pub mod copilot;
 #[cfg(test)]
 mod de_mentira;
-mod locales;
+pub(crate) mod locales;
 pub mod opencode;
 pub mod simulado;
 mod usos;
@@ -88,7 +88,7 @@ pub(crate) fn imagenes(rutas: &[PathBuf]) -> Vec<(&'static str, String)> {
     rutas.iter().filter_map(|r| Some((tipo(r)?, base64(&std::fs::read(r).ok()?)))).collect()
 }
 
-fn base64(datos: &[u8]) -> String {
+pub(crate) fn base64(datos: &[u8]) -> String {
     const LETRAS: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut salida = String::with_capacity(datos.len().div_ceil(3) * 4);
     for trio in datos.chunks(3) {

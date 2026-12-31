@@ -3,6 +3,7 @@
 use super::acp::{Dialecto, Traductor, rutas_de, textos};
 use super::{PARA_EL_FILTRO, exigir_version, segundos_unix};
 use crate::encerrada::{self, por_abrir};
+use crate::entrar;
 use crate::proceso::{Arranque, ejecutar};
 use crate::sesion::Traductor as _;
 use contratos::aislamiento::{Aislamiento, PorAbrir};
@@ -31,6 +32,27 @@ pub struct MotorAntigravity {
     pub aislamiento: Arc<dyn Aislamiento>,
     /// La carpeta de datos de Malacate: ahí van sus conversaciones y su filtro cuando no está encerrada.
     pub datos: PathBuf,
+}
+
+/// Como llama a entrar con la cuenta de Google. La página la abre él.
+const CON_GOOGLE: &str = "oauth-personal";
+
+fn de_entrada(m: &Value) -> Option<Result<PasoEntrada, ErrorMotor>> {
+    if m.get("method").is_some() {
+        return None;
+    }
+    if let Some(e) = m.get("error") {
+        return Some(Err(ErrorMotor::Falla(super::texto_de(&e["message"]))));
+    }
+    if m["id"] == 2 {
+        return Some(Ok(PasoEntrada::Dentro));
+    }
+    let ofrece = m["result"]["authMethods"].as_array()?.iter().any(|a| a["id"] == CON_GOOGLE);
+    Some(if ofrece {
+        Ok(PasoEntrada::SuPagina)
+    } else {
+        Err(ErrorMotor::NoDisponible("esta versión de Antigravity no deja entrar desde aquí. Actualízala".into()))
+    })
 }
 
 fn consultar_cli(argumentos: &[&str]) -> Result<String, ErrorMotor> {
@@ -78,6 +100,21 @@ impl Motor for MotorAntigravity {
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         leer_cuota(&consultar_cli(&["usage", "--output-format", "json"])?)
+    }
+    fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
+        // No dice si hay sesión. Sin ella no da sus modelos, pero puede haber fallado por otra cosa.
+        let dentro = self.modelos().is_ok_and(|m| !m.is_empty()).then_some(true);
+        Ok(vec![Cuenta { id: "google".into(), nombre: "Google".into(), dentro, plan: None, como: ComoEntrar::Boton }])
+    }
+    fn entrar(&self, _: &str) -> Result<Box<dyn Entrada>, ErrorMotor> {
+        let carpeta = std::env::temp_dir();
+        let arranque = Arranque { argumentos: vec!["acp".into()], ..Arranque::nuevo(PROGRAMA, &carpeta) };
+        let preguntas = [
+            json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+                "params": {"protocolVersion": 1, "clientCapabilities": {}}}),
+            json!({"jsonrpc": "2.0", "id": 2, "method": "authenticate", "params": {"methodId": CON_GOOGLE}}),
+        ];
+        Ok(Box::new(entrar::PorRpc::nueva(&arranque, &preguntas, de_entrada)?))
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         if !self.modos().contains(&pedido.modo) {
@@ -425,6 +462,15 @@ mod pruebas {
             Some(E::Permiso(s)) => s.accion,
             otro => panic!("{otro:?}"),
         }
+    }
+
+    #[test]
+    fn rf_120_entrar_con_google_solo_si_esa_version_lo_ofrece() {
+        let ofrece = |id: &str| de_entrada(&json!({"id": 1, "result": {"authMethods": [{"id": id}]}})).unwrap();
+        assert_eq!(ofrece(CON_GOOGLE), Ok(PasoEntrada::SuPagina));
+        assert!(ofrece("gemini-api-key").is_err());
+        assert_eq!(de_entrada(&json!({"id": 2, "result": {}})), Some(Ok(PasoEntrada::Dentro)));
+        assert!(de_entrada(&json!({"id": 2, "error": {"message": "cancelado"}})).unwrap().is_err());
     }
 
     #[test]

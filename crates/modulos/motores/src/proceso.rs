@@ -56,6 +56,9 @@ pub enum Llegada {
     Cerro,
 }
 
+/// Ya no va a escribir nada más.
+pub struct Cerrado;
+
 pub struct Proceso {
     hijo: Child,
     entrada: Option<Sender<String>>,
@@ -176,6 +179,20 @@ impl Proceso {
                 return Llegada::Nada;
             }
         }
+    }
+
+    /// La siguiente línea tal cual, para la CLI que escribe para una persona.
+    pub fn linea(&mut self, espera: Duration) -> Result<Option<String>, Cerrado> {
+        match self.lineas.recv_timeout(espera) {
+            Ok(linea) => Ok(Some(linea)),
+            Err(RecvTimeoutError::Timeout) => Ok(None),
+            Err(RecvTimeoutError::Disconnected) => Err(Cerrado),
+        }
+    }
+
+    /// Cómo acabó. `None`: sigue.
+    pub fn acabo(&mut self) -> Option<bool> {
+        self.hijo.try_wait().ok().flatten().map(|e| e.success())
     }
 
     /// Lo último que la CLI escribió como error, tras cerrarse.
