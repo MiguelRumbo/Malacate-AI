@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import type { Abierto, Agente, Comparacion, Entorno, Envio, Ia, Preferencia } from "../../contratos";
+import type { Abierto, Agente, Comparacion, Entorno, Envio, Ia, Preferencia, Tras } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -28,11 +28,15 @@ type Props = {
   rivales: Ia[];
   alComparar: (comparacion: Comparacion) => void;
   alAbierto: (abierto: Abierto) => void;
+  /** Los que se pueden esperar, con su nombre. Vacío: no se ofrece. */
+  anteriores: { tras: Tras; nombre: string }[];
+  /** Quedó esperando a otro. */
+  alEncadenado: () => void;
   alCancelar: () => void;
 };
 
 /** Se usa con `key` del proyecto. */
-export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, agentes, conAgente = null, rivales, alComparar, alAbierto, alCancelar }: Props) {
+export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, puesto, inicial, agentes, conAgente = null, rivales, alComparar, alAbierto, anteriores, alEncadenado, alCancelar }: Props) {
   const [titulo, setTitulo] = useState(inicial?.titulo ?? "");
   const [objetivo, setObjetivo] = useState(inicial?.objetivo ?? "");
   const [repositorio, setRepositorio] = useState<string | null>(inicial?.repositorio ?? null);
@@ -40,6 +44,8 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
   // Solo existe en el repositorio de donde vino.
   const ofrecePull = !!inicial?.pull && repositorio === (inicial.repositorio ?? null);
   const pull = ofrecePull && conPull ? inicial.pull! : undefined;
+  const [cuando, setCuando] = useState(0);
+  const tras = pull ? undefined : anteriores[cuando - 1]?.tras;
   const [comparar, setComparar] = useState(false);
   const [cual, setCual] = useState(conAgente);
   const agente = agentes.find((a) => a.id === cual) ?? null;
@@ -65,6 +71,11 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
     setOcupado(true);
     setError(null);
     try {
+      if (tras && (agente || eleccion)) {
+        const envio = agente ? { texto: objetivo, ia: null, modelo: null, esfuerzo: null, modo: agente.ficha.modo } : { ...eleccion!, texto: objetivo };
+        await puente.encadenarHilo(proyecto.id, { titulo: titulo.trim(), repositorio, agente: agente?.id ?? null, envio, despues_de: [tras] });
+        return alEncadenado();
+      }
       if (agente) {
         // La IA, el modelo y el modo salen de su ficha.
         const envio = { texto: objetivo, ia: null, modelo: null, esfuerzo: null, modo: agente.ficha.modo };
@@ -143,7 +154,19 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
           </span>
         </label>
       )}
-      {!agente && !pull && una && rival && (
+      {!pull && anteriores.length > 0 && (
+        <div className="campo">
+          <span>{textos.encadenados.cuando}</span>
+          <Menu
+            etiqueta={textos.encadenados.cuando}
+            valor={String(tras ? cuando : 0)}
+            opciones={[{ id: "0", ...textos.encadenados.ahora }, ...anteriores.map(({ nombre }, i) => ({ id: String(i + 1), nombre: textos.encadenados.cuandoAcabe(nombre) }))]}
+            alElegir={(n) => setCuando(Number(n))}
+          />
+          {tras && <small>{textos.encadenados.nace}</small>}
+        </div>
+      )}
+      {!agente && !pull && !tras && una && rival && (
         <div className="abrir-comparar">
           <label className="opcion">
             <input type="checkbox" checked={comparar} onChange={(e) => setComparar(e.target.checked)} />
@@ -161,11 +184,11 @@ export function AbrirHilo({ puente, proyecto, principal, eleccion, controles, pu
         </div>
       )}
       {!eleccion && !agente && <p>{textos.proyectos.sinIa}</p>}
-      {!repositorio && !!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
+      {!repositorio && !tras && !!entorno?.git?.cambios && <p className="abrir-aviso">{t.sinGuardar(entorno.git.cambios)}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo}>
-          {ocupado ? t.abriendo : !agente && !pull && comparar && rival ? textos.comparar.empezar : t.empezar}
+          {ocupado ? t.abriendo : tras ? textos.encadenados.encadenar : !agente && !pull && comparar && rival ? textos.comparar.empezar : t.empezar}
         </Boton>
         <Boton onClick={alCancelar}>{textos.proyectos.cancelar}</Boton>
       </div>

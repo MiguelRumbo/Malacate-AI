@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Fondo, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva } from "./contratos";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Fondo, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva, Encadenado, Tras } from "./contratos";
 import { useVigias } from "./modulos/agenda/useVigias";
 import { Vigilar } from "./modulos/agenda/Vigilar";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
@@ -31,6 +31,7 @@ import { Acciones } from "./modulos/hilos/Acciones";
 import { Conversacion } from "./modulos/hilos/Conversacion";
 import { otroCamino } from "./modulos/hilos/otroCamino";
 import { EnMarcha } from "./modulos/hilos/EnMarcha";
+import { Encadenados, useEncadenados } from "./modulos/hilos/Encadenados";
 import { enMarcha, marcaDe, ordenar } from "./ui/estados";
 import { Entregar } from "./modulos/hilos/Entregar";
 import { Librerias } from "./modulos/hilos/Librerias";
@@ -337,6 +338,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const padre = datos?.hilos.find((x) => x.id === h.padre);
     return textos.equipo.ayudanteDe(padre ? nombreDe(padre) : textos.necesita.chat, nombreHilo(h));
   };
+  const encadenados = useEncadenados(puente, (datos?.proyectos ?? []).map((p) => p.id));
+  const nombreTras = (tras: Tras): string => {
+    if (tras.tipo === "Parte") return `«${visible(tras.dato)}»`;
+    const hilo = tras.tipo === "Hilo" && datos?.hilos.find((h) => h.id === tras.dato);
+    const otro = tras.tipo === "Encadenado" && encadenados.find((e) => e.id === tras.dato);
+    return hilo ? `«${nombreDe(hilo)}»` : otro ? `«${visible(otro.titulo)}»` : textos.encadenados.otro;
+  };
+  const enEspera = (lista: Encadenado[]) => lista.length > 0 && <Encadenados puente={puente} lista={lista} nombreDe={nombreTras} alAbierto={(a) => alAbiertos([a])} />;
   const deHilo = (id: number) => pendientes.filter((s) => s.hilo === id);
   const enPanel = () => ordenar(hilos.filter(enBarra).map((h) => ({ hilo: h, nombre: nombreHilo(h), ...marcaDe(h, deHilo(h.id)[0]) })));
   const delPlan = (propuesta: number) => enPanel().filter((h) => h.hilo.propuesta === propuesta);
@@ -679,7 +688,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         />
       );
     if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} aparte={[...enLista.filter((c) => c.piden > 0).map((c) => ({ ...c, texto: undefined })), ...corridasQuePiden, ...vigiasQuePiden]} />;
-    if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} aparte={marchanDos} />;
+    if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} aparte={marchanDos} despues={enEspera(encadenados)} />;
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
     if (formulario)
       return (
@@ -752,6 +761,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           controles={controles}
           puesto={puesto}
           rivales={conComparar && eleccion ? paraPropuesta(proyecto).ias.filter((ia) => puede(motores?.find((m) => m.ia === ia), eleccion.modo)) : []}
+          anteriores={[
+            ...hilos.filter((h) => h.copia && h.padre === null && h.situacion === "Abierto").map((h) => ({ tras: { tipo: "Hilo" as const, dato: h.id }, nombre: nombreDe(h) })),
+            ...encadenados.filter((e) => e.proyecto === proyecto.id).map((e) => ({ tras: { tipo: "Encadenado" as const, dato: e.id }, nombre: visible(e.titulo) })),
+          ]}
+          alEncadenado={() => {
+            verHilo(principal);
+            verPestana(proyecto.id, "detalles");
+          }}
           alComparar={(c) => {
             setEncargo(null);
             setComparaciones((todas) => agregarA(todas, c));
@@ -1081,7 +1098,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         {avisoFallo}
         <div className="app-hilo">
           <Resguardo key={hilo.id}>
-            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto), alAbiertos, alVer: verHiloDe, delPlan, abriendo: proyecto.reglas.hilos === "Solo" && hilo.estado.tipo === "Trabajando" }}>
+            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto), alAbiertos, alVer: verHiloDe, delPlan, esperan: encadenados.filter((e) => e.proyecto === proyecto.id), nombreTras, abriendo: proyecto.reglas.hilos === "Solo" && hilo.estado.tipo === "Trabajando" }}>
             <Conversacion
               puente={puente}
               hilo={hilo}
@@ -1118,6 +1135,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
               proyecto={proyecto}
               hilo={hilo}
               pestana={pestanaDe(proyecto.id)}
+              esperan={enEspera(encadenados.filter((e) => e.proyecto === proyecto.id))}
+              cuantosEsperan={encadenados.filter((e) => e.proyecto === proyecto.id).length}
               conVista={conVista}
               conTerminal={conTerminal}
               alElegir={(cual) => verPestana(proyecto.id, cual)}

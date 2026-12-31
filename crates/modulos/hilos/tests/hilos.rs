@@ -2,6 +2,7 @@ mod ayudantes;
 mod cambios;
 mod comun;
 mod conectores;
+mod encadenar;
 mod imagenes;
 mod instrucciones;
 mod relevo;
@@ -634,6 +635,7 @@ fn rf_25_usa_lo_elegido() {
         agente: None,
         ciego: false,
         ensaya: None,
+        despues_de: Vec::new(),
         pull: None,
         desde: None,
     };
@@ -847,6 +849,7 @@ fn rnf_un_mensaje_enorme_o_un_modelo_que_parece_opcion_no_entran() {
         agente: None,
         ciego: false,
         ensaya: None,
+        despues_de: Vec::new(),
         pull: None,
         desde: None,
     };

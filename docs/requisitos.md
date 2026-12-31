@@ -141,6 +141,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-111 | Que ningún programa que abre Malacate muestre una ventana de terminal | nucleo, motores | En Windows, abrir la app, consultar las IAs y trabajar no hacen parpadear ninguna consola |
 | RF-112 | Que las IAs sigan con la ventana cerrada | app | Con la X siguen los turnos, la agenda y la espera de cuota; un icono junto al reloj dice qué pasa, trae la ventana y cierra del todo; abrir Malacate otra vez trae la que ya estaba; se apaga en Ajustes |
 | RF-113 | Que la IA que releva pueda leer la conversación completa | delegacion, contexto, hilos | El paquete lo dice; lee por partes, un turno con lo que respondió cada acción, o busca; sin secretos ni lo que no recibe; una a ciegas no la tiene |
+| RF-114 | Que un hilo empiece solo cuando acaben otros, desde lo que dejaron | hilos, delegacion, app | Lo pide el plan o la persona; si chocan o uno no termina no empieza y se dice; sigue al cerrar y abrir la app; el principal despierta una vez, al final |
 
 ## Cómo debe comportarse
 

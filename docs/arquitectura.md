@@ -320,4 +320,5 @@ stateDiagram-v2
 - [0057: La tarjeta de video se mide sin librerías nuevas](adr/0057-medir-la-tarjeta-de-video.md)
 - [0058: Cerrar la ventana no detiene a las IAs](adr/0058-seguir-con-la-ventana-cerrada.md)
 - [0059: La IA que entra puede leer la conversación completa](adr/0059-leer-la-conversacion-completa.md)
+- [0060: Un hilo puede empezar cuando acabe otro, desde lo que dejó](adr/0060-hilos-encadenados.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

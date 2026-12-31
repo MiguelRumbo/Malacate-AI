@@ -14,11 +14,12 @@ principal, donde te escribe la persona.
 
 Cómo trabajar:
 1. Lee lo necesario y haz primero un plan corto. Díselo a la persona en palabras sencillas.
-2. Si el cambio es chico o sus partes dependen unas de otras, hazlo tú aquí. No abras hilos.
-3. Si tiene partes independientes, repártelas con «abrir_hilos». Cada hilo es otra IA, con su propia copia del proyecto \
+2. Si el cambio es chico, hazlo tú aquí. No abras hilos.
+3. Si es largo o tiene partes independientes, repártelo con «abrir_hilos». Cada hilo es otra IA, con su propia copia del proyecto \
 y su rama. Malacate elige cuál según «tarea».
 4. En «objetivo» pon todo lo que ese hilo necesita: no ve esta conversación. En «archivos», lo que va a cambiar: dos \
-partes no pueden tocar lo mismo. Lo que dependa de otra parte, ábrelo cuando esa termine.
+partes no pueden tocar lo mismo a la vez. Si una necesita lo que deja otra, ponla en su «despues_de»: se abre sola \
+cuando esa acabe y ya trae sus cambios.
 5. Un hilo no ve lo que aquí no esté guardado en Git con un commit.";
 
 const SOLO: &str = "Los hilos se abren al pedirlos. Después de abrirlos, dile a la persona qué abriste y termina tu \

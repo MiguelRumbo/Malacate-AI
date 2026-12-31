@@ -3,7 +3,7 @@
 use contratos::capacidades::Ofrecida;
 use contratos::delegacion::*;
 use contratos::git::ClaseCambio;
-use contratos::hilos::{Apertura, Estado, Hilo, Motivo, Parte};
+use contratos::hilos::{Apertura, Encadenado, Estado, Hilo, Motivo, Parado, Parte, Tras};
 use contratos::reparto::Tarea;
 use serde_json::{Value, json};
 
@@ -239,7 +239,12 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
             "type": "array", "maxItems": ARCHIVOS, "items": {"type": "string", "maxLength": TITULO * 2},
             "description": "Archivos o carpetas del proyecto que va a cambiar. Vacío si no cambia ninguno",
         });
-        let parte = objeto(json!({"titulo": titulo, "objetivo": objetivo, "tarea": tarea, "archivos": archivos}));
+        let mut parte = objeto(json!({"titulo": titulo, "objetivo": objetivo, "tarea": tarea, "archivos": archivos}));
+        parte["properties"]["despues_de"] = json!({
+            "type": "array", "maxItems": PARTES, "items": {"type": "string", "maxLength": TITULO},
+            "description": "Opcional: a quién espera para empezar, por el título de otra parte de este plan o el \
+                            número de un hilo. Nace de lo que dejaron",
+        });
         let hilo = json!({"type": "integer", "minimum": 1, "description": "El número que da «ver_hilos»"});
         leer["inputSchema"]["properties"]["hilo"] = json!({
             "type": "integer", "minimum": 1, "description": "Opcional: la conversación de ese hilo, en vez de esta",
@@ -259,7 +264,9 @@ fn lista(alcance: Alcance, agentes: &[(String, String)]) -> Vec<Value> {
                 "description": "Reparte un plan en hilos: cada parte la hace otra IA en su propia copia y rama. Según el \
                                 proyecto, se abren al instante o quedan como propuesta para la persona. Cada elemento de \
                                 «partes» es un objeto con «titulo», «objetivo» (todo lo que ese hilo debe saber), «tarea» \
-                                (implementar, documentar, pruebas, revisar u otra) y «archivos» (lista de los que va a cambiar).",
+                                (implementar, documentar, pruebas, revisar u otra) y «archivos» (lista de los que va a cambiar). Si una \
+                                necesita lo que deja otra, ponla en su «despues_de»: se abre sola cuando esa acabe, y ya \
+                                trae sus cambios.",
                 "inputSchema": objeto(json!({
                     "partes": {"type": "array", "minItems": 1, "maxItems": PARTES, "items": parte},
                 })),
@@ -335,6 +342,7 @@ fn usar(a: &dyn Ayudantes, hilo: i64, herramienta: &str, datos: &Value) -> Resul
                     // Solo ayuda a elegir la IA: por eso no se rechaza un plan.
                     tarea: tarea(p).unwrap_or(Tarea::Otra),
                     archivos: archivos(p)?,
+                    despues_de: despues_de(p)?,
                 })
             });
             a.abrir_hilos(hilo, partes.collect::<Result<_, String>>()?).map(abiertos).map_err(explicar)
@@ -396,6 +404,24 @@ fn archivos(datos: &Value) -> Result<Vec<String>, String> {
     lista.iter().map(|v| ruta(v).ok_or_else(malos)).collect()
 }
 
+fn despues_de(datos: &Value) -> Result<Vec<Tras>, String> {
+    let malos = || format!("«despues_de» debe ser una lista de hasta {PARTES} títulos o números de hilo");
+    let lista = match &datos["despues_de"] {
+        Value::Null => return Ok(Vec::new()),
+        Value::Array(lista) if lista.len() <= PARTES => lista,
+        _ => return Err(malos()),
+    };
+    let uno = |v: &Value| match v {
+        Value::Number(n) => n.as_i64().filter(|n| *n > 0).map(Tras::Hilo),
+        Value::String(s) => match s.trim() {
+            "" => None,
+            s => Some(s.parse().map_or_else(|_| Tras::Parte(s.into()), Tras::Hilo)),
+        },
+        _ => None,
+    };
+    lista.iter().map(|v| uno(v).ok_or_else(malos)).collect()
+}
+
 fn leido(l: Leido) -> String {
     if l.texto.is_empty() {
         return "No hay nada de eso en la conversación.".into();
@@ -422,13 +448,44 @@ fn abiertos(hecho: Option<Apertura>) -> String {
     for (titulo, error) in &hecho.fallas {
         texto += &format!("\n- No se abrió «{}»: {}", una_linea(titulo), una_linea(&format!("{error:?}")));
     }
-    if !hecho.abiertos.is_empty() {
+    for e in &hecho.esperan {
+        texto += &format!("\n- {}", encadenado(e));
+    }
+    if !hecho.abiertos.is_empty() || !hecho.esperan.is_empty() {
         texto += "\nMalacate te escribe cuando acaben todos. Dile a la persona qué abriste y termina tu turno.";
     }
     texto
 }
 
-fn vistos(hilos: Vec<Visto>) -> String {
+fn encadenado(e: &Encadenado) -> String {
+    let titulo = una_linea(&e.titulo);
+    let por = match &e.parado {
+        None => {
+            let quienes = e.tras.iter().map(|t| match t {
+                Tras::Hilo(id) => format!("el hilo {id}"),
+                _ => "otro que también espera".into(),
+            });
+            let quienes: Vec<String> = quienes.collect();
+            return format!("«{titulo}» se abre solo cuando acabe {}", quienes.join(" y "));
+        }
+        Some(Parado::SeDetuvo(id)) => format!("el hilo {id} se detuvo sin terminar"),
+        Some(Parado::SeFue(_)) => "ya no está uno de los que esperaba".into(),
+        Some(Parado::Choca(archivos)) => {
+            format!("los que esperaba cambiaron lo mismo: {}", una_linea(&archivos.join(", ")))
+        }
+        Some(Parado::Detenido) => "la persona te detuvo".into(),
+        Some(Parado::Fallo(detalle)) => una_linea(detalle),
+    };
+    format!("«{titulo}» no va a empezar solo: {por}")
+}
+
+fn vistos(vista: Vista) -> String {
+    let esperan: Vec<String> = vista.esperan.iter().map(|e| format!("- {}", encadenado(e))).collect();
+    let esperan = if esperan.is_empty() { String::new() } else { format!("\n\nEsperan:\n{}", esperan.join("\n")) };
+    format!("{}{esperan}", los_vistos(vista.hilos))
+}
+
+fn los_vistos(hilos: Vec<Visto>) -> String {
     if hilos.is_empty() {
         return "Este proyecto no tiene hilos.".into();
     }

@@ -191,6 +191,26 @@ pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) ->
 }
 
 #[tauri::command(async)]
+pub fn encadenar_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Encadenado, ErrorHilos> {
+    taller.hilos.encadenar(proyecto, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn encadenados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Encadenado>, ErrorHilos> {
+    taller.hilos.encadenados(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn abrir_encadenado(taller: State<'_, Taller>, id: i64) -> Result<Abierto, ErrorHilos> {
+    taller.hilos.abrir_encadenado(id)
+}
+
+#[tauri::command(async)]
+pub fn quitar_encadenado(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.quitar_encadenado(id)
+}
+
+#[tauri::command(async)]
 pub fn sugerir_preparar(taller: State<'_, Taller>, proyecto: i64) -> Result<Option<String>, ErrorProyectos> {
     taller.proyectos.sugerir_preparar(proyecto)
 }

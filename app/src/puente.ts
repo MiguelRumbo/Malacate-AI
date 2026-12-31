@@ -46,6 +46,7 @@ import type {
   Deshacible, Encontrado, Vigia, Detalle,
   Eleccion,
   EnCola,
+  Encadenado,
   EncargoDePipeline,
   EnTuEquipo,
   Entorno,
@@ -170,6 +171,12 @@ export interface Puente {
   /** El hilo de esa copia; lo crea si falta. */
   retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
+  /** Se abre solo cuando acaben los de `despues_de`. */
+  encadenarHilo(proyecto: number, nuevo: Nuevo): Promise<Encadenado>;
+  encadenados(proyecto: number): Promise<Encadenado[]>;
+  /** Sin esperar a los que faltan. */
+  abrirEncadenado(id: number): Promise<Abierto>;
+  quitarEncadenado(id: number): Promise<void>;
   /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
   bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
   /** Lo que se dijo en cualquier proyecto, lo más nuevo primero. */
@@ -475,6 +482,10 @@ export const puenteTauri: Puente = {
   copias: (proyecto) => pedir("copias", { proyecto }),
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
+  encadenarHilo: (proyecto, nuevo) => pedir("encadenar_hilo", { proyecto, nuevo }),
+  encadenados: (proyecto) => pedir("encadenados", { proyecto }),
+  abrirEncadenado: (id) => pedir("abrir_encadenado", { id }),
+  quitarEncadenado: (id) => pedir("quitar_encadenado", { id }),
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
   buscar: (que) => pedir("buscar", { que }),
   deshacible: (hilo) => pedir("deshacible", { hilo }),
@@ -728,6 +739,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   const hilos = new Map<number, Hilo>();
   const eventos = new Map<number, Evento[]>();
   const colas = new Map<number, EnCola[]>();
+  const enEspera: { uno: Encadenado; nuevo: Nuevo }[] = [];
   const relojes = new Map<number, ReturnType<typeof setTimeout>>();
   let carpeta: string | null = null;
   let numero = 0;
@@ -1000,6 +1012,28 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       trabajar(hilo.id, envio.texto, envio.ia);
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
     },
+    async encadenarHilo(proyecto, nuevo) {
+      const uno: Encadenado = { id: ++ultima, proyecto, titulo: nuevo.titulo, objetivo: nuevo.envio.texto, tras: nuevo.despues_de ?? [], propuesta: null, dirigido: false, parado: null };
+      enEspera.push({ uno, nuevo });
+      avisar({ tipo: "Encadenados", dato: { proyecto } });
+      return structuredClone(uno);
+    },
+    encadenados: async (proyecto) => structuredClone(enEspera.filter((e) => e.uno.proyecto === proyecto).map((e) => e.uno)),
+    async abrirEncadenado(id) {
+      const e = enEspera.find((x) => x.uno.id === id);
+      if (!e) throw { tipo: "NoExiste" };
+      enEspera.splice(enEspera.indexOf(e), 1);
+      const abierto = await this.abrirHilo(e.uno.proyecto, e.nuevo);
+      for (const { uno } of enEspera) uno.tras = uno.tras.map((x) => (x.tipo === "Encadenado" && x.dato === id ? { tipo: "Hilo", dato: abierto.hilo.id } : x));
+      avisar({ tipo: "Encadenados", dato: { proyecto: e.uno.proyecto } });
+      return abierto;
+    },
+    async quitarEncadenado(id) {
+      const e = enEspera.find((x) => x.uno.id === id);
+      if (!e) throw { tipo: "NoExiste" };
+      enEspera.splice(enEspera.indexOf(e), 1);
+      avisar({ tipo: "Encadenados", dato: { proyecto: e.uno.proyecto } });
+    },
     async sugerirPreparar() {
       return "npm ci --ignore-scripts";
     },
@@ -1012,7 +1046,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       const abiertos = [];
       for (const parte of partes) abiertos.push(await this.abrirHilo(hiloDe(hilo).proyecto, parte));
       anotar(hilo, { tipo: "PropuestaAbierta", dato: { propuesta } });
-      return { abiertos, fallas: [] };
+      return { abiertos, esperan: [], fallas: [] };
     },
     async ensayarReparto(id, tarea) {
       const reglas = proyectos.find((p) => p.id === id)?.reglas;

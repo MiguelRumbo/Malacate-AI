@@ -1,6 +1,6 @@
 import { createContext } from "react";
 import type { HiloConMarca } from "./HilosDelProyecto";
-import type { Abierto, Envio, Ia, Modo } from "../../contratos";
+import type { Abierto, Encadenado, Envio, Ia, Modo, Tras } from "../../contratos";
 import type { Puente } from "../../puente";
 
 /** Lo que una pieza de la conversación necesita para actuar; va por contexto para no redibujar los turnos. */
@@ -20,6 +20,9 @@ export type Trato = {
   alVer: (hilo: number) => void;
   /** Los hilos que salieron de esa propuesta, con cómo van. */
   delPlan: (propuesta: number) => HiloConMarca[];
+  /** Los del proyecto que esperan a otros. */
+  esperan: Encadenado[];
+  nombreTras: (tras: Tras) => string;
   /** El chat principal los está abriendo solo. */
   abriendo: boolean;
 };

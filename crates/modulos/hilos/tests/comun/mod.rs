@@ -927,10 +927,11 @@ impl Git for GitRoto {
         Ok(None)
     }
     fn guardar(&self, _: &Path, _: &str) -> Result<String, ErrorGit> {
-        unimplemented!("hilos no guarda en Git")
+        unimplemented!("en estas copias nunca falta guardar")
     }
-    fn por_salir(&self, _: &Path) -> Result<PorSalir, ErrorGit> {
-        unimplemented!("hilos no publica")
+    fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit> {
+        let rama = copia.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        Ok(PorSalir { rama, commit: "c0".into(), desde: None, titulos: Vec::new(), total: 0, sin_guardar: 0 })
     }
     fn publicar(&self, _: &Path, _: &Publicacion) -> Result<(), ErrorGit> {
         unimplemented!("hilos no publica")

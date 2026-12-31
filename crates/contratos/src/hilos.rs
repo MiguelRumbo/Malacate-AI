@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.26.0.
+//! Contrato de `hilos`, versión 0.27.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -95,8 +95,53 @@ pub enum Situacion {
     Vaciado,
 }
 
+/// A quién espera un hilo para empezar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Tras {
+    Hilo(i64),
+    /// Uno que también espera.
+    Encadenado(i64),
+    /// Otra parte del mismo plan, por su título. Al abrirlo pasa a ser uno de los de arriba.
+    Parte(String),
+}
+
+/// Un hilo que se abre solo cuando acaben otros. Su copia nace de lo que dejaron.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Encadenado {
+    pub id: i64,
+    pub proyecto: i64,
+    pub titulo: String,
+    pub objetivo: String,
+    pub tras: Vec<Tras>,
+    /// El evento del principal con el plan del que salió.
+    pub propuesta: Option<i64>,
+    /// Lo pidió el chat principal, no la persona.
+    pub dirigido: bool,
+    /// `None`: empieza solo.
+    pub parado: Option<Parado>,
+}
+
+/// Por qué uno encadenado no va a empezar solo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Parado {
+    /// Ese hilo se detuvo sin terminar. Si lo termina, este empieza.
+    SeDetuvo(i64),
+    /// Ese hilo ya no está.
+    SeFue(i64),
+    /// Lo que dejaron los que esperaba no se puede unir: cambiaron lo mismo en estos archivos.
+    Choca(Vec<String>),
+    /// La persona detuvo al chat principal, que lo había pedido.
+    Detenido,
+    Fallo(String),
+}
+
 /// Un trabajo aparte, con su propia copia.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Nuevo {
     pub titulo: String,
@@ -108,6 +153,10 @@ pub struct Nuevo {
     /// Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
     #[serde(default)]
     pub agente: Option<i64>,
+    /// Empieza cuando acaben. Vacío: ahora. Solo lo atienden `encadenar` y `abrir_propuesta`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<Tras>>"))]
+    pub despues_de: Vec<Tras>,
     /// Un pull request de ese repositorio: la app lo trae y pone `desde`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
@@ -351,6 +400,10 @@ pub struct Parte {
     /// Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
     #[serde(default)]
     pub archivos: Vec<String>,
+    /// Empieza cuando acaben, desde lo que dejaron.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<Tras>>"))]
+    pub despues_de: Vec<Tras>,
 }
 
 /// Lo que pasó al abrir una propuesta. Que falle una parte no impide las demás.
@@ -358,6 +411,8 @@ pub struct Parte {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Apertura {
     pub abiertos: Vec<Abierto>,
+    /// Los que empezarán cuando acaben otros.
+    pub esperan: Vec<Encadenado>,
     /// El título de cada una que no se abrió, y por qué.
     pub fallas: Vec<(String, ErrorHilos)>,
 }
@@ -570,6 +625,8 @@ pub enum ErrorHilos {
     SinAgente,
     /// Esa propuesta ya se abrió.
     YaAbierta,
+    /// No está, o no se puede esperar, el hilo del que depende.
+    SinAnterior,
     /// No se guardó cómo estaban los archivos en ese momento.
     SinPunto,
     /// Por qué no se puede mandar.
@@ -590,6 +647,14 @@ pub trait Hilos: Send + Sync {
     /// Abre las partes de una propuesta, como las dejó la persona. Una propuesta se abre una sola vez; si no se abrió
     /// ninguna parte, se puede volver a intentar.
     fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos>;
+    /// Lo deja guardado, con su objetivo: se abre solo cuando acaben los de `despues_de`.
+    fn encadenar(&self, proyecto: i64, nuevo: Nuevo) -> Result<Encadenado, ErrorHilos>;
+    /// Los que esperan, en orden de creación.
+    fn encadenados(&self, proyecto: i64) -> Result<Vec<Encadenado>, ErrorHilos>;
+    /// Lo abre ya, sin esperar a los que faltan ni contar con los que ya no están.
+    fn abrir_encadenado(&self, id: i64) -> Result<Abierto, ErrorHilos>;
+    /// Ya no se abrirá. Los que lo esperaban a él quedan parados.
+    fn quitar_encadenado(&self, id: i64) -> Result<(), ErrorHilos>;
     /// Quién haría esa tarea ahora, según las reglas del proyecto. No envía nada.
     fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos>;
     /// Abre otro hilo con la conversación hasta ese turno y los archivos como quedaron entonces. No envía nada, y el

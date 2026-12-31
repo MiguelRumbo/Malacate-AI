@@ -91,7 +91,7 @@ impl Ayudantes for ModuloHilos {
         self.repartir(hilo, partes)
     }
 
-    fn ver_hilos(&self, hilo: i64) -> Result<Vec<Visto>, ErrorDelegar> {
+    fn ver_hilos(&self, hilo: i64) -> Result<Vista, ErrorDelegar> {
         self.0.ver_hilos(hilo)
     }
 

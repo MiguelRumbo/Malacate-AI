@@ -1,8 +1,8 @@
-//! Contrato de `delegacion`, versión 0.9.0. Ver los ADR 0016, 0027, 0039, 0045, 0049, 0051 y 0059.
+//! Contrato de `delegacion`, versión 0.9.0. Ver los ADR 0016, 0027, 0039, 0045, 0049, 0051, 0059 y 0060.
 
 use crate::capacidades::Ofrecida;
 use crate::git::Cambio;
-use crate::hilos::{Apertura, Hilo, Parte};
+use crate::hilos::{Apertura, Encadenado, Hilo, Parte};
 use crate::motores::{Filtro, Ia, ServidorAyudantes};
 use crate::reparto::Tarea;
 use std::sync::Weak;
@@ -52,7 +52,7 @@ pub trait Ayudantes: Send + Sync {
     /// Los abre, o deja la propuesta para que la persona decida (`None`), según las reglas del proyecto.
     fn abrir_hilos(&self, hilo: i64, partes: Vec<Parte>) -> Result<Option<Apertura>, ErrorDelegar>;
     /// Los del proyecto que no se han archivado ni borrado, con lo último que respondió cada uno.
-    fn ver_hilos(&self, hilo: i64) -> Result<Vec<Visto>, ErrorDelegar>;
+    fn ver_hilos(&self, hilo: i64) -> Result<Vista, ErrorDelegar>;
     /// Lo que cambió uno desde que nació, sin enseñar credenciales. Con `archivo`, solo ese.
     fn ver_cambios(&self, hilo: i64, cual: i64, archivo: Option<&str>) -> Result<Revision, ErrorDelegar>;
     /// Le deja un mensaje a otro hilo del proyecto.
@@ -132,6 +132,13 @@ pub struct Delegado {
     pub por_que: String,
     /// Archivos del padre que no viajaron por no estar guardados en Git.
     pub sin_guardar: u32,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Vista {
+    pub hilos: Vec<Visto>,
+    /// Los que todavía no se abren porque esperan a otros.
+    pub esperan: Vec<Encadenado>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

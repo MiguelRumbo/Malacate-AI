@@ -2,6 +2,7 @@
 
 use crate::buscar::Dicho;
 use crate::deshacer::Hecho;
+use crate::encadenar::Pendiente;
 use crate::turno::Salida;
 use contratos::ajustes::Ajustes;
 use contratos::git::Inventario;
@@ -163,6 +164,20 @@ const DESHECHOS: &str = "ALTER TABLE turnos ADD COLUMN deshecho TEXT;";
 /// 0: su copia no se prepara; 1: falta prepararla; 2: ya se preparó.
 const PREPARAR: &str = "ALTER TABLE hilos ADD COLUMN preparar INTEGER NOT NULL DEFAULT 0;";
 
+/// Los que se abren solos cuando acaben otros. `nuevo` es un `Nuevo`, con a quién espera. `abriendo`: ya lo tomó
+/// alguien.
+const ENCADENADOS: &str = "
+CREATE TABLE encadenados (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    proyecto INTEGER NOT NULL,
+    nuevo TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    propuesta INTEGER,
+    parado TEXT,
+    abriendo INTEGER NOT NULL DEFAULT 0
+);
+";
+
 pub(crate) struct SinMedir {
     pub turno: i64,
     pub hilo: i64,
@@ -225,6 +240,7 @@ impl Repositorio {
                 DIRIGIDOS,
                 DESHECHOS,
                 PREPARAR,
+                ENCADENADOS,
             ],
         )
         .map_err(|e| ErrorHilos::Base(e.to_string()))?;
@@ -426,9 +442,97 @@ impl Repositorio {
                     agregar(c, hilo, turno, &[Contenido::PropuestaAbierta { propuesta }], None)?;
                 } else {
                     c.execute("DELETE FROM propuestas WHERE evento = ?1", [propuesta])?;
+                    c.execute("DELETE FROM encadenados WHERE propuesta = ?1", [propuesta])?;
                 }
             }
             Ok(())
+        })
+    }
+
+    pub fn encadenar(
+        &self,
+        proyecto: i64,
+        nuevo: &Nuevo,
+        propuesta: Option<i64>,
+        autor: Autor,
+    ) -> Result<i64, ErrorHilos> {
+        self.con(|c| {
+            let (nuevo, autor) = (json(serde_json::to_string(nuevo))?, json(serde_json::to_string(&autor))?);
+            c.execute(
+                "INSERT INTO encadenados (proyecto, nuevo, autor, propuesta) VALUES (?1, ?2, ?3, ?4)",
+                params![proyecto, nuevo, autor, propuesta],
+            )?;
+            Ok(c.last_insert_rowid())
+        })
+    }
+
+    pub fn encadenados(&self, proyecto: i64) -> Result<Vec<Pendiente>, ErrorHilos> {
+        self.con(|c| {
+            c.prepare(&format!("SELECT {ENCADENADO} FROM encadenados WHERE proyecto = ?1 ORDER BY id"))?
+                .query_map([proyecto], leer_encadenado)?
+                .collect()
+        })
+    }
+
+    pub fn encadenado(&self, id: i64) -> Result<Option<Pendiente>, ErrorHilos> {
+        let suyo = format!("SELECT {ENCADENADO} FROM encadenados WHERE id = ?1");
+        self.con(|c| c.query_row(&suyo, [id], leer_encadenado).optional())
+    }
+
+    /// `false`: ya lo está abriendo otro, o ya no está.
+    pub fn reclamar_encadenado(&self, id: i64) -> Result<bool, ErrorHilos> {
+        let tomar = "UPDATE encadenados SET abriendo = 1, parado = NULL WHERE id = ?1 AND NOT abriendo";
+        self.con(|c| Ok(c.execute(tomar, [id])? == 1))
+    }
+
+    pub fn parar_encadenado(&self, id: i64, parado: &Parado) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            let parado = json(serde_json::to_string(parado))?;
+            c.execute("UPDATE encadenados SET abriendo = 0, parado = ?2 WHERE id = ?1", params![id, parado]).map(drop)
+        })
+    }
+
+    /// Ya es ese hilo: también para los que lo esperaban a él.
+    pub fn encadenado_abierto(
+        &self,
+        id: i64,
+        hilo: i64,
+        propuesta: Option<i64>,
+        dirigido: bool,
+    ) -> Result<(), ErrorHilos> {
+        self.con(|c| {
+            c.execute(
+                "UPDATE hilos SET propuesta = ?2, dirigido = ?3, debe = ?3 WHERE id = ?1",
+                params![hilo, propuesta, dirigido],
+            )?;
+            c.execute("DELETE FROM encadenados WHERE id = ?1", [id])?;
+            let otros: Vec<Pendiente> = c
+                .prepare(&format!("SELECT {ENCADENADO} FROM encadenados"))?
+                .query_map([], leer_encadenado)?
+                .collect::<rusqlite::Result<_>>()?;
+            for mut otro in otros {
+                let suyos = &mut otro.nuevo.despues_de;
+                if suyos.contains(&Tras::Encadenado(id)) {
+                    suyos.iter_mut().filter(|t| **t == Tras::Encadenado(id)).for_each(|t| *t = Tras::Hilo(hilo));
+                    let nuevo = json(serde_json::to_string(&otro.nuevo))?;
+                    c.execute("UPDATE encadenados SET nuevo = ?2 WHERE id = ?1", params![otro.id, nuevo])?;
+                }
+            }
+            Ok(())
+        })
+    }
+
+    /// Su proyecto. `None`: ya no estaba, o se está abriendo.
+    pub fn quitar_encadenado(&self, id: i64) -> Result<Option<i64>, ErrorHilos> {
+        let quitar = "DELETE FROM encadenados WHERE id = ?1 AND NOT abriendo RETURNING proyecto";
+        self.con(|c| c.query_row(quitar, [id], |f| f.get(0)).optional())
+    }
+
+    /// Los que la app no alcanzó a abrir se intentan otra vez. Devuelve los proyectos que tienen alguno.
+    pub fn recuperar_encadenados(&self) -> Result<Vec<i64>, ErrorHilos> {
+        self.con(|c| {
+            c.execute("UPDATE encadenados SET abriendo = 0", [])?;
+            c.prepare("SELECT DISTINCT proyecto FROM encadenados")?.query_map([], |f| f.get(0))?.collect()
         })
     }
 
@@ -1216,6 +1320,20 @@ const HILO: &str = "id, proyecto, copia, estado, titulo, situacion,
         AND t.ia <> (SELECT ia FROM turnos WHERE hilo = hilos.id ORDER BY aparte, id DESC LIMIT 1) ORDER BY t.id DESC LIMIT 1),
     agente, propuesta, dirigido";
 
+const ENCADENADO: &str = "id, proyecto, nuevo, autor, propuesta, parado";
+
+fn leer_encadenado(fila: &Row) -> rusqlite::Result<Pendiente> {
+    let parado: Option<String> = fila.get(5)?;
+    Ok(Pendiente {
+        id: fila.get(0)?,
+        proyecto: fila.get(1)?,
+        nuevo: json(serde_json::from_str(&fila.get::<_, String>(2)?))?,
+        autor: json(serde_json::from_str(&fila.get::<_, String>(3)?))?,
+        propuesta: fila.get(4)?,
+        parado: parado.map(|p| json(serde_json::from_str(&p))).transpose()?,
+    })
+}
+
 const NOTA: &str = "id, hilo, sobre, texto, creada";
 
 fn nota(fila: &Row) -> rusqlite::Result<Nota> {
@@ -1324,6 +1442,7 @@ fn tapado(contenido: &Contenido) -> Contenido {
                     objetivo: tapar(&p.objetivo),
                     tarea: p.tarea,
                     archivos: p.archivos.iter().map(|a| tapar(a)).collect(),
+                    despues_de: p.despues_de,
                 })
                 .collect(),
         ),
@@ -1345,6 +1464,7 @@ pub fn tapar_pendientes(c: &Connection) -> rusqlite::Result<()> {
     if !hay {
         return Ok(());
     }
+    tapar_encadenados(c)?;
     // Los demás se taparon al llegar a la IA. Una base de antes puede no tener `recibido`: ahí se revisan todos.
     let sin_llegar = "SELECT id, envio FROM mensajes
          WHERE situacion = 'en_cola' OR id IN (SELECT mensaje FROM turnos WHERE recibido = 0)";
@@ -1359,6 +1479,23 @@ pub fn tapar_pendientes(c: &Connection) -> rusqlite::Result<()> {
             *texto = tapado.into();
             c.execute("UPDATE mensajes SET envio = ?1 WHERE id = ?2", params![dato.to_string(), id])?;
         }
+    }
+    Ok(())
+}
+
+fn tapar_encadenados(c: &Connection) -> rusqlite::Result<()> {
+    let hay = "SELECT EXISTS (SELECT 1 FROM sqlite_master WHERE name = 'encadenados')";
+    if !c.query_row(hay, [], |f| f.get(0))? {
+        return Ok(());
+    }
+    let todos: Vec<Pendiente> = c
+        .prepare(&format!("SELECT {ENCADENADO} FROM encadenados"))?
+        .query_map([], leer_encadenado)?
+        .collect::<rusqlite::Result<_>>()?;
+    for mut suyo in todos {
+        suyo.nuevo.envio.texto = tapar(&suyo.nuevo.envio.texto);
+        let nuevo = json(serde_json::to_string(&suyo.nuevo))?;
+        c.execute("UPDATE encadenados SET nuevo = ?2 WHERE id = ?1", params![suyo.id, nuevo])?;
     }
     Ok(())
 }

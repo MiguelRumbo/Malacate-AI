@@ -221,6 +221,7 @@ impl Interno {
                     agente: None,
                     ciego: false,
                     ensaya: None,
+                    despues_de: Vec::new(),
                     pull: None,
                     desde: None,
                 };

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { Hilo } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
@@ -11,14 +12,16 @@ type Props = {
   alAbrir: (hilo: Hilo) => void;
   /** Lo que no es un hilo: comparaciones. */
   aparte: { clave: string; nombre: string; donde: string; marca: Marca; texto: string; alAbrir: () => void }[];
+  /** Los que empiezan cuando acaben otros. */
+  despues: ReactNode;
 };
 
 /** Lo que trabaja o espera ahora, de todos los proyectos. */
-export function EnMarcha({ hilos, alAbrir, aparte }: Props) {
+export function EnMarcha({ hilos, alAbrir, aparte, despues }: Props) {
   return (
     <div className="trabajo">
       <h1>{t.titulo}</h1>
-      {hilos.length + aparte.length === 0 && <p>{t.nada}</p>}
+      {hilos.length + aparte.length === 0 && !despues && <p>{t.nada}</p>}
       <ul>
         {hilos.map(({ hilo, nombre, proyecto, marca, texto }) => (
           <li key={hilo.id} className={hilo.ia ? `ia-${hilo.ia}` : undefined}>
@@ -54,6 +57,12 @@ export function EnMarcha({ hilos, alAbrir, aparte }: Props) {
           </li>
         ))}
       </ul>
+      {despues && (
+        <>
+          <h2>{textos.encadenados.titulo}</h2>
+          {despues}
+        </>
+      )}
     </div>
   );
 }

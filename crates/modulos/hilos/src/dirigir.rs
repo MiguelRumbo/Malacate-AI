@@ -4,8 +4,9 @@ use crate::ayudantes::{delegando, en_palabras};
 use crate::manual::{PARTES, RETOMAS};
 use crate::repositorio::sin_carpeta;
 use crate::vida::resumen;
-use crate::{Interno, ModuloHilos, menor};
-use contratos::delegacion::{ErrorDelegar, Visto};
+use crate::{Interno, ModuloHilos, llano, menor};
+use contratos::avisos::Aviso;
+use contratos::delegacion::{ErrorDelegar, Vista, Visto};
 use contratos::hilos::*;
 use contratos::motores::Ia;
 use contratos::permisos::Modo;
@@ -36,7 +37,55 @@ fn sin_comodin(ruta: Vec<String>) -> Vec<String> {
     ruta.into_iter().take_while(|p| !p.contains(['*', '?', '['])).collect()
 }
 
-/// Las dos primeras partes que piensan cambiar lo mismo, y qué.
+/// Si una de las dos espera a la otra, directamente o por medio de otra parte del plan.
+fn en_fila(partes: &[Parte], a: usize, b: usize) -> bool {
+    let espera = |de: usize, a: usize| {
+        let mut por_ver = vec![de];
+        let mut vistas = Vec::new();
+        while let Some(n) = por_ver.pop() {
+            if n == a {
+                return true;
+            }
+            if vistas.contains(&n) {
+                continue;
+            }
+            vistas.push(n);
+            por_ver.extend(partes[n].despues_de.iter().filter_map(|t| cual(partes, t)));
+        }
+        false
+    };
+    espera(a, b) || espera(b, a)
+}
+
+/// Qué parte del plan es, si lo es.
+fn cual(partes: &[Parte], tras: &Tras) -> Option<usize> {
+    let Tras::Parte(titulo) = tras else { return None };
+    partes.iter().position(|p| llano(&p.titulo) == llano(titulo))
+}
+
+/// Que cada una espere a otra del plan o a un hilo, y que ninguna se espere a sí misma.
+fn revisar_orden(partes: &[Parte]) -> Result<(), ErrorDelegar> {
+    let pedidas = || partes.iter().flat_map(|p| &p.despues_de);
+    for tras in pedidas() {
+        if let (Tras::Parte(titulo), None) = (tras, cual(partes, tras)) {
+            return invalido(&format!("En «despues_de», «{titulo}» no es el título de otra parte de este plan"));
+        }
+    }
+    let repetido = |n: usize| partes[..n].iter().any(|p| llano(&p.titulo) == llano(&partes[n].titulo));
+    if pedidas().next().is_some() && (0..partes.len()).any(repetido) {
+        return invalido("Hay dos partes con el mismo título: así no se sabe a cuál espera la otra");
+    }
+    let mut puestas = vec![false; partes.len()];
+    let puede = |n: usize, puestas: &[bool]| {
+        !puestas[n] && partes[n].despues_de.iter().filter_map(|t| cual(partes, t)).all(|otra| puestas[otra])
+    };
+    while let Some(n) = (0..partes.len()).find(|n| puede(*n, &puestas)) {
+        puestas[n] = true;
+    }
+    if puestas.contains(&false) { invalido("Hay partes que se esperan entre sí. Ninguna empezaría") } else { Ok(()) }
+}
+
+/// Las dos primeras partes que piensan cambiar lo mismo a la vez, y qué.
 fn chocan(partes: &[Parte]) -> Result<Option<(String, String, String)>, ErrorDelegar> {
     let mut vistas: Vec<(usize, Vec<String>)> = Vec::new();
     for (n, parte) in partes.iter().enumerate() {
@@ -44,7 +93,8 @@ fn chocan(partes: &[Parte]) -> Result<Option<(String, String, String)>, ErrorDel
             let Some(ruta) = limpia(archivo).map(sin_comodin) else {
                 return invalido("En «archivos» van rutas dentro del proyecto");
             };
-            if let Some((otra, _)) = vistas.iter().find(|(m, v)| *m != n && v.iter().zip(&ruta).all(|(a, b)| a == b)) {
+            let misma = |v: &[String]| v.iter().zip(&ruta).all(|(a, b)| a == b);
+            if let Some((otra, _)) = vistas.iter().find(|(m, v)| *m != n && misma(v) && !en_fila(partes, *m, n)) {
                 return Ok(Some((partes[*otra].titulo.clone(), parte.titulo.clone(), archivo.clone())));
             }
             vistas.push((n, ruta));
@@ -60,8 +110,16 @@ impl ModuloHilos {
         if partes.is_empty() || partes.iter().any(|p| p.titulo.trim().is_empty() || p.objetivo.trim().is_empty()) {
             return invalido("Cada parte lleva un título y un objetivo");
         }
+        revisar_orden(&partes)?;
+        for tras in partes.iter().flat_map(|p| &p.despues_de) {
+            let Tras::Hilo(id) = tras else { continue };
+            if !interno.repo.hilo(*id).is_ok_and(|h| h.proyecto == datos.proyecto && interno.se_dirige(&h)) {
+                return invalido(&format!("En «despues_de», no hay un hilo {id} en este proyecto"));
+            }
+        }
         if let Some((una, otra, que)) = chocan(&partes)? {
-            let que = format!("«{una}» y «{otra}» cambian lo mismo ({que}). Júntalas, o abre una cuando acabe la otra");
+            let que =
+                format!("«{una}» y «{otra}» cambian lo mismo ({que}). Júntalas, o pon una en «despues_de» de la otra");
             return invalido(&que);
         }
         let turno = interno.repo.ultimo_turno(principal).map_err(delegando)?.map_or(0, |(turno, ..)| turno);
@@ -98,6 +156,7 @@ impl ModuloHilos {
                 revisor: None,
             },
             agente: None,
+            despues_de: p.despues_de,
             pull: None,
             desde: None,
             ciego: false,
@@ -152,17 +211,18 @@ impl Interno {
         todos.iter().find(|m| Some(&m.id) == modelo.as_ref()).is_none_or(|m| m.local)
     }
 
-    pub(crate) fn ver_hilos(&self, principal: i64) -> Result<Vec<Visto>, ErrorDelegar> {
+    pub(crate) fn ver_hilos(&self, principal: i64) -> Result<Vista, ErrorDelegar> {
         let proyecto = self.principal(principal)?.proyecto;
         let todos = self.repo.todos(proyecto).map_err(delegando)?.into_iter().filter(|h| self.se_dirige(h));
-        todos
+        let hilos = todos
             .map(|hilo| {
                 let dicho = resumen(&self.repo.historia(hilo.id, None, 200).map_err(delegando)?);
                 let resumen: String = dicho.chars().take(RESUMEN).collect();
                 let estado = hilo.copia.as_deref().and_then(|c| self.servicios.git.estado(c).ok().flatten());
                 Ok(Visto { hilo, rama: estado.and_then(|e| e.rama).as_deref().map(tapar), resumen })
             })
-            .collect()
+            .collect::<Result<_, ErrorDelegar>>()?;
+        Ok(Vista { hilos, esperan: self.encadenados(proyecto).map_err(delegando)? })
     }
 
     pub(crate) fn se_dirige(&self, h: &Hilo) -> bool {
@@ -231,6 +291,10 @@ impl Interno {
             }
         }
         let _ = self.repo.saldar(principal.proyecto);
+        for e in self.encadenados(principal.proyecto).unwrap_or_default().iter().filter(|e| e.dirigido) {
+            let _ = self.repo.parar_encadenado(e.id, &Parado::Detenido);
+            self.anunciar(Aviso::Encadenados { proyecto: principal.proyecto });
+        }
         paran
     }
 
@@ -246,11 +310,12 @@ impl Interno {
         if datos.dirigido && datos.estado == Estado::Listo {
             let _ = self.terminar(hilo);
         }
+        self.soltar_encadenados(datos.proyecto);
         // Un fallo aquí no pierde nada: lo entregado viaja en el siguiente mensaje.
         let _ = self.retomar(datos.proyecto);
     }
 
-    fn retomar(self: &Arc<Self>, proyecto: i64) -> Result<(), ErrorHilos> {
+    pub(crate) fn retomar(self: &Arc<Self>, proyecto: i64) -> Result<(), ErrorHilos> {
         // Dos que acaban a la vez no lo despiertan dos veces.
         let _uno = self.retomas.lock().unwrap_or_else(PoisonError::into_inner);
         let deben = self.repo.deben(proyecto)?;
@@ -269,6 +334,10 @@ impl Interno {
                     return Ok(());
                 }
             }
+        }
+        let (van_a_empezar, no_empiezan) = self.por_empezar(proyecto)?;
+        if !van_a_empezar.is_empty() {
+            return Ok(());
         }
         let mut lineas = Vec::new();
         let mut alguno = false;
@@ -289,6 +358,17 @@ impl Interno {
             let titulo = hilo.titulo.clone().unwrap_or_default();
             let linea = format!("- Hilo {} «{titulo}»: {como}", hilo.id);
             lineas.push(linea.split_whitespace().collect::<Vec<_>>().join(" "));
+        }
+        for e in no_empiezan {
+            let titulo = e.titulo.split_whitespace().collect::<Vec<_>>().join(" ");
+            let por = match e.parado {
+                Some(Parado::Choca(archivos)) => {
+                    format!("lo que dejaron los anteriores choca en {}", archivos.join(", "))
+                }
+                Some(Parado::Fallo(detalle)) => detalle,
+                _ => "no terminó alguno de los que esperaba".into(),
+            };
+            lineas.push(format!("- «{titulo}», que esperaba su turno: no empezó, {por}"));
         }
         self.repo.saldar(proyecto)?;
         let reglas = self.proyecto(proyecto)?.reglas;
@@ -347,7 +427,7 @@ mod pruebas {
 
     fn parte(titulo: &str, archivos: &[&str]) -> Parte {
         let archivos = archivos.iter().map(|a| a.to_string()).collect();
-        Parte { titulo: titulo.into(), objetivo: "x".into(), tarea: Tarea::Otra, archivos }
+        Parte { titulo: titulo.into(), objetivo: "x".into(), tarea: Tarea::Otra, archivos, despues_de: vec![] }
     }
 
     #[test]

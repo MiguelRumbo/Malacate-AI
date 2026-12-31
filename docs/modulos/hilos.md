@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.26.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.27.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -151,6 +151,19 @@ Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes
 - **Seguir:** al quedar quieto cualquier hilo del proyecto se mira si alguno de los que `debe` sigue ocupado. Si no, y el principal está listo y sin cola, se le manda `Retoma`. Si el principal trabajaba, se mira cuando acabe. Lo que ya viajó en un mensaje suyo no se avisa otra vez.
 - **Leer los cambios** (`revisar.rs`, [ADR 0051](../adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)): la misma comparación de «Cambios», en texto. No enseña archivos con nombre de credencial, tapa los secretos con forma conocida y se corta a 40 000 caracteres o 20 segundos; lo que no cabe se nombra.
 - **Modo:** el de un encargo es el más estricto entre el del principal, el del proyecto hoy y el último del hilo.
+
+## Hilos encadenados (`encadenar.rs`)
+
+Un hilo puede esperar a otros ([ADR 0060](../adr/0060-hilos-encadenados.md)). Mientras espera vive en la tabla `encadenados` y no en `hilos`; `Encadenado.parado` dice por qué no va a empezar solo.
+
+| Método | Qué hace |
+|---|---|
+| `encadenar(proyecto, nuevo)` | Lo guarda y empieza cuando acaben los de `despues_de`. `SinAnterior` si alguno no está o no se puede esperar |
+| `encadenados(proyecto)` | Los que esperan, con a quién |
+| `abrir_encadenado(id)` | Lo abre ya, sin los que falten |
+| `quitar_encadenado(id)` | No se abrirá. Los que lo esperaban a él quedan parados |
+
+`abrir_propuesta` acepta lo mismo con `Tras::Parte` y el título. Dos hilos que acaban a la vez no lo abren dos veces: se reclama en la base antes de crear nada.
 
 ## Propuestas
 
