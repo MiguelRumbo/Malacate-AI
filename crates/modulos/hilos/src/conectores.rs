@@ -6,16 +6,21 @@ use contratos::capacidades::{DeCuenta, FalloAlUsar, Ofrecida, SkillDada};
 use contratos::delegacion::{Dicho, ESPERA_MAXIMA};
 use contratos::motores::{Decision, Ia, Motor};
 use contratos::permisos::{Accion, Lugar, Modo};
+use nucleo::{DeQuien, pesado};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Lo que la persona tiene para contestar. Quedan 6 minutos para que el conector trabaje.
 pub(crate) const PLAZO: Duration = Duration::from_secs(ESPERA_MAXIMA.as_secs() - 6 * 60);
 
 /// Lo que ocupa la lista de skills en un mensaje, en bytes.
 const LISTA: usize = 8 * 1024;
+
+/// La herramienta del navegador que deja una foto en la historia.
+const CAPTURAR: &str = "navegador_capturar";
 
 /// A quién se le pasa lo que la persona decida.
 pub(crate) enum Quien {
@@ -42,6 +47,9 @@ pub(crate) struct Ventanilla {
     lugar: Lugar,
     ofrecidas: Vec<Ofrecida>,
     consultas: Sender<Consulta>,
+    turno: i64,
+    /// El turno terminó: quien espere se va.
+    fin: Arc<AtomicBool>,
 }
 
 /// Una herramienta de un conector: como la nombra la CLI y como la lee la persona.
@@ -82,7 +90,10 @@ pub(crate) fn con_su_nombre(que: &str, nombres: &[Nombrada]) -> String {
 
 impl Drop for Abierta<'_> {
     fn drop(&mut self) {
-        self.interno.ventanillas().remove(&self.hilo);
+        if let Some(suya) = self.interno.ventanillas().remove(&self.hilo) {
+            suya.fin.store(true, Ordering::SeqCst);
+        }
+        self.interno.servicios.turnos.soltar(DeQuien::Hilo(self.hilo));
         self.interno.servicios.capacidades.terminar(self.hilo);
         self.interno.servicios.navegador.terminar(self.hilo);
         self.interno.servicios.escritorio.terminar(self.hilo);
@@ -114,7 +125,7 @@ impl Interno {
         self.repo.ajustes().is_ok_and(|a| a.capacidades)
     }
 
-    pub(crate) fn abrir_ventanilla(&self, motor: Arc<dyn Motor>, lugar: Lugar, ciego: bool) -> Abierta<'_> {
+    pub(crate) fn abrir_ventanilla(&self, motor: Arc<dyn Motor>, lugar: Lugar, turno: i64, ciego: bool) -> Abierta<'_> {
         let (hilo, proyecto, ia) = (lugar.hilo, lugar.proyecto, motor.ia());
         let mut ofrecidas = if ciego || !self.con_capacidades() {
             Vec::new()
@@ -137,7 +148,8 @@ impl Interno {
             visible: format!("{}: {}", o.conector, o.herramienta),
         };
         let nombres = ofrecidas.iter().map(nombrada).collect();
-        self.ventanillas().insert(hilo, Ventanilla { motor, lugar, ofrecidas, consultas });
+        self.ventanillas()
+            .insert(hilo, Ventanilla { motor, lugar, ofrecidas, consultas, turno, fin: Default::default() });
         Abierta { interno: self, hilo, nombres, consultas: recibe }
     }
 
@@ -148,28 +160,36 @@ impl Interno {
     /// Antes de cada acción de la CLI. Lo llama quien la atiende, no el turno: puede esperar a la persona.
     pub(crate) fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String> {
         const YA_NO: &str = "El turno ya terminó: no se hizo.";
-        let (motor, lugar, consultas) = {
+        let (motor, lugar, consultas, turno, fin) = {
             let ventanillas = self.ventanillas();
             let suya = ventanillas.get(&hilo).ok_or(YA_NO)?;
-            (suya.motor.clone(), suya.lugar.clone(), suya.consultas.clone())
+            (suya.motor.clone(), suya.lugar.clone(), suya.consultas.clone(), suya.turno, suya.fin.clone())
         };
+        let desde = Instant::now();
         let Some(accion) = motor.del_filtro(dicho) else { return Ok(()) };
+        let comando = match &accion {
+            Accion::Ejecutar { comando, .. } if pesado(comando) => Some(comando.clone()),
+            _ => None,
+        };
         let motivo = self.servicios.permisos.filtrar(&accion, &lugar);
         // Uno de la cuenta lo usa la CLI sin pasar por Malacate: aquí es donde se pregunta.
-        if motivo.is_none() && !matches!(accion, Accion::Conector { .. }) {
-            return Ok(());
+        if motivo.is_some() || matches!(accion, Accion::Conector { .. }) {
+            consultar(&consultas, accion, motivo, true).unwrap_or_else(|| Err(YA_NO.into()))?;
         }
-        consultar(&consultas, accion, motivo, true).unwrap_or_else(|| Err(YA_NO.into()))
+        let Some(comando) = comando else { return Ok(()) };
+        let queda = PLAZO.saturating_sub(desde.elapsed());
+        let entro = self.pedir_turno(hilo, turno, &comando, queda, &|| fin.load(Ordering::SeqCst));
+        if entro { Ok(()) } else { Err(YA_NO.into()) }
     }
 
     /// Lo llama quien atiende a la CLI, no el turno: puede esperar a la persona.
     pub(crate) fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, String> {
         const YA_NO: &str = "Esa herramienta ya no está disponible. Sigue sin ella.";
-        let (suya, consultas) = {
+        let (suya, consultas, turno) = {
             let ventanillas = self.ventanillas();
             let ventanilla = ventanillas.get(&hilo).ok_or(YA_NO)?;
             let suya = ventanilla.ofrecidas.iter().find(|o| o.clave == clave).ok_or(YA_NO)?;
-            (suya.clone(), ventanilla.consultas.clone())
+            (suya.clone(), ventanilla.consultas.clone(), ventanilla.turno)
         };
         // Los de los conectores siempre llevan «__».
         let de = |prefijo: &str| suya.clave.starts_with(prefijo) && !suya.clave.contains("__");
@@ -190,7 +210,18 @@ impl Interno {
             return self.servicios.extensiones.usar(clave, datos, &permitida).map(Dicho::from);
         }
         if del_navegador {
-            return self.servicios.navegador.usar(hilo, clave, datos, &permitida).map(Dicho::from);
+            let dicho = self.servicios.navegador.usar(hilo, clave, datos, &permitida)?;
+            if clave == CAPTURAR {
+                #[derive(serde::Deserialize)]
+                struct Pedida {
+                    nombre: String,
+                    momento: String,
+                }
+                let p: Pedida = serde_json::from_str(datos).map_err(|_| "Falta «nombre» o «momento»".to_string())?;
+                let nombre = p.nombre.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+                self.tomar_captura(hilo, turno, nombre, p.momento == "antes")?;
+            }
+            return Ok(Dicho::from(dicho));
         }
         if del_escritorio {
             return self.servicios.escritorio.usar(hilo, clave, datos, &permitida);

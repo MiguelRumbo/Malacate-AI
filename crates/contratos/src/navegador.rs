@@ -1,4 +1,4 @@
-//! Contrato de `navegador`, versión 0.4.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
+//! Contrato de `navegador`, versión 0.5.0. La vista previa de la persona (ADR 0021) y las páginas que maneja una IA
 //! (ADR 0031).
 
 use crate::capacidades::Ofrecida;
@@ -76,6 +76,8 @@ pub trait Ventanas: Send + Sync {
     /// Ejecuta el guion en la página y devuelve lo que dijo.
     fn correr(&self, hilo: i64, guion: &str) -> Result<String, String>;
     fn rotular(&self, hilo: i64, titulo: &str);
+    /// Lo que se ve ahora en esa página, en PNG.
+    fn foto(&self, hilo: i64) -> Result<Vec<u8>, String>;
     fn cerrar(&self, hilo: i64);
 }
 
@@ -106,6 +108,8 @@ pub trait Navegador: Send + Sync {
     fn usar(&self, hilo: i64, clave: &str, datos: &str, permitida: &Accion) -> Result<String, String>;
     /// El turno acabó: la página se queda, y la IA ya no la toca. Se puede llamar de más.
     fn terminar(&self, hilo: i64);
+    /// Lo que se ve en la página de ese hilo, si está donde la IA puede estar.
+    fn foto(&self, hilo: i64) -> Result<Vec<u8>, String>;
     /// Si esa ventana puede ir ahí. No espera a nadie: se llama desde la ventana.
     fn deja_ir(&self, hilo: i64, direccion: &str) -> bool;
     fn de_ia(&self, hilo: i64) -> Option<PaginaDeIa>;

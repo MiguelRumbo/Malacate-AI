@@ -118,7 +118,10 @@ fn lo_ajeno_no_puede_salirse_de_su_bloque() {
 fn si_no_cabe_viajan_los_turnos_mas_nuevos() {
     let (_carpeta, m) = modulo();
     let turnos = (0..40).map(|n| vec![dice(None, &format!("turno {n} {}", "x".repeat(4000)))]).collect();
-    let p = m.armar(&material(turnos)).unwrap();
+    let puede = Material { puede_leer: true, ..material(turnos) };
+    assert!(m.armar(&puede).unwrap().texto.contains("«leer_conversacion»"));
+    let p = m.armar(&Material { puede_leer: false, ..puede }).unwrap();
+    assert!(!p.texto.contains("leer_conversacion"));
     assert!(p.texto.len() <= TOPE);
     assert!(p.omitidos > 0 && p.turnos + p.omitidos == 40);
     let conversacion = datos(&p)["conversacion"].as_array().unwrap().clone();

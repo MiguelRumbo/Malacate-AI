@@ -4,6 +4,7 @@ use super::acp::{Dialecto, HERRAMIENTA, Pasajera, Traductor, rutas_de, textos};
 use super::codex::{de_parche, orden_del_filtro};
 use super::exigir_version;
 use crate::encerrada::{self, por_abrir};
+use crate::previas;
 use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use contratos::aislamiento::Aislamiento;
 use contratos::motores::*;
@@ -152,6 +153,15 @@ impl Motor for MotorCopilot {
             }
             traductor
         })
+    }
+
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        Ok(Some(previas::copilot::carpeta().map(|c| previas::copilot::todas(&c)).unwrap_or_default()))
+    }
+
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let carpeta = previas::copilot::carpeta().ok_or_else(|| previas::no_esta(id))?;
+        previas::copilot::una(&carpeta, id)
     }
 }
 

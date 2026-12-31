@@ -94,6 +94,9 @@ impl Sesion for SesionEncerrada {
     fn interrumpir(&mut self) -> Result<(), ErrorMotor> {
         self.sesion.interrumpir()
     }
+    fn agregar(&mut self, id: &str, texto: &str) -> Result<bool, ErrorMotor> {
+        self.sesion.agregar(id, texto)
+    }
 }
 
 #[cfg(test)]

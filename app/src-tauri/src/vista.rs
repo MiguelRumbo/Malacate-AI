@@ -112,7 +112,7 @@ pub fn vista_leer(app: AppHandle, taller: State<'_, Taller>) -> Result<Vista, Er
     let dice = recibir.recv_timeout(ESPERA).map_err(|_| ErrorNavegador::Tarde)?;
     let (senalando, senalado) = taller.navegador.entender(&dice);
     let senalado = senalado.map(|(suyo, recuadro)| {
-        let foto = recuadro.and_then(|r| fotografiar(&ventana, r));
+        let foto = recuadro.and_then(|r| fotografiar(&ventana, Some(r)));
         *app.state::<Foto>().0.lock().unwrap_or_else(PoisonError::into_inner) = foto;
         suyo
     });
@@ -131,14 +131,19 @@ pub fn vista_foto(app: AppHandle, taller: State<'_, Taller>, proyecto: i64) -> R
     foto.map(|datos| taller.hilos.guardar_imagen(proyecto, &datos)).transpose()
 }
 
-/// La ventana se fotografía ella misma y se recorta lo señalado. Si algo falla, la nota va sin imagen.
+/// La ventana se fotografía ella misma. Con `r` se recorta lo señalado; si algo falla, la nota va sin imagen.
 #[cfg(target_os = "linux")]
-fn fotografiar(ventana: &WebviewWindow, r: Recuadro) -> Option<Vec<u8>> {
+fn fotografiar(ventana: &WebviewWindow, r: Option<Recuadro>) -> Option<Vec<u8>> {
     use gtk::{cairo, gdk, gio};
     use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt};
     let (enviar, recibir) = mpsc::channel();
     let recortar = move |foto: cairo::Surface| {
         let foto = cairo::ImageSurface::try_from(foto).ok()?;
+        let Some(r) = r else {
+            return gdk::pixbuf_get_from_surface(&foto, 0, 0, foto.width(), foto.height())?
+                .save_to_bufferv("png", &[])
+                .ok();
+        };
         let escala = f64::from(foto.width()) / r.ventana;
         let punto = |n: f64, tope: i32| ((n * escala).round() as i32).clamp(0, tope);
         let (x, y) = (punto(r.x, foto.width() - 1), punto(r.y, foto.height() - 1));
@@ -156,9 +161,16 @@ fn fotografiar(ventana: &WebviewWindow, r: Recuadro) -> Option<Vec<u8>> {
     recibir.recv_timeout(ESPERA).ok()?
 }
 
-/// En Windows y macOS pide código sin las garantías de Rust, y aquí no se usa. La nota va sin imagen.
-#[cfg(not(target_os = "linux"))]
-fn fotografiar(_: &WebviewWindow, _: Recuadro) -> Option<Vec<u8>> {
+/// Pedírselo a la propia ventana exige código sin las garantías de Rust, y aquí no se usa. Entera la toma el sistema, aunque
+/// otra la tape. De una nota no hay recorte.
+#[cfg(windows)]
+fn fotografiar(ventana: &WebviewWindow, r: Option<Recuadro>) -> Option<Vec<u8>> {
+    let id = ventana.hwnd().ok()?.0 as usize as u32;
+    if r.is_some() { None } else { escritorio::fotografiar(id) }
+}
+
+#[cfg(not(any(target_os = "linux", windows)))]
+fn fotografiar(_: &WebviewWindow, _: Option<Recuadro>) -> Option<Vec<u8>> {
     None
 }
 
@@ -254,6 +266,11 @@ impl Ventanas for DeIas {
         if let Some(ventana) = self.ventana(hilo) {
             let _ = ventana.set_title(titulo);
         }
+    }
+
+    fn foto(&self, hilo: i64) -> Result<Vec<u8>, String> {
+        let ventana = self.ventana(hilo).ok_or("La página se cerró. Ábrela otra vez si hace falta.")?;
+        fotografiar(&ventana, None).ok_or_else(|| "En este equipo no se pudo tomar la foto. Sigue sin ella.".into())
     }
 
     fn cerrar(&self, hilo: i64) {

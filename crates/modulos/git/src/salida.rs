@@ -154,8 +154,7 @@ fn hacia_afuera(repo: &Repo, credencial: &str, protocolo: &str) -> Command {
         .env("GIT_ALLOW_PROTOCOL", protocolo)
         .arg("--no-pager")
         .arg(lugar);
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut git, 0x0800_0000);
+    nucleo::sin_consola(&mut git);
     git
 }
 

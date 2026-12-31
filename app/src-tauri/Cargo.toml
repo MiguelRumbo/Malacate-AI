@@ -48,7 +48,8 @@ proyectos.workspace = true
 reparto.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tauri = { version = "2.13", features = [] }
+# El icono junto al reloj es una pieza de Tauri (ADR 0058).
+tauri = { version = "2.13", features = ["tray-icon"] }
 tauri-plugin-dialog = "2.9"
 # Solo comprueba la firma e instala; baja `github` (ADR 0038). Sin TLS no compila, aunque no se use.
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls"] }

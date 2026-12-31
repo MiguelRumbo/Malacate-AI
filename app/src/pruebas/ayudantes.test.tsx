@@ -45,7 +45,7 @@ test("RF-30: rf_30_la_propuesta_se_cambia_y_se_abre_una_sola_vez", async () => {
 
   let terminar!: () => void;
   puente.abrirPropuesta.mockImplementationOnce(
-    () => new Promise((listo) => (terminar = () => listo({ abiertos: [{ hilo: hiloAparte({ id: 91, titulo: "Pago nuevo" }), sin_guardar: 0, con_lfs: false }], fallas: [["Correo", { tipo: "Git", dato: "Falta un commit" }]] }))),
+    () => new Promise((listo) => (terminar = () => listo({ abiertos: [{ hilo: hiloAparte({ id: 91, titulo: "Pago nuevo" }), sin_guardar: 0, con_lfs: false }], esperan: [], fallas: [["Correo", { tipo: "Git", dato: "Falta un commit" }]] }))),
   );
   await usuario.dblClick(boton(p.abrir(2)));
   expect(boton(p.abriendo).disabled).toBe(true);
@@ -158,10 +158,10 @@ test("RF-39: rf_39_cambiar_de_ia_detiene_y_sigue_con_otra_del_proyecto", async (
 });
 
 test("RF-39: rf_39_sin_ayudantes_lo_dice_y_apagados_se_encienden", async () => {
-  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true } });
+  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
   expect(await screen.findByText(e.vacio)).toBeTruthy();
   await usuario.click(await screen.findByRole("button", { name: e.encender }));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
   await waitFor(() => expect(screen.queryByText(e.apagados)).toBeNull());
 });
 
@@ -184,7 +184,7 @@ test("RF-37: rf_37_los_ayudantes_se_apagan_en_ajustes", async () => {
   expect(interruptor.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText(textos.ajustes.ayudantesDetalle)).toBeTruthy();
   await usuario.click(interruptor);
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
 });
 
 test("RF-101: rf_101_el_plan_abierto_dice_como_va_cada_hilo", async () => {
@@ -226,4 +226,24 @@ test("RF-100: rf_100_el_ajuste_y_lo_que_se_explica", async () => {
   expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, expect.objectContaining({ manual: "En español" }));
   await usuario.click(boton(h.ver));
   expect(await screen.findByText("Trabajas dentro de Malacate")).toBeTruthy();
+});
+
+test("RF-114: rf_114_una_propuesta_en_orden_se_abre_en_orden", async () => {
+  const conOrden: Parte[] = [partes[0]!, { ...partes[1]!, despues_de: [{ tipo: "Parte", dato: " pago " }] }];
+  const { usuario, puente } = await abrir({ eventos: [ev(4, { tipo: "Propuesta", dato: conOrden })] });
+  const nombre = (await screen.findAllByLabelText<HTMLInputElement>(p.nombre))[0]!;
+  expect(screen.getByText(p.tras("«Pago»"))).toBeTruthy();
+  await usuario.clear(nombre);
+  await usuario.type(nombre, "Cobro");
+  expect(screen.getByText(p.tras("«Cobro»"))).toBeTruthy();
+  await usuario.click(boton(p.abrir(2)));
+  expect(puente.abrirPropuesta.mock.calls[0]![2][1]!.despues_de).toEqual([{ tipo: "Parte", dato: "Cobro" }]);
+});
+
+test("RF-114: rf_114_si_quitas_la_anterior_ya_no_se_espera", async () => {
+  const conOrden: Parte[] = [partes[0]!, { ...partes[1]!, despues_de: [{ tipo: "Parte", dato: "Pago" }] }];
+  const { usuario, puente } = await abrir({ eventos: [ev(4, { tipo: "Propuesta", dato: conOrden })] });
+  await usuario.click(await screen.findByRole("button", { name: p.quitar(1) }));
+  await usuario.click(boton(p.abrir(1)));
+  expect(puente.abrirPropuesta.mock.calls[0]![2][0]!.despues_de).toBeUndefined();
 });

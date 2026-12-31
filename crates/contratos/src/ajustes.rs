@@ -1,4 +1,4 @@
-//! Ajustes de toda la app, versión 0.15.0. Los de un proyecto están en `proyectos` y `permisos`.
+//! Ajustes de toda la app, versión 0.16.0. Los de un proyecto están en `proyectos` y `permisos`.
 
 use serde::{Deserialize, Serialize};
 
@@ -35,6 +35,12 @@ pub struct Ajustes {
     pub buscar_versiones: bool,
     /// Un aviso del sistema si algo termina o falta la persona, y Malacate no está al frente.
     pub avisar: bool,
+    /// Al cerrar la ventana, seguir junto al reloj sin detener a nadie.
+    pub segundo_plano: bool,
+    /// Que el chat principal cuente cada hilo que abrió en cuanto acaba, y no solo al final. Gasta un mensaje por hilo.
+    pub contar_cada_hilo: bool,
+    /// Cuántas compilaciones o pruebas corren a la vez en toda la app, de 1 a 4. `0`: sin turnos.
+    pub pesados_a_la_vez: u8,
 }
 
 impl Default for Ajustes {
@@ -56,6 +62,9 @@ impl Default for Ajustes {
             nube: false,
             buscar_versiones: true,
             avisar: true,
+            segundo_plano: true,
+            contar_cada_hilo: true,
+            pesados_a_la_vez: 1,
         }
     }
 }

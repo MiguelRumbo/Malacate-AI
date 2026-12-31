@@ -1,5 +1,6 @@
 //! De que se abre un hilo hasta que se vacía su carpeta. Ver el ADR 0015.
 
+use crate::encadenar::{Herencia, NoCrea};
 use crate::repositorio::{en_marcha, sin_carpeta};
 use crate::{Activos, Interno, papelera};
 use contratos::avisos::Aviso;
@@ -82,10 +83,10 @@ impl Interno {
     }
 
     /// La copia y el hilo, sin mensajes. Si algo falla después de crear la copia, queda en «Trabajo» para retomarla.
-    pub(crate) fn crear(&self, proyecto: i64, nuevo: &Nuevo) -> Result<(i64, Creada), ErrorHilos> {
+    pub(crate) fn crear(&self, proyecto: i64, nuevo: &Nuevo, de: Option<&Herencia>) -> Result<(i64, Creada), NoCrea> {
         let titulo = titulo(&nuevo.titulo);
         if titulo.is_empty() {
-            return Err(ErrorHilos::TextoVacio);
+            return Err(ErrorHilos::TextoVacio.into());
         }
         self.revisar(proyecto, &nuevo.envio)?;
         let proyecto = self.proyecto(proyecto)?;
@@ -101,11 +102,14 @@ impl Interno {
             })?;
         }
         let lugar = self.servicios.copias.join(corto(&proyecto.nombre, "proyecto"));
-        let creada = self
-            .servicios
-            .git
-            .crear(&carpeta, &lugar, &corto(&titulo, "hilo"), nuevo.desde.as_deref())
-            .map_err(|e| ErrorHilos::Git(e.0))?;
+        let nombre = corto(&titulo, "hilo");
+        let creada = match de {
+            Some(de) => self.heredar(&carpeta, &lugar, &nombre, de)?,
+            None => {
+                let creada = self.servicios.git.crear(&carpeta, &lugar, &nombre, nuevo.desde.as_deref());
+                creada.map_err(|e| ErrorHilos::Git(e.0))?
+            }
+        };
         // `crear` ya comprobó que la ruta se puede escribir como texto.
         let hilo = self.repo.abrir_hilo(proyecto.id, &creada.carpeta.to_string_lossy())?;
         // El código de un pull request es de otra persona: nada suyo corre solo.
@@ -244,6 +248,9 @@ impl Interno {
     /// Primero se anota y luego se mueve: si la app muere en medio, `restaurar` y `vaciar` ven dónde quedó.
     pub(crate) fn borrar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         let _mudanza = self.mudanza();
+        if self.repo.hilo(hilo)?.situacion == Situacion::Traido {
+            return self.quitar_traida(hilo);
+        }
         // Mover la carpeta de su padre, nunca.
         if self.comparte_carpeta(&self.repo.hilo(hilo)?)? {
             return Err(ErrorHilos::EsAyudante);
@@ -279,7 +286,7 @@ impl Interno {
         let datos = self.repo.hilo(hilo)?;
         match datos.situacion {
             Situacion::Abierto => return Ok(()),
-            Situacion::Vaciado => return Err(ErrorHilos::NoExiste),
+            Situacion::Vaciado | Situacion::Traido => return Err(ErrorHilos::NoExiste),
             Situacion::Terminado | Situacion::Archivado => {}
             Situacion::EnPapelera => {
                 let proyecto = self.proyecto(datos.proyecto)?;

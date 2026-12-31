@@ -193,6 +193,26 @@ pub fn abrir_hilo(taller: State<'_, Taller>, proyecto: i64, mut nuevo: Nuevo) ->
 }
 
 #[tauri::command(async)]
+pub fn encadenar_hilo(taller: State<'_, Taller>, proyecto: i64, nuevo: Nuevo) -> Result<Encadenado, ErrorHilos> {
+    taller.hilos.encadenar(proyecto, nuevo)
+}
+
+#[tauri::command(async)]
+pub fn encadenados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Encadenado>, ErrorHilos> {
+    taller.hilos.encadenados(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn abrir_encadenado(taller: State<'_, Taller>, id: i64) -> Result<Abierto, ErrorHilos> {
+    taller.hilos.abrir_encadenado(id)
+}
+
+#[tauri::command(async)]
+pub fn quitar_encadenado(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorHilos> {
+    taller.hilos.quitar_encadenado(id)
+}
+
+#[tauri::command(async)]
 pub fn sugerir_preparar(taller: State<'_, Taller>, proyecto: i64) -> Result<Option<String>, ErrorProyectos> {
     taller.proyectos.sugerir_preparar(proyecto)
 }
@@ -304,6 +324,41 @@ pub fn entorno(taller: State<'_, Taller>, hilo: i64) -> Result<Entorno, ErrorHil
 #[tauri::command(async)]
 pub fn visto(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
     taller.hilos.visto(hilo)
+}
+
+#[tauri::command(async)]
+pub fn pedir_recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<EnCola, ErrorHilos> {
+    taller.hilos.pedir_recorrido(hilo)
+}
+
+#[tauri::command(async)]
+pub fn recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos> {
+    taller.hilos.recorrido(hilo)
+}
+
+/// Aparte: leer los registros de cada CLI tarda.
+#[tauri::command(async)]
+pub fn de_fuera(taller: State<'_, Taller>, proyecto: i64) -> Result<Fuera, ErrorHilos> {
+    taller.hilos.de_fuera(proyecto)
+}
+
+#[tauri::command(async)]
+pub fn asomarse(taller: State<'_, Taller>, proyecto: i64, cual: Cual) -> Result<Asomo, ErrorHilos> {
+    taller.hilos.asomarse(proyecto, &cual)
+}
+
+#[tauri::command(async)]
+pub fn traer_conversaciones(
+    taller: State<'_, Taller>,
+    proyecto: i64,
+    cuales: Vec<Cual>,
+) -> Result<Traidas, ErrorHilos> {
+    taller.hilos.traer(proyecto, &cuales)
+}
+
+#[tauri::command(async)]
+pub fn capturas(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
+    taller.hilos.capturas(hilo)
 }
 
 #[tauri::command(async)]

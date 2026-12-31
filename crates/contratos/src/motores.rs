@@ -1,4 +1,4 @@
-//! Contrato de `motores`, versión 0.12.0.
+//! Contrato de `motores`, versión 0.14.0.
 
 use crate::capacidades::{DeCuenta, Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
@@ -187,6 +187,10 @@ pub enum EventoMotor {
     /// La IA ya recibió el mensaje. El id sirve para retomar la conversación.
     Sesion(String),
     Texto(String),
+    /// La IA ya tiene lo que se le agregó con `Sesion::agregar`: su id.
+    Agregado(String),
+    /// No lo tomó. Le toca en el turno que sigue.
+    NoAgregado(String),
     /// La respuesta, en JSON y con la forma de `Pedido.formato`.
     ConFormato(String),
     /// La CLI no admite imágenes: el mensaje salió sin ellas y se lo dice a la IA.
@@ -268,6 +272,35 @@ impl fmt::Display for ErrorMotor {
 
 impl std::error::Error for ErrorMotor {}
 
+/// Una conversación que la persona tuvo con esa CLI fuera de Malacate.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Previa {
+    /// Como la llama su CLI.
+    pub id: String,
+    pub titulo: String,
+    /// En qué carpetas se trabajó. La primera, donde empezó.
+    pub carpetas: Vec<PathBuf>,
+    /// Milisegundos Unix.
+    pub movida: i64,
+}
+
+/// Un mensaje de la persona y lo que la IA dijo e hizo.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Intercambio {
+    /// Milisegundos Unix.
+    pub cuando: i64,
+    pub persona: String,
+    pub modelo: Option<String>,
+    pub partes: Vec<Dicha>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Dicha {
+    Texto(String),
+    /// Qué hizo, sin lo que respondió.
+    Accion(String),
+}
+
 pub trait Motor: Send + Sync {
     fn ia(&self) -> Ia;
     /// Modos en que se puede confiar con esta IA en este equipo. Vacío: no se ofrece.
@@ -297,6 +330,15 @@ pub trait Motor: Send + Sync {
         Ok(Vec::new())
     }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor>;
+    /// Las que guarda su CLI, de la más nueva a la más vieja. Solo lee: no abre el proyecto ni cambia las suyas. `None`:
+    /// esa CLI no las deja leer.
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        Ok(None)
+    }
+    /// Una de ellas, completa y en orden.
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        Err(ErrorMotor::NoDisponible(format!("{} no deja leer «{id}»", self.ia())))
+    }
 }
 
 /// Un turno en marcha. Al soltarla se cierra la CLI con todo lo que abrió.
@@ -305,4 +347,9 @@ pub trait Sesion: Send {
     fn siguiente(&mut self, espera: Duration) -> Result<Option<EventoMotor>, ErrorMotor>;
     fn responder(&mut self, permiso: &str, decision: Decision) -> Result<(), ErrorMotor>;
     fn interrumpir(&mut self) -> Result<(), ErrorMotor>;
+    /// Un mensaje más para el turno en marcha. `true`: se le mandó, y dirá `Agregado` o `NoAgregado`. `false`: esta CLI no
+    /// recibe nada a media tarea, o ahora no. Uno a la vez.
+    fn agregar(&mut self, _id: &str, _texto: &str) -> Result<bool, ErrorMotor> {
+        Ok(false)
+    }
 }

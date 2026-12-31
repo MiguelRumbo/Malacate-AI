@@ -96,7 +96,8 @@ fn por_proceso(clave: &Path) -> Option<String> {
 
 #[cfg(windows)]
 fn dice(programa: &str, argumentos: &[&str]) -> String {
-    let salida = std::process::Command::new(programa).args(argumentos).stdin(std::process::Stdio::null()).output();
+    let mut orden = std::process::Command::new(programa);
+    let salida = nucleo::sin_consola(&mut orden).args(argumentos).stdin(std::process::Stdio::null()).output();
     salida.map(|s| String::from_utf8_lossy(&s.stdout).into_owned()).unwrap_or_default()
 }
 

@@ -205,7 +205,19 @@ buscar_versiones: boolean,
 /**
  * Un aviso del sistema si algo termina o falta la persona, y Malacate no está al frente.
  */
-avisar: boolean, };
+avisar: boolean, 
+/**
+ * Al cerrar la ventana, seguir junto al reloj sin detener a nadie.
+ */
+segundo_plano: boolean, 
+/**
+ * Que el chat principal cuente cada hilo que abrió en cuanto acaba, y no solo al final. Gasta un mensaje por hilo.
+ */
+contar_cada_hilo: boolean, 
+/**
+ * Cuántas compilaciones o pruebas corren a la vez en toda la app, de 1 a 4. `0`: sin turnos.
+ */
+pesados_a_la_vez: number, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 
@@ -331,7 +343,7 @@ hasta: number,
  */
 desde: number, } } | { "tipo": "EsperaLugar" } | { "tipo": "Interrumpido", "dato": Motivo };
 
-export type Situacion = "Abierto" | "Terminado" | "Archivado" | "EnPapelera" | "Vaciado";
+export type Situacion = "Abierto" | "Terminado" | "Archivado" | "Traido" | "EnPapelera" | "Vaciado";
 
 export type Hilo = { id: number, proyecto: number, 
 /**
@@ -376,6 +388,24 @@ propuesta: number | null,
  */
 dirigido: boolean, };
 
+export type Tras = { "tipo": "Hilo", "dato": number } | { "tipo": "Encadenado", "dato": number } | { "tipo": "Parte", "dato": string };
+
+export type Encadenado = { id: number, proyecto: number, titulo: string, objetivo: string, tras: Array<Tras>, 
+/**
+ * El evento del principal con el plan del que salió.
+ */
+propuesta: number | null, 
+/**
+ * Lo pidió el chat principal, no la persona.
+ */
+dirigido: boolean, 
+/**
+ * `None`: empieza solo.
+ */
+parado: Parado | null, };
+
+export type Parado = { "tipo": "SeDetuvo", "dato": number } | { "tipo": "SeFue", "dato": number } | { "tipo": "Choca", "dato": Array<string> } | { "tipo": "Detenido" } | { "tipo": "Fallo", "dato": string };
+
 export type Nuevo = { titulo: string, 
 /**
  * Uno de los del proyecto. `None`: el principal.
@@ -389,6 +419,10 @@ envio: Envio,
  * Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
  */
 agente: number | null, 
+/**
+ * Empieza cuando acaben. Vacío: ahora. Solo lo atienden `encadenar` y `abrir_propuesta`.
+ */
+despues_de?: Array<Tras>, 
 /**
  * Un pull request de ese repositorio: la app lo trae y pone `desde`.
  */
@@ -408,9 +442,17 @@ export type Parte = { titulo: string, objetivo: string, tarea: Tarea,
 /**
  * Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
  */
-archivos: Array<string>, };
+archivos: Array<string>, 
+/**
+ * Empieza cuando acaben, desde lo que dejaron.
+ */
+despues_de?: Array<Tras>, };
 
 export type Apertura = { abiertos: Array<Abierto>, 
+/**
+ * Los que empezarán cuando acaben otros.
+ */
+esperan: Array<Encadenado>, 
 /**
  * El título de cada una que no se abrió, y por qué.
  */
@@ -542,7 +584,7 @@ usados: number, ventana: number | null,
  */
 partes: Array<ParteUsada>, };
 
-export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "DeGitHub", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
+export type Contenido = { "tipo": "Mensaje", "dato": string } | { "tipo": "Encargo", "dato": string } | { "tipo": "Retoma", "dato": string } | { "tipo": "DeGitHub", "dato": string } | { "tipo": "SinRetomar" } | { "tipo": "Imagenes", "dato": Array<number> } | { "tipo": "Bifurcado", "dato": { de: number, } } | { "tipo": "Traida", "dato": { ia: Ia, carpeta: string, recortados: number, } } | { "tipo": "Dictamen", "dato": Dictamen } | { "tipo": "ImagenesSinVer" } | { "tipo": "Inicio", "dato": { ia: Ia, modelo: string | null, esfuerzo: string | null, modo: Modo, 
 /**
  * El de `contexto` que recibió antes del mensaje.
  */
@@ -554,7 +596,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Prepara", "dato": string } | { "tipo": "Preparada", "dato": { falla: string | null, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Prepara", "dato": string } | { "tipo": "Agregado", "dato": string } | { "tipo": "Captura", "dato": Captura } | { "tipo": "Recorrido", "dato": Recorrido } | { "tipo": "EsperaTurno", "dato": { comando: string, delante: Array<number>, } } | { "tipo": "TuvoTurno", "dato": { segundos: number, sin_lugar: boolean, } } | { "tipo": "Preparada", "dato": { falla: string | null, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -566,7 +608,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "NadaQueContar" } | { "tipo": "DeOtroProyecto" } | { "tipo": "NoSeLee", "dato": string } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinAnterior" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -678,7 +720,73 @@ export type Dictamen = { bien: boolean, hallazgos: Array<string>, };
 
 export type Revisor = "Codigo" | "Seguridad";
 
-export type Formato = "Revision";
+export type Formato = "Revision" | "Recorrido";
+
+export type Recorrido = { resumen: string, pasos: Array<Escala>, 
+/**
+ * Cómo puede comprobarlo la persona.
+ */
+probar: Array<string>, 
+/**
+ * Lo que podría fallar o quedó pendiente.
+ */
+cuidado: Array<string>, };
+
+export type Escala = { titulo: string, porque: string, archivos: Array<Donde>, 
+/**
+ * El nombre de una `Captura` del hilo.
+ */
+captura: string | null, };
+
+export type Donde = { ruta: string, desde: number | null, hasta: number | null, };
+
+export type Asomo = { mensajes: number, primero: string, ultimo: string, };
+
+export type Captura = { 
+/**
+ * Igual en el antes y en el después.
+ */
+nombre: string, antes: boolean, imagen: number, };
+
+export type Cual = { ia: Ia, id: string, };
+
+export type DeFuera = { ia: Ia, id: string, titulo: string, 
+/**
+ * Donde empezó.
+ */
+carpeta: string, 
+/**
+ * Milisegundos Unix.
+ */
+movida: number, de: Duenio, 
+/**
+ * Ya está en este proyecto.
+ */
+traida: boolean, };
+
+export type Duenio = { "tipo": "Este" } | { "tipo": "Nadie" } | { "tipo": "Varios", "dato": Array<string> };
+
+export type Fuera = { 
+/**
+ * De la más nueva a la más vieja.
+ */
+conversaciones: Array<DeFuera>, 
+/**
+ * Las de otros proyectos.
+ */
+ajenas: number, 
+/**
+ * Por qué no se pudieron leer las de esa IA. Sin motivo: su aplicación no las deja leer.
+ */
+sin_leer: Array<[Ia, string | null]>, };
+
+export type Traidas = { hilos: Array<Hilo>, fallas: Array<[Cual, ErrorHilos]>, };
+
+export type Recorrida = { recorrido: Recorrido, 
+/**
+ * Trabajó después de contarlo: puede faltar algo.
+ */
+viejo: boolean, };
 
 export type Candidato = { nombre: string, carpeta: boolean, tokens: number | null, 
 /**
@@ -1337,7 +1445,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Nube", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Encadenados", "dato": { proyecto: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Nube", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**

@@ -85,7 +85,7 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
         }
         r if r.ends_with("/models") => return json(json!({"data": [{"id": MODELO, "object": "model"}]})),
         r if r.contains("/count_tokens") => return json(json!({"input_tokens": 10})),
-        r if r.starts_with("/v1/messages") => return como_anthropic(cuerpo),
+        r if r.contains("/v1/messages") => return como_anthropic(cuerpo),
         r if r.ends_with("/responses") => return como_codex(cuerpo),
         r if r.contains("enerateContent") => return como_gemini(r, cuerpo),
         r if r.contains("/v1beta/") => return json(json!({"models": []})),
@@ -170,6 +170,9 @@ fn textos(partes: &Value) -> String {
     }
 }
 
+/// Lo que tarda en contestar un texto: da tiempo de agregarle algo mientras.
+const PIENSA: Duration = Duration::from_millis(1_500);
+
 fn como_anthropic(cuerpo: &Value) -> (u16, &'static str, String) {
     RECIBIDO.lock().unwrap().push(cuerpo.clone());
     let mensajes = cuerpo["messages"].as_array().cloned().unwrap_or_default();
@@ -184,6 +187,7 @@ fn como_anthropic(cuerpo: &Value) -> (u16, &'static str, String) {
             "tool_use",
         ),
         None => {
+            thread::sleep(PIENSA);
             (json!({"type": "text", "text": ""}), json!({"type": "text_delta", "text": "Hola de mentira"}), "end_turn")
         }
     };
@@ -217,8 +221,11 @@ fn como_codex(cuerpo: &Value) -> (u16, &'static str, String) {
         Some((cual, datos)) => {
             json!({"type": "function_call", "id": "f1", "call_id": "c1", "name": cual, "arguments": datos.to_string()})
         }
-        None => json!({"type": "message", "id": "m1", "role": "assistant",
-            "content": [{"type": "output_text", "text": "Hola de mentira"}]}),
+        None => {
+            thread::sleep(PIENSA);
+            json!({"type": "message", "id": "m1", "role": "assistant",
+                "content": [{"type": "output_text", "text": "Hola de mentira"}]})
+        }
     };
     let uso = json!({"input_tokens": 1_000, "input_tokens_details": null, "output_tokens": 50,
         "output_tokens_details": null, "total_tokens": 1_050});
@@ -228,6 +235,35 @@ fn como_codex(cuerpo: &Value) -> (u16, &'static str, String) {
         json!({"type": "response.completed", "response": {"id": "r1", "usage": uso}}),
     ];
     (200, "text/event-stream", renglones(&eventos))
+}
+
+/// Un turno al que se le agrega algo cuando empieza su acción o, con `al_final`, cuando ya solo le falta contestar.
+pub fn turno_agregando(motor: &dyn Motor, pedido: Pedido, al_final: bool) -> Vec<EventoMotor> {
+    let mut sesion = motor.iniciar(pedido).unwrap();
+    let hasta = Instant::now() + Duration::from_secs(60);
+    let mut vistos = Vec::new();
+    while Instant::now() < hasta {
+        let Some(evento) = sesion.siguiente(Duration::from_millis(100)).unwrap() else { continue };
+        if let EventoMotor::Permiso(p) = &evento {
+            sesion.responder(&p.id, Decision::Permitir).unwrap();
+        }
+        let toca = match &evento {
+            EventoMotor::AccionInicia { .. } => !al_final,
+            EventoMotor::AccionTermina { .. } => al_final,
+            _ => false,
+        };
+        let acaba = evento.termina();
+        vistos.push(evento);
+        if toca {
+            // Que ya haya vuelto a preguntarle al modelo.
+            thread::sleep(if al_final { Duration::from_millis(700) } else { Duration::ZERO });
+            assert_eq!(sesion.agregar("77", "que lleve la fecha"), Ok(true));
+        }
+        if acaba {
+            return vistos;
+        }
+    }
+    panic!("no acabó: {vistos:?}");
 }
 
 fn como_gemini(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {

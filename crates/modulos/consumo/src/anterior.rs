@@ -2,15 +2,13 @@
 //! guardarlo, así que el texto de las conversaciones nunca llega a la memoria del programa.
 
 use contratos::motores::{Consumo, Ia};
+use nucleo::{cuando_fue, por_lineas};
 use serde::Deserialize;
 use std::collections::{BTreeMap, HashMap};
-use std::fs::{self, File};
-use std::io::{BufRead, BufReader, Read};
+use std::fs;
 use std::path::{Path, PathBuf};
 
 const ARCHIVOS: usize = 20_000;
-/// Una línea con una imagen pegada puede pesar mucho; una más larga se salta.
-const LINEA: u64 = 64 * 1024 * 1024;
 const HONDO: usize = 8;
 
 /// Dónde anota cada CLI. `None`: no se busca.
@@ -65,41 +63,6 @@ fn archivos(raiz: &Path, hondo: usize, van: &mut Vec<PathBuf>) {
             van.push(ruta);
         }
     }
-}
-
-/// Llama a `usar` con cada línea hasta que diga `false`. Devuelve cuántas se saltaron por largas.
-fn lineas(archivo: &Path, mut usar: impl FnMut(&[u8]) -> bool) -> Option<u32> {
-    let mut lector = BufReader::new(File::open(archivo).ok()?);
-    let (mut linea, mut largas) = (Vec::new(), 0);
-    loop {
-        linea.clear();
-        if lector.by_ref().take(LINEA).read_until(b'\n', &mut linea).ok()? == 0 {
-            return Some(largas);
-        }
-        if linea.last() != Some(&b'\n') && linea.len() as u64 == LINEA {
-            largas += 1;
-            // Lo que falta de esa línea.
-            while linea.last() != Some(&b'\n') {
-                linea.clear();
-                if lector.by_ref().take(LINEA).read_until(b'\n', &mut linea).ok()? == 0 {
-                    return Some(largas);
-                }
-            }
-            continue;
-        }
-        if !usar(&linea) {
-            return Some(largas);
-        }
-    }
-}
-
-/// «2026-12-24T09:05:07.123Z» a milisegundos Unix.
-fn cuando(t: &str) -> Option<i64> {
-    let n = |desde: usize, hasta: usize| t.get(desde..hasta)?.parse::<i64>().ok();
-    let (a, m, d) = (n(0, 4)?, n(5, 7)?, n(8, 10)?);
-    let (a, m) = if m <= 2 { (a - 1, m + 9) } else { (a, m - 3) };
-    let dias = 365 * a + a / 4 - a / 100 + a / 400 + (m * 153 + 2) / 5 + d - 719_469;
-    Some(((dias * 24 + n(11, 13)?) * 60 + n(14, 16)?) * 60_000 + n(17, 19)? * 1000)
 }
 
 fn trae(linea: &[u8], alguna: &[&str]) -> bool {
@@ -182,7 +145,7 @@ fn claude(raiz: &Path, proyecto: &[PathBuf], antes_de: i64, leido: &mut Leido) {
     for ruta in rutas {
         let archivo = ruta.file_stem().unwrap_or_default().to_string_lossy().into_owned();
         let (mut dentro, mut numero, mut abierto) = (false, 0, None::<usize>);
-        let largas = lineas(&ruta, |linea| {
+        let largas = por_lineas(&ruta, |linea| {
             if !trae(linea, &["\"assistant\"", "\"user\""]) {
                 return true;
             }
@@ -197,7 +160,7 @@ fn claude(raiz: &Path, proyecto: &[PathBuf], antes_de: i64, leido: &mut Leido) {
                 numero += 1;
                 abierto = None;
             }
-            let (Some(m), Some(inicio)) = (l.message, l.timestamp.as_deref().and_then(cuando)) else { return true };
+            let (Some(m), Some(inicio)) = (l.message, l.timestamp.as_deref().and_then(cuando_fue)) else { return true };
             let (Some(uso), true) = (m.usage, l.tipo == "assistant" && dentro && inicio < antes_de) else {
                 return true;
             };
@@ -332,7 +295,7 @@ fn codex(raiz: &Path, proyecto: &[PathBuf], antes_de: i64, leido: &mut Leido) {
         let (mut antes, mut modelo, mut esfuerzo) = (UsoCodex::default(), None, None);
         let mut turnos: BTreeMap<u32, TurnoCodex> = BTreeMap::new();
         let mut numero = 0;
-        let largas = lineas(&ruta, |linea| {
+        let largas = por_lineas(&ruta, |linea| {
             if !trae(linea, &["\"session_meta\"", "\"turn_context\"", "\"token_count\"", "\"token_usage_record\""]) {
                 return true;
             }
@@ -358,7 +321,7 @@ fn codex(raiz: &Path, proyecto: &[PathBuf], antes_de: i64, leido: &mut Leido) {
             let total = carga.info.and_then(|i| i.total_token_usage).filter(|_| cual == "token_count");
             let respuesta = carga.usage.filter(|_| cual == "token_usage_record");
             let parte = total.map(|t| t.desde(std::mem::replace(&mut antes, t)));
-            let Some(inicio) = l.timestamp.as_deref().and_then(cuando).filter(|i| dentro && *i < antes_de) else {
+            let Some(inicio) = l.timestamp.as_deref().and_then(cuando_fue).filter(|i| dentro && *i < antes_de) else {
                 return true;
             };
             if parte.is_none_or(|p| p == UsoCodex::default()) && respuesta.is_none() {

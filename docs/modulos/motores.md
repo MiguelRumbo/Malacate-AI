@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Claude, Codex y Antigravity ensayadas con IAs reales el 2026-12-23; OpenCode y Copilot, con sus programas y un modelo de mentira
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.12.0 ([ADR 0066](../adr/0066-conectores-de-la-cuenta.md) y [0067](../adr/0067-quien-manda.md))
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.14.0 ([ADR 0066](../adr/0066-conectores-de-la-cuenta.md) y [0067](../adr/0067-quien-manda.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -22,6 +22,9 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 | `filtra` | nada | si consulta a Malacate antes de cada acción; sin eso no se abre en Acceso completo | ninguno |
 | `del_filtro` | lo que la CLI le mandó al filtro | la `Accion`, o `None` si no le toca a Malacate | ninguno |
 | `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes y filtro | `Sesion` | `NoInstalado`, `Falla` |
+| `Sesion::agregar` | id y texto | `true` si se le mandó al turno en marcha: después dirá `Agregado` o `NoAgregado`. Solo Claude y Codex ([ADR 0062](../adr/0062-la-conversacion-no-se-para.md)) | `SesionCerrada` |
+| `previas` | nada | las conversaciones que la persona tuvo con esa CLI fuera de Malacate, o `None` si no las deja leer ([ADR 0064](../adr/0064-traer-conversaciones-de-fuera.md)) | `NoInstalado`, `NoDisponible` |
+| `previa` | su id | esa conversación, completa y en orden, sin lo que respondieron sus acciones | `NoDisponible` |
 
 Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
 
@@ -148,6 +151,10 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 - **Primer turno sin bloqueo:** OpenCode baja unos 64 MB antes de cargar un plugin, y espera más de un minuto. Encerrada no: se le deja puesto lo que busca.
 
 Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas (Copilot, solo en Linux), `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 cuando cambia algo de los motores o del aislamiento ([ias](../../.github/workflows/ias.yml)).
+
+## Conversaciones de fuera
+
+Un archivo por CLI en `previas/`. Con las de este equipo, sin gastar: `cargo test -p motores las_de_verdad -- --ignored --nocapture`. Comprobado el 2026-12-31 con lo que dejaron Claude Code 2.1.358, Codex 0.180.0, OpenCode 1.19.6 y Copilot 1.0.129 hablando con un modelo de mentira.
 
 ## Preguntas, texto en vivo, imágenes y formato
 

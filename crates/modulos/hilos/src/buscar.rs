@@ -44,8 +44,20 @@ fn donde(texto: &[char], que: &[char]) -> Option<usize> {
     texto.windows(que.len()).position(|v| v == que)
 }
 
+/// Lo que se busca, ya sin acentos ni mayúsculas.
+pub(crate) struct Buscada(Vec<char>);
+
+impl Buscada {
+    /// `None`: es muy corto.
+    pub fn nueva(que: &str) -> Option<Self> {
+        let que = que.split_whitespace().collect::<Vec<_>>().join(" ");
+        let frase: Vec<char> = que.chars().take(LARGO).map(plana).collect();
+        (frase.len() >= MINIMO).then_some(Self(frase))
+    }
+}
+
 /// Lo que hay antes, lo hallado y lo que sigue. Con varias palabras, todas tienen que estar.
-fn hallar(texto: &str, frase: &[char]) -> Option<(String, String, String)> {
+pub(crate) fn hallar(texto: &str, Buscada(frase): &Buscada) -> Option<(String, String, String)> {
     let original: Vec<char> = texto.chars().collect();
     let plano: Vec<char> = original.iter().copied().map(plana).collect();
     let (en, largo) = match donde(&plano, frase) {
@@ -65,12 +77,8 @@ fn hallar(texto: &str, frase: &[char]) -> Option<(String, String, String)> {
 
 impl Interno {
     pub(crate) fn buscar(&self, que: &str) -> Result<Vec<Encontrado>, ErrorHilos> {
-        let que = que.split_whitespace().collect::<Vec<_>>().join(" ");
-        let frase: Vec<char> = que.chars().take(LARGO).map(plana).collect();
         let mut hallazgos = Vec::new();
-        if frase.len() < MINIMO {
-            return Ok(hallazgos);
-        }
+        let Some(frase) = Buscada::nueva(que) else { return Ok(hallazgos) };
         let (hasta, mut antes_de) = (Instant::now() + LIMITE, i64::MAX);
         while hallazgos.len() < HALLAZGOS && Instant::now() < hasta {
             let (dichos, ultimo) = self.repo.dichos(antes_de, TANDA)?;
@@ -93,7 +101,7 @@ mod pruebas {
     use super::*;
 
     fn busca(texto: &str, que: &str) -> Option<(String, String, String)> {
-        hallar(texto, &que.chars().map(plana).collect::<Vec<_>>())
+        hallar(texto, &Buscada::nueva(que).unwrap())
     }
 
     #[test]

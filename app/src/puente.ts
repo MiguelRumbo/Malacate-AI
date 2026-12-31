@@ -46,6 +46,13 @@ import type {
   Deshacible, Encontrado, Vigia, Detalle,
   Eleccion,
   EnCola,
+  Recorrida,
+  Asomo,
+  Captura,
+  Cual,
+  Fuera,
+  Traidas,
+  Encadenado,
   EncargoDePipeline,
   ConectorDeCuenta,
   EnTuEquipo,
@@ -172,6 +179,12 @@ export interface Puente {
   /** El hilo de esa copia; lo crea si falta. */
   retomarCopia(proyecto: number, copia: string): Promise<Hilo>;
   abrirHilo(proyecto: number, nuevo: Nuevo): Promise<Abierto>;
+  /** Se abre solo cuando acaben los de `despues_de`. */
+  encadenarHilo(proyecto: number, nuevo: Nuevo): Promise<Encadenado>;
+  encadenados(proyecto: number): Promise<Encadenado[]>;
+  /** Sin esperar a los que faltan. */
+  abrirEncadenado(id: number): Promise<Abierto>;
+  quitarEncadenado(id: number): Promise<void>;
   /** Otro hilo con la conversación y los archivos hasta ese turno. No envía nada. */
   bifurcar(hilo: number, turno: number, titulo: string): Promise<Abierto>;
   /** Lo que se dijo en cualquier proyecto, lo más nuevo primero. */
@@ -205,6 +218,13 @@ export interface Puente {
   /** PNG, JPEG o WebP, hasta 5 MB. */
   guardarImagen(proyecto: number, datos: Uint8Array): Promise<number>;
   imagen(id: number): Promise<ArrayBuffer>;
+  /** La IA cuenta los cambios del hilo. Gasta un mensaje. */
+  pedirRecorrido(hilo: number): Promise<EnCola>;
+  recorrido(hilo: number): Promise<Recorrida | null>;
+  capturas(hilo: number): Promise<Captura[]>;
+  deFuera(proyecto: number): Promise<Fuera>;
+  asomarse(proyecto: number, cual: Cual): Promise<Asomo>;
+  traer(proyecto: number, cuales: Cual[]): Promise<Traidas>;
   /** La copiada en el sistema. Vacía: no hay. */
   imagenCopiada(): Promise<ArrayBuffer>;
   retirar(mensaje: number): Promise<void>;
@@ -486,6 +506,10 @@ export const puenteTauri: Puente = {
   copias: (proyecto) => pedir("copias", { proyecto }),
   retomarCopia: (proyecto, copia) => pedir("retomar_copia", { proyecto, copia }),
   abrirHilo: (proyecto, nuevo) => pedir("abrir_hilo", { proyecto, nuevo }),
+  encadenarHilo: (proyecto, nuevo) => pedir("encadenar_hilo", { proyecto, nuevo }),
+  encadenados: (proyecto) => pedir("encadenados", { proyecto }),
+  abrirEncadenado: (id) => pedir("abrir_encadenado", { id }),
+  quitarEncadenado: (id) => pedir("quitar_encadenado", { id }),
   bifurcar: (hilo, turno, titulo) => pedir("bifurcar", { hilo, turno, titulo }),
   buscar: (que) => pedir("buscar", { que }),
   deshacible: (hilo) => pedir("deshacible", { hilo }),
@@ -506,6 +530,12 @@ export const puenteTauri: Puente = {
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
   guardarImagen: (proyecto, datos) => invoke("guardar_imagen", datos, { headers: { proyecto: String(proyecto) } }),
   imagen: (id) => pedir("imagen", { id }),
+  pedirRecorrido: (hilo) => pedir("pedir_recorrido", { hilo }),
+  recorrido: (hilo) => pedir("recorrido", { hilo }),
+  capturas: (hilo) => pedir("capturas", { hilo }),
+  deFuera: (proyecto) => pedir("de_fuera", { proyecto }),
+  asomarse: (proyecto, cual) => pedir("asomarse", { proyecto, cual }),
+  traer: (proyecto, cuales) => pedir("traer_conversaciones", { proyecto, cuales }),
   imagenCopiada: () => pedir("imagen_copiada"),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
@@ -744,6 +774,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   const hilos = new Map<number, Hilo>();
   const eventos = new Map<number, Evento[]>();
   const colas = new Map<number, EnCola[]>();
+  const enEspera: { uno: Encadenado; nuevo: Nuevo }[] = [];
   const relojes = new Map<number, ReturnType<typeof setTimeout>>();
   let carpeta: string | null = null;
   let numero = 0;
@@ -814,7 +845,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -1016,6 +1047,36 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       trabajar(hilo.id, envio.texto, envio.ia);
       return { hilo: { ...hilo }, sin_guardar: 0, con_lfs: false };
     },
+    async encadenarHilo(proyecto, nuevo) {
+      const uno: Encadenado = { id: ++ultima, proyecto, titulo: nuevo.titulo, objetivo: nuevo.envio.texto, tras: nuevo.despues_de ?? [], propuesta: null, dirigido: false, parado: null };
+      enEspera.push({ uno, nuevo });
+      avisar({ tipo: "Encadenados", dato: { proyecto } });
+      return structuredClone(uno);
+    },
+    encadenados: async (proyecto) => structuredClone(enEspera.filter((e) => e.uno.proyecto === proyecto).map((e) => e.uno)),
+    async abrirEncadenado(id) {
+      const e = enEspera.find((x) => x.uno.id === id);
+      if (!e) throw { tipo: "NoExiste" };
+      enEspera.splice(enEspera.indexOf(e), 1);
+      const abierto = await this.abrirHilo(e.uno.proyecto, e.nuevo);
+      for (const { uno } of enEspera) uno.tras = uno.tras.map((x) => (x.tipo === "Encadenado" && x.dato === id ? { tipo: "Hilo", dato: abierto.hilo.id } : x));
+      avisar({ tipo: "Encadenados", dato: { proyecto: e.uno.proyecto } });
+      return abierto;
+    },
+    async quitarEncadenado(id) {
+      const e = enEspera.find((x) => x.uno.id === id);
+      if (!e) throw { tipo: "NoExiste" };
+      enEspera.splice(enEspera.indexOf(e), 1);
+      avisar({ tipo: "Encadenados", dato: { proyecto: e.uno.proyecto } });
+    },
+    async pedirRecorrido(hilo) {
+      return this.enviar(hilo, { texto: "Cuéntame el recorrido de los cambios.", ia: null, modelo: null, esfuerzo: null, modo: "Plan" });
+    },
+    recorrido: async () => null,
+    capturas: async () => [],
+    deFuera: async () => ({ conversaciones: [], ajenas: 0, sin_leer: [] }),
+    asomarse: async () => ({ mensajes: 0, primero: "", ultimo: "" }),
+    traer: async () => ({ hilos: [], fallas: [] }),
     async sugerirPreparar() {
       return "npm ci --ignore-scripts";
     },
@@ -1028,7 +1089,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       const abiertos = [];
       for (const parte of partes) abiertos.push(await this.abrirHilo(hiloDe(hilo).proyecto, parte));
       anotar(hilo, { tipo: "PropuestaAbierta", dato: { propuesta } });
-      return { abiertos, fallas: [] };
+      return { abiertos, esperan: [], fallas: [] };
     },
     async ensayarReparto(id, tarea) {
       const reglas = proyectos.find((p) => p.id === id)?.reglas;

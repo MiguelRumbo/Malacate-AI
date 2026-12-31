@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.26.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.31.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -152,6 +152,49 @@ Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes
 - **Leer los cambios** (`revisar.rs`, [ADR 0051](../adr/0051-el-chat-principal-lee-los-cambios-de-un-hilo.md)): la misma comparación de «Cambios», en texto. No enseña archivos con nombre de credencial, tapa los secretos con forma conocida y se corta a 40 000 caracteres o 20 segundos; lo que no cabe se nombra.
 - **Modo:** el de un encargo es el más estricto entre el del principal, el del proyecto hoy y el último del hilo.
 
+## Hilos encadenados (`encadenar.rs`)
+
+Un hilo puede esperar a otros ([ADR 0060](../adr/0060-hilos-encadenados.md)). Mientras espera vive en la tabla `encadenados` y no en `hilos`; `Encadenado.parado` dice por qué no va a empezar solo.
+
+| Método | Qué hace |
+|---|---|
+| `encadenar(proyecto, nuevo)` | Lo guarda y empieza cuando acaben los de `despues_de`. `SinAnterior` si alguno no está o no se puede esperar |
+| `encadenados(proyecto)` | Los que esperan, con a quién |
+| `abrir_encadenado(id)` | Lo abre ya, sin los que falten |
+| `quitar_encadenado(id)` | No se abrirá. Los que lo esperaban a él quedan parados |
+
+`abrir_propuesta` acepta lo mismo con `Tras::Parte` y el título. Dos hilos que acaban a la vez no lo abren dos veces: se reclama en la base antes de crear nada.
+
+## Mensajes a media tarea
+
+`ofrecer` y `agregado`, en `turno.rs` (RF-116, [ADR 0062](../adr/0062-la-conversacion-no-se-para.md)). Con un turno en marcha se mira la cola dos veces por segundo; si lo primero cabe en ese turno se le manda a la IA. `ofrecidos` guarda cuál tiene cada una sin tomar: `retirar` contesta `YaEnviado`. Al tomarlo se guarda `Agregado` en la historia y sale de la cola en la misma operación.
+
+`retomar` separa los que ya acabaron de los que siguen. Con `contar_cada_hilo` avisa de los primeros y deja el último aviso para cuando acaben todos.
+
+## Recorrido (`recorrido.rs`)
+
+RF-117, [ADR 0063](../adr/0063-recorrido-de-los-cambios.md).
+
+| Método | Qué hace |
+|---|---|
+| `pedir_recorrido(hilo)` | Se lo pide a su IA, en Plan. `NadaQueContar` si no hay cambios |
+| `recorrido(hilo)` | El último, y si la IA trabajó después (`viejo`) |
+| `capturas(hilo)` | La última foto de cada nombre, antes y después |
+
+En la conversación el pedido se ve corto; `preparar` le agrega los archivos y las fotos de ese momento. `tomar_captura` corre después de que `navegador` dejó mirar la página y ata la imagen al mensaje del turno, para que no se borre con las que nadie mandó.
+
+## Traer de fuera (`traer.rs`)
+
+RF-118, [ADR 0064](../adr/0064-traer-conversaciones-de-fuera.md).
+
+| Método | Qué hace |
+|---|---|
+| `de_fuera(proyecto)` | Las que pueden entrar, de quién es cada una, cuántas son de otros y qué CLI no se pudo leer |
+| `asomarse(proyecto, cual)` | Cómo empezó y en qué quedó |
+| `traer(proyecto, cuales)` | Un hilo `Traido` por cada una. Las que no entran dicen por qué |
+
+`traidas` guarda de dónde vino cada hilo; `sesiones_suyas`, toda sesión que abrió Malacate. `enviar` a un `Traido` crea su copia antes de guardar el mensaje: si no se puede, el mensaje sigue en la caja.
+
 ## Propuestas
 
 Sin permiso para abrir, `abrir_hilos` guarda las partes en el chat principal y no abre nada. `abrir_propuesta` la reclama en la tabla `propuestas` (clave única) antes de crear nada. Si no se abrió ninguna parte, la suelta. Si la app muere a medias, al abrirla: con algún hilo que ya tenga mensaje queda abierta (las partes que faltaban hay que pedirlas otra vez, mejor que repetirlas a ciegas); sin ninguno, se puede volver a abrir. Puede quedar una copia vacía en «Trabajo».
@@ -171,6 +214,10 @@ Cada turno pasa a `reparto` la tarea del envío, las reglas del proyecto, lo gas
 - Quien espera permiso conserva su lugar. Quien espera cuota lo suelta y vuelve a la fila.
 - Entre un mensaje y el siguiente de su cola, un hilo cede el lugar al que esperaba. Un relevo no.
 - El tope se lee en cada intento. Bajarlo no detiene a nadie. `detener` saca de la fila y no pierde el mensaje.
+
+### Turnos para lo pesado
+
+`pedir_turno` (RF-115, [ADR 0061](../adr/0061-turnos-para-lo-pesado.md)). Antes de compilar o probar, la acción espera en el filtro a que quepa. `EsperaTurno` y `TuvoTurno` lo cuentan en la historia; quien no esperó no escribe nada. Se suelta con `AccionTermina`, al cerrar la ventanilla y mientras hay un permiso pendiente de ese comando.
 
 ## Conversaciones largas
 

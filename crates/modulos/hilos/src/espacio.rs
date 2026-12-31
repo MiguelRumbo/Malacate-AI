@@ -15,6 +15,7 @@ impl Interno {
             for evento in self.repo.eventos_de(turno)? {
                 match evento.contenido {
                     Contenido::Mensaje(texto)
+                    | Contenido::Agregado(texto)
                     | Contenido::Encargo(texto)
                     | Contenido::Retoma(texto)
                     | Contenido::DeGitHub(texto)

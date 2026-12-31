@@ -15,8 +15,10 @@ mod nombres;
 mod plugins;
 mod procesos;
 mod programas;
+mod registros;
 mod respaldos;
 mod secretos;
+mod turnos;
 
 pub use a_la_vez::a_la_vez;
 pub use afuera::{abrir_afuera, se_puede_abrir};
@@ -31,11 +33,13 @@ pub use equipo::leer_equipo;
 pub use jsonc::sin_comentarios;
 pub use nombres::{es_credencial, es_protegida};
 pub use plugins::{Plugin, catalogos_de_claude, plugins_de_claude, plugins_de_codex, plugins_de_copilot};
-pub use procesos::{buscar_programa, colgar, cortar, cortar_grupo, en_su_grupo};
+pub use procesos::{buscar_programa, colgar, cortar, cortar_grupo, en_su_grupo, sin_consola};
 pub use programas::{Dicho, NoCorrio, correr_programa};
+pub use registros::{cuando_fue, por_lineas};
 pub use respaldos::{Limpieza, Respaldos};
 pub use rusqlite;
 pub use secretos::tapar;
+pub use turnos::{DeQuien, Entrada, Turnos, pesado};
 
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, Write};

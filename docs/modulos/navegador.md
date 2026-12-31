@@ -1,7 +1,7 @@
 # Módulo `navegador`
 
 - Estado: en curso (cortes 3D y 6A). Comprobado en Linux, con IAs simuladas
-- Contrato: `crates/contratos/src/navegador.rs` · versión 0.4.0
+- Contrato: `crates/contratos/src/navegador.rs` · versión 0.5.0
 - Código: `crates/modulos/navegador/` · ventana: `app/src-tauri/src/vista.rs` · pantalla: `app/src/modulos/navegador/`
 
 ## Propósito
@@ -29,6 +29,7 @@ Para la IA de un hilo:
 | `preparar(hilo, clave, datos)` | Mira la página y dice qué se haría: `Accion::Navegar`. Con eso decide `permisos` |
 | `usar(…, permitida)` | Lo hace, si la página sigue diciendo lo mismo, y devuelve cómo quedó |
 | `terminar(hilo)` | Acabó el turno: la ventana se queda y la IA ya no la toca |
+| `foto(hilo)` | Lo que se ve en su página, en PNG, si está donde la IA puede estar y Malacate no escribió ahí una contraseña ([ADR 0063](../adr/0063-recorrido-de-los-cambios.md)) |
 | `tomar(hilo, si)` · `de_ia(hilo)` · `cerrar(hilo)` | Lo que usa la pantalla |
 | `con_banco(banco)` | De dónde salen las contraseñas. Si la persona ya creó su banco, se ofrece también `navegador_entrar`: `src/entrar.js` busca el formulario, y con lo que eligió la persona lo llena, lo envía y lo vacía ([ADR 0032](../adr/0032-banco-de-credenciales.md)) |
 | `sitio(texto)` | Cómo se llama ese sitio, para guardar una contraseña |

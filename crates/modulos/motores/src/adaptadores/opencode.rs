@@ -5,6 +5,7 @@ use super::codex::de_parche;
 use super::locales::{self, Servidor};
 use super::{con_o_sin_filtro, exigir_version};
 use crate::encerrada::{self, por_abrir};
+use crate::previas;
 use crate::proceso::{Arranque, buscar, ejecutar};
 use crate::sesion::Traductor as _;
 use contratos::aislamiento::Aislamiento;
@@ -147,6 +148,15 @@ impl Motor for MotorOpenCode {
             }
             traductor
         })
+    }
+
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        previas::opencode::base().map_or(Ok(Vec::new()), |b| previas::opencode::todas(&b)).map(Some)
+    }
+
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let base = previas::opencode::base().ok_or_else(|| previas::no_esta(id))?;
+        previas::opencode::una(&base, id)
     }
 }
 

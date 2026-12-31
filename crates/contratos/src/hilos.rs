@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.26.0.
+//! Contrato de `hilos`, versión 0.31.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -43,6 +43,13 @@ pub enum Estado {
     Interrumpido(Motivo),
 }
 
+impl Estado {
+    /// Trabaja o va a seguir sin que nadie se lo pida.
+    pub fn en_marcha(&self) -> bool {
+        !matches!(self, Self::Listo | Self::Interrumpido(_))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Hilo {
@@ -82,14 +89,61 @@ pub enum Situacion {
     Terminado,
     /// Fuera de la vista, con su carpeta donde estaba. Escribirle lo abre otra vez.
     Archivado,
+    /// Viene de fuera de Malacate y no tiene carpeta. Escribirle se la da y lo abre.
+    Traido,
     /// Su carpeta está en la papelera.
     EnPapelera,
     /// Su carpeta se borró para siempre. Quedan la rama y la conversación.
     Vaciado,
 }
 
+/// A quién espera un hilo para empezar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Tras {
+    Hilo(i64),
+    /// Uno que también espera.
+    Encadenado(i64),
+    /// Otra parte del mismo plan, por su título. Al abrirlo pasa a ser uno de los de arriba.
+    Parte(String),
+}
+
+/// Un hilo que se abre solo cuando acaben otros. Su copia nace de lo que dejaron.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Encadenado {
+    pub id: i64,
+    pub proyecto: i64,
+    pub titulo: String,
+    pub objetivo: String,
+    pub tras: Vec<Tras>,
+    /// El evento del principal con el plan del que salió.
+    pub propuesta: Option<i64>,
+    /// Lo pidió el chat principal, no la persona.
+    pub dirigido: bool,
+    /// `None`: empieza solo.
+    pub parado: Option<Parado>,
+}
+
+/// Por qué uno encadenado no va a empezar solo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Parado {
+    /// Ese hilo se detuvo sin terminar. Si lo termina, este empieza.
+    SeDetuvo(i64),
+    /// Ese hilo ya no está.
+    SeFue(i64),
+    /// Lo que dejaron los que esperaba no se puede unir: cambiaron lo mismo en estos archivos.
+    Choca(Vec<String>),
+    /// La persona detuvo al chat principal, que lo había pedido.
+    Detenido,
+    Fallo(String),
+}
+
 /// Un trabajo aparte, con su propia copia.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Nuevo {
     pub titulo: String,
@@ -101,6 +155,10 @@ pub struct Nuevo {
     /// Uno del proyecto, encendido. Si `envio` no dice tarea o IA, valen las suyas; empieza con el modo más estricto de los dos.
     #[serde(default)]
     pub agente: Option<i64>,
+    /// Empieza cuando acaben. Vacío: ahora. Solo lo atienden `encadenar` y `abrir_propuesta`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<Tras>>"))]
+    pub despues_de: Vec<Tras>,
     /// Un pull request de ese repositorio: la app lo trae y pone `desde`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(test, ts(optional))]
@@ -162,6 +220,57 @@ pub struct Envio {
 pub enum Formato {
     /// Contesta con un `Dictamen`.
     Revision,
+    /// Contesta con un `Recorrido`.
+    Recorrido,
+}
+
+/// Los cambios de un hilo contados paso a paso, para quien no lee código. Lo escribe la IA; las capturas son de Malacate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Recorrido {
+    pub resumen: String,
+    pub pasos: Vec<Escala>,
+    /// Cómo puede comprobarlo la persona.
+    pub probar: Vec<String>,
+    /// Lo que podría fallar o quedó pendiente.
+    pub cuidado: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Escala {
+    pub titulo: String,
+    pub porque: String,
+    pub archivos: Vec<Donde>,
+    /// El nombre de una `Captura` del hilo.
+    pub captura: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Donde {
+    pub ruta: String,
+    pub desde: Option<u32>,
+    pub hasta: Option<u32>,
+}
+
+/// Una foto de la página que maneja la IA, tomada para comparar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Captura {
+    /// Igual en el antes y en el después.
+    pub nombre: String,
+    pub antes: bool,
+    pub imagen: i64,
+}
+
+/// El último recorrido de un hilo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Recorrida {
+    pub recorrido: Recorrido,
+    /// Trabajó después de contarlo: puede faltar algo.
+    pub viejo: bool,
 }
 
 /// Lo que dijo una revisión.
@@ -213,6 +322,12 @@ pub enum Contenido {
     /// Lo de antes viene de otro hilo; aquí empieza otro camino.
     Bifurcado {
         de: i64,
+    },
+    /// Lo de antes pasó en otra aplicación. `recortados`: los mensajes más viejos que no entraron.
+    Traida {
+        ia: Ia,
+        carpeta: String,
+        recortados: u32,
     },
     /// Contestó con la forma que se le pidió.
     Dictamen(Dictamen),
@@ -291,6 +406,21 @@ pub enum Contenido {
     Rehecho,
     /// Empieza el comando que deja lista su copia.
     Prepara(String),
+    /// La persona lo escribió con el turno en marcha, y la IA lo recibió sin parar.
+    Agregado(String),
+    Captura(Captura),
+    Recorrido(Recorrido),
+    /// Otro está compilando o probando: este espera. `delante`: los hilos que ocupan los turnos.
+    EsperaTurno {
+        comando: String,
+        #[serde(default)]
+        delante: Vec<i64>,
+    },
+    /// Le tocó. `sin_lugar`: esperó demasiado y siguió aunque no cupiera.
+    TuvoTurno {
+        segundos: u32,
+        sin_lugar: bool,
+    },
     /// Cómo acabó. `falla`: lo último que escribió, sin secretos.
     Preparada {
         falla: Option<String>,
@@ -344,6 +474,10 @@ pub struct Parte {
     /// Lo que piensa cambiar, dentro de la carpeta del proyecto. Una carpeta vale por todo lo suyo.
     #[serde(default)]
     pub archivos: Vec<String>,
+    /// Empieza cuando acaben, desde lo que dejaron.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(test, ts(optional, as = "Option<Vec<Tras>>"))]
+    pub despues_de: Vec<Tras>,
 }
 
 /// Lo que pasó al abrir una propuesta. Que falle una parte no impide las demás.
@@ -351,6 +485,8 @@ pub struct Parte {
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Apertura {
     pub abiertos: Vec<Abierto>,
+    /// Los que empezarán cuando acaben otros.
+    pub esperan: Vec<Encadenado>,
     /// El título de cada una que no se abrió, y por qué.
     pub fallas: Vec<(String, ErrorHilos)>,
 }
@@ -553,6 +689,12 @@ pub enum ErrorHilos {
     EsPrincipal,
     /// Ninguna IA ha trabajado en él.
     NadaQueEntregar,
+    /// No hay cambios que contar.
+    NadaQueContar,
+    /// Esa conversación es de la carpeta de otro proyecto.
+    DeOtroProyecto,
+    /// La aplicación que la guarda no la deja leer. Por qué.
+    NoSeLee(String),
     /// Hay que restaurarlo antes.
     EnPapelera,
     /// Solo se borra para siempre lo que está en la papelera.
@@ -563,6 +705,8 @@ pub enum ErrorHilos {
     SinAgente,
     /// Esa propuesta ya se abrió.
     YaAbierta,
+    /// No está, o no se puede esperar, el hilo del que depende.
+    SinAnterior,
     /// No se guardó cómo estaban los archivos en ese momento.
     SinPunto,
     /// Por qué no se puede mandar.
@@ -572,6 +716,68 @@ pub enum ErrorHilos {
 
 /// Bytes de un mensaje. Más no cabe en la memoria de ninguna IA y detendría la app mientras se guarda.
 pub const MENSAJE_MAXIMO: usize = 512 * 1024;
+
+/// Una conversación de fuera de Malacate, como la llama su CLI.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Cual {
+    pub ia: Ia,
+    pub id: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct DeFuera {
+    pub ia: Ia,
+    pub id: String,
+    pub titulo: String,
+    /// Donde empezó.
+    pub carpeta: PathBuf,
+    /// Milisegundos Unix.
+    pub movida: i64,
+    pub de: Duenio,
+    /// Ya está en este proyecto.
+    pub traida: bool,
+}
+
+/// De qué proyecto es, por las carpetas en que se trabajó. Las de otro no se ofrecen: solo se cuentan.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tipo", content = "dato")]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub enum Duenio {
+    Este,
+    /// Ninguna de sus carpetas es de un proyecto.
+    Nadie,
+    /// También trabajó en la carpeta de estos.
+    Varios(Vec<String>),
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Fuera {
+    /// De la más nueva a la más vieja.
+    pub conversaciones: Vec<DeFuera>,
+    /// Las de otros proyectos.
+    pub ajenas: u32,
+    /// Por qué no se pudieron leer las de esa IA. Sin motivo: su aplicación no las deja leer.
+    pub sin_leer: Vec<(Ia, Option<String>)>,
+}
+
+/// Para reconocerla antes de traerla.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Asomo {
+    pub mensajes: u32,
+    pub primero: String,
+    pub ultimo: String,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Traidas {
+    pub hilos: Vec<Hilo>,
+    pub fallas: Vec<(Cual, ErrorHilos)>,
+}
 
 pub trait Hilos: Send + Sync {
     /// El chat principal del proyecto. Lo crea si falta.
@@ -583,6 +789,14 @@ pub trait Hilos: Send + Sync {
     /// Abre las partes de una propuesta, como las dejó la persona. Una propuesta se abre una sola vez; si no se abrió
     /// ninguna parte, se puede volver a intentar.
     fn abrir_propuesta(&self, hilo: i64, propuesta: i64, partes: Vec<Nuevo>) -> Result<Apertura, ErrorHilos>;
+    /// Lo deja guardado, con su objetivo: se abre solo cuando acaben los de `despues_de`.
+    fn encadenar(&self, proyecto: i64, nuevo: Nuevo) -> Result<Encadenado, ErrorHilos>;
+    /// Los que esperan, en orden de creación.
+    fn encadenados(&self, proyecto: i64) -> Result<Vec<Encadenado>, ErrorHilos>;
+    /// Lo abre ya, sin esperar a los que faltan ni contar con los que ya no están.
+    fn abrir_encadenado(&self, id: i64) -> Result<Abierto, ErrorHilos>;
+    /// Ya no se abrirá. Los que lo esperaban a él quedan parados.
+    fn quitar_encadenado(&self, id: i64) -> Result<(), ErrorHilos>;
     /// Quién haría esa tarea ahora, según las reglas del proyecto. No envía nada.
     fn ensayar(&self, proyecto: i64, tarea: Tarea) -> Result<Eleccion, ErrorHilos>;
     /// Abre otro hilo con la conversación hasta ese turno y los archivos como quedaron entonces. No envía nada, y el
@@ -637,6 +851,16 @@ pub trait Hilos: Send + Sync {
     /// Git ignora. Devuelve los que dejó igual por ser muy grandes.
     fn deshacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
     fn rehacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
+    /// Le pide a la IA del hilo que cuente sus cambios. Solo lee. Gasta un mensaje.
+    fn pedir_recorrido(&self, hilo: i64) -> Result<EnCola, ErrorHilos>;
+    fn recorrido(&self, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos>;
+    /// La última de cada nombre, antes y después.
+    fn capturas(&self, hilo: i64) -> Result<Vec<Captura>, ErrorHilos>;
+    /// Las que la persona tuvo con cada IA fuera de Malacate y pueden entrar a este proyecto. Tarda: lee sus registros.
+    fn de_fuera(&self, proyecto: i64) -> Result<Fuera, ErrorHilos>;
+    fn asomarse(&self, proyecto: i64, cual: &Cual) -> Result<Asomo, ErrorHilos>;
+    /// Cada una entra como un hilo `Traido`. La original no cambia.
+    fn traer(&self, proyecto: i64, cuales: &[Cual]) -> Result<Traidas, ErrorHilos>;
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos>;
     /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
     fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos>;

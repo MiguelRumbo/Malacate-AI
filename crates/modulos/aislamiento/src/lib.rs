@@ -628,7 +628,8 @@ impl ModuloAislamiento {
 }
 
 fn correr(orden: &mut Command) -> std::io::Result<String> {
-    let mut hijo = orden.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let mut hijo =
+        nucleo::sin_consola(orden).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
     let salida = hijo.stdout.take();
     let lector =
         thread::spawn(move || salida.map(std::io::read_to_string).transpose().ok().flatten().unwrap_or_default());

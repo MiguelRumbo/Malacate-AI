@@ -245,7 +245,7 @@ El detalle, con las amenazas y los riesgos que se aceptan, está en [Seguridad](
 
 ## Desarrollo
 
-Necesitas [Rust](https://rustup.rs/) 1.100.1 y [Node.js](https://nodejs.org/) 24. En Ubuntu, también `libwebkit2gtk-4.1-dev`, `bubblewrap` y `xdg-dbus-proxy`.
+Necesitas [Rust](https://rustup.rs/) 1.100.1 y [Node.js](https://nodejs.org/) 24. En Ubuntu, también `libwebkit2gtk-4.1-dev`, `bubblewrap` y `xdg-dbus-proxy`; para armar el instalador, `libayatana-appindicator3-dev`.
 
 Abre la app con IAs simuladas y datos aparte. Así no gastas cuota ni tocas tus datos.
 

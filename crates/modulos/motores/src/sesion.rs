@@ -24,6 +24,10 @@ pub trait Traductor: Send {
     /// Vacío si ese permiso no está pendiente.
     fn responder(&mut self, permiso: &str, decision: &Decision) -> Vec<Value>;
     fn interrumpir(&mut self) -> Vec<Value>;
+    /// Vacío si no recibe nada a media tarea, o ahora no.
+    fn agregar(&mut self, _id: &str, _texto: &str) -> Vec<Value> {
+        Vec::new()
+    }
     /// Si lee también lo que la CLI escribe como error: cada línea le llega como `{AVISO: "…"}`.
     fn quiere_avisos(&self) -> bool {
         false
@@ -159,6 +163,17 @@ impl<T: Traductor> Sesion for SesionCli<T> {
         }
         let mensajes = self.traductor.interrumpir();
         self.enviar(mensajes)
+    }
+
+    fn agregar(&mut self, id: &str, texto: &str) -> Result<bool, ErrorMotor> {
+        // Si ya hay un final por leer, no se le alcanza a decir nada.
+        if self.terminada || self.pendientes.iter().any(EventoMotor::termina) {
+            return Ok(false);
+        }
+        let mensajes = self.traductor.agregar(id, texto);
+        let va = !mensajes.is_empty();
+        self.enviar(mensajes)?;
+        Ok(va)
     }
 }
 
