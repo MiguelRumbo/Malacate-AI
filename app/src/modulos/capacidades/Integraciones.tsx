@@ -151,7 +151,7 @@ export function Integraciones({ puente, proyecto, ias, instaladas, apagadas, alV
   /** Lo que hay en su cuenta, o por qué no se sabe. */
   const dichoDeCuenta = (ia: Ia, cosas: { clase: ClaseDeHallazgo }[]) => {
     const servicio = t.servicios[ia];
-    if (!servicio) return t.noDice(textos.ias[ia]);
+    if (!servicio) return t.noDice[ia];
     const falta = sinSaber?.find(([cual]) => cual === ia)?.[1];
     // Lo que ya se sabía se sigue viendo mientras se pregunta otra vez.
     const que = falta ? t.faltan[falta] : contar(cosas) || (preguntando ? t.preguntando : sinSaber ? t.cuentaVacia : t.sinRevisar);
@@ -222,7 +222,7 @@ export function Integraciones({ puente, proyecto, ias, instaladas, apagadas, alV
         {/* Con un panel abierto, el error se dice ahí. */}
         {error && !panel && <p role="alert">{error}</p>}
         {conectores && (
-          <div className="integraciones-tabla" style={{ gridTemplateColumns: `minmax(0, 1fr) repeat(${ias.length}, 132px)` }}>
+          <div className="integraciones-tabla" style={{ gridTemplateColumns: `minmax(240px, 1fr) repeat(${ias.length}, minmax(104px, 132px))` }}>
             <span />
             {ias.map((ia) => (
               <span key={ia} className={`integraciones-ia ia-${ia}`}>

@@ -4,17 +4,17 @@ use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use crate::adaptadores::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, es_limite, exigir_version, texto_de};
 use crate::encerrada::{self, por_abrir};
 use crate::previas;
-use crate::proceso::{Arranque, buscar, consultar, ejecutar};
+use crate::proceso::{Arranque, Llegada, Proceso, buscar, consultar, ejecutar};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
-use contratos::capacidades::DeCuenta;
+use contratos::capacidades::{Complemento, DeCuenta};
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
 use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PROGRAMA: &str = "codex";
 /// Si Malacate corre dentro de otro Codex, estas le harían creer que ya está encerrado.
@@ -97,6 +97,33 @@ impl Motor for MotorCodex {
             }
         }
         Ok(suyas)
+    }
+
+    fn complementos(&self) -> Result<Option<Vec<Complemento>>, ErrorMotor> {
+        let mut proceso = Proceso::abrir(&servidor(&std::env::temp_dir()))?;
+        let [inicio, listo] = saludo();
+        let pregunta = json!({"id": 1, "method": "plugin/installed", "params": {}});
+        [&inicio, &listo, &pregunta].into_iter().for_each(|m| proceso.enviar(m));
+        let hasta = Instant::now() + LIMITE;
+        loop {
+            match proceso.recibir(hasta.saturating_duration_since(Instant::now())) {
+                Llegada::Mensaje(m) if m["id"] == 1 && m.get("method").is_none() => {
+                    if let Some(e) = m["error"]["message"].as_str() {
+                        return Err(ErrorMotor::NoDisponible(e.into()));
+                    }
+                    let (suyos, faltan) = leer_complementos(&m["result"]);
+                    // Los baja por su lado después de decir cuáles son. Si se cierra antes, se queda a medias.
+                    if !faltan || hasta.saturating_duration_since(Instant::now()) < LIMITE / 2 {
+                        return Ok(Some(suyos));
+                    }
+                    std::thread::sleep(Duration::from_millis(1500));
+                    proceso.enviar(&pregunta);
+                }
+                Llegada::Mensaje(_) => {}
+                Llegada::Cerro => return Err(ErrorMotor::NoDisponible(proceso.motivo())),
+                Llegada::Nada => return Err(ErrorMotor::NoDisponible(format!("{PROGRAMA} no respondió"))),
+            }
+        }
     }
 
     fn del_filtro(&self, dicho: &str) -> Option<Accion> {
@@ -223,13 +250,13 @@ fn saludo() -> [Value; 2] {
 }
 
 /// Una pregunta sin abrir conversaciones.
+fn servidor(carpeta: &Path) -> Arranque<'_> {
+    Arranque { argumentos: vec!["app-server".into()], quitar_entorno: QUITAR, ..Arranque::nuevo(PROGRAMA, carpeta) }
+}
+
 fn preguntar<T>(metodo: &str, params: Value, leer: fn(&Value) -> T) -> Result<T, ErrorMotor> {
     let carpeta = std::env::temp_dir();
-    let arranque = Arranque {
-        argumentos: vec!["app-server".into()],
-        quitar_entorno: QUITAR,
-        ..Arranque::nuevo(PROGRAMA, &carpeta)
-    };
+    let arranque = servidor(&carpeta);
     let [inicio, listo] = saludo();
     let pregunta = json!({"id": 1, "method": metodo, "params": params});
     consultar(&arranque, &[inicio, listo, pregunta], LIMITE, |m| {
@@ -268,6 +295,15 @@ fn leer_de_cuenta(resultado: &Value) -> (Vec<DeCuenta>, Option<String>) {
     };
     let suyas = lista(&resultado["data"]).iter().filter(|a| a["isAccessible"] == true);
     (suyas.filter_map(uno).collect(), texto(&resultado["nextCursor"]))
+}
+
+/// Los de la cuenta, y si falta bajar alguno. Los de una carpeta o un repositorio ya están en su `config.toml`.
+fn leer_complementos(resultado: &Value) -> (Vec<Complemento>, bool) {
+    let todos = lista(&resultado["marketplaces"]).iter().flat_map(|t| lista(&t["plugins"]));
+    let suyos: Vec<_> = todos.filter(|p| p["source"]["type"] == "remote" && p["installed"] == true).collect();
+    let faltan = suyos.iter().any(|p| p["enabled"] == true && p["localVersion"].is_null());
+    let uno = |p: &&Value| Some(Complemento { id: p["id"].as_str()?.into(), encendido: p["enabled"] == true });
+    (suyos.iter().filter_map(uno).collect(), faltan)
 }
 
 fn lista(valor: &Value) -> &[Value] {
@@ -1420,6 +1456,25 @@ mod pruebas {
     }
 
     #[test]
+    fn rf_133_lee_los_complementos_de_la_cuenta_y_espera_los_que_faltan() {
+        // Así contesta Codex 0.180.0: primero cuáles son, y la versión de cada uno cuando acaba de bajarlo.
+        let con = |version: Value| {
+            json!({"marketplaces": [
+                {"name": "openai-curated-remote", "plugins": [
+                    {"id": "tablero@openai-curated-remote", "source": {"type": "remote"}, "installed": true, "enabled": true, "localVersion": version},
+                    {"id": "viejo@openai-curated-remote", "source": {"type": "remote"}, "installed": true, "enabled": false, "localVersion": null},
+                    {"id": "otro@openai-curated-remote", "source": {"type": "remote"}, "installed": false, "enabled": false, "localVersion": null},
+                ]},
+                {"name": "dev", "plugins": [{"id": "metodo@dev", "source": {"type": "local", "path": "/p"}, "installed": true, "enabled": true, "localVersion": null}]},
+            ]})
+        };
+        let uno = |id: &str, encendido| Complemento { id: format!("{id}@openai-curated-remote"), encendido };
+        let suyos = vec![uno("tablero", true), uno("viejo", false)];
+        assert_eq!(leer_complementos(&con(Value::Null)), (suyos.clone(), true));
+        assert_eq!(leer_complementos(&con(json!("1.0.0"))), (suyos, false));
+    }
+
+    #[test]
     fn rf_122_de_la_cuenta_entran_solo_las_elegidas() {
         let notas =
             |id: &str| DeCuenta { id: id.into(), nombre: "Notas".into(), direccion: String::new(), listo: true };
@@ -2209,7 +2264,7 @@ mod pruebas {
     #[ignore = "usa la CLI instalada y los conectores de tu cuenta, sin usar ninguno ni enviar mensajes"]
     fn consulta_los_conectores_de_la_cuenta() {
         let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
-        println!("{:#?}", motor.de_cuenta().unwrap());
+        println!("{:#?}\n{:#?}", motor.de_cuenta(), motor.complementos());
     }
 
     #[test]

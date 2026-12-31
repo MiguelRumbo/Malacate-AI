@@ -75,6 +75,8 @@ pub struct ModuloCapacidades {
     datos: PathBuf,
     lugares: Lugares,
     turnos: Mutex<HashMap<i64, Turno>>,
+    /// Los de cada cuenta, como los dijo su CLI.
+    complementos: Mutex<HashMap<Ia, Vec<Complemento>>>,
 }
 
 fn candado<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -192,7 +194,15 @@ impl ModuloCapacidades {
         lugares: Lugares,
     ) -> Result<Self, ErrorCapacidades> {
         repositorio::migrar(&base).map_err(de_base)?;
-        Ok(Self { base, permisos, aislamiento, datos: datos.into(), lugares, turnos: Mutex::default() })
+        Ok(Self {
+            base,
+            permisos,
+            aislamiento,
+            datos: datos.into(),
+            lugares,
+            turnos: Mutex::default(),
+            complementos: Mutex::default(),
+        })
     }
 
     fn fila(&self, id: i64) -> Result<Fila, ErrorCapacidades> {
@@ -247,9 +257,16 @@ impl ModuloCapacidades {
         equipo::Como { encerrada, libre }
     }
 
+    fn complementos(&self, ia: Ia) -> Vec<Complemento> {
+        candado(&self.complementos).get(&ia).cloned().unwrap_or_default()
+    }
+
     fn hallado(&self, ia: Ia, clase: ClaseDeHallazgo, nombre: &str) -> Option<PathBuf> {
         let como = equipo::Como { encerrada: true, libre: false };
-        equipo::buscar(&self.lugares, ia, como).into_iter().find(|h| h.es(ia, clase, nombre))?.ruta
+        equipo::buscar(&self.lugares, ia, como, &self.complementos(ia))
+            .into_iter()
+            .find(|h| h.es(ia, clase, nombre))?
+            .ruta
     }
 
     fn no_abrio(&self, id: i64, por: String) -> String {
@@ -412,7 +429,8 @@ impl Capacidades for ModuloCapacidades {
 
     fn en_tu_equipo(&self, proyecto: i64) -> Vec<EnTuEquipo> {
         let como = self.como(proyecto, false);
-        Ia::TODAS.iter().flat_map(|ia| equipo::buscar(&self.lugares, *ia, como)).map(|h| h.visto).collect()
+        let de = |ia: Ia| equipo::buscar(&self.lugares, ia, como, &self.complementos(ia));
+        Ia::TODAS.into_iter().flat_map(de).map(|h| h.visto).collect()
     }
 
     fn sumar_hallada(&self, proyecto: i64, ia: Ia, nombre: &str, ias: &[Ia]) -> Result<i64, ErrorCapacidades> {
@@ -428,6 +446,10 @@ impl Capacidades for ModuloCapacidades {
 
     fn anotar_cuenta(&self, ia: Ia, hay: &[DeCuenta]) -> Result<(), ErrorCapacidades> {
         repositorio::anotar_cuenta(&self.base, ia, hay).map_err(de_base)
+    }
+
+    fn anotar_complementos(&self, ia: Ia, hay: Vec<Complemento>) {
+        candado(&self.complementos).insert(ia, hay);
     }
 
     fn de_cuenta(&self, proyecto: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades> {
@@ -523,7 +545,8 @@ impl Capacidades for ModuloCapacidades {
         if ia == Ia::Claude {
             return todas;
         }
-        for h in equipo::por_dar(&self.lugares, ia, self.como(proyecto, modo == Modo::SinFreno)) {
+        for h in equipo::por_dar(&self.lugares, ia, self.como(proyecto, modo == Modo::SinFreno), &self.complementos(ia))
+        {
             let (nombre, detalle) = (h.visto.nombre, h.visto.detalle);
             // Si ya se le repartió la copia, manda esa.
             if let Some(carpeta) = h.ruta.filter(|_| !todas.iter().any(|s| llano(&s.nombre) == llano(&nombre))) {

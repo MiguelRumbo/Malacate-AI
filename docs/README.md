@@ -24,14 +24,14 @@
 | proyectos | construido, corte 3C | 0.5.0 | [modulos/proyectos.md](modulos/proyectos.md) |
 | hilos | construido con IAs simuladas, corte 5B | 0.32.0 | [modulos/hilos.md](modulos/hilos.md) |
 | aislamiento | construido, Linux y Windows 11 | 0.3.0 | [modulos/aislamiento.md](modulos/aislamiento.md) |
-| motores | en construcción, etapa 0–1 | 0.14.0 | [modulos/motores.md](modulos/motores.md) |
+| motores | en construcción, etapa 0–1 | 0.15.0 | [modulos/motores.md](modulos/motores.md) |
 | credenciales | construido, probado con claves de mentira | 0.1.0 | [modulos/credenciales.md](modulos/credenciales.md) |
 | cuotas | en construcción, corte 1B | 0.1.0 | [modulos/cuotas.md](modulos/cuotas.md) |
 | reparto | construido, corte 2B | 0.5.0 | [modulos/reparto.md](modulos/reparto.md) |
 | balanceador | construido, sin IAs reales | 0.1.0 | [modulos/balanceador.md](modulos/balanceador.md) |
 | agentes | construido con IAs simuladas, corte 4C | 0.2.0 | [modulos/agentes.md](modulos/agentes.md) |
 | delegacion | construido con IAs simuladas, cortes 2B y 4A a 4C | 0.10.0 | [modulos/delegacion.md](modulos/delegacion.md) |
-| capacidades | construido con IAs simuladas, corte 4B | 0.6.0 | [modulos/capacidades.md](modulos/capacidades.md) |
+| capacidades | construido con IAs simuladas, corte 4B | 0.7.0 | [modulos/capacidades.md](modulos/capacidades.md) |
 | instrucciones | construido con IAs simuladas, en Linux | 0.1.0 | [modulos/instrucciones.md](modulos/instrucciones.md) |
 | agenda | construido con IAs simuladas | 0.1.0 | [modulos/agenda.md](modulos/agenda.md) |
 | terminal | construido, en Linux | 0.2.0 | [modulos/terminal.md](modulos/terminal.md) |

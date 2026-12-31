@@ -7,8 +7,13 @@ use std::path::{Component, Path, PathBuf};
 
 const MAXIMO: u64 = 32 << 20;
 /// Dónde puede estar la ficha de un plugin, según para quién se hizo.
-const FICHAS: &[&str] =
-    &[".claude-plugin/plugin.json", ".codex-plugin/plugin.json", ".plugin/plugin.json", "plugin.json"];
+const FICHAS: &[&str] = &[
+    ".claude-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+    ".antigravity-plugin/plugin.json",
+    ".plugin/plugin.json",
+    "plugin.json",
+];
 
 #[derive(Debug, Clone, Default)]
 pub struct Plugin {
@@ -16,6 +21,8 @@ pub struct Plugin {
     /// El catálogo de donde salió.
     pub tienda: String,
     pub encendido: bool,
+    /// Lo que dice de sí mismo.
+    pub detalle: String,
     pub raiz: PathBuf,
     /// Carpetas con su `SKILL.md`.
     pub skills: Vec<PathBuf>,
@@ -87,7 +94,7 @@ fn abrir(id: &str, encendido: bool, raiz: PathBuf, del_catalogo: &Value) -> Opti
     agentes.retain(|a| a.is_file() && a.extension().is_some_and(|e| e == "md" || e == "toml"));
     let mut conectores = Map::new();
     let dichos = [&ficha["mcpServers"], &del_catalogo["mcpServers"]];
-    let archivos = dichos.into_iter().flat_map(textos).chain([".mcp.json"]);
+    let archivos = dichos.into_iter().flat_map(textos).chain([".mcp.json", "mcp_config.json"]);
     let leidos: Vec<Value> = archivos.filter_map(|a| suya(&raiz, a)).map(|a| leer(&a)).collect();
     for juntos in leidos.iter().map(|l| if l["mcpServers"].is_object() { &l["mcpServers"] } else { l }).chain(dichos) {
         let suyos = juntos.as_object().into_iter().flatten().map(|(n, v)| (n.clone(), con_su_raiz(v, &raiz)));
@@ -98,7 +105,8 @@ fn abrir(id: &str, encendido: bool, raiz: PathBuf, del_catalogo: &Value) -> Opti
         lista.dedup();
     }
     let (nombre, tienda) = (nombre.into(), tienda.into());
-    Some(Plugin { nombre, tienda, encendido, raiz, skills, agentes, conectores, cuenta: false })
+    let detalle = ficha["description"].as_str().unwrap_or_default().into();
+    Some(Plugin { nombre, tienda, encendido, detalle, raiz, skills, agentes, conectores, cuenta: false })
 }
 
 /// Las CLIs cambian esa variable por la carpeta del plugin.
@@ -192,6 +200,19 @@ pub fn plugins_de_codex(carpeta: &Path, puestos: &[(String, bool)]) -> Vec<Plugi
     todos.iter().filter_map(abierto).collect()
 }
 
+/// Los que instala su CLI o su app, que comparten carpeta. `config`: su `~/.gemini/config`.
+pub fn plugins_de_antigravity(config: &Path) -> Vec<Plugin> {
+    let puestos = leer(&config.join("config.json"));
+    let abierto = |raiz: PathBuf| {
+        let nombre = raiz.file_name()?.to_str()?.to_string();
+        // Solo anota los que se apagaron.
+        let encendido = puestos["plugins"][&nombre]["enabled"] != Value::Bool(false);
+        let es_uno = FICHAS.iter().any(|f| raiz.join(f).is_file());
+        es_uno.then(|| abrir(&format!("{nombre}@antigravity"), encendido, raiz, &Value::Null)).flatten()
+    };
+    hijos(&config.join("plugins")).into_iter().filter_map(abierto).collect()
+}
+
 /// `carpeta`: su `~/.copilot`.
 pub fn plugins_de_copilot(carpeta: &Path) -> Vec<Plugin> {
     let puestos = leer(&carpeta.join("settings.json"));
@@ -206,6 +227,31 @@ pub fn plugins_de_copilot(carpeta: &Path) -> Vec<Plugin> {
 #[cfg(test)]
 mod pruebas {
     use super::*;
+
+    #[test]
+    fn rf_133_encuentra_los_de_antigravity() {
+        let casa = tempfile::tempdir().unwrap();
+        let raiz = casa.path();
+        poner(raiz, "config.json", r#"{"plugins":{"viejo":{"enabled":false}}}"#);
+        poner(raiz, "plugins/calendario/plugin.json", r#"{"name":"calendario","description":"Tu agenda"}"#);
+        poner(raiz, "plugins/calendario/skills/citas/SKILL.md", "x");
+        poner(raiz, "plugins/calendario/agents/lector.md", "x");
+        poner(
+            raiz,
+            "plugins/calendario/mcp_config.json",
+            r#"{"mcpServers":{"citas":{"serverUrl":"https://citas.test"}}}"#,
+        );
+        poner(raiz, "plugins/viejo/.antigravity-plugin/plugin.json", "{}");
+        poner(raiz, "plugins/a-medias/skills/x/SKILL.md", "x");
+        let suyos = plugins_de_antigravity(raiz);
+        let vistos: Vec<_> = suyos.iter().map(|p| (p.id(), p.encendido, p.detalle.as_str())).collect();
+        assert_eq!(
+            vistos,
+            [("calendario@antigravity".into(), true, "Tu agenda"), ("viejo@antigravity".to_string(), false, "")]
+        );
+        assert_eq!((nombres(&suyos[0].skills), suyos[0].agentes.len()), (vec!["citas".to_string()], 1));
+        assert_eq!(suyos[0].conectores["citas"]["serverUrl"], "https://citas.test");
+    }
 
     fn poner(raiz: &Path, ruta: &str, dice: &str) {
         let ruta = raiz.join(ruta);

@@ -77,12 +77,22 @@
 .integraciones-tabla {
   display: grid;
   align-items: stretch;
+  /* Sin esto, WebKit no vuelve a medir el alto de cada fila al estrecharse. */
+  grid-auto-rows: min-content;
+  /* Con muchas IAs y un panel abierto no caben: se recorre, sin aplastar los nombres. */
+  overflow-x: auto;
+  margin-left: -12px;
+  padding-left: 12px;
 }
 
 .integraciones-tabla h2 {
   margin: 0;
   padding: 24px 0 4px;
   font-size: 15px;
+}
+
+.integraciones-tabla > .integraciones-hallada {
+  flex-wrap: wrap;
 }
 
 .integraciones-tabla > p {
@@ -128,6 +138,7 @@
 
 .integracion small {
   display: -webkit-box;
+  flex-shrink: 0;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -279,6 +290,10 @@ button.uso:hover {
 
 .integraciones-panel details {
   border-top: 1px solid var(--linea-suave);
+}
+
+.integraciones-panel details > p {
+  padding-bottom: 8px;
 }
 
 .integraciones-panel summary {

@@ -1341,3 +1341,15 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en Linux, sin gastar mensajes:** la ventana con Claude Code 2.1.358 y Codex 0.180.0 de verdad y una cuenta de mentira, sin internet: salen las skills de la cuenta y Codex dice que le falta sesión. Copiar un comando llega al portapapeles.
 **Sin comprobar:** una cuenta de verdad (que baje sus skills, sus conectores y los plugins de ChatGPT) y los instaladores: los comandos se leyeron en las páginas oficiales y no se corrieron.
+
+## 2026-12-31: los complementos de ChatGPT y de Antigravity
+
+- [MiguelRumbo] «porque no puedes sacar los demás complementos y skills de chatgpt y antigravity?»
+- [Claude] Sí se podía, y la entrada anterior lo daba por imposible de más. Codex dice los complementos de la cuenta con `plugin/installed` y los baja; la app de Antigravity deja los suyos en una carpeta que comparte con su CLI → [ADR 0071](adr/0071-ver-lo-de-la-cuenta-sin-pedirlo.md), corregido.
+- [Claude] Las skills que la persona creó en ChatGPT siguen fuera: habría que usar la clave de su sesión (RNF-02).
+- [Claude] Un complemento sale aunque no traiga skills. También salen las carpetas de skills sumadas a mano en Copilot, OpenCode y Antigravity.
+- [MiguelRumbo] «Porque solo sale la línea de Claude?» [Claude] La línea se dibuja solo para las IAs que trabajan en el proyecto, y ese tenía una.
+- [Claude] Con las cinco IAs y un panel abierto, los nombres se aplastaban letra por letra. Ya caben, y si faltara ancho la tabla se recorre.
+
+**Comprobado en Linux, sin gastar mensajes:** Codex 0.180.0 con un servicio de mentira baja un complemento de la cuenta y salen sus skills; las carpetas de Copilot y OpenCode, con sus programas.
+**Sin comprobar:** una cuenta de verdad, y Antigravity: su CLI no se pudo instalar en la nube y sus carpetas salen de la documentación.

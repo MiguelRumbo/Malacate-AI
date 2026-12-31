@@ -24,7 +24,7 @@ use contratos::git::{Cambios, Copia, Detalle, ErrorGit, Juntada};
 use contratos::github::*;
 use contratos::hilos::*;
 use contratos::instrucciones::{DelProyecto, ErrorInstrucciones, Manda};
-use contratos::motores::{ErrorMotor, Ia, Modelo};
+use contratos::motores::{ErrorMotor, Ia, Modelo, Motor};
 use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
@@ -34,7 +34,7 @@ use contratos::respaldos::{ClaseRespaldo, ErrorRespaldos, Respaldo};
 use contratos::terminal::{ErrorTerminal, Tamano, Tramo};
 use serde::Serialize;
 use std::path::PathBuf;
-use std::sync::PoisonError;
+use std::sync::{Arc, PoisonError};
 use tauri::{AppHandle, Manager, State, Theme};
 use tauri_plugin_dialog::DialogExt;
 
@@ -1292,8 +1292,18 @@ pub fn de_cuenta(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Conecto
 #[tauri::command(async)]
 pub fn buscar_de_cuenta(taller: State<'_, Taller>) -> Result<Vec<(Ia, SinCuenta)>, ErrorCapacidades> {
     // A la vez: cada una tarda lo que tarda su servicio.
+    let preguntar = |m: &Arc<dyn Motor>| {
+        let conectores = m.de_cuenta();
+        // Si no los dice, se queda con los que ya estén en el equipo.
+        if !matches!(conectores, Err(ErrorMotor::NoInstalado(_) | ErrorMotor::SinSesion))
+            && let Ok(Some(suyos)) = m.complementos()
+        {
+            taller.capacidades.anotar_complementos(m.ia(), suyos);
+        }
+        conectores
+    };
     let dichos: Vec<_> = std::thread::scope(|s| {
-        let preguntas: Vec<_> = taller.motores.iter().map(|m| (m.ia(), s.spawn(|| m.de_cuenta()))).collect();
+        let preguntas: Vec<_> = taller.motores.iter().map(|m| (m.ia(), s.spawn(|| preguntar(m)))).collect();
         let nada = |_| Err(ErrorMotor::Falla(String::new()));
         preguntas.into_iter().map(|(ia, p)| (ia, p.join().unwrap_or_else(nada))).collect()
     });

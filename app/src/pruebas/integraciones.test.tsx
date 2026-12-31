@@ -195,12 +195,38 @@ test("RF-133: rf_133_salen_todas_las_ias_del_equipo_aunque_no_trabajen_en_el_pro
   });
   const codex = await screen.findByRole("button", { name: /^Codex.*1 conector/ });
   expect(codex.textContent).toContain(t.noTrabaja);
-  expect(boton(/^OpenCode.*equipo/).textContent).toContain(t.noDice("OpenCode"));
+  expect(boton(/^OpenCode.*equipo/).textContent).toContain(t.noDice.OpenCode);
   expect(screen.queryByRole("button", { name: /^GitHub Copilot|^Copilot/ })).toBeNull();
   await usuario.click(codex);
   // Se ve, y no se enciende para quien no trabaja aquí.
   expect(screen.getByRole<HTMLButtonElement>("switch", { name: t.usarDeCuenta("Notas") }).disabled).toBe(true);
   expect(screen.getByText(t.loQueNoSeVe.Codex!)).toBeTruthy();
+});
+
+test("RF-133: rf_133_salen_los_complementos_de_chatgpt_y_de_antigravity", async () => {
+  const uno = (ia: Ia, id: string, cambio: Partial<EnTuEquipo> = {}) => suyo({ ia, clase: "Complemento", nombre: id.split("@")[0]!, detalle: "", plugin: id, ...cambio });
+  const { usuario } = await abrir({
+    enTuEquipo: [
+      uno("Codex", "tablero@remoto", { cuenta: true, detalle: "Lleva los pendientes" }),
+      suyo({ ia: "Codex", nombre: "tablero:ordenar", plugin: "tablero@remoto", cuenta: true, llega: "Dada" }),
+      uno("Codex", "facturas@remoto", { cuenta: true, llega: "NoLlega" }),
+      uno("Codex", "correo@remoto", { cuenta: true }),
+      uno("Antigravity", "calendario@antigravity"),
+      suyo({ ia: "Antigravity", nombre: "calendario:citas", plugin: "calendario@antigravity" }),
+    ],
+    motores: [motor(), { ...motor(), ia: "Codex" }, { ...motor(), ia: "Antigravity" }],
+  });
+  await usuario.click(await screen.findByRole("button", { name: /^Codex.*En tu cuenta de ChatGPT: 3 complementos y 1 skill/ }));
+  const codex = within(screen.getByRole("complementary", { name: t.trae("Codex") }));
+  expect(codex.getByText("Lleva los pendientes")).toBeTruthy();
+  expect(codex.getByText(t.porBajar("Codex"))).toBeTruthy();
+  expect(codex.getByText(t.sinPartes)).toBeTruthy();
+  // El complemento es el título de su grupo, no una fila más.
+  expect(codex.getAllByText("tablero")).toHaveLength(1);
+  await usuario.click(boton(/^Antigravity.*En este equipo: 1 complemento y 1 skill/));
+  const antigravity = within(screen.getByRole("complementary", { name: t.trae("Antigravity") }));
+  expect(antigravity.getByText("calendario")).toBeTruthy();
+  expect(antigravity.getByText(t.noDice.Antigravity!)).toBeTruthy();
 });
 
 test("RF-133: rf_133_con_todo_apagado_no_pregunta", async () => {

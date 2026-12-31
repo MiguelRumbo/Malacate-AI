@@ -559,6 +559,7 @@ impl Capacidades for CapacidadesDoble {
     fn agente_hallado(&self, _: Ia, _: &str) -> Option<(PathBuf, String)> {
         None
     }
+    fn anotar_complementos(&self, _: Ia, _: Vec<Complemento>) {}
     fn anotar_cuenta(&self, _: Ia, _: &[DeCuenta]) -> Result<(), ErrorCapacidades> {
         Ok(())
     }

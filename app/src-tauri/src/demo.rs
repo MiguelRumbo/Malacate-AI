@@ -2,7 +2,7 @@
 
 use crate::taller::Motores;
 use consumo::Registros;
-use contratos::capacidades::DeCuenta;
+use contratos::capacidades::{Complemento, DeCuenta};
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo, Opcion, Pregunta};
 use contratos::proyectos::Proyecto;
@@ -685,6 +685,10 @@ impl Motor for Simulada {
             Ia::Codex => vec![uno("Notas", true)],
             _ => Vec::new(),
         })
+    }
+    fn complementos(&self) -> Result<Option<Vec<Complemento>>, ErrorMotor> {
+        let uno = |nombre: &str| Complemento { id: format!("{nombre}@openai-curated-remote"), encendido: true };
+        Ok((self.0 == Ia::Codex).then(|| vec![uno("tablero"), uno("facturas")]))
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         let vuelve = nucleo::ahora() / 1000 + 7200;

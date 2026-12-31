@@ -8,7 +8,7 @@ import { Interruptor } from "../../ui/Interruptor";
 const t = textos.integraciones;
 const DE_CUENTA = "@cuenta";
 const SUELTAS = "@sueltas";
-const CLASES = ["Skill", "Agente", "Conector", "Instrucciones"] as const;
+const CLASES = ["Complemento", "Skill", "Agente", "Conector", "Instrucciones"] as const;
 
 /** «69 skills, 26 agentes y 2 conectores». */
 export function contar(cosas: { clase: ClaseDeHallazgo }[]): string {
@@ -52,7 +52,7 @@ export function LoQueTrae({ ia, cosas, cuenta, buscada, falta, preguntando, aqui
   const grupos = [...new Set(vistas.map(grupoDe))].sort((a, b) => orden(a) - orden(b) || a.localeCompare(b));
 
   const accion = (h: EnTuEquipo) => {
-    if (h.clase === "Instrucciones" || h.llega === "Apagada") return null;
+    if (h.clase === "Complemento" || h.clase === "Instrucciones" || h.llega === "Apagada") return null;
     if (tiene(h)) return <small>{t.yaEsta}</small>;
     const nombre = visible(h.nombre);
     if (h.clase !== "Conector")
@@ -117,11 +117,14 @@ export function LoQueTrae({ ia, cosas, cuenta, buscada, falta, preguntando, aqui
           {t.loQueNoSeVe[ia] && <p>{t.loQueNoSeVe[ia]}</p>}
         </section>
       )}
-      {!servicio && <p>{t.noDice(nombreIa)}</p>}
+      {t.noDice[ia] && <p>{t.noDice[ia]}</p>}
       {cosas.length > 8 && <input type="search" className="integraciones-busca" aria-label={t.buscarEn(nombreIa)} placeholder={t.buscarEn(nombreIa)} value={texto} onChange={(e) => setTexto(e.target.value)} />}
       {!cosas.length ? <p>{t.nadaTrae}</p> : !vistas.length ? <p>{t.sinCoincidencias}</p> : <p>{t.traerDetalle}</p>}
       {grupos.map((grupo) => {
-        const suyas = vistas.filter((h) => grupoDe(h) === grupo);
+        const todas = vistas.filter((h) => grupoDe(h) === grupo);
+        const complemento = todas.find((h) => h.clase === "Complemento");
+        const suyas = todas.filter((h) => h !== complemento);
+        const porBajar = complemento?.llega === "NoLlega";
         const suelto = grupo === DE_CUENTA || grupo === SUELTAS;
         const nombre = grupo === DE_CUENTA ? t.skillsDeCuenta(servicio ?? nombreIa) : grupo === SUELTAS ? t.sueltas : visible(grupo.split("@")[0]!);
         return (
@@ -129,8 +132,10 @@ export function LoQueTrae({ ia, cosas, cuenta, buscada, falta, preguntando, aqui
           <details key={`${grupo} ${!!busca}`} open={!!busca || grupos.length === 1 || (suelto && suyas.length < 8)}>
             <summary>
               <strong>{nombre}</strong>
-              <small>{[contar(suyas), !suelto && suyas[0]!.cuenta && t.pluginDeCuenta, estado(suyas)].filter(Boolean).join(" · ")}</small>
+              <small>{[contar(suyas), !suelto && todas[0]!.cuenta && t.pluginDeCuenta, estado(suyas.length ? suyas : todas)].filter(Boolean).join(" · ")}</small>
             </summary>
+            {complemento?.detalle && <p>{visible(complemento.detalle)}</p>}
+            {complemento && !suyas.length && <p>{porBajar ? t.porBajar(nombreIa) : t.sinPartes}</p>}
             <ul>{suyas.map(fila)}</ul>
           </details>
         );

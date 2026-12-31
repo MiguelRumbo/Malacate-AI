@@ -1331,7 +1331,7 @@ programas: boolean, ias: Array<Ia>, };
 
 export type Capacidad = { "tipo": "Conector", "dato": number } | { "tipo": "Skill", "dato": number };
 
-export type ClaseDeHallazgo = "Conector" | "Skill" | "Agente" | "Instrucciones";
+export type ClaseDeHallazgo = "Complemento" | "Conector" | "Skill" | "Agente" | "Instrucciones";
 
 export type Llega = "Sola" | "Dada" | "PorConfigurar" | "NoLlega" | "Apagada";
 
