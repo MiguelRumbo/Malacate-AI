@@ -209,21 +209,22 @@ fn pedir(puerto: u16, ruta: &str, cuerpo: Option<Value>) -> Option<Value> {
 }
 
 fn pedir_con(espera: Duration, puerto: u16, ruta: &str, cuerpo: Option<Value>) -> Option<Value> {
-    pedir_como(None, espera, puerto, ruta, cuerpo)
+    pedir_como(None, espera, puerto, ruta, cuerpo).ok()
 }
 
-/// `quien`: usuario y contraseña, ya en base64.
+/// `quien`: usuario y contraseña, ya en base64. El error es para el registro, no para la persona.
 pub(crate) fn pedir_como(
     quien: Option<&str>,
     espera: Duration,
     puerto: u16,
     ruta: &str,
     cuerpo: Option<Value>,
-) -> Option<Value> {
+) -> Result<Value, String> {
     let donde = SocketAddr::from((Ipv4Addr::LOCALHOST, puerto));
-    let mut tubo = TcpStream::connect_timeout(&donde, CONECTAR).ok()?;
-    tubo.set_read_timeout(Some(espera)).ok()?;
-    tubo.set_write_timeout(Some(CONTESTAR)).ok()?;
+    let falla = |e: std::io::Error| e.to_string();
+    let mut tubo = TcpStream::connect_timeout(&donde, CONECTAR).map_err(falla)?;
+    tubo.set_read_timeout(Some(espera)).map_err(falla)?;
+    tubo.set_write_timeout(Some(CONTESTAR)).map_err(falla)?;
     let metodo = if cuerpo.is_some() { "POST" } else { "GET" };
     let cuerpo = cuerpo.map(|c| c.to_string()).unwrap_or_default();
     let quien = quien.map(|q| format!("Authorization: Basic {q}\r\n")).unwrap_or_default();
@@ -233,13 +234,16 @@ pub(crate) fn pedir_como(
          Content-Length: {}\r\nConnection: close\r\n\r\n{cuerpo}",
         cuerpo.len()
     );
-    tubo.write_all(mensaje.as_bytes()).ok()?;
+    tubo.write_all(mensaje.as_bytes()).map_err(falla)?;
     let mut todo = Vec::new();
-    tubo.take(8 * 1024 * 1024).read_to_end(&mut todo).ok()?;
+    tubo.take(8 * 1024 * 1024).read_to_end(&mut todo).map_err(falla)?;
     let dicho = String::from_utf8_lossy(&todo);
-    let (cabeza, cuerpo) = dicho.split_once("\r\n\r\n")?;
-    let bien = cabeza.lines().next()?.split(' ').nth(1)? == "200";
-    bien.then(|| serde_json::from_str(cuerpo.trim()).ok())?
+    let (cabeza, cuerpo) = dicho.split_once("\r\n\r\n").ok_or("contestó a medias")?;
+    let codigo = cabeza.lines().next().and_then(|l| l.split(' ').nth(1)).unwrap_or_default();
+    if codigo != "200" {
+        return Err(format!("{codigo}: {}", cuerpo.trim().chars().take(300).collect::<String>()));
+    }
+    serde_json::from_str(cuerpo.trim()).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

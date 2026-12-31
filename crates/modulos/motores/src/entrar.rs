@@ -147,8 +147,8 @@ impl Servicio {
         Err(sin_respuesta())
     }
 
-    pub fn pedir(&self, espera: Duration, ruta: &str, cuerpo: Option<Value>) -> Option<Value> {
-        pedir_como(Some(&self.quien), espera, self.puerto, ruta, cuerpo)
+    pub fn pedir(&self, espera: Duration, ruta: &str, cuerpo: Option<Value>) -> Result<Value, ErrorMotor> {
+        pedir_como(Some(&self.quien), espera, self.puerto, ruta, cuerpo).map_err(contesto_mal)
     }
 }
 
@@ -169,19 +169,22 @@ impl PorServicio {
         let (enviar, pasos) = mpsc::channel();
         let (puerto, quien) = (servicio.puerto, servicio.quien.clone());
         thread::spawn(move || {
-            let pedir = |espera, ruta: &str, cuerpo| pedir_como(Some(&quien), espera, puerto, ruta, cuerpo);
+            let pedir = |espera, ruta: &str, cuerpo| {
+                pedir_como(Some(&quien), espera, puerto, ruta, cuerpo).map_err(contesto_mal)
+            };
             let entrar = || {
-                let formas = pedir(ARRANCAR, "/provider/auth", None).ok_or_else(sin_respuesta)?;
+                let formas = pedir(ARRANCAR, "/provider/auth", None)?;
                 let metodo = forma_de(&formas[cuenta]).ok_or_else(|| {
                     ErrorMotor::NoDisponible("esta versión de OpenCode no deja entrar así. Actualízala".into())
                 })?;
                 let inicio = json!({"method": metodo, "inputs": {"deploymentType": "github.com"}});
                 let ruta = format!("/provider/{cuenta}/oauth");
-                let dado = pedir(ARRANCAR, &format!("{ruta}/authorize"), Some(inicio)).ok_or_else(sin_respuesta)?;
+                let dado = pedir(ARRANCAR, &format!("{ruta}/authorize"), Some(inicio))?;
                 enviar.send(leer_pagina(&dado)).ok();
                 let listo = pedir(PARA_ENTRAR, &format!("{ruta}/callback"), Some(json!({"method": metodo})));
+                // Lo que contesta si se canceló o venció no le dice nada a nadie.
                 match listo {
-                    Some(Value::Bool(true)) => Ok(PasoEntrada::Dentro),
+                    Ok(Value::Bool(true)) => Ok(PasoEntrada::Dentro),
                     _ => Err(ErrorMotor::Falla("no se completó en la página".into())),
                 }
             };
@@ -241,6 +244,10 @@ pub fn plan(dicho: &str) -> String {
 
 pub fn sin_respuesta() -> ErrorMotor {
     ErrorMotor::NoDisponible("no contestó".into())
+}
+
+fn contesto_mal(que: String) -> ErrorMotor {
+    ErrorMotor::NoDisponible(format!("contestó con un error ({que})"))
 }
 
 fn se_cerro(motivo: String) -> ErrorMotor {

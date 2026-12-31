@@ -101,7 +101,7 @@ impl Motor for MotorOpenCode {
 
     fn cuentas(&self) -> Result<Vec<Cuenta>, ErrorMotor> {
         let servidor = entrar::Servicio::abrir(&programa(), PROGRAMA)?;
-        let todo = servidor.pedir(LIMITE, "/provider", None).ok_or_else(entrar::sin_respuesta)?;
+        let todo = servidor.pedir(LIMITE, "/provider", None)?;
         Ok(leer_cuentas(&todo))
     }
 
