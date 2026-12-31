@@ -1174,7 +1174,8 @@ mod pruebas {
         taller.hilos.encadenar(proyecto, nuevo("los tres", de(&["a", "b", "c"]))).unwrap();
         let suyo = acabado("los tres");
         let copia = suyo.copia.unwrap();
-        let leer = |archivo: &str| std::fs::read_to_string(copia.join(archivo)).unwrap();
+        // En Windows, Git puede entregarlos con otro final de línea.
+        let leer = |archivo: &str| std::fs::read_to_string(copia.join(archivo)).unwrap().replace("\r\n", "\n");
         assert_eq!([leer("a.txt"), leer("b.txt"), leer("precios.txt")], ["a\n", "b\n", "c\n"]);
         assert_eq!(taller.hilos.cambios(suyo.id, Periodo::TodoElHilo).unwrap().total, 0, "nada de eso lo hizo él");
         assert_eq!(std::fs::read_to_string(carpeta.join("precios.txt")).unwrap(), "10\n");
