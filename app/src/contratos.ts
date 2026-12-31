@@ -205,7 +205,19 @@ buscar_versiones: boolean,
 /**
  * Un aviso del sistema si algo termina o falta la persona, y Malacate no está al frente.
  */
-avisar: boolean, };
+avisar: boolean, 
+/**
+ * Al cerrar la ventana, seguir junto al reloj sin detener a nadie.
+ */
+segundo_plano: boolean, 
+/**
+ * Que el chat principal cuente cada hilo que abrió en cuanto acaba, y no solo al final. Gasta un mensaje por hilo.
+ */
+contar_cada_hilo: boolean, 
+/**
+ * Cuántas compilaciones o pruebas corren a la vez en toda la app, de 1 a 4. `0`: sin turnos.
+ */
+pesados_a_la_vez: number, };
 
 export type ClaseRegla = "Freno" | "Permiso" | "Herramienta" | "Sitio";
 

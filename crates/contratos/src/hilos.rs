@@ -43,6 +43,13 @@ pub enum Estado {
     Interrumpido(Motivo),
 }
 
+impl Estado {
+    /// Trabaja o va a seguir sin que nadie se lo pida.
+    pub fn en_marcha(&self) -> bool {
+        !matches!(self, Self::Listo | Self::Interrumpido(_))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS))]
 pub struct Hilo {

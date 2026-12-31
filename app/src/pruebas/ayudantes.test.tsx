@@ -158,10 +158,10 @@ test("RF-39: rf_39_cambiar_de_ia_detiene_y_sigue_con_otra_del_proyecto", async (
 });
 
 test("RF-39: rf_39_sin_ayudantes_lo_dice_y_apagados_se_encienden", async () => {
-  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true } });
+  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
   expect(await screen.findByText(e.vacio)).toBeTruthy();
   await usuario.click(await screen.findByRole("button", { name: e.encender }));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
   await waitFor(() => expect(screen.queryByText(e.apagados)).toBeNull());
 });
 
@@ -184,7 +184,7 @@ test("RF-37: rf_37_los_ayudantes_se_apagan_en_ajustes", async () => {
   expect(interruptor.getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText(textos.ajustes.ayudantesDetalle)).toBeTruthy();
   await usuario.click(interruptor);
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
 });
 
 test("RF-101: rf_101_el_plan_abierto_dice_como_va_cada_hilo", async () => {

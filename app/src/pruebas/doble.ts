@@ -395,7 +395,7 @@ export function doble(datos: { proyectos?: Proyecto[]; motores?: Motor[]; evento
     borrarRespaldo: vi.fn<Puente["borrarRespaldo"]>(async () => undefined),
     guardarRespaldoEn: vi.fn<Puente["guardarRespaldoEn"]>(async () => true),
     volverARespaldo: vi.fn<Puente["volverARespaldo"]>(async () => undefined),
-    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true }),
+    ajustes: vi.fn<Puente["ajustes"]>(async () => datos.ajustes ?? { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 }),
     versionInstalada: vi.fn<Puente["versionInstalada"]>(async () => "0.1.1"),
     buscarVersion: vi.fn<Puente["buscarVersion"]>(async () => null),
     actualizar: vi.fn<Puente["actualizar"]>(async () => true),

@@ -94,7 +94,7 @@ test("RF-61: un permiso de una comparación se contesta desde Te necesita", asyn
 });
 
 test("RNF-06: apagada en Ajustes, no se ofrece", async () => {
-  const { usuario } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: false, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true } });
+  const { usuario } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: false, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
   await usuario.click(screen.getAllByRole("button", { name: textos.abrirHilo.abrir })[0]!);
   await screen.findByLabelText(textos.abrirHilo.titulo);
   expect(screen.queryByRole("checkbox", { name: t.cual })).toBeNull();

@@ -47,7 +47,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.15.0 (`crates/contratos/src/ajustes.rs`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.16.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo

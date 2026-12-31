@@ -139,6 +139,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-109 | Un comando por proyecto deja lista la copia de cada hilo nuevo | proyectos, hilos | Lo escribe la persona; corre una vez, antes de la IA y con su bloqueo; si falla, el hilo sigue y se dice; nunca en un hilo que nace de un pull request |
 | RF-110 | Un hilo queda encargado de su pull request y corrige si algo falla | agenda, github, hilos | Mira cada 5 minutos; una vez por problema y hasta 3 veces; no interrumpe, no publica y no une; no escribe por lo que GitHub no empezó; lo de GitHub va como dato, y en un repositorio público lo que escriben lo lee la persona |
 | RF-111 | Que ningún programa que abre Malacate muestre una ventana de terminal | nucleo, motores | En Windows, abrir la app, consultar las IAs y trabajar no hacen parpadear ninguna consola |
+| RF-112 | Que las IAs sigan con la ventana cerrada | app | Con la X siguen los turnos, la agenda y la espera de cuota; un icono junto al reloj dice qué pasa, trae la ventana y cierra del todo; abrir Malacate otra vez trae la que ya estaba; se apaga en Ajustes |
 
 ## Cómo debe comportarse
 

@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod actualizar;
+mod bandeja;
 mod comandos;
 mod demo;
 mod demo_conector;
@@ -305,6 +306,13 @@ fn main() -> ExitCode {
                     return Ok(());
                 }
                 let salida = app.handle().clone();
+                // Sigue sin su ventana, o la persona no la encontró: que la enseñe.
+                if let Some(taller::NoAbre { ya_abierta: Some(datos), .. }) = error.downcast_ref()
+                    && bandeja::pedir_que_vuelva(datos)
+                {
+                    salida.exit(0);
+                    return Ok(());
+                }
                 app.dialog()
                     .message(error.to_string())
                     .title("Malacate no se pudo abrir")
@@ -419,11 +427,12 @@ fn preparar(app: &AppHandle) -> Result<(), Box<dyn Error>> {
         .disable_drag_drop_handler()
         .build()?;
     notificar::vigilar(app);
+    bandeja::poner(app, &datos);
     let app = app.clone();
     ventana.on_window_event(move |evento| {
         if let WindowEvent::CloseRequested { api, .. } = evento {
             api.prevent_close();
-            cerrar(&app);
+            bandeja::al_cerrar(&app);
         }
     });
     Ok(())

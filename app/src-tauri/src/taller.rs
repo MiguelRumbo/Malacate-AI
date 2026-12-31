@@ -67,6 +67,8 @@ pub struct NoAbre {
     pub texto: String,
     /// Si el problema son los datos, de dónde se puede volver a unos que sí abren.
     pub respaldos: Option<Respaldos>,
+    /// Otra app tiene abiertos esos datos: dónde están.
+    pub ya_abierta: Option<PathBuf>,
 }
 
 impl NoAbre {
@@ -226,10 +228,12 @@ impl Taller {
         let falla = |que: String| NoAbre {
             texto: format!("No pude abrir tus datos. No se cambió nada. Detalle: {que}"),
             respaldos: Some(respaldos.clone()),
+            ya_abierta: None,
         };
         let candado = candado(datos).map_err(|e| match e {
             ErrorCandado::YaAbierta => {
-                NoAbre { texto: "Malacate ya está abierta en otra ventana.".into(), respaldos: None }
+                let texto = "Malacate ya está abierta en otra ventana.".into();
+                NoAbre { texto, respaldos: None, ya_abierta: Some(datos.into()) }
             }
             otro => falla(otro.to_string()),
         })?;
