@@ -14,6 +14,7 @@ const PARTES = (["permisos", "aislamiento", "hilos", "github", "apariencia", "co
 const APARIENCIAS = (["Sistema", "Clara", "Oscura"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 
 const FONDOS = (["Tejido", "Liso"] as const).map((id) => ({ id, nombre: t.fondos[id] }));
+const PESADOS = [0, 1, 2, 3, 4].map((n) => ({ id: String(n), nombre: n ? t.porVez(n) : t.sinTurnos }));
 const A_LA_VEZ = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: String(n), nombre: String(n) }));
 
 type Props = {
@@ -152,10 +153,23 @@ function Generales({
           </div>
           <p>{t.avisarDetalle}</p>
           <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.segundoPlano} encendido={valor.segundo_plano} alCambiar={() => void guardar({ segundo_plano: !valor.segundo_plano })} />
+            <span>{t.segundoPlano}</span>
+          </div>
+          <p>{t.segundoPlanoDetalle}</p>
+          <h3>{t.pesados}</h3>
+          <p>{t.pesadosDetalle}</p>
+          <Pestanas juntas etiqueta={t.pesados} opciones={PESADOS} valor={String(valor.pesados_a_la_vez)} alElegir={(n) => void guardar({ pesados_a_la_vez: Number(n) })} />
+          <div className="ajustes-interruptor">
             <Interruptor etiqueta={t.ayudantes} encendido={valor.ayudantes} alCambiar={() => void guardar({ ayudantes: !valor.ayudantes })} />
             <span>{t.ayudantes}</span>
           </div>
           <p>{t.ayudantesDetalle}</p>
+          <div className="ajustes-interruptor">
+            <Interruptor etiqueta={t.contar} encendido={valor.contar_cada_hilo} alCambiar={() => void guardar({ contar_cada_hilo: !valor.contar_cada_hilo })} />
+            <span>{t.contar}</span>
+          </div>
+          <p>{t.contarDetalle}</p>
           <div className="ajustes-interruptor">
             <Interruptor etiqueta={t.comparar} encendido={valor.comparar} alCambiar={() => void guardar({ comparar: !valor.comparar })} />
             <span>{t.comparar}</span>

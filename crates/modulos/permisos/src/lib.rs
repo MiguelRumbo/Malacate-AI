@@ -203,7 +203,8 @@ fn revisar(accion: &Accion, lugar: &Lugar, programas: &[String], faltan: &mut Ve
 }
 
 /// Tienen sus propios límites: nadie recibe más libertad que quien las usa.
-const DE_MALACATE: [&str; 9] = [
+const DE_MALACATE: [&str; 10] = [
+    "leer_conversacion",
     "delegar",
     "estado",
     "resultado",

@@ -1,13 +1,16 @@
 import { useContext, useRef, useState } from "react";
-import type { Ia, Modo, Parte } from "../../contratos";
+import type { Ia, Modo, Parte, Tras } from "../../contratos";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { MarcaEstado } from "../../ui/MarcaEstado";
 import { Menu } from "../../ui/Menu";
+import { Encadenados } from "./Encadenados";
 import { Abiertas, Trato } from "./trato";
 
 const t = textos.propuesta;
+
+const igual = (titulo: string) => titulo.split(/\s+/).filter(Boolean).join(" ").toLowerCase();
 
 type Borrador = Parte & { n: number; ia: Ia | null; modo: Modo };
 
@@ -27,7 +30,16 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
   const lista: Borrador[] =
     borradores ?? partes.map((p, n) => ({ ...p, titulo: visible(p.titulo), objetivo: visible(p.objetivo), n: n + 1, ia: null, modo }));
   const delPlan = trato.delPlan(numero);
-  const yaAbierta = hecha || trato.abriendo || delPlan.length > 0 || abiertas.split(",").includes(String(numero));
+  const esperan = trato.esperan.filter((e) => e.propuesta === numero);
+  const yaAbierta = hecha || trato.abriendo || delPlan.length > 0 || esperan.length > 0 || abiertas.split(",").includes(String(numero));
+  /** A quién espera, con el nombre que lleve ahora. La que se quitó ya no se espera. */
+  const tras = (p: Borrador): Tras[] =>
+    (p.despues_de ?? []).flatMap((d): Tras[] => {
+      if (d.tipo !== "Parte") return [d];
+      const n = partes.findIndex((x) => igual(x.titulo) === igual(d.dato)) + 1;
+      const suya = lista.find((x) => x.n === n);
+      return suya ? [{ tipo: "Parte", dato: suya.titulo.trim() }] : [];
+    });
   const elecciones = lista.map((p) => eleccion(p.ia, p.modo));
   const listo = lista.length > 0 && !ocupado && lista.every((p, i) => p.titulo.trim() && p.objetivo.trim() && elecciones[i]);
   const cambiar = (n: number, cambio: Partial<Borrador>) => setBorradores(lista.map((p) => (p.n === n ? { ...p, ...cambio } : p)));
@@ -43,12 +55,13 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
         agente: null,
         titulo: p.titulo.trim(),
         envio: { ...elecciones[i]!, texto: p.objetivo, tarea: p.tarea },
+        ...(tras(p).length > 0 && { despues_de: tras(p) }),
       }));
-      const { abiertos, fallas } = await puente.abrirPropuesta(hilo, numero, nuevas);
+      const { abiertos, esperan, fallas } = await puente.abrirPropuesta(hilo, numero, nuevas);
       setFallas(fallas.map(([titulo, error]) => t.falla(visible(titulo), explicar(error))));
       setSinGuardar(Math.max(0, ...abiertos.map((a) => a.sin_guardar)));
       // Si no se abrió ninguna, se puede volver a intentar.
-      if (abiertos.length) {
+      if (abiertos.length + esperan.length) {
         setHecha(true);
         alAbiertos(abiertos);
       }
@@ -65,7 +78,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
       <strong>{yaAbierta ? t.plan : t.titulo}</strong>
       {yaAbierta ? (
         <>
-          {delPlan.length > 0 ? (
+          {delPlan.length + esperan.length > 0 ? (
             <ul className="propuesta-hilos">
               {delPlan.map(({ hilo: h, nombre, marca, texto }) => (
                 <li key={h.id}>
@@ -90,6 +103,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
               ))}
             </ul>
           )}
+          <Encadenados puente={puente} lista={esperan} nombreDe={trato.nombreTras} alAbierto={(a) => alAbiertos([a])} />
           <small>{delPlan.length > 0 ? t.sigue : trato.abriendo ? t.abriendo : t.yaAbierta}</small>
         </>
       ) : (
@@ -99,6 +113,7 @@ export function Propuesta({ numero, partes }: { numero: number; partes: Parte[] 
             <fieldset key={p.n} disabled={ocupado}>
               <legend>{t.parte(p.n)}</legend>
               <small>{t.tarea(textos.tareas[p.tarea])}</small>
+              {tras(p).length > 0 && <small>{t.tras(tras(p).map((d) => (d.tipo === "Parte" ? `«${d.dato}»` : trato.nombreTras(d))).join(", "))}</small>}
               <label className="campo">
                 <span>{t.nombre}</span>
                 <input type="text" value={p.titulo} maxLength={80} onChange={(e) => cambiar(p.n, { titulo: e.target.value })} />

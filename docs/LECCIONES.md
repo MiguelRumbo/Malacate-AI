@@ -340,3 +340,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** El color de opciones y casillas sale de `ui/tokens.css`, no de cada módulo. Una pantalla con controles del sistema se mira en Linux, en claro y en oscuro.
 - **Cómo detectarlo:** `lo no elegido no parece elegido en oscuro`, en `reglas.test.ts`, y una captura en cada tema.
 - **Origen:** docs/BITACORA.md (2026-12-30) · [Claude]
+
+## L-0038 · Que la app compile no dice que su instalador se arme
+- **Estado:** activa
+- **Fecha:** 2026-12-31 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** Con el icono junto al reloj, todo pasaba en Linux menos el instalador, que se detuvo al final.
+- **Causa:** Al armar el `.deb`, Tauri busca la librería del icono con `pkg-config`. La app la carga al abrirse, y compilarla no la pide.
+- **Regla:** Un cambio en las funciones de Tauri se prueba también con `tauri build --bundles`, y lo que pida va en `release.yml`.
+- **Cómo detectarlo:** El trabajo «Instalador» corre en cada pull request.
+- **Origen:** docs/BITACORA.md (2026-12-31) · [Claude]

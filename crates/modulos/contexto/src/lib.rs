@@ -73,6 +73,12 @@ impl ModuloContexto {
     }
 }
 
+/// Una ruta contiene su nombre.
+fn los_largos_primero(mut nombres: Vec<String>) -> Vec<String> {
+    nombres.sort_by_key(|n| std::cmp::Reverse(n.len()));
+    nombres
+}
+
 impl Contexto for ModuloContexto {
     fn armar(&self, material: &Material) -> Result<Paquete, ErrorContexto> {
         let mut decisiones = self.decisiones(material.proyecto)?;
@@ -99,11 +105,17 @@ impl Contexto for ModuloContexto {
                 suyos.push(paquete::DeAdjunto { ruta, texto, ya: a.fijado && ya, adjunto: a });
             }
         }
-        // Los largos primero: una ruta contiene su nombre.
-        ajenos.sort_by_key(|a| std::cmp::Reverse(a.len()));
+        let ajenos = los_largos_primero(ajenos);
         let tenia = !sabia.adjuntos.is_empty();
         let paquete = paquete::armar(material, &decisiones, &suyos, tenia, &ajenos);
         repositorio::guardar_paquete(&self.base, material.proyecto, paquete).map_err(de_base)
+    }
+
+    fn para_ella(&self, proyecto: i64, ia: Ia, texto: &str) -> Result<String, ErrorContexto> {
+        let apagados = self.adjuntos(proyecto)?.into_iter().filter(|a| a.apagadas.contains(&ia));
+        let ajenos =
+            apagados.flat_map(|a| [adjuntos::ruta(&self.raiz, &a).map(|r| r.display().to_string()), Some(a.nombre)]);
+        Ok(paquete::limpio(texto, &los_largos_primero(ajenos.flatten().collect())))
     }
 
     fn paquete(&self, id: i64) -> Result<Paquete, ErrorContexto> {

@@ -82,19 +82,19 @@ test("RF-29: el menú de modo no trae Acceso completo si no se encendió", async
 });
 
 test("RF-32: se elige cuántos hilos trabajan a la vez sin tocar los colores", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
   await usuario.click(boton(textos.ajustes.partes.hilos));
   expect((await screen.findByRole("button", { name: "3" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("5"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 5, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
 });
 
 test("RF-29: los colores se guardan y, si falla, vuelven a como estaban", async () => {
-  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true } });
+  const { usuario, puente } = await abrir({ ajustes: { apariencia: "Clara", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
   await usuario.click(boton(textos.ajustes.partes.apariencia));
   expect((await screen.findByRole("button", { name: "Claros" })).getAttribute("aria-current")).toBe("page");
   await usuario.click(boton("Oscuros"));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Oscura", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
   puente.cambiarAjustes.mockRejectedValueOnce("sin disco");
   await usuario.click(boton("Los del equipo"));
   expect(await screen.findByRole("alert")).toBeTruthy();
@@ -146,4 +146,16 @@ test("RF-95: sin aislamiento, Acceso completo lo avisa; el menú dice cómo lo l
   render(<App puente={doble({ motores, proyectos: [uno] }).puente} />);
   await usuario.click(await screen.findByRole("button", { name: /^Modo/ }));
   expect(screen.getByRole("menuitemradio", { name: /Aprobar por mí/ })).toBeTruthy();
+});
+
+test("RF-112, RF-115 y RF-116: seguir junto al reloj, los turnos y que cuente cada hilo se guardan", async () => {
+  const { usuario, puente } = await abrir({});
+  await usuario.click(boton(textos.ajustes.partes.hilos));
+  await usuario.click(await screen.findByRole("switch", { name: textos.ajustes.segundoPlano }));
+  expect(puente.cambiarAjustes).toHaveBeenLastCalledWith(expect.objectContaining({ segundo_plano: false }));
+  await usuario.click(screen.getByRole("switch", { name: textos.ajustes.contar }));
+  expect(puente.cambiarAjustes).toHaveBeenLastCalledWith(expect.objectContaining({ segundo_plano: false, contar_cada_hilo: false }));
+  expect(boton("De una en una").getAttribute("aria-current")).toBe("page");
+  await usuario.click(boton(textos.ajustes.sinTurnos));
+  expect(puente.cambiarAjustes).toHaveBeenLastCalledWith(expect.objectContaining({ pesados_a_la_vez: 0 }));
 });

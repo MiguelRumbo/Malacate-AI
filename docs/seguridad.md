@@ -56,6 +56,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Aprendizaje | Un repo o una página «enseña» un mal hábito, o la app se da más libertad | Solo cuentan hechos registrados por la app; no toca permisos, IAs apagadas ni dinero | RF-48 |
 | Consumo y horarios | Revelan cuándo, cuánto y con qué trabaja la persona | Solo números y los nombres de skills, plugins, conectores, herramientas y subagentes, en este equipo; se pausan, se borran y se exportan sin nombres ni rutas | RF-63 |
 | Importar registros de una CLI | Se leen conversaciones de otros proyectos | Opcional y por proyecto; lista fija de campos numéricos | RF-65 |
+| Traer una conversación de fuera | Una IA ve lo de otro proyecto, o una clave que salió en la terminal | Solo entra al proyecto de su carpeta, y se revisa otra vez al traerla; sin salidas de comandos; secretos tapados; no se envía hasta que la persona escribe | RF-118 |
 | Archivos adjuntos | Un secreto o un archivo privado llega a una empresa no deseada | Aviso antes de guardar y elección de IAs por archivo; la apagada no ve ni el nombre | RF-54 |
 | Archivos adjuntos | Abrirlos deja a la IA salir de su copia | Solo lectura, con la ruta resuelta, y solo con programas que nada más leen | RF-54 |
 | Hábitos guardados | Se conserva más de lo que la persona espera | Solo conteos, en este equipo, visibles y borrables | RF-53 |
@@ -93,6 +94,7 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Pipelines | Un comando no termina, llena el disco o deja algo corriendo | 15 minutos, 64 MB y se corta todo su grupo | RF-60 |
 | Agenda | Gasta la cuota o publica sin nadie delante | Una vez al día por cita, ninguna si la anterior sigue; no hay Acceso completo y lo delicado espera a la persona | RF-76 |
 | Imagen de un mensaje | Enseña algo privado, trae el lugar donde se tomó o no es una imagen | Se avisa que sale del equipo; se vuelve a dibujar sin sus datos ocultos, y el motor solo acepta PNG, JPEG o WebP por su contenido | RF-79 |
+| Foto de una página, antes y después | Enseña algo privado | La IA no la recibe; se queda en este equipo; no se toma si Malacate escribió ahí una contraseña ni de un sitio sin permiso | RF-117 |
 | Nube de una IA | Se va código del trabajo, otras ramas o lo que no está guardado | Viene apagada y cada proyecto dice quién lo recibe; se ve antes; la CLI corre en una copia que solo tiene la rama ya publicada | RF-71 |
 | Nube de una IA | El encargo se vuelve una opción de la CLI, o su salida enseña un enlace falso | Es un solo argumento, y solo se guardan enlaces del sitio de esa IA | RF-71 |
 | Terminal | Una IA o una página escribe en ella, o lee lo que sale | Solo la abre y la usa la ventana principal; lo que pasa ahí no va a ninguna IA ni se guarda. Se puede apagar | RF-75 |

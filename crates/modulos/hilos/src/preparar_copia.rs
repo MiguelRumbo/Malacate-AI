@@ -1,9 +1,10 @@
 //! Deja lista la copia de un hilo nuevo antes de que empiece su IA, con el comando del proyecto. Ver ADR 0054.
 
 use crate::Interno;
+use crate::lugares::ESPERA;
 use crate::turno::fallo;
 use contratos::hilos::*;
-use nucleo::{FalloComando, correr_comando};
+use nucleo::{DeQuien, FalloComando, correr_comando};
 use std::path::Path;
 
 const TARDE: &str = "No acabó en 15 minutos y se cortó.";
@@ -40,7 +41,13 @@ impl Interno {
         let mut falla = None;
         if !orden.is_empty() {
             self.guardar(hilo, turno, &[Contenido::Prepara(orden.clone())], None).map_err(fallo)?;
-            falla = match correr_comando(&*self.servicios.aislamiento, proyecto.id, &orden, carpeta, corta) {
+            // Instala y compila: lo mismo que los demás intentan a la vez.
+            if !self.pedir_turno(hilo, turno, &orden, ESPERA, corta) {
+                return Err(self.por_que_para());
+            }
+            let corrio = correr_comando(&*self.servicios.aislamiento, proyecto.id, &orden, carpeta, corta);
+            self.servicios.turnos.soltar(DeQuien::Hilo(hilo));
+            falla = match corrio {
                 Ok(()) => None,
                 Err(FalloComando::Cortado) => return Err(self.por_que_para()),
                 Err(FalloComando::Tarde) => Some(TARDE.into()),

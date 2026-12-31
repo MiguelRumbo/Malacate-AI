@@ -3,6 +3,7 @@
 use crate::adaptadores::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use crate::adaptadores::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, es_limite, exigir_version, texto_de};
 use crate::encerrada::{self, por_abrir};
+use crate::previas;
 use crate::proceso::{Arranque, buscar, consultar, ejecutar};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
@@ -24,6 +25,9 @@ const VERSION_MINIMA: [u32; 3] = [0, 180, 0];
 const SIN_REVISAR: &str = "Malacate no pudo revisar esto y no se hizo. Avisa a la persona.";
 /// Con ella recibe el conector su llave. Su nombre hace que Codex no se la pase a lo que corre.
 const LLAVE: &str = "MALACATE_TOKEN";
+
+/// De cien en cien. Más viejas que esas no se ofrecen.
+const PAGINAS_DE_PREVIAS: usize = 20;
 
 pub struct MotorCodex {
     pub aislamiento: Arc<dyn Aislamiento>,
@@ -122,6 +126,26 @@ impl Motor for MotorCodex {
             traductor.nota = encerrado.map(|e| e.nota.clone());
             traductor
         })
+    }
+
+    fn previas(&self) -> Result<Option<Vec<Previa>>, ErrorMotor> {
+        let mut todas = Vec::new();
+        let mut cursor = None::<String>;
+        for _ in 0..PAGINAS_DE_PREVIAS {
+            let params = json!({"limit": 100, "modelProviders": [], "cursor": cursor});
+            let (pagina, sigue) = preguntar("thread/list", params, previas::codex::leer_lista)?;
+            todas.extend(pagina);
+            cursor = sigue;
+            if cursor.is_none() {
+                break;
+            }
+        }
+        Ok(Some(todas))
+    }
+
+    fn previa(&self, id: &str) -> Result<(Previa, Vec<Intercambio>), ErrorMotor> {
+        let params = json!({"threadId": id, "includeTurns": true});
+        preguntar("thread/read", params, previas::codex::leer_una)?.ok_or_else(|| previas::no_esta(id))
     }
 }
 
@@ -267,7 +291,7 @@ fn toml(valor: &str) -> String {
 }
 
 /// `None` para lo que no es una acción, como el razonamiento.
-fn que_hace(item: &Value) -> Option<String> {
+pub(crate) fn que_hace(item: &Value) -> Option<String> {
     let t = |campo: &str| item[campo].as_str().unwrap_or_default();
     Some(match item["type"].as_str()? {
         "commandExecution" => format!("comando: {}", sin_consola(t("command")).chars().take(400).collect::<String>()),
@@ -455,6 +479,9 @@ struct Traductor {
     /// El encierro bloqueó algo y Codex todavía no pide permiso.
     bloqueo: bool,
     empujado: bool,
+    /// El mensaje que se le mandó a medio turno y todavía no acepta: su número de petición y su id.
+    agregando: Option<(u64, String)>,
+    peticiones: u64,
     ventanas: Vec<Ventana>,
     /// Total del hilo antes de este turno, si se conoce.
     base: Option<UsoAnotado>,
@@ -486,6 +513,8 @@ impl Traductor {
             config: Map::new(),
             bloqueo: false,
             empujado: false,
+            agregando: None,
+            peticiones: 100,
             ventanas: Vec::new(),
             total: None,
             suma: [None; 5],
@@ -569,6 +598,10 @@ impl Traductor {
     }
 
     fn respuesta(&mut self, m: &Value) -> Paso {
+        if let Some((_, id)) = self.agregando.take_if(|(n, _)| m["id"] == *n) {
+            let evento = if m["error"].is_null() { EventoMotor::Agregado(id) } else { EventoMotor::NoAgregado(id) };
+            return Paso { eventos: vec![evento], enviar: Vec::new() };
+        }
         if let Some(error) = m.get("error") {
             // Un fallo al interrumpir o al empujar no cambia nada: el turno sigue su curso.
             if m["id"] == 4 || m["id"] == 5 {
@@ -1093,6 +1126,20 @@ impl crate::sesion::Traductor for Traductor {
             }
             _ => Vec::new(),
         }
+    }
+
+    fn agregar(&mut self, id: &str, texto: &str) -> Vec<Value> {
+        // Un turno que acaba en formato, o de un revisor, contesta solo a lo que se le pidió.
+        let cabe = self.pedido.formato.is_none() && self.pedido.revisor.is_none();
+        let (Some(hilo), Some(turno)) = (&self.hilo, &self.turno) else { return Vec::new() };
+        if !cabe || self.interrumpido || self.terminado || self.agregando.is_some() {
+            return Vec::new();
+        }
+        self.peticiones += 1;
+        self.agregando = Some((self.peticiones, id.into()));
+        let input = json!([{"type": "text", "text": texto}]);
+        let params = json!({"threadId": hilo, "expectedTurnId": turno, "input": input});
+        vec![json!({"id": self.peticiones, "method": "turn/steer", "params": params})]
     }
 
     fn al_cerrar(&mut self) -> Vec<EventoMotor> {
@@ -2097,5 +2144,59 @@ mod pruebas {
             ]
         );
         assert_eq!(usos[1].tokens.as_ref().unwrap()[0].salida, Some(3));
+    }
+
+    #[test]
+    fn rf_116_lo_agregado_va_al_turno_en_marcha() {
+        for acepta in [true, false] {
+            let mut t = Traductor::nuevo(pedido(Modo::Auto));
+            t.abrir();
+            assert!(t.agregar("7", "antes de abrir").is_empty());
+            t.leer(&json!({"id": 1, "result": {"config": {}}}));
+            t.leer(&hilo_abierto());
+            t.leer(&json!({"id": 3, "result": {"turn": {"id": "t1"}}}));
+            let va = t.agregar("7", "que diga la fecha");
+            assert_eq!((&va[0]["method"], &va[0]["params"]["expectedTurnId"]), (&json!("turn/steer"), &json!("t1")));
+            assert!(t.agregar("8", "otro").is_empty(), "de a uno");
+            let respuesta = if acepta {
+                json!({"id": va[0]["id"], "result": {"turnId": "t1"}})
+            } else {
+                json!({"id": va[0]["id"], "error": {"message": "no active turn to steer"}})
+            };
+            let esperado = if acepta { EventoMotor::Agregado("7".into()) } else { EventoMotor::NoAgregado("7".into()) };
+            assert_eq!(t.leer(&respuesta).eventos, [esperado]);
+            t.interrumpir();
+            assert!(t.agregar("9", "tarde").is_empty());
+        }
+    }
+
+    fn revisar_agregado(eventos: &[EventoMotor], al_final: bool) {
+        let donde = |que: &EventoMotor| eventos.iter().position(|e| e == que);
+        let tomo = donde(&EventoMotor::Agregado("77".into())).unwrap_or_else(|| panic!("no lo tomó: {eventos:?}"));
+        let acabo = eventos.iter().position(|e| matches!(e, EventoMotor::AccionTermina { bien: true, .. })).unwrap();
+        assert!(!al_final || tomo > acabo, "{eventos:?}");
+        assert_eq!(eventos.iter().filter(|e| e.termina()).count(), 1);
+        assert_eq!(eventos.last(), Some(&EventoMotor::Fin), "{eventos:?}");
+        let ultimo = super::super::de_mentira::recibido().pop().unwrap().to_string();
+        assert!(ultimo.contains("que lleve la fecha"), "no le llegó al modelo");
+    }
+
+    #[test]
+    #[ignore = "usa la CLI instalada con un modelo de mentira y sin cuenta; no gasta"]
+    fn la_cli_de_verdad_toma_lo_agregado() {
+        use super::super::de_mentira;
+        let suya = std::env::var("CODEX_HOME").expect("usaría tu cuenta");
+        let config = std::fs::read_to_string(std::path::Path::new(&suya).join("config.toml")).unwrap();
+        assert!(config.contains("127.0.0.1:11434"), "usaría tu cuenta");
+        let _turno = de_mentira::TURNO.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        de_mentira::encender();
+        let motor = MotorCodex { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        for al_final in [false, true] {
+            let carpeta = de_mentira::proyecto();
+            de_mentira::recibido();
+            let pedido =
+                de_mentira::pedido(carpeta.path(), Modo::SinFreno, r#"usa exec_command {"cmd": "sleep 2; echo ya"}"#);
+            revisar_agregado(&de_mentira::turno_agregando(&motor, pedido, al_final), al_final);
+        }
     }
 }

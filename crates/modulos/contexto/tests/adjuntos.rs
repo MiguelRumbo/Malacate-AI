@@ -79,6 +79,10 @@ fn rf_54_la_apagada_no_lo_recibe_ni_ve_su_nombre() {
     }
     assert_eq!((codex.adjuntos, codex.objetivo.unwrap().as_str()), (0, "Revisa [un archivo que no recibes]"));
     assert!(!mesa.m.conoce(1, Ia::Codex, None).unwrap().contains("nómina"));
+    let dicho = format!("{} password={}", vio[0].dijo, "a1B2".repeat(5));
+    let codex = mesa.m.para_ella(1, Ia::Codex, &dicho).unwrap();
+    assert!(!codex.contains("nómina") && !codex.contains("a1B2"), "{codex}");
+    assert!(mesa.m.para_ella(1, Ia::Claude, &dicho).unwrap().contains("nómina.md"));
 }
 
 #[test]

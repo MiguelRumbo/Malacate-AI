@@ -43,12 +43,14 @@ type Props = {
   ahora: number;
   /** Las carpetas del proyecto. */
   repositorios: ReactNode;
+  /** Las conversaciones de fuera de Malacate. */
+  traer: ReactNode;
   /** Lo que se puede hacer con un hilo. `alHecho`: algo cambió. */
   acciones: (hilo: Hilo, nombre: string, alHecho: () => void) => ReactNode;
 };
 
 /** Se usa con `key` del proyecto. */
-export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, alVer, alVerCambios, pideDe, ahora, repositorios, acciones }: Props) {
+export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, alVer, alVerCambios, pideDe, ahora, repositorios, traer, acciones }: Props) {
   const [copias, setCopias] = useState<Copia[] | null>(null);
   const [mapa, setMapa] = useState<DatosDelMapa[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -100,6 +102,7 @@ export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, a
       <div>
         <Boton onClick={alCrear}>{textos.abrirHilo.abrir}</Boton>
       </div>
+      {traer}
       {repositorios}
       {error && (
         <div className="trabajo-error" role="alert">

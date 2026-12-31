@@ -24,6 +24,17 @@ fn de(error: impl std::fmt::Display) -> String {
     format!("Windows no lo permitió: {error}")
 }
 
+/// Una ventana entera, aunque otra la tape. El número es su manija.
+pub fn fotografiar(id: u32) -> Option<Vec<u8>> {
+    let suya = Window::all().ok()?.into_iter().find(|v| v.id().is_ok_and(|n| n == id))?;
+    let imagen = suya.capture_image().ok()?;
+    let rgb = imagen.as_raw().as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
+    Foto { ancho: imagen.width(), alto: imagen.height(), rgb }.para_ver(LADO)
+}
+
+/// Una ventana de 1100 por 760 cabe entera.
+const LADO: f64 = 1_600.0;
+
 fn marco_de(m: &Monitor) -> R<Marco> {
     Ok(Marco {
         x: m.x().map_err(de)?,

@@ -17,7 +17,11 @@ const TOPE_DIJO: usize = 8 * 1024;
 /// Caracteres.
 const LARGO_HIZO: usize = 300;
 /// Lo que ocupan el cierre y el aviso de turnos omitidos.
-const COLA: usize = 200;
+const COLA: usize = 600;
+
+const LEE: &str = "Esto es un resumen: los textos largos van recortados y falta lo que respondió cada acción. La \
+                   conversación completa la lees con la herramienta «leer_conversacion» de Malacate. Úsala si te falta \
+                   un dato, antes de preguntarle a la persona algo que ya se dijo o de repetir algo que ya se probó.\n";
 
 /// En lugar del nombre de lo que esta IA no recibe.
 const NO_LO_RECIBES: &str = "[un archivo que no recibes]";
@@ -32,6 +36,11 @@ pub struct DeAdjunto {
     pub ya: bool,
 }
 
+/// Sin secretos ni los nombres y rutas que esa IA no debe ver.
+pub fn limpio(texto: &str, ajenos: &[String]) -> String {
+    ajenos.iter().fold(tapar(texto), |t, ajeno| t.replace(ajeno, NO_LO_RECIBES))
+}
+
 /// Devuelve el paquete sin id: se lo pone la base al guardarlo. `tenia`: antes recibió algún adjunto. `ajenos` son los
 /// nombres y rutas que no debe ver.
 pub fn armar(
@@ -41,7 +50,7 @@ pub fn armar(
     tenia: bool,
     ajenos: &[String],
 ) -> Paquete {
-    let sin_ajenos = |texto: &str| ajenos.iter().fold(tapar(texto), |t, ajeno| t.replace(ajeno, NO_LO_RECIBES));
+    let sin_ajenos = |texto: &str| limpio(texto, ajenos);
     let objetivo = material.objetivo.as_deref().map(|o| recortar(&sin_ajenos(o), TOPE_OBJETIVO));
     let hay_trabajo = objetivo.is_some() || material.git.is_some() || !material.historia.is_empty();
 
@@ -98,6 +107,9 @@ pub fn armar(
         texto += "}\n</datos>\n";
         if omitidos > 0 {
             texto += &format!("Turnos anteriores que no cupieron: {omitidos}.\n");
+        }
+        if material.puede_leer && !material.historia.is_empty() {
+            texto += LEE;
         }
     }
 

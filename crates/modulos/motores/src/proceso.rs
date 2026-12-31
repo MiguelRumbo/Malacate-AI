@@ -101,10 +101,7 @@ impl Proceso {
         }
         orden.envs(arranque.agregar_entorno.iter().map(|(n, v)| (n, v)));
         // En su propio grupo, para poder cerrar también lo que la CLI abra.
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut orden, 0);
-        #[cfg(windows)]
-        std::os::windows::process::CommandExt::creation_flags(&mut orden, 0x0800_0000);
+        nucleo::en_su_grupo(&mut orden);
         let mut hijo =
             orden.spawn().map_err(|e| ErrorMotor::Falla(format!("No pude abrir {}: {e}", arranque.programa)))?;
 
@@ -212,8 +209,11 @@ impl Proceso {
             callado("kill", &["-KILL".into(), "--".into(), format!("-{id}")]);
             terminar(hijos.iter());
         }
+        // Si ya cerró, `taskkill` no encuentra nada: cada consulta corta acababa abriendo uno de más.
         #[cfg(windows)]
-        callado("taskkill", &["/T".into(), "/F".into(), "/PID".into(), id.to_string()]);
+        if matches!(self.hijo.try_wait(), Ok(None)) {
+            nucleo::cortar_grupo(id);
+        }
         let _ = self.hijo.kill();
         let _ = self.hijo.wait();
     }
@@ -253,6 +253,7 @@ fn tamano_de(linea: &[u8]) -> Option<u64> {
     nombre.eq_ignore_ascii_case("content-length").then_some(tamano)
 }
 
+#[cfg(unix)]
 fn callado(programa: &str, argumentos: &[String]) {
     let _ = Command::new(programa).args(argumentos).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }

@@ -30,8 +30,12 @@ impl Propias {
 /// Con qué nombre guarda en Git. De su configuración no entra nada más: puede llevar llaves o lanzar programas.
 pub fn identidad(casa: &Path) -> Option<String> {
     let dice = |clave: &str| {
-        let salida =
-            Command::new("git").args(["config", "--global", "--get", clave]).current_dir(casa).output().ok()?;
+        let mut git = Command::new("git");
+        let salida = nucleo::sin_consola(&mut git)
+            .args(["config", "--global", "--get", clave])
+            .current_dir(casa)
+            .output()
+            .ok()?;
         let dicho = String::from_utf8(salida.stdout).ok()?.trim().replace(['\\', '"', '\n'], "");
         (!dicho.is_empty()).then_some(dicho)
     };

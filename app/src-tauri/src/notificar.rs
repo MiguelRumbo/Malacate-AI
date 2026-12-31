@@ -1,5 +1,6 @@
 //! Un aviso del sistema cuando algo acaba o falta la persona, y Malacate no está al frente. Ver el ADR 0052.
 
+use crate::bandeja::traer;
 use crate::taller::Taller;
 use contratos::agenda::{EstadoVigia, Vigia};
 use contratos::avisos::Aviso;
@@ -158,16 +159,9 @@ pub fn vigilar(app: &AppHandle) {
     });
 }
 
-fn traer(app: &AppHandle) {
-    if let Some(ventana) = app.get_webview_window("principal") {
-        let _ = ventana.unminimize();
-        let _ = ventana.set_focus();
-    }
-}
-
 /// Si el sistema no lo muestra, la app lo sigue diciendo por dentro.
 #[cfg(windows)]
-fn mostrar(app: &AppHandle, titulo: &str, texto: &str) {
+pub fn mostrar(app: &AppHandle, titulo: &str, texto: &str) {
     use tauri_winrt_notification::Toast;
     // Sin instalar, Windows no conoce a Malacate y no enseñaría nada.
     let quien = if cfg!(debug_assertions) { Toast::POWERSHELL_APP_ID } else { &app.config().identifier };
@@ -183,7 +177,7 @@ fn mostrar(app: &AppHandle, titulo: &str, texto: &str) {
 }
 
 #[cfg(target_os = "linux")]
-fn mostrar(app: &AppHandle, titulo: &str, texto: &str) {
+pub fn mostrar(app: &AppHandle, titulo: &str, texto: &str) {
     let mut aviso = notify_rust::Notification::new();
     aviso.appname("Malacate").icon("malacate").summary(titulo).body(texto).action("default", "Abrir");
     if let Ok(puesto) = aviso.show() {
@@ -199,7 +193,7 @@ fn mostrar(app: &AppHandle, titulo: &str, texto: &str) {
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-fn mostrar(_: &AppHandle, _: &str, _: &str) {}
+pub fn mostrar(_: &AppHandle, _: &str, _: &str) {}
 
 #[cfg(test)]
 mod pruebas {

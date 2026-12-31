@@ -1258,3 +1258,15 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en la app en Linux, con datos de ejemplo:** Aislamiento en claro y en oscuro; elegir ventana en oscuro. Pantalla, 316 de 316. El README ya enseña Aislamiento también en oscuro.
 **Sin comprobar:** Windows, donde dibuja otro navegador.
+
+## 2026-12-31: seis ideas, la conversación que no se para y las terminales de Windows (RF-111 a RF-118)
+
+- [MiguelRumbo] Construir las seis ideas en una rama, con el arreglo de las terminales que parpadean en Windows. «La 6 hay que revisarla en como traer las conversaciones de las diferentes IAs y que no se crucen, porque acá es por proyecto».
+- [MiguelRumbo] Que la conversación no se pare: mandar mensajes mientras los hilos trabajan y que se atiendan en paralelo.
+- [MiguelRumbo] La X deja a Malacate junto al reloj y «Salir» la apaga. Cada conversación traída es un hilo aparte en el proyecto de su carpeta, y él marca cuáles. El recorrido se pide con un botón.
+- [Claude] Cómo → ADR [0058](adr/0058-seguir-con-la-ventana-cerrada.md) a [0064](adr/0064-traer-conversaciones-de-fuera.md). Suben de versión los contratos `motores` 0.13.0, `hilos` 0.31.0, `navegador` 0.5.0, `delegacion` 0.9.0 y `contexto` 0.5.0.
+- [Claude] Las notas de la [0.4.0](versiones/v0.4.0.md) quedan escritas. No se cambió la versión ni se publicó nada.
+
+**Comprobado en Linux, sin gastar cuota:** todas las pruebas de Rust y de la pantalla; la app con IAs simuladas; Claude Code y Codex instalados reciben un mensaje a media tarea; se leen las conversaciones que dejaron las CLIs reales de Claude, Codex, OpenCode y Copilot con un modelo de mentira.
+**Comprobado en un Windows de GitHub:** abriendo la app con unas CLI de mentira como las que deja npm, `main` enseñó 14 ventanas de terminal en 45 segundos y esta rama, ninguna.
+**Sin comprobar:** en su Windows, el icono junto al reloj y la foto de la página. Con IAs reales, nada de esto.
