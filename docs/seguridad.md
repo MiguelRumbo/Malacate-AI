@@ -63,6 +63,8 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Publicar | Un gancho o la configuración de la copia desvía o ejecuta algo | Se sube desde un repositorio prestado que no los tiene, solo por https | RF-41 |
 | Publicar | Se va una contraseña | Aviso por archivo y casilla obligatoria. Solo reconoce formas conocidas | RF-41 |
 | Clave de GitHub | Malacate o una IA la leen | La guarda y la usa `gh`; nunca pasa por Malacate | RNF-02 |
+| Entrar en una IA | Una página falsa pide la contraseña | Solo se abren `auth.openai.com/oauth/authorize` y `github.com`, dadas por el programa oficial; Antigravity y Copilot pueden abrir la suya | RF-120 |
+| Entrar en una IA | Malacate o la pantalla ven la llave | La recibe y la guarda el programa de esa IA; el servidor de OpenCode pide una contraseña al azar | RF-120, RNF-02 |
 | Unir | Alguien sube otra cosa entre que se ve y se une | GitHub solo une el commit que se vio | RF-45 |
 | Textos de GitHub | Un comentario da órdenes a la IA | Va en una cerca que no puede cerrar y la persona lo lee antes de enviarlo | RF-45 |
 | Navegador incrustado | El contenido de una página da órdenes a la IA o toca la app | La página es dato, se delimita y no accede a las funciones de la app: ventana aparte, sin permisos, y solo páginas de este equipo. Probado en Linux con una página hostil | RF-46 |

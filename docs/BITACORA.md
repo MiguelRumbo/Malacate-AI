@@ -1249,3 +1249,12 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [Claude] La tabla de estado separa lo de la 0.3 que se usó con IAs reales en Windows 11 de lo que en Ubuntu solo ha pasado las pruebas automáticas.
 
 **Se vio de paso:** en Linux con tema oscuro, en Ajustes › Aislamiento, los modos sin elegir se dibujan con un punto blanco y parecen elegidos. No se corrigió: por eso esa captura va solo en claro.
+
+## 2026-12-31: prueba de concepto, entrar en cada IA desde Malacate (RF-120)
+
+- [MiguelRumbo] Ver en una rama aparte cómo serían los inicios de sesión, en Windows y en Linux, con ventajas y desventajas. Sin llaves de API.
+- [Claude] Cómo se arma y por qué Claude va sin botón → [ADR 0070](adr/0070-entrar-desde-malacate.md), propuesto: falta que MiguelRumbo decida.
+
+**Comprobado en Linux, en la ventana y con los programas reales sin cuenta:** los botones de ChatGPT en Codex y en OpenCode abren la página oficial; cancelar cierra el programa.
+**Comprobado en GitHub, en Linux y en Windows 11, con los programas reales sin cuenta:** cada uno llega hasta donde le toca a la persona. Antigravity, solo en Windows.
+**Sin comprobar:** terminar de entrar con una cuenta, y los botones en una ventana de Windows. No se toca el parpadeo de terminales: va en otra rama.

@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Claude, Codex y Antigravity ensayadas con IAs reales el 2026-12-23; OpenCode y Copilot, con sus programas y un modelo de mentira
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.11.0 ([ADR 0048](../adr/0048-antigravity-en-windows.md))
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.12.0 ([ADR 0070](../adr/0070-entrar-desde-malacate.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -21,6 +21,8 @@ Habla con cada IA y traduce su idioma al de la app. Es el único lugar que sabe 
 | `cuota` | nada | lista de `Ventana`: grupo, duración, porcentaje usado y reinicio | `NoDisponible` |
 | `filtra` | nada | si consulta a Malacate antes de cada acción; sin eso no se abre en Acceso completo | ninguno |
 | `del_filtro` | lo que la CLI le mandó al filtro | la `Accion`, o `None` si no le toca a Malacate | ninguno |
+| `cuentas` | nada | lista de `Cuenta`: id, nombre, si hay alguien dentro, plan y si se entra con botón o con un comando | `NoInstalado`, `NoDisponible` |
+| `entrar` | id de la cuenta | `Entrada`: da pasos (`Pagina`, `SuPagina`, `Dentro`) y al soltarla se cancela | `NoInstalado`, `Falla` |
 | `iniciar` | `Pedido`: carpeta, mensaje, modo, modelo, esfuerzo, sesión previa y servidor de ayudantes y filtro | `Sesion` | `NoInstalado`, `Falla` |
 
 Una `Sesion` es un turno. Al soltarla se cierra la CLI con todo lo que abrió.
@@ -146,6 +148,17 @@ Hablan ACP, como Antigravity: `acp.rs` traduce y cada adaptador pone sus diferen
 - **Primer turno sin bloqueo:** OpenCode baja unos 64 MB antes de cargar un plugin, y espera más de un minuto. Encerrada no: se le deja puesto lo que busca.
 
 Se prueban con sus programas y un modelo de mentira (`de_mentira.rs`), sin cuenta y sin gastar: `cargo test -p motores -- --ignored opencode:: copilot::` y, encerradas (Copilot, solo en Linux), `cargo test -p ensayo --test encerradas -- --ignored`. GitHub lo repite en Linux y en Windows 11 cuando cambia algo de los motores o del aislamiento ([ias](../../.github/workflows/ias.yml)).
+
+## Entrar en cada cuenta
+
+Prueba de concepto, `entrar.rs` ([ADR 0070](../adr/0070-entrar-desde-malacate.md)). La app lleva una a la vez (`app/src-tauri/src/entradas.rs`) y abre la página.
+
+- **La sesión la guarda cada programa** donde siempre: OpenCode en `~/.local/share/opencode/auth.json`, los demás en su carpeta o en el llavero del sistema.
+- **Copilot** usaría una llave suelta del entorno (`GH_TOKEN`) en vez de preguntar: al entrar se le quitan.
+- **OpenCode** da por conectada una cuenta si encuentra una llave en el entorno. Esas no cuentan como sesión.
+- **Antigravity** no dice si hay sesión: con modelos, la hay; sin ellos, no se sabe.
+
+Con los programas de verdad y sin cuentas: `cargo test -p motores entrar_de_verdad -- --ignored --nocapture --test-threads=1`, en un equipo sin sesiones.
 
 ## Preguntas, texto en vivo, imágenes y formato
 
