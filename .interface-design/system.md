@@ -12,7 +12,7 @@ Es para alguien que dirige varios trabajos a la vez y no programa: debe saber en
 
 1. **El color identifica a la IA** y siempre va con su nombre.
 2. **El grana significa «te necesita».** No se usa como adorno. También marca una cuota agotada, una conexión pendiente y las líneas eliminadas.
-3. **La acción principal es tinta**, no un color. Solo hay una por zona.
+3. **La acción principal es tinta**, no un color. Solo hay una por zona. Las opciones y casillas elegidas también son tinta.
 4. **Una pantalla, un foco.** En la conversación, el hilo; si algo espera respuesta, el bloque grana.
 5. La letra monoespaciada se reserva para código, ramas y comandos.
 6. Sin sombras ni degradados. La profundidad sale de las superficies y de bordes finos.

@@ -4,6 +4,8 @@
 /* Los nombres y valores salen de .interface-design/system.md. */
 :root {
   color-scheme: light dark;
+  /* Sin él, WebKit en Linux rellena de blanco lo que no está elegido en tema oscuro. */
+  accent-color: var(--tinta);
 
   --lienzo: #E9ECF2;
   --superficie: #FBFCFE;

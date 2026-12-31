@@ -1249,3 +1249,12 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [Claude] La tabla de estado separa lo de la 0.3 que se usó con IAs reales en Windows 11 de lo que en Ubuntu solo ha pasado las pruebas automáticas.
 
 **Se vio de paso:** en Linux con tema oscuro, en Ajustes › Aislamiento, los modos sin elegir se dibujan con un punto blanco y parecen elegidos. No se corrigió: por eso esa captura va solo en claro.
+
+## 2026-12-30: en Linux oscuro, lo no elegido parecía elegido (RF-91)
+
+- [MiguelRumbo] Corregir la falla que salió al tomar las capturas del README.
+- [Claude] Causa: las opciones y casillas las dibuja WebKit, y rellena lo no elegido con el color que contrasta con el acento. Sin acento propio usa su azul, y en oscuro ese relleno sale blanco. «Agregar proyecto», «Abrir hilo», reparto y pipelines ya ponían el suyo; Aislamiento no.
+- [Claude] El acento se pone una vez, en `app/src/ui/tokens.css`, y vale en toda la app: también les faltaba a la ventana que se presta a una IA, la cuenta para entrar a un sitio y «Publicar». Lo elegido pasa de azul a tinta también en claro.
+
+**Comprobado en la app en Linux, con datos de ejemplo:** Aislamiento en claro y en oscuro; elegir ventana en oscuro. Pantalla, 316 de 316. El README ya enseña Aislamiento también en oscuro.
+**Sin comprobar:** Windows, donde dibuja otro navegador.
