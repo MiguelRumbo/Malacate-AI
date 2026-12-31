@@ -6,10 +6,12 @@ use contratos::capacidades::{FalloAlUsar, Ofrecida, SkillDada};
 use contratos::delegacion::{Dicho, ESPERA_MAXIMA};
 use contratos::motores::{Decision, Ia, Motor};
 use contratos::permisos::{Accion, Lugar};
+use nucleo::{DeQuien, pesado};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, MutexGuard, PoisonError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// Lo que la persona tiene para contestar. Quedan 6 minutos para que el conector trabaje.
 pub(crate) const PLAZO: Duration = Duration::from_secs(ESPERA_MAXIMA.as_secs() - 6 * 60);
@@ -37,6 +39,9 @@ pub(crate) struct Ventanilla {
     lugar: Lugar,
     ofrecidas: Vec<Ofrecida>,
     consultas: Sender<Consulta>,
+    turno: i64,
+    /// El turno terminó: quien espere se va.
+    fin: Arc<AtomicBool>,
 }
 
 /// Una herramienta de un conector: como la nombra la CLI y como la lee la persona.
@@ -77,7 +82,10 @@ pub(crate) fn con_su_nombre(que: &str, nombres: &[Nombrada]) -> String {
 
 impl Drop for Abierta<'_> {
     fn drop(&mut self) {
-        self.interno.ventanillas().remove(&self.hilo);
+        if let Some(suya) = self.interno.ventanillas().remove(&self.hilo) {
+            suya.fin.store(true, Ordering::SeqCst);
+        }
+        self.interno.servicios.turnos.soltar(DeQuien::Hilo(self.hilo));
         self.interno.servicios.capacidades.terminar(self.hilo);
         self.interno.servicios.navegador.terminar(self.hilo);
         self.interno.servicios.escritorio.terminar(self.hilo);
@@ -104,7 +112,7 @@ impl Interno {
         self.repo.ajustes().is_ok_and(|a| a.capacidades)
     }
 
-    pub(crate) fn abrir_ventanilla(&self, motor: Arc<dyn Motor>, lugar: Lugar, ciego: bool) -> Abierta<'_> {
+    pub(crate) fn abrir_ventanilla(&self, motor: Arc<dyn Motor>, lugar: Lugar, turno: i64, ciego: bool) -> Abierta<'_> {
         let (hilo, proyecto, ia) = (lugar.hilo, lugar.proyecto, motor.ia());
         let mut ofrecidas = if ciego || !self.con_capacidades() {
             Vec::new()
@@ -127,7 +135,8 @@ impl Interno {
             visible: format!("{}: {}", o.conector, o.herramienta),
         };
         let nombres = ofrecidas.iter().map(nombrada).collect();
-        self.ventanillas().insert(hilo, Ventanilla { motor, lugar, ofrecidas, consultas });
+        self.ventanillas()
+            .insert(hilo, Ventanilla { motor, lugar, ofrecidas, consultas, turno, fin: Default::default() });
         Abierta { interno: self, hilo, nombres, consultas: recibe }
     }
 
@@ -138,14 +147,24 @@ impl Interno {
     /// Antes de cada acción de la CLI. Lo llama quien la atiende, no el turno: puede esperar a la persona.
     pub(crate) fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String> {
         const YA_NO: &str = "El turno ya terminó: no se hizo.";
-        let (motor, lugar, consultas) = {
+        let (motor, lugar, consultas, turno, fin) = {
             let ventanillas = self.ventanillas();
             let suya = ventanillas.get(&hilo).ok_or(YA_NO)?;
-            (suya.motor.clone(), suya.lugar.clone(), suya.consultas.clone())
+            (suya.motor.clone(), suya.lugar.clone(), suya.consultas.clone(), suya.turno, suya.fin.clone())
         };
+        let desde = Instant::now();
         let Some(accion) = motor.del_filtro(dicho) else { return Ok(()) };
-        let Some(motivo) = self.servicios.permisos.filtrar(&accion, &lugar) else { return Ok(()) };
-        consultar(&consultas, accion, Some(motivo)).unwrap_or_else(|| Err(YA_NO.into()))
+        let comando = match &accion {
+            Accion::Ejecutar { comando, .. } if pesado(comando) => Some(comando.clone()),
+            _ => None,
+        };
+        if let Some(motivo) = self.servicios.permisos.filtrar(&accion, &lugar) {
+            consultar(&consultas, accion, Some(motivo)).unwrap_or_else(|| Err(YA_NO.into()))?;
+        }
+        let Some(comando) = comando else { return Ok(()) };
+        let queda = PLAZO.saturating_sub(desde.elapsed());
+        let entro = self.pedir_turno(hilo, turno, &comando, queda, &|| fin.load(Ordering::SeqCst));
+        if entro { Ok(()) } else { Err(YA_NO.into()) }
     }
 
     /// Lo llama quien atiende a la CLI, no el turno: puede esperar a la persona.

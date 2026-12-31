@@ -1085,6 +1085,7 @@ pub struct Mundo {
     pub git: Arc<GitRoto>,
     pub reparto: Arc<RepartoDoble>,
     pub delegacion: Arc<DelegacionDoble>,
+    pub turnos: Arc<nucleo::Turnos>,
     pub servicios: Servicios,
     pub hilos: Arc<ModuloHilos>,
     pub hilo: i64,
@@ -1144,6 +1145,7 @@ impl Mundo {
         let instrucciones = Arc::new(InstruccionesDoble::default());
         let extensiones = Arc::new(ExtensionesDoble::default());
         let (reparto, delegacion) = <(Arc<RepartoDoble>, Arc<DelegacionDoble>)>::default();
+        let turnos = Arc::new(nucleo::Turnos::default());
         let servicios = Servicios {
             aislamiento: Arc::new(SinBloqueo),
             proyectos: proyectos.clone(),
@@ -1151,6 +1153,7 @@ impl Mundo {
             cuotas: cuotas.clone(),
             reparto: reparto.clone(),
             delegacion: delegacion.clone(),
+            turnos: turnos.clone(),
             contexto: contexto.clone(),
             git: git.clone(),
             consumo: consumo.clone(),
@@ -1188,6 +1191,7 @@ impl Mundo {
             git,
             reparto,
             delegacion,
+            turnos,
             servicios,
             hilos,
             hilo,

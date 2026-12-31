@@ -16,6 +16,7 @@ mod procesos;
 mod programas;
 mod respaldos;
 mod secretos;
+mod turnos;
 
 pub use a_la_vez::a_la_vez;
 pub use afuera::{abrir_afuera, se_puede_abrir};
@@ -34,6 +35,7 @@ pub use programas::{Dicho, NoCorrio, correr_programa};
 pub use respaldos::{Limpieza, Respaldos};
 pub use rusqlite;
 pub use secretos::tapar;
+pub use turnos::{DeQuien, Entrada, Turnos, pesado};
 
 use std::fs::{DirBuilder, File, OpenOptions};
 use std::io::{self, Write};

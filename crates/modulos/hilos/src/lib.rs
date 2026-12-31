@@ -44,7 +44,7 @@ use contratos::proyectos::{AbrirHilos, ErrorProyectos, Proyecto, Proyectos};
 use contratos::reparto::{Caso, Eleccion, Empresa, Reparto, Tarea};
 use encadenar::NoCrea;
 use lugares::Lugares;
-use nucleo::{Avisos, Base};
+use nucleo::{Avisos, Base, Turnos};
 pub use repositorio::tapar_pendientes;
 use repositorio::{Repositorio, en_marcha, espera_sola, estado_tapado, sin_carpeta};
 use std::collections::HashMap;
@@ -73,6 +73,8 @@ pub struct Servicios {
     pub escritorio: Arc<dyn Escritorio>,
     pub extensiones: Arc<dyn Extensiones>,
     pub delegacion: Arc<dyn Delegacion>,
+    /// De toda la app: los comparten los hilos y los pipelines.
+    pub turnos: Arc<Turnos>,
     pub motores: Vec<Arc<dyn Motor>>,
     /// Donde nacen las copias de los hilos. Ruta real, sin enlaces.
     pub copias: PathBuf,

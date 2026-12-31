@@ -1,12 +1,17 @@
-//! Cuántos hilos trabajan a la vez (RF-32).
+//! Cuántos hilos trabajan a la vez (RF-32), y cuántos compilan o prueban a la vez (RF-115).
 
 use crate::Interno;
 use crate::turno::{PASO, Salida, fallo};
 use contratos::hilos::*;
+use nucleo::{DeQuien, Entrada, tapar};
 use std::collections::{HashSet, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{MutexGuard, PoisonError};
 use std::thread;
+use std::time::Duration;
+
+/// Lo más que se espera un turno para lo pesado. Después se sigue: peor es que la IA se quede parada.
+pub(crate) const ESPERA: Duration = Duration::from_secs(15 * 60);
 
 #[derive(Default)]
 pub(crate) struct Lugares {
@@ -77,5 +82,33 @@ impl Interno {
             self.soltar(activos, hilo);
             return false;
         }
+    }
+
+    /// Espera a que quepa algo pesado, y lo dice en la conversación. `false`: ya no hace falta.
+    pub(crate) fn pedir_turno(
+        &self,
+        hilo: i64,
+        turno: i64,
+        comando: &str,
+        limite: Duration,
+        corta: &dyn Fn() -> bool,
+    ) -> bool {
+        let cuantos = || self.repo.ajustes().map_or(0, |a| usize::from(a.pesados_a_la_vez));
+        // Si no se puede anotar, espera igual: solo no se ve.
+        let decir = |que: Contenido| drop(self.guardar(hilo, turno, &[que], None));
+        let mut en_fila = |ocupan: &[DeQuien]| {
+            let delante =
+                ocupan.iter().filter_map(|q| if let DeQuien::Hilo(h) = q { Some(*h) } else { None }).collect();
+            decir(Contenido::EsperaTurno { comando: tapar(comando), delante });
+        };
+        let quien = DeQuien::Hilo(hilo);
+        let segundos = |t: Duration| u32::try_from(t.as_secs()).unwrap_or(u32::MAX);
+        match self.servicios.turnos.esperar(quien, &cuantos, corta, limite.min(ESPERA), &mut en_fila) {
+            Entrada::Cortada => return false,
+            Entrada::Directa => {}
+            Entrada::TrasEsperar(t) => decir(Contenido::TuvoTurno { segundos: segundos(t), sin_lugar: false }),
+            Entrada::Cansada(t) => decir(Contenido::TuvoTurno { segundos: segundos(t), sin_lugar: true }),
+        }
+        true
     }
 }

@@ -321,4 +321,5 @@ stateDiagram-v2
 - [0058: Cerrar la ventana no detiene a las IAs](adr/0058-seguir-con-la-ventana-cerrada.md)
 - [0059: La IA que entra puede leer la conversación completa](adr/0059-leer-la-conversacion-completa.md)
 - [0060: Un hilo puede empezar cuando acabe otro, desde lo que dejó](adr/0060-hilos-encadenados.md)
+- [0061: Compilar y probar van por turnos en toda la app](adr/0061-turnos-para-lo-pesado.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

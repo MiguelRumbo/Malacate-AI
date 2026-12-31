@@ -347,6 +347,17 @@ pub enum Contenido {
     Rehecho,
     /// Empieza el comando que deja lista su copia.
     Prepara(String),
+    /// Otro está compilando o probando: este espera. `delante`: los hilos que ocupan los turnos.
+    EsperaTurno {
+        comando: String,
+        #[serde(default)]
+        delante: Vec<i64>,
+    },
+    /// Le tocó. `sin_lugar`: esperó demasiado y siguió aunque no cupiera.
+    TuvoTurno {
+        segundos: u32,
+        sin_lugar: bool,
+    },
     /// Cómo acabó. `falla`: lo último que escribió, sin secretos.
     Preparada {
         falla: Option<String>,

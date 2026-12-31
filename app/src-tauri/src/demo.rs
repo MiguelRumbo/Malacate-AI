@@ -8,7 +8,7 @@ use contratos::proyectos::Proyecto;
 use serde_json::{Value, json};
 use std::collections::VecDeque;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread::sleep;
@@ -494,6 +494,23 @@ fn con_extension(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
     avisar(pasos);
 }
 
+/// Compila de mentira: le pregunta a Malacate como lo haría la CLI y tarda un rato.
+fn compilar(llave: PathBuf) -> Box<dyn Sesion> {
+    let (enviar, vienen) = mpsc::channel();
+    std::thread::spawn(move || {
+        let que = "Bash: cargo build".to_string();
+        let _ = enviar.send(vec![EventoMotor::AccionInicia { id: "compila".into(), que }]);
+        let dicho = json!({"comando": "cargo build"}).to_string();
+        let bien = delegacion::filtro(&llave, dicho.as_bytes()).is_ok();
+        sleep(Duration::from_secs(if bien { 12 } else { 0 }));
+        let salida = if bien { "Finished (de mentira)" } else { "No se corrió" }.to_string();
+        let fin = EventoMotor::AccionTermina { id: "compila".into(), bien, salida };
+        let _ = enviar.send(vec![fin, texto("Compilado, sin errores.\n")]);
+    });
+    let pasos = [EventoMotor::Sesion("simulada".into()), texto("Compilo el proyecto.\n\n")];
+    Box::new(Turno { pasos: pasos.into(), espera: None, vienen: Some(vienen) })
+}
+
 fn con_ayudantes(mensaje: &str, servidor: &ServidorAyudantes) -> Option<Vec<EventoMotor>> {
     let mensaje = mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_lowercase();
     if mensaje.contains("ayuda") {
@@ -578,6 +595,13 @@ impl Motor for Simulada {
             Ia::OpenCode | Ia::Copilot => return Err(ErrorMotor::NoDisponible("no informa su cuota".into())),
         })
     }
+    fn filtra(&self) -> bool {
+        true
+    }
+    fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        let comando = serde_json::from_str::<Value>(dicho).ok()?["comando"].as_str()?.to_string();
+        Some(Accion::Ejecutar { comando, carpeta: None })
+    }
     fn iniciar(&self, mut pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor> {
         // Lo que se le explica de Malacate no es lo que se le pide.
         if let Some((_, resto)) = pedido.mensaje.split_once("</malacate>\n\n") {
@@ -590,6 +614,9 @@ impl Motor for Simulada {
         let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default().to_string();
         let pide = mensaje.to_lowercase();
         let primera = pide.split_whitespace().next().unwrap_or_default();
+        if let Some(filtro) = pedido.filtro.clone().filter(|_| pide.contains("compila")) {
+            return Ok(compilar(filtro.llave));
+        }
         let extension = ["docker", "consulta"].contains(&primera);
         let (navega, ventana) = (pide.contains("navega"), pide.contains("ventana"));
         if extension || navega || ventana || pide.contains("conector") {

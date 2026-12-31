@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { memo, type ComponentType, type ReactNode } from "react";
+import { memo, useContext, type ComponentType, type ReactNode } from "react";
 import type { Evento, Ia, Respuesta as RespuestaPermiso, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
@@ -15,6 +15,7 @@ import { Imagenes } from "./Imagenes";
 import { LineaAyudante } from "./LineaAyudante";
 import { Nudo } from "./Nudo";
 import { Propuesta } from "./Propuesta";
+import { Trato } from "./trato";
 
 export type Props = {
   eventos: Evento[];
@@ -47,6 +48,11 @@ function resumen(eventos: Evento[], ques: string[]) {
   // Deshacer se anota en el turno, pero mucho después.
   const fin = eventos.find((e) => e.contenido.tipo === "Fin" || e.contenido.tipo === "Interrumpido") ?? eventos.at(-1)!;
   return t.y([t.trabajo(Math.floor((fin.cuando - desde) / 60_000)), ...(partes.length ? partes : [t.acciones(ques.length)])]);
+}
+
+function QuienVa({ hilos }: { hilos: number[] }) {
+  const trato = useContext(Trato);
+  return <>{hilos.map((dato) => trato?.nombreTras({ tipo: "Hilo", dato }) ?? textos.encadenados.otro).join(" y ")}.</>;
 }
 
 function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, LineaPermiso }: Props) {
@@ -86,7 +92,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
 
   for (const { numero, contenido: c } of eventos) {
     // Lo que no se pinta tampoco parte la respuesta en dos.
-    if (c.tipo === "Consumo" || c.tipo === "Uso" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta" || c.tipo === "Imagenes") continue;
+    if (c.tipo === "Consumo" || c.tipo === "Uso" || c.tipo === "Contexto" || c.tipo === "Fin" || c.tipo === "PermisoResuelto" || c.tipo === "Contestado" || c.tipo === "PropuestaAbierta" || c.tipo === "Imagenes" || c.tipo === "TuvoTurno") continue;
     if (c.tipo === "Texto") {
       tramo = { numero: tramo?.numero ?? numero, texto: (tramo?.texto ?? "") + c.dato };
       continue;
@@ -191,6 +197,19 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
           {c.tipo === "Deshecho" ? textos.deshacer.hecho(c.dato.archivos) : textos.deshacer.rehecho}
         </p>,
       );
+    // Mientras espera se dice a quién. Cuando le toca, queda una sola línea con lo que esperó.
+    else if (c.tipo === "EsperaTurno") {
+      const despues = eventos.filter((e) => e.numero > numero);
+      const comando = <code>{visible(c.dato.comando)}</code>;
+      const tuvo = despues.find((e) => e.contenido.tipo === "TuvoTurno")?.contenido;
+      const acabo = despues.some((e) => e.contenido.tipo === "Fin" || e.contenido.tipo === "Interrumpido");
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {tuvo?.tipo === "TuvoTurno" ? textos.pesados.espero(tuvo.dato.segundos, tuvo.dato.sin_lugar) : acabo ? textos.pesados.noLlego : textos.pesados.espera} {comando}
+          {!tuvo && !acabo && c.dato.delante.length > 0 && <>. {textos.pesados.delante}<QuienVa hilos={c.dato.delante} /></>}
+        </p>,
+      );
+    }
     else if (c.tipo === "Prepara")
       salida.push(
         <p key={numero} className="hilo-nota">

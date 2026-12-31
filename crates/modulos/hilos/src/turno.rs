@@ -12,8 +12,9 @@ use contratos::instrucciones::{Como, Dado, Lectura, Sitio};
 use contratos::motores::*;
 use contratos::permisos::{Accion, Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
-use nucleo::{ahora, tapar};
+use nucleo::{DeQuien, ahora, pesado, tapar};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, MutexGuard, mpsc};
@@ -179,6 +180,12 @@ struct Curso<'a> {
     /// Lo hace un revisor, en una sesión que no se guarda.
     aparte: bool,
     sitio: Sitio,
+    /// Las acciones que ya empezaron, y si ocupan un turno de lo pesado.
+    en_curso: HashMap<String, bool>,
+}
+
+fn es_pesada(accion: &Accion) -> bool {
+    matches!(accion, Accion::Ejecutar { comando, .. } if pesado(comando))
 }
 
 pub(crate) fn fallo(error: ErrorHilos) -> Motivo {
@@ -746,7 +753,7 @@ impl Interno {
         }
         let mut pedido = listo.pedido;
         // Antes que la sesión: se sueltan después de ella.
-        let abierta = self.abrir_ventanilla(listo.motor.clone(), lugar.clone(), listo.ciego);
+        let abierta = self.abrir_ventanilla(listo.motor.clone(), lugar.clone(), listo.turno, listo.ciego);
         let de_conectores = abierta.nombres();
         let delegacion = self.servicios.delegacion.clone();
         let _llave = Llave(delegacion.clone(), hilo);
@@ -770,6 +777,7 @@ impl Interno {
             pendientes,
             de_conectores,
             aprobadas: Vec::new(),
+            en_curso: HashMap::new(),
             aparte,
             sitio: listo.sitio,
         };
@@ -871,9 +879,15 @@ impl Interno {
                 return Ok(());
             }
             EventoMotor::AccionInicia { id, que } => {
+                curso.en_curso.insert(id.clone(), pesado(&que));
                 Contenido::AccionInicia { id, que: guardable(&con_su_nombre(&que, &curso.de_conectores)) }
             }
             EventoMotor::AccionTermina { id, bien, salida } => {
+                // No todas las CLI dicen el comando entero: si ya no corre nada, tampoco lo pesado.
+                let era = curso.en_curso.remove(&id).unwrap_or(false);
+                if !curso.en_curso.values().any(|p| *p) && (era || curso.en_curso.is_empty()) {
+                    self.servicios.turnos.soltar(DeQuien::Hilo(curso.hilo));
+                }
                 Contenido::AccionTermina { id, bien, salida: guardable(&salida) }
             }
             EventoMotor::ConFormato(dicho) => con_formato(&dicho),
@@ -969,6 +983,10 @@ impl Interno {
         let Ok(solicitud) = pedida else {
             return responder(sesion, quien, negar(&motivo));
         };
+        // Mientras la persona contesta, que otro aproveche.
+        if matches!(quien, Quien::Ia(_)) && es_pesada(accion) {
+            self.servicios.turnos.soltar(DeQuien::Hilo(curso.hilo));
+        }
         let accion = accion.clone();
         curso.pendientes.push(Pendiente { solicitud: solicitud.id, quien, motivo, desde: Instant::now(), accion });
         let contenido = Contenido::Permiso(solicitud);
@@ -1017,7 +1035,11 @@ impl Interno {
                 (Respuesta::Negada | Respuesta::Vencida, _) => negar(&pendiente.motivo),
             };
             if decision == Decision::Permitir && matches!(pendiente.quien, Quien::Filtro(_)) {
-                curso.aprobadas.push(pendiente.accion);
+                curso.aprobadas.push(pendiente.accion.clone());
+            }
+            if decision == Decision::Permitir && matches!(pendiente.quien, Quien::Ia(_)) && es_pesada(&pendiente.accion)
+            {
+                self.servicios.turnos.volver(DeQuien::Hilo(curso.hilo));
             }
             responder(sesion, pendiente.quien, decision)?;
         }

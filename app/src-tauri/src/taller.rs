@@ -49,7 +49,7 @@ use instrucciones::ModuloInstrucciones;
 use motores::{MotorAntigravity, MotorClaude, MotorCodex, MotorCopilot, MotorOpenCode};
 use navegador::ModuloNavegador;
 use nube::{ModuloNube, Piezas};
-use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, candado};
+use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, Turnos, candado};
 use permisos::ModuloPermisos;
 use pipelines::ModuloPipelines;
 use proyectos::ModuloProyectos;
@@ -300,7 +300,9 @@ impl Taller {
         let bases = ModuloBases::abrir(base.clone(), datos, extensiones.interruptor(Extension::Bases));
         let bases = Arc::new(bases.map_err(falla)?);
         extensiones.conectar(vec![(Extension::Docker, docker.clone()), (Extension::Bases, bases.clone())]);
+        let turnos = Arc::new(Turnos::default());
         let servicios = Servicios {
+            turnos: turnos.clone(),
             aislamiento: aislamiento.clone(),
             instrucciones: instrucciones.clone(),
             extensiones: extensiones.clone(),
@@ -336,7 +338,8 @@ impl Taller {
             proyectos.clone(),
         );
         let comparaciones = Arc::new(comparaciones.map_err(|e| falla(format!("{e:?}")))?);
-        let pipelines = ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone(), aislamiento.clone());
+        let pipelines =
+            ModuloPipelines::abrir(base.clone(), avisos.clone(), hilos.clone(), aislamiento.clone(), turnos);
         let pipelines = Arc::new(pipelines.map_err(|e| falla(format!("{e:?}")))?);
         let agenda = la_agenda(&base, &avisos, hilos.clone(), pipelines.clone(), github.clone()).map_err(falla)?;
         let suyos = hilos.clone();
@@ -558,6 +561,7 @@ mod pruebas {
             "instrucciones_noes",
             "instrucciones_propuestas",
             "docker_prestados",
+            "encadenados",
             "extensiones",
             "lecturas",
             "migraciones",

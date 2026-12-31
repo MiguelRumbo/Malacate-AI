@@ -285,6 +285,12 @@ export const textos = {
     lista: "La copia quedó lista.",
     fallo: "No se pudo preparar la copia. La IA siguió y ya lo sabe.",
   },
+  pesados: {
+    espera: "Espera su turno para",
+    delante: "Ahora ocupa el equipo ",
+    espero: (segundos: number, sinLugar: boolean) => `${sinLugar ? "Siguió sin turno, tras esperar" : "Esperó"} ${segundos < 60 ? `${segundos} s` : `${Math.round(segundos / 60)} min`} para`,
+    noLlego: "Se detuvo antes de que le tocara",
+  },
   hilosSolos: {
     titulo: "Hilos que abre el chat principal",
     solo: "Abrir hilos sin preguntarme",

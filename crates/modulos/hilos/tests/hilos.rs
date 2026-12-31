@@ -6,6 +6,7 @@ mod encadenar;
 mod imagenes;
 mod instrucciones;
 mod relevo;
+mod turnos;
 mod vida;
 
 use comun::*;

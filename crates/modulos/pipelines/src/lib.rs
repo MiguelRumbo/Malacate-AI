@@ -10,7 +10,9 @@ use contratos::hilos::*;
 use contratos::permisos::Modo;
 use contratos::pipelines::*;
 use contratos::reparto::Eleccion;
-use nucleo::{Avisos, Base, ErrorBase, FalloComando, correr_comando, leer_ajustes, tapar};
+use nucleo::{
+    Avisos, Base, DeQuien, Entrada, ErrorBase, FalloComando, Turnos, correr_comando, leer_ajustes, pesado, tapar,
+};
 use recetas::{autor, constructor, es_revision};
 use repositorio::{Fase, Fila, Nota};
 use std::collections::HashMap;
@@ -28,6 +30,8 @@ const LARGO: usize = 20_000;
 const DESPEDIDA: Duration = Duration::from_secs(5);
 const EVENTOS: u32 = 500;
 
+/// Lo más que un comando espera a que otros terminen de compilar.
+const ESPERA: Duration = Duration::from_secs(15 * 60);
 const VEREDICTO: &str = "VEREDICTO:";
 
 pub struct ModuloPipelines(Arc<Interno>);
@@ -37,6 +41,8 @@ struct Interno {
     avisos: Avisos,
     hilos: Arc<dyn Hilos>,
     aislamiento: Arc<dyn Aislamiento>,
+    /// Los de toda la app para lo pesado.
+    turnos: Arc<Turnos>,
     /// Mover una corrida, de una en una. Lo que protege está en disco.
     turno: Mutex<()>,
     /// Los comandos en marcha, por corrida, con su señal para cortarlos.
@@ -286,7 +292,18 @@ impl Interno {
         libre(&self.comandos).insert(id, corta.clone());
         thread::spawn(move || {
             let corta = || corta.load(Ordering::SeqCst);
-            let fin = correr_comando(&*yo.aislamiento, proyecto, &orden, &carpeta, &corta).map_err(|e| match e {
+            let quien = DeQuien::Corrida(id);
+            let mut entro = true;
+            if pesado(&orden) {
+                let cuantos = || leer_ajustes(&yo.base).map_or(0, |a| usize::from(a.pesados_a_la_vez));
+                entro = yo.turnos.esperar(quien, &cuantos, &corta, ESPERA, &mut |_| {}) != Entrada::Cortada;
+            }
+            let fin = match entro {
+                true => correr_comando(&*yo.aislamiento, proyecto, &orden, &carpeta, &corta),
+                false => Err(FalloComando::Cortado),
+            };
+            yo.turnos.soltar(quien);
+            let fin = fin.map_err(|e| match e {
                 FalloComando::Salida(salida) => Causa::Comando { salida },
                 FalloComando::Tarde => Causa::Tarde,
                 FalloComando::Cortado => Causa::Cortado,
@@ -418,11 +435,12 @@ impl ModuloPipelines {
         avisos: Avisos,
         hilos: Arc<dyn Hilos>,
         aislamiento: Arc<dyn Aislamiento>,
+        turnos: Arc<Turnos>,
     ) -> Result<Self, ErrorPipelines> {
         repositorio::migrar(&base).map_err(de_base)?;
         let escucha = avisos.escuchar();
         let (turno, comandos) = Default::default();
-        let interno = Arc::new(Interno { base, avisos, hilos, aislamiento, turno, comandos });
+        let interno = Arc::new(Interno { base, avisos, hilos, aislamiento, turnos, turno, comandos });
         interno.recuperar()?;
         let debil = Arc::downgrade(&interno);
         thread::spawn(move || {
