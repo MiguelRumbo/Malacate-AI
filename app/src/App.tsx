@@ -6,6 +6,7 @@ import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
 import { Actualizacion } from "./modulos/ajustes/Actualizacion";
 import { Aislamiento, Escudo } from "./modulos/aislamiento/Aislamiento";
 import { Ajustes } from "./modulos/ajustes/Ajustes";
+import { AjustesProyecto, type ParteDelProyecto } from "./modulos/ajustes/AjustesProyecto";
 import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
@@ -44,6 +45,7 @@ import { Traer } from "./modulos/hilos/Traer";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Trato } from "./modulos/hilos/trato";
 import { Controles } from "./modulos/motores/Controles";
+import { GuiaCli } from "./modulos/motores/GuiaCli";
 import { ListaMotores } from "./modulos/motores/ListaMotores";
 import { sinCuota } from "./modulos/motores/cuotas";
 import { useGastos } from "./modulos/motores/gasto";
@@ -86,10 +88,10 @@ const ANCHO_CON_PANEL = 1280;
 
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "instrucciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "extensiones", "docker", "bases", "motores", "consumo", "ajustes"] as const;
+export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "instrucciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "extensiones", "docker", "bases", "motores", "consumo", "proyecto", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
 /** Las partes del proyecto elegido. */
-const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
+const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines", "proyecto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 
 const VISTA_DE: Record<Extension, Vista> = { Docker: "docker", Bases: "bases" };
 
@@ -132,7 +134,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
   const [proteccion, setProteccion] = useState<{ proyecto: number; es: Proteccion } | null>(null);
-  const [aAislamiento, setAAislamiento] = useState(false);
+  const [parteDelProyecto, setParteDelProyecto] = useState<ParteDelProyecto>("permisos");
+  /** Los ajustes generales abren en la guía para instalar las IAs. */
+  const [aGuia, setAGuia] = useState(false);
   const [cuotas, setCuotas] = useState<Cuotas>({});
   const { gastos, ponerTope } = useGastos(puente);
   // En una ventana angosta taparía la conversación.
@@ -552,6 +556,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [buscando, setBuscando] = useState(false);
   const [salto, setSalto] = useState<{ hilo: number; turno: number } | null>(null);
   const alHilo = () => setVista("hilo");
+  const verGuia = () => {
+    setAGuia(true);
+    setVista("ajustes");
+  };
 
   /** Lo que ya avisó el motor es más nuevo que la respuesta: no se pisa. */
   const siFalta = (todos: Hilo[], nuevo: Hilo) => (todos.some((h) => h.id === nuevo.id) ? todos : [...todos, nuevo]);
@@ -630,7 +638,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setElegido(id);
     setFormulario(false);
     alPrincipal(id);
-    setVista("hilo");
+    alHilo();
   }
 
   const verHiloDe = (id: number) => {
@@ -665,10 +673,15 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alCambiar={alAjustar}
           alEncontrar={setVersionNueva}
           alVerVersion={() => setViendoVersion(true)}
-          empieza={aAislamiento ? "aislamiento" : "permisos"}
-          aislamiento={proyecto && <Aislamiento key={proyecto.id} puente={puente} proyecto={proyecto} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />}
+          key={String(aGuia)}
+          empieza={aGuia ? "ias" : "hilos"}
+          proyecto={proyecto && visible(proyecto.nombre)}
+          alVerProyecto={() => {
+            setFormulario(false);
+            setVista("proyecto");
+          }}
           contrasenas={<Credenciales puente={puente} />}
-          permisos={proyecto && <Reglas key={proyecto.id} puente={puente} proyecto={proyecto} abierto={proteccion?.proyecto === proyecto.id && proteccion.es.nivel === "Abierto"} alGuardado={alGuardado} />}
+          ias={<GuiaCli motores={motores} alRevisar={revisarIas} />}
         />
       );
     if (vista === "extensiones") return <Extensiones puente={puente} lista={extensiones} alCambiar={setExtensiones} alAjustar={alAjustar} alAbrir={(cual) => setVista(VISTA_DE[cual])} />;
@@ -683,6 +696,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alPonerTope={ponerTope}
           actualizar={actualizarCuotas}
           alVolver={alHilo}
+          alVerGuia={verGuia}
           panel={
             proyecto && (
               <Relevo
@@ -705,6 +719,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           puente={puente}
           ias={motores && motores.filter(usable).map((m) => m.ia)}
           alRevisar={revisarIas}
+          alVerGuia={verGuia}
           alCancelar={() => setFormulario(false)}
           alAgregado={(nuevo) =>
             void conHilo(nuevo).then(
@@ -886,8 +901,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           <Escudo
             proteccion={proteccion.es}
             alAbrir={() => {
-              setAAislamiento(true);
-              setVista("ajustes");
+              setParteDelProyecto("aislamiento");
+              setVista("proyecto");
             }}
           />
         )}
@@ -901,6 +916,19 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         )}
       </header>
     );
+    if (vista === "proyecto")
+      return (
+        <>
+          {cabecera}
+          <AjustesProyecto
+            nombre={visible(proyecto.nombre)}
+            parte={parteDelProyecto}
+            alElegir={setParteDelProyecto}
+            permisos={<Reglas key={proyecto.id} puente={puente} proyecto={proyecto} abierto={proteccion?.proyecto === proyecto.id && proteccion.es.nivel === "Abierto"} alGuardado={alGuardado} />}
+            aislamiento={<Aislamiento key={proyecto.id} puente={puente} proyecto={proyecto} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />}
+          />
+        </>
+      );
     if (vista === "contexto")
       return (
         <>
@@ -1003,7 +1031,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           {vista === "reparto" ? (
             <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
           ) : vista === "integraciones" ? (
-            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} apagadas={!conCapacidades} />
+            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} instaladas={motores?.filter((m) => m.version).map((m) => m.ia) ?? []} apagadas={!conCapacidades} alVerGuia={verGuia} />
           ) : vista === "instrucciones" ? (
             <ArchivosDeIa
               key={proyecto.id}
@@ -1300,14 +1328,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           alElegirHilo={verHilo}
           comparacionElegida={vista === "comparar" && !resuelta ? comparada : null}
           alElegirComparacion={verComparacion}
-          alElegir={(id) => {
-            setElegido(id);
-            setFormulario(false);
-            setConsumoHilo(null);
-            alPrincipal(id);
-            // En Ajustes, elegir otro proyecto enseña sus permisos; en Consumo, su consumo.
-            setVista((v) => (v === "ajustes" || v === "consumo" ? v : "hilo"));
-          }}
+          alElegir={irAProyecto}
           alAgregar={() => {
             setFormulario(true);
             setVista("hilo");
@@ -1334,7 +1355,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           {textos.consumo.titulo}
         </button>
         <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => {
-            setAAislamiento(false);
+            setAGuia(false);
             setVista("ajustes");
           }}>
           <Settings size={16} aria-hidden="true" />

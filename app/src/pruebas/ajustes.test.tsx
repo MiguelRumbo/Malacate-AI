@@ -12,17 +12,17 @@ const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("
 const caja = () => screen.findByRole("textbox", { name: textos.caja.etiqueta });
 const regla = (id: number, clase: Regla["clase"], texto: string): Regla => ({ id, proyecto: 1, clase, texto, creada: 0 });
 
-async function abrir(datos: Parameters<typeof doble>[0]) {
+async function abrir(datos: Parameters<typeof doble>[0], donde: string = textos.ajustes.titulo) {
   const usuario = userEvent.setup();
   const { puente } = doble(datos);
   render(<App puente={puente} />);
   await caja();
-  await usuario.click(boton(textos.ajustes.titulo));
+  await usuario.click(boton(donde));
   return { usuario, puente };
 }
 
 test("RF-21: los frenos se agregan y se quitan, y lo permitido se ve aparte", async () => {
-  const { usuario, puente } = await abrir({ reglas: [regla(1, "Freno", "precios/"), regla(2, "Permiso", "./revisar.sh")] });
+  const { usuario, puente } = await abrir({ reglas: [regla(1, "Freno", "precios/"), regla(2, "Permiso", "./revisar.sh")] }, textos.pestanas.proyecto);
   expect(await screen.findByText("precios/")).toBeTruthy();
   expect(screen.getByText("./revisar.sh")).toBeTruthy();
   expect(screen.getByText("Leer contraseñas o llaves")).toBeTruthy();
@@ -51,7 +51,7 @@ test("RF-21: solo se ofrece recordar lo que se puede recordar", async () => {
 });
 
 test("RF-29: Acceso completo pide confirmación, se enciende por proyecto y se apaga de un toque", async () => {
-  const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
+  const { usuario, puente } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] }, textos.pestanas.proyecto);
   const interruptor = () => screen.getByRole("switch", { name: "Acceso completo" });
   await usuario.click(interruptor());
   expect(puente.cambiarReglas).not.toHaveBeenCalled();
@@ -63,8 +63,10 @@ test("RF-29: Acceso completo pide confirmación, se enciende por proyecto y se a
   expect(await screen.findByText(t.libreEncendido)).toBeTruthy();
 
   await usuario.click(boton(/^Dos/));
+  await usuario.click(boton(textos.pestanas.proyecto));
   expect(await screen.findByText(t.libreApagado)).toBeTruthy();
   await usuario.click(boton(/^Uno/));
+  await usuario.click(boton(textos.pestanas.proyecto));
   await usuario.click(interruptor());
   expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, { ...proyecto(1, "").reglas, modo: "Auto" });
 });
@@ -158,4 +160,34 @@ test("RF-112, RF-115 y RF-116: seguir junto al reloj, los turnos y que cuente ca
   expect(boton("De una en una").getAttribute("aria-current")).toBe("page");
   await usuario.click(boton(textos.ajustes.sinTurnos));
   expect(puente.cambiarAjustes).toHaveBeenLastCalledWith(expect.objectContaining({ pesados_a_la_vez: 0 }));
+});
+
+test("RF-134: rf_134_hay_ajustes_generales_y_otros_por_proyecto", async () => {
+  const { usuario } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], reglas: [regla(1, "Freno", "precios/")] });
+  const partes = () => within(screen.getByRole("navigation", { name: textos.ajustes.titulo })).getAllByRole("button").map((b) => b.textContent);
+  // Lo de un proyecto no se mezcla con lo de toda la app.
+  expect(partes()).toEqual(Object.values(textos.ajustes.partes).sort((a, b) => partes().indexOf(a) - partes().indexOf(b)));
+  expect(partes()).not.toContain(textos.ajustes.partesDelProyecto.permisos);
+  await usuario.click(boton(textos.ajustes.verProyecto("Uno")));
+  expect(screen.getByRole("heading", { name: textos.ajustes.delProyecto("Uno") })).toBeTruthy();
+  expect(await screen.findByText("precios/")).toBeTruthy();
+  await usuario.click(boton(textos.ajustes.partesDelProyecto.aislamiento));
+  expect(await screen.findByText(textos.aislamiento.detalle("Uno"))).toBeTruthy();
+});
+
+test("RF-135: rf_135_pulsar_un_proyecto_siempre_lo_abre", async () => {
+  const { usuario } = await abrir({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
+  const abierto = (nombre: string) => screen.findByRole("heading", { level: 1, name: nombre });
+  // Desde los ajustes generales, también el que ya estaba elegido.
+  await usuario.click(boton(/^Uno/));
+  expect(await abierto("Uno")).toBeTruthy();
+  expect(await caja()).toBeTruthy();
+  for (const donde of [textos.ajustes.titulo, textos.consumo.titulo, textos.pestanas.proyecto]) {
+    for (const nombre of ["Dos", "Uno"]) {
+      await usuario.click(boton(donde));
+      await usuario.click(boton(new RegExp(`^${nombre}`)));
+      expect(await abierto(nombre)).toBeTruthy();
+      expect(await caja()).toBeTruthy();
+    }
+  }
 });

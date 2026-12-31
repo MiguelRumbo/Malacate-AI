@@ -303,3 +303,8 @@ button.uso:hover {
     border-left: 0;
   }
 }
+
+.integraciones-tabla > .integraciones-hallada {
+  align-items: flex-end;
+  padding: 0 16px 6px 0;
+}

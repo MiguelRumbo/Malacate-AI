@@ -1329,3 +1329,15 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [Claude] Las [notas](versiones/v0.4.0.md) suman la elección automática y lo que ya trae cada IA, que se unieron después de escribirlas.
 
 **Sin comprobar:** lo nuevo con IAs reales, y actualizar desde la 0.3.1 con los datos de siempre.
+
+## 2026-12-31: lo de la cuenta, dos clases de ajustes y la guía de instalación
+
+- [MiguelRumbo] Al probar la 0.4.0 en Windows siguen sin salir los conectores y skills que las IAs traen de sus servidores. Pide «un configuracion en general y uno por proyecto», que pulsar un proyecto desde Ajustes lo abra, y comandos para instalar cada CLI e iniciar sesión, OpenCode sin cuenta.
+- [MiguelRumbo] Descarta los botones de inicio de sesión (RF-120). La rama `prueba/inicios-de-sesion` se conserva y nada de ella entra aquí.
+- [Claude] No salían por cinco causas, en el [ADR 0071](adr/0071-ver-lo-de-la-cuenta-sin-pedirlo.md). La mayor: Claude Code ya baja las skills y plugins de la cuenta a carpetas `synced`, y Malacate se las saltaba.
+- [Claude] Ahora se pregunta solo al entrar a la pantalla. Cambia lo que decía el ADR 0066.
+- [Claude] Pulsar un proyecto también lo abre desde Consumo: esa pantalla ya tiene su propio selector.
+- [Claude] La barra dice «Ajustes generales» y cada proyecto tiene su pestaña «Ajustes», para que no se confundan.
+
+**Comprobado en Linux, sin gastar mensajes:** la ventana con Claude Code 2.1.358 y Codex 0.180.0 de verdad y una cuenta de mentira, sin internet: salen las skills de la cuenta y Codex dice que le falta sesión. Copiar un comando llega al portapapeles.
+**Sin comprobar:** una cuenta de verdad (que baje sus skills, sus conectores y los plugins de ChatGPT) y los instaladores: los comandos se leyeron en las páginas oficiales y no se corrieron.

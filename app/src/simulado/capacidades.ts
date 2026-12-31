@@ -55,7 +55,7 @@ export function capacidadesSimuladas(): Suyo {
     async repartirCapacidad(proyecto, cual, ias) {
       usan.set(llave(proyecto, cual), ias);
     },
-    enTuEquipo: async () => textos.simulado.trae.map(([ia, clase, nombre, detalle, plugin, llega]) => ({ ia, clase, nombre, detalle, plugin, llega, ficha: null })),
+    enTuEquipo: async () => textos.simulado.trae.map(([ia, clase, nombre, detalle, plugin, llega, cuenta = false]) => ({ ia, clase, nombre, detalle, plugin, llega, ficha: null, cuenta })),
     traerAgente: async () => {},
     deCuenta: async () => structuredClone(deCuenta),
     async buscarDeCuenta() {

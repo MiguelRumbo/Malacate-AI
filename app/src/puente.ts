@@ -3,6 +3,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type {
   AccesoIa,
+  SinCuenta,
   Columna,
   Conexion,
   Contenedor,
@@ -418,8 +419,8 @@ export interface Puente {
   traerAgente(proyecto: number, ia: Ia, nombre: string): Promise<void>;
   /** Los que ya se buscaron en la cuenta de cada IA. */
   deCuenta(proyecto: number): Promise<ConectorDeCuenta[]>;
-  /** Les pregunta a sus programas, sin gastar. Devuelve de cuáles no se pudo saber. */
-  buscarDeCuenta(proyecto: number): Promise<[Ia, string][]>;
+  /** Les pregunta a los programas de todas las IAs, sin gastar. Devuelve de cuáles no se pudo saber. */
+  buscarDeCuenta(): Promise<[Ia, SinCuenta][]>;
   usarDeCuenta(proyecto: number, ia: Ia, id: string, si: boolean): Promise<void>;
   adjuntos(proyecto: number): Promise<Adjunto[]>;
   /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
@@ -697,7 +698,7 @@ export const puenteTauri: Puente = {
   enTuEquipo: (proyecto) => pedir("en_tu_equipo", { proyecto }),
   traerAgente: (proyecto, ia, nombre) => pedir("traer_agente", { proyecto, ia, nombre }),
   deCuenta: (proyecto) => pedir("de_cuenta", { proyecto }),
-  buscarDeCuenta: (proyecto) => pedir("buscar_de_cuenta", { proyecto }),
+  buscarDeCuenta: () => pedir("buscar_de_cuenta"),
   usarDeCuenta: (proyecto, ia, id, si) => pedir("usar_de_cuenta", { proyecto, ia, id, si }),
   adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
   elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),

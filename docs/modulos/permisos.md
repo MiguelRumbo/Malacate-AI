@@ -21,7 +21,7 @@ Es la capa de Malacate sobre los permisos propios de cada IA: decide qué accion
 | **Plan** | La IA planea y no cambia el proyecto |
 | **Preguntar** | La IA consulta antes de actuar |
 | **Auto** (inicial) | La IA trabaja sola y usa su propio criterio para preguntar |
-| **Acceso completo** (antes «Sin freno») | La IA no pregunta nada; el filtro sí. Se enciende desde Ajustes, por proyecto y con aviso |
+| **Acceso completo** (antes «Sin freno») | La IA no pregunta nada; el filtro sí. Se enciende en los ajustes del proyecto y con aviso |
 
 En el código el último se sigue llamando `Modo::SinFreno`: así los datos guardados no cambian.
 
@@ -95,7 +95,7 @@ En Plan proceden las lecturas y los comandos que solo leen; un comando que cambi
 
 ## Reglas del proyecto
 
-La persona las ve y las quita en Ajustes › Permisos. Valen igual para cualquier IA.
+La persona las ve y las quita en la pestaña Ajustes del proyecto, en Permisos. Valen igual para cualquier IA.
 
 | Clase | Cómo nace | Qué hace |
 |---|---|---|

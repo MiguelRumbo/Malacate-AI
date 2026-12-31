@@ -24,11 +24,12 @@ type Props = {
   /** Solo las que se pueden usar; `null` mientras se revisan. */
   ias: Ia[] | null;
   alRevisar: () => void;
+  alVerGuia: () => void;
   alAgregado: (proyecto: Proyecto) => void;
   alCancelar: () => void;
 };
 
-export function AgregarProyecto({ puente, ias, alRevisar, alAgregado, alCancelar }: Props) {
+export function AgregarProyecto({ puente, ias, alRevisar, alVerGuia, alAgregado, alCancelar }: Props) {
   const [carpeta, setCarpeta] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [elegida, setElegida] = useState<Ia | null>(null);
@@ -95,6 +96,7 @@ export function AgregarProyecto({ puente, ias, alRevisar, alAgregado, alCancelar
         {ias && !ia && (
           <>
             <p>{t.sinIa}</p>
+            <Boton onClick={alVerGuia}>{textos.guiaCli.abrir}</Boton>
             <Boton onClick={alRevisar}>{t.revisar}</Boton>
           </>
         )}
