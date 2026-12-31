@@ -815,7 +815,7 @@ mod pruebas {
         assert_eq!(lee("settings.json"), serde_json::json!({"enabledPlugins": {"metodo@dev": true}}));
         assert_eq!(lee("plugins/cache/dev/metodo/.claude-plugin/plugin.json"), serde_json::json!({"name": "metodo"}));
         let nueva = lee("plugins/installed_plugins.json")["plugins"]["metodo@dev"][0]["installPath"].clone();
-        assert_eq!(nueva, serde_json::json!(copia));
+        assert_eq!(Path::new(nueva.as_str().unwrap()), copia);
         assert!(
             !fs::read_to_string(suya.join("plugins/marketplaces/dev/.claude-plugin/marketplace.json"))
                 .unwrap()
