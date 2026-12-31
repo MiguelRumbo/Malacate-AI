@@ -179,6 +179,8 @@ struct Curso<'a> {
     aprobadas: Vec<Accion>,
     /// Lo hace un revisor, en una sesión que no se guarda.
     aparte: bool,
+    /// Debe contestar con un `Recorrido`: a pedazos no se entendería.
+    en_un_texto: bool,
     sitio: Sitio,
     /// Las acciones que ya empezaron, y si ocupan un turno de lo pesado.
     en_curso: HashMap<String, bool>,
@@ -223,7 +225,7 @@ const OLVIDO: &str = "\n\nLa IA no pudo abrir su conversación anterior dos vece
                       una nueva con lo que quedó guardado aquí.";
 
 /// Sin secretos y con un tope de tamaño. Lo que no se va a guardar no se revisa: una salida puede medir megas.
-fn guardable(texto: &str) -> String {
+pub(crate) fn guardable(texto: &str) -> String {
     let mut fin = texto.len();
     if fin > 2 * TEXTO_MAXIMO {
         let tope = texto.floor_char_boundary(2 * TEXTO_MAXIMO);
@@ -252,11 +254,15 @@ fn esquema(formato: Formato) -> &'static str {
         Formato::Revision => {
             r#"{"type":"object","additionalProperties":false,"required":["veredicto","hallazgos"],"properties":{"veredicto":{"type":"string","enum":["BIEN","CORREGIR"]},"hallazgos":{"type":"array","items":{"type":"string"},"description":"Uno por problema: dónde está y qué rompe."}}}"#
         }
+        Formato::Recorrido => crate::recorrido::ESQUEMA,
     }
 }
 
 /// Si no trae la forma pedida, se muestra tal cual.
 fn con_formato(dicho: &str) -> Contenido {
+    if let Some(recorrido) = crate::recorrido::leido(dicho) {
+        return Contenido::Recorrido(recorrido);
+    }
     #[derive(serde::Deserialize)]
     enum Veredicto {
         #[serde(rename = "BIEN")]
@@ -619,6 +625,10 @@ impl Interno {
             // El paquete puede recortar el pedido; aquí va entero.
             (CONTINUA.into(), format!("{CONTINUA}\n\nLo que pidió {quien}:\n{}", tapar(&texto)), imagenes)
         };
+        let texto = match formato {
+            Some(Formato::Recorrido) => self.pedido_del_recorrido(&antes).map_err(fallo)?,
+            _ => texto,
+        };
         // Los mensajes del corte 1A no dicen para qué IA era el modelo: era la que los llevó.
         let para = para.or(self.repo.primera_ia(salida.mensaje).map_err(fallo)?);
         let eligio = para == Some(ia) && (modelo.is_some() || esfuerzo.is_some());
@@ -782,6 +792,7 @@ impl Interno {
             pedido.filtro = delegacion.filtro(hilo);
         }
         let aparte = pedido.revisor.is_some();
+        let en_un_texto = pedido.formato.as_deref() == Some(crate::recorrido::ESQUEMA);
         let suyo = Suyo { modo, modelo: pedido.modelo.clone(), esfuerzo: pedido.esfuerzo.clone() };
         let mut sesion = listo.motor.iniciar(pedido).map_err(motivo_motor)?;
         let mut curso = Curso {
@@ -800,6 +811,7 @@ impl Interno {
             ofrecido: None,
             miro: Some(Instant::now()),
             aparte,
+            en_un_texto,
             sitio: listo.sitio,
         };
         loop {
@@ -824,7 +836,7 @@ impl Interno {
                     }
                 }
             }
-            if curso.desde.elapsed() >= CADA_CUANTO_SE_GUARDA {
+            if curso.desde.elapsed() >= CADA_CUANTO_SE_GUARDA && !curso.en_un_texto {
                 self.volcar_parte(&mut curso)?;
             }
             let evento = match sesion.siguiente(PASO) {
@@ -1015,7 +1027,10 @@ impl Interno {
         if curso.texto.is_empty() {
             return Ok(());
         }
-        let texto = Contenido::Texto(guardable(&std::mem::take(&mut curso.texto)));
+        let texto = std::mem::take(&mut curso.texto);
+        // La CLI que no admite formatos lo escribe en su respuesta.
+        let recorrido = if curso.en_un_texto { crate::recorrido::leido(&texto) } else { None };
+        let texto = recorrido.map_or_else(|| Contenido::Texto(guardable(&texto)), Contenido::Recorrido);
         self.guardar(curso.hilo, curso.turno, &[texto], None).map_err(fallo)
     }
 

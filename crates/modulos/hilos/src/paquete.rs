@@ -139,6 +139,9 @@ pub(crate) fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
             Contenido::Dictamen(d) => {
                 salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&crate::vida::redactado(&d)))
             }
+            Contenido::Recorrido(r) => {
+                salida.iter_mut().last().into_iter().for_each(|i| i.dijo.push_str(&crate::recorrido::redactado(&r)))
+            }
             Contenido::Deshecho { .. } => salida
                 .iter_mut()
                 .last()

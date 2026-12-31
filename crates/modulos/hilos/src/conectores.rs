@@ -16,6 +16,9 @@ use std::time::{Duration, Instant};
 /// Lo que la persona tiene para contestar. Quedan 6 minutos para que el conector trabaje.
 pub(crate) const PLAZO: Duration = Duration::from_secs(ESPERA_MAXIMA.as_secs() - 6 * 60);
 
+/// La herramienta del navegador que deja una foto en la historia.
+const CAPTURAR: &str = "navegador_capturar";
+
 /// A quién se le pasa lo que la persona decida.
 pub(crate) enum Quien {
     /// La CLI, con el id de su petición.
@@ -170,11 +173,11 @@ impl Interno {
     /// Lo llama quien atiende a la CLI, no el turno: puede esperar a la persona.
     pub(crate) fn usar(&self, hilo: i64, clave: &str, datos: &str) -> Result<Dicho, String> {
         const YA_NO: &str = "Esa herramienta ya no está disponible. Sigue sin ella.";
-        let (suya, consultas) = {
+        let (suya, consultas, turno) = {
             let ventanillas = self.ventanillas();
             let ventanilla = ventanillas.get(&hilo).ok_or(YA_NO)?;
             let suya = ventanilla.ofrecidas.iter().find(|o| o.clave == clave).ok_or(YA_NO)?;
-            (suya.clone(), ventanilla.consultas.clone())
+            (suya.clone(), ventanilla.consultas.clone(), ventanilla.turno)
         };
         // Los de los conectores siempre llevan «__».
         let de = |prefijo: &str| suya.clave.starts_with(prefijo) && !suya.clave.contains("__");
@@ -195,7 +198,18 @@ impl Interno {
             return self.servicios.extensiones.usar(clave, datos, &permitida).map(Dicho::from);
         }
         if del_navegador {
-            return self.servicios.navegador.usar(hilo, clave, datos, &permitida).map(Dicho::from);
+            let dicho = self.servicios.navegador.usar(hilo, clave, datos, &permitida)?;
+            if clave == CAPTURAR {
+                #[derive(serde::Deserialize)]
+                struct Pedida {
+                    nombre: String,
+                    momento: String,
+                }
+                let p: Pedida = serde_json::from_str(datos).map_err(|_| "Falta «nombre» o «momento»".to_string())?;
+                let nombre = p.nombre.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(80).collect();
+                self.tomar_captura(hilo, turno, nombre, p.momento == "antes")?;
+            }
+            return Ok(Dicho::from(dicho));
         }
         if del_escritorio {
             return self.servicios.escritorio.usar(hilo, clave, datos, &permitida);

@@ -1040,6 +1040,53 @@ impl Repositorio {
         })
     }
 
+    /// El último, y si la IA cambió algo después.
+    pub fn ultimo_recorrido(&self, hilo: i64) -> Result<Option<(Recorrido, bool)>, ErrorHilos> {
+        self.con(|c| {
+            let ultimo = c
+                .query_row(
+                    "SELECT contenido, turno FROM eventos WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"Recorrido\"%'
+                     ORDER BY numero DESC LIMIT 1",
+                    [hilo],
+                    |f| Ok((f.get::<_, String>(0)?, f.get::<_, i64>(1)?)),
+                )
+                .optional()?;
+            let Some((contenido, turno)) = ultimo else { return Ok(None) };
+            let Contenido::Recorrido(recorrido) = json(serde_json::from_str(&contenido))? else { return Ok(None) };
+            let viejo = c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM eventos WHERE hilo = ?1 AND turno > ?2
+                     AND contenido LIKE '{\"tipo\":\"Inicio\"%' AND json_extract(contenido, '$.dato.modo') <> 'Plan')",
+                [hilo, turno],
+                |f| f.get(0),
+            )?;
+            Ok(Some((recorrido, viejo)))
+        })
+    }
+
+    /// Todas, en orden.
+    pub fn capturas(&self, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
+        self.con(|c| {
+            let suyas: Vec<String> = c
+                .prepare(
+                    "SELECT contenido FROM eventos WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"Captura\"%'
+                     ORDER BY numero",
+                )?
+                .query_map([hilo], |f| f.get(0))?
+                .collect::<rusqlite::Result<_>>()?;
+            let leer = |t: &String| match serde_json::from_str(t) {
+                Ok(Contenido::Captura(c)) => Some(c),
+                _ => None,
+            };
+            Ok(suyas.iter().filter_map(leer).collect())
+        })
+    }
+
+    /// Así no se borra con las que nadie mandó.
+    pub fn imagen_de_turno(&self, imagen: i64, turno: i64) -> Result<(), ErrorHilos> {
+        let suya = "UPDATE imagenes SET mensaje = (SELECT mensaje FROM turnos WHERE id = ?2) WHERE id = ?1";
+        self.con(|c| c.execute(suya, [imagen, turno]).map(drop))
+    }
+
     /// La IA tomó este mensaje de la cola sin abrir otro turno.
     pub fn agregado(
         &self,

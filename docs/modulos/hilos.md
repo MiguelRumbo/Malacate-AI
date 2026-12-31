@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.29.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.30.0 (`Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -170,6 +170,18 @@ Un hilo puede esperar a otros ([ADR 0060](../adr/0060-hilos-encadenados.md)). Mi
 `ofrecer` y `agregado`, en `turno.rs` (RF-116, [ADR 0062](../adr/0062-la-conversacion-no-se-para.md)). Con un turno en marcha se mira la cola dos veces por segundo; si lo primero cabe en ese turno se le manda a la IA. `ofrecidos` guarda cuál tiene cada una sin tomar: `retirar` contesta `YaEnviado`. Al tomarlo se guarda `Agregado` en la historia y sale de la cola en la misma operación.
 
 `retomar` separa los que ya acabaron de los que siguen. Con `contar_cada_hilo` avisa de los primeros y deja el último aviso para cuando acaben todos.
+
+## Recorrido (`recorrido.rs`)
+
+RF-117, [ADR 0063](../adr/0063-recorrido-de-los-cambios.md).
+
+| Método | Qué hace |
+|---|---|
+| `pedir_recorrido(hilo)` | Se lo pide a su IA, en Plan. `NadaQueContar` si no hay cambios |
+| `recorrido(hilo)` | El último, y si la IA trabajó después (`viejo`) |
+| `capturas(hilo)` | La última foto de cada nombre, antes y después |
+
+En la conversación el pedido se ve corto; `preparar` le agrega los archivos y las fotos de ese momento. `tomar_captura` corre después de que `navegador` dejó mirar la página y ata la imagen al mensaje del turno, para que no se borre con las que nadie mandó.
 
 ## Propuestas
 

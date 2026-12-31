@@ -557,11 +557,15 @@ impl Capacidades for CapacidadesDoble {
 #[derive(Default)]
 pub struct NavegadorDoble {
     pub ofrece: AtomicBool,
+    pub fotografia: AtomicBool,
     pub usadas: Mutex<Vec<(i64, String, Accion)>>,
     pub terminados: Mutex<Vec<i64>>,
 }
 
 impl Navegador for NavegadorDoble {
+    fn foto(&self, _: i64) -> Result<Vec<u8>, String> {
+        Ok(b"\x89PNG\r\n\x1a\nfoto".to_vec())
+    }
     fn con_banco(&self, _: Arc<dyn contratos::credenciales::Credenciales>) {}
     fn sitio(&self, _: &str) -> Option<String> {
         None
@@ -590,7 +594,9 @@ impl Navegador for NavegadorDoble {
             detalle: String::new(),
             entrada: "{}".into(),
         };
-        if self.ofrece.load(Ordering::SeqCst) { vec![suya] } else { Vec::new() }
+        let foto = Ofrecida { clave: "navegador_capturar".into(), herramienta: "capturar".into(), ..suya.clone() };
+        let da = |si: &AtomicBool, cual| si.load(Ordering::SeqCst).then_some(cual);
+        da(&self.ofrece, suya).into_iter().chain(da(&self.fotografia, foto)).collect()
     }
     fn preparar(&self, _: i64, _: &str, datos: &str) -> Result<Accion, String> {
         if datos == "{}" {
@@ -821,6 +827,14 @@ pub struct GitRoto(
     /// De qué marca a cuál se regresó.
     pub Mutex<Vec<(String, String)>>,
 );
+
+impl GitRoto {
+    /// Lo que una copia cambió desde que nació, sin guardar.
+    pub fn cambia(&self, rutas: &[&str]) {
+        let puesto = |r: &&str| (r.to_string(), Detalle::Binario, true);
+        self.6.lock().unwrap().extend(rutas.iter().map(puesto));
+    }
+}
 
 impl Git for GitRoto {
     fn estado(&self, _: &Path) -> Result<Option<EstadoGit>, ErrorGit> {

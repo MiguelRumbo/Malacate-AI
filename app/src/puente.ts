@@ -46,6 +46,8 @@ import type {
   Deshacible, Encontrado, Vigia, Detalle,
   Eleccion,
   EnCola,
+  Recorrida,
+  Captura,
   Encadenado,
   EncargoDePipeline,
   EnTuEquipo,
@@ -210,6 +212,10 @@ export interface Puente {
   /** PNG, JPEG o WebP, hasta 5 MB. */
   guardarImagen(proyecto: number, datos: Uint8Array): Promise<number>;
   imagen(id: number): Promise<ArrayBuffer>;
+  /** La IA cuenta los cambios del hilo. Gasta un mensaje. */
+  pedirRecorrido(hilo: number): Promise<EnCola>;
+  recorrido(hilo: number): Promise<Recorrida | null>;
+  capturas(hilo: number): Promise<Captura[]>;
   /** La copiada en el sistema. Vacía: no hay. */
   imagenCopiada(): Promise<ArrayBuffer>;
   retirar(mensaje: number): Promise<void>;
@@ -506,6 +512,9 @@ export const puenteTauri: Puente = {
   enviar: (hilo, envio) => pedir("enviar", { hilo, envio }),
   guardarImagen: (proyecto, datos) => invoke("guardar_imagen", datos, { headers: { proyecto: String(proyecto) } }),
   imagen: (id) => pedir("imagen", { id }),
+  pedirRecorrido: (hilo) => pedir("pedir_recorrido", { hilo }),
+  recorrido: (hilo) => pedir("recorrido", { hilo }),
+  capturas: (hilo) => pedir("capturas", { hilo }),
   imagenCopiada: () => pedir("imagen_copiada"),
   retirar: (mensaje) => pedir("retirar", { mensaje }),
   detener: (hilo) => pedir("detener", { hilo }),
@@ -1034,6 +1043,11 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       enEspera.splice(enEspera.indexOf(e), 1);
       avisar({ tipo: "Encadenados", dato: { proyecto: e.uno.proyecto } });
     },
+    async pedirRecorrido(hilo) {
+      return this.enviar(hilo, { texto: "Cuéntame el recorrido de los cambios.", ia: null, modelo: null, esfuerzo: null, modo: "Plan" });
+    },
+    recorrido: async () => null,
+    capturas: async () => [],
     async sugerirPreparar() {
       return "npm ci --ignore-scripts";
     },

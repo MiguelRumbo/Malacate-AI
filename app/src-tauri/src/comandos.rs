@@ -325,6 +325,21 @@ pub fn visto(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHilos> {
 }
 
 #[tauri::command(async)]
+pub fn pedir_recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<EnCola, ErrorHilos> {
+    taller.hilos.pedir_recorrido(hilo)
+}
+
+#[tauri::command(async)]
+pub fn recorrido(taller: State<'_, Taller>, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos> {
+    taller.hilos.recorrido(hilo)
+}
+
+#[tauri::command(async)]
+pub fn capturas(taller: State<'_, Taller>, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
+    taller.hilos.capturas(hilo)
+}
+
+#[tauri::command(async)]
 pub fn cambios(taller: State<'_, Taller>, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {
     taller.hilos.cambios(hilo, periodo)
 }

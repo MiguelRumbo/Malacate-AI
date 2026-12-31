@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.29.0.
+//! Contrato de `hilos`, versión 0.30.0.
 
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
 use crate::motores::{Consumo, Ia, Revisor, UsoAnotado};
@@ -218,6 +218,57 @@ pub struct Envio {
 pub enum Formato {
     /// Contesta con un `Dictamen`.
     Revision,
+    /// Contesta con un `Recorrido`.
+    Recorrido,
+}
+
+/// Los cambios de un hilo contados paso a paso, para quien no lee código. Lo escribe la IA; las capturas son de Malacate.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Recorrido {
+    pub resumen: String,
+    pub pasos: Vec<Escala>,
+    /// Cómo puede comprobarlo la persona.
+    pub probar: Vec<String>,
+    /// Lo que podría fallar o quedó pendiente.
+    pub cuidado: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Escala {
+    pub titulo: String,
+    pub porque: String,
+    pub archivos: Vec<Donde>,
+    /// El nombre de una `Captura` del hilo.
+    pub captura: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Donde {
+    pub ruta: String,
+    pub desde: Option<u32>,
+    pub hasta: Option<u32>,
+}
+
+/// Una foto de la página que maneja la IA, tomada para comparar.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Captura {
+    /// Igual en el antes y en el después.
+    pub nombre: String,
+    pub antes: bool,
+    pub imagen: i64,
+}
+
+/// El último recorrido de un hilo.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS))]
+pub struct Recorrida {
+    pub recorrido: Recorrido,
+    /// Trabajó después de contarlo: puede faltar algo.
+    pub viejo: bool,
 }
 
 /// Lo que dijo una revisión.
@@ -349,6 +400,8 @@ pub enum Contenido {
     Prepara(String),
     /// La persona lo escribió con el turno en marcha, y la IA lo recibió sin parar.
     Agregado(String),
+    Captura(Captura),
+    Recorrido(Recorrido),
     /// Otro está compilando o probando: este espera. `delante`: los hilos que ocupan los turnos.
     EsperaTurno {
         comando: String,
@@ -628,6 +681,8 @@ pub enum ErrorHilos {
     EsPrincipal,
     /// Ninguna IA ha trabajado en él.
     NadaQueEntregar,
+    /// No hay cambios que contar.
+    NadaQueContar,
     /// Hay que restaurarlo antes.
     EnPapelera,
     /// Solo se borra para siempre lo que está en la papelera.
@@ -722,6 +777,11 @@ pub trait Hilos: Send + Sync {
     /// Git ignora. Devuelve los que dejó igual por ser muy grandes.
     fn deshacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
     fn rehacer(&self, hilo: i64, turno: i64) -> Result<Vec<String>, ErrorHilos>;
+    /// Le pide a la IA del hilo que cuente sus cambios. Solo lee. Gasta un mensaje.
+    fn pedir_recorrido(&self, hilo: i64) -> Result<EnCola, ErrorHilos>;
+    fn recorrido(&self, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos>;
+    /// La última de cada nombre, antes y después.
+    fn capturas(&self, hilo: i64) -> Result<Vec<Captura>, ErrorHilos>;
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos>;
     /// Las líneas de un archivo de `cambios`. `antes` es cómo se llamaba, si se movió.
     fn detalle(&self, hilo: i64, periodo: Periodo, ruta: &str, antes: Option<&str>) -> Result<Detalle, ErrorHilos>;

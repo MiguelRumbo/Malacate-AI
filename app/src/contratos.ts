@@ -596,7 +596,7 @@ regla?: string, } } | { "tipo": "Relevo", "dato": { de: Ia, a: Ia, por_que: PorQ
 /**
  * Milisegundos Unix.
  */
-desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Prepara", "dato": string } | { "tipo": "Agregado", "dato": string } | { "tipo": "EsperaTurno", "dato": { comando: string, delante: Array<number>, } } | { "tipo": "TuvoTurno", "dato": { segundos: number, sin_lugar: boolean, } } | { "tipo": "Preparada", "dato": { falla: string | null, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
+desde: number, } } | { "tipo": "Texto", "dato": string } | { "tipo": "AccionInicia", "dato": { id: string, que: string, } } | { "tipo": "AccionTermina", "dato": { id: string, bien: boolean, salida: string, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "Contestado", "dato": { solicitud: number, respuestas: Array<Array<string>>, } } | { "tipo": "PermisoResuelto", "dato": { solicitud: number, respuesta: Respuesta, } } | { "tipo": "Consumo", "dato": Consumo } | { "tipo": "Uso", "dato": UsoAnotado } | { "tipo": "Contexto", "dato": { usados: number, ventana: number | null, } } | { "tipo": "Interrumpido", "dato": Motivo } | { "tipo": "Creados", "dato": Array<string> } | { "tipo": "EspacioLiberado", "dato": { ia: Ia, } } | { "tipo": "Entrega", "dato": Entrega } | { "tipo": "Propuesta", "dato": Array<Parte> } | { "tipo": "PropuestaAbierta", "dato": { propuesta: number, } } | { "tipo": "Deshecho", "dato": { archivos: number, } } | { "tipo": "Rehecho" } | { "tipo": "Prepara", "dato": string } | { "tipo": "Agregado", "dato": string } | { "tipo": "Captura", "dato": Captura } | { "tipo": "Recorrido", "dato": Recorrido } | { "tipo": "EsperaTurno", "dato": { comando: string, delante: Array<number>, } } | { "tipo": "TuvoTurno", "dato": { segundos: number, sin_lugar: boolean, } } | { "tipo": "Preparada", "dato": { falla: string | null, } } | { "tipo": "Ayudante", "dato": { hilo: number, titulo: string, tarea: Tarea, por_que: string, } } | { "tipo": "Fin" };
 
 export type Evento = { 
 /**
@@ -608,7 +608,7 @@ numero: number, turno: number,
  */
 cuando: number, contenido: Contenido, };
 
-export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinAnterior" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
+export type ErrorHilos = { "tipo": "NoExiste" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "ModeloInvalido" } | { "tipo": "SinTurno" } | { "tipo": "NadaQueContinuar" } | { "tipo": "YaEnviado" } | { "tipo": "ModoNoDisponible" } | { "tipo": "IaNoPermitida" } | { "tipo": "Ocupado" } | { "tipo": "NadaQueLiberar" } | { "tipo": "CopiaInvalida", "dato": string } | { "tipo": "Git", "dato": string } | { "tipo": "EsPrincipal" } | { "tipo": "NadaQueEntregar" } | { "tipo": "NadaQueContar" } | { "tipo": "EnPapelera" } | { "tipo": "FueraDePapelera" } | { "tipo": "EsAyudante" } | { "tipo": "SinAgente" } | { "tipo": "YaAbierta" } | { "tipo": "SinAnterior" } | { "tipo": "SinPunto" } | { "tipo": "ImagenInvalida", "dato": string } | { "tipo": "Base", "dato": string };
 
 export type Ventana = { 
 /**
@@ -720,7 +720,37 @@ export type Dictamen = { bien: boolean, hallazgos: Array<string>, };
 
 export type Revisor = "Codigo" | "Seguridad";
 
-export type Formato = "Revision";
+export type Formato = "Revision" | "Recorrido";
+
+export type Recorrido = { resumen: string, pasos: Array<Escala>, 
+/**
+ * Cómo puede comprobarlo la persona.
+ */
+probar: Array<string>, 
+/**
+ * Lo que podría fallar o quedó pendiente.
+ */
+cuidado: Array<string>, };
+
+export type Escala = { titulo: string, porque: string, archivos: Array<Donde>, 
+/**
+ * El nombre de una `Captura` del hilo.
+ */
+captura: string | null, };
+
+export type Donde = { ruta: string, desde: number | null, hasta: number | null, };
+
+export type Captura = { 
+/**
+ * Igual en el antes y en el después.
+ */
+nombre: string, antes: boolean, imagen: number, };
+
+export type Recorrida = { recorrido: Recorrido, 
+/**
+ * Trabajó después de contarlo: puede faltar algo.
+ */
+viejo: boolean, };
 
 export type Candidato = { nombre: string, carpeta: boolean, tokens: number | null, 
 /**

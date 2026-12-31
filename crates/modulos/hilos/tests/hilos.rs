@@ -5,6 +5,7 @@ mod conectores;
 mod encadenar;
 mod imagenes;
 mod instrucciones;
+mod recorrido;
 mod relevo;
 mod seguido;
 mod turnos;

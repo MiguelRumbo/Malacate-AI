@@ -16,6 +16,7 @@ mod manual;
 mod medir;
 mod paquete;
 mod preparar_copia;
+mod recorrido;
 mod repositorio;
 mod resultados;
 mod revisar;
@@ -853,6 +854,18 @@ impl Hilos for ModuloHilos {
             self.0.anunciar(Aviso::Hilo(self.0.repo.hilo(hilo)?));
         }
         Ok(())
+    }
+
+    fn pedir_recorrido(&self, hilo: i64) -> Result<EnCola, ErrorHilos> {
+        self.0.pedir_recorrido(hilo)
+    }
+
+    fn recorrido(&self, hilo: i64) -> Result<Option<Recorrida>, ErrorHilos> {
+        self.0.recorrido(hilo)
+    }
+
+    fn capturas(&self, hilo: i64) -> Result<Vec<Captura>, ErrorHilos> {
+        self.0.capturas(hilo)
     }
 
     fn cambios(&self, hilo: i64, periodo: Periodo) -> Result<Cambios, ErrorHilos> {

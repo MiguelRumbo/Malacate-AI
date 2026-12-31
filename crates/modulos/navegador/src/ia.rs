@@ -185,7 +185,29 @@ fn campos(datos: &Value) -> R<Vec<Campo>> {
     lista.iter().map(campo).collect()
 }
 
+/// El nombre y el momento de una foto.
+pub fn captura(datos: &Value) -> R<(String, &'static str)> {
+    let nombre = una_linea(datos["nombre"].as_str().unwrap_or_default()).chars().take(80).collect::<String>();
+    if nombre.is_empty() {
+        return Err("Falta «nombre»: qué se ve".into());
+    }
+    match datos["momento"].as_str() {
+        Some("antes") => Ok((nombre, "antes")),
+        Some("despues") => Ok((nombre, "después")),
+        _ => Err("«momento» es «antes» o «despues»".into()),
+    }
+}
+
 impl DeIa {
+    /// Con las contraseñas que Malacate escribió a la vista no se toma: en un campo que las muestre quedarían en la imagen.
+    pub fn foto(&self, hilo: i64) -> R<Vec<u8>> {
+        self.aqui(hilo)?;
+        if self.hojas().get(&hilo).is_some_and(|h| !h.escritas.is_empty()) {
+            return Err("Aquí se inició sesión con una contraseña guardada: de esta página no se guardan fotos.".into());
+        }
+        self.ventanas()?.foto(hilo)
+    }
+
     pub fn conectar(&self, ventanas: Arc<dyn Ventanas>) {
         let _ = self.ventanas.set(ventanas);
     }
@@ -258,6 +280,19 @@ impl DeIa {
                 ),
             ),
         ];
+        todas.push(herramienta(
+            "capturar",
+            "Guarda una foto de la página abierta para que la persona compare. Si tu trabajo cambia algo que se ve, \
+             tómala antes de cambiarlo y otra vez al terminar, en la misma pantalla y con el mismo nombre. No te \
+             devuelve la imagen.",
+            objeto(
+                json!({
+                    "nombre": texto("Qué se ve, en pocas palabras: Botón de pago"),
+                    "momento": {"type": "string", "enum": ["antes", "despues"]},
+                }),
+                &["nombre", "momento"],
+            ),
+        ));
         if self.banco.get().is_some_and(|b| b.estado() != EstadoBanco::SinCrear) {
             todas.push(herramienta(
                 "entrar",
@@ -367,6 +402,12 @@ impl DeIa {
                 let que = d.direccion.clone();
                 Ok(hacia(PasoWeb::Abrir, d, que))
             }
+            "capturar" => {
+                captura(datos)?;
+                let aqui = self.aqui(hilo)?;
+                let que = aqui.direccion.clone();
+                Ok(hacia(PasoWeb::Ver, aqui, que))
+            }
             "leer" => {
                 let aqui = self.aqui(hilo)?;
                 let que = aqui.direccion.clone();
@@ -458,6 +499,11 @@ impl DeIa {
             "leer" => {
                 let desde = datos["desde"].as_u64().unwrap_or(1).max(1) as usize - 1;
                 return self.leer(hilo, desde, ENTERO);
+            }
+            "capturar" => {
+                let (nombre, momento) = captura(&datos)?;
+                self.anotar(hilo, format!("Tomó una foto: {nombre}"));
+                return Ok(format!("Guardada la de {momento}: «{nombre}»."));
             }
             "abrir" => {
                 self.lugar(hilo)?;

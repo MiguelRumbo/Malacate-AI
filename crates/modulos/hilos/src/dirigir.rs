@@ -437,7 +437,7 @@ fn en_linea(titulo: &str) -> String {
 }
 
 /// Con la IA, el modelo y el esfuerzo que ya llevaba.
-fn de_seguido(anterior: Option<Envio>, texto: String, modo: Modo) -> Envio {
+pub(crate) fn de_seguido(anterior: Option<Envio>, texto: String, modo: Modo) -> Envio {
     let (ia, modelo, esfuerzo, tarea) =
         anterior.map_or((None, None, None, None), |e| (e.ia, e.modelo, e.esfuerzo, e.tarea));
     Envio { texto, ia, modelo, esfuerzo, modo, tarea, imagenes: Vec::new(), formato: None, revisor: None }

@@ -36,7 +36,8 @@ listos y en qué orden conviene. No unas tú sus ramas ni publiques, salvo que e
 
 const HILO: &str = "Trabajas dentro de Malacate, una app donde varias IAs comparten un proyecto. Este es un hilo: tu \
 propia copia del proyecto, en su rama. Haz solo tu parte y cambia solo los archivos que te tocan; si necesitas otros, \
-dilo en tu respuesta. Al terminar, corre las pruebas que haya, guarda tu trabajo con un commit en esta rama y no lo \
+dilo en tu respuesta. Si tienes «navegador_capturar» y tu cambio se ve en una página, toma la foto de antes al \
+empezar y la de después al terminar. Al terminar, corre las pruebas que haya, guarda tu trabajo con un commit en esta rama y no lo \
 publiques. Tu última respuesta es lo que se entrega al chat principal: di qué hiciste, qué comprobaste y qué falta.";
 
 impl Interno {

@@ -1,11 +1,12 @@
 import { ChevronRight } from "lucide-react";
 import { memo, useContext, type ComponentType, type ReactNode } from "react";
-import type { Evento, Ia, Respuesta as RespuestaPermiso, Solicitud } from "../../contratos";
+import type { Evento, Ia, Recorrido as Dicho, Respuesta as RespuestaPermiso, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { AccionLinea } from "../../ui/AccionLinea";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { NombreIa } from "../../ui/NombreIa";
+import { Recorrido, useCapturas } from "../../ui/Recorrido";
 import { Respuesta } from "../../ui/Respuesta";
 import { Riel } from "../../ui/Riel";
 import { visible } from "../../ui/BloqueGrana";
@@ -53,6 +54,12 @@ function resumen(eventos: Evento[], ques: string[]) {
 function QuienVa({ hilos }: { hilos: number[] }) {
   const trato = useContext(Trato);
   return <>{hilos.map((dato) => trato?.nombreTras({ tipo: "Hilo", dato }) ?? textos.encadenados.otro).join(" y ")}.</>;
+}
+
+/** En la conversación, con las fotos que el hilo tenga. */
+function Contado({ puente, recorrido }: { puente: Puente; recorrido: Dicho }) {
+  const hilo = useContext(Trato)?.hilo;
+  return <Recorrido leer={puente.imagen} recorrido={recorrido} capturas={useCapturas(puente.capturas, hilo ?? 0, recorrido)} />;
 }
 
 function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, LineaPermiso }: Props) {
@@ -116,6 +123,13 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
     cerrar();
     if (c.tipo === "Mensaje") salida.push(<MensajePersona key={numero} texto={c.dato} imagenes={imagenes && <Imagenes puente={puente} ids={imagenes} />} pie={deOtraIa && <small>{textos.equipo.deOtraIa}</small>} />);
     else if (c.tipo === "Agregado") salida.push(<MensajePersona key={numero} texto={c.dato} pie={<small>{textos.seguido.agregado}</small>} />);
+    else if (c.tipo === "Captura")
+      salida.push(
+        <p key={numero} className="hilo-nota">
+          {textos.recorrido.tomada(visible(c.dato.nombre), c.dato.antes)}
+        </p>,
+      );
+    else if (c.tipo === "Recorrido") salida.push(<Contado key={numero} puente={puente} recorrido={c.dato} />);
     else if (c.tipo === "Encargo") salida.push(<MensajePersona key={numero} texto={c.dato} pie={<small>{textos.hilosSolos.delPrincipal}</small>} />);
     else if (c.tipo === "Retoma")
       salida.push(

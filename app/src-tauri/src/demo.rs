@@ -75,6 +75,34 @@ fn texto(que: &str) -> EventoMotor {
 }
 
 /// «corrige» en el objetivo: pide cambios hasta que alguien haya cambiado dos veces el archivo de prueba. «inconforme»: siempre.
+/// Cuenta los cambios de mentira, con las rutas y las fotos que Malacate le nombró.
+fn recorrido(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
+    if !pedido.mensaje.contains("Cuéntame el recorrido") {
+        return None;
+    }
+    let rutas: Vec<&str> =
+        pedido.mensaje.lines().filter_map(|l| l.strip_prefix("- ")?.split(" (+").next()).take(4).collect();
+    let foto = pedido.mensaje.split_once("Capturas que se tomaron: «").and_then(|(_, r)| r.split('»').next());
+    let archivos = |r: &[&str]| r.iter().map(|r| json!({"ruta": r, "desde": 1, "hasta": 3})).collect::<Vec<_>>();
+    let mitad = rutas.len().div_ceil(2);
+    let dicho = json!({
+        "resumen": "La tienda ya dice el total antes de pagar, y los precios se guardan en un solo lugar.",
+        "pasos": [
+            {"titulo": "El botón de pago dice cuánto vas a pagar", "captura": foto, "archivos": archivos(&rutas[..mitad]),
+                "porque": "Antes solo decía «Pagar» y había que buscar el total arriba."},
+            {"titulo": "Los precios viven en un solo archivo", "captura": null, "archivos": archivos(&rutas[mitad..]),
+                "porque": "Estaban repetidos y podían no coincidir. No se nota al usarla."},
+        ],
+        "probar": ["Abre la tienda y agrega dos cosas.", "Mira que el botón diga la suma."],
+        "cuidado": ["No se probó con más de cien artículos."],
+    });
+    let respuesta = match ia {
+        Ia::Claude | Ia::Codex => EventoMotor::ConFormato(dicho.to_string()),
+        _ => texto(&dicho.to_string()),
+    };
+    Some(vec![texto("Leo lo que cambió.\n\n"), respuesta])
+}
+
 fn veredicto(ia: Ia, pedido: &Pedido) -> Option<Vec<EventoMotor>> {
     let mensaje = pedido.mensaje.rsplit("Mensaje actual:").next().unwrap_or_default();
     if !mensaje.contains("VEREDICTO:") {
@@ -362,6 +390,12 @@ fn con_navegador(servidor: Option<&ServidorAyudantes>, mensaje: &str, avisar: &d
         let elemento = palabras.peek().and_then(|n| n.parse::<u64>().ok());
         if que == "entra" {
             pedidos.push(("navegador_entrar", json!({})));
+            continue;
+        }
+        if que == "captura" {
+            let momento = palabras.next().unwrap_or("despues");
+            let nombre = palabras.next().unwrap_or("Portada");
+            pedidos.push(("navegador_capturar", json!({"nombre": nombre, "momento": momento})));
             continue;
         }
         match (que, elemento) {
@@ -659,7 +693,11 @@ impl Motor for Simulada {
             return Ok(Box::new(Turno { pasos, espera: None, vienen: None }));
         }
         let repartido = pedido.ayudantes.as_ref().and_then(|a| con_ayudantes(&pedido.mensaje, a));
-        let pasos_de = || veredicto(self.0, &pedido).unwrap_or_else(|| guion(self.0, &pedido.mensaje));
+        let pasos_de = || {
+            veredicto(self.0, &pedido)
+                .or_else(|| recorrido(self.0, &pedido))
+                .unwrap_or_else(|| guion(self.0, &pedido.mensaje))
+        };
         pasos.extend(repartido.unwrap_or_else(pasos_de));
         Ok(Box::new(Turno { pasos, espera: None, vienen: None }))
     }
