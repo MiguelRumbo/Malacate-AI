@@ -1258,3 +1258,15 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en la app en Linux, con datos de ejemplo:** Aislamiento en claro y en oscuro; elegir ventana en oscuro. Pantalla, 316 de 316. El README ya enseña Aislamiento también en oscuro.
 **Sin comprobar:** Windows, donde dibuja otro navegador.
+
+## 2026-12-31: lo que ya trae cada IA, los conectores de la cuenta y quién manda (RF-119, RF-121 y RF-122)
+
+- [MiguelRumbo] Malacate debe leer, enseñar y dejar usar las skills y conectores que cada IA ya trae, «desde sus servidores»; probarlo con su stack; y saber «cual respeta si la regla de malacate o la de Claude.md».
+- [Claude] Las skills de los plugins le llegan a su IA aunque Malacate la abra sin plugins: se las da como texto → [ADR 0065](adr/0065-lo-que-ya-trae-cada-ia.md). En Windows, Claude encerrada no tenía ninguno de sus plugins.
+- [Claude] Los conectores de la cuenta nacen apagados, se eligen por proyecto y cada uso pregunta → [ADR 0066](adr/0066-conectores-de-la-cuenta.md).
+- [Claude] «Quién manda»: cada archivo completo, o solo lo encendido → [ADR 0067](adr/0067-quien-manda.md). Apagar una regla no se la quitaba a Claude, y ahora se dice.
+- [Claude] Se quita el botón «Buscar» de lo que hay en el equipo: sale solo, y se vuelve a leer al entrar.
+
+**Instalar dev-stack en Linux:** en Claude entraron 10 de 11 plugins a la primera. `impeccable` falló porque se baja por SSH y no había; entra con `git config --global url.https://github.com/.insteadOf git@github.com:`. En Codex, los 10 plugins y 21 agentes de su instalador. En Copilot, 4 de los que se probaron; `c4-skills` no, porque no trae `plugin.json`. `agent-browser` pide aparte su programa, y no se instaló.
+**Comprobado con las CLIs de verdad y un modelo de mentira:** Claude, Codex y Copilot abren y leen `metodo` de dev-stack, en Protegido y en Abierto. Los conectores, con cuentas de mentira.
+**Sin comprobar:** una cuenta de verdad, IAs reales y la app en Windows ([los pasos](guias/probar-lo-que-trae-cada-ia.md)). Antigravity no se pudo instalar.

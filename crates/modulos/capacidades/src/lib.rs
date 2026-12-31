@@ -9,11 +9,11 @@ mod web;
 pub use equipo::Lugares;
 
 use cliente::{Cliente, Encierro};
-use contratos::aislamiento::Aislamiento;
+use contratos::aislamiento::{Aislamiento, Nivel};
 use contratos::capacidades::*;
 use contratos::delegacion::Dicho;
 use contratos::motores::Ia;
-use contratos::permisos::Permisos;
+use contratos::permisos::{Modo, Permisos};
 use nucleo::{Base, ErrorBase, tapar};
 use repositorio::{Fila, FilaSkill};
 use serde::{Deserialize, Serialize};
@@ -241,6 +241,17 @@ impl ModuloCapacidades {
         repositorio::abrio(&self.base, fila.id, nuevas).map_err(de_base)
     }
 
+    /// Cómo se abriría ahí una IA. Sin saberlo, encerrada: es cuando menos carga sola.
+    fn como(&self, proyecto: i64, libre: bool) -> equipo::Como {
+        let encerrada = self.aislamiento.leer(proyecto).map_or(true, |p| p.nivel != Nivel::Abierto);
+        equipo::Como { encerrada, libre }
+    }
+
+    fn hallado(&self, ia: Ia, clase: ClaseDeHallazgo, nombre: &str) -> Option<PathBuf> {
+        let como = equipo::Como { encerrada: true, libre: false };
+        equipo::buscar(&self.lugares, ia, como).into_iter().find(|h| h.es(ia, clase, nombre))?.ruta
+    }
+
     fn no_abrio(&self, id: i64, por: String) -> String {
         let por: String = por.chars().take(2_000).collect();
         let _ = repositorio::fallo(&self.base, id, &por);
@@ -399,14 +410,43 @@ impl Capacidades for ModuloCapacidades {
         repositorio::repartir(&self.base, proyecto, skill, id, ias).map_err(de_base)
     }
 
-    fn en_tu_equipo(&self) -> Vec<EnTuEquipo> {
-        equipo::buscar(&self.lugares).into_iter().map(|(hallado, _)| hallado).collect()
+    fn en_tu_equipo(&self, proyecto: i64) -> Vec<EnTuEquipo> {
+        let como = self.como(proyecto, false);
+        Ia::TODAS.iter().flat_map(|ia| equipo::buscar(&self.lugares, *ia, como)).map(|h| h.visto).collect()
     }
 
     fn sumar_hallada(&self, proyecto: i64, ia: Ia, nombre: &str, ias: &[Ia]) -> Result<i64, ErrorCapacidades> {
-        let suya = |(h, _): &equipo::Hallado| h.ia == ia && h.nombre == nombre && h.clase == ClaseDeHallazgo::Skill;
-        let carpeta = equipo::buscar(&self.lugares).into_iter().find(suya).and_then(|(_, carpeta)| carpeta);
-        self.sumar_skill(proyecto, &carpeta.ok_or(ErrorCapacidades::NoExiste)?, ias)
+        let carpeta = self.hallado(ia, ClaseDeHallazgo::Skill, nombre).ok_or(ErrorCapacidades::NoExiste)?;
+        self.sumar_skill(proyecto, &carpeta, ias)
+    }
+
+    fn agente_hallado(&self, ia: Ia, nombre: &str) -> Option<(PathBuf, String)> {
+        let ruta = self.hallado(ia, ClaseDeHallazgo::Agente, nombre)?;
+        let texto = std::fs::read_to_string(&ruta).ok()?;
+        Some((ruta, texto))
+    }
+
+    fn anotar_cuenta(&self, ia: Ia, hay: &[DeCuenta]) -> Result<(), ErrorCapacidades> {
+        repositorio::anotar_cuenta(&self.base, ia, hay).map_err(de_base)
+    }
+
+    fn de_cuenta(&self, proyecto: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades> {
+        let vista = |(ia, d, usa): (Ia, DeCuenta, bool)| {
+            let DeCuenta { id, nombre, listo, .. } = d;
+            ConectorDeCuenta { ia, id, nombre, listo, usa }
+        };
+        let filas = repositorio::de_cuenta(&self.base, proyecto).map_err(de_base)?;
+        Ok(filas.into_iter().map(vista).collect())
+    }
+
+    fn usar_de_cuenta(&self, proyecto: i64, ia: Ia, id: &str, si: bool) -> Result<(), ErrorCapacidades> {
+        let habia = repositorio::usar_de_cuenta(&self.base, proyecto, ia, id, si).map_err(de_base)?;
+        habia.then_some(()).ok_or(ErrorCapacidades::NoExiste)
+    }
+
+    fn elegidos_de_cuenta(&self, proyecto: i64, ia: Ia) -> Vec<DeCuenta> {
+        let filas = repositorio::de_cuenta(&self.base, proyecto).unwrap_or_default();
+        filas.into_iter().filter(|(suya, d, usa)| *suya == ia && d.listo && *usa).map(|(_, d, _)| d).collect()
     }
 
     fn empezar(&self, hilo: i64, proyecto: i64, ia: Ia) -> Vec<Ofrecida> {
@@ -470,12 +510,26 @@ impl Capacidades for ModuloCapacidades {
         turno.into_iter().flat_map(|t| t.lugares.into_values()).for_each(|l| l.cerrar());
     }
 
-    fn skills_de(&self, proyecto: i64, ia: Ia) -> Vec<SkillDada> {
+    fn skills_de(&self, proyecto: i64, ia: Ia, modo: Modo) -> Vec<SkillDada> {
         let usan = repositorio::en_uso(&self.base, proyecto, true).unwrap_or_default();
         let filas = repositorio::skills(&self.base).unwrap_or_default();
-        let suyas = filas.into_iter().filter(|s| usan.contains(&(s.id, ia)));
-        let dada =
-            |s: FilaSkill| SkillDada { carpeta: self.carpeta_de_skill(s.id), nombre: s.nombre, detalle: s.detalle };
-        suyas.map(dada).filter(|s| s.carpeta.join("SKILL.md").is_file()).collect()
+        let repartida = |s: FilaSkill| {
+            let carpeta = self.carpeta_de_skill(s.id);
+            SkillDada { nombre: s.nombre, detalle: s.detalle, raiz: carpeta.clone(), carpeta }
+        };
+        let repartidas = filas.into_iter().filter(|s| usan.contains(&(s.id, ia))).map(repartida);
+        let mut todas: Vec<SkillDada> = repartidas.filter(|s| s.carpeta.join("SKILL.md").is_file()).collect();
+        // A Claude le llegan todas: no hay que leerlas en cada turno.
+        if ia == Ia::Claude {
+            return todas;
+        }
+        for h in equipo::por_dar(&self.lugares, ia, self.como(proyecto, modo == Modo::SinFreno)) {
+            let (nombre, detalle) = (h.visto.nombre, h.visto.detalle);
+            // Si ya se le repartió la copia, manda esa.
+            if let Some(carpeta) = h.ruta.filter(|_| !todas.iter().any(|s| llano(&s.nombre) == llano(&nombre))) {
+                todas.push(SkillDada { nombre, detalle, carpeta, raiz: h.raiz });
+            }
+        }
+        todas
     }
 }

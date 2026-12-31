@@ -9,6 +9,7 @@ use std::fs;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -129,14 +130,19 @@ impl Permisos for Olvidos {
     }
 }
 
-struct Nada;
+/// `true`: el proyecto trabaja sin bloqueo.
+#[derive(Default)]
+struct Nada(AtomicBool);
 
 impl Aislamiento for Nada {
     fn puede(&self, _: Ia, _: Option<i64>) -> Result<(), String> {
         unreachable!()
     }
     fn leer(&self, _: i64) -> Result<Proteccion, ErrorAislamiento> {
-        unreachable!()
+        let nivel = if self.0.load(Ordering::SeqCst) { Nivel::Abierto } else { Nivel::Protegido };
+        let (soporte, restricciones) = (Soporte::Real("prueba".into()), Restricciones::default());
+        let (sin_ellas, no_abren, intentos) = (Vec::new(), Vec::new(), Vec::new());
+        Ok(Proteccion { restricciones, nivel, soporte, sin_ellas, no_abren, intentos })
     }
     fn cambiar(&self, _: i64, _: Restricciones) -> Result<Proteccion, ErrorAislamiento> {
         unreachable!()
@@ -159,6 +165,7 @@ impl Aislamiento for Nada {
 struct Mundo {
     raiz: TempDir,
     permisos: Arc<Olvidos>,
+    aislamiento: Arc<Nada>,
     modulo: Arc<ModuloCapacidades>,
 }
 
@@ -177,10 +184,15 @@ impl Mundo {
             copilot: casa.join(".copilot"),
             agentes: casa.join(".agents"),
         };
-        let modulo =
-            ModuloCapacidades::abrir(base, permisos.clone(), Arc::new(Nada), &raiz.path().join("datos"), lugares)
-                .unwrap();
-        Self { raiz, permisos, modulo: Arc::new(modulo) }
+        let (aislamiento, datos) = (Arc::new(Nada::default()), raiz.path().join("datos"));
+        let modulo = ModuloCapacidades::abrir(base, permisos.clone(), aislamiento.clone(), &datos, lugares).unwrap();
+        Self { raiz, permisos, aislamiento, modulo: Arc::new(modulo) }
+    }
+
+    fn poner(&self, ruta: &str, texto: &str) {
+        let ruta = self.raiz.path().join("casa").join(ruta);
+        fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+        fs::write(ruta, texto).unwrap();
     }
 
     fn suya(&self, id: i64) -> PathBuf {
@@ -415,7 +427,7 @@ fn rf_50_la_misma_skill_para_las_tres() {
     let id = m.sumar_skill(1, &origen, &[Ia::Claude, Ia::Codex, Ia::Antigravity]).unwrap();
     assert_eq!(m.sumar_skill(1, &origen, &[]), Err(ErrorCapacidades::YaEsta));
     for ia in [Ia::Claude, Ia::Codex, Ia::Antigravity] {
-        let dadas = m.skills_de(1, ia);
+        let dadas = m.skills_de(1, ia, Modo::Auto);
         assert_eq!((dadas[0].nombre.as_str(), dadas[0].detalle.as_str()), ("Recibos", "Escribe recibos"));
         // Lo que cambie después en el original no llega.
         fs::write(origen.join("SKILL.md"), "otra cosa").unwrap();
@@ -423,7 +435,7 @@ fn rf_50_la_misma_skill_para_las_tres() {
         assert!(dadas[0].carpeta.join("guias/formato.md").exists());
     }
     m.repartir(1, Capacidad::Skill(id), &[Ia::Codex]).unwrap();
-    assert!(m.skills_de(1, Ia::Claude).is_empty() && m.skills_de(2, Ia::Codex).is_empty());
+    assert!(m.skills_de(1, Ia::Claude, Modo::Auto).is_empty() && m.skills_de(2, Ia::Codex, Modo::Auto).is_empty());
     m.quitar(Capacidad::Skill(id)).unwrap();
     assert!(m.skills(1).unwrap().is_empty() && origen.join("guias/formato.md").exists());
 }
@@ -455,12 +467,8 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     let mundo = Mundo::nuevo();
     let casa = mundo.raiz.path().join("casa");
     let llave = format!("ghp_{}", "a1B2".repeat(9));
-    let poner = |ruta: &str, texto: String| {
-        let ruta = casa.join(ruta);
-        fs::create_dir_all(ruta.parent().unwrap()).unwrap();
-        fs::write(ruta, texto).unwrap();
-    };
-    assert!(mundo.modulo.en_tu_equipo().is_empty());
+    let poner = |ruta: &str, texto: String| mundo.poner(ruta, &texto);
+    assert!(mundo.modulo.en_tu_equipo(1).is_empty());
     let servidores = json!({
         "github": {"command": "npx", "args": ["-y", "servidor"], "env": {"GITHUB_TOKEN": llave}},
         "pegada": {"command": "npx", "args": ["--token", llave]},
@@ -469,13 +477,12 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
         "viejo": {"type": "sse", "url": "https://ejemplo.test/sse"},
     });
     poner(".claude.json", json!({"mcpServers": servidores, "oauthAccount": {"emailAddress": "x"}}).to_string());
-    poner(".claude/settings.json", json!({"enabledPlugins": {"dev@tienda": true, "viejo@tienda": false}}).to_string());
     poner(
         ".codex/config.toml",
         format!(
             "model = \"x\"\n[mcp_servers.docs]\ncommand = \"uvx\"\nargs = [\"docs\", \"--fast\"]\n\
              [mcp_servers.docs.env]\nDOCS_KEY = \"{llave}\"\n[mcp_servers.\"con.punto\"]\nurl = \"https://x.test\"\nbearer_token_env_var = \"X_LLAVE\"\n\
-             [plugins.\"figma@codex\"]\nenabled = true\n"
+             [tui]\nx = 1\n"
         ),
     );
     skill(&casa.join(".claude/skills/recibos"), "Recibos");
@@ -490,7 +497,7 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     poner(".copilot/mcp-config.json", json!({"mcpServers": {"suyo": {"command": "uvx", "args": ["x"]}}}).to_string());
     skill(&casa.join(".copilot/skills/notas"), "Notas");
 
-    let todo = mundo.modulo.en_tu_equipo();
+    let todo = mundo.modulo.en_tu_equipo(1);
     assert!(!format!("{todo:?}").contains("a1B2"));
     let de = |ia, nombre: &str| todo.iter().find(|h| h.ia == ia && h.nombre == nombre).unwrap();
     let github = de(Ia::Claude, "github").ficha.clone().unwrap();
@@ -513,14 +520,142 @@ fn rf_50_ensena_lo_que_ya_tiene_cada_cli_sin_sus_claves() {
     assert!(de(Ia::OpenCode, "roto").ficha.is_none());
     assert_eq!(de(Ia::Copilot, "suyo").ficha.clone().unwrap().programa, "uvx");
     assert_eq!(de(Ia::Copilot, "Notas").clase, ClaseDeHallazgo::Skill);
-    assert_eq!(de(Ia::Claude, "dev@tienda").clase, ClaseDeHallazgo::Plugin);
-    assert_eq!(de(Ia::Codex, "figma@codex").clase, ClaseDeHallazgo::Plugin);
-    assert!(!todo.iter().any(|h| h.nombre == "viejo@tienda"));
+    assert!(todo.iter().filter(|h| h.clase == ClaseDeHallazgo::Conector).all(|h| h.llega == Llega::PorConfigurar));
 
     mundo.modulo.sumar_hallada(1, Ia::Claude, "Recibos", &[Ia::Codex]).unwrap();
     assert_eq!(mundo.modulo.skills(1).unwrap()[0].ias, [Ia::Codex]);
     let ajena = mundo.modulo.sumar_hallada(1, Ia::Codex, "Recibos", &[]);
     assert_eq!(ajena, Err(ErrorCapacidades::NoExiste));
+}
+
+const SKILL: &str = "---\nname: revisar\ndescription: Revisa un cambio\n---\nHazlo así.";
+const AGENTE: &str = "---\nname: lector\ndescription: Lee código\ntools: Read\n---\nLee.";
+
+/// El mismo plugin en las tres CLIs que tienen, y algo suelto en cada una.
+fn con_plugins(mundo: &Mundo) {
+    let raiz = mundo.raiz.path().join("casa/.claude/plugins/cache/dev/metodo/1");
+    let apagado = mundo.raiz.path().join("casa/.claude/plugins/cache/dev/viejo/1");
+    let instalados =
+        json!({"plugins": {"metodo@dev": [{"installPath": raiz}], "viejo@dev": [{"installPath": apagado}]}});
+    let puestos = json!({"enabledPlugins": {"metodo@dev": true, "viejo@dev": false}}).to_string();
+    mundo.poner(".claude/settings.json", &puestos);
+    mundo.poner(".copilot/settings.json", &puestos);
+    mundo.poner(".claude/plugins/installed_plugins.json", &instalados.to_string());
+    mundo.poner(
+        ".codex/config.toml",
+        "[plugins.\"metodo@dev\"]\nenabled = true\n[plugins.\"viejo@dev\"]\nenabled = false\n",
+    );
+    for base in [
+        ".claude/plugins/cache/dev/metodo/1",
+        ".codex/plugins/cache/dev/metodo/1",
+        ".copilot/installed-plugins/dev/metodo",
+    ] {
+        mundo.poner(&format!("{base}/skills/revisar/SKILL.md"), SKILL);
+        mundo.poner(&format!("{base}/agents/lector.md"), AGENTE);
+        mundo.poner(
+            &format!("{base}/.mcp.json"),
+            r#"{"mcpServers":{"caja":{"command":"node","args":["${CLAUDE_PLUGIN_ROOT}/x.js"]}}}"#,
+        );
+    }
+    mundo.poner(".claude/plugins/cache/dev/viejo/1/skills/vieja/SKILL.md", &SKILL.replace("revisar", "vieja"));
+    mundo.poner(".agents/skills/comun/SKILL.md", &SKILL.replace("revisar", "comun"));
+    mundo.poner(".config/opencode/agent/suyo.md", AGENTE);
+    mundo.poner(".codex/agents/lector.toml", "name = \"lector\"\ndescription = \"Lee código\"\n[x]\nname = \"no\"\n");
+    mundo.poner(".claude/CLAUDE.md", "Responde en español");
+}
+
+#[test]
+fn rf_119_ensena_lo_de_cada_plugin_y_si_le_llega_a_su_ia() {
+    let mundo = Mundo::nuevo();
+    con_plugins(&mundo);
+    let mira = || {
+        let todo = mundo.modulo.en_tu_equipo(1);
+        move |ia, clase, nombre: &str| {
+            let suyo = todo.iter().find(|h| (h.ia, h.clase, h.nombre.as_str()) == (ia, clase, nombre));
+            suyo.map(|h| (h.llega, h.plugin.clone(), h.detalle.clone()))
+        }
+    };
+    use ClaseDeHallazgo::{Agente, Conector, Instrucciones, Skill};
+    let de = mira();
+    let del_plugin = |llega| Some((llega, Some("metodo@dev".to_string()), "Revisa un cambio".to_string()));
+    assert_eq!(de(Ia::Claude, Skill, "metodo:revisar"), del_plugin(Llega::Sola));
+    // Malacate les apaga los plugins, así que se la da él.
+    assert_eq!(de(Ia::Codex, Skill, "metodo:revisar"), del_plugin(Llega::Dada));
+    assert_eq!(de(Ia::Copilot, Skill, "metodo:revisar"), del_plugin(Llega::Dada));
+    assert_eq!(de(Ia::Claude, Skill, "viejo:vieja").unwrap().0, Llega::Apagada);
+    let llega = |ia, clase, nombre| de(ia, clase, nombre).map(|(llega, ..)| llega);
+    assert_eq!(llega(Ia::Claude, Agente, "metodo:lector"), Some(Llega::Sola));
+    assert_eq!(llega(Ia::Codex, Agente, "lector"), Some(Llega::Sola));
+    assert_eq!(llega(Ia::Copilot, Agente, "metodo:lector"), Some(Llega::NoLlega));
+    assert_eq!(llega(Ia::OpenCode, Agente, "lector"), Some(Llega::NoLlega));
+    assert_eq!(llega(Ia::Claude, Instrucciones, "CLAUDE.md"), Some(Llega::Sola));
+    assert_eq!(llega(Ia::Claude, Conector, "caja"), Some(Llega::PorConfigurar));
+    let todo = mundo.modulo.en_tu_equipo(1);
+    let caja = todo.iter().find(|h| h.nombre == "caja" && h.ia == Ia::Claude).unwrap().ficha.clone().unwrap();
+    assert!(caja.argumentos[0].ends_with("metodo/1/x.js") && !caja.argumentos[0].contains('$'));
+    // La compartida la lee la CLI cuando no está encerrada.
+    assert_eq!(llega(Ia::Codex, Skill, "comun"), Some(Llega::Dada));
+    mundo.aislamiento.0.store(true, Ordering::SeqCst);
+    assert_eq!(mira()(Ia::Codex, Skill, "comun").unwrap().0, Llega::Sola);
+
+    let (ruta, texto) = mundo.modulo.agente_hallado(Ia::Claude, "metodo:lector").unwrap();
+    assert!(ruta.ends_with("agents/lector.md") && texto == AGENTE);
+    assert_eq!(mundo.modulo.agente_hallado(Ia::Claude, "../lector"), None);
+}
+
+#[test]
+fn rf_119_le_da_a_cada_ia_las_suyas_que_no_carga_sola() {
+    let mundo = Mundo::nuevo();
+    con_plugins(&mundo);
+    let m = &mundo.modulo;
+    let nombres = |ia, modo| m.skills_de(1, ia, modo).into_iter().map(|s| s.nombre).collect::<Vec<_>>();
+    assert!(nombres(Ia::Claude, Modo::Auto).is_empty(), "a Claude le llegan todas");
+    assert_eq!(nombres(Ia::Codex, Modo::Auto), ["comun", "metodo:revisar"]);
+    let dada = m.skills_de(1, Ia::Codex, Modo::Auto).remove(1);
+    // Puede leer todo el plugin: su skill suele llamar a otras carpetas suyas.
+    assert!(dada.raiz.ends_with("dev/metodo/1") && dada.carpeta.starts_with(&dada.raiz));
+    mundo.aislamiento.0.store(true, Ordering::SeqCst);
+    assert_eq!(nombres(Ia::Codex, Modo::Auto), ["metodo:revisar"]);
+    assert!(nombres(Ia::Codex, Modo::SinFreno).is_empty(), "con Acceso completo carga sus plugins");
+    assert_eq!(nombres(Ia::Copilot, Modo::SinFreno), ["metodo:revisar"]);
+    mundo.aislamiento.0.store(false, Ordering::SeqCst);
+
+    // La copia que ya se repartió no llega dos veces.
+    m.sumar_hallada(1, Ia::Codex, "comun", &[Ia::Codex]).unwrap();
+    let suyas = m.skills_de(1, Ia::Codex, Modo::Auto);
+    assert!(suyas.len() == 2 && suyas[0].carpeta.starts_with(mundo.raiz.path().join("datos/skills")));
+}
+
+#[test]
+fn rf_122_los_conectores_de_la_cuenta_nacen_apagados() {
+    let mundo = Mundo::nuevo();
+    let m = &mundo.modulo;
+    let uno = |id: &str, direccion: &str, listo| DeCuenta {
+        id: id.into(),
+        nombre: format!("Notas {id}"),
+        direccion: direccion.into(),
+        listo,
+    };
+    let hay = [uno("a", "https://a.test", true), uno("b", "https://b.test", false)];
+    m.anotar_cuenta(Ia::Claude, &hay).unwrap();
+    m.anotar_cuenta(Ia::Codex, &[uno("a", "", true)]).unwrap();
+    assert!(m.de_cuenta(1).unwrap().iter().all(|c| !c.usa) && m.elegidos_de_cuenta(1, Ia::Claude).is_empty());
+
+    m.usar_de_cuenta(1, Ia::Claude, "a", true).unwrap();
+    m.usar_de_cuenta(1, Ia::Claude, "b", true).unwrap();
+    // El que no está listo no se pasa, ni a otra IA, ni en otro proyecto.
+    assert_eq!(m.elegidos_de_cuenta(1, Ia::Claude), [hay[0].clone()]);
+    assert!(m.elegidos_de_cuenta(1, Ia::Codex).is_empty() && m.elegidos_de_cuenta(2, Ia::Claude).is_empty());
+    assert_eq!(m.usar_de_cuenta(1, Ia::Claude, "z", true), Err(ErrorCapacidades::NoExiste));
+
+    // Volver a mirar no apaga lo elegido; con otra dirección ya es otro.
+    m.anotar_cuenta(Ia::Claude, &hay).unwrap();
+    assert_eq!(m.elegidos_de_cuenta(1, Ia::Claude).len(), 1);
+    m.anotar_cuenta(Ia::Claude, &[uno("a", "https://otro.test", true)]).unwrap();
+    assert!(m.elegidos_de_cuenta(1, Ia::Claude).is_empty());
+    m.usar_de_cuenta(1, Ia::Claude, "a", true).unwrap();
+    m.usar_de_cuenta(1, Ia::Claude, "a", false).unwrap();
+    assert!(m.elegidos_de_cuenta(1, Ia::Claude).is_empty());
 }
 
 /// Un conector de internet de mentira. Devuelve su dirección y lo que recibió.

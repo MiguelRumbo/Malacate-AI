@@ -348,7 +348,12 @@ pub(crate) mod pruebas {
 
     #[test]
     fn rf_88_reconoce_una_skill_por_su_archivo() {
-        let dada = SkillDada { nombre: "Recibos".into(), detalle: String::new(), carpeta: "/datos/skills/7".into() };
+        let dada = SkillDada {
+            nombre: "Recibos".into(),
+            detalle: String::new(),
+            carpeta: "/datos/skills/7".into(),
+            raiz: "/datos/skills/7".into(),
+        };
         let dadas = [dada];
         let nombre = |ruta: &str, sueltas| skill_de(Path::new(ruta), &dadas, sueltas).map(|c| c.nombre);
         assert_eq!(nombre("/datos/skills/7/SKILL.md", false).as_deref(), Some("Recibos"));

@@ -148,7 +148,7 @@ impl ModuloInstrucciones {
     fn archivos(&self, proyecto: &Proyecto, repo: &Repo) -> R<Vec<ArchivoDeIa>> {
         let huellas = repositorio::huellas(&self.base, proyecto.id, &repo.raiz).map_err(de_base)?;
         let cuentas = repositorio::cuentas(&self.base, proyecto.id, &repo.raiz).map_err(de_base)?;
-        let vista = Vista::de(&repo.raiz);
+        let vista = Vista::de(&repo.raiz).con(self.manda(proyecto.id));
         let lector = |ia: Ia, ruta: &str| {
             let suyas = || cuentas.iter().filter(|c| c.ruta == ruta && c.ia == ia.to_string());
             let veces = |como| suyas().find(|c| c.como == numero(como)).map_or(0, |c| c.veces);
@@ -246,6 +246,8 @@ impl ModuloInstrucciones {
             filtro: None,
             skills: Vec::new(),
             ofrecidas: Vec::new(),
+            de_cuenta: Vec::new(),
+            sin_archivos: false,
             lecturas: Vec::new(),
             imagenes: Vec::new(),
             formato: Some(interprete::ESQUEMA.into()),
@@ -389,6 +391,56 @@ fn de_permisos(error: ErrorPermisos) -> ErrorInstrucciones {
     }
 }
 
+/// Lo encendido que esa IA no carga sola.
+fn dado(filas: impl Iterator<Item = Fila>, vista: &Vista, ia: Ia) -> Option<Dado> {
+    let mut grupos: Vec<(String, Vec<String>)> = Vec::new();
+    for f in filas.filter(|f| f.encendida) {
+        let texto = match f.que {
+            QueDice::Instruccion { texto } => texto,
+            QueDice::Bloqueo { texto, .. } => format!("Prohibido sin permiso de la persona: {texto}"),
+            QueDice::Permiso { .. } | QueDice::Agente(_) => continue,
+        };
+        // Quien ya carga el archivo no lo recibe dos veces. Los ajustes de Claude Code los aplica él.
+        let suyo = ia == Ia::Claude && clase(&f.archivo) == Some(ClaseDeArchivo::Permisos);
+        if suyo || vista.carga(ia, &f.archivo) != Carga::No {
+            continue;
+        }
+        match grupos.iter_mut().find(|(archivo, _)| *archivo == f.archivo) {
+            Some((_, textos)) => textos.push(texto),
+            None => grupos.push((f.archivo, vec![texto])),
+        }
+    }
+    if grupos.is_empty() {
+        return None;
+    }
+    let mut texto = String::from(
+        "Lo que la persona aprobó de los archivos de instrucciones de este proyecto. Respétalo. Lo de una \
+         subcarpeta vale al trabajar en ella. Si un archivo del proyecto dice lo contrario, vale esta lista. \
+         Reemplaza cualquier otra que hayas recibido:\n",
+    );
+    let mut archivos = Vec::new();
+    'todo: for (archivo, textos) in grupos {
+        texto += &format!("De {archivo}:\n");
+        archivos.push(archivo);
+        for t in textos {
+            if texto.len() + t.len() > DADO {
+                texto += "Hay más, que no cupo: lee esos archivos.\n";
+                break 'todo;
+            }
+            texto += &format!("- {t}\n");
+        }
+    }
+    Some(Dado { texto, archivos })
+}
+
+fn de_agentes(error: ErrorAgentes) -> ErrorInstrucciones {
+    match error {
+        ErrorAgentes::YaEsta => ErrorInstrucciones::YaEsta,
+        ErrorAgentes::MuyLargo => ErrorInstrucciones::MuyLargo,
+        otro => ErrorInstrucciones::Fallo(format!("{otro:?}")),
+    }
+}
+
 impl Instrucciones for ModuloInstrucciones {
     fn del_proyecto(&self, id: i64) -> R<DelProyecto> {
         let proyecto = self.proyecto(id)?;
@@ -404,6 +456,7 @@ impl Instrucciones for ModuloInstrucciones {
         // Unos cuatro bytes por token. La CLI suma lo suyo, que Malacate no ve.
         let tokens = if faltan.is_empty() { 0 } else { interprete::mensaje(&faltan).len().div_ceil(4) };
         Ok(DelProyecto {
+            manda: self.manda(id),
             archivos,
             propuestas: self.propuestas(id, &repos)?,
             por_interpretar: faltan.into_iter().map(|f| f.ruta).collect(),
@@ -469,14 +522,27 @@ impl Instrucciones for ModuloInstrucciones {
         repositorio::decir_no(&self.base, proyecto, no).map_err(de_base)
     }
 
+    fn mandar(&self, proyecto: i64, manda: Manda) -> R<()> {
+        repositorio::mandar(&self.base, proyecto, manda == Manda::Encendido).map_err(de_base)
+    }
+
+    fn manda(&self, proyecto: i64) -> Manda {
+        match repositorio::solo_encendido(&self.base, proyecto) {
+            Ok(true) => Manda::Encendido,
+            _ => Manda::Archivos,
+        }
+    }
+
+    fn traer_agente(&self, proyecto: i64, nombre: &str, ruta: &Path, texto: &str) -> R<()> {
+        let entendido = directo::agente(&ruta.to_string_lossy().replace('\\', "/"), texto);
+        let mut ficha = entendido.ok_or(ErrorInstrucciones::NoSeEntendio)?;
+        ficha.nombre = nombre.chars().take(directo::NOMBRE).collect();
+        self.piezas.agentes.crear(proyecto, &ficha).map(drop).map_err(de_agentes)
+    }
+
     fn encender(&self, id: i64, encendida: bool) -> R<()> {
         let f = repositorio::propuesta(&self.base, id).map_err(de_base)?.ok_or(ErrorInstrucciones::NoExiste)?;
         let Piezas { permisos, agentes, .. } = &self.piezas;
-        let de_agentes = |e| match e {
-            ErrorAgentes::YaEsta => ErrorInstrucciones::YaEsta,
-            ErrorAgentes::MuyLargo => ErrorInstrucciones::MuyLargo,
-            otro => ErrorInstrucciones::Fallo(format!("{otro:?}")),
-        };
         let enlace = match (&f.que, encendida) {
             (QueDice::Bloqueo { freno: Some(freno), .. }, true) => match permisos.agregar_freno(f.proyecto, freno) {
                 Ok(regla) => Some(regla.id),
@@ -522,44 +588,8 @@ impl Instrucciones for ModuloInstrucciones {
 
     fn para(&self, sitio: &Sitio, ia: Ia) -> Option<Dado> {
         let filas = repositorio::propuestas(&self.base, sitio.proyecto).ok()?;
-        let vista = Vista::de(&sitio.carpeta);
-        let mut grupos: Vec<(String, Vec<String>)> = Vec::new();
-        for f in filas.into_iter().filter(|f| f.encendida && Path::new(&f.repositorio) == sitio.repositorio) {
-            let texto = match f.que {
-                QueDice::Instruccion { texto } => texto,
-                QueDice::Bloqueo { texto, .. } => format!("Prohibido sin permiso de la persona: {texto}"),
-                QueDice::Permiso { .. } | QueDice::Agente(_) => continue,
-            };
-            // Quien ya carga el archivo no lo recibe dos veces. Los ajustes de Claude Code los aplica él.
-            let suyo = ia == Ia::Claude && clase(&f.archivo) == Some(ClaseDeArchivo::Permisos);
-            if suyo || vista.carga(ia, &f.archivo) != Carga::No {
-                continue;
-            }
-            match grupos.iter_mut().find(|(archivo, _)| *archivo == f.archivo) {
-                Some((_, textos)) => textos.push(texto),
-                None => grupos.push((f.archivo, vec![texto])),
-            }
-        }
-        if grupos.is_empty() {
-            return None;
-        }
-        let mut texto = String::from(
-            "Lo que la persona aprobó de los archivos de instrucciones de este proyecto. Respétalo. Lo de una \
-             subcarpeta vale al trabajar en ella. Esta lista reemplaza cualquier otra que hayas recibido:\n",
-        );
-        let mut archivos = Vec::new();
-        'todo: for (archivo, textos) in grupos {
-            texto += &format!("De {archivo}:\n");
-            archivos.push(archivo);
-            for t in textos {
-                if texto.len() + t.len() > DADO {
-                    texto += "Hay más, que no cupo: lee esos archivos.\n";
-                    break 'todo;
-                }
-                texto += &format!("- {t}\n");
-            }
-        }
-        Some(Dado { texto, archivos })
+        let vista = Vista::de(&sitio.carpeta).con(self.manda(sitio.proyecto));
+        dado(filas.into_iter().filter(|f| Path::new(&f.repositorio) == sitio.repositorio), &vista, ia)
     }
 
     fn anotar(&self, lectura: &Lectura) {
@@ -578,5 +608,49 @@ impl Instrucciones for ModuloInstrucciones {
             Leido { proyecto: sitio.proyecto, repositorio: &sitio.repositorio, ia, turno, como, cuando: ahora() };
         // Perder una cuenta no detiene el trabajo.
         let _ = repositorio::anotar(&self.base, &leido, &rutas);
+    }
+}
+
+#[cfg(test)]
+mod pruebas {
+    use super::*;
+
+    fn fila(archivo: &str, texto: &str, encendida: bool) -> Fila {
+        Fila {
+            id: 1,
+            proyecto: 1,
+            repositorio: String::new(),
+            archivo: archivo.into(),
+            que: QueDice::Instruccion { texto: texto.into() },
+            cita: String::new(),
+            interpretada: true,
+            encendida,
+            enlace: None,
+        }
+    }
+
+    #[test]
+    fn rf_121_con_solo_lo_encendido_claude_recibe_eso_y_no_su_archivo() {
+        let carpeta = tempfile::tempdir().unwrap();
+        for archivo in ["CLAUDE.md", "AGENTS.md"] {
+            std::fs::write(carpeta.path().join(archivo), "Usa pnpm").unwrap();
+        }
+        let da = |ia, manda| {
+            let vista = Vista::de(carpeta.path()).con(manda);
+            let filas = [fila("CLAUDE.md", "Usa pnpm", true), fila("CLAUDE.md", "Habla en inglés", false)];
+            dado(filas.into_iter().chain([fila("AGENTS.md", "Corre las pruebas", true)]), &vista, ia)
+        };
+        // De fábrica carga su archivo completo: solo le falta lo de otro.
+        let completo = da(Ia::Claude, Manda::Archivos).unwrap();
+        assert_eq!(completo.archivos, ["AGENTS.md"]);
+        assert!(completo.texto.contains("dice lo contrario, vale esta lista"));
+        let solo = da(Ia::Claude, Manda::Encendido).unwrap();
+        assert_eq!(solo.archivos, ["CLAUDE.md", "AGENTS.md"]);
+        assert!(solo.texto.contains("Usa pnpm") && !solo.texto.contains("inglés"));
+        // Copilot los carga los dos y Antigravity el suyo, y no hay cómo quitárselos.
+        assert_eq!(da(Ia::Copilot, Manda::Encendido), None);
+        assert_eq!(da(Ia::Antigravity, Manda::Encendido).unwrap().archivos, ["CLAUDE.md"]);
+        // Codex no carga ninguno del proyecto: le da igual.
+        assert_eq!(da(Ia::Codex, Manda::Archivos), da(Ia::Codex, Manda::Encendido));
     }
 }

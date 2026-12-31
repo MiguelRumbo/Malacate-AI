@@ -10,9 +10,19 @@ Un conector da acceso a otro servicio: tus issues, tu base de datos, tus documen
 4. Pon la clave en tu equipo, como se explica abajo, y vuelve a abrir Malacate.
 5. Pulsa **Encender**, revisa qué programa abre y apruébalo solo si confías en quien lo hizo: corre con tus permisos.
 
-Si ya lo tienes en Claude, Codex o Antigravity, **Buscar** lo muestra y «Configurar aquí» llena la ficha por ti.
+Si ya lo tienes en una de tus IAs, sale en **Lo que ya trae cada IA**, y «Configurar aquí» llena la ficha por ti.
 
-La primera vez que una IA use cada herramienta, Malacate te pregunta y te enseña lo que va a mandar.
+La primera vez que una IA use cada herramienta, Malacate te pregunta y te enseña lo que va a mandar. Vale también para los de tu cuenta.
+
+## Los de tu cuenta de Claude o de ChatGPT
+
+Los que conectaste en claude.ai o en ChatGPT no se configuran otra vez:
+
+1. En **Lo que ya trae cada IA**, pulsa Claude o Codex.
+2. Pulsa **Buscar en mi cuenta**. No gasta mensajes.
+3. Enciende los que quieras usar en ese proyecto.
+
+Lo que contesten le llega directo a la IA, así que enciende solo los que necesites. Si uno dice que le falta algo, arréglalo en la página de tu cuenta y busca otra vez.
 
 ## Poner la clave en tu equipo
 

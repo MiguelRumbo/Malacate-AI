@@ -93,25 +93,75 @@ test("RF-50: rf_50_se_agrega_uno_y_un_error_no_borra_lo_escrito", async () => {
   await screen.findByRole("button", { name: t.encender });
 });
 
-test("RF-50: rf_50_buscar_ensena_lo_que_ya_hay_y_lo_trae", async () => {
-  const enTuEquipo: EnTuEquipo[] = [
-    { ia: "Claude", clase: "Conector", nombre: "github", ficha: { ...conector().ficha, nombre: "github" } },
-    { ia: "Claude", clase: "Conector", nombre: "remoto", ficha: null },
-    { ia: "Claude", clase: "Plugin", nombre: "revisor@equipo", ficha: null },
-    { ia: "Codex", clase: "Skill", nombre: "Recibos", ficha: null },
+const suyo = (cambio: Partial<EnTuEquipo> = {}): EnTuEquipo => ({ ia: "Claude", clase: "Skill", nombre: "metodo:revisar", detalle: "Revisa un cambio", plugin: "metodo@dev", llega: "Sola", ficha: null, ...cambio });
+
+test("RF-119: rf_119_ensena_lo_que_ya_trae_cada_ia_y_de_donde", async () => {
+  const enTuEquipo = [
+    suyo({ clase: "Conector", nombre: "github", detalle: "", plugin: null, llega: "PorConfigurar", ficha: { ...conector().ficha, nombre: "github" } }),
+    suyo({ clase: "Conector", nombre: "remoto", detalle: "", plugin: null, llega: "PorConfigurar" }),
+    suyo(),
+    suyo({ clase: "Agente", nombre: "metodo:lector", detalle: "Lee código" }),
+    suyo({ nombre: "viejo:copiar", plugin: "viejo@dev", llega: "Apagada" }),
+    suyo({ ia: "Codex", llega: "Dada" }),
   ];
   const { usuario, puente } = await abrir({ enTuEquipo });
-  expect(puente.enTuEquipo).not.toHaveBeenCalled();
-  await usuario.click(boton(t.buscar));
-  const panel = await screen.findByRole("complementary", { name: t.enEquipo });
-  await within(panel).findByText(t.soloNombre);
-  expect(within(panel).getByText(t.soloDe("Claude"))).toBeTruthy();
-  await usuario.click(boton(`${t.traer}: Recibos`));
-  expect(puente.sumarHallada).toHaveBeenCalledWith(1, "Codex", "Recibos", LAS_TRES);
-  await waitFor(() => expect(within(panel).queryByRole("status")).toBeNull());
-  await usuario.click(boton(`${t.configurar}: github`));
+  // Sin pedirlo: se lee al entrar.
+  await usuario.click(await screen.findByRole("button", { name: /^Claude ?1 skill, 1 agente y 2 conectores$/ }));
+  const panel = within(await screen.findByRole("complementary", { name: t.trae("Claude") }));
+  expect(panel.getByText(`1 skill y 1 agente · ${t.llega.Sola}`)).toBeTruthy();
+  expect(panel.getByText(`1 skill · ${t.llega.Apagada("Claude")}`)).toBeTruthy();
+  expect(panel.getByText(t.soloNombre)).toBeTruthy();
+  await usuario.click(panel.getByText("metodo"));
+  await usuario.click(panel.getByRole("button", { name: `${t.traer}: metodo:lector` }));
+  expect(puente.traerAgente).toHaveBeenCalledWith(1, "Claude", "metodo:lector");
+  expect(await panel.findByText(t.yaEsta)).toBeTruthy();
+  await usuario.click(panel.getByRole("button", { name: `${t.traer}: metodo:revisar` }));
+  expect(puente.sumarHallada).toHaveBeenCalledWith(1, "Claude", "metodo:revisar", LAS_TRES);
+  await waitFor(() => expect(panel.queryByRole("status")).toBeNull());
+  await usuario.click(panel.getByRole("button", { name: `${t.configurar}: github` }));
   expect(screen.getByLabelText<HTMLInputElement>(t.nombre).value).toBe("github");
-  expect(screen.getByLabelText<HTMLTextAreaElement>(t.argumentos).value).toBe("-y\nservidor github");
+
+  await usuario.click(screen.getByRole("button", { name: /^Codex ?1 skill$/ }));
+  expect(within(screen.getByRole("complementary", { name: t.trae("Codex") })).getByText(`1 skill · ${t.llega.Dada}`)).toBeTruthy();
+});
+
+test("RF-119: rf_119_se_busca_entre_muchas", async () => {
+  const muchas = Array.from({ length: 12 }, (_, n) => suyo({ nombre: `metodo:s${n}`, detalle: n === 7 ? "Escribe la documentación" : "Otra" }));
+  const { usuario } = await abrir({ enTuEquipo: muchas });
+  await usuario.click(await screen.findByRole("button", { name: /^Claude ?12 skills$/ }));
+  const panel = within(screen.getByRole("complementary", { name: t.trae("Claude") }));
+  await usuario.type(panel.getByRole("searchbox"), "documentacion");
+  expect(panel.getAllByRole("listitem").map((l) => l.querySelector("strong")!.textContent)).toEqual(["s7"]);
+  await usuario.type(panel.getByRole("searchbox"), "zz");
+  expect(panel.getByText(t.sinCoincidencias)).toBeTruthy();
+});
+
+test("RF-122: rf_122_los_de_la_cuenta_se_buscan_y_se_encienden_uno_por_uno", async () => {
+  const { usuario, puente } = await abrir({ enTuEquipo: [] });
+  await usuario.click(await screen.findByRole("button", { name: new RegExp(`^Codex ?${t.nadaTrae}`) }));
+  expect(puente.buscarDeCuenta).not.toHaveBeenCalled();
+  puente.deCuenta.mockResolvedValue([
+    { ia: "Codex", id: "a", nombre: "Notas", listo: true, usa: false },
+    { ia: "Codex", id: "b", nombre: "Correo", listo: false, usa: false },
+  ]);
+  await usuario.click(boton(t.buscarCuenta));
+  const notas = await screen.findByRole("switch", { name: t.usarDeCuenta("Notas") });
+  expect(notas.getAttribute("aria-checked")).toBe("false");
+  // Al que le falta algo no se puede encender.
+  expect(screen.getByRole<HTMLButtonElement>("switch", { name: t.usarDeCuenta("Correo") }).disabled).toBe(true);
+  await usuario.click(notas);
+  expect(puente.usarDeCuenta).toHaveBeenCalledWith(1, "Codex", "a", true);
+  // Antigravity no tiene conectores en su cuenta.
+  await usuario.click(screen.getByRole("button", { name: /^Antigravity/ }));
+  expect(screen.queryByRole("button", { name: t.buscarCuenta })).toBeNull();
+});
+
+test("RF-122: rf_122_si_no_se_pudo_preguntar_se_dice", async () => {
+  const { usuario, puente } = await abrir();
+  puente.buscarDeCuenta.mockResolvedValue([["Claude", "no está"]]);
+  await usuario.click(await screen.findByRole("button", { name: /^Claude ?No encontré/ }));
+  await usuario.click(boton(t.buscarCuenta));
+  expect((await screen.findByRole("alert")).textContent).toBe(t.noSePudoCuenta("Claude"));
 });
 
 test("RF-50: rf_50_el_permiso_ensena_lo_que_se_manda", async () => {

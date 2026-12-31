@@ -1,6 +1,6 @@
-//! Contrato de `motores`, versión 0.11.0.
+//! Contrato de `motores`, versión 0.12.0.
 
-use crate::capacidades::{Ofrecida, SkillDada};
+use crate::capacidades::{DeCuenta, Ofrecida, SkillDada};
 use crate::permisos::{Accion, Modo};
 use serde::{Deserialize, Serialize};
 use std::fmt;
@@ -103,6 +103,10 @@ pub struct Pedido {
     /// Las skills y las herramientas que le da Malacate: con sus nombres se anota lo que use.
     pub skills: Vec<SkillDada>,
     pub ofrecidas: Vec<Ofrecida>,
+    /// Los conectores de su cuenta que la persona eligió. Sin filtro no se abre ninguno: nadie preguntaría.
+    pub de_cuenta: Vec<DeCuenta>,
+    /// Que la CLI no cargue los archivos de instrucciones del proyecto: Malacate le da lo encendido. La que no puede, los carga.
+    pub sin_archivos: bool,
     /// Carpetas de fuera que puede leer, nunca cambiar.
     pub lecturas: Vec<PathBuf>,
     /// PNG, JPEG o WebP, que la persona mandó con el mensaje.
@@ -288,6 +292,10 @@ pub trait Motor: Send + Sync {
     fn version(&self) -> Result<String, ErrorMotor>;
     fn modelos(&self) -> Result<Vec<Modelo>, ErrorMotor>;
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor>;
+    /// Los conectores que la persona tiene en su cuenta. Abre la CLI y los saluda, sin usar ninguno ni gastar.
+    fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
+        Ok(Vec::new())
+    }
     fn iniciar(&self, pedido: Pedido) -> Result<Box<dyn Sesion>, ErrorMotor>;
 }
 

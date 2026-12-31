@@ -7,7 +7,7 @@ use contratos::reparto::Tarea;
 use nucleo::{cabecera, campo};
 use serde_json::Value;
 
-const NOMBRE: usize = 40;
+pub const NOMBRE: usize = 40;
 
 /// Cada cosa que dice el archivo, con sus palabras exactas si las hay.
 pub fn entender(ruta: &str, clase: ClaseDeArchivo, texto: &str) -> Vec<(QueDice, String)> {
@@ -20,7 +20,7 @@ pub fn entender(ruta: &str, clase: ClaseDeArchivo, texto: &str) -> Vec<(QueDice,
     }
 }
 
-fn agente(ruta: &str, texto: &str) -> Option<Ficha> {
+pub fn agente(ruta: &str, texto: &str) -> Option<Ficha> {
     let (nombre, detalle, cuerpo, herramientas) = if ruta.to_lowercase().ends_with(".toml") {
         let dato = |clave| de_toml(texto, clave);
         (dato("name"), dato("description"), dato("developer_instructions")?, None)

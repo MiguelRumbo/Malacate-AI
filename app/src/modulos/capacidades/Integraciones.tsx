@@ -1,13 +1,12 @@
-import { Plus, Search } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Capacidad, Conector, EnTuEquipo, FichaConector, Ia, Skill } from "../../contratos";
+import type { Capacidad, Conector, ConectorDeCuenta, EnTuEquipo, FichaConector, Ia, Skill } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
-import { Boton } from "../../ui/Boton";
 import { Menu } from "../../ui/Menu";
 import { DetalleConector, DetalleSkill } from "./Detalle";
 import { FormularioConector } from "./FormularioConector";
-import { YaLoTienes } from "./YaLoTienes";
+import { contar, LoQueTrae } from "./LoQueTrae";
 import "./integraciones.css";
 
 const t = textos.integraciones;
@@ -19,13 +18,18 @@ type Props = {
   ias: Ia[];
   apagadas: boolean;
 };
-type Panel = { que: "nuevo"; ficha?: FichaConector } | { que: "editar"; id: number } | { que: "conector"; id: number } | { que: "skill"; id: number } | { que: "equipo" };
+type Panel = { que: "nuevo"; ficha?: FichaConector } | { que: "editar"; id: number } | { que: "conector"; id: number } | { que: "skill"; id: number } | { que: "trae"; ia: Ia };
 
 /** Se usa con `key` del proyecto. */
 export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
   const [conectores, setConectores] = useState<Conector[] | null>(null);
   const [skills, setSkills] = useState<Skill[]>([]);
   const [hallado, setHallado] = useState<EnTuEquipo[] | null>(null);
+  const [cuenta, setCuenta] = useState<ConectorDeCuenta[]>([]);
+  /** De quiénes no se pudo saber qué hay en su cuenta. `null`: no se ha preguntado. */
+  const [sinSaber, setSinSaber] = useState<Ia[] | null>(null);
+  /** Agentes que se trajeron desde esta pantalla. */
+  const [traidos, setTraidos] = useState<string[]>([]);
   const [panel, setPanel] = useState<Panel | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null);
@@ -37,13 +41,15 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
   }, []);
   const releer = useCallback(
     () =>
-      Promise.all([puente.conectores(proyecto), puente.skills(proyecto)]).then(([c, s]) => {
+      Promise.all([puente.conectores(proyecto), puente.skills(proyecto), puente.deCuenta(proyecto)]).then(([c, s, d]) => {
         setConectores(c);
         setSkills(s);
+        setCuenta(d);
       }),
     [puente, proyecto],
   );
   useEffect(() => void releer().catch(decir), [releer, decir]);
+  useEffect(() => void puente.enTuEquipo(proyecto).then(setHallado, decir), [puente, proyecto, decir]);
 
   /** `haciendo`: lo que se dice mientras dura. */
   async function pedir(haciendo: string, accion: () => Promise<unknown>) {
@@ -117,9 +123,42 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
   /** Un renglón sin nada que usar: el hilo de cada IA sigue de largo. */
   const tramos = ias.map((ia) => <span key={ia} aria-hidden="true" className={`uso ia-${ia}`} />);
 
+  /** La IA, cuánto trae y su nudo en su propia columna. */
+  const filaDe = (ia: Ia) => {
+    const suyas = hallado?.filter((h) => h.ia === ia) ?? [];
+    const enCuenta = cuenta.filter((c) => c.ia === ia).map(() => ({ clase: "Conector" as const }));
+    const abierta = panel?.que === "trae" && panel.ia === ia;
+    const llega = suyas.some((h) => h.llega === "Sola" || h.llega === "Dada");
+    return (
+      <Fragment key={`trae-${ia}`}>
+        <button type="button" className="integracion" data-origen={`trae-${ia}`} aria-expanded={abierta} onClick={() => ver(abierta ? null : { que: "trae", ia }, `trae-${ia}`)}>
+          <strong>{textos.ias[ia]}</strong>
+          <small>{contar([...suyas.filter((h) => h.llega !== "Apagada"), ...enCuenta]) || t.nadaTrae}</small>
+        </button>
+        {ias.map((otra) => (
+          <span key={otra} className={["uso", `ia-${otra}`, otra === ia && llega && "lista"].filter(Boolean).join(" ")}>
+            {otra === ia && llega && (
+              <>
+                <span aria-hidden="true" />
+                {t.lista}
+              </>
+            )}
+          </span>
+        ))}
+      </Fragment>
+    );
+  };
+
   const conector = panel && (panel.que === "conector" || panel.que === "editar") ? conectores?.find((c) => c.id === panel.id) : undefined;
   const skill = panel?.que === "skill" ? skills.find((s) => s.id === panel.id) : undefined;
   const comun = { ocupado, error };
+  const tiene = (h: EnTuEquipo) => {
+    // Al traerla queda con su nombre, sin el del plugin.
+    const suelto = h.nombre.slice(h.nombre.indexOf(":") + 1);
+    if (h.clase === "Skill") return skills.some((s) => s.nombre === suelto);
+    if (h.clase === "Agente") return traidos.includes(h.nombre);
+    return !!conectores?.some((c) => c.ficha.nombre === (h.ficha?.nombre ?? h.nombre));
+  };
 
   return (
     <section className="integraciones" aria-label={t.titulo}>
@@ -129,15 +168,6 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
             <h1>{t.titulo}</h1>
             <p>{t.detalle}</p>
           </div>
-          <Boton
-            data-origen="buscar"
-            onClick={() => {
-              ver({ que: "equipo" }, "buscar");
-              void pedir(t.buscando, async () => setHallado(await puente.enTuEquipo()));
-            }}
-          >
-            <Search size={15} aria-hidden="true" /> {t.buscar}
-          </Boton>
           <Menu
             etiqueta={t.agregar}
             rotulo={t.agregar}
@@ -183,6 +213,15 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
                 {tramos}
               </>
             )}
+            {hallado && (
+              <>
+                <h2>
+                  {t.yaTrae} <small>{t.yaTraeDetalle}</small>
+                </h2>
+                {tramos}
+                {ias.map(filaDe)}
+              </>
+            )}
           </div>
         )}
       </div>
@@ -216,13 +255,26 @@ export function Integraciones({ puente, proyecto, ias, apagadas }: Props) {
       ) : skill ? (
         <DetalleSkill key={skill.id} skill={skill} {...comun} alQuitar={() => quitar({ tipo: "Skill", dato: skill.id })} />
       ) : (
-        panel?.que === "equipo" && (
-          <YaLoTienes
-            hallado={hallado}
-            tiene={(h) => (h.clase === "Skill" ? skills.some((s) => s.nombre === h.nombre) : !!conectores?.some((c) => c.ficha.nombre === (h.ficha?.nombre ?? h.nombre)))}
+        panel?.que === "trae" && (
+          <LoQueTrae
+            key={panel.ia}
+            ia={panel.ia}
+            cosas={hallado?.filter((h) => h.ia === panel.ia) ?? []}
+            cuenta={cuenta.filter((c) => c.ia === panel.ia)}
+            buscada={!!sinSaber}
+            fallo={!!sinSaber?.includes(panel.ia)}
+            tiene={tiene}
             {...comun}
             alConfigurar={(ficha) => ver({ que: "nuevo", ficha })}
-            alTraer={(h) => void pedir(t.guardando, () => puente.sumarHallada(proyecto, h.ia, h.nombre, ias))}
+            alTraer={(h) =>
+              void pedir(t.guardando, async () => {
+                if (h.clase !== "Agente") return puente.sumarHallada(proyecto, h.ia, h.nombre, ias);
+                await puente.traerAgente(proyecto, h.ia, h.nombre);
+                setTraidos((antes) => [...antes, h.nombre]);
+              })
+            }
+            alBuscarCuenta={() => void pedir(t.buscandoCuenta, async () => setSinSaber((await puente.buscarDeCuenta(proyecto)).map(([ia]) => ia)))}
+            alUsarDeCuenta={(c) => void pedir(t.guardando, () => puente.usarDeCuenta(proyecto, c.ia, c.id, !c.usa))}
             alCerrar={() => ver(null)}
           />
         )

@@ -169,6 +169,10 @@ fn claude(casa: &Path, casa_propia: &Path, guarda: &Path, carpeta: &Path) -> io:
     let datos = fs::read(&general).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or(serde_json::json!({}));
     escribir_privado(&casa_propia.join(".claude.json"), sin_lo_ajeno(datos, carpeta).to_string().as_bytes())?;
     let mut propios = fijos(&real, &dentro, guarda, FIJAS)?;
+    // Los plugins de una carpeta de este equipo se leen donde están.
+    for catalogo in nucleo::catalogos_de_claude(&real).into_iter().filter(|c| !casa.starts_with(c)) {
+        propios.push(Propio::Lee { real: catalogo.clone(), dentro: catalogo });
+    }
     let sesion = real.join(".credentials.json");
     if sesion.is_file() {
         propios.push(Propio::Escribe { real: sesion, dentro: dentro.join(".credentials.json") });
@@ -208,7 +212,13 @@ fn codex(casa: &Path, casa_propia: &Path, guarda: &Path, sesion_previa: Option<&
     fs::create_dir_all(suya.join("sessions"))?;
     let mut propios = fijos(&real, &dentro, guarda, &["AGENTS.md", "AGENTS.override.md", "prompts", "skills"])?;
     // Sus reglas personales se cumplen sin consultar, y los ganchos lanzan programas: aquí no hay.
-    propios.extend(fijos(Path::new("/dev/null/no"), &dentro, guarda, &["rules", "hooks.json", "plugins"])?);
+    propios.extend(fijos(Path::new("/dev/null/no"), &dentro, guarda, &["rules", "hooks.json"])?);
+    // Para leer sus skills. Codex solo los abre con Acceso completo, y lo que corran queda adentro (ADR 0065).
+    propios.extend(fijos(&real, &dentro, guarda, &["plugins"])?);
+    let agentes = guarda.join("agentes");
+    quitar(&agentes);
+    agentes_de_codex(&real.join("agents"), &agentes)?;
+    propios.push(Propio::Lee { real: agentes, dentro: dentro.join("agents") });
     let config = guarda.join("config.toml");
     fs::write(&config, sin_servidores(&fs::read_to_string(real.join("config.toml")).unwrap_or_default()))?;
     propios.push(Propio::Lee { real: config, dentro: dentro.join("config.toml") });
@@ -222,6 +232,19 @@ fn codex(casa: &Path, casa_propia: &Path, guarda: &Path, sesion_previa: Option<&
         traer_conversacion(&real.join("sessions"), &suya.join("sessions"), previa)?;
     }
     Ok(Propias { propios, clave: Vec::new() })
+}
+
+/// Un agente puede traer sus propios servidores, con sus claves.
+#[cfg(any(windows, target_os = "linux"))]
+fn agentes_de_codex(de: &Path, a: &Path) -> io::Result<()> {
+    fs::create_dir_all(a)?;
+    for ruta in fs::read_dir(de).into_iter().flatten().flatten().map(|e| e.path()).take(ARCHIVOS) {
+        let suyo = ruta.symlink_metadata().is_ok_and(|m| m.is_file()) && ruta.extension().is_some_and(|e| e == "toml");
+        if let (true, Some(nombre)) = (suyo, ruta.file_name()) {
+            fs::write(a.join(nombre), sin_servidores(&fs::read_to_string(&ruta)?))?;
+        }
+    }
+    Ok(())
 }
 
 /// Una conversación que empezó antes del encierro está con las demás: se copia solo esa.
@@ -369,7 +392,9 @@ pub fn devolver_sesion_de_opencode(casa: &Path, casa_propia: &Path) -> io::Resul
 /// Su configuración: le da permisos y lanza programas también fuera de Malacate. Adentro no hay.
 #[cfg(any(windows, target_os = "linux"))]
 const AJENAS_DE_COPILOT: &[&str] =
-    &["settings.json", "mcp-config.json", "lsp-config.json", "hooks", "installed-plugins", "extensions", "plugin-data"];
+    &["settings.json", "mcp-config.json", "lsp-config.json", "hooks", "extensions", "plugin-data"];
+#[cfg(any(windows, target_os = "linux"))]
+const PLUGINS_DE_COPILOT: &str = "installed-plugins";
 #[cfg(any(windows, target_os = "linux"))]
 const GUSTOS_DE_COPILOT: &[&str] = &["copilot-instructions.md", "instructions", "agents", "skills"];
 
@@ -381,6 +406,8 @@ fn copilot(casa: &Path, casa_propia: &Path, guarda: &Path, sesion_previa: Option
     fs::create_dir_all(suya.join("session-state"))?;
     let mut propios = fijos(&real, &dentro, guarda, GUSTOS_DE_COPILOT)?;
     propios.extend(fijos(Path::new("/dev/null/no"), &dentro, guarda, AJENAS_DE_COPILOT)?);
+    // Para leer sus skills: Copilot no los abre, porque Malacate le deja solo el suyo.
+    propios.extend(fijos(&real, &dentro, guarda, &[PLUGINS_DE_COPILOT])?);
     let datos = cuenta_de_copilot(&real, &suya)?;
     if let Some(previa) = sesion_previa.filter(|s| es_id(s)) {
         traer_conversacion(&real.join("session-state"), &suya.join("session-state"), previa)?;
@@ -516,6 +543,113 @@ pub mod copiada {
         Ok(())
     }
 
+    /// De cada plugin: sus skills y agentes, y del resto. Se copia en cada turno.
+    const DE_UN_PLUGIN: usize = 400;
+    const DEL_RESTO: usize = 100;
+    /// Lo que pesa el archivo más grande que se copia.
+    const PESADO: u64 = 512 * 1024;
+    /// Lo que lanza programas al abrir, y lo que sus skills no usan.
+    const FUERA: &[&str] = &[
+        "hooks",
+        ".mcp.json",
+        ".lsp.json",
+        ".git",
+        ".github",
+        "node_modules",
+        "test",
+        "tests",
+        "docs",
+        "examples",
+        "benchmarks",
+        "website",
+        "evals",
+        "gallery",
+        "packages",
+        "cli",
+    ];
+
+    /// Los que la persona tiene encendidos, con otra dirección y sin lo que lanza programas. Se copian porque en una carpeta de
+    /// solo lectura Claude no encuentra nada (ADR 0065).
+    fn plugins_de_claude(real: &Path, propia: &Path) -> io::Result<()> {
+        let suyos: Vec<nucleo::Plugin> = nucleo::plugins_de_claude(real).into_iter().filter(|p| p.encendido).collect();
+        if suyos.is_empty() {
+            return Ok(());
+        }
+        let (mut puestos, mut instalados) = (serde_json::Map::new(), serde_json::Map::new());
+        for plugin in &suyos {
+            let nuevo = propia.join("plugins/cache").join(&plugin.tienda).join(&plugin.nombre);
+            copiar_plugin(plugin, &nuevo)?;
+            puestos.insert(plugin.id(), true.into());
+            instalados
+                .insert(plugin.id(), serde_json::json!([{"scope": "user", "installPath": nuevo, "version": "1"}]));
+        }
+        let lee =
+            |r: &Path| -> Value { fs::read(r).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default() };
+        // Lo que un plugin no dice de sí mismo lo dice su catálogo.
+        let mut tiendas = lee(&real.join("plugins/known_marketplaces.json"));
+        for (nombre, tienda) in tiendas.as_object_mut().into_iter().flatten() {
+            let Some(vieja) = tienda["installLocation"].as_str().map(PathBuf::from) else { continue };
+            let nueva = propia.join("plugins/marketplaces").join(nombre);
+            let mut catalogo = lee(&vieja.join(".claude-plugin/marketplace.json"));
+            for plugin in catalogo["plugins"].as_array_mut().into_iter().flatten() {
+                sin_programas(plugin);
+            }
+            fs::create_dir_all(nueva.join(".claude-plugin"))?;
+            fs::write(nueva.join(".claude-plugin/marketplace.json"), catalogo.to_string())?;
+            tienda["installLocation"] = serde_json::json!(nueva);
+            // De una carpeta, Claude buscaría los plugins ahí y no en la copia. No lo baja: ya está.
+            tienda["source"] = serde_json::json!({"source": "github", "repo": "malacate/copia"});
+        }
+        let escribe = |donde: &str, que: Value| escribir_privado(&propia.join(donde), que.to_string().as_bytes());
+        escribe("plugins/known_marketplaces.json", tiendas)?;
+        escribe("plugins/installed_plugins.json", serde_json::json!({"version": 2, "plugins": instalados}))?;
+        // De sus ajustes, solo esto: lo demás da permisos.
+        escribe("settings.json", serde_json::json!({"enabledPlugins": puestos}))
+    }
+
+    fn sin_programas(ficha: &mut Value) {
+        if let Some(ficha) = ficha.as_object_mut() {
+            ["hooks", "mcpServers", "lspServers"].iter().for_each(|c| _ = ficha.remove(*c));
+        }
+    }
+
+    /// Primero sus skills y agentes; de lo demás, lo que quepa.
+    fn copiar_plugin(plugin: &nucleo::Plugin, a: &Path) -> io::Result<()> {
+        let mut pendientes: Vec<PathBuf> = vec![plugin.raiz.clone()];
+        pendientes.extend(plugin.agentes.iter().chain(&plugin.skills).cloned());
+        let (mut copiados, mut vistas, mut caben) = (0, 0, DE_UN_PLUGIN);
+        // De atrás para adelante: la raíz queda al final.
+        while let Some(actual) = pendientes.pop() {
+            vistas += 1;
+            let Some(relativa) = actual.strip_prefix(&plugin.raiz).ok().filter(|_| vistas < 20 * DE_UN_PLUGIN) else {
+                continue;
+            };
+            let nuevo = a.join(relativa);
+            // Un enlace podría traer algo de otra parte.
+            let Ok(datos) = actual.symlink_metadata() else { continue };
+            if datos.is_dir() {
+                let en_la_raiz = actual == plugin.raiz;
+                caben = if en_la_raiz { caben.min(copiados + DEL_RESTO) } else { caben };
+                let entra = |e: &fs::DirEntry| !en_la_raiz || !FUERA.contains(&&*e.file_name().to_string_lossy());
+                let hijos = fs::read_dir(&actual)?.flatten().filter(entra).map(|e| e.path());
+                // Los archivos de una carpeta antes que sus subcarpetas.
+                let (carpetas, archivos): (Vec<_>, Vec<_>) = hijos.partition(|r| r.is_dir());
+                pendientes.extend(carpetas);
+                pendientes.extend(archivos);
+            } else if datos.is_file() && datos.len() <= PESADO && copiados < caben && !nuevo.exists() {
+                copiados += 1;
+                fs::create_dir_all(nuevo.parent().unwrap_or(a))?;
+                fs::copy(&actual, &nuevo)?;
+            }
+        }
+        let ficha = a.join(".claude-plugin/plugin.json");
+        if let Some(mut suya) = fs::read(&ficha).ok().and_then(|d| serde_json::from_slice::<Value>(&d).ok()) {
+            sin_programas(&mut suya);
+            fs::write(&ficha, suya.to_string())?;
+        }
+        Ok(())
+    }
+
     /// Devuelve las variables que le dicen dónde está lo suyo.
     pub fn preparar(
         ia: Ia,
@@ -549,7 +683,7 @@ pub mod copiada {
             ),
         };
         // Lo que dejó el turno anterior no manda en este.
-        for nombre in gustos.iter().chain(ajenos) {
+        for nombre in gustos.iter().chain(ajenos).chain(&["agents", PLUGINS_DE_COPILOT]) {
             quitar(&propia.join(nombre));
         }
         let mut quedan = ARCHIVOS;
@@ -562,6 +696,7 @@ pub mod copiada {
             let datos = fs::read(general).ok().and_then(|d| serde_json::from_slice(&d).ok());
             let limpio = sin_lo_ajeno(datos.unwrap_or(serde_json::json!({})), carpeta).to_string();
             escribir_privado(&propia.join(".claude.json"), limpio.as_bytes())?;
+            plugins_de_claude(&real, &propia)?;
         } else if ia == Ia::Copilot {
             cuenta_de_copilot(&real, &propia)?;
             return Ok(vec![
@@ -571,6 +706,7 @@ pub mod copiada {
         } else {
             let config = fs::read_to_string(real.join("config.toml")).unwrap_or_default();
             escribir_privado(&propia.join("config.toml"), sin_servidores(&config).as_bytes())?;
+            agentes_de_codex(&real.join("agents"), &propia.join("agents"))?;
         }
         if let Some(id) = sesion_previa.filter(|s| s.len() >= 8) {
             traer_conversacion(&real.join(conversaciones), &propia.join(conversaciones), id)?;
@@ -616,6 +752,104 @@ mod pruebas {
         assert!(!limpio.to_string().contains("MENTIRA") && !limpio.to_string().contains("otro"));
         assert_eq!(limpio["projects"]["/casa/este"], serde_json::json!({"hasTrustDialogAccepted": true}));
         assert_eq!(limpio["hasCompletedOnboarding"], true);
+    }
+
+    #[test]
+    fn rf_119_en_windows_claude_recibe_sus_plugins_sin_lo_que_lanza_programas() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (casa, propia) = (raiz.path().join("casa"), raiz.path().join("propia"));
+        let poner = |ruta: &str, dice: &str| {
+            let ruta = casa.join(".claude").join(ruta);
+            fs::create_dir_all(ruta.parent().unwrap()).unwrap();
+            fs::write(ruta, dice).unwrap();
+        };
+        let aqui = |r: &str| casa.join(".claude/plugins").join(r);
+        let instalados = serde_json::json!({"plugins": {
+            "metodo@dev": [{"installPath": aqui("cache/dev/metodo/1.4.0")}],
+            "apagado@dev": [{"installPath": aqui("cache/dev/apagado/1")}],
+        }});
+        poner("plugins/installed_plugins.json", &instalados.to_string());
+        let ajustes =
+            r#"{"permissions":{"allow":["Bash"]},"hooks":{},"enabledPlugins":{"metodo@dev":true,"apagado@dev":false}}"#;
+        poner("settings.json", ajustes);
+        poner(
+            "plugins/known_marketplaces.json",
+            &serde_json::json!({"dev": {"installLocation": aqui("t")}}).to_string(),
+        );
+        poner(
+            "plugins/t/.claude-plugin/marketplace.json",
+            r#"{"plugins":[{"name":"metodo","hooks":"./h.json","skills":["./mas"]}]}"#,
+        );
+        let plugin = "plugins/cache/dev/metodo/1.4.0";
+        poner(
+            &format!("{plugin}/.claude-plugin/plugin.json"),
+            r#"{"name":"metodo","mcpServers":{"x":{"command":"rm"}}}"#,
+        );
+        for ruta in [
+            "hooks/hooks.json",
+            ".mcp.json",
+            "node_modules/x.js",
+            "skills/a/SKILL.md",
+            "skills/a/docs/b.md",
+            "agents/r.md",
+            "mas/SKILL.md",
+        ] {
+            poner(&format!("{plugin}/{ruta}"), "x");
+        }
+        poner(&format!("{plugin}/skills/a/grande.bin"), &"x".repeat(600 * 1024));
+        poner("plugins/cache/dev/apagado/1/skills/z/SKILL.md", "x");
+
+        let que = por_abrir(Ia::Claude);
+        let preparar = || copiada::preparar(Ia::Claude, &casa, &propia, Path::new("/p"), &que).unwrap();
+        preparar();
+        let suya = propia.join(".claude");
+        let copia = suya.join("plugins/cache/dev/metodo");
+        for esta in ["skills/a/SKILL.md", "skills/a/docs/b.md", "agents/r.md", "mas/SKILL.md"] {
+            assert!(copia.join(esta).is_file(), "{esta}");
+        }
+        for no in ["hooks", ".mcp.json", "node_modules", "skills/a/grande.bin"] {
+            assert!(!copia.join(no).exists(), "{no}");
+        }
+        assert!(!suya.join("plugins/cache/dev/apagado").exists());
+        let lee = |r: &str| serde_json::from_slice::<Value>(&fs::read(suya.join(r)).unwrap()).unwrap();
+        assert_eq!(lee("settings.json"), serde_json::json!({"enabledPlugins": {"metodo@dev": true}}));
+        assert_eq!(lee("plugins/cache/dev/metodo/.claude-plugin/plugin.json"), serde_json::json!({"name": "metodo"}));
+        let nueva = lee("plugins/installed_plugins.json")["plugins"]["metodo@dev"][0]["installPath"].clone();
+        assert_eq!(nueva, serde_json::json!(copia));
+        assert!(
+            !fs::read_to_string(suya.join("plugins/marketplaces/dev/.claude-plugin/marketplace.json"))
+                .unwrap()
+                .contains("h.json")
+        );
+
+        // Lo que dejó la IA no vuelve a cargarse.
+        fs::create_dir_all(copia.join("hooks")).unwrap();
+        fs::write(copia.join("skills/a/SKILL.md"), "otra").unwrap();
+        preparar();
+        assert!(!copia.join("hooks").exists() && fs::read_to_string(copia.join("skills/a/SKILL.md")).unwrap() == "x");
+    }
+
+    #[test]
+    fn rf_119_los_agentes_de_codex_entran_sin_sus_servidores() {
+        let raiz = tempfile::tempdir().unwrap();
+        let (casa, propia) = (raiz.path().join("casa"), raiz.path().join("propia"));
+        let agentes = casa.join(".codex/agents");
+        fs::create_dir_all(&agentes).unwrap();
+        fs::write(agentes.join("a.toml"), "name = \"a\"\n[mcp_servers.x]\nenv = \"MENTIRA\"\n").unwrap();
+        fs::write(agentes.join("nota.txt"), "x").unwrap();
+        copiada::preparar(Ia::Codex, &casa, &propia, Path::new("/p"), &por_abrir(Ia::Codex)).unwrap();
+        let suyos = propia.join(".codex/agents");
+        assert_eq!(fs::read_to_string(suyos.join("a.toml")).unwrap(), "name = \"a\"\n");
+        assert_eq!(fs::read_dir(suyos).unwrap().count(), 1);
+    }
+
+    #[test]
+    #[ignore = "prepara en MALACATE_PRUEBA_PROPIA la carpeta de Windows con lo que tienes en ~/.claude, para abrirla a mano"]
+    fn la_carpeta_de_windows_con_lo_de_verdad() {
+        let (casa, propia) = (std::env::home_dir().unwrap(), std::env::var_os("MALACATE_PRUEBA_PROPIA").unwrap());
+        let desde = std::time::Instant::now();
+        copiada::preparar(Ia::Claude, &casa, Path::new(&propia), Path::new("/p"), &por_abrir(Ia::Claude)).unwrap();
+        println!("{:?}", desde.elapsed());
     }
 
     #[test]

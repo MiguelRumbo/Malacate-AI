@@ -318,4 +318,7 @@ stateDiagram-v2
 - [0055: Un hilo puede quedar encargado de su pull request](adr/0055-vigilar-un-pull-request.md)
 - [0056: Una comprobación que GitHub no empezó no es un fallo](adr/0056-lo-que-github-no-empezo.md)
 - [0057: La tarjeta de video se mide sin librerías nuevas](adr/0057-medir-la-tarjeta-de-video.md)
+- [0065: Lo que ya trae cada IA se enseña, y le llega aunque trabaje encerrada](adr/0065-lo-que-ya-trae-cada-ia.md)
+- [0066: Los conectores de la cuenta de cada IA se eligen por proyecto](adr/0066-conectores-de-la-cuenta.md)
+- [0067: Qué regla vale cuando Malacate y los archivos se contradicen](adr/0067-quien-manda.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)
