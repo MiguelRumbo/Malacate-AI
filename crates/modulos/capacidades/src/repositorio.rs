@@ -1,7 +1,7 @@
 //! Todo el SQL del módulo.
 
 use crate::Definicion;
-use contratos::capacidades::FichaConector;
+use contratos::capacidades::{DeCuenta, FichaConector};
 use contratos::motores::Ia;
 use nucleo::rusqlite::types::Type;
 use nucleo::rusqlite::{self, Connection, OptionalExtension, Row};
@@ -10,7 +10,8 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 /// `aprobada` es lo que la persona vio al encender: si no es lo que se abriría hoy, está apagado.
-const PASOS: &[&str] = &["CREATE TABLE conectores (
+const PASOS: &[&str] = &[
+    "CREATE TABLE conectores (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     ficha TEXT NOT NULL,
     aprobada TEXT,
@@ -29,7 +30,22 @@ CREATE TABLE capacidades_en_uso (
     id INTEGER NOT NULL,
     ia TEXT NOT NULL,
     PRIMARY KEY (proyecto, skill, id, ia)
-)"];
+)",
+    "CREATE TABLE de_cuenta (
+    ia TEXT NOT NULL,
+    id TEXT NOT NULL,
+    nombre TEXT NOT NULL,
+    direccion TEXT NOT NULL,
+    listo INTEGER NOT NULL,
+    PRIMARY KEY (ia, id)
+);
+CREATE TABLE de_cuenta_en_uso (
+    proyecto INTEGER NOT NULL,
+    ia TEXT NOT NULL,
+    id TEXT NOT NULL,
+    PRIMARY KEY (proyecto, ia, id)
+)",
+];
 
 pub struct Fila {
     pub id: i64,
@@ -165,5 +181,61 @@ pub fn en_uso(base: &Base, proyecto: i64, skill: bool) -> R<Vec<(i64, Ia)>> {
         c.prepare("SELECT id, ia FROM capacidades_en_uso WHERE proyecto = ?1 AND skill = ?2 ORDER BY ia")?
             .query_map((proyecto, skill), |f| Ok((f.get(0)?, de_texto(f, 1)?)))?
             .collect()
+    })
+}
+
+/// El que cambió de dirección ya no es el que la persona eligió.
+pub fn anotar_cuenta(base: &Base, ia: Ia, hay: &[DeCuenta]) -> R<()> {
+    base.con(|c| {
+        let (cambio, ia) = (c.transaction()?, texto(&ia)?);
+        for (id, direccion) in cambio
+            .prepare("SELECT id, direccion FROM de_cuenta WHERE ia = ?1")?
+            .query_map([&ia], |f| Ok((f.get::<_, String>(0)?, f.get::<_, String>(1)?)))?
+            .collect::<rusqlite::Result<Vec<_>>>()?
+        {
+            if !hay.iter().any(|d| (&d.id, &d.direccion) == (&id, &direccion)) {
+                cambio.execute("DELETE FROM de_cuenta_en_uso WHERE ia = ?1 AND id = ?2", (&ia, id))?;
+            }
+        }
+        cambio.execute("DELETE FROM de_cuenta WHERE ia = ?1", [&ia])?;
+        for d in hay {
+            cambio.execute(
+                "INSERT OR IGNORE INTO de_cuenta VALUES (?1, ?2, ?3, ?4, ?5)",
+                (&ia, &d.id, &d.nombre, &d.direccion, d.listo),
+            )?;
+        }
+        cambio.commit()
+    })
+}
+
+/// Con si ese proyecto los usa.
+pub fn de_cuenta(base: &Base, proyecto: i64) -> R<Vec<(Ia, DeCuenta, bool)>> {
+    base.con(|c| {
+        c.prepare(
+            "SELECT d.ia, d.id, d.nombre, d.direccion, d.listo, u.id IS NOT NULL FROM de_cuenta d \
+             LEFT JOIN de_cuenta_en_uso u ON u.proyecto = ?1 AND u.ia = d.ia AND u.id = d.id ORDER BY d.ia, d.nombre",
+        )?
+        .query_map([proyecto], |f| {
+            let suyo = DeCuenta { id: f.get(1)?, nombre: f.get(2)?, direccion: f.get(3)?, listo: f.get(4)? };
+            Ok((de_texto(f, 0)?, suyo, f.get(5)?))
+        })?
+        .collect()
+    })
+}
+
+/// `false`: no se conoce.
+pub fn usar_de_cuenta(base: &Base, proyecto: i64, ia: Ia, id: &str, si: bool) -> R<bool> {
+    base.con(|c| {
+        let ia = texto(&ia)?;
+        let hay = c.query_row("SELECT 1 FROM de_cuenta WHERE ia = ?1 AND id = ?2", (&ia, id), |_| Ok(())).optional()?;
+        let orden = if si {
+            "INSERT OR IGNORE INTO de_cuenta_en_uso VALUES (?1, ?2, ?3)"
+        } else {
+            "DELETE FROM de_cuenta_en_uso WHERE proyecto = ?1 AND ia = ?2 AND id = ?3"
+        };
+        if hay.is_some() {
+            c.execute(orden, (proyecto, &ia, id))?;
+        }
+        Ok(hay.is_some())
     })
 }

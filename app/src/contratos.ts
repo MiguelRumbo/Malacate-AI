@@ -1126,6 +1126,8 @@ export type ErrorAgentes = { "tipo": "NoExiste" } | { "tipo": "NombreVacio" } | 
 
 export type ClaseDeArchivo = "Instrucciones" | "Permisos" | "Agente" | "Skill" | "Conectores";
 
+export type Manda = "Archivos" | "Encendido";
+
 export type Carga = "Sola" | "SiToca" | "No";
 
 export type Lector = { ia: Ia, carga: Carga, 
@@ -1178,7 +1180,7 @@ cita: string, encendida: boolean,
  */
 vieja: boolean, };
 
-export type DelProyecto = { archivos: Array<ArchivoDeIa>, propuestas: Array<Propuesta>, 
+export type DelProyecto = { manda: Manda, archivos: Array<ArchivoDeIa>, propuestas: Array<Propuesta>, 
 /**
  * Los que se mandarían a interpretar ahora, y cuántos tokens suman, más o menos.
  */
@@ -1227,9 +1229,25 @@ programas: boolean, ias: Array<Ia>, };
 
 export type Capacidad = { "tipo": "Conector", "dato": number } | { "tipo": "Skill", "dato": number };
 
-export type ClaseDeHallazgo = "Conector" | "Skill" | "Plugin";
+export type ClaseDeHallazgo = "Conector" | "Skill" | "Agente" | "Instrucciones";
 
-export type EnTuEquipo = { ia: Ia, clase: ClaseDeHallazgo, nombre: string, 
+export type Llega = "Sola" | "Dada" | "PorConfigurar" | "NoLlega" | "Apagada";
+
+export type ConectorDeCuenta = { ia: Ia, id: string, nombre: string, listo: boolean, 
+/**
+ * Lo eligió para ese proyecto. Nace en no.
+ */
+usa: boolean, };
+
+export type EnTuEquipo = { ia: Ia, clase: ClaseDeHallazgo, 
+/**
+ * Como la llama su IA: la de un plugin va como `plugin:nombre`.
+ */
+nombre: string, detalle: string, 
+/**
+ * El plugin que la trae, como `metodo@dev-stack`. `None`: está suelta.
+ */
+plugin: string | null, llega: Llega, 
 /**
  * Para configurarlo aquí sin escribirlo otra vez. `None` si no se entendió o llevaba una clave.
  */

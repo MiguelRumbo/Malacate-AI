@@ -247,7 +247,8 @@ fn leer_no_ejecuta_nada_del_repositorio() {
 
     // Un commit firmado de mentira, para que `log.showSignature` tenga qué comprobar.
     let gpg = t.path().join("gpg");
-    let firma = "echo '-----BEGIN PGP SIGNATURE-----'; echo x; echo '-----END PGP SIGNATURE-----'; \
+    // Lee lo que se firma: si termina antes, git no alcanza a escribirlo y a veces falla.
+    let firma = "cat >/dev/null; echo '-----BEGIN PGP SIGNATURE-----'; echo x; echo '-----END PGP SIGNATURE-----'; \
                  printf '\\n[GNUPG:] SIG_CREATED \\n' >&2";
     programa(&gpg, format!("{}\n{firma}", trampa("gpg")));
     let gpg = gpg.to_str().unwrap();

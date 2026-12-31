@@ -1,7 +1,7 @@
 # Módulo `motores`
 
 - Estado: en construcción, etapa 0. Claude, Codex y Antigravity ensayadas con IAs reales el 2026-12-23; OpenCode y Copilot, con sus programas y un modelo de mentira
-- Contrato: `crates/contratos/src/motores.rs` · versión 0.13.0 ([ADR 0048](../adr/0048-antigravity-en-windows.md))
+- Contrato: `crates/contratos/src/motores.rs` · versión 0.14.0 ([ADR 0066](../adr/0066-conectores-de-la-cuenta.md) y [0067](../adr/0067-quien-manda.md))
 - Código: `crates/modulos/motores/` · pantalla: `app/src/modulos/motores/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado por MiguelRumbo
 
@@ -96,7 +96,9 @@ Claude y Codex corren un programa antes de cada acción (`PreToolUse`), también
 
 - **Claude:** la regla `ask` propia no basta: su clasificador puede pasarla por alto. Quien pregunta es el filtro.
 - **Hooks del repositorio.** Correrían programas sin que nadie los pida. En Claude, si el proyecto los trae, no se lee su configuración, pero sí su `CLAUDE.md`. En Codex se apagan. En Acceso completo sí corren.
-- **Lo demás que se apaga** fuera de Acceso completo: servidores MCP personales y, en Codex, complementos y conectores.
+- **Lo demás que se apaga** fuera de Acceso completo: servidores MCP personales y, en Codex, complementos y conectores de la cuenta que no se eligieron.
+- **Conectores de la cuenta.** `de_cuenta` pide la lista a la CLI: `mcp_status` en Claude, `app/list` en Codex. `Pedido.de_cuenta` lleva los elegidos: en Claude van en `--mcp-config` como `claudeai-proxy`, y en Codex en `apps`. Se usan sin pasar por Malacate, así que pregunta el filtro; sin filtro no se abre ninguno.
+- **Sin los archivos del proyecto.** Con `Pedido.sin_archivos`, Claude recibe `claudeMdExcludes` con la carpeta. Las demás lo ignoran: Codex y OpenCode no los cargan nunca, y Copilot no hace caso de su opción cuando la abre otro programa.
 - **Antigravity:** en Linux no tiene filtro y va siempre encerrada. En Windows, [abajo](#antigravity-en-windows).
 - **OpenCode y Copilot:** [abajo](#opencode-y-copilot).
 

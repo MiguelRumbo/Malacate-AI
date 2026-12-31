@@ -54,7 +54,9 @@ import type {
   Traidas,
   Encadenado,
   EncargoDePipeline,
+  ConectorDeCuenta,
   EnTuEquipo,
+  Manda,
   Entorno,
   Envio,
   Equipo,
@@ -377,6 +379,8 @@ export interface Puente {
   /** `false`: vuelve a preguntar. */
   noInterpretar(proyecto: number, no: boolean): Promise<void>;
   encenderPropuesta(id: number, encendida: boolean): Promise<void>;
+  /** Si las IAs cargan esos archivos completos o reciben solo lo encendido. */
+  mandarArchivos(proyecto: number, manda: Manda): Promise<void>;
   /** Con quiénes los usan en ese proyecto. */
   conectores(proyecto: number): Promise<Conector[]>;
   /** Nace apagado. */
@@ -393,7 +397,14 @@ export interface Puente {
   quitarCapacidad(cual: Capacidad): Promise<void>;
   repartirCapacidad(proyecto: number, cual: Capacidad, ias: Ia[]): Promise<void>;
   /** Lee la configuración de cada IA. No guarda nada. */
-  enTuEquipo(): Promise<EnTuEquipo[]>;
+  enTuEquipo(proyecto: number): Promise<EnTuEquipo[]>;
+  /** Uno de los agentes que devolvió `enTuEquipo`. */
+  traerAgente(proyecto: number, ia: Ia, nombre: string): Promise<void>;
+  /** Los que ya se buscaron en la cuenta de cada IA. */
+  deCuenta(proyecto: number): Promise<ConectorDeCuenta[]>;
+  /** Les pregunta a sus programas, sin gastar. Devuelve de cuáles no se pudo saber. */
+  buscarDeCuenta(proyecto: number): Promise<[Ia, string][]>;
+  usarDeCuenta(proyecto: number, ia: Ia, id: string, si: boolean): Promise<void>;
   adjuntos(proyecto: number): Promise<Adjunto[]>;
   /** Abre el diálogo del sistema. Vacío: la persona lo cerró. */
   elegirParaAdjuntar(carpeta: boolean): Promise<Candidato[]>;
@@ -649,6 +660,7 @@ export const puenteTauri: Puente = {
   detenerInterpretar: (proyecto) => pedir("detener_interpretar", { proyecto }),
   noInterpretar: (proyecto, no) => pedir("no_interpretar", { proyecto, no }),
   encenderPropuesta: (id, encendida) => pedir("encender_propuesta", { id, encendida }),
+  mandarArchivos: (proyecto, manda) => pedir("mandar_archivos", { proyecto, manda }),
   conectores: (proyecto) => pedir("conectores", { proyecto }),
   crearConector: (proyecto, ficha, ias) => pedir("crear_conector", { proyecto, ficha, ias }),
   cambiarConector: (id, ficha) => pedir("cambiar_conector", { id, ficha }),
@@ -659,7 +671,11 @@ export const puenteTauri: Puente = {
   sumarHallada: (proyecto, ia, nombre, ias) => pedir("sumar_hallada", { proyecto, ia, nombre, ias }),
   quitarCapacidad: (cual) => pedir("quitar_capacidad", { cual }),
   repartirCapacidad: (proyecto, cual, ias) => pedir("repartir_capacidad", { proyecto, cual, ias }),
-  enTuEquipo: () => pedir("en_tu_equipo"),
+  enTuEquipo: (proyecto) => pedir("en_tu_equipo", { proyecto }),
+  traerAgente: (proyecto, ia, nombre) => pedir("traer_agente", { proyecto, ia, nombre }),
+  deCuenta: (proyecto) => pedir("de_cuenta", { proyecto }),
+  buscarDeCuenta: (proyecto) => pedir("buscar_de_cuenta", { proyecto }),
+  usarDeCuenta: (proyecto, ia, id, si) => pedir("usar_de_cuenta", { proyecto, ia, id, si }),
   adjuntos: (proyecto) => pedir("adjuntos", { proyecto }),
   elegirParaAdjuntar: (carpeta) => pedir("elegir_para_adjuntar", { carpeta }),
   adjuntar: (proyecto, cual, tapar, apagadas) => pedir("adjuntar", { proyecto, cual, tapar, apagadas }),

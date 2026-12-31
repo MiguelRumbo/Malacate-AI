@@ -8,7 +8,7 @@ use crate::{Activos, Interno};
 use contratos::avisos::Aviso;
 use contratos::delegacion::{Alcance, Delegacion};
 use contratos::hilos::*;
-use contratos::instrucciones::{Como, Dado, Lectura, Sitio};
+use contratos::instrucciones::{Como, Dado, Lectura, Manda, Sitio};
 use contratos::motores::*;
 use contratos::permisos::{Accion, Lugar, Modo, Respuesta, Veredicto};
 use contratos::reparto::{Eleccion, PorQue};
@@ -638,7 +638,7 @@ impl Interno {
             None => self.paquete(&antes, &carpeta, ia, sesion.as_ref())?,
         };
         let ciego = self.es_ciego(hilo);
-        let skills = if ciego { Vec::new() } else { self.skills(antes.proyecto, ia) };
+        let skills = if ciego { Vec::new() } else { self.skills(antes.proyecto, ia, modo) };
         let sabia = sesion.as_ref().map(|(_, sabe)| sabe.skills.as_str());
         let (nuevas, conoce) = presentar(&skills, sabia);
         sabe.skills = conoce;
@@ -674,7 +674,12 @@ impl Interno {
         sabe.manual = manual;
         let mut lecturas =
             self.servicios.contexto.lecturas(antes.proyecto, ia).map_err(|e| Motivo::Error(format!("{e:?}")))?;
-        lecturas.extend(skills.iter().map(|s| s.carpeta.clone()));
+        // Las de un plugin comparten su carpeta.
+        for raiz in skills.iter().map(|s| &s.raiz) {
+            if !lecturas.contains(raiz) {
+                lecturas.push(raiz.clone());
+            }
+        }
         // Lo que otro hilo entregó se puede leer donde está. Quien compara a ciegas no ve a nadie.
         if !ciego {
             let vecinos = self.repo.todos(antes.proyecto).map_err(fallo)?;
@@ -697,6 +702,9 @@ impl Interno {
             filtro: None,
             skills,
             ofrecidas: Vec::new(),
+            // A ciegas, lo que hiciera ahí diría cuál es.
+            de_cuenta: if ciego || revisor.is_some() { Vec::new() } else { self.de_cuenta(antes.proyecto, ia) },
+            sin_archivos: self.servicios.instrucciones.manda(antes.proyecto) == Manda::Encendido,
             lecturas,
             imagenes: imagenes.iter().map(|id| self.ruta_de_imagen(*id)).collect::<Result<_, _>>().map_err(fallo)?,
             formato: formato.map(|f| esquema(f).to_string()),
@@ -824,15 +832,15 @@ impl Interno {
             }
             self.contestar(&mut *sesion, &mut curso)?;
             self.ofrecer(&mut *sesion, &mut curso, &suyo)?;
-            while let Some(Consulta { accion, motivo, contesta }) = abierta.siguiente() {
+            while let Some(Consulta { accion, motivo, del_filtro, contesta }) = abierta.siguiente() {
                 self.volcar(&mut curso)?;
+                let quien = if del_filtro { Quien::Filtro(contesta) } else { Quien::Conector(contesta) };
                 match motivo {
                     Some(motivo) => {
-                        let quien = Quien::Filtro(contesta);
                         self.preguntar(&mut *sesion, &accion, quien, (motivo, false, Vec::new()), &lugar, &mut curso)?;
                     }
                     None => {
-                        self.decidir(&mut *sesion, &accion, Quien::Conector(contesta), modo, &lugar, &mut curso)?;
+                        self.decidir(&mut *sesion, &accion, quien, modo, &lugar, &mut curso)?;
                     }
                 }
             }

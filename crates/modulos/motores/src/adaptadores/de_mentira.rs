@@ -1,5 +1,5 @@
 //! Un modelo de mentira para probar las CLI de verdad sin gastar: contesta como Ollama y como cualquiera compatible con
-//! OpenAI, o como Gemini. El último renglón del mensaje que dice «usa <herramienta> {json}» pide esa herramienta.
+//! OpenAI, o como Gemini o Anthropic. El último renglón del mensaje que dice «usa <herramienta> {json}» pide esa herramienta.
 
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo};
@@ -84,9 +84,9 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
             return json(json!({"model": MODELO, "done": true, "done_reason": "load"}));
         }
         r if r.ends_with("/models") => return json(json!({"data": [{"id": MODELO, "object": "model"}]})),
-        r if r.contains("/messages/count_tokens") => return json(json!({"input_tokens": 1})),
+        r if r.contains("/count_tokens") => return json(json!({"input_tokens": 10})),
         r if r.contains("/v1/messages") => return como_anthropic(cuerpo),
-        r if r.ends_with("/responses") => return como_responses(cuerpo),
+        r if r.ends_with("/responses") => return como_codex(cuerpo),
         r if r.contains("enerateContent") => return como_gemini(r, cuerpo),
         r if r.contains("/v1beta/") => return json(json!({"models": []})),
         r if r.ends_with("/chat/completions") => {}
@@ -146,18 +146,28 @@ fn contestar(ruta: &str, cuerpo: &Value) -> (u16, &'static str, String) {
     (200, "text/event-stream", salida)
 }
 
-/// Lo que hay que pedir, si la persona lo dijo y todavía no se hizo: el último «usa <herramienta> {json}».
-fn por_pedir(textos: &[String], ofrecidas: &Value) -> Option<(String, Value)> {
-    textos.iter().rev().flat_map(|t| t.lines().rev()).find_map(|l| {
-        let (cual, datos) = l[l.find("usa ")? + 4..].trim().split_once(' ')?;
+/// Lo que pide el último mensaje, si se ofrece esa herramienta.
+fn pide(dicho: &str, herramientas: &Value) -> Option<(String, Value)> {
+    let ofrece = |cual: &str| herramientas.as_array().into_iter().flatten().any(|t| t["name"] == cual);
+    dicho.lines().rev().find_map(|l| {
+        let (cual, datos) = l[l.find("usa ")? + 4..].split_once(' ')?;
         let datos = serde_json::Deserializer::from_str(datos).into_iter::<Value>().next()?.ok()?;
-        ofrecidas.as_array()?.iter().any(|t| t["name"] == cual).then(|| (cual.to_string(), datos))
+        ofrece(cual).then(|| (cual.to_string(), datos))
     })
 }
 
-fn eventos(lista: &[Value]) -> (u16, &'static str, String) {
-    let linea = |e: &Value| format!("event: {}\ndata: {e}\n\n", e["type"].as_str().unwrap_or_default());
-    (200, "text/event-stream", lista.iter().map(linea).collect())
+fn renglones(eventos: &[Value]) -> String {
+    eventos.iter().map(|e| format!("event: {}\ndata: {e}\n\n", e["type"].as_str().unwrap_or_default())).collect()
+}
+
+fn textos(partes: &Value) -> String {
+    match partes {
+        Value::String(t) => t.clone(),
+        otras => {
+            let suyos = otras.as_array().into_iter().flatten().filter_map(|p| p["text"].as_str());
+            suyos.collect::<Vec<_>>().join("\n")
+        }
+    }
 }
 
 /// Lo que tarda en contestar un texto: da tiempo de agregarle algo mientras.
@@ -166,16 +176,13 @@ const PIENSA: Duration = Duration::from_millis(1_500);
 fn como_anthropic(cuerpo: &Value) -> (u16, &'static str, String) {
     RECIBIDO.lock().unwrap().push(cuerpo.clone());
     let mensajes = cuerpo["messages"].as_array().cloned().unwrap_or_default();
-    let partes = |m: &Value| match &m["content"] {
-        Value::String(t) => vec![json!({"type": "text", "text": t})],
-        otra => otra.as_array().cloned().unwrap_or_default(),
-    };
-    let ya = mensajes.iter().flat_map(partes).any(|p| p["type"] == "tool_result");
-    let textos: Vec<String> =
-        mensajes.iter().flat_map(partes).filter_map(|p| p["text"].as_str().map(String::from)).collect();
-    let (bloque, delta, fin) = match por_pedir(&textos, &cuerpo["tools"]).filter(|_| !ya) {
+    let ultimo = mensajes.iter().rev().find(|m| m["role"] == "user").cloned().unwrap_or_default();
+    let respondio = ultimo["content"].as_array().into_iter().flatten().any(|p| p["type"] == "tool_result");
+    let pide = pide(&textos(&ultimo["content"]), &cuerpo["tools"]).filter(|_| !respondio);
+    let id = format!("toolu_{}", mensajes.len());
+    let (bloque, trozo, fin) = match &pide {
         Some((cual, datos)) => (
-            json!({"type": "tool_use", "id": "toolu_1", "name": cual, "input": {}}),
+            json!({"type": "tool_use", "id": id, "name": cual, "input": {}}),
             json!({"type": "input_json_delta", "partial_json": datos.to_string()}),
             "tool_use",
         ),
@@ -184,42 +191,50 @@ fn como_anthropic(cuerpo: &Value) -> (u16, &'static str, String) {
             (json!({"type": "text", "text": ""}), json!({"type": "text_delta", "text": "Hola de mentira"}), "end_turn")
         }
     };
-    let uso = json!({"input_tokens": 1_000, "output_tokens": 50});
-    let mensaje = json!({"id": "msg_1", "type": "message", "role": "assistant", "model": cuerpo["model"], "content": [],
-        "stop_reason": null, "stop_sequence": null, "usage": uso});
-    eventos(&[
-        json!({"type": "message_start", "message": mensaje}),
+    let uso = json!({"input_tokens": 1_000, "output_tokens": 50, "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0});
+    let mensaje = |contenido: Value, fin: Value| {
+        json!({"id": "msg_1", "type": "message", "role": "assistant", "model": cuerpo["model"], "content": contenido,
+            "stop_reason": fin, "stop_sequence": null, "usage": uso})
+    };
+    if cuerpo["stream"] != true {
+        let entero = json!([{"type": "text", "text": "Hola de mentira"}]);
+        return (200, "application/json", mensaje(entero, "end_turn".into()).to_string());
+    }
+    let eventos = [
+        json!({"type": "message_start", "message": mensaje(json!([]), Value::Null)}),
         json!({"type": "content_block_start", "index": 0, "content_block": bloque}),
-        json!({"type": "content_block_delta", "index": 0, "delta": delta}),
+        json!({"type": "content_block_delta", "index": 0, "delta": trozo}),
         json!({"type": "content_block_stop", "index": 0}),
-        json!({"type": "message_delta", "delta": {"stop_reason": fin, "stop_sequence": null}, "usage": {"output_tokens": 50}}),
+        json!({"type": "message_delta", "delta": {"stop_reason": fin, "stop_sequence": null},
+            "usage": {"output_tokens": 50}}),
         json!({"type": "message_stop"}),
-    ])
+    ];
+    (200, "text/event-stream", renglones(&eventos))
 }
 
-/// Como lo pide Codex.
-fn como_responses(cuerpo: &Value) -> (u16, &'static str, String) {
+fn como_codex(cuerpo: &Value) -> (u16, &'static str, String) {
     RECIBIDO.lock().unwrap().push(cuerpo.clone());
-    let entrada = cuerpo["input"].as_array().cloned().unwrap_or_default();
-    let ya = entrada.iter().any(|e| e["type"] == "function_call_output");
-    let partes = entrada.iter().filter_map(|e| e["content"].as_array()).flatten();
-    let textos: Vec<String> = partes.filter_map(|p| p["text"].as_str().map(String::from)).collect();
-    let dice = match por_pedir(&textos, &cuerpo["tools"]).filter(|_| !ya) {
-        Some((cual, datos)) => json!({"type": "function_call", "id": "fc_1", "call_id": "llamada_1", "name": cual,
-            "arguments": datos.to_string()}),
+    let ultimo = cuerpo["input"].as_array().and_then(|i| i.last()).cloned().unwrap_or_default();
+    let pide = pide(&textos(&ultimo["content"]), &cuerpo["tools"]).filter(|_| ultimo["role"] == "user");
+    let dice = match pide {
+        Some((cual, datos)) => {
+            json!({"type": "function_call", "id": "f1", "call_id": "c1", "name": cual, "arguments": datos.to_string()})
+        }
         None => {
             thread::sleep(PIENSA);
-            json!({"type": "message", "role": "assistant", "id": "m_1",
+            json!({"type": "message", "id": "m1", "role": "assistant",
                 "content": [{"type": "output_text", "text": "Hola de mentira"}]})
         }
     };
     let uso = json!({"input_tokens": 1_000, "input_tokens_details": null, "output_tokens": 50,
         "output_tokens_details": null, "total_tokens": 1_050});
-    eventos(&[
-        json!({"type": "response.created", "response": {"id": "r_1"}}),
-        json!({"type": "response.output_item.done", "output_index": 0, "item": dice}),
-        json!({"type": "response.completed", "response": {"id": "r_1", "usage": uso}}),
-    ])
+    let eventos = [
+        json!({"type": "response.created", "response": {"id": "r1"}}),
+        json!({"type": "response.output_item.done", "item": dice}),
+        json!({"type": "response.completed", "response": {"id": "r1", "usage": uso}}),
+    ];
+    (200, "text/event-stream", renglones(&eventos))
 }
 
 /// Un turno al que se le agrega algo cuando empieza su acción o, con `al_final`, cuando ya solo le falta contestar.
@@ -300,6 +315,8 @@ pub fn pedido(carpeta: &Path, modo: Modo, mensaje: &str) -> Pedido {
         filtro: Some(filtro(carpeta, true)),
         skills: Vec::new(),
         ofrecidas: Vec::new(),
+        de_cuenta: Vec::new(),
+        sin_archivos: false,
         lecturas: Vec::new(),
         imagenes: Vec::new(),
         formato: None,

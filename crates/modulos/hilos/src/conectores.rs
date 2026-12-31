@@ -2,10 +2,10 @@
 //! Ver el ADR 0027.
 
 use crate::Interno;
-use contratos::capacidades::{FalloAlUsar, Ofrecida, SkillDada};
+use contratos::capacidades::{DeCuenta, FalloAlUsar, Ofrecida, SkillDada};
 use contratos::delegacion::{Dicho, ESPERA_MAXIMA};
 use contratos::motores::{Decision, Ia, Motor};
-use contratos::permisos::{Accion, Lugar};
+use contratos::permisos::{Accion, Lugar, Modo};
 use nucleo::{DeQuien, pesado};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,6 +15,9 @@ use std::time::{Duration, Instant};
 
 /// Lo que la persona tiene para contestar. Quedan 6 minutos para que el conector trabaje.
 pub(crate) const PLAZO: Duration = Duration::from_secs(ESPERA_MAXIMA.as_secs() - 6 * 60);
+
+/// Lo que ocupa la lista de skills en un mensaje, en bytes.
+const LISTA: usize = 8 * 1024;
 
 /// La herramienta del navegador que deja una foto en la historia.
 const CAPTURAR: &str = "navegador_capturar";
@@ -33,6 +36,8 @@ pub(crate) struct Consulta {
     pub accion: Accion,
     /// Por qué lo detuvo el filtro.
     pub motivo: Option<String>,
+    /// La espera la CLI antes de actuar, y no el conector que abre Malacate.
+    pub del_filtro: bool,
     pub contesta: Sender<Decision>,
 }
 
@@ -96,9 +101,14 @@ impl Drop for Abierta<'_> {
 }
 
 /// `None`: ya no hay turno que pregunte, o la persona no contestó.
-fn consultar(consultas: &Sender<Consulta>, accion: Accion, motivo: Option<String>) -> Option<Result<(), String>> {
+fn consultar(
+    consultas: &Sender<Consulta>,
+    accion: Accion,
+    motivo: Option<String>,
+    del_filtro: bool,
+) -> Option<Result<(), String>> {
     let (contesta, respuesta) = mpsc::channel();
-    consultas.send(Consulta { accion, motivo, contesta }).ok()?;
+    consultas.send(Consulta { accion, motivo, del_filtro, contesta }).ok()?;
     // Un poco más que el turno: así es él quien da por vencida la pregunta.
     match respuesta.recv_timeout(PLAZO + Duration::from_secs(30)).ok()? {
         Decision::Permitir | Decision::Contestar(_) => Some(Ok(())),
@@ -161,8 +171,10 @@ impl Interno {
             Accion::Ejecutar { comando, .. } if pesado(comando) => Some(comando.clone()),
             _ => None,
         };
-        if let Some(motivo) = self.servicios.permisos.filtrar(&accion, &lugar) {
-            consultar(&consultas, accion, Some(motivo)).unwrap_or_else(|| Err(YA_NO.into()))?;
+        let motivo = self.servicios.permisos.filtrar(&accion, &lugar);
+        // Uno de la cuenta lo usa la CLI sin pasar por Malacate: aquí es donde se pregunta.
+        if motivo.is_some() || matches!(accion, Accion::Conector { .. }) {
+            consultar(&consultas, accion, motivo, true).unwrap_or_else(|| Err(YA_NO.into()))?;
         }
         let Some(comando) = comando else { return Ok(()) };
         let queda = PLAZO.saturating_sub(desde.elapsed());
@@ -193,7 +205,7 @@ impl Interno {
             Accion::Conector { conector: suya.conector, herramienta: suya.herramienta, datos: datos.to_string() }
         };
         let permitida = accion.clone();
-        consultar(&consultas, accion, None).unwrap_or_else(|| Err(YA_NO.into()))?;
+        consultar(&consultas, accion, None, false).unwrap_or_else(|| Err(YA_NO.into()))?;
         if de_extension {
             return self.servicios.extensiones.usar(clave, datos, &permitida).map(Dicho::from);
         }
@@ -223,16 +235,27 @@ impl Interno {
         })
     }
 
-    pub(crate) fn skills(&self, proyecto: i64, ia: Ia) -> Vec<SkillDada> {
-        if self.con_capacidades() { self.servicios.capacidades.skills_de(proyecto, ia) } else { Vec::new() }
+    pub(crate) fn skills(&self, proyecto: i64, ia: Ia, modo: Modo) -> Vec<SkillDada> {
+        if self.con_capacidades() { self.servicios.capacidades.skills_de(proyecto, ia, modo) } else { Vec::new() }
+    }
+
+    pub(crate) fn de_cuenta(&self, proyecto: i64, ia: Ia) -> Vec<DeCuenta> {
+        if self.con_capacidades() { self.servicios.capacidades.elegidos_de_cuenta(proyecto, ia) } else { Vec::new() }
     }
 }
 
 /// Lo que se le dice de sus skills, si no lo sabía, y lo que sabrá. `sabia` es `None` al empezar conversación.
 pub(crate) fn presentar(skills: &[SkillDada], sabia: Option<&str>) -> (Option<String>, String) {
-    let lista: Vec<String> =
-        skills.iter().map(|s| format!("- {}: {} ({})", s.nombre, s.detalle, s.carpeta.display())).collect();
-    let lista = lista.join("\n");
+    let lista = |maximo: usize| -> String {
+        let una = |s: &SkillDada| {
+            let corto: String = s.detalle.chars().take(maximo).collect();
+            let sigue = if corto.len() < s.detalle.len() { "…" } else { "" };
+            format!("- {}: {corto}{sigue} ({})", s.nombre, s.carpeta.display())
+        };
+        skills.iter().map(una).collect::<Vec<_>>().join("\n")
+    };
+    // Con muchas, para qué sirve cada una se acorta: lo demás está en su SKILL.md.
+    let lista = [usize::MAX, 160, 90].into_iter().map(lista).find(|l| l.len() <= LISTA).unwrap_or_else(|| lista(50));
     if lista == sabia.unwrap_or_default() {
         return (None, lista);
     }
@@ -240,7 +263,7 @@ pub(crate) fn presentar(skills: &[SkillDada], sabia: Option<&str>) -> (Option<St
         "Ya no tienes las skills de antes: no las uses más.".to_string()
     } else {
         format!(
-            "Skills que la persona eligió para ti. Cada una es una carpeta que puedes leer, con instrucciones para una \
+            "Skills que tienes de la persona. Cada una es una carpeta que puedes leer, con instrucciones para una \
              clase de trabajo. Si lo que se te pide es de esa clase, lee primero su SKILL.md y síguelo. Estas son \
              todas:\n{lista}"
         )
@@ -254,7 +277,12 @@ mod pruebas {
 
     #[test]
     fn rf_50_las_skills_se_dicen_una_vez_y_cuando_cambian() {
-        let una = SkillDada { nombre: "Recibos".into(), detalle: "Escribe recibos".into(), carpeta: "/s/1".into() };
+        let una = SkillDada {
+            nombre: "Recibos".into(),
+            detalle: "Escribe recibos".into(),
+            carpeta: "/s/1".into(),
+            raiz: "/s/1".into(),
+        };
         let (texto, sabe) = presentar(std::slice::from_ref(&una), None);
         assert!(texto.unwrap().ends_with("- Recibos: Escribe recibos (/s/1)"));
         assert_eq!(presentar(&[una], Some(&sabe)), (None, sabe.clone()));
@@ -262,6 +290,21 @@ mod pruebas {
         assert!(texto.unwrap().starts_with("Ya no tienes") && nada.is_empty());
         assert_eq!(presentar(&[], Some("")), (None, String::new()));
         assert_eq!(presentar(&[], None), (None, String::new()));
+    }
+
+    #[test]
+    fn rf_119_con_muchas_skills_la_lista_se_acorta_y_no_pierde_ninguna() {
+        let una = |n: usize| SkillDada {
+            nombre: format!("metodo:s{n}"),
+            detalle: "ñ".repeat(300),
+            carpeta: format!("/p/s{n}").into(),
+            raiz: "/p".into(),
+        };
+        let muchas: Vec<SkillDada> = (0..60).map(una).collect();
+        let (_, lista) = presentar(&muchas, None);
+        assert!(lista.len() < 2 * LISTA && lista.lines().count() == 60, "{}", lista.len());
+        assert!(lista.contains("- metodo:s59: ñ") && lista.contains("… (/p/s59)"));
+        assert!(presentar(&muchas[..5], None).1.contains(&"ñ".repeat(300)));
     }
 
     #[test]

@@ -325,4 +325,7 @@ stateDiagram-v2
 - [0062: Lo que la persona escribe llega a la IA que trabaja, sin cortarla](adr/0062-la-conversacion-no-se-para.md)
 - [0063: La IA del hilo cuenta sus cambios paso a paso, con fotos de antes y después](adr/0063-recorrido-de-los-cambios.md)
 - [0064: Las conversaciones de fuera entran como hilos, cada una solo a su proyecto](adr/0064-traer-conversaciones-de-fuera.md)
+- [0065: Lo que ya trae cada IA se enseña, y le llega aunque trabaje encerrada](adr/0065-lo-que-ya-trae-cada-ia.md)
+- [0066: Los conectores de la cuenta de cada IA se eligen por proyecto](adr/0066-conectores-de-la-cuenta.md)
+- [0067: Qué regla vale cuando Malacate y los archivos se contradicen](adr/0067-quien-manda.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

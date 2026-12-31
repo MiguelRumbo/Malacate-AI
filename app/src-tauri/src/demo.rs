@@ -2,6 +2,7 @@
 
 use crate::taller::Motores;
 use consumo::Registros;
+use contratos::capacidades::DeCuenta;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo, Opcion, Pregunta};
 use contratos::proyectos::Proyecto;
@@ -671,6 +672,19 @@ impl Motor for Simulada {
             ]);
         }
         Ok(vec![modelo("grande", "Grande", &["low", "medium", "high"]), modelo("ligero", "Ligero", &[])])
+    }
+    fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
+        let uno = |nombre: &str, listo| DeCuenta {
+            id: format!("inventado-{}", nombre.to_lowercase()),
+            nombre: nombre.into(),
+            direccion: format!("https://{}.example/mcp", nombre.to_lowercase()),
+            listo,
+        };
+        Ok(match self.0 {
+            Ia::Claude => vec![uno("Notas", true), uno("Mapas", true), uno("Correo", false)],
+            Ia::Codex => vec![uno("Notas", true)],
+            _ => Vec::new(),
+        })
     }
     fn cuota(&self) -> Result<Vec<Ventana>, ErrorMotor> {
         let vuelve = nucleo::ahora() / 1000 + 7200;

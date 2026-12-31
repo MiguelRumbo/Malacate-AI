@@ -5,7 +5,7 @@ import { textos } from "../textos/es";
 const TARDA = 1500;
 
 /** Un proyecto con sus archivos de IA, en memoria. */
-export function instruccionesSimuladas(agentes: Pick<Puente, "crearAgente">): Pick<Puente, "archivosDeIa" | "interpretarArchivos" | "detenerInterpretar" | "noInterpretar" | "encenderPropuesta"> {
+export function instruccionesSimuladas(agentes: Pick<Puente, "crearAgente">): Pick<Puente, "archivosDeIa" | "interpretarArchivos" | "detenerInterpretar" | "noInterpretar" | "encenderPropuesta" | "mandarArchivos"> {
   let ultimo = 0;
   const todos = new Map<number, DelProyecto>();
   const t = textos.simulado.instrucciones;
@@ -14,6 +14,7 @@ export function instruccionesSimuladas(agentes: Pick<Puente, "crearAgente">): Pi
   const de = (proyecto: number) => {
     if (!todos.has(proyecto))
       todos.set(proyecto, {
+        manda: "Archivos",
         archivos: [
           archivo("CLAUDE.md", "Instrucciones", [lee("Claude", "Sola", 12, 1), lee("Codex", "No", 0, 2), lee("Antigravity", "No", null)]),
           archivo("AGENTS.md", "Instrucciones", [lee("Claude", "No", 0), lee("Codex", "No", 0), lee("Antigravity", "Sola", null, 3)]),
@@ -46,6 +47,12 @@ export function instruccionesSimuladas(agentes: Pick<Puente, "crearAgente">): Pi
     },
     async noInterpretar(proyecto, no) {
       de(proyecto).dijo_no = no;
+    },
+    async mandarArchivos(proyecto, manda) {
+      const suyo = de(proyecto);
+      suyo.manda = manda;
+      const claude = suyo.archivos[0]?.lectores.find((l) => l.ia === "Claude");
+      if (claude) claude.carga = manda === "Archivos" ? "Sola" : "No";
     },
     async encenderPropuesta(id, encendida) {
       const suya = [...todos.values()].flatMap((d) => d.propuestas).find((p) => p.id === id);

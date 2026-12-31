@@ -4,16 +4,17 @@ use super::usos::{Cual, PRINCIPAL, Usos, de_malacate, skill_de};
 use super::{EnVivo, PARA_EL_FILTRO, con_o_sin_filtro, exigir_version, imagenes, leidos_por, segundos_unix, texto_de};
 use crate::encerrada::{self, por_abrir};
 use crate::previas;
-use crate::proceso::{self, Arranque};
+use crate::proceso::{self, Arranque, Llegada, Proceso};
 use crate::sesion::{Paso, Traductor as _};
 use contratos::aislamiento::Aislamiento;
+use contratos::capacidades::DeCuenta;
 use contratos::motores::*;
 use contratos::permisos::{Accion, Modo, Pregunta};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 const PROGRAMA: &str = "claude";
 const LIMITE: Duration = Duration::from_secs(30);
@@ -77,6 +78,16 @@ const DE_AYUDANTES: &[&str] = &[
     "leer_conversacion",
 ];
 
+/// Así nombra la CLI a los conectores de la cuenta: `claude_ai_Google_Drive`. Con `--strict-mcp-config` solo están los que
+/// eligió la persona.
+const DE_LA_CUENTA: &str = "claude_ai_";
+
+/// Como lo lee la persona.
+fn de_la_cuenta(servidor: &str) -> Option<String> {
+    let suyo = servidor.strip_prefix(DE_LA_CUENTA)?.replace('_', " ");
+    Some(format!("{} · cuenta de Claude", suyo.trim()))
+}
+
 /// Con esta pregunta dice qué archivos de instrucciones cargó. No incluye los de una subcarpeta que carga después.
 const MEMORIA: &str = "memoria";
 
@@ -113,6 +124,38 @@ impl Motor for MotorClaude {
 
     fn filtra(&self) -> bool {
         true
+    }
+
+    fn de_cuenta(&self) -> Result<Vec<DeCuenta>, ErrorMotor> {
+        // Sin sus ganchos ni programas: solo se conectan los que están en internet, y ninguno se usa.
+        let ajustes = json!({"disableAllHooks": true,
+            "allowedMcpServers": [{"serverUrl": "https://*"}, {"serverCommand": ["malacate-ninguno"]}]});
+        let mut argumentos = base();
+        argumentos.extend(["--no-session-persistence", "--settings"].map(String::from));
+        argumentos.push(ajustes.to_string());
+        let carpeta = std::env::temp_dir();
+        let mut proceso = Proceso::abrir(&arranque(argumentos, &carpeta))?;
+        proceso.enviar(&control("inicio", "initialize"));
+        proceso.enviar(&control("dato", "mcp_status"));
+        let hasta = Instant::now() + LIMITE;
+        loop {
+            match proceso.recibir(hasta.saturating_duration_since(Instant::now())) {
+                Llegada::Mensaje(m) if m["response"]["request_id"] == "dato" => {
+                    let suyos = leer_de_cuenta(&m["response"]["response"]);
+                    // Primero pide la lista, y al conectarse sabe si les falta iniciar sesión.
+                    let lleva = LIMITE - hasta.saturating_duration_since(Instant::now());
+                    let espera = if suyos.is_empty() { LIMITE / 10 } else { LIMITE / 2 };
+                    if !suyos.is_empty() && suyos.iter().all(|(_, sigue)| !sigue) || lleva > espera {
+                        return Ok(suyos.into_iter().map(|(d, _)| d).collect());
+                    }
+                    std::thread::sleep(Duration::from_millis(700));
+                    proceso.enviar(&control("dato", "mcp_status"));
+                }
+                Llegada::Mensaje(_) => {}
+                Llegada::Cerro => return Err(ErrorMotor::NoDisponible(proceso.motivo())),
+                Llegada::Nada => return Err(ErrorMotor::NoDisponible(format!("{PROGRAMA} no respondió"))),
+            }
+        }
     }
 
     fn del_filtro(&self, dicho: &str) -> Option<Accion> {
@@ -229,6 +272,24 @@ fn leer_modelos(respuesta: &Value) -> Result<Vec<Modelo>, ErrorMotor> {
         .collect())
 }
 
+/// Con si todavía se está conectando.
+fn leer_de_cuenta(estado: &Value) -> Vec<(DeCuenta, bool)> {
+    let uno = |s: &Value| {
+        if s["scope"] != "claudeai" && s["source"] != "claudeai" {
+            return None;
+        }
+        let estado = s["status"].as_str().unwrap_or_default();
+        let suyo = DeCuenta {
+            id: s["config"]["id"].as_str()?.into(),
+            nombre: s["name"].as_str()?.trim_start_matches("claude.ai ").into(),
+            direccion: s["config"]["url"].as_str()?.into(),
+            listo: !["needs-auth", "failed", "disabled"].contains(&estado),
+        };
+        Some((suyo, estado == "pending"))
+    };
+    estado["mcpServers"].as_array().into_iter().flatten().filter_map(uno).collect()
+}
+
 fn leer_cuota(respuesta: &Value) -> Result<Vec<Ventana>, ErrorMotor> {
     let cuotas = &respuesta["rate_limits"];
     let ventana = |grupo: Option<&str>, minutos, usado: &Value, reinicio: &Value| {
@@ -305,6 +366,11 @@ fn accion(herramienta: &str, entrada: &Value, carpeta: &Path) -> Accion {
         "WebFetch" => dato("url").map_or_else(desconocida, |u| Accion::Red { destino: u.to_string() }),
         "WebSearch" => Accion::Red { destino: dato("query").unwrap_or("búsqueda web").to_string() },
         _ => match herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__")) {
+            Some((servidor, nombre)) if servidor.starts_with(DE_LA_CUENTA) => Accion::Conector {
+                conector: de_la_cuenta(servidor).unwrap_or_default(),
+                herramienta: nombre.into(),
+                datos: entrada.to_string(),
+            },
             Some((servidor, nombre)) => Accion::Herramienta { nombre: format!("{servidor}/{nombre}") },
             None => desconocida(),
         },
@@ -567,7 +633,7 @@ impl Traductor {
         });
         match suyo {
             Some((plugin, servidor)) => Cual::nuevo(ClaseDeUso::Conector, servidor, Some(&plugin)),
-            None => Cual::nuevo(ClaseDeUso::Conector, nombre, None),
+            None => Cual::nuevo(ClaseDeUso::Conector, &de_la_cuenta(nombre).unwrap_or(nombre.into()), None),
         }
     }
 
@@ -708,7 +774,11 @@ fn orden_de(revisor: Revisor) -> &'static str {
 /// conoce.
 pub(crate) fn describir(herramienta: &str, entrada: &Value) -> String {
     let de_servidor = herramienta.strip_prefix("mcp__").and_then(|r| r.split_once("__"));
-    let herramienta = &de_servidor.map_or(herramienta.to_string(), |(servidor, suya)| format!("{servidor}/{suya}"));
+    let nombrar = |(servidor, suya): (&str, &str)| match de_la_cuenta(servidor) {
+        Some(conector) => format!("{conector}: {suya}"),
+        None => format!("{servidor}/{suya}"),
+    };
+    let herramienta = &de_servidor.map_or(herramienta.to_string(), nombrar);
     let dato = ["command", "file_path", "notebook_path", "url", "query", "pattern", "description"]
         .iter()
         .find_map(|c| entrada[c].as_str());
@@ -733,6 +803,12 @@ fn cuota_del_aviso(info: &Value) -> Option<Ventana> {
         usado: (info["utilization"].as_f64()? * 100.0).min(100.0),
         reinicio: info["resetsAt"].as_i64(),
     })
+}
+
+/// El patrón de todo lo que hay en esa carpeta. Lo que un patrón leería como otra cosa vale por cualquier letra.
+fn todo_lo_de(carpeta: &Path) -> String {
+    let llana = carpeta.to_string_lossy().replace('\\', "/");
+    format!("{}/**", llana.trim_end_matches('/').replace(['*', '?', '[', ']', '{', '}', '(', ')', '!', '+', '@'], "?"))
 }
 
 fn trae_hooks(carpeta: &Path) -> bool {
@@ -780,10 +856,15 @@ impl crate::sesion::Traductor for Traductor {
             ajustes["sandbox"] = json!({"autoAllowBashIfSandboxed":false});
             ajustes["useAutoModeDuringPlan"] = false.into();
         }
+        if pedido.sin_archivos {
+            ajustes["claudeMdExcludes"] = json!([todo_lo_de(&pedido.carpeta)]);
+        }
         let mut argumentos = base();
         // Correrían comandos del repositorio sin que nadie los pida. Así no se leen, y sus instrucciones sí.
         if pedido.filtro.is_some() && pedido.modo != Modo::SinFreno && trae_hooks(&pedido.carpeta) {
-            ajustes["env"]["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1".into();
+            if !pedido.sin_archivos {
+                ajustes["env"]["CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD"] = "1".into();
+            }
             let carpeta = pedido.carpeta.to_string_lossy().into_owned();
             argumentos.extend(["--setting-sources".into(), "user".into(), "--add-dir".into(), carpeta]);
         }
@@ -813,9 +894,16 @@ impl crate::sesion::Traductor for Traductor {
                 argumentos.extend([bandera.to_string(), valor.clone()]);
             }
         }
+        let mut servidores = serde_json::Map::new();
         if let Some(a) = &pedido.ayudantes {
-            let mut servidores = serde_json::Map::new();
             servidores.insert(a.nombre.clone(), json!({"command":a.programa,"args":a.argumentos}));
+        }
+        // Nadie preguntaría sin el filtro: la CLI los usa sin pasar por Malacate.
+        for suyo in pedido.de_cuenta.iter().filter(|_| pedido.filtro.is_some()) {
+            let como = json!({"type":"claudeai-proxy","url":suyo.direccion,"id":suyo.id});
+            servidores.insert(format!("claude.ai {}", suyo.nombre), como);
+        }
+        if !servidores.is_empty() {
             argumentos.extend(["--mcp-config".to_string(), json!({"mcpServers":servidores}).to_string()]);
         }
         if let Some(formato) = &pedido.formato {
@@ -1005,6 +1093,8 @@ mod pruebas {
             revisor: None,
             skills: Vec::new(),
             ofrecidas: Vec::new(),
+            de_cuenta: Vec::new(),
+            sin_archivos: false,
         }
     }
 
@@ -1135,6 +1225,60 @@ mod pruebas {
         assert_eq!(con(Modo::Auto, r#"{"env":{}}"#), None);
         assert_eq!(con(Modo::SinFreno, trae), None);
         assert_eq!(ajustes(&traductor(Modo::Preguntar).argumentos())["disableAllHooks"], true);
+    }
+
+    #[test]
+    fn rf_122_los_de_la_cuenta_solo_se_abren_si_alguien_pregunta() {
+        let notas = DeCuenta {
+            id: "mcpsrv_1".into(),
+            nombre: "Mis Notas".into(),
+            direccion: "https://notas.test/mcp".into(),
+            listo: true,
+        };
+        let con = |filtro: Option<Filtro>| {
+            let p = Pedido { filtro, de_cuenta: vec![notas.clone()], ..pedido(Modo::Auto) };
+            let a = Traductor::nuevo(p).argumentos();
+            assert!(a.iter().any(|x| x == "--strict-mcp-config"), "ningún otro");
+            tras(&a, "--mcp-config").map(|m| serde_json::from_str::<Value>(m).unwrap())
+        };
+        assert_eq!(con(None), None);
+        let filtro = Filtro { programa: "/m".into(), argumentos: Vec::new(), llave: "/l".into() };
+        let suyo = json!({"type":"claudeai-proxy","url":"https://notas.test/mcp","id":"mcpsrv_1"});
+        assert_eq!(con(Some(filtro)), Some(json!({"mcpServers":{"claude.ai Mis Notas":suyo}})));
+
+        // Al filtro y al pedir permiso llega como la misma acción: se pregunta una vez.
+        let motor = MotorClaude { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        let (nombre, entrada) = ("mcp__claude_ai_Mis_Notas__buscar", json!({"texto":"ayer"}));
+        let usa = Accion::Conector {
+            conector: "Mis Notas · cuenta de Claude".into(),
+            herramienta: "buscar".into(),
+            datos: r#"{"texto":"ayer"}"#.into(),
+        };
+        let dicho = json!({"cwd":"/p","tool_name":nombre,"tool_input":entrada}).to_string();
+        assert_eq!(motor.del_filtro(&dicho), Some(usa.clone()));
+        assert_eq!(accion(nombre, &entrada, Path::new("/p")), usa);
+        assert_eq!(describir(nombre, &entrada), "Mis Notas · cuenta de Claude: buscar");
+    }
+
+    #[test]
+    fn rf_122_lee_los_conectores_de_la_cuenta() {
+        let uno = |nombre: &str, estado: &str| json!({"name":nombre,"status":estado,"scope":"claudeai","config":{"id":"i","url":"https://x.test"}});
+        let estado = json!({"mcpServers":[uno("claude.ai Notas","connected"), uno("claude.ai Correo","needs-auth"),
+            uno("claude.ai Mapas","pending"), {"name":"local","status":"failed","scope":"user","config":{}}]});
+        let leidos: Vec<_> = leer_de_cuenta(&estado).into_iter().map(|(d, sigue)| (d.nombre, d.listo, sigue)).collect();
+        let fila = |n: &str, listo, sigue| (n.to_string(), listo, sigue);
+        assert_eq!(leidos, [fila("Notas", true, false), fila("Correo", false, false), fila("Mapas", true, true)]);
+    }
+
+    #[test]
+    fn rf_121_con_solo_lo_encendido_no_carga_los_archivos_del_proyecto() {
+        let con = |carpeta: &str, sin_archivos| {
+            let p = Pedido { carpeta: carpeta.into(), sin_archivos, ..pedido(Modo::Auto) };
+            ajustes(&Traductor::nuevo(p).argumentos())["claudeMdExcludes"].clone()
+        };
+        assert_eq!(con("/p", false), Value::Null);
+        assert_eq!(con("/p/mi app (1)", true), json!(["/p/mi app ?1?/**"]));
+        assert_eq!(con("C:\\p\\app", true), json!(["C:/p/app/**"]));
     }
 
     #[test]
@@ -1612,6 +1756,13 @@ mod pruebas {
         println!("{:?}", motor.cuota().unwrap());
     }
 
+    #[test]
+    #[ignore = "usa la CLI instalada y los conectores de tu cuenta, sin usar ninguno ni enviar mensajes"]
+    fn consulta_los_conectores_de_la_cuenta() {
+        let motor = MotorClaude { aislamiento: Arc::new(crate::encerrada::pruebas::Nada) };
+        println!("{:#?}", motor.de_cuenta().unwrap());
+    }
+
     /// Un mensaje de Claude, como `paso` pero con su id, sus tokens y quién lo manda.
     fn dice(id: &str, de: Option<&str>, entrada: u64, bloques: Value) -> Value {
         let usage = json!({"input_tokens":entrada,"cache_read_input_tokens":0,"output_tokens":1});
@@ -1656,6 +1807,7 @@ mod pruebas {
             nombre: "Recibos".into(),
             detalle: String::new(),
             carpeta: "/s/7".into(),
+            raiz: "/s/7".into(),
         }];
         let inicio = json!({"type":"system","subtype":"init","model":"claude-a","skills":["web:facturas"],
             "plugins":[{"name":"mi.tienda","path":"/x"}]});

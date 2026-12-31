@@ -122,8 +122,12 @@ impl Motor for MotorDoble {
     fn filtra(&self) -> bool {
         true
     }
-    /// El texto es el comando.
+    /// El texto es el comando, o lo que usa de «Notas», un conector de la cuenta.
     fn del_filtro(&self, dicho: &str) -> Option<Accion> {
+        if let Some(datos) = dicho.strip_prefix("notas ") {
+            let (conector, herramienta) = ("Notas".into(), "buscar".into());
+            return Some(Accion::Conector { conector, herramienta, datos: datos.into() });
+        }
         (!dicho.is_empty()).then(|| Accion::Ejecutar { comando: dicho.into(), carpeta: None })
     }
     fn version(&self) -> Result<String, ErrorMotor> {
@@ -513,6 +517,7 @@ impl Delegacion for DelegacionDoble {
 pub struct CapacidadesDoble {
     pub ofrece: Mutex<Vec<(Ia, Ofrecida)>>,
     pub skills: Mutex<Vec<SkillDada>>,
+    pub de_cuenta: Mutex<Vec<(Ia, DeCuenta)>>,
     pub abiertos: Mutex<Vec<i64>>,
     pub usadas: Mutex<Vec<(i64, String, String)>>,
 }
@@ -545,8 +550,23 @@ impl Capacidades for CapacidadesDoble {
     fn repartir(&self, _: i64, _: Capacidad, _: &[Ia]) -> Result<(), ErrorCapacidades> {
         Err(ErrorCapacidades::NoExiste)
     }
-    fn en_tu_equipo(&self) -> Vec<EnTuEquipo> {
+    fn en_tu_equipo(&self, _: i64) -> Vec<EnTuEquipo> {
         Vec::new()
+    }
+    fn agente_hallado(&self, _: Ia, _: &str) -> Option<(PathBuf, String)> {
+        None
+    }
+    fn anotar_cuenta(&self, _: Ia, _: &[DeCuenta]) -> Result<(), ErrorCapacidades> {
+        Ok(())
+    }
+    fn de_cuenta(&self, _: i64) -> Result<Vec<ConectorDeCuenta>, ErrorCapacidades> {
+        Ok(Vec::new())
+    }
+    fn usar_de_cuenta(&self, _: i64, _: Ia, _: &str, _: bool) -> Result<(), ErrorCapacidades> {
+        Err(ErrorCapacidades::NoExiste)
+    }
+    fn elegidos_de_cuenta(&self, _: i64, ia: Ia) -> Vec<DeCuenta> {
+        self.de_cuenta.lock().unwrap().iter().filter(|(de, _)| *de == ia).map(|(_, d)| d.clone()).collect()
     }
     fn sumar_hallada(&self, _: i64, _: Ia, _: &str, _: &[Ia]) -> Result<i64, ErrorCapacidades> {
         Err(ErrorCapacidades::NoExiste)
@@ -562,7 +582,7 @@ impl Capacidades for CapacidadesDoble {
     fn terminar(&self, hilo: i64) {
         self.abiertos.lock().unwrap().retain(|h| *h != hilo);
     }
-    fn skills_de(&self, _: i64, _: Ia) -> Vec<SkillDada> {
+    fn skills_de(&self, _: i64, _: Ia, _: Modo) -> Vec<SkillDada> {
         self.skills.lock().unwrap().clone()
     }
 }
@@ -1085,6 +1105,7 @@ impl Consumos for ConsumosDoble {
 #[derive(Default)]
 pub struct InstruccionesDoble {
     pub da: Mutex<Option<Dado>>,
+    pub manda: Mutex<Manda>,
     pub anotadas: Mutex<Vec<(Ia, Como, Vec<PathBuf>)>>,
 }
 
@@ -1101,6 +1122,15 @@ impl Instrucciones for InstruccionesDoble {
     }
     fn encender(&self, _: i64, _: bool) -> Result<(), ErrorInstrucciones> {
         unimplemented!("los hilos no encienden nada")
+    }
+    fn mandar(&self, _: i64, _: Manda) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no deciden quién manda")
+    }
+    fn manda(&self, _: i64) -> Manda {
+        *self.manda.lock().unwrap()
+    }
+    fn traer_agente(&self, _: i64, _: &str, _: &Path, _: &str) -> Result<(), ErrorInstrucciones> {
+        unimplemented!("los hilos no traen agentes")
     }
     fn para(&self, _: &Sitio, _: Ia) -> Option<Dado> {
         self.da.lock().unwrap().clone()

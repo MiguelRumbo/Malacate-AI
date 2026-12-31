@@ -41,7 +41,7 @@ CREATE TABLE instrucciones_lecturas (
     cuando INTEGER NOT NULL
 );
 CREATE INDEX lecturas_de_un_proyecto ON instrucciones_lecturas (proyecto, repositorio, ruta);
-CREATE UNIQUE INDEX una_por_turno ON instrucciones_lecturas (proyecto, repositorio, ruta, ia, turno, como) WHERE como <> 1;"];
+CREATE UNIQUE INDEX una_por_turno ON instrucciones_lecturas (proyecto, repositorio, ruta, ia, turno, como) WHERE como <> 1;", "CREATE TABLE instrucciones_solo_encendido (proyecto INTEGER PRIMARY KEY);"];
 
 pub struct Fila {
     pub id: i64,
@@ -192,6 +192,20 @@ pub fn decir_no(base: &Base, proyecto: i64, no: bool) -> R<()> {
         "INSERT OR IGNORE INTO instrucciones_noes VALUES (?1)"
     } else {
         "DELETE FROM instrucciones_noes WHERE proyecto = ?1"
+    };
+    base.con(|c| c.execute(orden, [proyecto]).map(drop))
+}
+
+pub fn solo_encendido(base: &Base, proyecto: i64) -> R<bool> {
+    let orden = "SELECT EXISTS (SELECT 1 FROM instrucciones_solo_encendido WHERE proyecto = ?1)";
+    base.con(|c| c.query_row(orden, [proyecto], |f| f.get(0)))
+}
+
+pub fn mandar(base: &Base, proyecto: i64, solo_encendido: bool) -> R<()> {
+    let orden = if solo_encendido {
+        "INSERT OR IGNORE INTO instrucciones_solo_encendido VALUES (?1)"
+    } else {
+        "DELETE FROM instrucciones_solo_encendido WHERE proyecto = ?1"
     };
     base.con(|c| c.execute(orden, [proyecto]).map(drop))
 }

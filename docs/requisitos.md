@@ -146,6 +146,9 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-116 | Que la persona pueda seguir escribiendo mientras las IAs trabajan, y se le cuente cada hilo que acaba | motores, hilos, ajustes, app | El mensaje entra al turno en marcha si la CLI lo permite y si no, le toca al acabar; no se pierde ni se repite; el principal cuenta cada hilo, con tope y ajuste |
 | RF-117 | Que la IA cuente los cambios de un hilo paso a paso, con fotos de antes y después | hilos, navegador, app | Se pide con un botón y solo lee; dice qué, por qué, cómo probarlo y qué falta; compara las fotos del mismo nombre; avisa si quedó viejo |
 | RF-118 | Traer las conversaciones que ya tuviste con cada IA, sin que se crucen entre proyectos | motores, hilos, app | Cada una se ofrece solo en el proyecto de su carpeta; la que no es clara la asigna la persona; las de otro solo se cuentan; entra como hilo aparte, sin salidas de comandos; la original no cambia; no entra dos veces |
+| RF-119 | Ver y usar lo que cada IA ya trae en el equipo: skills, agentes, plugins y conectores | capacidades, aislamiento, hilos | De cada cosa se dice de dónde viene y si le llega a su IA; la que su CLI no carga se la da Malacate; ningún plugin lanza programas fuera de los permisos; «Traer» la comparte con las demás |
+| RF-121 | Decidir quién manda si `CLAUDE.md` y lo encendido en Malacate se contradicen | instrucciones, motores | Con «Solo lo que enciendas aquí», Claude no recibe los archivos del proyecto; lo apagado que una IA lee de todos modos lo dice; en permisos gana lo más estricto |
+| RF-122 | Elegir por proyecto qué conectores de su cuenta usa cada IA | capacidades, motores | Nacen apagados; buscarlos no gasta; cada uso pregunta, también en Auto; ninguna clave pasa por Malacate |
 
 ## Cómo debe comportarse
 
