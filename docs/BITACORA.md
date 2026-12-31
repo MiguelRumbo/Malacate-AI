@@ -1241,3 +1241,11 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 **Comprobado en Windows 11:** con una NVIDIA, la app marcó lo mismo que `nvidia-smi`. Pantalla, 315 de 315; tipos, clippy y formato limpios.
 **Sin comprobar:** una tarjeta de AMD y Ubuntu con una tarjeta real.
 **Falla de una prueba, sin corregir:** `rf_83_se_vuelve_a_un_respaldo_y_lo_de_ahora_se_guarda` no pasa en Windows porque deja la base abierta a propósito y Windows no deja reemplazarla. Cerrándola pasa: volver a un respaldo funciona. En GitHub solo corre en Linux.
+
+## 2026-12-30: README al día con la 0.3.1
+
+- [MiguelRumbo] Actualizar el README con lo nuevo, capturas nuevas y la descripción, y unirlo si pasa las comprobaciones.
+- [Claude] Las capturas son de la 0.3.1 compilada en Linux, con los datos de ejemplo de `app/src/puente.ts` más una conversación inventada donde el chat principal reparte tres hilos. Cada una va en claro y en oscuro, y GitHub enseña la que toca.
+- [Claude] La tabla de estado separa lo de la 0.3 que se usó con IAs reales en Windows 11 de lo que en Ubuntu solo ha pasado las pruebas automáticas.
+
+**Se vio de paso:** en Linux con tema oscuro, en Ajustes › Aislamiento, los modos sin elegir se dibujan con un punto blanco y parecen elegidos. No se corrigió.
