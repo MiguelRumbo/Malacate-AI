@@ -4,6 +4,7 @@ use crate::Interno;
 use crate::repositorio::Sabe;
 use crate::turno::fallo;
 use contratos::contexto::{Intervencion, Material, Paquete};
+use contratos::delegacion::Alcance;
 use contratos::hilos::{Contenido, Entrega, Evento, Hilo, Motivo};
 use contratos::motores::Ia;
 use contratos::permisos::{Accion, Solicitud};
@@ -43,6 +44,7 @@ impl Interno {
             ia: Some(ia),
             sabia: Some(conoce.into()),
             ensaya,
+            puede_leer: self.alcance(hilo, ia).map_err(fallo)? != Alcance::Nada,
             ..Material::default()
         };
         // Cada turno y cada entrega, con el número de su primer evento: van en el orden en que pasaron.
@@ -87,7 +89,7 @@ fn contada(entrega: Entrega) -> Intervencion {
     Intervencion { quien: Some(ia), dijo, hizo }
 }
 
-fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
+pub(crate) fn intervenciones(eventos: Vec<Evento>) -> Vec<Intervencion> {
     let mut salida: Vec<Intervencion> = Vec::new();
     // Cómo acabó cada acción: sin esto, la IA que entra da por hecho lo que se negó o falló.
     let acabaron: HashMap<String, bool> = eventos

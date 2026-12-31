@@ -318,4 +318,6 @@ stateDiagram-v2
 - [0055: Un hilo puede quedar encargado de su pull request](adr/0055-vigilar-un-pull-request.md)
 - [0056: Una comprobación que GitHub no empezó no es un fallo](adr/0056-lo-que-github-no-empezo.md)
 - [0057: La tarjeta de video se mide sin librerías nuevas](adr/0057-medir-la-tarjeta-de-video.md)
+- [0058: Cerrar la ventana no detiene a las IAs](adr/0058-seguir-con-la-ventana-cerrada.md)
+- [0059: La IA que entra puede leer la conversación completa](adr/0059-leer-la-conversacion-completa.md)
 - [0042: lo que una IA no debe tocar lo cierra el sistema](adr/0042-aislamiento-por-el-sistema.md)

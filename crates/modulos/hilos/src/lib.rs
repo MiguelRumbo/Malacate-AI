@@ -9,6 +9,7 @@ mod deshacer;
 mod dirigir;
 mod espacio;
 mod imagenes;
+mod leer;
 mod lugares;
 mod manual;
 mod medir;

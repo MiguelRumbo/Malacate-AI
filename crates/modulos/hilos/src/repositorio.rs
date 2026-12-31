@@ -699,6 +699,18 @@ impl Repositorio {
         })
     }
 
+    /// Si en la conversación hay algo que esa IA no hizo, o que ya no tiene en su sesión.
+    pub fn heredada(&self, hilo: i64, ia: Ia) -> Result<bool, ErrorHilos> {
+        self.con(|c| {
+            c.query_row(
+                "SELECT EXISTS (SELECT 1 FROM turnos WHERE hilo = ?1 AND ia <> ?2)
+                     OR EXISTS (SELECT 1 FROM eventos WHERE hilo = ?1 AND contenido LIKE '{\"tipo\":\"EspacioLiberado\"%')",
+                params![hilo, json(serde_json::to_string(&ia))?],
+                |f| f.get(0),
+            )
+        })
+    }
+
     /// El primer mensaje de la conversación.
     pub fn objetivo(&self, hilo: i64) -> Result<Option<String>, ErrorHilos> {
         self.con(|c| {

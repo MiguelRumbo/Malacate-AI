@@ -577,7 +577,7 @@ fn parte(titulo: &str) -> Parte {
     Parte { titulo: titulo.into(), objetivo: "haz esto".into(), tarea: Tarea::Implementar, archivos: vec![] }
 }
 
-fn nuevo(titulo: &str) -> Nuevo {
+pub fn nuevo(titulo: &str) -> Nuevo {
     Nuevo {
         agente: None,
         ciego: false,

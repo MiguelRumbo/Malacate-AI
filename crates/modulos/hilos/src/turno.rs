@@ -147,8 +147,7 @@ struct Listo {
     /// Lo que la IA sabrá al recibir el mensaje.
     sabe: Sabe,
     salida: Salida,
-    /// Qué herramientas de ayudantes le tocan. `None`: es un ayudante o trabaja a ciegas.
-    alcance: Option<Alcance>,
+    alcance: Alcance,
     sitio: Sitio,
     /// Trabaja a ciegas: sin conectores, para que las dos partes tengan lo mismo.
     ciego: bool,
@@ -715,12 +714,7 @@ impl Interno {
             pedido,
             sabe,
             salida,
-            alcance: match (antes.padre, antes.copia) {
-                (Some(_), _) => None,
-                _ if ciego => None,
-                (None, None) => Some(Alcance::Dirigir),
-                (None, Some(_)) => Some(Alcance::Delegar),
-            },
+            alcance: self.alcance(&antes, ia).map_err(fallo)?,
             sitio,
             ciego,
         })))
@@ -756,9 +750,8 @@ impl Interno {
         let de_conectores = abierta.nombres();
         let delegacion = self.servicios.delegacion.clone();
         let _llave = Llave(delegacion.clone(), hilo);
-        let propio = listo.alcance.filter(|_| self.repo.ajustes().is_ok_and(|a| a.ayudantes));
-        if let Some(alcance) = propio.or((!de_conectores.is_empty()).then_some(Alcance::Nada)) {
-            pedido.ayudantes = delegacion.abrir(hilo, alcance);
+        if listo.alcance != Alcance::Nada || !de_conectores.is_empty() {
+            pedido.ayudantes = delegacion.abrir(hilo, listo.alcance);
             pedido.ofrecidas = self.ofrecidas(hilo);
         }
         if listo.motor.filtra() {

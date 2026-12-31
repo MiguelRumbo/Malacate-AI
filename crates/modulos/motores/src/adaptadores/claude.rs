@@ -73,6 +73,7 @@ const DE_AYUDANTES: &[&str] = &[
     "escribir_a_hilo",
     "detener_hilo",
     "proponer_recuerdo",
+    "leer_conversacion",
 ];
 
 /// Con esta pregunta dice qué archivos de instrucciones cargó. No incluye los de una subcarpeta que carga después.

@@ -52,6 +52,7 @@ function Recibido({ puente, id }: { puente: Puente; id: number }) {
         ))}
       </dl>
       <p className="hilo-nota">{t.llaves}</p>
+      {paquete.texto.includes("«leer_conversacion»") && <p className="hilo-nota">{t.loLee}</p>}
       <button type="button" className="recibido-abrir" aria-expanded={entero} onClick={() => setEntero(!entero)}>
         {t.abrirTexto}
       </button>

@@ -3,6 +3,7 @@
 use crate::comun::*;
 use crate::reabrir;
 use contratos::contexto::Intervencion;
+use contratos::delegacion::*;
 use contratos::hilos::*;
 use contratos::motores::*;
 use contratos::permisos::{Modo, Veredicto};
@@ -652,4 +653,81 @@ fn rf_82_el_revisor_no_toca_la_conversacion_de_su_ia() {
     // Sigue su conversación, y se le cuenta lo que dijo la revisión.
     assert_eq!(recibidos[2].sesion_previa.as_deref(), Some("s1"));
     assert!(recibidos[2].mensaje.starts_with("PAQUETE") && recibidos[2].revisor.is_none());
+}
+
+/// Claude hizo una acción y se quedó sin cuota; Codex tiene un turno en marcha hasta abrir la llave.
+fn relevado(mundo: &Mundo) -> Llave {
+    let llave = Llave::default();
+    let accion = |id: &str, que: &str| Paso::Emite(EventoMotor::AccionInicia { id: id.into(), que: que.into() });
+    mundo.claude.guion(vec![
+        sesion("c"),
+        accion("a", "Bash: npm test"),
+        Paso::Emite(EventoMotor::AccionTermina { id: "a".into(), bien: false, salida: "falló el pago".into() }),
+        texto("El error está en el pago, ajeno para Codex"),
+        limite(3600),
+    ]);
+    mundo.codex.guion(vec![sesion("x"), Paso::Espera(llave.clone()), fin()]);
+    enviar(mundo, "arregla el carrito");
+    esperar("Codex", || mundo.codex.registro.mensajes().len() == 1);
+    llave
+}
+
+#[test]
+fn rf_113_la_ia_que_entra_lee_la_conversacion_completa() {
+    let mundo = dos();
+    let llave = relevado(&mundo);
+    assert!(mundo.contexto.armados.lock().unwrap().last().unwrap().puede_leer);
+    let leer = |que| mundo.hilos.leer_conversacion(mundo.hilo, None, que).unwrap();
+    let todo = leer(Pedazo::Antes(None));
+    assert_eq!(
+        todo.texto,
+        "Turno 1\nPersona dijo: arregla el carrito\nClaude dijo: El error está en el pago, [no]\nClaude hizo:\n- Falló o se negó: Bash: npm test"
+    );
+    assert_eq!(todo.antes, None, "el turno en marcha es el suyo");
+    assert!(leer(Pedazo::Turno(1)).texto.ends_with("Respuesta de «Bash: npm test»: falló el pago"));
+    assert_eq!(leer(Pedazo::Turno(2)).texto, "");
+    assert!(leer(Pedazo::Buscar("FALLO el".into())).texto.starts_with("Turno 1: …"));
+    assert_eq!(leer(Pedazo::Buscar("nada de esto".into())).texto, "");
+    let corta = mundo.hilos.leer_conversacion(mundo.hilo, None, Pedazo::Buscar("a".into()));
+    assert!(matches!(corta, Err(ErrorDelegar::Invalido(_))));
+    llave.abrir();
+}
+
+#[test]
+fn rf_113_un_ayudante_solo_lee_y_solo_si_otra_ia_empezo() {
+    let mundo = dos();
+    let sin = contratos::ajustes::Ajustes { ayudantes: false, ..Default::default() };
+    nucleo::guardar_ajustes(&mundo.base, &sin).unwrap();
+    let llave = relevado(&mundo);
+    let hilo = mundo.hilo;
+    assert_eq!(*mundo.delegacion.pedidas.lock().unwrap(), [(hilo, Alcance::Leer)], "Claude no tenía nada que leer");
+    assert_eq!(mundo.hilos.leer_conversacion(hilo, Some(99), Pedazo::Antes(None)), Err(ErrorDelegar::SinPermiso));
+    llave.abrir();
+}
+
+#[test]
+fn rf_113_se_lee_por_partes_y_el_principal_lee_a_sus_hilos() {
+    let mundo = Mundo::nuevo();
+    for n in 0..5 {
+        mundo.claude.guion(vec![sesion("c"), texto(&format!("{n} {}", "largo ".repeat(3_000))), fin()]);
+        mundo.enviar(&format!("mensaje {n}"));
+        esperar("acabe", || mundo.cola().is_empty() && mundo.estado() == Estado::Listo);
+    }
+    let otro = mundo.hilos.abrir(1, crate::ayudantes::nuevo("otro")).unwrap().hilo.id;
+    esperar("el otro", || mundo.hilos.todos(1).unwrap().iter().any(|h| h.id == otro && h.estado == Estado::Listo));
+    let (mut antes, mut vistos) = (None, Vec::new());
+    loop {
+        let leido = mundo.hilos.leer_conversacion(mundo.hilo, None, Pedazo::Antes(antes)).unwrap();
+        assert!(leido.texto.len() <= 41 * 1024);
+        vistos.extend((0..5).rev().filter(|n| leido.texto.contains(&format!("mensaje {n}"))));
+        antes = leido.antes;
+        if antes.is_none() {
+            break;
+        }
+    }
+    assert_eq!(vistos, [4, 3, 2, 1, 0]);
+    let suyo = mundo.hilos.leer_conversacion(mundo.hilo, Some(otro), Pedazo::Antes(None)).unwrap();
+    assert!(suyo.texto.contains("Persona dijo:"));
+    let ajeno = mundo.hilos.leer_conversacion(otro, Some(mundo.hilo), Pedazo::Antes(None));
+    assert_eq!(ajeno, Err(ErrorDelegar::SinPermiso));
 }

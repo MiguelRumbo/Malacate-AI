@@ -217,6 +217,7 @@ export const textos = {
     fuera: (n: number) =>
       n === 0 ? "Lo que respondió cada acción y las llaves" : `${n === 1 ? "1 turno anterior" : `${n} turnos anteriores`}, lo que respondió cada acción y las llaves`,
     llaves: "Las llaves que Malacate reconoce se tapan.",
+    loLee: "Lo que no viajó lo puede leer cuando le haga falta.",
     abrirTexto: "Abrir el texto exacto",
     despues: "Después de este texto va tu mensaje.",
   },

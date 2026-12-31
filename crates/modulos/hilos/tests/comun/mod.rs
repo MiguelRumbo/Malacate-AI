@@ -700,6 +700,9 @@ impl Contexto for ContextoDoble {
         let texto = format!("PAQUETE {id}");
         Ok(Paquete { id, texto, objetivo, decisiones: 0, adjuntos: 0, archivos: None, turnos, omitidos: 0 })
     }
+    fn para_ella(&self, _: i64, ia: Ia, texto: &str) -> Result<String, ErrorContexto> {
+        Ok(texto.replace(&format!("ajeno para {ia}"), "[no]"))
+    }
     fn paquete(&self, _: i64) -> Result<Paquete, ErrorContexto> {
         Err(ErrorContexto::NoExiste)
     }

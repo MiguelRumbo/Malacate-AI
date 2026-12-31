@@ -1,4 +1,4 @@
-//! Contrato de `delegacion`, versión 0.8.0. Ver los ADR 0016, 0027, 0039, 0045, 0049 y 0051.
+//! Contrato de `delegacion`, versión 0.9.0. Ver los ADR 0016, 0027, 0039, 0045, 0049, 0051 y 0059.
 
 use crate::capacidades::Ofrecida;
 use crate::git::Cambio;
@@ -14,6 +14,8 @@ pub const ESPERA_MAXIMA: Duration = Duration::from_secs(28 * 60);
 /// Qué herramientas propias de Malacate recibe la IA de un hilo. Las de los conectores van aparte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Alcance {
+    /// Solo `leer_conversacion`. Los demás también la tienen, menos `Nada`.
+    Leer,
     /// `delegar`, `estado`, `resultado` y `proponer_recuerdo`.
     Delegar,
     /// Además abrir, ver y dirigir hilos: solo el chat principal.
@@ -57,6 +59,9 @@ pub trait Ayudantes: Send + Sync {
     fn escribir_a_hilo(&self, hilo: i64, a: i64, texto: &str) -> Result<(), ErrorDelegar>;
     /// Detiene uno que abrió el chat principal, sin esperar a que cierre.
     fn detener_hilo(&self, hilo: i64, cual: i64) -> Result<(), ErrorDelegar>;
+    /// Un pedazo de su propia conversación, o de la de otro hilo si es el chat principal. Sin secretos ni lo que esa IA
+    /// no debe ver.
+    fn leer_conversacion(&self, hilo: i64, de: Option<i64>, que: Pedazo) -> Result<Leido, ErrorDelegar>;
     /// Las de los conectores que esa IA tiene en este turno.
     fn ofrecidas(&self, hilo: i64) -> Vec<Ofrecida>;
     /// Pregunta a la persona si hace falta y la usa: puede tardar hasta `ESPERA_MAXIMA`.
@@ -65,6 +70,24 @@ pub trait Ayudantes: Send + Sync {
     fn filtrar(&self, hilo: i64, dicho: &str) -> Result<(), String>;
     /// Deja una decisión para que la persona diga si toda IA del proyecto debe saberla.
     fn recordar(&self, hilo: i64, texto: &str) -> Result<(), ErrorDelegar>;
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pedazo {
+    /// Los últimos turnos, o los anteriores a ese.
+    Antes(Option<i64>),
+    /// Uno solo, con lo que respondió cada acción.
+    Turno(i64),
+    /// Dónde se dijo eso.
+    Buscar(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Leido {
+    /// Por turnos, del más viejo al más nuevo. Vacío: no hay nada.
+    pub texto: String,
+    /// Hay turnos anteriores: se piden con `Pedazo::Antes` y este número.
+    pub antes: Option<i64>,
 }
 
 /// Lo que contesta una herramienta.

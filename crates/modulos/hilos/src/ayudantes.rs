@@ -83,6 +83,10 @@ impl Ayudantes for ModuloHilos {
         Ok(())
     }
 
+    fn leer_conversacion(&self, hilo: i64, de: Option<i64>, que: Pedazo) -> Result<Leido, ErrorDelegar> {
+        self.0.leer_conversacion(hilo, de, que)
+    }
+
     fn abrir_hilos(&self, hilo: i64, partes: Vec<Parte>) -> Result<Option<Apertura>, ErrorDelegar> {
         self.repartir(hilo, partes)
     }

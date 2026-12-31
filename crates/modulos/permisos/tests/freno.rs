@@ -1112,7 +1112,7 @@ fn leer_y_escribir_en_auto() {
 fn red_herramientas_y_lo_desconocido() {
     let e = escena();
     let ver = |a: Accion| evaluar(Modo::Auto, &a, &e.carpeta);
-    let suyas = ["delegar", "estado", "resultado", "proponer_recuerdo"];
+    let suyas = ["delegar", "estado", "resultado", "proponer_recuerdo", "leer_conversacion"];
     let de_hilos = ["abrir_hilos", "ver_hilos", "ver_cambios", "escribir_a_hilo", "detener_hilo"];
     for n in suyas.iter().chain(&de_hilos) {
         assert_eq!(ver(Accion::Herramienta { nombre: format!("malacate/{n}") }), Veredicto::Permitir);

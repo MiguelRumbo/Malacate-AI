@@ -1,4 +1,4 @@
-//! Contrato de `contexto`, versión 0.4.0.
+//! Contrato de `contexto`, versión 0.5.0.
 
 use crate::git::EstadoGit;
 use crate::motores::Ia;
@@ -115,6 +115,8 @@ pub struct Material {
     pub git: Option<EstadoGit>,
     /// Una regla que se está ensayando: viaja como una decisión más, sin decir que es un ensayo.
     pub ensaya: Option<String>,
+    /// La IA que entra puede leer lo que no cupo con `leer_conversacion`.
+    pub puede_leer: bool,
 }
 
 /// Lo que recibe la IA que entra, antes del mensaje.
@@ -160,6 +162,8 @@ pub trait Contexto: Send + Sync {
     /// Arma el paquete con las decisiones de ahora, tapa los secretos y lo guarda.
     fn armar(&self, material: &Material) -> Result<Paquete, ErrorContexto>;
     fn paquete(&self, id: i64) -> Result<Paquete, ErrorContexto>;
+    /// Un texto de la conversación como lo puede ver esa IA: sin secretos ni los nombres de lo que no recibe.
+    fn para_ella(&self, proyecto: i64, ia: Ia, texto: &str) -> Result<String, ErrorContexto>;
     fn decisiones(&self, proyecto: i64) -> Result<Vec<Decision>, ErrorContexto>;
     fn guardar_decision(&self, proyecto: i64, texto: &str) -> Result<Decision, ErrorContexto>;
     /// La que dejó una comparación. Con una propuesta, la responde: las dos cosas o ninguna.
