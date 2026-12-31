@@ -12,6 +12,8 @@ const CONTESTAR: Duration = Duration::from_secs(3);
 /// Abrir uno grande desde el disco tarda, y de todas formas hay que abrirlo para el turno.
 const CARGAR: Duration = Duration::from_secs(45);
 const MODELOS: usize = 60;
+/// OpenCode manda la ficha de cada modelo de cada proveedor: más de 8 MB.
+const TOPE: u64 = 64 * 1024 * 1024;
 /// Con menos no caben ni las instrucciones de OpenCode, y el programa las recorta sin decirlo.
 const MINIMO: u64 = 16_000;
 
@@ -236,7 +238,7 @@ pub(crate) fn pedir_como(
     );
     tubo.write_all(mensaje.as_bytes()).map_err(falla)?;
     let mut todo = Vec::new();
-    tubo.take(8 * 1024 * 1024).read_to_end(&mut todo).map_err(falla)?;
+    tubo.take(TOPE).read_to_end(&mut todo).map_err(falla)?;
     let dicho = String::from_utf8_lossy(&todo);
     let (cabeza, cuerpo) = dicho.split_once("\r\n\r\n").ok_or("contestó a medias")?;
     let codigo = cabeza.lines().next().and_then(|l| l.split(' ').nth(1)).unwrap_or_default();
