@@ -1248,4 +1248,4 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 - [Claude] Las capturas son de la 0.3.1 compilada en Linux, con los datos de ejemplo de `app/src/puente.ts` más una conversación inventada donde el chat principal reparte tres hilos. Cada una va en claro y en oscuro, y GitHub enseña la que toca.
 - [Claude] La tabla de estado separa lo de la 0.3 que se usó con IAs reales en Windows 11 de lo que en Ubuntu solo ha pasado las pruebas automáticas.
 
-**Se vio de paso:** en Linux con tema oscuro, en Ajustes › Aislamiento, los modos sin elegir se dibujan con un punto blanco y parecen elegidos. No se corrigió.
+**Se vio de paso:** en Linux con tema oscuro, en Ajustes › Aislamiento, los modos sin elegir se dibujan con un punto blanco y parecen elegidos. No se corrigió: por eso esa captura va solo en claro.

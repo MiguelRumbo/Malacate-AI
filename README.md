@@ -99,10 +99,7 @@ Cada IA trabaja con su propio criterio. Encima, Malacate espera tu decisión en 
 
 ### Aislamiento del sistema
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/aislamiento-oscuro.webp">
-  <img src="docs/imagenes/aislamiento-claro.webp" alt="Ajustes de aislamiento, con cuatro modos de uso">
-</picture>
+<img src="docs/imagenes/aislamiento-claro.webp" alt="Ajustes de aislamiento, con cuatro modos de uso">
 
 El sistema operativo limita qué carpetas y qué sitios alcanza cada IA. Hay cuatro modos por proyecto y un botón para comprobarlo en tu equipo.
 
