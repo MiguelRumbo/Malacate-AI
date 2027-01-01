@@ -3,6 +3,7 @@ y la de Malacate no la cambia. El código de cada una, sin modificar, está en s
 Este archivo lo escribe .github/licencias.mjs: no se edita a mano.
 
 SQLite también viene incluido y es de dominio público (https://sqlite.org/copyright.html).
+Las imágenes de la Tierra son de la NASA (Blue Marble y Black Marble). La NASA no respalda a Malacate.
 
 - @fontsource-variable/schibsted-grotesk 5.3.1: OFL-1.1
   https://www.npmjs.com/package/@fontsource-variable/schibsted-grotesk/v/5.3.1
@@ -776,6 +777,8 @@ SQLite también viene incluido y es de dominio público (https://sqlite.org/copy
   https://crates.io/crates/thiserror/1.0.69
 - thiserror 2.0.24: MIT OR Apache-2.0
   https://crates.io/crates/thiserror/2.0.24
+- three-globe 2.45.7 (mapas de la Tierra, de la NASA): MIT
+  https://www.npmjs.com/package/three-globe/v/2.45.7
 - time 0.3.55: MIT OR Apache-2.0
   https://crates.io/crates/time/0.3.55
 - time-core 0.1.9: MIT OR Apache-2.0
@@ -8845,6 +8848,32 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
 OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+================================================================================
+three-globe 2.45.7 (mapas de la Tierra, de la NASA)
+================================================================================
+
+MIT License
+
+Copyright (c) 2019 Vasco Asturiano
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ================================================================================
 time 0.3.55, time-core 0.1.9
