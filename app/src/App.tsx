@@ -39,7 +39,7 @@ import { Escribir } from "./modulos/hilos/Escribir";
 import { enMarcha, marcaDe, ordenar, type Marca } from "./ui/estados";
 import { detenido, partes } from "./modulos/hilos/Interrumpido";
 import { Buscar } from "./modulos/hilos/Buscar";
-import { AvisoListo } from "./modulos/hilos/AvisoListo";
+import { AvisosListos } from "./modulos/hilos/AvisoListo";
 import { Traer } from "./modulos/hilos/Traer";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Trato } from "./modulos/hilos/trato";
@@ -167,7 +167,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [encargo, setEncargo] = useState<Encargo | null>(null);
   const [conAgente, setConAgente] = useState<number | null>(null);
   // Uno que acabó mientras la persona veía otra cosa.
-  const [listo, setListo] = useState<number | null>(null);
+  const [listos, setListos] = useState<number[]>([]);
   const avisados = useRef(new Set<number>());
   const ahora = useAhora();
   const vigias = useVigias(puente);
@@ -273,7 +273,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         if (!nuevo.sin_ver) avisados.current.delete(nuevo.id);
         else if (nuevo.padre === null && !avisados.current.has(nuevo.id)) {
           avisados.current.add(nuevo.id);
-          setListo(nuevo.id);
+          setListos((l) => [...l.filter((id) => id !== nuevo.id), nuevo.id]);
         }
         setDatos((d) => d && { ...d, hilos: nuevo.situacion === "Vaciado" ? d.hilos.filter((h) => h.id !== nuevo.id) : agregarA(d.hilos, nuevo) });
       } else if (aviso.tipo === "Cuota") setCuotas((c) => ({ ...c, [aviso.dato.ia]: aviso.dato }));
@@ -323,7 +323,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const sinVer = vista === "hilo" && !formulario && hilo?.sin_ver ? hilo.id : null;
   useEffect(() => {
     if (sinVer === null) return;
-    setListo((l) => (l === sinVer ? null : l));
+    setListos((l) => l.filter((id) => id !== sinVer));
     const ver = () => {
       if (document.visibilityState === "visible") void puente.visto(sinVer).catch(() => {});
     };
@@ -405,10 +405,10 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     />
   );
   /** La cara de quien trabaja en un hilo: su agente, si lo tiene, o su IA. */
-  const figuraDe = (h: Hilo, marca: Marca) => {
+  const figuraDe = (h: Hilo, marca: Marca, lado?: number) => {
     const suyo = h.agente !== null && agentes.de(h.proyecto).find((a) => a.id === h.agente);
-    if (suyo) return <span className={`figura-ia ${h.ia ? `ia-${h.ia}` : ""}`}><FiguraAgente figura={suyo.ficha.figura} marca={marca} /></span>;
-    return h.ia ? <FiguraIa ia={h.ia} marca={marca} /> : <FiguraAgente figura="circulo" marca={marca} />;
+    if (suyo) return <span className={`figura-ia ${h.ia ? `ia-${h.ia}` : ""}`}><FiguraAgente figura={suyo.ficha.figura} marca={marca} lado={lado} /></span>;
+    return h.ia ? <FiguraIa ia={h.ia} marca={marca} lado={lado} /> : <FiguraAgente figura="circulo" marca={marca} lado={lado} />;
   };
   const proyectoDe = (id: number) => datos?.proyectos.find((p) => p.id === id)?.nombre ?? "";
   const quienEs = (h: Hilo) => (
@@ -709,13 +709,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           clave: `hilo-${h.id}`,
           nombre: esPrincipal(h) ? visible(proyectoDe(h.proyecto)) : nombreDe(h),
           ia: h.ia,
+          obra: marca === "trabajando",
           texto: c ? comoVa(c, h).texto : (datos?.proyectos.length ?? 0) > 1 && !esPrincipal(h) ? `${texto}, ${textos.inicio.en(visible(proyectoDe(h.proyecto)))}` : texto,
           figura: figuraDe(h, marca),
           ...(c && { avance: { van: c.va, de: c.pasos.length } }),
           alVer: () => verHilo(h),
         };
       }),
-      ...enLista.filter((c) => c.marca === "trabajando").map((c) => ({ clave: c.clave, nombre: c.nombre, ia: null, texto: textos.comparar.entreDos, figura: <FiguraAgente figura="circulo" marca="trabajando" />, alVer: c.alAbrir })),
+      ...enLista.filter((c) => c.marca === "trabajando").map((c) => ({ clave: c.clave, nombre: c.nombre, ia: null, obra: true, texto: textos.comparar.entreDos, figura: <FiguraAgente figura="circulo" marca="trabajando" />, alVer: c.alAbrir })),
     ];
     const chat = proyecto && hilosDe(proyecto).find(esPrincipal);
     const puesta = proyecto && chat ? caja(proyecto, chat, chat.ia) : null;
@@ -1222,7 +1223,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
             relevos={relevos(proyecto)}
             agotada={hilo.antes && sin ? { ia: hilo.antes, hasta: sin.hasta } : null}
             revisores={revisores(proyecto)}
-            avanzan={hilos.filter((h) => !esPrincipal(h) && enMarcha(h)).length}
+            trabajan={hilos.filter((h) => !esPrincipal(h) && enMarcha(h)).map((h) => ({ clave: h.id, nombre: `${nombreDe(h)}: ${marcaDe(h, deHilo(h.id)[0]).texto}`, figura: figuraDe(h, marcaDe(h, deHilo(h.id)[0]).marca, 32), alVer: () => verHilo(h) }))}
             pasos={corre && <FranjaPasos corrida={corre} />}
             alVerConsumo={() => {
               setConsumoDe({ proyecto: proyecto.id, hilo: hilo.id });
@@ -1309,7 +1310,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const extensionVista = (Object.keys(VISTA_DE) as Extension[]).find((e) => VISTA_DE[e] === vista);
 
   // El de una corrida acaba en cada paso: de eso avisa la corrida.
-  const hiloListo = vista === "inicio" ? undefined : datos?.hilos.find((h) => h.id === listo && !enCorrida(h));
+  const porAvisar = vista === "inicio" ? [] : listos.flatMap((id) => datos?.hilos.filter((h) => h.id === id && !enCorrida(h) && !(vista === "hilo" && hilo?.id === id)) ?? []);
   return (
     <div className="app">
       <Fondo {...apariencia} />
@@ -1395,19 +1396,14 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           }}
         />
       )}
-      {hiloListo && !(vista === "hilo" && hilo?.id === listo) && (
-        <AvisoListo
-          key={hiloListo.id}
-          figura={figuraDe(hiloListo, "sinVer")}
-          hilo={hiloListo}
-          nombre={esPrincipal(hiloListo) ? proyectoDe(hiloListo.proyecto) : nombreHilo(hiloListo)}
-          alAbrir={() => {
-            setListo(null);
-            verHilo(hiloListo);
-          }}
-          alCerrar={() => setListo(null)}
-        />
-      )}
+      <AvisosListos
+        listos={porAvisar.map((h) => ({ hilo: h, figura: figuraDe(h, "sinVer"), nombre: esPrincipal(h) ? proyectoDe(h.proyecto) : nombreHilo(h) }))}
+        alAbrir={(h) => {
+          setListos((l) => l.filter((id) => id !== h.id));
+          verHilo(h);
+        }}
+        alCerrar={(id) => setListos((l) => l.filter((x) => x !== id))}
+      />
     </div>
   );
 }

@@ -180,7 +180,7 @@ export function Pipelines({ marco, alVolver, proyecto, corridas, releer, hilos, 
           </Tarjeta>
         )}
       </div>
-      <h2 className="pipelines-corridas">{corridas.length ? t.corridas : t.sinCorridas}</h2>
+      {corridas.length ? <h2 className="pipelines-corridas">{t.corridas}</h2> : <p className="vidrio medio aviso-suelto">{t.sinCorridas}</p>}
       {corridas.map((c) => {
         const hilo = hilos.find((h) => h.id === c.hilo);
         const { marca, texto } = comoVa(c, hilo);

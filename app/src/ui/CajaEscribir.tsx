@@ -85,12 +85,12 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
         {controles}
         {trabajando && (
           <Boton variante="principal" className="caja-boton" aria-label={textos.caja.detener} title={textos.caja.detener} onClick={alDetener}>
-            <Square size={14} aria-hidden="true" />
+            <Square size={16} aria-hidden="true" />
           </Boton>
         )}
         {(!trabajando || texto.trim() || sinTexto) && (
-          <Boton variante="principal" className="caja-boton" aria-label={textos.caja.enviar} title={textos.caja.enviar} onClick={() => void enviar()}>
-            <ArrowUp size={18} aria-hidden="true" />
+          <Boton variante={texto.trim() || sinTexto ? "principal" : "secundario"} className="caja-boton" aria-label={textos.caja.enviar} title={textos.caja.enviar} onClick={() => void enviar()}>
+            <ArrowUp size={16} aria-hidden="true" />
           </Boton>
         )}
       </div>

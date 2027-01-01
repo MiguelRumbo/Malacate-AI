@@ -1,4 +1,4 @@
-import { GitMerge, TriangleAlert, Upload } from "lucide-react";
+import { Check, GitMerge, TriangleAlert, Upload } from "lucide-react";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Cambios, Hilo, Juntada, NuevoPull, Salida } from "./contratos";
 import type { Puente } from "./puente";
@@ -128,7 +128,11 @@ export function Entregar({ puente, hilo, nombre, conGitHub, conAgenda, alVolver,
       <Pantalla
         sobre={t.sobre(nombre)}
         dato={t.hecho}
-        detalle={t.listo(junta.archivos, visible(junta.rama))}
+        detalle={
+          <span className="entregar-hecho">
+            <Check className="palomita" size={24} aria-hidden="true" /> {t.listo(junta.archivos, visible(junta.rama))}
+          </span>
+        }
         acciones={
           <Boton variante="principal" onClick={alVolver}>
             {t.cerrar}

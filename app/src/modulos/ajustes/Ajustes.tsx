@@ -3,6 +3,7 @@ import type { Ajustes as Valores, EstadoExtension, Extension, VersionNueva } fro
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Pantalla, type Marco } from "../../ui/Pantalla";
+import { barrer } from "../../ui/movimiento";
 import { Pestanas } from "../../ui/Pestanas";
 import { Datos } from "./Datos";
 import { Avanzado, General } from "./General";
@@ -55,9 +56,12 @@ export function Ajustes({ puente, parte, alElegir, alCambiar, extensiones, alCam
     const nuevo = { ...valor, ...cambio };
     setValor(nuevo);
     setError(null);
-    try {
+    const aplicar = async () => {
       await puente.cambiarAjustes(nuevo);
       alCambiar(nuevo);
+    };
+    try {
+      await (cambio.apariencia === "Clara" || cambio.apariencia === "Oscura" ? barrer(cambio.apariencia, aplicar) : aplicar());
     } catch (e) {
       setValor(antes);
       setError(explicar(e));

@@ -8,6 +8,7 @@ import { visible } from "../../ui/BloqueGrana";
 import { cifra, informo, tokens } from "../../ui/formato";
 import { hora } from "../../ui/hora";
 import { Mas } from "../../ui/Mas";
+import { Cifras } from "../../ui/Cifras";
 import { Pantalla } from "../../ui/Pantalla";
 import { Tarjeta } from "../../ui/Tarjeta";
 import { useAhora } from "../../ui/useAhora";
@@ -97,10 +98,10 @@ export function Motores({ motores, cuotas, gastos, sigue, actualizar, alInstalar
                     <strong>{nombre}</strong>
                     {bien && (usado !== null || agotada) ? (
                       <>
-                        <span className="barra" role="meter" aria-label={nombre} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(agotada ? 100 : usado!)}>
+                        <span className={`barra ${agotada ? "llena" : ""}`} role="meter" aria-label={nombre} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.floor(agotada ? 100 : usado!)}>
                           <span style={{ width: `${agotada ? 100 : usado}%` }} />
                         </span>
-                        <span className="motores-cifra">{agotada ? t.sinCuota : `${Math.floor(usado!)} %`}</span>
+                        <span className="motores-cifra">{agotada ? t.sinCuota : <Cifras texto={`${Math.floor(usado!)} %`} />}</span>
                       </>
                     ) : (
                       <span className="apoyo motores-nota">{bien ? (gastos[m.ia]?.suma && informo(gastos[m.ia]!.suma!) ? t.gasto.esteMes(cifra(tokens(gastos[m.ia]!.suma!))) : t.noDisponible) : (m.problema ?? t.noDisponible)}</span>

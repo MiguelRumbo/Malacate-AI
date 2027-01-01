@@ -50,7 +50,7 @@
 .bases-columnas {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 8px;
   margin: 0;
   padding: 8px 8px 8px 40px;
   font: var(--t13);

@@ -28,7 +28,7 @@ export function MiniIas({ motores, cuotas, gastos, ahora, aqui, alAbrir }: Props
       {listas.length > 0 && (
         <span className="mini-ias-barras" aria-hidden="true">
           {listas.map(({ ia, usado, agotada }) => (
-            <span key={ia} className={`barra ia-${ia}`}>
+            <span key={ia} className={`barra ${agotada ? "llena" : ""}`}>
               {(usado !== null || agotada) && <span style={{ width: `${agotada ? 100 : Math.min(100, usado!)}%` }} />}
             </span>
           ))}

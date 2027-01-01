@@ -1,0 +1,47 @@
+.lateral {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: var(--barra);
+  min-height: 0;
+  padding: 7px;
+}
+
+.lateral header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 16px;
+}
+
+.lateral header .boton {
+  border-radius: var(--radio-bloque);
+}
+
+.lateral h2 {
+  margin: 0;
+  color: var(--tinta2);
+  font: var(--t13);
+  font-weight: 700;
+}
+
+.lateral-lista {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Se descubre desde su orilla. Sin `transform`: movería la imagen que se ve a través del vidrio. */
+  .lateral {
+    animation: lateral-abre var(--t-cambio) var(--curva);
+  }
+
+  @keyframes lateral-abre {
+    from {
+      clip-path: inset(0 0 0 100%);
+      opacity: 0;
+    }
+  }
+}

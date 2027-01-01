@@ -26,8 +26,8 @@ function Elegir({ etiqueta, opciones, inicial, icono }: { etiqueta: string; opci
 const controles = (
   <>
     <Elegir etiqueta={t.modelo} opciones={t.modelos} inicial="astra" />
-    <Elegir etiqueta={t.esfuerzo} opciones={t.esfuerzos} inicial="Medio" icono={<Gauge size={15} aria-hidden="true" />} />
-    <Elegir etiqueta={t.modo} opciones={t.modos} inicial="Auto" icono={<ShieldCheck size={15} aria-hidden="true" />} />
+    <Elegir etiqueta={t.esfuerzo} opciones={t.esfuerzos} inicial="Medio" icono={<Gauge size={16} aria-hidden="true" />} />
+    <Elegir etiqueta={t.modo} opciones={t.modos} inicial="Auto" icono={<ShieldCheck size={16} aria-hidden="true" />} />
   </>
 );
 

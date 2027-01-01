@@ -84,10 +84,6 @@
   background: var(--campo);
 }
 
-.buscador li button .punto {
-  margin: 0 4px;
-}
-
 .buscador mark {
   background: transparent;
   color: inherit;

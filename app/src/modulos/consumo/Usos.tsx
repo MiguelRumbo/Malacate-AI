@@ -75,7 +75,7 @@ export function Usos({ informe, varios, proyecto, hilo, agente }: Props) {
         <tr>
           <th scope="row">
             <button type="button" aria-expanded={abre} onClick={() => setAbierta(abre ? null : clave)}>
-              <Flecha size={14} aria-hidden="true" /> {llamado(f)}
+              <Flecha size={16} aria-hidden="true" /> {llamado(f)}
             </button>
             {f.plugin !== null && <small>{u.dePlugin(visible(f.plugin))}</small>}
             {varios && <small>{u.en(lugares)}</small>}

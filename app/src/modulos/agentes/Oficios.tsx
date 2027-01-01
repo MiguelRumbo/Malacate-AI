@@ -254,7 +254,7 @@ export function Oficios({ marco, puente, proyecto, ias, agentes, hilos, nombreDe
                   <li key={a.id}>
                     <button
                       type="button"
-                      className={["agente", ia && `ia-${ia}`, `agente-${marca}`, !a.encendido && "apagado"].filter(Boolean).join(" ")}
+                      className={["agente", ia && `ia-${ia}`, `agente-${marca}`, marca === "trabajando" && "obra", !a.encendido && "apagado"].filter(Boolean).join(" ")}
                       aria-pressed={a.id === agente?.id}
                       aria-label={t.tarjeta(a.ficha.nombre, [texto, ia && textos.ias[ia]].filter(Boolean).join(", "))}
                       onClick={() => {

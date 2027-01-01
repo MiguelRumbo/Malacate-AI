@@ -130,8 +130,8 @@ export function Buscar({ puente, lugares, nombreDe, ahora, alVer, alCerrar }: Pr
               t.dichos,
               abribles.map((d, i) => (
                 <li key={i}>
-                  <button type="button" className={`renglon ${d.quien ? `ia-${d.quien}` : ""}`} onClick={ir(() => alVer(d.hilo, d.turno))}>
-                    {d.quien ? <span className="punto" aria-hidden="true" /> : <MessageSquare size={16} aria-hidden="true" />}
+                  <button type="button" className="renglon" onClick={ir(() => alVer(d.hilo, d.turno))}>
+                    <MessageSquare size={16} aria-hidden="true" />
                     <span className="renglon-texto">
                       <span>
                         «{visible(d.antes)}

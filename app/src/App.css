@@ -33,6 +33,7 @@
 .app-partes > .boton-icono {
   border-color: var(--borde);
   background: var(--vidrio-suelto);
+  color: var(--letra-suelta);
 }
 
 .app-partes > .boton-icono[aria-current] {
@@ -129,7 +130,7 @@
 
 .barra-cuenta {
   min-width: 24px;
-  padding: 0 4px;
+  padding: 0 8px;
   border-radius: 12px;
   background: var(--grana);
   color: var(--sobre-grana);
@@ -180,6 +181,7 @@
   top: 0;
   right: 0;
   min-width: 16px;
+  padding: 0;
   line-height: 16px;
 }
 

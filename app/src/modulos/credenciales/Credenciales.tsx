@@ -71,7 +71,7 @@ export function Credenciales({ puente, marco }: { puente: Puente; marco: Marco }
                     <Renglon
                       icono={
                         <span className="icono">
-                          <KeyRound size={18} aria-hidden="true" />
+                          <KeyRound size={16} aria-hidden="true" />
                         </span>
                       }
                       nombre={visible(c.sitio)}

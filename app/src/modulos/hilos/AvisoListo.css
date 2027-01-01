@@ -1,14 +1,40 @@
-.aviso-listo {
-  display: flex;
+/* Todos miden lo mismo: así se enciman o se abren sin medirlos. */
+.avisos-listos {
+  --alto: 72px;
   position: fixed;
   right: 16px;
   bottom: 168px;
   z-index: 20;
-  align-items: center;
-  gap: 16px;
   width: 424px;
   max-width: calc(100vw - 32px);
+  height: var(--alto);
+}
+
+/* Abiertos, el hueco entre uno y otro también cuenta como señalado. */
+.avisos-listos.abiertos {
+  height: calc(var(--cuantos) * (var(--alto) + 8px) - 8px);
+}
+
+.aviso-listo {
+  display: flex;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  height: var(--alto);
   padding: 15px;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: pan-y;
+  /* Los de atrás asoman arriba, más chicos. */
+  transform: translateY(calc(var(--atras) * -8px)) scale(calc(1 - var(--atras) * 0.04));
+  transform-origin: top;
+}
+
+.abiertos > .aviso-listo {
+  transform: translateY(calc(var(--atras) * (var(--alto) + 8px) * -1));
 }
 
 .aviso-listo > svg {
@@ -35,12 +61,20 @@
 
 @media (prefers-reduced-motion: no-preference) {
   .aviso-listo {
+    transition: transform var(--t-entrada) var(--curva);
     animation: aviso-entra var(--t-entrada) var(--curva);
+  }
+
+  .aviso-listo:not(.se-desliza) {
+    transition:
+      transform var(--t-entrada) var(--curva),
+      translate var(--t-entrada) var(--curva),
+      opacity var(--t-entrada) var(--curva);
   }
 
   @keyframes aviso-entra {
     from {
-      transform: translateY(8px);
+      translate: 0 24px;
       opacity: 0;
     }
   }

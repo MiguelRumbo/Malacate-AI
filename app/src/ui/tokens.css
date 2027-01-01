@@ -28,6 +28,8 @@
   --elegido: rgb(255 255 255 / 0.72);
   --campo: rgb(26 29 46 / 0.06);
   --linea: rgb(26 29 46 / 0.14);
+  /* Una IA que no está trabajando. */
+  --callada: #6B7188;
   --borde: rgb(255 255 255 / 0.55);
   --vidrio-fino: rgb(251 252 254 / 0.74);
   --vidrio-medio: rgb(251 252 254 / 0.84);
@@ -44,10 +46,14 @@
   --sobre-imagen: var(--tinta);
   --boton-imagen: var(--tinta);
   --letra-boton-imagen: var(--inverso);
+  --letra-suelta: var(--tinta);
   /* Los ojos de los agentes son iguales en los dos temas. */
   --ojo: #FFFFFF;
   --pupila: #1A1D2E;
   --negro: #05060C;
+  /* El lienzo de cada tema, para cruzar de uno a otro. */
+  --telon-claro: #E9ECF2;
+  --telon-oscuro: #11131D;
 
   --letra: "Schibsted Grotesk Variable", system-ui, sans-serif;
   --letra-mono: "Commit Mono", ui-monospace, monospace;
@@ -70,6 +76,7 @@
   --t-control: 140ms;
   --t-menu: 170ms;
   --t-entrada: 180ms;
+  --t-cambio: 320ms;
   --t-latido: 1600ms;
 
   /* La luz de la imagen. `Fondo.tsx` dice la hora. */
@@ -115,8 +122,11 @@
     --luz-fino: 30%;
     --luz-medio: 14%;
     --sobre-imagen: #FFFFFF;
+    /* El principal en blanco y los demás en vidrio oscuro: así se sabe cuál manda. */
     --boton-imagen: #FFFFFF;
     --letra-boton-imagen: var(--tinta);
+    --vidrio-suelto: rgb(14 16 25 / 0.72);
+    --letra-suelta: #FFFFFF;
   }
 }
 
@@ -141,6 +151,7 @@
     --elegido: rgb(255 255 255 / 0.09);
     --campo: rgb(255 255 255 / 0.07);
     --linea: rgb(255 255 255 / 0.14);
+    --callada: #8C93AC;
     --borde: rgb(255 255 255 / 0.12);
     --vidrio-fino: rgb(14 16 25 / 0.72);
     --vidrio-medio: rgb(14 16 25 / 0.83);
@@ -219,33 +230,76 @@ textarea {
   outline-offset: 2px;
 }
 
+/* Una sola familia de íconos y un mismo trazo, de 1.5, midan 16 o 24. */
+.lucide {
+  stroke-width: 2.25;
+}
+
+.lucide[width="24"] {
+  stroke-width: 1.5;
+}
+
+/* La palomita de algo que acaba de quedar hecho se traza. */
+@media (prefers-reduced-motion: no-preference) {
+  .palomita path {
+    stroke-dasharray: 24;
+    animation: palomita var(--t-cambio) var(--curva);
+  }
+
+  @keyframes palomita {
+    from {
+      stroke-dashoffset: 24;
+    }
+  }
+}
+
+/* Cada IA tiene su color, y solo se ve mientras trabaja: lo pone `obra`. Lo demás es neutro y la nombra con letras. */
+.ia-Claude,
+.ia-Codex,
+.ia-Antigravity,
+.ia-OpenCode,
+.ia-Copilot {
+  --ia: var(--callada);
+}
+
 .ia-Claude {
-  --ia: var(--claude);
+  --suya: var(--claude);
 }
 
 .ia-Codex {
-  --ia: var(--codex);
+  --suya: var(--codex);
 }
 
 .ia-Antigravity {
-  --ia: var(--antigravity);
+  --suya: var(--antigravity);
 }
 
 .ia-OpenCode {
-  --ia: var(--opencode);
+  --suya: var(--opencode);
 }
 
 .ia-Copilot {
-  --ia: var(--copilot);
+  --suya: var(--copilot);
 }
 
+.obra,
+.obra .nombre-ia,
+.barra-hilo.trabajando {
+  --ia: var(--suya, var(--tinta));
+}
+
+/* Alguien trabaja ahora. Sin eso no se enseña. */
 .punto {
-  display: inline-block;
+  display: none;
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--ia, var(--linea));
+  background: var(--ia);
+}
+
+.obra .punto {
+  display: inline-block;
 }
 
 /* El del sistema casi no se lee sobre fondo claro. */

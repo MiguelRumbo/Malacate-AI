@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { Hilo, Proyecto, Solicitud } from "../../contratos";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
+import { Pliega } from "../../ui/Pliega";
 import { marcaDe, masUrgente, ordenar, type Marca } from "../../ui/estados";
 import "./proyectos.css";
 
@@ -111,7 +112,7 @@ export function BarraProyectos({ proyectos, elegido, alElegir, hiloElegido, alEl
                       </button>
                     </li>
                   ))}
-                  {vivos.map(renglon)}
+                  <Pliega>{vivos.map(renglon)}</Pliega>
                   {hechos.length > 0 && (
                     <li>
                       <button type="button" className="barra-terminados" aria-expanded={!!terminados[p.id]} onClick={() => setTerminados({ ...terminados, [p.id]: !terminados[p.id] })}>

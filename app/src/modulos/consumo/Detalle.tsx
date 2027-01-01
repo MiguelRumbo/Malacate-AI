@@ -15,7 +15,7 @@ type Props = {
   informe: Informe;
   por: Grupo;
   nombre: (clave: string) => string;
-  /** El color del borde de cada fila: las IAs que la hicieron. */
+  /** Las IAs que hicieron cada fila. */
   ias: (clave: string) => Ia[];
   /** `null`: esa fila no lleva a ninguna parte. */
   alVer: (clave: string) => (() => void) | null;
@@ -31,8 +31,7 @@ export function Detalle({ informe, por, nombre, ias, alVer }: Props) {
   const Flecha = orden.sube ? ArrowUp : ArrowDown;
   return (
     <div className="consumo-tabla">
-      <table className="consumo-detalle">
-        <caption className="solo-lectores">{t.detalleTitulo(t.por[por])}</caption>
+      <table className="consumo-detalle" aria-label={t.detalleTitulo(t.por[por])}>
         <thead>
           <tr>
             <th scope="col">{t.por[por]}</th>
@@ -41,7 +40,7 @@ export function Detalle({ informe, por, nombre, ias, alVer }: Props) {
               return (
                 <th key={c} scope="col" aria-sort={suyo ? (orden.sube ? "ascending" : "descending") : undefined}>
                   <button type="button" onClick={() => setOrden({ columna: i, sube: suyo ? !orden.sube : false })}>
-                    {c} {suyo && <Flecha size={12} aria-hidden="true" />}
+                    {c} {suyo && <Flecha size={16} aria-hidden="true" />}
                   </button>
                 </th>
               );
@@ -57,11 +56,6 @@ export function Detalle({ informe, por, nombre, ias, alVer }: Props) {
             return (
               <tr key={f.clave ?? ""} className={ver ? "abre" : undefined} onClick={ver ?? undefined}>
                 <th scope="row">
-                  <span className="consumo-riel" aria-hidden="true">
-                    {(f.clave === null ? [] : ias(f.clave)).map((ia) => (
-                      <i key={ia} className={`ia-${ia}`} />
-                    ))}
-                  </span>
                   <span>
                     {ver ? (
                       <button
@@ -78,6 +72,7 @@ export function Detalle({ informe, por, nombre, ias, alVer }: Props) {
                     )}
                     <small>
                       {[
+                        f.clave !== null && ias(f.clave).map((ia) => textos.ias[ia]).filter((ia) => ia !== llamado).join(" y "),
                         t.turnosN(f.suma.turnos, numero(f.suma.turnos)),
                         cache !== null && informo(f.suma) && t.dLaCache(numero(cache * 100)),
                         informo(f.suma) && f.suma.sin_tokens > 0 && t.faltanTokens(f.suma.sin_tokens),

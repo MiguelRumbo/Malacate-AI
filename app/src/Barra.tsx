@@ -2,6 +2,7 @@ import { ChartColumn, Container, Database, Download, Folder, House, Search, Sett
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Extension } from "./contratos";
 import { textos } from "./textos/es";
+import { Cifras } from "./ui/Cifras";
 import { Simbolo } from "./ui/Simbolo";
 import { useAngosta } from "./ui/useAngosta";
 
@@ -67,7 +68,7 @@ export function Barra({ cuantos, aqui, alBuscar, alInicio, alAjustes, alIas, ext
       title={angosta ? nombre : undefined}
       onClick={alPulsar}
     >
-      <Icono size={18} aria-hidden="true" />
+      <Icono size={16} aria-hidden="true" />
       <span className="barra-nombre">{nombre}</span>
       {mas.extra}
     </button>
@@ -85,7 +86,7 @@ export function Barra({ cuantos, aqui, alBuscar, alInicio, alAjustes, alIas, ext
           actual: aqui === "inicio",
           extra: cuantos > 0 && (
             <span className="barra-cuenta" aria-label={textos.inicio.cuantas(cuantos)}>
-              {cuantos}
+              <Cifras texto={String(cuantos)} />
             </span>
           ),
         })}
@@ -96,7 +97,7 @@ export function Barra({ cuantos, aqui, alBuscar, alInicio, alAjustes, alIas, ext
       {angosta ? (
         <div className="barra-flotante">
           <button ref={boton} type="button" className="barra-acceso" aria-label={t.proyectos} title={t.proyectos} aria-expanded={viendo} onClick={() => setViendo(!viendo)}>
-            <Folder size={18} aria-hidden="true" />
+            <Folder size={16} aria-hidden="true" />
           </button>
           {viendo && (
             <div

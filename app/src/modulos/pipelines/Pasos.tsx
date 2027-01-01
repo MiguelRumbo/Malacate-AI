@@ -13,7 +13,7 @@ export const quien = (p: PasoDePipeline) => {
   return p.dato.ia ? textos.ias[p.dato.ia] : p.dato.tarea === "Revisar" ? t.otraIa : textos.tareas[p.dato.tarea];
 };
 
-/** Los pasos de una corrida en fila, unidos por un hilo del color de quien los hizo. */
+/** Los pasos de una corrida en fila, unidos por un hilo; el que va, del color de quien lo hace. */
 export function Pasos({ corrida }: { corrida: Corrida }) {
   return (
     <ol className="pasos" aria-label={t.losPasos}>
@@ -25,9 +25,9 @@ export function Pasos({ corrida }: { corrida: Corrida }) {
         const espera = va && corrida.estado.tipo === "Espera";
         const Hecho = hecho?.como === "Corregir" ? RotateCcw : hecho?.como === "Saltado" ? SkipForward : Check;
         return (
-          <li key={i} className={[hecho?.ia && `ia-${hecho.ia}`, va && "va", listo && "listo", espera && "espera"].filter(Boolean).join(" ")} aria-current={va ? "step" : undefined}>
+          <li key={i} className={[hecho?.ia && `ia-${hecho.ia}`, va && (espera ? "va" : "va obra"), listo && "listo", espera && "espera"].filter(Boolean).join(" ")} aria-current={va ? "step" : undefined}>
             <span className="paso-nudo" aria-hidden="true">
-              {espera ? <Hand size={16} /> : listo ? <Hecho size={16} /> : i + 1}
+              {espera ? <Hand size={16} /> : listo ? <Hecho className={Hecho === Check ? "palomita" : undefined} size={16} /> : i + 1}
             </span>
             <span className="paso-nombre">{visible(nombrePaso(p))}</span>
             <small>

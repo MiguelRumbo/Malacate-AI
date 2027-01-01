@@ -1,5 +1,5 @@
-import { Check, ChevronRight, SlidersHorizontal } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronRight, SlidersHorizontal } from "lucide-react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 import type { Ajustes } from "../../contratos";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
@@ -13,6 +13,8 @@ import type { DeAjustes } from "./Ajustes";
 
 const t = textos.ajustes;
 const FONDOS = [...CON_IMAGEN, "Ninguno"] as const;
+/** A cuántos lugares queda, por el lado más corto: el carrusel da la vuelta. */
+const vuelta = (n: number) => ((n + FONDOS.length + 2) % FONDOS.length) - 2;
 const APARIENCIAS = (["Clara", "Oscura", "Sistema"] as const).map((id) => ({ id, nombre: t.apariencias[id] }));
 const VIDRIOS = (["Translucido", "Denso", "Apagado"] as const).map((id) => ({ id, nombre: t.vidrios[id] }));
 
@@ -33,19 +35,36 @@ function Si({ nombre, detalle, encendido, alCambiar }: { nombre: string; detalle
 export function General({ marco, valor, guardar, error, alAvanzado }: DeAjustes & { alAvanzado: () => void }) {
   const hora = useHora(valor.hora);
   const { fondo } = valor;
+  const tecla = (e: KeyboardEvent<HTMLElement>) => {
+    const paso = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (!paso) return;
+    e.preventDefault();
+    const sigue = (FONDOS.indexOf(fondo) + paso + FONDOS.length) % FONDOS.length;
+    guardar({ fondo: FONDOS[sigue]! });
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[sigue]?.focus();
+  };
   return (
     <Pantalla {...marco} dato={fondo === "Ninguno" ? t.fondos.Ninguno : t.conHora(t.fondos[fondo], t.horas[hora])} detalle={fondo === "Ninguno" ? t.sinImagen : valor.hora ? t.horaFija : t.horaSigue}>
       <Tarjeta vidrio="denso" titulo={t.fondo}>
-        <div className="fondos" role="radiogroup" aria-label={t.fondo}>
-          {FONDOS.map((cual) => (
-            <button key={cual} type="button" role="radio" aria-checked={cual === fondo} onClick={() => guardar({ fondo: cual })}>
-              {cual === "Ninguno" ? <span className="fondos-liso" /> : <img src={IMAGENES[cual][hora].mini} alt="" width={160} height={100} />}
-              <span>
-                {t.fondos[cual]}
-                {cual === fondo && <Check size={16} aria-hidden="true" />}
-              </span>
-            </button>
-          ))}
+        {/* «Carousel depth»: el elegido al frente y los demás atrás, a los lados. */}
+        <div className="fondos" role="radiogroup" aria-label={t.fondo} onKeyDown={tecla}>
+          {FONDOS.map((cual, i) => {
+            const lejos = vuelta(i - FONDOS.indexOf(fondo));
+            return (
+              <button
+                key={cual}
+                type="button"
+                role="radio"
+                aria-checked={cual === fondo}
+                tabIndex={cual === fondo ? 0 : -1}
+                style={{ "--lejos": lejos, "--hondo": Math.abs(lejos) } as CSSProperties}
+                onClick={() => guardar({ fondo: cual })}
+              >
+                {cual === "Ninguno" ? <span className="fondos-liso" /> : <img src={IMAGENES[cual][hora].mini} alt="" width={320} height={200} draggable={false} />}
+                <span>{t.fondos[cual]}</span>
+              </button>
+            );
+          })}
         </div>
       </Tarjeta>
       <Tarjeta vidrio="denso">

@@ -6,6 +6,9 @@ import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Menu } from "../../ui/Menu";
+import { Asa } from "../../ui/Asa";
+import { enOtroLugar } from "../../ui/levantar";
+import { Pliega } from "../../ui/Pliega";
 import { Pantalla } from "../../ui/Pantalla";
 import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { ICONO_DE_PASO, iconoDe, nombrePaso } from "./palabras";
@@ -48,6 +51,11 @@ export function FichaPipeline({ inicial = NUEVA, ias, ocupado, error, alGuardar,
   const cambiar = (i: number, paso: PasoDePipeline) => poner(pasos.map((p, n) => (n === i ? paso : p)));
   const quitar = <T,>(lista: T[], i: number) => lista.filter((_, n) => n !== i);
   const subir = <T,>(lista: T[], i: number) => lista.map((x, n) => (n === i - 1 ? lista[i]! : n === i ? lista[i - 1]! : x));
+
+  const mover = (de: number, a: number) => {
+    poner(enOtroLugar(pasos, de, a), enOtroLugar(claves, de, a));
+    setElegido(a);
+  };
 
   function enviar(e: FormEvent) {
     e.preventDefault();
@@ -97,34 +105,37 @@ export function FichaPipeline({ inicial = NUEVA, ias, ocupado, error, alGuardar,
               <input type="text" maxLength={200} value={receta.detalle} onChange={(e) => setReceta({ ...receta, detalle: e.target.value })} />
             </label>
             <ol className="elegibles" aria-label={t.losPasos}>
-              {pasos.map((paso, i) => {
-                const Icono = ICONO_DE_PASO[iconoDe(paso)];
-                const nombre = visible(nombrePaso(paso)) || t.sinNombre;
-                return (
-                  <li key={claves[i]}>
-                    <button type="button" aria-current={i === cual ? "true" : undefined} onClick={() => setElegido(i)}>
-                      <Icono size={16} aria-hidden="true" />
-                      <span className="renglon-texto">
-                        <span>{t.paso(i + 1, nombre)}</span>
-                        <small>{quien(paso) || t.faltaComando}</small>
-                      </span>
-                    </button>
-                    {i > 0 && (
-                      <Boton
-                        className="boton-icono boton-liso"
-                        aria-label={t.subir(i + 1)}
-                        title={t.subir(i + 1)}
-                        onClick={() => {
-                          poner(subir(pasos, i), subir(claves, i));
-                          setElegido(i - 1);
-                        }}
-                      >
-                        <ArrowUp size={16} aria-hidden="true" />
-                      </Boton>
-                    )}
-                  </li>
-                );
-              })}
+              <Pliega>
+                {pasos.map((paso, i) => {
+                  const Icono = ICONO_DE_PASO[iconoDe(paso)];
+                  const nombre = visible(nombrePaso(paso)) || t.sinNombre;
+                  return (
+                    <li key={claves[i]} data-mueve>
+                      {pasos.length > 1 && <Asa i={i} alMover={mover} />}
+                      <button type="button" aria-current={i === cual ? "true" : undefined} onClick={() => setElegido(i)}>
+                        <Icono size={16} aria-hidden="true" />
+                        <span className="renglon-texto">
+                          <span>{t.paso(i + 1, nombre)}</span>
+                          <small>{quien(paso) || t.faltaComando}</small>
+                        </span>
+                      </button>
+                      {i > 0 && (
+                        <Boton
+                          className="boton-icono boton-liso"
+                          aria-label={t.subir(i + 1)}
+                          title={t.subir(i + 1)}
+                          onClick={() => {
+                            poner(subir(pasos, i), subir(claves, i));
+                            setElegido(i - 1);
+                          }}
+                        >
+                          <ArrowUp size={16} aria-hidden="true" />
+                        </Boton>
+                      )}
+                    </li>
+                  );
+                })}
+              </Pliega>
             </ol>
           </Tarjeta>
           {p && (

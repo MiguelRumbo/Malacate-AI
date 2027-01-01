@@ -241,7 +241,7 @@ test("lo que ocupa la conversación no es la cuota y sin dato no inventa", async
   render(<App puente={puente} vista="hilo" />);
   await caja();
   const abrir = () => userEvent.click(boton(textos.menus.mas));
-  const suya = () => screen.getByRole("menuitem", { name: new RegExp(`^${textos.vistaHilo.loQueOcupa}`) });
+  const suya = () => within(screen.getByRole("complementary", { name: textos.menus.mas })).getByRole("button", { name: new RegExp(`^${textos.vistaHilo.loQueOcupa}`) });
   await abrir();
   expect(suya().textContent).not.toMatch(/\d/);
   act(() => avisar({ tipo: "HiloEvento", dato: { hilo: 1, evento: ev(2, { tipo: "Contexto", dato: { usados: 84_000, ventana: 200_000 } }) } }));

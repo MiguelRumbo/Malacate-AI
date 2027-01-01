@@ -99,12 +99,14 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
             const x1 = Math.max(x(v.hasta), x0 + CURVA + (regresa ? CURVA : 8));
             const fin = regresa ? x1 - CURVA : x1;
             const cambios = v.tramos.slice(1).map((c) => ({ ...c, x: Math.min(fin, Math.max(x0 + CURVA, x(c.desde))) }));
-            const ultima = v.tramos.length ? `ia-${v.tramos.at(-1)!.ia}` : "";
+            // El color es de quien trabaja ahora, y va en su último tramo.
+            const obra = v.marca === "trabajando" ? "obra" : "";
+            const ultima = v.tramos.length ? `ia-${v.tramos.at(-1)!.ia} ${obra}` : "";
             return (
-              <g key={v.carpeta} className={v.tramos[0] ? `ia-${v.tramos[0].ia}` : undefined}>
+              <g key={v.carpeta} className={cambios.length ? undefined : ultima}>
                 <path d={`M${x0} ${medio} C${x0 + CURVA / 2} ${medio} ${x0 + CURVA / 3} ${y} ${x0 + CURVA} ${y} H${cambios[0]?.x ?? fin}`} />
                 {cambios.map((c, n) => (
-                  <path key={c.desde} className={`ia-${c.ia}`} d={`M${c.x} ${y} H${cambios[n + 1]?.x ?? fin}`} />
+                  <path key={c.desde} className={n === cambios.length - 1 ? ultima : undefined} d={`M${c.x} ${y} H${cambios[n + 1]?.x ?? fin}`} />
                 ))}
                 {regresa && <path className={ultima} d={`M${fin} ${y} C${fin + (CURVA * 2) / 3} ${y} ${fin + CURVA / 2} ${medio} ${x1} ${medio}`} />}
                 {cambios.map((c) => (

@@ -7,6 +7,9 @@ import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Mas } from "../../ui/Mas";
+import { Asa } from "../../ui/Asa";
+import { enOtroLugar } from "../../ui/levantar";
+import { Pliega } from "../../ui/Pliega";
 import { Pantalla, type Marco } from "../../ui/Pantalla";
 import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { Balance } from "./Balance";
@@ -71,9 +74,10 @@ export function Reparto({ marco, puente, proyecto, motores, nombreModelo, alGuar
     setEditando((e) => (e?.id === regla.id ? null : e));
   }
 
-  /** Cambia de lugar dos reglas; las demás no se mueven. */
-  function cambiar(a: ReglaDeReparto, b: ReglaDeReparto | undefined) {
-    if (b && a !== b) void guardar({ reparto: reglas.map((r) => (r === a ? b : r === b ? a : r)) });
+  /** Una regla a otro lugar; las demás se recorren. */
+  function mover(de: number, a: number) {
+    const orden = enOtroLugar(suyas, de, a);
+    void guardar({ reparto: reglas.map((r) => (suyas.includes(r) ? orden.shift()! : r)) });
   }
 
   const apartada = balance.aparte.includes(APARTE);
@@ -152,46 +156,48 @@ export function Reparto({ marco, puente, proyecto, motores, nombreModelo, alGuar
           pie={<small>{t.antes}</small>}
         >
           <ol className="lista recorre" aria-label={t.reglas}>
-            {suyas.map((regla, i) =>
-              quitando === regla.id ? (
-                <li key={regla.id}>
-                  <div className="pregunta-seguro reparto-seguro" role="group" aria-label={t.seguro}>
-                    <strong>{visible(regla.texto)}</strong>
-                    <p>{t.seguro}</p>
-                    <div>
-                      <Boton variante="grana" onClick={() => void quitar(regla)}>
-                        {t.si}
-                      </Boton>
-                      <Boton autoFocus onClick={() => setQuitando(null)}>
-                        {t.no}
-                      </Boton>
+            <Pliega>
+              {suyas.map((regla, i) =>
+                quitando === regla.id ? (
+                  <li key={regla.id}>
+                    <div className="pregunta-seguro reparto-seguro" role="group" aria-label={t.seguro}>
+                      <strong>{visible(regla.texto)}</strong>
+                      <p>{t.seguro}</p>
+                      <div>
+                        <Boton variante="grana" onClick={() => void quitar(regla)}>
+                          {t.si}
+                        </Boton>
+                        <Boton autoFocus onClick={() => setQuitando(null)}>
+                          {t.no}
+                        </Boton>
+                      </div>
                     </div>
-                  </div>
-                </li>
-              ) : (
-                <li key={regla.id} className={regla.encendida ? undefined : "apagada"}>
-                  <Renglon nombre={visible(regla.texto)} detalle={quienes(regla)}>
-                    <Mas
-                      etiqueta={t.masDe(regla.texto)}
-                      grupos={[
-                        [
-                          { id: "editar", nombre: t.cambiar, icono: Pencil, alElegir: () => setEditando(regla) },
-                          {
-                            id: "encender",
-                            nombre: regla.encendida ? textos.agentes.apagar : textos.agentes.encender,
-                            icono: Power,
-                            alElegir: () => void guardar({ reparto: reglas.map((r) => (r === regla ? { ...r, encendida: !r.encendida } : r)) }),
-                          },
-                          i > 0 && { id: "subir", nombre: t.subir, icono: ArrowUp, alElegir: () => cambiar(regla, suyas[i - 1]) },
-                          i < suyas.length - 1 && { id: "bajar", nombre: t.bajar, icono: ArrowDown, alElegir: () => cambiar(regla, suyas[i + 1]) },
-                        ],
-                        [{ id: "quitar", nombre: t.quitar, icono: Trash2, alElegir: () => setQuitando(regla.id) }],
-                      ]}
-                    />
-                  </Renglon>
-                </li>
-              ),
-            )}
+                  </li>
+                ) : (
+                  <li key={regla.id} data-mueve className={regla.encendida ? undefined : "apagada"}>
+                    <Renglon icono={suyas.length > 1 && quitando === null && <Asa i={i} alMover={mover} />} nombre={visible(regla.texto)} detalle={quienes(regla)}>
+                      <Mas
+                        etiqueta={t.masDe(regla.texto)}
+                        grupos={[
+                          [
+                            { id: "editar", nombre: t.cambiar, icono: Pencil, alElegir: () => setEditando(regla) },
+                            {
+                              id: "encender",
+                              nombre: regla.encendida ? textos.agentes.apagar : textos.agentes.encender,
+                              icono: Power,
+                              alElegir: () => void guardar({ reparto: reglas.map((r) => (r === regla ? { ...r, encendida: !r.encendida } : r)) }),
+                            },
+                            i > 0 && { id: "subir", nombre: t.subir, icono: ArrowUp, alElegir: () => mover(i, i - 1) },
+                            i < suyas.length - 1 && { id: "bajar", nombre: t.bajar, icono: ArrowDown, alElegir: () => mover(i, i + 1) },
+                          ],
+                          [{ id: "quitar", nombre: t.quitar, icono: Trash2, alElegir: () => setQuitando(regla.id) }],
+                        ]}
+                      />
+                    </Renglon>
+                  </li>
+                ),
+              )}
+            </Pliega>
             {balance.encendido && (
               <li>
                 <Renglon nombre={textos.balance.aparte} detalle={textos.balance.aparteDetalle}>

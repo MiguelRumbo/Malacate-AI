@@ -7,8 +7,8 @@ export function MarcaEstado({ marca }: { marca: Marca }) {
   if (marca === "quieto") return null;
   const Icono = { pausa: Pause, terminado: Check, detenido: TriangleAlert }[marca as string];
   return (
-    <span className={`marca marca-${marca}`} aria-hidden="true">
-      {Icono && <Icono size={12} />}
+    <span className={`marca marca-${marca} ${marca === "trabajando" ? "obra" : ""}`} aria-hidden="true">
+      {Icono && <Icono size={16} />}
     </span>
   );
 }

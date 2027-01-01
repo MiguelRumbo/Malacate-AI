@@ -75,7 +75,7 @@ export function PreguntaDeArchivos({ leido: { datos }, acciones, ias }: Omit<DeA
   if (!datos) return null;
   if (datos.en_marcha)
     return (
-      <Tarjeta className={`ia-${datos.en_marcha}`} role="status" pie={<Boton onClick={acciones.detener}>{t.detener}</Boton>}>
+      <Tarjeta className={`obra ia-${datos.en_marcha}`} role="status" pie={<Boton onClick={acciones.detener}>{t.detener}</Boton>}>
         <p>
           <span className="punto" aria-hidden="true" /> {t.leyendo(textos.ias[datos.en_marcha])}
         </p>

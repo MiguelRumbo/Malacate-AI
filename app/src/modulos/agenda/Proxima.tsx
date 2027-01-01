@@ -17,7 +17,7 @@ export function Proxima({ puente, proyectos, ahora, alVer }: { puente: Puente; p
   return (
     <div className="agenda-proxima">
       <span className="icono">
-        <Calendar size={18} aria-hidden="true" />
+        <Calendar size={16} aria-hidden="true" />
       </span>
       <div className="renglon-texto">
         <span>{falta ? t.aLas(cual === 0 ? t.esHoy : t.dias[dias[cual]!.fecha.getDay()]!, comoHora(falta.minutos)) : t.nadaProgramado}</span>

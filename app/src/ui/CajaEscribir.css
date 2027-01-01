@@ -33,7 +33,7 @@
 }
 
 .caja-estado {
-  padding: 4px 0;
+  padding: 8px 0;
   color: var(--tinta2);
   font: var(--t13);
 }
@@ -52,11 +52,15 @@
   margin-left: -8px;
 }
 
+/* A 8 de una esquina de 24. */
+.caja-controles :is(.boton, .menu-boton) {
+  border-radius: var(--radio-bloque);
+}
+
 .caja-boton {
   width: 40px;
   margin-left: auto;
   padding: 0;
-  border-radius: var(--radio-bloque);
 }
 
 .caja-boton + .caja-boton {

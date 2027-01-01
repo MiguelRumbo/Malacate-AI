@@ -62,7 +62,7 @@ export function Herramientas({ puente, marco, valor, guardar, error, extensiones
           {propias.map((cual) => {
             const Icono = PROPIAS[cual];
             return (
-              <Renglon key={cual} className="casilla" icono={<Icono size={18} aria-hidden="true" />} nombre={t.nombres[cual]} detalle={cual === "escritorio" && sinEscritorio ? sinEscritorio : t.para[cual]}>
+              <Renglon key={cual} className="casilla" icono={<Icono size={16} aria-hidden="true" />} nombre={t.nombres[cual]} detalle={cual === "escritorio" && sinEscritorio ? sinEscritorio : t.para[cual]}>
                 <Interruptor etiqueta={t.nombres[cual]} encendido={valor[cual]} alCambiar={() => guardar({ [cual]: !valor[cual] })} />
               </Renglon>
             );
@@ -70,7 +70,7 @@ export function Herramientas({ puente, marco, valor, guardar, error, extensiones
           {extensiones.map(({ cual, encendida }) => {
             const Icono = ICONOS[cual];
             return (
-              <Renglon key={cual} className="casilla" icono={<Icono size={18} aria-hidden="true" />} nombre={textos.extensiones.nombres[cual]} detalle={textos.extensiones.para[cual]}>
+              <Renglon key={cual} className="casilla" icono={<Icono size={16} aria-hidden="true" />} nombre={textos.extensiones.nombres[cual]} detalle={textos.extensiones.para[cual]}>
                 {encendida && (
                   <Boton className="boton-liso" aria-label={`${textos.extensiones.abrir} ${textos.extensiones.nombres[cual]}`} onClick={() => alAbrir(cual)}>
                     {textos.extensiones.abrir}

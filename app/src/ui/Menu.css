@@ -17,7 +17,8 @@
 }
 
 .menu-boton svg,
-.menu-lista svg {
+.menu-lista svg,
+.menu-tramo svg {
   flex: none;
 }
 
@@ -99,7 +100,8 @@
   bottom: calc(100% + 8px);
 }
 
-.menu-lista button {
+.menu-lista button,
+.menu-tramo button {
   display: flex;
   flex: none;
   align-items: center;
@@ -142,20 +144,28 @@
 }
 
 .menu-lista button:hover:enabled,
+.menu-tramo button:hover:enabled,
 .menu-lista button:focus-visible,
 .menu-lista button[aria-checked="true"] {
   background: var(--campo);
 }
 
+.menu-tramo button[aria-current] {
+  background: var(--elegido);
+}
+
+.menu-tramo button[aria-current] .menu-texto,
 .menu-lista button[aria-checked="true"] .menu-texto {
   font-weight: 700;
 }
 
-.menu-lista button:focus-visible {
+.menu-lista button:focus-visible,
+.menu-tramo button:focus-visible {
   outline-offset: -2px;
 }
 
-.menu-lista button:disabled {
+.menu-lista button:disabled,
+.menu-tramo button:disabled {
   color: var(--tinta2);
   cursor: default;
 }

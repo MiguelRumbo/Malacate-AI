@@ -59,6 +59,12 @@
   scrollbar-width: thin;
 }
 
+/* Su barra de desplazamiento va en el margen, no sobre los botones. */
+.lista.recorre {
+  margin: 0 -16px 0 -8px;
+  padding: 0 16px 0 8px;
+}
+
 .apoyo,
 .tarjeta small {
   margin: 0;
@@ -146,6 +152,7 @@
   flex: none;
   width: 16px;
   height: 16px;
+  /* Centrado en su renglón de 24. */
   margin: 4px 0;
   appearance: none;
   border: 2px solid var(--tinta2);
@@ -255,7 +262,12 @@ button.ficha {
   min-width: 8px;
   height: 100%;
   border-radius: 4px;
-  background: var(--ia, var(--tinta));
+  background: var(--ia, var(--callada));
+}
+
+/* Un límite que ya se gastó. */
+.barra.llena > span {
+  background: var(--grana);
 }
 
 pre.comando,
@@ -286,7 +298,7 @@ pre.comando,
   gap: 8px;
 }
 
-.elegibles li > button:first-child {
+.elegibles li > button:not(.boton) {
   display: flex;
   flex: 1;
   align-items: center;
@@ -302,7 +314,7 @@ pre.comando,
   cursor: pointer;
 }
 
-.elegibles li > button:first-child[aria-current] {
+.elegibles li > button[aria-current] {
   border-color: var(--tinta);
   background-color: var(--elegido);
   font-weight: 700;
@@ -352,15 +364,14 @@ pre.comando,
 }
 
 .tarjeta summary::after {
-  width: 7px;
-  height: 7px;
-  margin: 0 4px;
-  border: solid var(--tinta);
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
+  flex: none;
+  width: 16px;
+  height: 16px;
+  background: currentcolor;
+  mask: url("./flecha.svg") center / 16px no-repeat;
   content: "";
 }
 
 .tarjeta details[open] > summary::after {
-  transform: rotate(45deg);
+  transform: rotate(90deg);
 }

@@ -5,6 +5,7 @@ import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Pantalla } from "../../ui/Pantalla";
+import { Pliega } from "../../ui/Pliega";
 import { Tarjeta } from "../../ui/Tarjeta";
 import "./inicio.css";
 
@@ -14,7 +15,7 @@ const t = textos.inicio;
 export type Pide = { clave: string; nombre: string; tarjetas: ReactNode };
 /** Acabó y nadie lo ha visto, o se detuvo. */
 export type PorVer = { clave: string; nombre: string; texto: string; figura: ReactNode; /** Para contar lo que cambió. */ hilo?: Hilo; boton: string; /** Otra cosa que se puede hacer desde aquí. */ otra?: ReactNode; alVer: () => void };
-export type Solo = { clave: string; nombre: string; ia: Ia | null; texto: string; figura: ReactNode; /** De un pipeline: el paso en que va. */ avance?: { van: number; de: number }; alVer: () => void };
+export type Solo = { clave: string; nombre: string; ia: Ia | null; texto: string; /** Ahora mismo; si no, espera algo. */ obra: boolean; figura: ReactNode; /** De un pipeline: el paso en que va. */ avance?: { van: number; de: number }; alVer: () => void };
 
 type Props = {
   puente: Puente;
@@ -60,24 +61,26 @@ export function Inicio({ puente, cuantas, piden, porVer, solos, despues, agenda,
         {izquierda && (
           <div className="inicio-piden">
             {aviso}
-            {piden.map((p) => (
-              <div key={p.clave} role="group" aria-label={p.nombre}>
-                {p.tarjetas}
-              </div>
-            ))}
-            {porVer.map((p) => (
-              <section key={p.clave} className="vidrio medio inicio-ver" aria-label={p.nombre}>
-                {p.figura}
-                <div className="renglon-texto">
-                  <strong>{p.nombre}</strong>
-                  <small>{p.hilo ? <Cambiados puente={puente} hilo={p.hilo} texto={p.texto} /> : p.texto}</small>
+            <Pliega>
+              {piden.map((p) => (
+                <div key={p.clave} role="group" aria-label={p.nombre}>
+                  {p.tarjetas}
                 </div>
-                {p.otra}
-                <Boton aria-label={`${p.boton}: ${p.nombre}`} onClick={p.alVer}>
-                  {p.boton}
-                </Boton>
-              </section>
-            ))}
+              ))}
+              {porVer.map((p) => (
+                <section key={p.clave} className="vidrio medio inicio-ver" aria-label={p.nombre}>
+                  {p.figura}
+                  <div className="renglon-texto">
+                    <strong>{p.nombre}</strong>
+                    <small>{p.hilo ? <Cambiados puente={puente} hilo={p.hilo} texto={p.texto} /> : p.texto}</small>
+                  </div>
+                  {p.otra}
+                  <Boton aria-label={`${p.boton}: ${p.nombre}`} onClick={p.alVer}>
+                    {p.boton}
+                  </Boton>
+                </section>
+              ))}
+            </Pliega>
           </div>
         )}
         <Tarjeta titulo={solos.length ? t.solos : t.nadaSolo} className="inicio-solos" pie={agenda}>
@@ -91,7 +94,7 @@ export function Inicio({ puente, cuantas, piden, porVer, solos, despues, agenda,
                       <strong>{s.nombre}</strong>
                       <small>
                         {s.ia && (
-                          <span className={`inicio-ia ia-${s.ia}`}>
+                          <span className={`inicio-ia ${s.obra ? "obra" : ""} ia-${s.ia}`}>
                             <span className="punto" aria-hidden="true" /> {textos.ias[s.ia]}
                           </span>
                         )}
@@ -100,7 +103,7 @@ export function Inicio({ puente, cuantas, piden, porVer, solos, despues, agenda,
                     </span>
                     {s.avance && (
                       <>
-                        <span className={`barra ${s.ia ? `ia-${s.ia}` : ""}`} aria-hidden="true">
+                        <span className={`barra ${s.obra ? "obra" : ""} ${s.ia ? `ia-${s.ia}` : ""}`} aria-hidden="true">
                           <span style={{ width: `${(s.avance.van / s.avance.de) * 100}%` }} />
                         </span>
                         <small className="inicio-cifra">{t.paso(s.avance.van + 1, s.avance.de)}</small>

@@ -32,15 +32,16 @@
 .aprendizaje-reparto {
   display: flex;
   flex: none;
+  gap: 8px;
   height: 8px;
-  overflow: hidden;
-  border-radius: 4px;
 }
 
+/* En el orden de la lista de abajo. */
 .aprendizaje-reparto span {
   flex-basis: 0;
-  min-width: 2px;
-  background: var(--ia);
+  min-width: 8px;
+  border-radius: 4px;
+  background: var(--callada);
 }
 
 .aprendizaje-ia {

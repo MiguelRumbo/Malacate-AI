@@ -83,7 +83,7 @@ export function Datos({ puente, marco, valor, guardar, error: noSeGuardo, versio
                   <Renglon
                     icono={
                       <span className="icono">
-                        <History size={18} aria-hidden="true" />
+                        <History size={16} aria-hidden="true" />
                       </span>
                     }
                     nombre={cual}

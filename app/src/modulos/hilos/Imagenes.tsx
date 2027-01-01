@@ -76,7 +76,7 @@ export function useImagenes(puente: Puente, proyecto: number) {
           <span key={id}>
             <Imagen leer={puente.imagen} id={id} nombre={t.nombre(i + 1)} />
             <button type="button" className="imagen-quitar" aria-label={t.quitar(i + 1)} title={t.quitar(i + 1)} onClick={() => setPuestas((p) => p.filter((x) => x !== id))}>
-              <X size={12} aria-hidden="true" />
+              <X size={16} aria-hidden="true" />
             </button>
           </span>
         ))}

@@ -2,11 +2,13 @@ import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { textos } from "../textos/es";
 
-/** Abre un menú y elige algo de él. Sin nombre, el de tres puntos. */
+/** Abre un menú y elige algo de él. Sin nombre, el de tres puntos: en un hilo es la pestaña de la derecha, que se queda abierta. */
 export async function delMenu(opcion: string | RegExp, menu: string | RegExp = textos.menus.mas, donde: Pick<typeof screen, "findByRole" | "getByRole"> = screen) {
-  await userEvent.click(await donde.findByRole("button", { name: menu }));
-  const lista = within(await donde.findByRole("menu"));
-  const todas = [...lista.queryAllByRole("menuitem"), ...lista.queryAllByRole("menuitemradio")];
+  const boton = await donde.findByRole("button", { name: menu });
+  const enPestana = boton.hasAttribute("aria-controls");
+  if (!enPestana || boton.getAttribute("aria-expanded") !== "true") await userEvent.click(boton);
+  const lista = within(await donde.findByRole(enPestana ? "complementary" : "menu", enPestana ? { name: menu } : undefined));
+  const todas = [...lista.queryAllByRole("menuitem"), ...lista.queryAllByRole("menuitemradio"), ...(enPestana ? lista.getAllByRole("button") : [])];
   const suya = todas.find((b) => {
     const nombre = (b.querySelector(".menu-texto")?.firstChild?.textContent ?? b.textContent ?? "").trim();
     return typeof opcion === "string" ? nombre === opcion : opcion.test(nombre);

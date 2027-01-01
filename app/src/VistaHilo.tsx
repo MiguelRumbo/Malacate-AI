@@ -3,8 +3,11 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Cambios as Lista, Envio, Hilo, Ia, Nota, Periodo, Proyecto, Revisor, Solicitud } from "./contratos";
 import type { Puente } from "./puente";
 import { explicar, textos } from "./textos/es";
+import { Abanico, type EnAbanico } from "./ui/Abanico";
 import { Boton } from "./ui/Boton";
-import { Mas, type Accion } from "./ui/Mas";
+import { Cifras } from "./ui/Cifras";
+import { BotonLateral, Lateral, useLateral } from "./ui/Lateral";
+import type { Accion } from "./ui/Mas";
 import { Pantalla, type Marco } from "./ui/Pantalla";
 import { Pestanas } from "./ui/Pestanas";
 import { enMarcha } from "./ui/estados";
@@ -52,8 +55,8 @@ type Props = {
   /** La que llegó a su límite y a qué hora vuelve. */
   agotada: { ia: Ia; hasta: number | null } | null;
   revisores: { ia: Ia; cual: Revisor }[];
-  /** Cuántos hilos avanzan en el proyecto, para su chat. */
-  avanzan: number;
+  /** Los hilos que avanzan en el proyecto, para su chat. */
+  trabajan: EnAbanico[];
   /** Los pasos del pipeline que lo lleva. */
   pasos?: ReactNode;
   alVerConsumo: () => void;
@@ -67,7 +70,7 @@ type Props = {
 
 /** La frase que domina: qué pasa aquí y si falta la persona. */
 function queDice(p: Props, sabe: Sabe | null, cambiados: number): { dato: string; detalle?: string } {
-  const { hilo, pide, agotada, avanzan } = p;
+  const { hilo, pide, agotada, trabajan } = p;
   const ia = hilo.ia ? textos.ias[hilo.ia] : null;
   const { estado } = hilo;
   if (pide) return { dato: pide.accion.tipo === "Preguntar" ? t.pregunta : t.faltaPermiso, detalle: t.quiere(ia ?? t.laIa, t.que[pide.accion.tipo]) };
@@ -78,7 +81,7 @@ function queDice(p: Props, sabe: Sabe | null, cambiados: number): { dato: string
   if (estado.tipo === "Interrumpido") return { dato: t.seDetuvo, detalle: `${partes(estado.dato, hilo.ia ?? "Claude").titulo}.` };
   if (hilo.situacion === "Traido") return { dato: t.deFuera, detalle: textos.traer.cabecera };
   if (sabe?.vacio) return { dato: textos.hilo.nuevo.titulo };
-  if (esPrincipal(hilo)) return { dato: avanzan ? t.avanzan(avanzan) : t.queSigue, detalle: vuelve };
+  if (esPrincipal(hilo)) return { dato: trabajan.length ? t.avanzan(trabajan.length) : t.queSigue, detalle: vuelve };
   if (hilo.situacion === "Terminado") return { dato: t.terminado, detalle: textos.abrirHilo.entregado };
   if (hilo.situacion === "Archivado") return { dato: t.archivado, detalle: textos.abrirHilo.archivado };
   return cambiados ? { dato: t.paraRevisar, detalle: t.cambio(cambiados) } : { dato: t.listo, detalle: t.sinCambios };
@@ -95,6 +98,7 @@ export function VistaHilo(p: Props) {
   const [corta, setCorta] = useState(() => window.innerHeight < 760);
   const [espacio, setEspacio] = useState(false);
   const [deshacer, setDeshacer] = useState(false);
+  const [lateral, setLateral] = useLateral();
   const [nombrando, setNombrando] = useState(false);
   const [fallo, setFallo] = useState<string | null>(null);
   const [periodo, setPeriodo] = useState<Periodo>(principal ? "SinGuardar" : "TodoElHilo");
@@ -124,11 +128,13 @@ export function VistaHilo(p: Props) {
   const revisar = ({ ia, cual }: { ia: Ia; cual: Revisor }) =>
     hacer(puente.enviar(hilo.id, { texto: textos.cambios.revisar.pedido[cual], ia, modelo: null, esfuerzo: null, modo: "Plan", tarea: "Revisar", revisor: cual }), () => alElegir("conversacion"));
 
-  const ver = (id: ParteHilo, icono: Accion["icono"]): Accion => ({ id, nombre: t.ver[id], icono, alElegir: () => alElegir(id) });
+  const ver = (id: ParteHilo, icono: Accion["icono"]): Accion => ({ id, nombre: t.ver[id], icono, actual: parte === id, alElegir: () => alElegir(id) });
   const mas = (
-    <Mas
+    <Lateral
+      abierto={lateral}
+      alCambiar={setLateral}
       grupos={[
-        principal ? [parte !== "cambios" && ver("cambios", GitCompare), conVista && parte !== "vista" && ver("vista", Monitor), parte !== "terminal" && ver("terminal", SquareTerminal)] : [],
+        principal ? [ver("cambios", GitCompare), conVista && ver("vista", Monitor), ver("terminal", SquareTerminal)] : [],
         [
           p.alEntregar && cuantos === 0 && { id: "entregar", nombre: textos.entregar.boton, icono: GitMerge, apagada: !libre, alElegir: p.alEntregar },
           !principal && !traido && hilo.padre === null && { id: "nombre", nombre: t.cambiarNombre, icono: PencilLine, alElegir: () => setNombrando(true) },
@@ -137,7 +143,7 @@ export function VistaHilo(p: Props) {
           ...(cuantos > 0 ? revisores.map((r) => ({ id: `${r.ia}${r.cual}`, nombre: textos.cambios.revisar.nombre(textos.ias[r.ia], r.cual), detalle: textos.cambios.revisar.detalle, icono: ScanSearch, apagada: !libre, alElegir: () => revisar(r) })) : []),
           !traido && !!sabe && { id: "ocupa", nombre: t.loQueOcupa, detalle: sabe.ocupa === null ? undefined : t.deLaConversacion(sabe.ocupa), icono: Gauge, alElegir: () => (alElegir("conversacion"), setEspacio(true)) },
           { id: "consumo", nombre: textos.consumo.verHilo, icono: ChartColumn, alElegir: p.alVerConsumo },
-          !traido && parte !== "detalles" && ver("detalles", Info),
+          !traido && ver("detalles", Info),
         ],
         principal
           ? []
@@ -155,7 +161,7 @@ export function VistaHilo(p: Props) {
 
   const nombres: Record<Exclude<ParteHilo, "detalles">, ReactNode> = {
     conversacion: textos.pestanas.hilo,
-    cambios: cuantos ? t.cambios(cuantos) : textos.panel.partes.cambios,
+    cambios: cuantos ? <Cifras texto={t.cambios(cuantos)} /> : textos.panel.partes.cambios,
     vista: t.ver.vistaCorta,
     terminal: textos.panel.partes.terminal,
   };
@@ -184,6 +190,8 @@ export function VistaHilo(p: Props) {
       pestanas={enProyecto ? marco.pestanas : traido ? undefined : pestanas}
       dato={dice.dato}
       detalle={dice.detalle}
+      enVivo={parte}
+      lateral={mas}
       acciones={
         <>
           {p.alVolver && (
@@ -191,7 +199,8 @@ export function VistaHilo(p: Props) {
               <Undo2 size={16} aria-hidden="true" /> {hilo.padre === null ? textos.trabajo.volver : textos.equipo.volver}
             </Boton>
           )}
-          {mas}
+          {principal && parte === "conversacion" && <Abanico etiqueta={t.trabajan} quienes={p.trabajan} />}
+          <BotonLateral abierto={lateral} alCambiar={setLateral} />
           {p.alEntregar && cuantos > 0 && libre && (
             <Boton variante="principal" onClick={p.alEntregar}>
               {textos.entregar.boton}

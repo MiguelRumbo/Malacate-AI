@@ -7,6 +7,7 @@
 .consumo-filtros .menu-boton {
   border-color: var(--borde);
   background: var(--vidrio-suelto);
+  color: var(--letra-suelta);
 }
 
 .consumo-hoja {
@@ -83,7 +84,6 @@
   cursor: pointer;
 }
 
-/* Cada hilo con el color de las IAs que lo hicieron. */
 .consumo-detalle {
   min-width: 640px;
   table-layout: fixed;
@@ -102,14 +102,9 @@
   color: var(--tinta2);
 }
 
-.consumo-detalle tbody th {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.consumo-detalle tbody th > span:last-child {
-  min-width: 0;
+/* En bloque: si no, WebKit deja la celda más baja que su renglón. */
+.consumo-detalle tbody th > span {
+  display: block;
   overflow-wrap: anywhere;
 }
 
@@ -123,21 +118,6 @@
 
 .consumo-detalle tr.abre:hover {
   background: var(--superficie);
-}
-
-.consumo-riel {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-  gap: 2px;
-  width: 4px;
-  height: 32px;
-}
-
-.consumo-riel i {
-  flex: 1;
-  border-radius: 2px;
-  background: var(--ia, var(--linea));
 }
 
 /* Las cuatro tablas alinean sus columnas entre sí. */
@@ -197,11 +177,6 @@
   margin-right: 8px;
 }
 
-.consumo .consumo-riel i {
-  width: 4px;
-  margin: 0;
-}
-
 .consumo .cache_leida {
   background: var(--tinta2);
 }
@@ -230,7 +205,7 @@
 .barras-dibujo {
   display: flex;
   flex: 1;
-  gap: 4px;
+  gap: 8px;
   min-height: 128px;
 }
 

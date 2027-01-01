@@ -152,7 +152,7 @@ function Ayudante({ puente, hilo, del, suyos, otras, nombreModelo, alVer }: Prop
     });
 
   return (
-    <article className={hilo.ia ? `ayudante ia-${hilo.ia}` : "ayudante"} aria-label={titulo}>
+    <article className={`ayudante ${hilo.ia ? `ia-${hilo.ia}` : ""} ${hilo.estado.tipo === "Trabajando" ? "obra" : ""}`} aria-label={titulo}>
       <div className="renglon-texto">
         <h3>{titulo}</h3>
         <small>

@@ -111,6 +111,7 @@ export const textos = {
   },
   vistaHilo: {
     partes: "Partes del hilo",
+    trabajan: "Quiénes trabajan",
     pregunta: "Te hace una pregunta",
     faltaPermiso: "Falta tu permiso",
     quiere: (ia: string, que: string) => `${ia} ${que}.`,
@@ -680,7 +681,7 @@ export const textos = {
   },
   agentes: {
     titulo: "Agentes",
-    detalle: "El color dice qué IA hace cada oficio.",
+    detalle: "Con color, los que trabajan ahora.",
     trabajan: (n: number) => (n === 1 ? "1 está trabajando" : `${n} están trabajando`),
     todosLibres: "Todos están libres",
     queIa: "Qué IA lo hace",
@@ -1739,6 +1740,7 @@ export const textos = {
     buscar: "Buscar",
     sinResultados: "Nada con ese nombre.",
     mas: "Más",
+    plegar: "Plegar",
     automatico: { nombre: "Que elija Malacate", detalle: "Según el orden del proyecto" },
   },
   esfuerzos: {

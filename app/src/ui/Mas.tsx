@@ -3,9 +3,42 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { textos } from "../textos/es";
 import { Boton } from "./Boton";
 
-export type Accion = { id: string; nombre: string; detalle?: string; icono?: LucideIcon; apagada?: boolean; alElegir: () => void };
+export type Accion = { id: string; nombre: string; detalle?: string; icono?: LucideIcon; apagada?: boolean; /** Es lo que se ve ahora. */ actual?: boolean; alElegir: () => void };
+/** `false` en la lista: no se ofrece. */
+export type Grupos = (Accion | false | null | undefined)[][];
 
-/** Lo que no es la acción principal, detrás de tres puntos. `false` en la lista: no se ofrece. Dos listas van separadas por una línea. */
+/** Las acciones, con una línea entre un grupo y otro. `alElegir`: antes de hacerla; solo en un menú, que se cierra. */
+export function Acciones({ grupos, alElegir: antes }: { grupos: Grupos; alElegir?: () => void }) {
+  const enMenu = antes && { role: "menuitem", tabIndex: -1 };
+  return grupos
+    .map((g) => g.filter((a): a is Accion => !!a))
+    .filter((g) => g.length)
+    .map((g, i) => (
+      <div key={i} role="group" className="menu-tramo">
+        {g.map(({ id, nombre, detalle, icono: Icono, apagada, actual, alElegir }) => (
+          <button
+            key={id}
+            type="button"
+            {...enMenu}
+            disabled={apagada}
+            aria-current={actual ? "page" : undefined}
+            onClick={() => {
+              antes?.();
+              alElegir();
+            }}
+          >
+            {Icono && <Icono size={16} aria-hidden="true" />}
+            <span className="menu-texto">
+              {nombre}
+              {detalle && <small>{detalle}</small>}
+            </span>
+          </button>
+        ))}
+      </div>
+    ));
+}
+
+/** Lo que no es la acción principal, detrás de tres puntos. */
 export function Mas({
   etiqueta = textos.menus.mas,
   grupos,
@@ -14,7 +47,7 @@ export function Mas({
   variante,
 }: {
   etiqueta?: string;
-  grupos: (Accion | false | null | undefined)[][];
+  grupos: Grupos;
   icono?: ReactNode;
   /** Con texto, el botón lo enseña junto al icono: «Agregar». */
   rotulo?: string;
@@ -24,13 +57,12 @@ export function Mas({
   const boton = useRef<HTMLButtonElement>(null);
   const lista = useRef<HTMLDivElement>(null);
   const activas = () => [...(lista.current?.querySelectorAll<HTMLButtonElement>("button:enabled") ?? [])];
-  const vistos = grupos.map((g) => g.filter((a): a is Accion => !!a)).filter((g) => g.length);
 
   useEffect(() => {
     if (abierto) (activas()[0] ?? lista.current)?.focus();
   }, [abierto]);
 
-  if (!vistos.length) return null;
+  if (!grupos.some((g) => g.some(Boolean))) return null;
 
   function cerrar() {
     setAbierto(false);
@@ -66,29 +98,7 @@ export function Mas({
       </Boton>
       {abierto && (
         <div ref={lista} tabIndex={-1} className="menu-lista encima a-la-derecha" role="menu" aria-label={etiqueta}>
-          {vistos.map((g, i) => (
-            <div key={i} role="group" className="menu-tramo">
-              {g.map(({ id, nombre, detalle, icono: Icono, apagada, alElegir }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitem"
-                  tabIndex={-1}
-                  disabled={apagada}
-                  onClick={() => {
-                    cerrar();
-                    alElegir();
-                  }}
-                >
-                  {Icono && <Icono size={16} aria-hidden="true" />}
-                  <span className="menu-texto">
-                    {nombre}
-                    {detalle && <small>{detalle}</small>}
-                  </span>
-                </button>
-              ))}
-            </div>
-          ))}
+          <Acciones grupos={grupos} alElegir={cerrar} />
         </div>
       )}
     </div>
