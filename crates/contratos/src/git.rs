@@ -1,4 +1,4 @@
-//! Contrato de `git`, versión 0.10.0.
+//! Contrato de `git`, versión 0.11.0.
 
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
@@ -258,8 +258,6 @@ pub trait Git: Send + Sync {
     fn por_salir(&self, copia: &Path) -> Result<PorSalir, ErrorGit>;
     /// Lo único de Malacate que saca código del equipo. Nunca pisa lo que ya está en el servidor.
     fn publicar(&self, copia: &Path, envio: &Publicacion) -> Result<(), ErrorGit>;
-    /// Un repositorio nuevo en `lugar`, que no existe todavía, solo con la rama de esa copia y con `url` como origen.
-    fn aparte(&self, copia: &Path, lugar: &Path, url: &str) -> Result<(), ErrorGit>;
     /// Baja esos commits. No toca ninguna rama ni archivo: sirven para `crear` una copia `desde` ahí.
     fn traer(&self, carpeta: &Path, que: &Traida) -> Result<(), ErrorGit>;
 }

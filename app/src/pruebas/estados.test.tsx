@@ -17,7 +17,7 @@ const h = (id: number, titulo: string, mas: Partial<Hilo> = {}) => hiloAparte({ 
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const todo = doble(datos);
-  const vista = render(<App puente={todo.puente} />);
+  const vista = render(<App puente={todo.puente} vista="hilo" />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   return { usuario, ...vista, ...todo };
 }
@@ -56,7 +56,7 @@ test("rf_67_abrir_un_hilo_lo_da_por_visto_y_los_terminados_se_pliegan", async ()
   const { usuario, puente } = await abrir({ hilos: [h(31, "Fotos", { sin_ver: true }), h(32, "Recibo", { situacion: "Terminado" })] });
   expect(puente.visto).not.toHaveBeenCalled();
   expect(nombres()).toEqual(["Fotos"]);
-  await usuario.click(within(lista()).getByRole("button", { name: /^Terminados 1/ }));
+  await usuario.click(within(lista()).getByRole("button", { name: textos.proyectos.terminados(1) }));
   expect(nombres()).toEqual(["Fotos", "Recibo"]);
   await usuario.click(within(lista()).getByRole("button", { name: /Fotos/ }));
   await waitFor(() => expect(puente.visto).toHaveBeenCalledWith(31));
@@ -76,16 +76,17 @@ test("rf_67_un_proyecto_plegado_dice_lo_que_mas_urge", async () => {
   expect(within(boton(/^Dos/)).queryByText(e.trabajando)).toBeNull();
 });
 
-test("rf_67_en_marcha_junta_lo_que_trabaja_o_espera_de_todos_los_proyectos", async () => {
+test("rf_67_inicio_junta_lo_que_trabaja_o_espera_de_todos_los_proyectos", async () => {
   const { usuario } = await abrir({
     proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")],
     hilos: [h(31, "Fotos"), h(32, "Pago", { estado: { tipo: "Trabajando" } }), h(40, "Correo", { proyecto: 2, estado: { tipo: "EsperaLugar" } })],
   });
-  expect(screen.getByLabelText(textos.enMarcha.cuantos(2))).toBeTruthy();
-  await usuario.click(boton(/^En marcha/));
-  expect(await screen.findByRole("heading", { level: 1, name: textos.enMarcha.titulo })).toBeTruthy();
-  await usuario.click(boton("Abrir el hilo: Correo"));
-  expect(await screen.findByRole("heading", { level: 1, name: "Dos" })).toBeTruthy();
+  await usuario.click(boton(new RegExp(`^${textos.inicio.titulo}`)));
+  expect(await screen.findByRole("heading", { level: 1, name: textos.inicio.trabajan(2) })).toBeTruthy();
+  const solos = within(screen.getByRole("region", { name: textos.inicio.solos }));
+  expect(solos.getAllByRole("button").flatMap((b) => b.querySelector("strong")?.textContent ?? [])).toEqual(["Pago", "Correo"]);
+  await usuario.click(solos.getByRole("button", { name: /Correo/ }));
+  expect(await screen.findByRole("heading", { level: 1, name: textos.vistaHilo.suTurno })).toBeTruthy();
 });
 
 test("rf_67_avisa_una_vez_que_un_hilo_termino_y_se_va_solo", async () => {

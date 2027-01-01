@@ -637,6 +637,11 @@ impl Repositorio {
         self.hilo(hilo)
     }
 
+    pub fn renombrar(&self, hilo: i64, nombre: &str) -> Result<Hilo, ErrorHilos> {
+        self.con(|c| c.execute("UPDATE hilos SET titulo = ?2 WHERE id = ?1", params![hilo, tapar(nombre)]).map(drop))?;
+        self.hilo(hilo)
+    }
+
     pub fn sesiones_suyas(&self, ia: Ia) -> Result<HashSet<String>, ErrorHilos> {
         self.con(|c| {
             c.prepare("SELECT sesion FROM sesiones_suyas WHERE ia = ?1")?

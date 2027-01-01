@@ -5,6 +5,7 @@ import { App } from "../App";
 import type { Credencial, Solicitud } from "../contratos";
 import { textos } from "../textos/es";
 import { doble } from "./doble";
+import { delMenu } from "./manos";
 
 const t = textos.banco;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
@@ -21,9 +22,9 @@ const pide: Solicitud = {
 async function ajustes(datos: Parameters<typeof doble>[0]) {
   const usuario = userEvent.setup();
   const { puente } = doble(datos);
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
-  await usuario.click(boton(textos.ajustes.titulo));
+  await usuario.click(boton(textos.ajustes.corto));
   await usuario.click(boton(textos.ajustes.partes.contrasenas));
   return { usuario, puente };
 }
@@ -59,7 +60,7 @@ test("RF-84: cerrado no enseña nada, y olvidar la maestra se confirma", async (
 
 test("RF-84: al editar sin escribir otra, la contraseña se queda; al cambiar de sitio, no", async () => {
   const { usuario, puente } = await ajustes({ banco: "Abierto", credenciales: [una("a", "ejemplo.com", "yo")] });
-  await usuario.click(await screen.findByRole("button", { name: `${t.editar}: ejemplo.com yo` }));
+  await delMenu(t.editar, new RegExp(`^${textos.menus.mas}: ejemplo.com`));
   await usuario.type(screen.getByLabelText(t.sitio), ".mx");
   expect(boton(t.guardar).disabled).toBe(true);
   await usuario.type(screen.getByLabelText(t.clave), "nueva");
@@ -70,7 +71,7 @@ test("RF-84: al editar sin escribir otra, la contraseña se queda; al cambiar de
 test("RF-84: la persona elige con cuál entrar, y solo ve las de ese sitio exacto", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ pendientes: [pide], banco: "Abierto", credenciales: [una("a", "ejemplo.com", "yo"), una("b", "ejemplo.com", "ella"), una("c", "www.ejemplo.com", "falsa")] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const bloque = await screen.findByRole("region", { name: t.entrar.titulo });
   const dentro = within(bloque);
   expect(await dentro.findByRole("radio", { name: "yo" })).toBeTruthy();
@@ -87,7 +88,7 @@ test("RF-84: la persona elige con cuál entrar, y solo ve las de ese sitio exact
 test("RF-84: con el banco cerrado se abre ahí mismo, y se puede negar sin abrirlo", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ pendientes: [pide], banco: "Cerrado" });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const dentro = within(await screen.findByRole("region", { name: t.entrar.titulo }));
   expect(await dentro.findByLabelText(t.maestra)).toBeTruthy();
   expect(dentro.queryByRole("button", { name: t.entrar.si })).toBeNull();

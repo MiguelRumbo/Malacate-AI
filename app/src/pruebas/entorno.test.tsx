@@ -6,9 +6,13 @@ import type { Resultado } from "../contratos";
 import { textos } from "../textos/es";
 import { Entorno } from "../modulos/hilos/Entorno";
 import { adjunto, doble, ev, proyecto } from "./doble";
+import { delMenu } from "./manos";
 
 const t = textos.entorno;
-const panel = async () => within(await screen.findByRole("complementary", { name: textos.panel.titulo }));
+const panel = async () => {
+  await delMenu(textos.vistaHilo.ver.detalles);
+  return within(document.querySelector<HTMLElement>(".entorno")!);
+};
 const caja = () => screen.findByRole("textbox", { name: textos.caja.etiqueta });
 const resultado = (ruta: string, ia: Resultado["ia"]): Resultado => ({ hilo: 1, ia, ruta, cuando: 0 });
 beforeEach(() => void (window.innerWidth = 1440));
@@ -17,7 +21,7 @@ test("RF-64: carpeta, rama, conectores y archivos con la IA que los hizo", async
   const usuario = userEvent.setup();
   const resultados = [resultado("plan.md", "Claude"), resultado("foto.png", "Codex"), ...Array.from({ length: 6 }, (_, i) => resultado(`otro-${i}.txt`, "Claude"))];
   const { puente, avisar } = doble({ entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 2 }, instalar: null }, resultados, adjuntos: [adjunto(1, "a.md")] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await caja();
   const p = await panel();
   expect(await p.findByText("main")).toBeTruthy();
@@ -31,18 +35,13 @@ test("RF-64: carpeta, rama, conectores y archivos con la IA que los hizo", async
   const antes = puente.resultados.mock.calls.length;
   act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 1, estado: { tipo: "Trabajando" } } }));
   expect(puente.resultados.mock.calls.length).toBe(antes + 1);
-  await usuario.click(screen.getByRole("button", { name: textos.panel.ocultar }));
-  expect(screen.queryByRole("complementary", { name: textos.panel.titulo })).toBeNull();
 });
 
-test("RF-64: sin Git lo dice, y en una ventana angosta empieza cerrado", async () => {
+test("RF-64: sin Git lo dice", async () => {
   window.innerWidth = 1000;
-  const usuario = userEvent.setup();
-  render(<App puente={doble({ eventos: [ev(1, { tipo: "Mensaje", dato: "hola" }), ev(2, { tipo: "Creados", dato: ["a", "b", "c", "d", "e", "f"] })] }).puente} />);
+  render(<App puente={doble({ eventos: [ev(1, { tipo: "Mensaje", dato: "hola" }), ev(2, { tipo: "Creados", dato: ["a", "b", "c", "d", "e", "f"] })] }).puente} vista="hilo" />);
   await caja();
   expect(await screen.findByText("Archivos nuevos: a, b, c, d, e y 1 más")).toBeTruthy();
-  expect(screen.queryByRole("complementary", { name: textos.panel.titulo })).toBeNull();
-  await usuario.click(screen.getByRole("button", { name: textos.panel.ver }));
   const p = await panel();
   expect(await p.findByText(t.sinGit)).toBeTruthy();
   expect(await p.findByText(t.resultadosSinGit)).toBeTruthy();
@@ -52,7 +51,7 @@ test("RF-64: no culpa a la cuota cuando el proyecto solo tiene una IA", async ()
   const { puente } = doble();
   const uno = proyecto(1, "Uno");
   const hilo = (await puente.hilos(1))[0]!;
-  const ver = (relevos: { ia: "Claude" | "Codex"; conCuota: boolean }[]) => <Entorno puente={puente} proyecto={uno} hilo={{ ...hilo, ia: "Claude" }} relevos={relevos} alVerConsumo={() => {}} />;
+  const ver = (relevos: { ia: "Claude" | "Codex"; conCuota: boolean }[]) => <Entorno puente={puente} proyecto={uno} hilo={{ ...hilo, ia: "Claude" }} relevos={relevos} />;
   const { rerender } = render(ver([{ ia: "Claude", conCuota: true }]));
   expect(await screen.findByText(t.sigueSola)).toBeTruthy();
   rerender(ver([{ ia: "Claude", conCuota: true }, { ia: "Codex", conCuota: false }]));

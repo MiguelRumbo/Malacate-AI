@@ -5,6 +5,7 @@ import { App } from "../App";
 import type { Corrida } from "../contratos";
 import { textos } from "../textos/es";
 import { corrida, doble, hiloAparte, motor, proyecto, receta } from "./doble";
+import { delMenu } from "./manos";
 
 const t = textos.pipelines;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
@@ -22,8 +23,7 @@ const espera = (mas: Partial<Corrida> = {}) =>
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], hilos: [hiloAparte()], pipelines: [{ id: 3, proyecto: 1, receta, sin_parar: 2 }], ...datos });
-  render(<App puente={todo.puente} />);
-  await usuario.click(await screen.findByRole("button", { name: textos.pestanas.pipelines }));
+  render(<App puente={todo.puente} vista="pipelines" />);
   await screen.findByRole("heading", { name: receta.nombre });
   return { usuario, ...todo };
 }
@@ -33,12 +33,12 @@ test("RF-60: rf_60_iniciar_pide_objetivo_y_ensena_la_corrida", async () => {
   expect(within(screen.getByRole("list", { name: t.losPasos })).getAllByRole("listitem")).toHaveLength(4);
   await usuario.click(boton(t.iniciar));
   expect(boton(t.empezar).disabled).toBe(true);
-  await usuario.type(screen.getByLabelText(textos.abrirHilo.titulo), "Pago");
-  await usuario.type(screen.getByLabelText(textos.abrirHilo.objetivo), "Cobrar");
+  await usuario.type(screen.getByRole("textbox", { name: new RegExp(`^${textos.abrirHilo.titulo}`) }), "Pago");
+  await usuario.type(screen.getByRole("textbox", { name: new RegExp(`^${textos.abrirHilo.objetivo}`) }), "Cobrar");
   puente.corridas.mockImplementation(async () => [corrida()]);
   await usuario.click(boton(t.empezar));
   expect(puente.iniciarCorrida).toHaveBeenCalledWith(3, { titulo: "Pago", objetivo: "Cobrar", repositorio: null, modo: "Auto" });
-  expect((await screen.findByRole("status")).textContent).toBe(t.enPaso("Construir"));
+  expect(await screen.findByText(t.enPaso("Construir"))).toBeTruthy();
 });
 
 test("RF-60: rf_60_se_aprueba_lo_que_se_esta_viendo", async () => {
@@ -47,7 +47,7 @@ test("RF-60: rf_60_se_aprueba_lo_que_se_esta_viendo", async () => {
   expect(within(bloque).getByText("listo")).toBeTruthy();
   expect(within(bloque).getByText("pago.ts")).toBeTruthy();
   // Se sabe quién hizo cada paso y en cuál va.
-  const pasos = within(bloque.closest("li")!).getByRole("list", { name: t.losPasos });
+  const pasos = within(bloque.closest<HTMLElement>(".corrida")!).getByRole("list", { name: t.losPasos });
   expect(within(pasos).getByText(textos.ias.Codex)).toBeTruthy();
   expect(pasos.querySelector('[aria-current="step"]')!.textContent).toContain(t.pasos.Aprobar);
 
@@ -65,14 +65,15 @@ test("RF-60: rf_60_se_aprueba_lo_que_se_esta_viendo", async () => {
 test("RF-60: rf_60_lo_que_espera_sale_en_te_necesita_y_un_hilo_detenido_no_sale_dos_veces", async () => {
   const detenida = corrida({ id: 9, titulo: "Otro", estado: { tipo: "Detenida", dato: { tipo: "Hilo" } } });
   const { usuario, puente } = await abrir({ corridas: [espera(), detenida] });
-  await usuario.click(await screen.findByRole("button", { name: new RegExp(`^${textos.necesita.titulo}.*1`) }));
-  const suya = screen.getByRole("region", { name: "Uno: Pago" });
+  await usuario.click(boton(new RegExp(`^${textos.inicio.titulo}`)));
+  expect(await screen.findByRole("heading", { level: 1, name: textos.inicio.esperan(1) })).toBeTruthy();
+  const suya = screen.getByRole("group", { name: "Uno: Pago" });
   // Se decide ahí mismo.
   expect(within(suya).getByRole("region", { name: t.espera.VistoBueno("Pago") })).toBeTruthy();
   await usuario.click(within(suya).getByRole("button", { name: t.aprobar }));
   expect(puente.aprobarCorrida).toHaveBeenCalledTimes(1);
-  await usuario.click(within(suya).getByRole("button", { name: `${textos.trabajo.abrir}: Pago` }));
-  expect(await screen.findByRole("region", { name: t.espera.VistoBueno("Pago") })).toBeTruthy();
+  await delMenu(t.abrirHilo, `${textos.menus.mas}: Pago`);
+  expect(await screen.findByRole("navigation", { name: textos.vistaHilo.partes })).toBeTruthy();
 });
 
 test("RF-60: rf_60_un_comando_que_no_pasa_ensena_por_que_y_deja_elegir", async () => {
@@ -81,10 +82,10 @@ test("RF-60: rf_60_un_comando_que_no_pasa_ensena_por_que_y_deja_elegir", async (
   expect(await screen.findByText("falló\\u{202E} uno")).toBeTruthy();
   await usuario.click(boton(t.queLoCorrija));
   expect(puente.corregirCorrida).toHaveBeenCalledWith(8, "");
-  await usuario.click(boton(t.saltar));
+  await delMenu(t.saltar, `${textos.menus.mas}: Pago`);
   expect(puente.saltarPaso).toHaveBeenCalledWith(8);
   // Dejarla no se puede deshacer: pregunta.
-  await usuario.click(boton(t.dejar));
+  await delMenu(t.dejar, `${textos.menus.mas}: Pago`);
   expect(puente.dejarCorrida).not.toHaveBeenCalled();
   await usuario.click(boton(t.si));
   expect(puente.dejarCorrida).toHaveBeenCalledWith(8);
@@ -96,10 +97,10 @@ test("RF-60: rf_60_se_arma_uno_nuevo_con_teclado", async () => {
   await usuario.type(screen.getByLabelText(t.nombre), "Mío");
   await usuario.type(screen.getByLabelText(t.titulo), "Hacer");
   await usuario.type(screen.getByLabelText(t.instrucciones), "Hazlo");
-  await usuario.click(boton(`+ ${t.clases.Comprobar}`));
+  await delMenu(t.clases.Comprobar, new RegExp(`^${t.agregar}`));
   expect(boton(t.guardar).disabled).toBe(true);
   await usuario.type(screen.getByLabelText(new RegExp(t.orden)), "npm test");
-  await usuario.click(boton(`+ ${t.clases.Aprobar}`));
+  await delMenu(t.clases.Aprobar, new RegExp(`^${t.agregar}`));
   await usuario.click(boton(t.subir(3)));
   puente.crearPipeline.mockRejectedValueOnce({ tipo: "Orden" });
   await usuario.click(boton(t.guardar));
@@ -111,7 +112,7 @@ test("RF-60: rf_60_se_arma_uno_nuevo_con_teclado", async () => {
 });
 
 test("RF-60: rf_60_apagado_no_se_inicia_pero_lo_que_va_se_ve", async () => {
-  const ajustes = { apariencia: "Sistema" as const, fondo: "Tejido" as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: false, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
+  const ajustes = { apariencia: "Sistema" as const, fondo: "Sierra" as const, hora: null, vidrio: "Translucido" as const, vidrio_solo: true as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: false, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
   await abrir({ ajustes, corridas: [espera()] });
   await waitFor(() => expect(screen.queryByRole("button", { name: t.iniciar })).toBeNull());
   expect(await screen.findByRole("region", { name: t.espera.VistoBueno("Pago") })).toBeTruthy();

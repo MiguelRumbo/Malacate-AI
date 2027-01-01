@@ -6,6 +6,7 @@ import type { Entorno, Vez } from "../contratos";
 import { enDias, semana } from "../modulos/agenda/cuando";
 import { textos } from "../textos/es";
 import { cita, doble, hiloAparte, motor, proyecto, receta } from "./doble";
+import { delMenu } from "./manos";
 
 const t = textos.agenda;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
@@ -16,10 +17,8 @@ const a = (dia: number, hora: number) => new Date(2026, 11, dia, hora).getTime()
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], motores: [motor()], ...datos });
-  render(<App puente={todo.puente} />);
-  await screen.findByText("Uno", { selector: "h1" });
-  await usuario.click(boton(t.titulo));
-  await screen.findByRole("heading", { level: 1, name: t.titulo });
+  render(<App puente={todo.puente} vista="agenda" />);
+  await screen.findByRole("button", { name: t.programar });
   return { usuario, ...todo };
 }
 
@@ -51,14 +50,13 @@ test("RF-76: rf_76_programar_dice_cuanto_puede_gastar_y_empieza_en_plan", async 
   await usuario.click(boton(t.programar));
   expect(boton(t.programar).disabled).toBe(true);
   expect(screen.queryByRole("button", { name: textos.modos.SinFreno.nombre })).toBeNull();
-  await usuario.type(screen.getByLabelText(textos.abrirHilo.titulo), "Pendientes");
-  await usuario.type(screen.getByLabelText(t.que), "Mira qué falta");
+  await usuario.type(screen.getByRole("textbox", { name: textos.abrirHilo.titulo }), "Pendientes");
+  await usuario.type(screen.getByRole("textbox", { name: t.encargo }), "Mira qué falta");
   expect(screen.getByText(t.gasta(1), { exact: false })).toBeTruthy();
-  await usuario.click(boton(new RegExp(`^${textos.agentes.cual}`)));
-  await usuario.click(screen.getByRole("menuitemradio", { name: new RegExp(receta.nombre) }));
+  await delMenu(receta.nombre, new RegExp(`^${textos.agentes.cual}`));
   expect(screen.getByText(t.gasta(7), { exact: false })).toBeTruthy();
   await usuario.click(boton("Viernes"));
-  const hora = screen.getByLabelText(t.hora);
+  const hora = screen.getByRole("textbox", { name: t.hora });
   await usuario.clear(hora);
   await usuario.type(hora, "25:00");
   expect(screen.getByRole("alert").textContent).toBe(t.malaHora);
@@ -69,7 +67,7 @@ test("RF-76: rf_76_programar_dice_cuanto_puede_gastar_y_empieza_en_plan", async 
   await usuario.click(boton(t.programar));
   expect((await screen.findByRole("alert")).textContent).toBe(t.errores.ConSecreto);
   await usuario.click(boton(t.programar));
-  await screen.findByRole("heading", { name: t.titulo });
+  await screen.findByRole("heading", { level: 1, name: t.nadaProgramado });
   expect(puente.crearCita).toHaveBeenLastCalledWith(1, {
     titulo: "Pendientes",
     objetivo: "Mira qué falta",
@@ -83,9 +81,8 @@ test("RF-76: rf_76_programar_dice_cuanto_puede_gastar_y_empieza_en_plan", async 
 
 test("RF-76: rf_76_se_apaga_se_empieza_y_se_quita", async () => {
   const { usuario, puente, avisar } = await abrir({ agenda: [cita()] });
-  const lista = await screen.findByRole("region", { name: t.repiten });
+  const lista = (await screen.findByRole("switch", { name: t.encender("Revisar pendientes") })).closest("ul")!;
   expect(lista.textContent).toContain("Lunes a viernes, 9:00");
-  expect(within(lista).getByText(t.hasta(1))).toBeTruthy();
   puente.agenda.mockResolvedValue([cita({ encendida: false })]);
   await usuario.click(screen.getByRole("switch", { name: t.encender("Revisar pendientes") }));
   expect(puente.encenderCita).toHaveBeenCalledWith(5, false);
@@ -95,11 +92,11 @@ test("RF-76: rf_76_se_apaga_se_empieza_y_se_quita", async () => {
   act(() => avisar({ tipo: "Agenda" }));
   await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"));
 
-  await usuario.click(boton(t.editar("Revisar pendientes")));
+  await delMenu(t.cambiar, t.mas("Revisar pendientes"));
   puente.empezarCita.mockRejectedValueOnce({ tipo: "YaVa" });
-  await usuario.click(boton(t.ahora));
+  await delMenu(t.ahora);
   expect((await screen.findByRole("alert")).textContent).toBe(t.errores.YaVa);
-  await usuario.click(boton(textos.agentes.quitar));
+  await delMenu(textos.agentes.quitar);
   expect(puente.quitarCita).not.toHaveBeenCalled();
   await usuario.click(boton(textos.agentes.si));
   expect(puente.quitarCita).toHaveBeenCalledWith(5);
@@ -113,17 +110,17 @@ test("RF-76: rf_76_dice_como_le_fue_y_lleva_a_su_hilo", async () => {
   ];
   const sinAgente = cita({ id: 6, programa: { ...cita().programa, titulo: "Otra" }, veces: [{ cuando: hoy, como: { tipo: "Hilo", dato: { tipo: "SinAgente" } }, hilo: null }] });
   const { usuario } = await abrir({ hilos: [hiloAparte({ id: 2, estado: { tipo: "Interrumpido", dato: { tipo: "Detenido" } } })], agenda: [cita({ veces }), sinAgente] });
-  const lista = await screen.findByRole("region", { name: t.repiten });
+  const lista = (await screen.findByRole("switch", { name: t.encender("Revisar pendientes") })).closest("ul")!;
   expect(lista.textContent).toContain(textos.estados.detenido.Detenido);
   expect(lista.textContent).toContain(t.noPudo(textos.errores.SinAgente));
   await usuario.click(within(lista).getByRole("button", { name: t.verHilo("Revisar pendientes") }));
-  expect(screen.queryByRole("heading", { name: t.titulo })).toBeNull();
+  expect(await screen.findByRole("navigation", { name: textos.vistaHilo.partes })).toBeTruthy();
 });
 
 test("RF-76: rf_76_apagada_en_ajustes_lo_dice", async () => {
-  const ajustes = { apariencia: "Sistema" as const, fondo: "Tejido" as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: false, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
+  const ajustes = { apariencia: "Sistema" as const, fondo: "Sierra" as const, hora: null, vidrio: "Translucido" as const, vidrio_solo: true as const, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: false, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
   const { usuario } = await abrir({ ajustes, agenda: [cita()] });
   expect(await screen.findByText(t.apagada)).toBeTruthy();
-  await usuario.click(boton(t.editar("Revisar pendientes")));
-  expect(screen.queryByRole("button", { name: t.ahora })).toBeNull();
+  await usuario.click(boton(t.mas("Revisar pendientes")));
+  expect(screen.queryByRole("menuitem", { name: new RegExp(t.ahora) })).toBeNull();
 });

@@ -173,6 +173,19 @@ fn rf_34_sin_trabajo_no_hay_nada_que_entregar() {
 }
 
 #[test]
+fn rf_138_cambiar_el_nombre_no_mueve_su_carpeta() {
+    let mundo = Mundo::nuevo();
+    let suyo = trabajado(&mundo, "Pago");
+    mundo.hilos.nombrar(suyo.id, "  Pago con tarjeta  ").unwrap();
+    let despues = hilo(&mundo, suyo.id);
+    assert_eq!(despues.titulo.as_deref(), Some("Pago con tarjeta"));
+    assert_eq!(despues.copia, suyo.copia);
+    assert_eq!(mundo.hilos.nombrar(suyo.id, "  "), Err(ErrorHilos::TextoVacio));
+    let principal = mundo.hilos.principal(1).unwrap().id;
+    assert_eq!(mundo.hilos.nombrar(principal, "Otro"), Err(ErrorHilos::EsPrincipal));
+}
+
+#[test]
 fn rf_36_archivar_no_toca_la_carpeta_y_escribirle_lo_abre() {
     let mundo = Mundo::nuevo();
     let h = trabajado(&mundo, "Pago");

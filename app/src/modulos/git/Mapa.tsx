@@ -2,14 +2,16 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { EnMapa, Mapa as Datos } from "../../contratos";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
+import { MarcaEstado } from "../../ui/MarcaEstado";
 import type { Marca } from "../../ui/estados";
 import "./mapa.css";
 
 const t = textos.mapa;
 const A_LA_VISTA = 12;
-const MARGEN = { izquierda: 140, derecha: 28 };
-const CARRIL = 72;
-const CURVA = 28;
+const MARGEN = { izquierda: 120, derecha: 40 };
+const CARRIL = 56;
+const CURVA = 56;
+const RENGLON = 24;
 
 export type Trabajado = EnMapa & { nombre: string; marca: Marca; texto: string };
 
@@ -38,8 +40,8 @@ function marcas(desde: number, hasta: number): { ms: number; texto: string }[] {
   return lista;
 }
 
-/** Los trabajos frente a lo publicado. La lista de abajo dice lo mismo con palabras. */
-export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; trabajos: Trabajado[]; ahora: number; alElegir: (carpeta: string) => void }) {
+/** Los hilos frente a lo publicado. Pulsar uno lo abre. */
+export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; trabajos: Trabajado[]; ahora: number; alElegir: (cual: Trabajado) => void }) {
   const marco = useRef<HTMLDivElement>(null);
   const [ancho, setAncho] = useState(760);
   useLayoutEffect(() => {
@@ -62,20 +64,25 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
   const util = ancho - MARGEN.izquierda - MARGEN.derecha;
   const x = (ms: number) => MARGEN.izquierda + ((Math.min(ms, hoy) - inicio) / (hoy - inicio)) * util;
   // Uno recién abierto también necesita lugar para su curva.
-  const nace = (v: EnMapa) => Math.min(x(v.desde), x(hoy) - CURVA * 2 - 8);
+  const nace = (v: EnMapa) => Math.min(x(v.desde), x(hoy) - CURVA * 2);
   // Uno arriba, uno abajo; el más nuevo, más cerca de la línea.
   const arriba = Math.ceil(vistos.length / 2);
   const abajo = vistos.length - arriba;
-  const medio = 40 + arriba * CARRIL;
-  const alto = medio + abajo * CARRIL + 24;
+  const medio = 24 + RENGLON + arriba * CARRIL;
+  const alto = medio + abajo * CARRIL + RENGLON + 8;
+  const carril = (i: number) => {
+    const sube = i % 2 === 0;
+    const lejos = (sube ? arriba : abajo) - Math.floor(i / 2);
+    return { sube, y: medio + (sube ? -1 : 1) * lejos * CARRIL };
+  };
 
   return (
     <div className="mapa">
       <div className="mapa-dibujo" ref={marco} style={{ height: alto }}>
         <svg width={ancho} height={alto} aria-hidden="true">
-          {/* La última no se encima con «Hoy». */}
+          {/* La última no se encima con «Ahora». */}
           {marcas(inicio, hoy)
-            .filter((m) => x(hoy) - x(m.ms) > 52)
+            .filter((m) => x(hoy) - x(m.ms) > 64)
             .map((m) => (
               <text key={m.ms} x={x(m.ms)} y={14} textAnchor="middle">
                 {m.texto}
@@ -84,67 +91,51 @@ export function Mapa({ datos, trabajos, ahora, alElegir }: { datos: Datos; traba
           <text x={x(hoy)} y={14} textAnchor="middle" className="hoy">
             {t.hoy}
           </text>
-          <line x1={x(hoy)} x2={x(hoy)} y1={22} y2={alto} className="mapa-hoy" />
+          <line x1={x(hoy)} x2={x(hoy)} y1={24} y2={alto} className="mapa-hoy" />
           {vistos.map((v, i) => {
-            const sube = i % 2 === 0;
-            const lejos = Math.ceil((sube ? arriba : abajo) - Math.floor(i / 2));
-            const y = medio + (sube ? -1 : 1) * (lejos * CARRIL - 22);
-            const signo = sube ? 1 : -1;
+            const { y } = carril(i);
             const regresa = !!v.union?.unida;
             const x0 = nace(v);
             const x1 = Math.max(x(v.hasta), x0 + CURVA + (regresa ? CURVA : 8));
             const fin = regresa ? x1 - CURVA : x1;
             const cambios = v.tramos.slice(1).map((c) => ({ ...c, x: Math.min(fin, Math.max(x0 + CURVA, x(c.desde))) }));
+            const ultima = v.tramos.length ? `ia-${v.tramos.at(-1)!.ia}` : "";
             return (
               <g key={v.carpeta} className={v.tramos[0] ? `ia-${v.tramos[0].ia}` : undefined}>
-                <path d={`M${x0} ${medio} V${y + signo * CURVA} Q${x0} ${y} ${x0 + CURVA} ${y} H${cambios[0]?.x ?? fin}`} />
+                <path d={`M${x0} ${medio} C${x0 + CURVA / 2} ${medio} ${x0 + CURVA / 3} ${y} ${x0 + CURVA} ${y} H${cambios[0]?.x ?? fin}`} />
                 {cambios.map((c, n) => (
                   <path key={c.desde} className={`ia-${c.ia}`} d={`M${c.x} ${y} H${cambios[n + 1]?.x ?? fin}`} />
                 ))}
-                {regresa && <path className={v.tramos.length ? `ia-${v.tramos.at(-1)!.ia}` : undefined} d={`M${fin} ${y} Q${x1} ${y} ${x1} ${y + signo * CURVA} V${medio}`} />}
+                {regresa && <path className={ultima} d={`M${fin} ${y} C${fin + (CURVA * 2) / 3} ${y} ${fin + CURVA / 2} ${medio} ${x1} ${medio}`} />}
                 {cambios.map((c) => (
                   <circle key={c.desde} cx={c.x} cy={y} r={5} className="mapa-nudo" />
                 ))}
-                {!regresa &&
-                  (v.marca === "teNecesita" || v.marca === "detenido" ? (
-                    <rect x={x1} y={y - 10} width={5} height={20} className={v.marca} />
-                  ) : v.marca === "trabajando" ? (
-                    <circle cx={x1} cy={y} r={7} className={`mapa-punta ${v.tramos.length ? `ia-${v.tramos.at(-1)!.ia}` : ""}`} />
-                  ) : null)}
-                <circle cx={x0} cy={medio} r={4} className="mapa-nace" />
+                {v.marca === "sinVer" && !regresa && <circle cx={x1} cy={y} r={6} className="mapa-nace" />}
+                <circle cx={x0} cy={medio} r={5} className="mapa-nace" />
               </g>
             );
           })}
-          <line x1={0} x2={MARGEN.izquierda - 24} y1={medio} y2={medio} className="mapa-antes" />
-          <line x1={MARGEN.izquierda - 24} x2={x(hoy)} y1={medio} y2={medio} className="mapa-publicado" />
+          <line x1={0} x2={x(hoy)} y1={medio} y2={medio} className="mapa-publicado" />
         </svg>
-        <div className="mapa-main" style={{ top: medio - 44 }}>
+        <div className="mapa-main" style={{ top: medio - 44 }} title={publicado.remoto ? t.remoto : t.local}>
           <strong>{t.publicado}</strong>
-          <code>{visible(publicado.rama)}</code>
+          <small>{visible(publicado.rama)}</small>
         </div>
         {vistos.map((v, i) => {
-          const sube = i % 2 === 0;
-          const lejos = Math.ceil((sube ? arriba : abajo) - Math.floor(i / 2));
-          const y = medio + (sube ? -1 : 1) * (lejos * CARRIL - 22);
+          const { sube, y } = carril(i);
           // Sin lugar a la derecha, va del otro lado de su curva.
-          const cabe = nace(v) + 14 + 180 < ancho;
-          const donde = cabe ? { left: nace(v) + 14, maxWidth: ancho - nace(v) - 14 } : { right: ancho - nace(v) + 8, maxWidth: nace(v) - MARGEN.izquierda };
+          const cabe = nace(v) + CURVA + 240 < ancho;
+          const donde = cabe ? { left: nace(v) + CURVA - 8, maxWidth: ancho - nace(v) - CURVA } : { right: ancho - x(hoy) + 8, maxWidth: x(hoy) - MARGEN.izquierda };
           return (
-            <button key={v.carpeta} type="button" className={`mapa-nombre ${v.marca}`} style={{ ...donde, top: y - 44 }} onClick={() => alElegir(v.carpeta)}>
-              <span>{v.nombre}</span>
+            <button key={v.carpeta} type="button" className={`mapa-nombre ${v.marca}`} style={{ ...donde, top: sube ? y - RENGLON - 4 : y + 4 }} title={queUne(v)} onClick={() => alElegir(v)}>
+              <strong>{v.nombre}</strong>
+              {v.marca !== "quieto" && <MarcaEstado marca={v.marca} />}
               <small>{v.texto}</small>
             </button>
           );
         })}
       </div>
-      <p className="mapa-leyenda" aria-hidden="true">
-        <span className="uno">{t.leyenda.trabajando}</span>
-        <span className="dos">{t.leyenda.cambio}</span>
-        <span className="tres">{t.leyenda.necesita}</span>
-        <span>{t.leyenda.regreso}</span>
-      </p>
-      <p>{publicado.remoto ? t.remoto : t.local}</p>
-      {trabajos.length > vistos.length && <p>{t.recientes(vistos.length, trabajos.length)}</p>}
+      {trabajos.length > vistos.length && <p className="apoyo">{t.recientes(vistos.length, trabajos.length)}</p>}
     </div>
   );
 }

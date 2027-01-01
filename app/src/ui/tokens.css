@@ -9,42 +9,61 @@
 
   --lienzo: #E9ECF2;
   --superficie: #FBFCFE;
-  --alzado: #FFFFFF;
-  --hundido: #F0F2F7;
   --tinta: #1A1D2E;
   --tinta2: #464C63;
-  --tinta3: #5F657C;
   --inverso: #FFFFFF;
-  --linea: #CFD5E1;
-  --linea-suave: #E1E5EE;
   --grana: #AD1441;
   --grana-texto: #9E1039;
-  --grana-velo: #FBE8EE;
-  --claude: #B47B12;
-  --codex: #3B5BB5;
-  --antigravity: #3A8560;
-  --opencode: #8A4FA8;
-  --copilot: #1F7F95;
+  --claude: #855500;
+  --codex: #3353AC;
+  --antigravity: #23694A;
+  --opencode: #7C4299;
+  --copilot: #0F6476;
   --mas: #24704C;
   --mas-velo: #E3F1EA;
   --menos-velo: #FBE8EE;
+  /* Lo elegido en la terminal, que no admite transparencia. */
+  --seleccion: #D5DAE6;
+  /* Tonos sobre el vidrio: dejan ver lo de atrás. */
+  --elegido: rgb(255 255 255 / 0.72);
+  --campo: rgb(26 29 46 / 0.06);
+  --linea: rgb(26 29 46 / 0.14);
+  --borde: rgb(255 255 255 / 0.55);
+  --vidrio-fino: rgb(251 252 254 / 0.74);
+  --vidrio-medio: rgb(251 252 254 / 0.84);
+  --vidrio-denso: rgb(251 252 254 / 0.94);
+  --vidrio-suelto: rgb(251 252 254 / 0.9);
+  --luz-fino: 42%;
+  --luz-medio: 30%;
+  --luz-denso: 14%;
+  --tono-sombra: rgb(10 13 28 / 0.16);
+  --velo: rgb(10 13 28 / 0.40);
   /* El texto sobre grana es blanco en los dos temas: Inverso no alcanza el contraste en oscuro. */
   --sobre-grana: #FFFFFF;
+  /* Lo que va suelto sobre la imagen. */
+  --sobre-imagen: var(--tinta);
+  --boton-imagen: var(--tinta);
+  --letra-boton-imagen: var(--inverso);
   /* Los ojos de los agentes son iguales en los dos temas. */
   --ojo: #FFFFFF;
   --pupila: #1A1D2E;
+  --negro: #05060C;
 
   --letra: "Schibsted Grotesk Variable", system-ui, sans-serif;
   --letra-mono: "Commit Mono", ui-monospace, monospace;
+  /* Cuatro tamaños, ni uno más. */
+  --t48: 700 48px/56px var(--letra);
+  --t24: 700 24px/32px var(--letra);
+  --t16: 500 16px/24px var(--letra);
+  --t13: 500 13px/16px var(--letra);
+  --codigo: 400 13px/24px var(--letra-mono);
 
-  --barra: 232px;
-  --columna: 680px;
-  --panel: 328px;
-  --radio-boton: 7px;
-  --radio-bloque: 10px;
-  --radio-caja: 12px;
-  --alto-boton: 36px;
-  --alto-boton-cabecera: 34px;
+  --barra: 240px;
+  --columna: 800px;
+  --radio-boton: 8px;
+  --radio-bloque: 16px;
+  --radio-tarjeta: 24px;
+  --alto-boton: 40px;
   --hilo: 4px;
 
   --curva: cubic-bezier(0.23, 1, 0.32, 1);
@@ -52,23 +71,71 @@
   --t-menu: 170ms;
   --t-entrada: 180ms;
   --t-latido: 1600ms;
+
+  /* La luz de la imagen. `Fondo.tsx` dice la hora. */
+  --luz: #FFFFFF;
+  --luz-va: 205deg;
+  --sombra: 0 8px 24px;
+  --noche: rgb(5 6 12 / 0.38);
+}
+
+/* Antes eran colores aparte; quedan con su nombre para quien los usa. */
+:root {
+  --tinta3: var(--tinta2);
+  --hundido: var(--campo);
+  --linea-suave: var(--linea);
+}
+
+[data-hora="Amanecer"] {
+  --luz: #FFC9B8;
+  --luz-va: 130deg;
+  --sombra: 8px 16px 40px;
+}
+
+[data-hora="Atardecer"] {
+  --luz: #FFAE5E;
+  --luz-va: 228deg;
+  --sombra: -8px 16px 40px;
+}
+
+[data-hora="Noche"] {
+  --luz: #A9C2FF;
+  --luz-va: 195deg;
+  --sombra: 0 16px 48px;
+}
+
+[data-vidrio="Denso"] {
+  --vidrio-fino: rgb(251 252 254 / 0.84);
+  --vidrio-medio: rgb(251 252 254 / 0.94);
+  --vidrio-denso: rgb(251 252 254 / 0.98);
+  --luz-fino: 30%;
+  --luz-medio: 14%;
+  --luz-denso: 8%;
+}
+
+@media (prefers-color-scheme: light) {
+  /* Una imagen oscura en tema claro: lo suelto va en blanco y cada vidrio sube una densidad. */
+  [data-oscura] {
+    --vidrio-fino: rgb(251 252 254 / 0.84);
+    --vidrio-medio: rgb(251 252 254 / 0.94);
+    --vidrio-denso: rgb(251 252 254 / 0.94);
+    --luz-fino: 30%;
+    --luz-medio: 14%;
+    --sobre-imagen: #FFFFFF;
+    --boton-imagen: #FFFFFF;
+    --letra-boton-imagen: var(--tinta);
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
     --lienzo: #11131D;
     --superficie: #181B29;
-    --alzado: #212538;
-    --hundido: #13151F;
     --tinta: #ECEEF6;
     --tinta2: #B6BCD1;
-    --tinta3: #8F96B0;
     --inverso: #11131D;
-    --linea: #343A54;
-    --linea-suave: #262B40;
     --grana: #C92B5B;
-    --grana-texto: #F48BA9;
-    --grana-velo: #33182A;
+    --grana-texto: #FFA3B4;
     --claude: #E0A63A;
     --codex: #7F9BF0;
     --antigravity: #62B68C;
@@ -77,6 +144,48 @@
     --mas: #7ACBA2;
     --mas-velo: #17302A;
     --menos-velo: #33182A;
+    --seleccion: #343A54;
+    --elegido: rgb(255 255 255 / 0.09);
+    --campo: rgb(255 255 255 / 0.07);
+    --linea: rgb(255 255 255 / 0.14);
+    --borde: rgb(255 255 255 / 0.12);
+    --vidrio-fino: rgb(14 16 25 / 0.72);
+    --vidrio-medio: rgb(14 16 25 / 0.80);
+    --vidrio-denso: rgb(14 16 25 / 0.92);
+    --vidrio-suelto: rgb(14 16 25 / 0.8);
+    --luz-fino: 22%;
+    --luz-medio: 16%;
+    --luz-denso: 7%;
+    --tono-sombra: rgb(10 13 28 / 0.36);
+    --sobre-imagen: #FFFFFF;
+  }
+
+  [data-vidrio="Denso"] {
+    --vidrio-fino: rgb(14 16 25 / 0.80);
+    --vidrio-medio: rgb(14 16 25 / 0.92);
+    --vidrio-denso: rgb(14 16 25 / 0.97);
+    --luz-fino: 16%;
+    --luz-medio: 7%;
+    --luz-denso: 4%;
+  }
+
+  [data-hora="Dia"] {
+    --luz: #DCEBFF;
+  }
+}
+
+/* Sin imagen: superficies lisas. */
+[data-vidrio="Apagado"] {
+  --elegido: var(--superficie);
+  --sobre-imagen: var(--tinta);
+  --boton-imagen: var(--tinta);
+  --letra-boton-imagen: var(--inverso);
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --tinta2: var(--tinta);
+    --linea: var(--tinta2);
   }
 }
 
@@ -90,15 +199,23 @@ body {
   margin: 0;
   background: var(--lienzo);
   color: var(--tinta);
-  font: 500 14px/20px var(--letra);
+  font: var(--t16);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
 }
 
 code,
 pre {
-  font-family: var(--letra-mono);
+  font: var(--codigo);
 }
 
 button,
+input,
+select,
 textarea {
   font: inherit;
   color: inherit;
@@ -140,6 +257,16 @@ textarea {
 
 /* El del sistema casi no se lee sobre fondo claro. */
 ::placeholder {
-  color: var(--tinta3);
+  color: var(--tinta2);
   opacity: 1;
+}
+
+.solo-lectores {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

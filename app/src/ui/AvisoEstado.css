@@ -1,27 +1,35 @@
 .aviso {
-  padding: 14px 16px;
-  border: 1px solid var(--linea-suave);
-  border-left: var(--hilo) solid var(--ia, var(--linea));
-  border-radius: var(--radio-bloque);
-  background: var(--superficie);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+  flex: none;
+  padding: 15px 23px;
+}
+
+.aviso > svg {
+  flex: none;
+}
+
+.aviso-texto {
+  flex: 1 1 320px;
+  min-width: 0;
 }
 
 .aviso h2 {
   margin: 0;
-  font-size: 14px;
+  font: var(--t16);
   font-weight: 700;
 }
 
 .aviso p {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--tinta2);
-  font-size: 13px;
-  font-weight: 400;
+  font: var(--t13);
 }
 
 .aviso-acciones {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
 }

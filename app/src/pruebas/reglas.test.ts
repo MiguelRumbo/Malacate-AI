@@ -22,7 +22,7 @@ test("un módulo de pantalla no importa de otro", () => {
       .filter((destino) => destino.startsWith("modulos/") && destino.split("/")[1] !== ruta.split("/")[1])
       .map((destino) => `${ruta} -> ${destino}`),
   );
-  expect(new Set(deModulos.map((ruta) => ruta.split("/")[1]))).toEqual(new Set(["agenda", "aislamiento", "agentes", "ajustes", "aprendizaje", "bases", "capacidades", "comparaciones", "consumo", "contexto", "credenciales", "delegacion", "escritorio", "docker", "extensiones", "git", "github", "hilos", "instrucciones", "motores", "navegador", "nube", "permisos", "pipelines", "proyectos", "reparto", "terminal"]));
+  expect(new Set(deModulos.map((ruta) => ruta.split("/")[1]))).toEqual(new Set(["agenda", "aislamiento", "agentes", "ajustes", "aprendizaje", "bases", "capacidades", "comparaciones", "consumo", "contexto", "credenciales", "delegacion", "escritorio", "docker", "git", "github", "hilos", "inicio", "instrucciones", "motores", "navegador", "permisos", "pipelines", "proyectos", "reparto", "terminal"]));
   expect(culpables).toEqual([]);
 });
 
@@ -37,7 +37,7 @@ test("los tokens son los colores del sistema, en claro y en oscuro", () => {
   const sistema = readFileSync(join(src, "../../.interface-design/system.md"), "utf8");
   const filas = [...sistema.matchAll(/^\| (\w+) \| `(#\w{6})` \| `(#\w{6})` \|/gm)];
   const [claro = "", oscuro = ""] = leer("ui/tokens.css").split("prefers-color-scheme: dark");
-  expect(filas).toHaveLength(19);
+  expect(filas).toHaveLength(16);
   for (const [, nombre = "", enClaro, enOscuro] of filas) {
     const variable = "--" + nombre.replace(/(?<=[a-z])(?=[A-Z])/g, "-").toLowerCase();
     expect(claro).toContain(`${variable}: ${enClaro};`);

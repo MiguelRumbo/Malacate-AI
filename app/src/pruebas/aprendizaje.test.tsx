@@ -1,11 +1,12 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { App } from "../App";
+import { App, type Vista } from "../App";
 import type { Ajuste, Aprendido } from "../contratos";
 import { crearPuenteSimulado } from "../puente";
 import { textos } from "../textos/es";
 import { doble, informe, motor, proyecto, suma } from "./doble";
+import { cambiarQuien, delMenu, llenarHilo } from "./manos";
 
 const t = textos.aprendizaje;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
@@ -27,27 +28,24 @@ const datos = (mas: Partial<Aprendido> = {}): Aprendido => ({
 const codex = motor({ ia: "Codex", modelos: [{ id: "gpt", nombre: "GPT", esfuerzos: ["medium", "high"], local: false }] });
 const dos = (id: number, nombre: string) => ({ ...proyecto(id, nombre), reglas: { ...proyecto(id, "").reglas, ias: ["Claude" as const, "Codex" as const] } });
 
-async function montar(leido: Aprendido = datos(), extra: Parameters<typeof doble>[0] = {}) {
+async function montar(leido: Aprendido = datos(), extra: Parameters<typeof doble>[0] = {}, vista: Vista = "hilo") {
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: [dos(1, "Uno"), dos(2, "Dos")], motores: [motor(), codex], ...extra });
   todo.puente.aprendido.mockResolvedValue(leido);
-  render(<App puente={todo.puente} />);
-  await screen.findByRole("textbox", { name: textos.caja.etiqueta });
+  render(<App puente={todo.puente} vista={vista} />);
+  await screen.findByRole("button", { name: textos.ajustes.corto });
   return { usuario, ...todo };
 }
 
 async function abrir(leido?: Aprendido, extra?: Parameters<typeof doble>[0]) {
-  const todo = await montar(leido, extra);
-  await todo.usuario.click(boton(new RegExp(`^${textos.pestanas.equipo}`)));
-  await todo.usuario.click(boton(new RegExp(`^${textos.equipo.aprendizaje}`)));
-  await screen.findByRole("heading", { name: t.titulo });
+  const todo = await montar(leido, extra, "aprendido");
+  await screen.findByRole("switch", { name: t.continuo });
   return todo;
 }
 
 test("RF-49: rf_49_la_pregunta_avisa_en_las_pestanas_y_sin_responder_no_llama_a_nada", async () => {
   const { puente } = await abrir();
   expect(boton(`${textos.pestanas.equipo}${t.hayPregunta}`)).toBeTruthy();
-  expect(boton(`${textos.equipo.aprendizaje}${t.hayPregunta}`)).toBeTruthy();
   expect(screen.getByRole("region", { name: t.pregunta("Codex") }).textContent).toContain(t.porqueProgramaSi("Claude", 3));
   expect(puente.responderAjuste).not.toHaveBeenCalled();
   expect(puente.deshacerAjuste).not.toHaveBeenCalled();
@@ -69,7 +67,7 @@ test.each([
   puente.aprendido.mockResolvedValue(datos({ ajustes: [documenta] }));
   await act(async () => acabar());
   expect(screen.queryByRole("region", { name: t.pregunta("Codex") })).toBeNull();
-  expect(boton(textos.equipo.aprendizaje)).toBeTruthy();
+  expect(boton(textos.pestanas.equipo)).toBeTruthy();
 });
 
 test("RF-49: rf_49_si_ya_estaba_resuelta_vuelve_a_leer_sin_asustar", async () => {
@@ -93,7 +91,7 @@ test("RF-48: rf_48_cada_ajuste_dice_que_hace_y_su_porque", async () => {
   expect(fuera!.textContent).toContain(t.apagado);
   const saber = screen.getByRole("region", { name: t.porSaber });
   expect(saber.textContent).toContain(t.casos(7, 30));
-  expect(within(saber).getByRole("progressbar").getAttribute("value")).toBe("7");
+  expect(within(saber).getByRole("meter").getAttribute("aria-valuenow")).toBe("7");
 });
 
 test("RF-48: rf_48_la_columna_cuenta_turnos_de_14_dias_por_ia", async () => {
@@ -115,17 +113,17 @@ test("RF-53: rf_53_deshacer_y_pausar", async () => {
   expect(interruptor.getAttribute("aria-checked")).toBe("true");
   await usuario.click(interruptor);
   expect(puente.pausarAprendizaje.mock.calls).toEqual([[1, true]]);
-  expect((await screen.findByRole("status")).textContent).toBe(t.enPausa);
+  expect(await screen.findByText(t.enPausa)).toBeTruthy();
   expect(interruptor.getAttribute("aria-checked")).toBe("false");
 });
 
 test("RF-53: rf_53_borrar_lo_aprendido_pide_confirmacion", async () => {
   const { usuario, puente } = await abrir();
-  await usuario.click(boton(t.borrar));
+  await delMenu(t.borrar);
   expect(puente.borrarAprendizaje).not.toHaveBeenCalled();
   await usuario.click(boton(t.borrarNo));
   expect(screen.queryByRole("alertdialog")).toBeNull();
-  await usuario.click(boton(t.borrar));
+  await delMenu(t.borrar);
   puente.aprendido.mockResolvedValue(datos({ ajustes: [], por_saber: [] }));
   await usuario.click(boton(t.borrarSi));
   expect(puente.borrarAprendizaje.mock.calls).toEqual([[1]]);
@@ -133,10 +131,9 @@ test("RF-53: rf_53_borrar_lo_aprendido_pide_confirmacion", async () => {
 });
 
 test("RF-48: rf_48_si_no_se_puede_leer_lo_dice_y_se_reintenta", async () => {
-  const { usuario, puente } = await montar();
+  const { usuario, puente } = await abrir();
   puente.aprendido.mockRejectedValue({ tipo: "Fallo", dato: "sin\u202Ebase" });
-  await usuario.click(boton(new RegExp(`^${textos.pestanas.equipo}`)));
-  await usuario.click(boton(new RegExp(`^${textos.equipo.aprendizaje}`)));
+  await usuario.click(screen.getByRole("switch", { name: t.continuo }));
   expect((await screen.findByRole("alert")).textContent).toContain("sin\\u{202E}base");
   puente.aprendido.mockResolvedValue(datos());
   await usuario.click(boton(textos.fallo.reintentar));
@@ -155,25 +152,19 @@ test("RF-48: rf_48_relee_cuando_aprende_del_proyecto", async () => {
 });
 
 test("RF-48: rf_48_una_respuesta_tardia_de_otro_proyecto_no_se_ensena", async () => {
-  const { usuario, puente } = await montar();
+  const { usuario, puente, avisar } = await abrir(datos({ ajustes: [] }));
   let tarde = (_: Aprendido) => {};
   puente.aprendido.mockImplementation((id) => (id === 1 ? new Promise((r) => (tarde = r)) : Promise.resolve(datos({ ajustes: [] }))));
-  await usuario.click(boton(new RegExp(`^${textos.pestanas.equipo}`)));
-  await usuario.click(boton(new RegExp(`^${textos.equipo.aprendizaje}`)));
+  act(() => avisar({ tipo: "Aprendido", dato: { proyecto: 1 } }));
   await usuario.click(boton(/^Dos/));
   await usuario.click(boton(new RegExp(`^${textos.pestanas.equipo}`)));
-  await usuario.click(boton(new RegExp(`^${textos.equipo.aprendizaje}`)));
-  await screen.findByText(t.sinAjustes);
   await act(async () => tarde(datos()));
-  expect(screen.queryByRole("region", { name: t.pregunta("Codex") })).toBeNull();
-  expect(screen.getByText(t.sinAjustes)).toBeTruthy();
+  expect(boton(textos.pestanas.equipo)).toBeTruthy();
 });
 
 async function nuevoHilo(leido: Aprendido, extra?: Parameters<typeof doble>[0]) {
-  const todo = await montar(leido, { entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null }, ...extra });
-  await todo.usuario.click(boton(textos.abrirHilo.abrir));
-  await todo.usuario.type(screen.getByRole("textbox", { name: textos.abrirHilo.titulo }), "Pago");
-  await todo.usuario.type(screen.getByRole("textbox", { name: textos.abrirHilo.objetivo }), "Cobrar");
+  const todo = await montar(leido, { entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null }, ...extra }, "nuevo");
+  await llenarHilo("Cobrar");
   const enviado = async () => {
     await todo.usuario.click(boton(textos.abrirHilo.empezar));
     return todo.puente.abrirHilo.mock.calls[0]![1].envio;
@@ -189,8 +180,9 @@ test("RF-48: rf_48_el_hilo_nuevo_empieza_con_lo_que_siempre_se_elige", async () 
 
 test("RF-48: rf_48_si_la_persona_cambia_el_esfuerzo_su_eleccion_manda", async () => {
   const { usuario, enviado } = await nuevoHilo(datos());
-  await usuario.click(boton(new RegExp(`^${textos.menus.esfuerzo}`)));
-  await usuario.click(screen.getByRole("menuitemradio", { name: new RegExp(textos.esfuerzos.nombres.medium) }));
+  await cambiarQuien();
+  await delMenu(textos.menus.modeloYEsfuerzo, new RegExp(`^${textos.menus.quien}`));
+  await usuario.click(screen.getByRole("menuitemradio", { name: textos.esfuerzos.nombres.medium }));
   expect(screen.queryByText(textos.abrirHilo.puesto)).toBeNull();
   expect(await enviado()).toMatchObject({ ia: "Codex", modelo: "gpt", esfuerzo: "medium" });
 });

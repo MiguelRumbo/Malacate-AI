@@ -32,7 +32,6 @@ use contratos::hilos::{Estado, Hilos};
 use contratos::instrucciones::Instrucciones;
 use contratos::motores::{Filtro, Motor, ServidorAyudantes};
 use contratos::navegador::Navegador;
-use contratos::nube::Nube;
 use contratos::permisos::{Accion, PasoEscritorio, PasoWeb, Permisos};
 use contratos::pipelines::Pipelines;
 use contratos::proyectos::{Proyecto, Proyectos};
@@ -50,7 +49,6 @@ use hilos::{ModuloHilos, Servicios};
 use instrucciones::ModuloInstrucciones;
 use motores::{MotorAntigravity, MotorClaude, MotorCodex, MotorCopilot, MotorOpenCode};
 use navegador::ModuloNavegador;
-use nube::{ModuloNube, Piezas};
 use nucleo::{Avisos, Base, Candado, ErrorBase, ErrorCandado, Respaldos, Turnos, candado};
 use permisos::ModuloPermisos;
 use pipelines::ModuloPipelines;
@@ -119,7 +117,6 @@ pub struct Taller {
     pub credenciales: Arc<dyn Credenciales>,
     pub comparaciones: Arc<dyn Comparaciones>,
     pub terminal: Arc<dyn Terminales>,
-    pub nube: Arc<dyn Nube>,
     pub pipelines: Arc<dyn Pipelines>,
     pub agenda: Arc<dyn Agenda>,
     pub hilos: Arc<dyn Hilos>,
@@ -184,25 +181,6 @@ pub fn lugares(casa: &Path) -> Lugares {
         copilot: raiz("COPILOT_HOME", ".copilot"),
         agentes: casa.join(".agents"),
     }
-}
-
-fn la_nube(
-    base: &Base,
-    avisos: &Avisos,
-    datos: &Path,
-    git: Arc<dyn Git>,
-    github: Arc<dyn GitHub>,
-    terminal: Arc<dyn Terminales>,
-    hilos: Arc<dyn Hilos>,
-) -> Result<Arc<dyn Nube>, String> {
-    let donde = move |proyecto, hilo| {
-        let suyo = hilos.todos(proyecto).ok()?.into_iter().find(|h| h.id == hilo)?;
-        suyo.copia
-    };
-    let programa = Box::new(crate::demo_nube::programa);
-    let piezas = Piezas { git, github, terminal, donde: Box::new(donde), programa };
-    let nube = ModuloNube::abrir(base.clone(), avisos.clone(), datos, piezas).map_err(|e| format!("{e:?}"))?;
-    Ok(Arc::new(nube))
 }
 
 fn la_agenda(
@@ -362,8 +340,8 @@ impl Taller {
             if carpeta.is_dir() { Ok(carpeta) } else { Err("Su carpeta ya no está donde estaba".into()) }
         };
         let terminal = Arc::new(ModuloTerminal::abrir(base.clone(), &avisos, Box::new(carpeta_de)));
-        let nube = la_nube(&base, &avisos, datos, git.clone(), github.clone(), terminal.clone(), hilos.clone());
-        let nube = nube.map_err(falla)?;
+        // «Mandar a la nube» se retiró (ADR 0072): aquí podía quedar una copia del código.
+        let _ = std::fs::remove_dir_all(datos.join("nube"));
         let (elegida, por_adjuntar) = Default::default();
         let taller = Self {
             aislamiento,
@@ -387,7 +365,6 @@ impl Taller {
             credenciales,
             comparaciones,
             terminal,
-            nube,
             pipelines,
             agenda,
             hilos,
@@ -406,10 +383,9 @@ impl Taller {
         Ok(taller)
     }
 
-    /// Otro GitHub, inventado: también lo usan la nube y la agenda.
+    /// Otro GitHub, inventado: también lo usa la agenda.
     pub fn con_github(mut self, github: Arc<dyn GitHub>) -> Result<Self, String> {
-        let (git, terminal, hilos) = (self.git.clone(), self.terminal.clone(), self.hilos.clone());
-        self.nube = la_nube(&self.base, &self.avisos, &self.datos, git, github.clone(), terminal, hilos.clone())?;
+        let hilos = self.hilos.clone();
         self.agenda.cerrar();
         self.agenda = la_agenda(&self.base, &self.avisos, hilos, self.pipelines.clone(), github.clone())?;
         self.github = github;
@@ -587,8 +563,6 @@ mod pruebas {
             "extensiones",
             "lecturas",
             "migraciones",
-            "nube_mandados",
-            "nube_permitidas",
             "paquetes",
             "proyectos_repositorios",
             "reglas_de_permiso",

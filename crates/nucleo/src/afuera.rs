@@ -8,7 +8,7 @@ const PERMITIDAS: [&str; 5] = [
     "https://github.com/",
     "http://localhost:",
     "http://127.0.0.1:",
-    // Las sesiones de nube.
+    // Lo que se mandó a la nube antes de la 0.5: su aviso enseña dónde verlo (ADR 0072).
     "https://claude.ai/code/",
     "https://chatgpt.com/codex/",
 ];

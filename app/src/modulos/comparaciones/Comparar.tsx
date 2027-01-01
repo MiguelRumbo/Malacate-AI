@@ -1,4 +1,4 @@
-import { ArrowLeft, Check, FileText, TriangleAlert } from "lucide-react";
+import { ArrowLeft, FileText } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { Candidata, Comparacion, Detalle, Quedo } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -7,8 +7,9 @@ import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Codigo } from "../../ui/Codigo";
 import { Cuenta } from "../../ui/Cuenta";
-import { MarcaEstado } from "../../ui/MarcaEstado";
+import { Pantalla } from "../../ui/Pantalla";
 import { Respuesta } from "../../ui/Respuesta";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { Leccion } from "./Leccion";
 import "./comparar.css";
 
@@ -50,71 +51,78 @@ export function Comparar({ puente, comparacion: c, proyecto, permisos, repaso, a
   const elegir = (quedo: Quedo) => void hacer(async () => alElegido(await puente.elegirComparada(c.id, quedo)));
 
   const elegida = eleccion?.tipo === "Una" ? c.partes.find((p) => p.letra === eleccion.dato) : undefined;
+  const dato = !eleccion
+    ? !c.en_marcha
+      ? t.titulo
+      : c.piden.length
+        ? t.piden
+        : t.trabajan
+    : elegida?.quien && eleccion.tipo === "Una"
+      ? c.ensaya
+        ? textos.ensayo.elegiste(eleccion.dato, elegida.con_regla === true)
+        : t.elegiste(eleccion.dato, textos.ias[elegida.quien.ia])
+      : t.quedan[eleccion.tipo === "LasDos" ? "LasDos" : "Ninguna"];
+  const detalle = !eleccion ? (c.en_marcha ? (c.piden.length ? t.pidenDetalle : t.trabajanDetalle) : c.ensaya ? textos.ensayo.elige : t.detalle) : eleccion.tipo === "LasDos" ? undefined : t.quedanDetalle;
+  const notas = [c.sin_guardar > 0 && !eleccion && textos.abrirHilo.sinGuardar(c.sin_guardar), incompleta && !eleccion && t.noCuenta].filter(Boolean);
   return (
-    <div className="comparar">
-      <header>
-        <Boton aria-label={t.volver} title={t.volver} onClick={alVolver}>
-          <ArrowLeft size={16} aria-hidden="true" />
-        </Boton>
-        <div>
-          <strong>{visible(c.titulo)}</strong>
-          <small>{c.ensaya ? textos.ensayo.donde(proyecto) : t.donde(proyecto)}</small>
-        </div>
-        <small>{t.gasto}</small>
-      </header>
-      <div className="comparar-hoja">
-        {!eleccion && !c.en_marcha && (
-          <>
-            <h1>{t.titulo}</h1>
-            <p>
-              {c.ensaya ? textos.ensayo.elige : t.detalle} {t.tapado}
-            </p>
-          </>
-        )}
-        {eleccion && (
-          <div role="status">
-            <h1>{elegida?.quien && eleccion.tipo === "Una" ? (c.ensaya ? textos.ensayo.elegiste(eleccion.dato, elegida.con_regla === true) : t.elegiste(eleccion.dato, textos.ias[elegida.quien.ia])) : t.quedan[eleccion.tipo === "LasDos" ? "LasDos" : "Ninguna"]}</h1>
-            {eleccion.tipo !== "LasDos" && <p>{t.quedanDetalle}</p>}
-          </div>
-        )}
-        {eleccion && !repaso && <Leccion puente={puente} comparacion={c} />}
-        <blockquote>{visible(c.objetivo)}</blockquote>
-        {c.ensaya && (
-          <p>
-            {textos.ensayo.regla} <q>{visible(c.ensaya.regla)}</q>
-          </p>
-        )}
-        {c.sin_guardar > 0 && !eleccion && <p>{textos.abrirHilo.sinGuardar(c.sin_guardar)}</p>}
-        {c.en_marcha && (
-          <section className="comparar-marcha" aria-live="polite">
-            <h1>
-              <MarcaEstado marca={c.piden.length ? "teNecesita" : "trabajando"} /> {c.piden.length ? t.piden : t.trabajan}
-            </h1>
-            <p>{c.piden.length ? t.pidenDetalle : t.trabajanDetalle}</p>
-            {permisos}
+    <Pantalla
+      className="comparar"
+      sobre={`${visible(c.titulo)}, ${textos.inicio.en(visible(proyecto))}`}
+      dato={<span role="status">{dato}</span>}
+      detalle={detalle}
+      acciones={
+        <>
+          {!eleccion && !c.en_marcha && sirven.some((p) => p.falla) && (
+            <Boton disabled={ocupado} title={t.seguirDetalle} onClick={() => void hacer(() => puente.seguirComparacion(c.id))}>
+              {t.seguir}
+            </Boton>
+          )}
+          {c.en_marcha && (
             <Boton disabled={ocupado} onClick={() => void hacer(() => puente.detenerComparacion(c.id))}>
               {t.detener}
             </Boton>
-          </section>
+          )}
+          <Boton onClick={alVolver}>
+            <ArrowLeft size={16} aria-hidden="true" /> {textos.ajustes.volver}
+          </Boton>
+        </>
+      }
+    >
+      {error && (
+        <p className="vidrio denso aviso-suelto" role="alert">
+          {error}
+        </p>
+      )}
+      {c.en_marcha && permisos}
+      {eleccion && !repaso && <Leccion puente={puente} comparacion={c} />}
+      <Tarjeta className="comparar-encargo">
+        <p>{visible(c.objetivo)}</p>
+        {c.ensaya && (
+          <p className="apoyo">
+            {textos.ensayo.regla} <q>{visible(c.ensaya.regla)}</q>
+          </p>
         )}
-        {incompleta && !eleccion && <p>{t.noCuenta}</p>}
-        <div className="comparar-partes">
-          {c.partes.map((parte) => (
-            <Parte
-              key={parte.letra}
-              puente={puente}
-              comparacion={c.id}
-              parte={parte}
-              quedo={eleccion && (eleccion.tipo === "LasDos" || (eleccion.tipo === "Una" && eleccion.dato === parte.letra))}
-              ocupado={ocupado}
-              alElegir={() => elegir({ tipo: "Una", dato: parte.letra })}
-              alVerHilo={alVerHilo}
-            />
-          ))}
-        </div>
-        {error && <p role="alert">{error}</p>}
-        {!eleccion && !c.en_marcha && (
-          <footer>
+        {notas.length > 0 && <small>{notas.join(" ")}</small>}
+      </Tarjeta>
+      <div className="lado-a-lado comparar-partes">
+        {c.partes.map((parte) => (
+          <Parte
+            key={parte.letra}
+            puente={puente}
+            comparacion={c.id}
+            parte={parte}
+            enMarcha={c.en_marcha}
+            quedo={eleccion && (eleccion.tipo === "LasDos" || (eleccion.tipo === "Una" && eleccion.dato === parte.letra))}
+            ocupado={ocupado}
+            alElegir={() => elegir({ tipo: "Una", dato: parte.letra })}
+            alVerHilo={alVerHilo}
+          />
+        ))}
+      </div>
+      {!eleccion && !c.en_marcha && (
+        <div className="vidrio denso aviso-suelto">
+          <span>{t.papelera}</span>
+          <div className="campo-acciones">
             <Boton disabled={ocupado} onClick={() => elegir({ tipo: "Ninguna" })}>
               {t.ninguna}
             </Boton>
@@ -123,16 +131,10 @@ export function Comparar({ puente, comparacion: c, proyecto, permisos, repaso, a
                 {t.lasDos}
               </Boton>
             )}
-            {sirven.some((p) => p.falla) && (
-              <Boton disabled={ocupado} title={t.seguirDetalle} onClick={() => void hacer(() => puente.seguirComparacion(c.id))}>
-                {t.seguir}
-              </Boton>
-            )}
-            <small>{t.papelera}</small>
-          </footer>
-        )}
-      </div>
-    </div>
+          </div>
+        </div>
+      )}
+    </Pantalla>
   );
 }
 
@@ -140,6 +142,7 @@ type PropsParte = {
   puente: Puente;
   comparacion: number;
   parte: Candidata;
+  enMarcha: boolean;
   /** `null`: falta elegir. `false`: está en la papelera. */
   quedo: boolean | null;
   ocupado: boolean;
@@ -147,7 +150,8 @@ type PropsParte = {
   alVerHilo: (hilo: number) => void;
 };
 
-function Parte({ puente, comparacion, parte, quedo, ocupado, alElegir, alVerHilo }: PropsParte) {
+function Parte({ puente, comparacion, parte, enMarcha, quedo, ocupado, alElegir, alVerHilo }: PropsParte) {
+  const [viendo, setViendo] = useState(false);
   const [abierto, setAbierto] = useState<number | null>(null);
   const [detalle, setDetalle] = useState<{ archivo: number; datos: Detalle } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -166,50 +170,16 @@ function Parte({ puente, comparacion, parte, quedo, ocupado, alElegir, alVerHilo
   }, [puente, comparacion, letra, abierto]);
 
   return (
-    <section className={`comparar-parte ${quien ? `ia-${quien.ia}` : ""}`} aria-label={t.opcion(letra)}>
-      <header>
-        <span className="comparar-letra" aria-hidden="true">
-          {letra}
-        </span>
-        <div>
-          <h2>{t.opcion(letra)}</h2>
-          <small>
-            {quien && (
-              <>
-                <span className="punto" aria-hidden="true" /> {t.hizo(textos.ias[quien.ia])} ·{" "}
-              </>
-            )}
-            {parte.con_regla !== null && `${parte.con_regla ? textos.ensayo.con : textos.ensayo.sin} · `}
-            {cambios && t.archivos(cambios.total)}
-          </small>
-        </div>
-        <span className="comparar-estado">
-          {falla ? <TriangleAlert size={15} aria-hidden="true" /> : <Check size={15} aria-hidden="true" />} {falla ? t.fallas[falla.tipo] : t.termino}
-        </span>
-      </header>
-      {falla?.tipo === "Error" && <p>{visible(falla.dato)}</p>}
-      {parte.resumen ? <Respuesta texto={parte.resumen} /> : falla?.tipo !== "SinAbrir" && <p>{t.sinResumen}</p>}
-      {falla?.tipo !== "SinAbrir" && (
-        <>
-          <h3>{t.listaArchivos}</h3>
-          {!cambios ? <p>{t.sinLeer}</p> : !archivos.length && <p>{t.sinArchivos}</p>}
-          <ul>
-            {archivos.map((a, i) => (
-              <li key={i}>
-                <button type="button" aria-expanded={abierto === i} onClick={() => setAbierto(abierto === i ? null : i)}>
-                  <FileText size={15} aria-hidden="true" />
-                  <code>{visible(a.ruta)}</code>
-                  <Cuenta {...a} />
-                </button>
-                {abierto === i && detalle?.archivo === i && <Codigo detalle={detalle.datos} />}
-              </li>
-            ))}
-          </ul>
-          {cambios && cambios.total > archivos.length && <p>{textos.cambios.primeros(archivos.length, cambios.total)}</p>}
-          {error && <p role="alert">{error}</p>}
-          <footer>
+    <Tarjeta
+      vidrio="denso"
+      className={`comparar-parte ${quien ? `ia-${quien.ia}` : ""}`}
+      aria-label={t.opcion(letra)}
+      pie={
+        falla?.tipo !== "SinAbrir" &&
+        !enMarcha && (
+          <>
             {quedo === null && (
-              <Boton disabled={ocupado} onClick={alElegir}>
+              <Boton variante="principal" disabled={ocupado} onClick={alElegir}>
                 {t.elegir(letra)}
               </Boton>
             )}
@@ -218,15 +188,50 @@ function Parte({ puente, comparacion, parte, quedo, ocupado, alElegir, alVerHilo
                 {t.abrirHilo}
               </Boton>
             )}
-            {quedo === false && <small>{t.enPapelera}</small>}
             {archivos.length > 0 && (
-              <Boton aria-label={`${abierto === null ? t.verCambios : t.ocultarCambios}: ${letra}`} onClick={() => setAbierto(abierto === null ? 0 : null)}>
-                {abierto === null ? t.verCambios : t.ocultarCambios}
+              <Boton aria-label={`${viendo ? t.ocultarCambios : t.verCambios}: ${letra}`} aria-expanded={viendo} onClick={() => setViendo(!viendo)}>
+                {viendo ? t.ocultarCambios : t.verCambios}
               </Boton>
             )}
-          </footer>
+            {quedo === false && <small>{t.enPapelera}</small>}
+          </>
+        )
+      }
+    >
+      <header>
+        <span className="comparar-letra" aria-hidden="true">
+          {letra}
+        </span>
+        <div>
+          <h2 className={quien ? undefined : "solo-lectores"}>{quien ? textos.ias[quien.ia] : t.opcion(letra)}</h2>
+          <small>
+            {[falla ? t.fallas[falla.tipo] : enMarcha ? null : t.termino, parte.con_regla !== null && (parte.con_regla ? textos.ensayo.con : textos.ensayo.sin), cambios && t.archivos(cambios.total)].filter(Boolean).join(", ")}
+          </small>
+        </div>
+      </header>
+      {falla?.tipo === "Error" && <p>{visible(falla.dato)}</p>}
+      {parte.resumen ? <Respuesta texto={parte.resumen} /> : falla?.tipo !== "SinAbrir" && !enMarcha && <p className="apoyo">{t.sinResumen}</p>}
+      {falla?.tipo !== "SinAbrir" && !enMarcha && !cambios && <p className="apoyo">{t.sinLeer}</p>}
+      {cambios && !archivos.length && <p className="apoyo">{t.sinArchivos}</p>}
+      {viendo && (
+        <>
+          <h3>{t.listaArchivos}</h3>
+          <ul className="lista">
+            {archivos.map((a, i) => (
+              <li key={i}>
+                <button type="button" className="renglon comparar-archivo" aria-expanded={abierto === i} onClick={() => setAbierto(abierto === i ? null : i)}>
+                  <FileText size={16} aria-hidden="true" />
+                  <code>{visible(a.ruta)}</code>
+                  <Cuenta {...a} />
+                </button>
+                {abierto === i && detalle?.archivo === i && <Codigo detalle={detalle.datos} />}
+              </li>
+            ))}
+          </ul>
+          {cambios && cambios.total > archivos.length && <small>{textos.cambios.primeros(archivos.length, cambios.total)}</small>}
         </>
       )}
-    </section>
+      {error && <p role="alert">{error}</p>}
+    </Tarjeta>
   );
 }

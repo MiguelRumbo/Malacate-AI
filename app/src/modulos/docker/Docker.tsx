@@ -1,18 +1,20 @@
+import { Box, Layers, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { Contenedor, EstadoDocker, MedidaDocker } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
-import { Pestanas } from "../../ui/Pestanas";
+import { MarcaEstado } from "../../ui/MarcaEstado";
+import { Mas } from "../../ui/Mas";
+import { Pantalla } from "../../ui/Pantalla";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { useRepetir } from "../../ui/useRepetir";
-import "../../ui/Partida.css";
 import { explicarDocker } from "./explicar";
 import { Imagenes } from "./Imagenes";
 import { VerContenedor } from "./VerContenedor";
 import "./Docker.css";
 
 const t = textos.docker;
-const PARTES = (["contenedores", "imagenes"] as const).map((id) => ({ id, nombre: t.partes[id] }));
 
 /** Por proyecto de Compose; los sueltos al final. */
 function porGrupo(lista: Contenedor[]) {
@@ -48,49 +50,73 @@ export function Docker({ puente }: { puente: Puente }) {
   const listo = estado?.tipo === "Listo" ? estado.dato : null;
   const enLista = listo !== null && parte === "contenedores";
   useRepetir(enLista ? "lista" : null, 4000, releer);
-  const alguno = lista?.some((c) => c.marcha === "Corriendo") ?? false;
+  const corren = lista?.filter((c) => c.marcha === "Corriendo").length ?? 0;
   // Sin las medidas lo demás sigue sirviendo.
-  useRepetir(enLista && alguno ? "medidas" : null, 4000, () => puente.dockerMedidas().then(setMedidas, () => setMedidas([])));
+  useRepetir(enLista && corren > 0 ? "medidas" : null, 4000, () => puente.dockerMedidas().then(setMedidas, () => setMedidas([])));
 
-  const visto = lista?.find((c) => c.id === elegido);
+  const grupos = porGrupo(lista ?? []);
+  const visto = lista?.find((c) => c.id === elegido) ?? grupos[0]?.[1][0];
+  const prestados = lista?.filter((c) => c.ia !== "Nada").length ?? 0;
+  const ias = prestados ? t.losVen(prestados) : t.ningunaLosVe;
 
-  return (
-    <>
-      <header className="app-cabecera">
-        <h1>{t.titulo}</h1>
-        <span className="docker-entorno">{listo && t.version(listo.version, listo.contexto)}</span>
-        {listo && <Pestanas juntas etiqueta={t.titulo} opciones={PARTES} valor={parte} alElegir={setParte} />}
-      </header>
-      {listo?.remoto && <p className="docker-remoto">{t.remoto(listo.remoto)}</p>}
-      {!listo && (
-        <div className="docker-aviso">
-          {!estado && !error && <p>{t.buscando}</p>}
-          {estado?.tipo === "SinPrograma" && <p>{t.sinPrograma}</p>}
-          {estado?.tipo === "SinServicio" && (
-            <>
-              <p>{t.sinServicio}</p>
-              <p>{t.fallo(estado.dato)}</p>
-            </>
-          )}
-          {error && <p role="alert">{error}</p>}
-          {(estado || error) && <Boton onClick={mirar}>{t.otraVez}</Boton>}
-        </div>
-      )}
-      {listo && parte === "imagenes" && <Imagenes puente={puente} />}
-      {enLista && (
-        <div className="partida">
-          <nav className="partida-lista" aria-label={t.partes.contenedores}>
+  if (!listo)
+    return (
+      <Pantalla sobre={t.titulo} dato={!estado && !error ? t.buscando : t.noEsta}>
+        {(estado || error) && (
+          <Tarjeta vidrio="denso" pie={<Boton onClick={mirar}>{t.otraVez}</Boton>}>
+            {estado?.tipo === "SinPrograma" && <p>{t.sinPrograma}</p>}
+            {estado?.tipo === "SinServicio" && (
+              <>
+                <p>{t.sinServicio}</p>
+                <p className="apoyo">{t.fallo(estado.dato)}</p>
+              </>
+            )}
             {error && <p role="alert">{error}</p>}
-            {!lista && !error && <p>{t.buscando}</p>}
+          </Tarjeta>
+        )}
+      </Pantalla>
+    );
+  return (
+    <Pantalla
+      fija
+      sobre={t.titulo}
+      dato={parte === "imagenes" ? t.partes.imagenes : lista ? t.corren(corren) : t.buscando}
+      detalle={listo.remoto ? t.remoto(listo.remoto) : parte === "imagenes" ? t.version(listo.version, listo.contexto) : ias}
+      acciones={
+        parte === "imagenes" ? (
+          <Boton onClick={() => setParte("contenedores")}>{t.volver}</Boton>
+        ) : (
+          <Mas
+            grupos={[
+              [
+                { id: "imagenes", nombre: t.partes.imagenes, detalle: t.version(listo.version, listo.contexto), icono: Layers, alElegir: () => setParte("imagenes") },
+                { id: "leer", nombre: t.releer, icono: RefreshCw, alElegir: () => void releer() },
+              ],
+            ]}
+          />
+        )
+      }
+    >
+      {parte === "imagenes" ? (
+        <Imagenes puente={puente} />
+      ) : (
+        <div className="lado-a-lado docker">
+          <Tarjeta titulo={t.partes.contenedores} className="recorre">
+            {error && <p role="alert">{error}</p>}
             {lista?.length === 0 && <p>{t.sinContenedores}</p>}
-            {porGrupo(lista ?? []).map(([grupo, suyos], _, todos) => (
-              <section key={grupo}>
-                {(grupo !== "" || todos.length > 1) && <h2>{grupo || t.sinGrupo}</h2>}
-                <ul>
+            {grupos.map(([grupo, suyos], _, todos) => (
+              <section key={grupo} aria-label={grupo || t.sinGrupo}>
+                {todos.length > 1 && <p className="apoyo docker-grupo">{grupo || t.sinGrupo}</p>}
+                <ul className="docker-lista">
                   {suyos.map((c) => (
                     <li key={c.id}>
-                      <button type="button" aria-current={c.id === elegido ? "true" : undefined} onClick={() => setElegido(c.id)}>
-                        <span>{c.nombre}</span>
+                      <button type="button" className="renglon" aria-current={c.id === visto?.id ? "true" : undefined} onClick={() => setElegido(c.id)}>
+                        <Box size={16} aria-hidden="true" />
+                        <span className="renglon-texto">
+                          <span>{c.nombre}</span>
+                          <small>{c.imagen}</small>
+                        </span>
+                        <MarcaEstado marca={c.marcha === "Corriendo" ? "trabajando" : "pausa"} />
                         <small>{t.marcha[c.marcha]}</small>
                       </button>
                     </li>
@@ -98,12 +124,10 @@ export function Docker({ puente }: { puente: Puente }) {
                 </ul>
               </section>
             ))}
-          </nav>
-          <div className="partida-detalle">
-            {visto ? <VerContenedor key={visto.id} puente={puente} contenedor={visto} medida={medidas.find((m) => m.id === visto.id)} alCambiar={releer} /> : lista && lista.length > 0 && <p>{t.elige}</p>}
-          </div>
+          </Tarjeta>
+          {visto && <VerContenedor key={visto.id} puente={puente} contenedor={visto} medida={medidas.find((m) => m.id === visto.id)} alCambiar={releer} />}
         </div>
       )}
-    </>
+    </Pantalla>
   );
 }

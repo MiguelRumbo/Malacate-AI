@@ -5,13 +5,14 @@ import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { NombreIa } from "../../ui/NombreIa";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { cifra, numero } from "../../ui/formato";
 
 const t = textos.consumo.anterior;
 const fecha = (ms: number) => new Date(ms).toLocaleDateString("es-MX", { day: "numeric", month: "long", year: "numeric" });
 
 /** Sumar lo que se usó antes de Malacate. Nada se lee hasta que la persona lo pide. Se usa con `key` del proyecto. */
-export function Anterior({ puente, proyecto, alCambiar }: { puente: Puente; proyecto: Proyecto; alCambiar: () => void }) {
+export function Anterior({ puente, proyecto, alCambiar, alCerrar }: { puente: Puente; proyecto: Proyecto; alCambiar: () => void; alCerrar: () => void }) {
   const [hallado, setHallado] = useState<Hallazgo | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -30,9 +31,7 @@ export function Anterior({ puente, proyecto, alCambiar }: { puente: Puente; proy
   }
 
   return (
-    <section className="consumo-anterior">
-      <h2>{t.titulo}</h2>
-      <p>{t.detalle(proyecto.nombre)}</p>
+    <Tarjeta vidrio="denso" className="consumo-anterior" titulo={t.titulo} nota={t.detalle(proyecto.nombre)} aparte={<Boton onClick={alCerrar}>{textos.consumo.cerrar}</Boton>}>
       {!hallado ? (
         <Boton aria-disabled={ocupado} onClick={() => void hacer(() => puente.buscarConsumoAnterior(proyecto.id), false)}>
           {ocupado ? t.buscando : t.buscar}
@@ -72,6 +71,6 @@ export function Anterior({ puente, proyecto, alCambiar }: { puente: Puente; proy
         </>
       )}
       {error && <p role="alert">{error}</p>}
-    </section>
+    </Tarjeta>
   );
 }

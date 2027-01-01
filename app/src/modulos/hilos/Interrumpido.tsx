@@ -1,4 +1,4 @@
-import type { Ia, Motivo } from "../../contratos";
+import type { Hilo, Ia, Motivo } from "../../contratos";
 import { textos } from "../../textos/es";
 import { AvisoEstado } from "../../ui/AvisoEstado";
 import { visible } from "../../ui/BloqueGrana";
@@ -6,6 +6,9 @@ import { Boton } from "../../ui/Boton";
 import { esHoy, hora } from "../../ui/hora";
 
 const t = textos.interrumpido;
+
+/** Se detuvo sin que la persona lo pidiera. */
+export const detenido = ({ estado }: Hilo) => estado.tipo === "Interrumpido" && estado.dato.tipo !== "Detenido";
 
 export function partes(motivo: Motivo, ia: Ia) {
   switch (motivo.tipo) {
@@ -15,6 +18,8 @@ export function partes(motivo: Motivo, ia: Ia) {
     }
     case "SinSesion":
       return { titulo: t.SinSesion.titulo(textos.ias[ia]), sigue: t.SinSesion.sigue(textos.programas[ia]) };
+    case "AppCerrada":
+      return { titulo: t.AppCerrada.titulo, sigue: t.AppCerrada.sigue(textos.ias[ia]) };
     default:
       return t[motivo.tipo];
   }
@@ -35,7 +40,7 @@ export function Interrumpido({ motivo, ia, hayCola, otras, alContinuar }: Props)
   return (
     <AvisoEstado
       titulo={titulo}
-      conservado={hayCola ? `${t.conservado} ${t.colaGuardada}` : t.conservado}
+      conservado={hayCola ? t.colaGuardada : ""}
       sigue={sigue}
       ia={ia}
       acciones={
@@ -64,7 +69,7 @@ export function Interrumpido({ motivo, ia, hayCola, otras, alContinuar }: Props)
 export function EsperaLugar({ ia, alCancelar }: { ia: Ia; alCancelar: () => void }) {
   const e = textos.espera;
   return (
-    <AvisoEstado titulo={e.lugar} conservado={`${e.conservado} ${e.cola}`} sigue={e.lugarSigue} ia={ia} acciones={<Boton onClick={alCancelar}>{e.cancelar}</Boton>} />
+    <AvisoEstado titulo={e.lugar} conservado={e.cola} sigue={e.lugarSigue} ia={ia} acciones={<Boton onClick={alCancelar}>{e.cancelar}</Boton>} />
   );
 }
 
@@ -73,8 +78,8 @@ export function EsperaCuota({ ia, hasta, hayCola, alCancelar }: { ia: Ia; hasta:
   return (
     <AvisoEstado
       titulo={(esHoy(hasta) ? e.hoy : e.otroDia)(hora(hasta))}
-      conservado={`${e.conservado} ${hayCola ? t.colaGuardada : e.cola}`}
-      sigue={e.sigue(textos.ias[ia])}
+      conservado={hayCola ? t.colaGuardada : e.cola}
+      sigue=""
       ia={ia}
       acciones={<Boton onClick={alCancelar}>{e.cancelar}</Boton>}
     />

@@ -7,7 +7,6 @@ mod comandos;
 mod demo;
 mod demo_conector;
 mod demo_github;
-mod demo_nube;
 mod notificar;
 mod portapapeles;
 mod taller;
@@ -35,10 +34,6 @@ fn main() -> ExitCode {
     // Así lo abre la CLI de una IA para pedir ayudantes: sin ventana, solo pasa mensajes a la app (ADR 0016).
     let mut argumentos = std::env::args_os().skip(1);
     let primero = argumentos.next();
-    if primero.as_ref().is_some_and(|a| a == demo_nube::ARGUMENTO) {
-        demo_nube::atender(argumentos);
-        return ExitCode::SUCCESS;
-    }
     if primero.as_ref().is_some_and(|a| a == demo_conector::ARGUMENTO) {
         demo_conector::atender();
         return ExitCode::SUCCESS;
@@ -106,6 +101,7 @@ fn main() -> ExitCode {
             comandos::borrar_afinaciones,
             comandos::terminar_hilo,
             comandos::juntar_hilo,
+            comandos::nombrar_hilo,
             comandos::archivar_hilo,
             comandos::borrar_hilo,
             comandos::restaurar_hilo,
@@ -245,12 +241,9 @@ fn main() -> ExitCode {
             comandos::escribir_terminal,
             comandos::ajustar_terminal,
             comandos::cerrar_terminal,
-            comandos::nube_revisar,
-            comandos::nube_permitir,
-            comandos::nube_mandar,
-            comandos::nube_mandados,
-            comandos::nube_olvidar,
-            comandos::nube_ver,
+            comandos::de_la_nube,
+            comandos::ver_en_la_nube,
+            comandos::nube_leida,
             comandos::extensiones,
             comandos::poner_extension,
             comandos::docker_estado,

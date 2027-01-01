@@ -1,3 +1,4 @@
+import { AppWindow } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import type { Solicitud, VentanaAbierta } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -47,7 +48,7 @@ export function ElegirVentana({ puente, solicitud, para, alNegar, releer }: Prop
       acciones={
         <>
           <Boton variante="grana" disabled={ocupado || !cual} onClick={() => void prestar()}>
-            {t.prestar}
+            {t.prestar(cual ? visible(cual.app) : "")}
           </Boton>
           <Boton disabled={ocupado} onClick={() => (setError(null), buscar())}>
             {t.buscar}
@@ -63,14 +64,16 @@ export function ElegirVentana({ puente, solicitud, para, alNegar, releer }: Prop
       {ventanas && ventanas.length > 0 && (
         <fieldset className="escritorio-elegir">
           <legend>{t.cual}</legend>
+          <div className="escritorio-ventanas">
           {ventanas.map((v) => (
             <label key={v.id}>
+              <AppWindow size={24} aria-hidden="true" />
               <input type="radio" name={`ventana-${solicitud.id}`} checked={elegida === v.id} onChange={() => setElegida(v.id)} />
-              <span>
-                <strong>{visible(v.app)}</strong> {visible(v.titulo)}
-              </span>
+              <strong>{visible(v.app)}</strong>
+              <small>{v.con_sesiones ? t.sesiones : visible(v.titulo)}</small>
             </label>
           ))}
+          </div>
         </fieldset>
       )}
       {cual?.con_sesiones && <p>{t.conSesiones}</p>}

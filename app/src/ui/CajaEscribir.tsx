@@ -59,7 +59,7 @@ export function CajaEscribir({ alEnviar, trabajando, alDetener, controles, estad
   }
 
   return (
-    <div className="caja">
+    <div className="caja vidrio denso">
       {adjuntos}
       <div className="caja-texto">
         <textarea

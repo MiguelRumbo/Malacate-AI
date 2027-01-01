@@ -1,43 +1,66 @@
 .escritorio-elegir {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 260px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   border: 0;
 }
 
 .escritorio-elegir legend {
-  padding: 0 0 4px;
+  padding: 0 0 8px;
+  font-weight: 700;
 }
 
-.escritorio-elegir label {
-  display: flex;
-  align-items: baseline;
+.escritorio-ventanas {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(192px, 1fr));
   gap: 8px;
-  padding: 4px 0;
-  overflow-wrap: anywhere;
+  max-height: 264px;
+  overflow-y: auto;
 }
 
-.escritorio-elegir span {
-  font-weight: 400;
+.escritorio-ventanas label {
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  min-width: 0;
+  padding: 14px;
+  border: 2px solid transparent;
+  border-radius: var(--radio-bloque);
+  background: var(--campo);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.escritorio-ventanas label:has(:checked) {
+  border-color: var(--tinta);
+  background: var(--superficie);
+}
+
+.escritorio-ventanas label:has(:focus-visible) {
+  outline: 2px solid var(--tinta);
+  outline-offset: -4px;
+}
+
+.escritorio-ventanas svg {
+  margin-bottom: 8px;
+}
+
+.escritorio-ventanas input {
+  position: absolute;
+  opacity: 0;
 }
 
 .escritorio-ia {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  background: var(--alzado);
+  gap: 16px;
+  padding: 15px 23px;
 }
 
 .escritorio-ia .imagen:not(.grande) img {
   max-width: 160px;
+  border-radius: var(--radio-boton);
 }
 
 .escritorio-ia > div {
@@ -49,7 +72,6 @@
 
 .escritorio-ia span {
   color: var(--tinta2);
-  font-size: 13px;
-  font-weight: 400;
+  font: var(--t13);
   overflow-wrap: anywhere;
 }

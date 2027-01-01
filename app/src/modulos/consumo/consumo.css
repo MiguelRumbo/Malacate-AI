@@ -1,139 +1,143 @@
-.consumo {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  width: 100%;
-  max-width: 1184px;
-  margin: 0 auto;
-  padding: 24px 32px;
-  overflow-wrap: anywhere;
-}
-
-.consumo header,
-.consumo-filtros,
-.consumo-fila {
+.consumo-filtros {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 
-.consumo-filtros,
-.consumo-exportar,
-.consumo-borrar {
-  margin-left: auto;
+.consumo-filtros .menu-boton {
+  border-color: var(--borde);
+  background: var(--vidrio-suelto);
 }
 
-.consumo h1,
-.consumo h2,
-.consumo p,
-.consumo dl,
-.consumo dd {
+.consumo-hoja {
+  flex: 1;
+  min-height: 0;
+}
+
+.consumo-hoja > .recorre {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.consumo h3,
+.consumo p {
   margin: 0;
 }
 
-.consumo h1 {
-  font-size: 22px;
-}
-
-.consumo h2 {
-  font-size: 16px;
-}
-
-.consumo section,
-.consumo-pausa {
+.consumo section:not(.tarjeta) {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-width: 0;
-}
-
-.consumo small {
-  display: block;
-  white-space: normal;
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.consumo [role="alert"] {
-  color: var(--grana-texto);
-}
-
-.consumo-cabeza {
-  flex-direction: row !important;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 8px 32px !important;
-}
-
-.consumo-cabeza > p {
-  display: flex;
-  flex-direction: column;
-  color: var(--tinta3);
-}
-
-.consumo-cabeza > p strong {
-  color: var(--tinta);
-  font-size: 40px;
-  line-height: 48px;
-}
-
-.consumo-dinero {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 28px;
-}
-
-.consumo-dos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: 32px;
-}
-
-.consumo ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.consumo li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 4px 0;
 }
 
 .consumo-tabla {
   overflow-x: auto;
-  overflow-wrap: normal;
+}
+
+.consumo table,
+.barras table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.consumo th,
+.consumo td,
+.barras :is(th, td) {
+  padding: 8px 16px 8px 0;
+  border-bottom: 1px solid var(--linea-suave);
+  font-weight: 400;
+  text-align: left;
 }
 
 .consumo td {
   white-space: nowrap;
 }
 
-.consumo table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.consumo th,
-.consumo td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--linea-suave);
-  font-weight: 400;
-  text-align: right;
+.consumo td small {
+  display: block;
+  white-space: normal;
 }
 
 .consumo thead th {
-  color: var(--tinta3);
-  font-size: 13px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
-.consumo th:first-child {
+.consumo tfoot :is(th, td) {
+  border-bottom: 0;
+  font-weight: 700;
+}
+
+.consumo :is(th, dt) button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-align: left;
+  cursor: pointer;
+}
+
+.consumo summary {
+  cursor: pointer;
+}
+
+/* Cada hilo con el color de las IAs que lo hicieron. */
+.consumo-detalle {
+  min-width: 640px;
+  table-layout: fixed;
+}
+
+.consumo-detalle thead th:first-child {
+  width: 40%;
+}
+
+.consumo-detalle th:last-child {
+  width: 24px;
+}
+
+.consumo-detalle :is(th, td):last-child {
+  padding-right: 0;
+  color: var(--tinta2);
+}
+
+.consumo-detalle tbody th {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.consumo-detalle tbody th > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.consumo-detalle tbody th small {
+  display: block;
+}
+
+.consumo-detalle tr.abre {
+  cursor: pointer;
+}
+
+.consumo-detalle tr.abre:hover {
+  background: var(--superficie);
+}
+
+.consumo-riel {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 2px;
+  width: 4px;
+  height: 32px;
+}
+
+.consumo-riel i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--ia, var(--linea));
 }
 
 /* Las cuatro tablas alinean sus columnas entre sí. */
@@ -150,60 +154,35 @@
   vertical-align: middle;
 }
 
-.consumo th.consumo-izquierda,
-.consumo td.consumo-izquierda {
-  text-align: left;
+.consumo-usos th small {
+  display: block;
 }
 
 .consumo-quien > td {
-  padding: 8px 8px 16px 24px;
+  padding: 8px 16px 16px 24px;
+  border-radius: var(--radio-bloque);
   background: var(--hundido);
+  white-space: normal;
 }
 
 .consumo-quien caption {
-  padding-bottom: 4px;
+  padding-bottom: 8px;
   font-weight: 700;
   text-align: left;
-}
-
-.consumo-quien p {
-  padding-top: 8px;
-  text-align: left;
-  white-space: normal;
-}
-
-.consumo-que-dice {
-  margin: 8px 0;
 }
 
 .consumo-que-dice :is(th, td) {
-  text-align: left;
   vertical-align: top;
-  white-space: normal;
-}
-
-.consumo tfoot th,
-.consumo tfoot td {
-  font-weight: 700;
-}
-
-.consumo th button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-.consumo summary {
-  cursor: pointer;
+  white-space: normal !important;
 }
 
 /* Los cuatro tipos de token: se distinguen por tono y relleno, y la tabla los nombra. */
 .consumo-reparto {
   display: flex;
-  gap: 2px;
-  height: 18px;
+  flex: none;
+  height: 16px;
+  overflow: hidden;
+  border-radius: 8px;
 }
 
 .consumo-reparto span {
@@ -213,9 +192,14 @@
 
 .consumo th i {
   display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+}
+
+.consumo .consumo-riel i {
+  width: 4px;
+  margin: 0;
 }
 
 .consumo .cache_leida {
@@ -227,112 +211,96 @@
 }
 
 .consumo .cache_escrita {
-  background: var(--linea);
   border: 1px solid var(--tinta);
+  background: var(--linea);
 }
 
 .consumo .salida {
   border: 2px solid var(--tinta3);
 }
 
-.consumo .barras {
-  display: flex;
-  gap: 2px;
-  height: 160px;
-  overflow: auto hidden;
-  /* Lo que sobresale la última fecha. */
-  padding-right: 40px;
-}
-
-.barras > div {
-  display: flex;
-  flex: 1 0 6px;
-  flex-direction: column;
-  min-width: 0;
-  max-width: 40px;
-}
-
-.barras span {
+.barras {
   display: flex;
   flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.barras-dibujo {
+  display: flex;
+  flex: 1;
+  gap: 4px;
+  min-height: 128px;
+}
+
+.barras-dibujo > div {
+  display: flex;
+  flex: 1 1 0;
   align-items: flex-end;
-  border-bottom: 1px solid var(--linea);
+  justify-content: center;
+  min-width: 2px;
 }
 
 .barras i {
   width: 100%;
-  background: var(--tinta2);
+  max-width: 8px;
+  border-radius: 2px 2px 0 0;
+  background: color-mix(in srgb, var(--tinta2) 56%, transparent);
 }
 
-.barras small {
-  width: 0;
-  height: 16px;
-  white-space: nowrap;
+.barras i.mayor {
+  background: var(--tinta);
 }
 
-.consumo-barra {
-  display: inline-block;
-  height: 8px;
-  margin-right: 8px;
-  background: var(--ia, var(--tinta2));
+.barras-rotulos {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
 }
 
-.consumo .nombre-ia {
-  display: inline-grid;
+.consumo-resumen {
+  min-height: 264px;
 }
 
-.consumo-vacio {
-  align-items: flex-start;
-  padding: 16px;
-  border-radius: var(--radio-bloque);
-  background: var(--hundido);
+.consumo-resumen .tarjeta-pie > div {
+  display: flex;
+  flex-direction: column;
 }
 
-.consumo dl div {
+.consumo-casillas {
   display: grid;
-  grid-template-columns: 160px 1fr;
-  gap: 12px;
-  padding: 6px 0;
+  grid-template-columns: repeat(auto-fit, minmax(208px, 1fr));
+  gap: 16px;
 }
 
-.consumo dt {
+.consumo-casillas .casilla {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.consumo-glosario {
+  margin: 0;
+}
+
+.consumo-glosario div {
+  display: grid;
+  grid-template-columns: 192px 1fr;
+  gap: 16px;
+  padding: 8px 0;
+}
+
+.consumo-glosario dt {
   font-weight: 700;
 }
 
-.consumo dd {
+.consumo-glosario dd {
+  margin: 0;
   color: var(--tinta2);
-  font-weight: 400;
-}
-
-.consumo footer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 16px;
-  border-top: 1px solid var(--linea-suave);
-}
-
-.consumo-seguro {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px;
-  border-radius: var(--radio-bloque);
-  background: var(--grana-velo);
-}
-
-.consumo-anterior {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
 }
 
 .consumo-anterior ul {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -342,5 +310,5 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 8px 16px;
 }

@@ -1,261 +1,51 @@
 .app {
   display: grid;
-  grid-template-columns: var(--barra) minmax(0, 1fr);
-  height: 100vh;
-  overflow: hidden;
-}
-
-.app-barra {
-  display: flex;
-  flex-direction: column;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 16px;
-  min-height: 0;
-  padding: 20px 14px 16px;
-  overflow-y: auto;
-}
-
-.app-marca {
-  display: flex;
-  align-items: center;
-  gap: 11px;
-  padding: 0 10px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.barra-titulo {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: 28px;
-  padding: 0 4px 0 10px;
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-/* Con muchos hilos se recorre la lista; Motores y Ajustes no se van de la vista. */
-.app-barra > .proyectos {
-  flex: 0 1000 auto;
-  min-height: 160px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* En una ventana baja también se recorre. */
-.app-barra .motores {
-  flex: 0 1 auto;
-  min-height: 88px;
-  margin-top: auto;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-/* Consumo y Ajustes van juntos al pie. */
-.app-consumo,
-.app-version {
-  margin-bottom: -12px;
-}
-
-.app-ajustes {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 9px;
-  min-height: var(--alto-boton);
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radio-boton);
-  background: transparent;
-  color: var(--tinta2);
-  cursor: pointer;
-}
-
-.app-ajustes:hover,
-.app-ajustes[aria-current="page"] {
-  background: var(--superficie);
-  color: var(--tinta);
-}
-
-.app-version {
-  padding-block: 4px;
-  text-align: left;
-  font-weight: 700;
-  color: var(--tinta);
-}
-
-.app-version svg {
-  flex: none;
-}
-
-.app-version small {
-  margin-left: auto;
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
-  white-space: nowrap;
+  height: 100vh;
+  padding: 16px;
+  overflow: hidden;
 }
 
 .app-hoja {
-  display: flex;
-  flex-direction: column;
   min-width: 0;
   min-height: 0;
-  margin: 8px 8px 8px 0;
-  border-radius: var(--radio-bloque);
-  background: var(--superficie);
+  /* El enfoque y la sombra de las tarjetas no se cortan en la orilla. */
+  margin: -16px -16px -16px 0;
+  padding: 16px 16px 16px 0;
   overflow: auto;
 }
 
-.app-cabecera {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--linea-suave);
-}
-
-.app-cabecera h1 {
-  margin: 0;
-  overflow: hidden;
-  font-size: 16px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* En una ventana angosta bajan de renglón. */
-.app-cabecera .pestanas {
-  flex: 0 1 auto;
-  flex-wrap: wrap;
-}
-
-.app-cabecera .app-entorno {
-  flex: none;
-}
-
-.app-hilo {
-  display: flex;
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-
-.app-hilo > .hilo {
-  min-width: 0;
-}
-
-.app-copia {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 24px;
-  border-bottom: 1px solid var(--linea-suave);
-}
-
-.app-copia > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.app-copia small {
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.app-copia small[role="alert"] {
-  color: var(--grana-texto);
-}
-
-.app-copia .app-entregar {
-  display: flex;
-  flex: none;
-  gap: 8px;
-  margin-left: auto;
-}
-
-.app-accesos {
-  display: flex;
-  flex: none;
-  flex-direction: column;
-}
-
-.app-accesos button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radio-boton);
-  background: transparent;
-  color: var(--tinta2);
-  cursor: pointer;
-}
-
-.app-accesos button:hover,
-.app-accesos button[aria-current="page"] {
-  background: var(--superficie);
-  color: var(--tinta);
-}
-
-.app-accesos button[aria-current="page"] {
-  font-weight: 700;
-}
-
-.app-accesos span,
-.app-accesos kbd {
-  margin-left: auto;
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.app-accesos .app-extension {
-  padding-left: 24px;
-}
-
-.app-accesos .urge svg {
-  color: var(--grana-texto);
-}
-
-.app-accesos .urge span {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 10px;
-  background: var(--grana);
-  color: var(--sobre-grana);
-  font-weight: 700;
-  line-height: 20px;
-  text-align: center;
-}
-
 .app-cargando {
-  margin: auto;
-  color: var(--tinta3);
+  display: grid;
+  height: 100%;
+  margin: 0;
+  place-items: center;
+  color: var(--sobre-imagen);
 }
 
-.app-fallo {
+.app-partes {
   display: flex;
-  flex-direction: column;
   align-items: center;
   gap: 8px;
-  margin: auto;
-  padding: 16px 24px;
-  color: var(--grana-texto);
 }
 
-.app-cabecera + .app-fallo {
-  margin: 0 auto;
+.app-partes > .boton-icono {
+  border-color: var(--borde);
+  background: var(--vidrio-suelto);
+}
+
+.app-partes > .boton-icono[aria-current] {
+  border-color: var(--tinta);
+  background: var(--tinta);
+  color: var(--inverso);
 }
 
 .app-pregunta {
   display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-left: 6px;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
   border-radius: 50%;
   background: var(--grana);
 }
@@ -270,132 +60,157 @@
   white-space: nowrap;
 }
 
-.equipo {
+/* La barra. */
+.barra-lado {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: 100%;
-  max-width: calc(var(--columna) + 128px);
-  margin: 0 auto;
-  padding: 24px;
-  overflow-wrap: anywhere;
+  gap: 16px;
+  width: var(--barra);
+  min-height: 0;
+  padding: 15px 7px 7px;
 }
 
-.app-cabecera + .vistas {
-  align-self: flex-end;
-  margin: 12px 24px 0;
-}
-
-.equipo h1 {
-  margin: 0;
-  font-size: 22px;
-  line-height: 28px;
-}
-
-.equipo h2 {
-  margin: 8px 0;
-  font-size: 16px;
-}
-
-.equipo h3,
-.equipo h4 {
-  margin: 0;
-  font-size: 15px;
-}
-
-.equipo p {
-  margin: 0;
-  color: var(--tinta2);
-  font-weight: 400;
-}
-
-.equipo small {
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.equipo [role="alert"] {
-  color: var(--grana-texto);
-}
-
-.equipo-botones {
+.barra-marca {
   display: flex;
-  flex-wrap: wrap;
+  flex: none;
   align-items: center;
   gap: 8px;
+  padding: 0 16px;
+  font-weight: 700;
 }
 
-.equipo-aviso {
+.barra-lado nav,
+.barra-pie {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
-  border-radius: var(--radio-bloque);
-  background: var(--hundido);
-}
-
-.formulario .campo {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  width: 100%;
-  margin: 0;
-}
-
-.formulario input[type="text"],
-.formulario textarea {
-  width: 100%;
-  min-height: var(--alto-boton);
-  padding: 6px 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--alzado);
-  color: inherit;
-  font: inherit;
-  font-weight: 400;
-}
-
-.formulario textarea {
-  resize: vertical;
-}
-
-.app-cabecera .app-nuevo {
   flex: none;
-  margin-left: auto;
-}
-
-.app-juntar,
-.app-librerias {
-  display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 14px 24px;
-  border-bottom: 1px solid var(--linea-suave);
-  background: var(--hundido);
-  font-size: 13px;
 }
 
-.app-juntar p,
-.app-librerias p {
-  margin: 0;
-}
-
-.app-juntar ul {
-  margin: 8px 0 0;
-  padding-left: 18px;
-}
-
-.app-librerias {
-  flex-flow: row wrap;
+.barra-acceso {
+  display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding-block: 8px;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radio-bloque);
+  background: none;
+  color: inherit;
+  font: var(--t16);
+  text-align: left;
+  cursor: pointer;
 }
 
-.app-accesos kbd {
-  font-family: inherit;
+.barra-acceso:hover {
+  background: var(--campo);
+}
+
+.barra-acceso[aria-current] {
+  background: var(--elegido);
+  font-weight: 700;
+}
+
+.barra-acceso svg {
+  flex: none;
+}
+
+.barra-nombre {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barra-acceso kbd {
+  color: var(--tinta2);
+  font: var(--t13);
+}
+
+.barra-cuenta {
+  min-width: 24px;
+  padding: 0 4px;
+  border-radius: 12px;
+  background: var(--grana);
+  color: var(--sobre-grana);
+  font: var(--t13);
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+
+.barra-version {
+  font-weight: 700;
+}
+
+.barra-lado > .proyectos {
+  flex: 1;
+  min-height: 0;
+}
+
+.barra-pie {
+  gap: 8px;
+  margin-top: auto;
+}
+
+/* Angosta: solo íconos. */
+.barra-lado.angosta {
+  width: 56px;
+  padding: 15px 7px 7px;
+}
+
+.angosta .barra-marca {
+  justify-content: center;
+  padding: 0;
+}
+
+.angosta .barra-nombre,
+.angosta kbd {
+  display: none;
+}
+
+.angosta .barra-acceso {
+  position: relative;
+  justify-content: center;
+  padding: 0;
+}
+
+.angosta .barra-cuenta {
+  position: absolute;
+  top: 0;
+  right: 0;
+  min-width: 16px;
+  line-height: 16px;
+}
+
+.barra-flotante {
+  position: relative;
+}
+
+.barra-flotante > .encima {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 16px);
+  z-index: 30;
+  display: flex;
+  width: 280px;
+  max-height: 60vh;
+  padding: 16px 8px;
+}
+
+.barra-flotante .barra-nombre,
+.barra-flotante kbd {
+  display: block;
+}
+
+@media (max-width: 1100px) {
+  .app {
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .app-hoja {
+    margin: -8px -8px -8px 0;
+    padding: 8px 8px 8px 0;
+  }
 }

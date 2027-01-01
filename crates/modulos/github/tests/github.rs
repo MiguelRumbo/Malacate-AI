@@ -51,9 +51,6 @@ impl Git for GitDoble {
     fn juntar(&self, _: &Path, _: &Path, _: &str) -> Result<Juntada, ErrorGit> {
         no()
     }
-    fn aparte(&self, _: &Path, _: &Path, _: &str) -> Result<(), ErrorGit> {
-        Err(ErrorGit("no contesta".into()))
-    }
     fn traer(&self, _: &Path, que: &Traida) -> Result<(), ErrorGit> {
         self.traidas.lock().unwrap().push(que.clone());
         Ok(())

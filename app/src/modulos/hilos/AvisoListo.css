@@ -1,21 +1,14 @@
 .aviso-listo {
   display: flex;
   position: fixed;
-  right: 32px;
-  bottom: 24px;
-  z-index: 5;
+  right: 16px;
+  bottom: 168px;
+  z-index: 20;
   align-items: center;
-  gap: 12px;
-  width: 348px;
-  padding: 12px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  background: var(--alzado);
-}
-
-/* Sobre la caja de escribir, sin taparla. Con el panel abierto, ya queda a un lado. */
-.app:has(.hilo-pie):not(:has(.panel)) .aviso-listo {
-  bottom: 148px;
+  gap: 16px;
+  width: 424px;
+  max-width: calc(100vw - 32px);
+  padding: 15px;
 }
 
 .aviso-listo > svg {
@@ -36,14 +29,8 @@
 }
 
 .aviso-listo small {
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.aviso-listo .boton {
-  flex: none;
-  min-height: 30px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 @media (prefers-reduced-motion: no-preference) {

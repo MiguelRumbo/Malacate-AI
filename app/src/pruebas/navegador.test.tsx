@@ -1,10 +1,11 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
 import { App } from "../App";
 import type { Hilo, Vista } from "../contratos";
 import { textos } from "../textos/es";
 import { doble, hiloAparte } from "./doble";
+import { delMenu, irA } from "./manos";
 
 const t = textos.navegador;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
@@ -19,14 +20,14 @@ beforeEach(() => {
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const todo = doble({ hilos: [hiloAparte()], ...datos });
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: /^Pago con tarjeta/ }));
   return { usuario, ...todo };
 }
 
 test("rf_46_se_senala_algo_y_la_nota_llega_al_hilo", async () => {
   const { usuario, puente } = await abrir();
-  await usuario.click(screen.getByRole("tab", { name: "Navegador" }));
+  await irA("vista");
   puente.vistaLeer.mockResolvedValue(vista());
   await usuario.click(await screen.findByRole("button", { name: "localhost:5173" }));
   expect(puente.vistaAbrir).toHaveBeenCalledWith("5173");
@@ -48,7 +49,7 @@ test("rf_46_la_nota_lleva_como_se_ve_y_se_puede_quitar", async () => {
   const { usuario, puente } = await abrir();
   URL.createObjectURL = () => "blob:x";
   URL.revokeObjectURL = () => {};
-  await usuario.click(screen.getByRole("tab", { name: "Navegador" }));
+  await irA("vista");
   puente.vistaFoto.mockResolvedValue(8);
   const senalado = { pagina, selector: "#pagar", nombre: "button Pagar", html: "<button>" };
   // Deja de señalar en la misma lectura en que llega lo elegido.
@@ -69,7 +70,7 @@ test("rf_46_la_nota_lleva_como_se_ve_y_se_puede_quitar", async () => {
 
 test("rf_46_una_direccion_de_fuera_no_se_abre_y_una_salida_se_dice", async () => {
   const { usuario, puente } = await abrir();
-  await usuario.click(screen.getByRole("tab", { name: "Navegador" }));
+  await irA("vista");
   puente.vistaAbrir.mockRejectedValueOnce({ tipo: "Afuera" });
   await usuario.type(await screen.findByRole("textbox", { name: t.direccion }), "ejemplo.test");
   await usuario.click(boton(t.abrir));
@@ -81,11 +82,11 @@ test("rf_46_una_direccion_de_fuera_no_se_abre_y_una_salida_se_dice", async () =>
 });
 
 test("rnf_06_apagada_no_hay_pestana_ni_con_el_teclado", async () => {
-  localStorage.setItem("malacate.pestana.1", '"navegador"');
-  const { puente } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: false, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
-  await waitFor(() => expect(screen.queryByRole("tab", { name: "Navegador" })).toBeNull());
-  fireEvent.keyDown(window, { code: "Digit5", key: "5", altKey: true });
-  expect(screen.getByRole("tab", { name: "Detalles" }).getAttribute("aria-selected")).toBe("true");
+  const { puente } = await abrir({ ajustes: { apariencia: "Sistema", fondo: "Sierra", hora: null, vidrio: "Translucido", vidrio_solo: true, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: false, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
+  const partes = await screen.findByRole("navigation", { name: textos.vistaHilo.partes });
+  await waitFor(() => expect(within(partes).queryByRole("button", { name: textos.vistaHilo.ver.vista })).toBeNull());
+  fireEvent.keyDown(window, { code: "Digit3", key: "3", altKey: true });
+  expect(within(partes).getByRole("button", { current: "page" }).textContent).toBe(textos.pestanas.hilo);
   expect(puente.vistaServidores).not.toHaveBeenCalled();
 });
 
@@ -94,7 +95,7 @@ test("rf_70_la_persona_toma_el_control_y_lo_devuelve", async () => {
   const { puente } = doble({ hilos: [hiloAparte()] });
   const de = (tomada: boolean) => ({ direccion: "https://ejemplo.com/a", tomada, ultimo: "Pulsó botón «Ver\u202E»" });
   puente.paginaDeIa.mockImplementation(async (hilo) => (hilo === 30 ? de(false) : null));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: /^Pago con tarjeta/ }));
   expect(await screen.findByText(textos.paginaIa.usa("ejemplo.com"))).toBeTruthy();
   expect(screen.getByText("Pulsó botón «Ver\\u{202E}»")).toBeTruthy();
@@ -111,15 +112,15 @@ test("rf_70_la_persona_toma_el_control_y_lo_devuelve", async () => {
 
 test("rf_70_un_sitio_se_pregunta_y_se_puede_recordar", async () => {
   const pide = { id: 5, hilo: 30, accion: { tipo: "Navegar" as const, dato: { paso: "Abrir" as const, sitio: "ejemplo.com", propio: false, que: "https://ejemplo.com/a" } }, motivo: "Abre un sitio de internet", creada: 0, recordable: true, programas: [] };
-  const { usuario, puente } = await abrir({ pendientes: [pide] });
+  const { puente } = await abrir({ pendientes: [pide] });
   expect((await screen.findAllByText(textos.permiso.navegar.Abrir)).length).toBeGreaterThan(0);
-  await usuario.click(screen.getAllByRole("button", { name: textos.permiso.siempre.Navegar.nombre })[0]!);
+  await delMenu(textos.permiso.siempre.Navegar.nombre, textos.permiso.siempreMas);
   expect(puente.permitirSiempre).toHaveBeenCalledWith(5);
 });
 
 test("rf_46_pedir_ahora_manda_la_nota_y_la_pagina_se_recarga_al_terminar", async () => {
   const { usuario, puente, avisar } = await abrir();
-  await usuario.click(screen.getByRole("tab", { name: "Navegador" }));
+  await irA("vista");
   puente.vistaLeer.mockResolvedValue(vista());
   await usuario.click(await screen.findByRole("button", { name: "localhost:5173" }));
   expect(await screen.findByText(t.enCopia)).toBeTruthy();

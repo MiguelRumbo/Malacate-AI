@@ -1,9 +1,11 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import type { Proyecto } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 
 const t = textos.repositorios;
 
@@ -26,24 +28,28 @@ export function Repositorios({ puente, proyecto, alGuardado }: { puente: Puente;
   }
 
   return (
-    <details className="repositorios" open={porSumar !== null || undefined}>
-      <summary>{t.titulo(proyecto.otros.length + 1)}</summary>
-      <p>{t.detalle}</p>
-      <ul>
-        <li>
-          <code>{visible(proyecto.carpeta)}</code> <small>{t.principal}</small>
-        </li>
+    <Tarjeta
+      vidrio="denso"
+      pie={
+        porSumar === null && (
+          <Boton onClick={() => void hacer(async () => setPorSumar(await puente.elegirCarpeta()))}>
+            <Plus size={16} aria-hidden="true" /> {t.agregar}
+          </Boton>
+        )
+      }
+    >
+      <div className="lista">
+        <Renglon nombre={<code>{visible(proyecto.carpeta)}</code>} detalle={t.principal} />
         {proyecto.otros.map((carpeta) => (
-          <li key={carpeta}>
-            <code>{visible(carpeta)}</code>
+          <Renglon key={carpeta} nombre={<code>{visible(carpeta)}</code>}>
             <Boton aria-label={`${t.quitar}: ${visible(carpeta)}`} title={t.quitarDetalle} onClick={() => void hacer(async () => alGuardado(await puente.quitarRepositorio(proyecto.id, carpeta)))}>
               {t.quitar}
             </Boton>
-          </li>
+          </Renglon>
         ))}
-      </ul>
-      {porSumar ? (
-        <div className="repositorios-nuevo">
+      </div>
+      {porSumar && (
+        <div className="casilla pregunta-seguro">
           <code>{visible(porSumar)}</code>
           <p>{t.confianza(proyecto.nombre)}</p>
           <div>
@@ -62,10 +68,8 @@ export function Repositorios({ puente, proyecto, alGuardado }: { puente: Puente;
             <Boton onClick={() => setPorSumar(null)}>{textos.proyectos.cancelar}</Boton>
           </div>
         </div>
-      ) : (
-        <Boton onClick={() => void hacer(async () => setPorSumar(await puente.elegirCarpeta()))}>{t.agregar}</Boton>
       )}
       {error && <p role="alert">{error}</p>}
-    </details>
+    </Tarjeta>
   );
 }

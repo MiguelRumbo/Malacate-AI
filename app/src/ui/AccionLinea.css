@@ -1,13 +1,14 @@
 .accion {
   color: var(--tinta2);
   font-size: 13px;
+  line-height: 16px;
 }
 
 .accion summary {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
+  min-height: 32px;
   border-radius: var(--radio-boton);
   cursor: pointer;
   list-style: none;
@@ -26,7 +27,8 @@
 
 .accion-estado {
   color: var(--tinta3);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 16px;
 }
 
 .accion-razon {
@@ -34,7 +36,8 @@
   min-width: 0;
   overflow: hidden;
   color: var(--grana-texto);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 16px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -48,12 +51,12 @@
 }
 
 .accion pre {
-  max-height: 420px;
-  margin: 4px 0 8px;
-  padding: 10px 12px;
+  max-height: 424px;
+  margin: 8px 0 8px;
+  padding: 8px 16px;
   border-radius: var(--radio-boton);
   background: var(--hundido);
-  font-size: 12px;
-  line-height: 18px;
+  font-size: 13px;
+  line-height: 16px;
   overflow: auto;
 }

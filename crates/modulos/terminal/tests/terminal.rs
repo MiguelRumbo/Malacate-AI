@@ -150,26 +150,3 @@ fn hilo(id: i64, situacion: Situacion) -> Hilo {
         dirigido: false,
     }
 }
-
-#[test]
-fn rf_71_corre_un_programa_a_la_vista_sin_que_una_consola_lo_interprete() {
-    let m = mundo();
-    let carpeta = nucleo::ruta_real(m.raiz.path()).unwrap();
-    let orden = |guion: &str| Orden {
-        programa: "/bin/sh".into(),
-        argumentos: vec!["-c".into(), guion.into(), "x".into(), "$(touch corrio); a b".into()],
-        carpeta: carpeta.clone(),
-    };
-    assert!(!m.modulo.ocupada(1));
-    m.modulo.correr(1, TAMANO, orden("pwd; echo \"[$1]\"; read x; echo fin-$x")).unwrap();
-    assert!(m.modulo.ocupada(1));
-    let dicho = m.hasta(1, "[$(touch corrio); a b]");
-    assert!(dicho.contains(&carpeta.display().to_string()), "{dicho}");
-    assert_eq!(m.modulo.correr(1, TAMANO, orden("true")), Err(ErrorTerminal::Ocupada));
-    // Se le puede contestar, como a cualquier programa.
-    m.modulo.escribir(1, "si\n").unwrap();
-    m.hasta(1, "fin-si");
-    esperar("termina", || !m.modulo.ocupada(1));
-    assert!(!carpeta.join("corrio").exists());
-    m.modulo.correr(1, TAMANO, orden("echo otra")).unwrap();
-}

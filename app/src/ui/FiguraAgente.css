@@ -1,3 +1,8 @@
+.figura-ia {
+  display: inline-flex;
+  flex: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .agente-cara {
     animation: cambia-de-cara var(--t-control) var(--curva);

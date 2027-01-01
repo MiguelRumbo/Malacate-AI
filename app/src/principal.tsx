@@ -3,8 +3,10 @@ import { App, VISTAS } from "./App";
 import { puenteDelEntorno } from "./puente";
 import "./ui/tokens.css";
 
-// `?escena=vacio|permiso|ventana|agregar|relevo|espera|motores|contexto|trabajo|reparto|agentes|aprendizaje|nuevo|necesita|ajustes|consumo|consumo-sin-datos` elige qué enseña el navegador; dentro de la ventana no hace nada.
-const escena = new URLSearchParams(location.search).get("escena");
-const puente = puenteDelEntorno(escena);
+// `&hilos` lo enseña con trabajo a medias.
+// `?escena=…` elige qué enseña el navegador: una de `VISTAS` o una de las de `puenteDelEntorno`. Dentro de la ventana no hace nada.
+const pedido = new URLSearchParams(location.search);
+const escena = pedido.get("escena");
+const puente = puenteDelEntorno(escena, pedido.has("hilos"));
 
-createRoot(document.getElementById("raiz")!).render(<App puente={puente} agregando={escena === "agregar"} vista={escena === "consumo-sin-datos" ? "consumo" : (VISTAS.find((v) => v === escena) ?? "hilo")} />);
+createRoot(document.getElementById("raiz")!).render(<App puente={puente} agregando={escena === "agregar"} vista={escena === "consumo-sin-datos" ? "consumo" : (VISTAS.find((v) => v === escena) ?? (escena ? "hilo" : "inicio"))} />);

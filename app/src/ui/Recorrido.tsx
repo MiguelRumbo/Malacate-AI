@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Captura, Donde, Recorrido as Dicho } from "../contratos";
+import type { Captura, Recorrido as Dicho } from "../contratos";
 import { textos } from "../textos/es";
 import { visible } from "./BloqueGrana";
 import { Imagen } from "./Imagen";
@@ -22,7 +22,8 @@ export function useCapturas(leer: (hilo: number) => Promise<Captura[]>, hilo: nu
   return capturas;
 }
 
-function Comparadas({ leer, nombre, capturas }: { leer: Leer; nombre: string; capturas: Captura[] }) {
+/** La misma parte, antes y después. */
+export function Comparadas({ leer, nombre, capturas }: { leer: Leer; nombre: string; capturas: Captura[] }) {
   const de = (antes: boolean) => capturas.find((c) => c.antes === antes && igual(c.nombre, nombre));
   const fotos = [
     { foto: de(true), pie: t.antes },
@@ -45,12 +46,10 @@ type Props = {
   leer: Leer;
   recorrido: Dicho;
   capturas: Captura[];
-  /** Sin esto, los archivos solo se nombran. */
-  alAbrir?: (tramo: Donde) => void;
 };
 
 /** Los cambios contados paso a paso. */
-export function Recorrido({ leer, recorrido, capturas, alAbrir }: Props) {
+export function Recorrido({ leer, recorrido, capturas }: Props) {
   // Las que ningún paso nombró también se tomaron para comparar.
   const sueltas = [...new Set(capturas.map((c) => c.nombre))].filter((n, i, todas) => todas.findIndex((o) => igual(o, n)) === i && !recorrido.pasos.some((p) => p.captura && igual(p.captura, n)));
   const lista = (titulo: string, lineas: string[]) =>
@@ -75,16 +74,11 @@ export function Recorrido({ leer, recorrido, capturas, alAbrir }: Props) {
             {paso.captura && <Comparadas leer={leer} nombre={paso.captura} capturas={capturas} />}
             {paso.archivos.length > 0 && (
               <div className="recorrido-archivos">
-                {paso.archivos.map((a, n) => {
-                  const nombre = <code title={visible(a.ruta)}>{visible(a.ruta)}</code>;
-                  return alAbrir ? (
-                    <button key={n} type="button" onClick={() => alAbrir(a)}>
-                      {nombre}
-                    </button>
-                  ) : (
-                    <span key={n}>{nombre}</span>
-                  );
-                })}
+                {paso.archivos.map((a, n) => (
+                  <code key={n} title={visible(a.ruta)}>
+                    {visible(a.ruta)}
+                  </code>
+                ))}
               </div>
             )}
           </li>

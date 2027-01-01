@@ -1,34 +1,42 @@
-import { useState, type FormEvent } from "react";
-import type { Eleccion, Ia, Preferencia, Proyecto, ReglaDeReparto, Tarea } from "../../contratos";
+import { ArrowDown, ArrowLeft, ArrowUp, Pencil, Plus, Power, Sparkles, Trash2, X } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import type { Ia, Preferencia, Proyecto, ReglaDeReparto, Tarea } from "../../contratos";
 import type { Motor, Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
-import { Menu } from "../../ui/Menu";
-import { Preparar } from "./Preparar";
-import { AbrirHilos } from "./AbrirHilos";
+import { Mas } from "../../ui/Mas";
+import { Pantalla, type Marco } from "../../ui/Pantalla";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { Balance } from "./Balance";
-import { Respuesta } from "./Respuesta";
 import "./reparto.css";
 
 const t = textos.quien;
 const TAREAS = Object.keys(textos.tareas) as Tarea[];
+/** La familia que solo trabaja si la persona la pide. */
+const APARTE = "fable";
 
 type Props = {
+  marco: Marco;
   puente: Puente;
   proyecto: Proyecto;
   motores: Motor[] | null;
   nombreModelo: (ia: Ia, id: string | null) => string | null;
   alGuardado: (proyecto: Proyecto) => void;
+  alVolver: () => void;
+  alVerAprendido: () => void;
+  /** El relevo y lo aprendido, abajo. */
+  children: ReactNode;
 };
 
 /** Se usa con `key` del proyecto. */
-export function Reparto({ puente, proyecto, motores, nombreModelo, alGuardado }: Props) {
-  const reglas = proyecto.reglas.reparto;
+export function Reparto({ marco, puente, proyecto, motores, nombreModelo, alGuardado, alVolver, alVerAprendido, children }: Props) {
+  const { reparto: reglas, balance } = proyecto.reglas;
+  // Las que no nombran ningún trabajo no eligen a nadie: se ven en Contexto.
+  const suyas = reglas.filter((r) => r.tareas.length > 0);
   const [editando, setEditando] = useState<ReglaDeReparto | null>(null);
   const [quitando, setQuitando] = useState<number | null>(null);
-  const [arrastrada, setArrastrada] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,13 +50,13 @@ export function Reparto({ puente, proyecto, motores, nombreModelo, alGuardado }:
     origen: "Persona" as const,
   });
 
-  async function guardar(reparto: ReglaDeReparto[]) {
+  async function guardar(cambio: Partial<Proyecto["reglas"]>) {
     if (ocupado) return false;
     setOcupado(true);
     setError(null);
     let bien = true;
     try {
-      alGuardado(await puente.cambiarReglas(proyecto.id, { ...proyecto.reglas, reparto }));
+      alGuardado(await puente.cambiarReglas(proyecto.id, { ...proyecto.reglas, ...cambio }));
     } catch (e) {
       setError(explicar(e));
       bien = false;
@@ -58,126 +66,144 @@ export function Reparto({ puente, proyecto, motores, nombreModelo, alGuardado }:
   }
 
   async function quitar(regla: ReglaDeReparto) {
-    if (!(await guardar(reglas.filter((r) => r !== regla)))) return;
+    if (!(await guardar({ reparto: reglas.filter((r) => r !== regla) }))) return;
     setQuitando(null);
     setEditando((e) => (e?.id === regla.id ? null : e));
   }
 
   /** Cambia de lugar dos reglas; las demás no se mueven. */
   function cambiar(a: ReglaDeReparto, b: ReglaDeReparto | undefined) {
-    if (b && a !== b) void guardar(reglas.map((r) => (r === a ? b : r === b ? a : r)));
+    if (b && a !== b) void guardar({ reparto: reglas.map((r) => (r === a ? b : r === b ? a : r)) });
   }
 
-  /** Arrastrar pone una antes o después de otra. */
-  function soltar(sobre: ReglaDeReparto) {
-    const movida = reglas.find((r) => r.id === arrastrada);
-    setArrastrada(null);
-    if (!movida || movida === sobre) return;
-    const resto = reglas.filter((r) => r !== movida);
-    resto.splice(reglas.indexOf(sobre), 0, movida);
-    void guardar(resto);
-  }
-
-  function lista(titulo: string, detalle: string | null, suyas: ReglaDeReparto[]) {
-    return (
-      <section aria-label={titulo}>
-        <h2>{titulo}</h2>
-        {detalle && <p>{detalle}</p>}
-        {!suyas.length && <p>{t.sinReglas}</p>}
-        <ol>
-          {suyas.map((regla, i) => (
-            <li
-              key={regla.id}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData("text/plain", String(regla.id));
-                setArrastrada(regla.id);
-              }}
-              onDragEnd={() => setArrastrada(null)}
-              onDragOver={(e) => arrastrada !== null && e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                soltar(regla);
-              }}
-            >
-              <div className="regla">
-                <div className={regla.encendida ? "regla-texto" : "regla-texto apagada"}>
-                  <span>{visible(regla.texto)}</span>
-                  <small>
-                    {[
-                      !regla.encendida && <span key="a">{t.apagada}</span>,
-                      ...regla.tareas.map((x) => <span key={x}>{textos.tareas[x]}</span>),
-                      ...regla.usa.map((u, n) => <span key={`u${n}`}>{`${n + 1}. ${textos.ias[u.ia]}${u.modelo ? ` (${visible(u.modelo)})` : ""}`}</span>),
-                    ]}
-                  </small>
-                </div>
-                <div className="equipo-botones">
-                  <Boton aria-label={t.subir(regla.texto)} aria-disabled={ocupado || i === 0} onClick={() => cambiar(regla, suyas[i - 1])}>
-                    ↑
-                  </Boton>
-                  <Boton aria-label={t.bajar(regla.texto)} aria-disabled={ocupado || i === suyas.length - 1} onClick={() => cambiar(regla, suyas[i + 1])}>
-                    ↓
-                  </Boton>
-                  <Boton aria-label={t.editar(regla.texto)} onClick={() => setEditando(regla)}>
-                    ✎
-                  </Boton>
-                  <Boton aria-label={t.quitar(regla.texto)} onClick={() => setQuitando(regla.id)}>
-                    ✕
-                  </Boton>
-                  <Interruptor
-                    etiqueta={t.encender(regla.texto)}
-                    encendido={regla.encendida}
-                    alCambiar={() => void guardar(reglas.map((r) => (r === regla ? { ...r, encendida: !r.encendida } : r)))}
-                  />
-                </div>
-              </div>
-              {quitando === regla.id && (
-                <div className="equipo-botones" role="group" aria-label={t.seguro}>
-                  <span>{t.seguro}</span>
-                  <Boton autoFocus onClick={() => setQuitando(null)}>
-                    {t.no}
-                  </Boton>
-                  <Boton onClick={() => void quitar(regla)}>{t.si}</Boton>
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-      </section>
-    );
-  }
+  const apartada = balance.aparte.includes(APARTE);
+  const apartar = () => void guardar({ balance: { ...balance, aparte: apartada ? balance.aparte.filter((f) => f !== APARTE) : [...balance.aparte, APARTE] } });
+  const quienes = (r: ReglaDeReparto) =>
+    [
+      !r.encendida && t.apagada,
+      r.tareas.map((x) => textos.tareas[x]).join(", "),
+      r.usa.map((u) => `${textos.ias[u.ia]}${u.modelo ? ` (${visible(u.modelo)})` : ""}`).join(t.luego),
+    ]
+      .filter(Boolean)
+      .join(". ");
 
   return (
-    <div className="equipo">
-      <h1>{t.titulo}</h1>
-      <Balance puente={puente} proyecto={proyecto} alGuardado={alGuardado} />
-      <p>{t.detalle}</p>
-      <div className="equipo-botones">
-        <Boton onClick={() => setEditando(nueva())}>{t.nueva}</Boton>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {editando && (
-        <Editor
-          key={editando.id}
-          regla={editando}
-          ias={proyecto.reglas.ias}
-          motores={motores}
-          ocupado={ocupado}
-          alCancelar={() => setEditando(null)}
-          alGuardar={async (una) => {
-            // Encenderla o apagarla mientras se edita no se deshace al guardar.
-            const esta = reglas.find((r) => r.id === una.id);
-            const nuevas = esta ? reglas.map((r) => (r === esta ? { ...una, encendida: esta.encendida } : r)) : [...reglas, una];
-            if (await guardar(nuevas)) setEditando(null);
-          }}
-        />
+    <Pantalla
+      {...marco}
+      className="reparto"
+      dato={balance.encendido ? t.eligeMalacate : t.eligenReglas}
+      detalle={balance.encendido ? textos.balance.siEncendido : textos.balance.siApagado}
+      acciones={
+        <>
+          <Mas
+            grupos={[
+              [
+                {
+                  id: "balance",
+                  nombre: balance.encendido ? t.dejarReglas : t.queElija,
+                  detalle: balance.encendido ? textos.balance.siApagado : textos.balance.siEncendido,
+                  icono: Power,
+                  apagada: ocupado,
+                  alElegir: () => void guardar({ balance: { ...balance, encendido: !balance.encendido } }),
+                },
+                { id: "aprendido", nombre: textos.aprendizaje.corto, icono: Sparkles, alElegir: alVerAprendido },
+              ],
+            ]}
+          />
+          <Boton onClick={alVolver}>
+            <ArrowLeft size={16} aria-hidden="true" /> {textos.equipo.volverAEquipo}
+          </Boton>
+        </>
+      }
+    >
+      {error && (
+        <p className="vidrio denso aviso-suelto" role="alert">
+          {error}
+        </p>
       )}
-      {lista(t.reglas, null, reglas.filter((r) => r.tareas.length > 0))}
-      {lista(t.consejos, t.consejosDetalle, reglas.filter((r) => r.tareas.length === 0))}
-      <AbrirHilos puente={puente} proyecto={proyecto} alGuardado={alGuardado} />
-      <Preparar puente={puente} proyecto={proyecto} alGuardado={alGuardado} />
-      <Ensayo puente={puente} proyecto={proyecto} nombreModelo={nombreModelo} />
-    </div>
+      <div className="lado-a-lado crece reparto-arriba">
+        {editando ? (
+          <Tarjeta vidrio="denso" titulo={editando.texto ? t.cambiar : t.nueva}>
+            <Editor
+              key={editando.id}
+              regla={editando}
+              ias={proyecto.reglas.ias}
+              motores={motores}
+              ocupado={ocupado}
+              alCancelar={() => setEditando(null)}
+              alGuardar={async (una) => {
+                // Encenderla o apagarla mientras se edita no se deshace al guardar.
+                const esta = reglas.find((r) => r.id === una.id);
+                const reparto = esta ? reglas.map((r) => (r === esta ? { ...una, encendida: esta.encendida } : r)) : [...reglas, una];
+                if (await guardar({ reparto })) setEditando(null);
+              }}
+            />
+          </Tarjeta>
+        ) : (
+          <Balance puente={puente} proyecto={proyecto} nombreModelo={nombreModelo} />
+        )}
+        <Tarjeta
+          titulo={t.reglas}
+          aparte={
+            <Boton className="boton-icono boton-liso" aria-label={t.nueva} title={t.nueva} onClick={() => setEditando(nueva())}>
+              <Plus size={16} aria-hidden="true" />
+            </Boton>
+          }
+          pie={<small>{t.antes}</small>}
+        >
+          <ol className="lista recorre" aria-label={t.reglas}>
+            {suyas.map((regla, i) =>
+              quitando === regla.id ? (
+                <li key={regla.id}>
+                  <div className="pregunta-seguro reparto-seguro" role="group" aria-label={t.seguro}>
+                    <strong>{visible(regla.texto)}</strong>
+                    <p>{t.seguro}</p>
+                    <div>
+                      <Boton variante="grana" onClick={() => void quitar(regla)}>
+                        {t.si}
+                      </Boton>
+                      <Boton autoFocus onClick={() => setQuitando(null)}>
+                        {t.no}
+                      </Boton>
+                    </div>
+                  </div>
+                </li>
+              ) : (
+                <li key={regla.id} className={regla.encendida ? undefined : "apagada"}>
+                  <Renglon nombre={visible(regla.texto)} detalle={quienes(regla)}>
+                    <Mas
+                      etiqueta={t.masDe(regla.texto)}
+                      grupos={[
+                        [
+                          { id: "editar", nombre: t.cambiar, icono: Pencil, alElegir: () => setEditando(regla) },
+                          {
+                            id: "encender",
+                            nombre: regla.encendida ? textos.agentes.apagar : textos.agentes.encender,
+                            icono: Power,
+                            alElegir: () => void guardar({ reparto: reglas.map((r) => (r === regla ? { ...r, encendida: !r.encendida } : r)) }),
+                          },
+                          i > 0 && { id: "subir", nombre: t.subir, icono: ArrowUp, alElegir: () => cambiar(regla, suyas[i - 1]) },
+                          i < suyas.length - 1 && { id: "bajar", nombre: t.bajar, icono: ArrowDown, alElegir: () => cambiar(regla, suyas[i + 1]) },
+                        ],
+                        [{ id: "quitar", nombre: t.quitar, icono: Trash2, alElegir: () => setQuitando(regla.id) }],
+                      ]}
+                    />
+                  </Renglon>
+                </li>
+              ),
+            )}
+            {balance.encendido && (
+              <li>
+                <Renglon nombre={textos.balance.aparte} detalle={textos.balance.aparteDetalle}>
+                  <Interruptor etiqueta={textos.balance.aparte} encendido={apartada} alCambiar={apartar} />
+                </Renglon>
+              </li>
+            )}
+          </ol>
+        </Tarjeta>
+      </div>
+      <div className="lado-a-lado">{children}</div>
+    </Pantalla>
   );
 }
 
@@ -209,7 +235,8 @@ function Editor({ regla, ias, motores, ocupado, alGuardar, alCancelar }: PropsEd
   function enviar(e: FormEvent) {
     e.preventDefault();
     if (!una.texto.trim()) return setFalta(t.faltaTexto);
-    if (una.tareas.length && !una.usa.length) return setFalta(t.faltaIa);
+    if (!una.tareas.length) return setFalta(t.faltaTarea);
+    if (!una.usa.length) return setFalta(t.faltaIa);
     alGuardar({
       ...una,
       texto: una.texto.trim(),
@@ -219,112 +246,69 @@ function Editor({ regla, ias, motores, ocupado, alGuardar, alCancelar }: PropsEd
   }
 
   return (
-    <form className="editor formulario" onSubmit={enviar}>
+    <form className="formulario recorre" onSubmit={enviar}>
       <label className="campo">
         <span>{t.texto}</span>
-        <textarea autoFocus rows={2} maxLength={200} value={una.texto} onChange={(e) => cambiar({ texto: e.target.value })} />
+        <input type="text" autoFocus maxLength={200} value={una.texto} onChange={(e) => cambiar({ texto: e.target.value })} />
       </label>
-      <fieldset>
+      <fieldset className="campo">
         <legend>{t.cuando}</legend>
-        {TAREAS.map((x) => (
-          <label key={x}>
-            <input
-              type="checkbox"
-              checked={una.tareas.includes(x)}
-              onChange={(e) => cambiar({ tareas: e.target.checked ? [...una.tareas, x] : una.tareas.filter((y) => y !== x) })}
-            />
-            {textos.tareas[x]}
-          </label>
-        ))}
-        {!una.tareas.length && <small>{t.sinTareas}</small>}
+        <div className="fichas">
+          {TAREAS.map((x) => {
+            const puesta = una.tareas.includes(x);
+            return (
+              <button key={x} type="button" className="ficha" aria-pressed={puesta} onClick={() => cambiar({ tareas: puesta ? una.tareas.filter((y) => y !== x) : [...una.tareas, x] })}>
+                {textos.tareas[x]}
+              </button>
+            );
+          })}
+        </div>
       </fieldset>
-      <fieldset>
+      <fieldset className="campo">
         <legend>{t.usa}</legend>
         {una.usa.map((u, i) => {
           const nombre = textos.ias[u.ia];
           return (
-            <div key={u.ia} className={`editor-ia ia-${u.ia}`}>
+            <div key={u.ia} className={`reparto-ia ia-${u.ia}`}>
               <span>
                 <span className="punto" aria-hidden="true" /> {i + 1}. {nombre}
                 {!ias.includes(u.ia) && <small> {t.fuera}</small>}
               </span>
-              <input type="text" aria-label={t.modelo(nombre)} placeholder={t.cualquierModelo} list={`modelos-${u.ia}`} maxLength={60} value={u.modelo ?? ""} onChange={(e) => usa(i, { modelo: e.target.value })} />
+              <input className="entrada" type="text" aria-label={t.modelo(nombre)} placeholder={t.cualquierModelo} list={`modelos-${u.ia}`} maxLength={60} value={u.modelo ?? ""} onChange={(e) => usa(i, { modelo: e.target.value })} />
               <datalist id={`modelos-${u.ia}`}>
                 {motores?.find((m) => m.ia === u.ia)?.modelos.map((m) => <option key={m.id} value={m.id} label={m.nombre} />)}
               </datalist>
               {i > 0 && (
-                <Boton aria-label={t.subirIa(nombre)} onClick={() => subir(i)}>
-                  ↑
+                <Boton className="boton-icono boton-liso" aria-label={t.subirIa(nombre)} title={t.subirIa(nombre)} onClick={() => subir(i)}>
+                  <ArrowUp size={16} aria-hidden="true" />
                 </Boton>
               )}
-              <Boton aria-label={t.quitarIa(nombre)} onClick={() => cambiar({ usa: una.usa.filter((_, n) => n !== i) })}>
-                ✕
+              <Boton className="boton-icono boton-liso" aria-label={t.quitarIa(nombre)} title={t.quitarIa(nombre)} onClick={() => cambiar({ usa: una.usa.filter((_, n) => n !== i) })}>
+                <X size={16} aria-hidden="true" />
               </Boton>
             </div>
           );
         })}
-        <div className="equipo-botones">
+        <div className="fichas">
           {ias
             .filter((ia) => !una.usa.some((u) => u.ia === ia))
             .map((ia) => (
-              <Boton key={ia} onClick={() => cambiar({ usa: [...una.usa, { ia, modelo: null, esfuerzo: null }] })}>
-                {t.agregarIa(textos.ias[ia])}
-              </Boton>
+              <button key={ia} type="button" className={`ficha ia-${ia}`} aria-label={t.agregarIa(textos.ias[ia])} onClick={() => cambiar({ usa: [...una.usa, { ia, modelo: null, esfuerzo: null }] })}>
+                <Plus size={16} aria-hidden="true" /> {textos.ias[ia]}
+              </button>
             ))}
         </div>
       </fieldset>
-      <label>
-        <input type="checkbox" checked={una.otra_empresa} onChange={(e) => cambiar({ otra_empresa: e.target.checked })} />
-        {t.otraEmpresa}
-      </label>
+      <Renglon nombre={t.otraEmpresa}>
+        <Interruptor etiqueta={t.otraEmpresa} encendido={una.otra_empresa} alCambiar={() => cambiar({ otra_empresa: !una.otra_empresa })} />
+      </Renglon>
       {falta && <p role="alert">{falta}</p>}
-      <div className="equipo-botones">
+      <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={ocupado}>
           {t.guardar}
         </Boton>
         <Boton onClick={alCancelar}>{t.cancelar}</Boton>
       </div>
     </form>
-  );
-}
-
-function Ensayo({ puente, proyecto, nombreModelo }: Pick<Props, "puente" | "proyecto" | "nombreModelo">) {
-  const [tarea, setTarea] = useState<Tarea>("Implementar");
-  const [error, setError] = useState<string | null>(null);
-  // Vale solo para las reglas con que se probó.
-  const [dicho, setDicho] = useState<{ reglas: Proyecto["reglas"]; eleccion: Eleccion } | null>(null);
-  const eleccion = dicho?.reglas === proyecto.reglas ? dicho.eleccion : null;
-
-  async function ensayar() {
-    setError(null);
-    setDicho(null);
-    try {
-      setDicho({ reglas: proyecto.reglas, eleccion: await puente.ensayarReparto(proyecto.id, tarea) });
-    } catch (e) {
-      setError(explicar(e));
-    }
-  }
-
-  return (
-    <section aria-label={t.probar}>
-      <h2>{t.probar}</h2>
-      <div className="equipo-botones">
-        <Menu
-          etiqueta={t.tarea}
-          haciaArriba
-          valor={tarea}
-          opciones={TAREAS.map((id) => ({ id, nombre: textos.tareas[id] }))}
-          alElegir={(id) => {
-            setTarea(id as Tarea);
-            setDicho(null);
-          }}
-        />
-        <Boton onClick={() => void ensayar()}>{t.ensayar}</Boton>
-      </div>
-      <div className="ensayo" role="status" aria-label={t.probar}>
-        {eleccion && <Respuesta eleccion={eleccion} nombreModelo={nombreModelo} />}
-      </div>
-      {error && <p role="alert">{error}</p>}
-    </section>
   );
 }

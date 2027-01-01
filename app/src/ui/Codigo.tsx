@@ -1,4 +1,3 @@
-import { WrapText } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import type { ClaseLinea, Detalle, Linea } from "../contratos";
 import { textos } from "../textos/es";
@@ -19,19 +18,11 @@ const misma = (l: Linea, s: Senalada) => numeroDe(l) === s.numero && (l.clase ==
 /** Si las líneas largas bajan de renglón. Vale para todos los archivos y se recuerda. */
 export function useAjuste() {
   const [ajustar, setAjustar] = useState(recordado("ajustarLineas") !== false);
-  const boton = (
-    <Boton
-      aria-pressed={ajustar}
-      title={t.ajustarDetalle}
-      onClick={() => {
-        setAjustar(!ajustar);
-        recordar("ajustarLineas", !ajustar);
-      }}
-    >
-      <WrapText size={14} aria-hidden="true" /> {t.ajustar}
-    </Boton>
-  );
-  return { ajustar, boton };
+  function cambiar() {
+    setAjustar(!ajustar);
+    recordar("ajustarLineas", !ajustar);
+  }
+  return { ajustar, cambiar };
 }
 
 type Props = {

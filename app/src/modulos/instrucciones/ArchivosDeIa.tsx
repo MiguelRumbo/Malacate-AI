@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ArchivoDeIa, Ia, Lector, Propuesta, Proyecto } from "../../contratos";
+import type { ArchivoDeIa, Ia, Lector, Manda, Propuesta, Proyecto } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
@@ -7,31 +7,25 @@ import { Boton } from "../../ui/Boton";
 import { hace } from "../../ui/hora";
 import { Interruptor } from "../../ui/Interruptor";
 import { Menu } from "../../ui/Menu";
+import { Radios, Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { motivo, type ArchivosLeidos } from "./useArchivosDeIa";
 import "./instrucciones.css";
 
 const t = textos.instrucciones;
-const GRUPOS = ["Instruccion", "Bloqueo", "Permiso", "Agente"] as const;
+const MANDAN = (["Archivos", "Encendido"] as const).map((id) => ({ id, nombre: t.mandan[id].titulo, detalle: t.mandan[id].detalle }));
 
-type Props = {
-  puente: Puente;
-  proyecto: Proyecto;
-  leido: ArchivosLeidos;
-  /** Las que pueden interpretarlos ahora. La primera es la sugerida. */
-  ias: Ia[];
-  ahora: number;
-  alCambiarAgentes: () => void;
-};
+export const tituloDe = ({ que }: Propuesta) => visible(que.tipo === "Agente" ? que.dato.nombre : que.tipo === "Permiso" ? que.dato.comando : que.dato.texto);
 
-const titulo = ({ que }: Propuesta) => visible(que.tipo === "Agente" ? que.dato.nombre : que.tipo === "Permiso" ? que.dato.comando : que.dato.texto);
+/** De dónde sale y qué es: «Regla de CLAUDE.md, con freno». */
+export const queRegla = (p: Propuesta) => `${t.de[p.que.tipo](visible(p.archivo))}${p.que.tipo === "Bloqueo" && p.que.dato.freno ? `, ${t.freno}` : ""}`;
 
-/** Se usa con `key` del proyecto. */
-export function ArchivosDeIa({ puente, proyecto, leido, ias, ahora, alCambiarAgentes }: Props) {
-  const { datos, releer } = leido;
-  const [elegida, setElegida] = useState<Ia | null>(null);
+const donde = (proyecto: Proyecto, repositorio: string, ruta: string) => visible(proyecto.otros.length ? `${repositorio.split(/[\\/]/).at(-1)}/${ruta}` : ruta);
+const juntar = (nombres: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(nombres);
+
+/** Lo que se hace con ellos, una cosa a la vez. */
+export function useAcciones(puente: Puente, proyecto: Proyecto, { releer }: ArchivosLeidos, alCambiarAgentes: () => void) {
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const ia = elegida && ias.includes(elegida) ? elegida : ias[0];
 
   async function pedir(accion: () => Promise<unknown>) {
     if (ocupado) return;
@@ -46,220 +40,187 @@ export function ArchivosDeIa({ puente, proyecto, leido, ias, ahora, alCambiarAge
     setOcupado(false);
   }
 
-  const interpretar = (con: Ia) =>
-    pedir(() => {
-      const acaba = puente.interpretarArchivos(proyecto.id, con);
-      // Para enseñar que ya empezó.
-      void releer();
-      return acaba;
-    });
+  return {
+    error,
+    ocupado,
+    interpretar: (con: Ia) =>
+      pedir(() => {
+        const acaba = puente.interpretarArchivos(proyecto.id, con);
+        // Para enseñar que ya empezó.
+        void releer();
+        return acaba;
+      }),
+    noInterpretar: (no: boolean) => pedir(() => puente.noInterpretar(proyecto.id, no)),
+    mandar: (cual: Manda) => pedir(() => puente.mandarArchivos(proyecto.id, cual)),
+    detener: () => void puente.detenerInterpretar(proyecto.id).catch(() => {}),
+    /** Las que fallan no detienen a las demás. */
+    encender: (cuales: Propuesta[], encendida: boolean) =>
+      pedir(async () => {
+        let fallo: unknown = null;
+        for (const { id } of cuales) await puente.encenderPropuesta(id, encendida).catch((e) => (fallo = e));
+        if (cuales.some((p) => p.que.tipo === "Agente")) alCambiarAgentes();
+        if (fallo) throw fallo;
+      }),
+  };
+}
 
-  /** Las que fallan no detienen a las demás. */
-  const encender = (cuales: Propuesta[], encendida: boolean) =>
-    pedir(async () => {
-      let fallo: unknown = null;
-      for (const { id } of cuales) await puente.encenderPropuesta(id, encendida).catch((e) => (fallo = e));
-      if (cuales.some((p) => p.que.tipo === "Agente")) alCambiarAgentes();
-      if (fallo) throw fallo;
-    });
+export type Acciones = ReturnType<typeof useAcciones>;
 
-  if (!datos) return <section className="archivos-ia">{leido.error ? <p role="alert">{leido.error}</p> : <p>{t.cargando}</p>}</section>;
+type DeArchivos = { proyecto: Proyecto; leido: ArchivosLeidos; acciones: Acciones };
 
-  const { archivos, propuestas, por_interpretar: faltan, tokens, dijo_no, en_marcha } = datos;
-  const donde = (repositorio: string, ruta: string) => visible(proyecto.otros.length ? `${repositorio.split(/[\\/]/).at(-1)}/${ruta}` : ruta);
-  const conLectores = archivos.filter((a) => a.lectores.length);
-  const demas = archivos.filter((a) => !a.lectores.length);
-
-  const pregunta = en_marcha ? (
-    <div className="archivos-ia-pregunta" role="status">
-      <p className={`ia-${en_marcha}`}>
-        <span className="punto" aria-hidden="true" /> {t.leyendo(textos.ias[en_marcha])}
-      </p>
-      <Boton onClick={() => void puente.detenerInterpretar(proyecto.id).catch(() => {})}>{t.detener}</Boton>
-    </div>
-  ) : !faltan.length ? null : dijo_no ? (
-    <div className="archivos-ia-pregunta archivos-ia-no">
-      <p>{t.dijoNo}</p>
-      <Boton aria-disabled={ocupado} onClick={() => void pedir(() => puente.noInterpretar(proyecto.id, false))}>
-        {t.siempreSi}
-      </Boton>
-    </div>
-  ) : (
-    <section className="archivos-ia-pregunta" aria-labelledby="archivos-ia-pregunta">
-      <h2 id="archivos-ia-pregunta">{t.pregunta(faltan.length)}</h2>
-      <p>{t.gasto(tokens)}</p>
+/** Si los interpreta una IA, con cuál y cuánto gasta. */
+export function PreguntaDeArchivos({ leido: { datos }, acciones, ias }: Omit<DeArchivos, "proyecto"> & { ias: Ia[] }) {
+  const [elegida, setElegida] = useState<Ia | null>(null);
+  const ia = elegida && ias.includes(elegida) ? elegida : ias[0];
+  if (!datos) return null;
+  if (datos.en_marcha)
+    return (
+      <Tarjeta className={`ia-${datos.en_marcha}`} role="status" pie={<Boton onClick={acciones.detener}>{t.detener}</Boton>}>
+        <p>
+          <span className="punto" aria-hidden="true" /> {t.leyendo(textos.ias[datos.en_marcha])}
+        </p>
+      </Tarjeta>
+    );
+  if (!datos.por_interpretar.length || datos.dijo_no) return null;
+  return (
+    <Tarjeta
+      vidrio="denso"
+      titulo={t.pregunta(datos.por_interpretar.length)}
+      nota={datos.por_interpretar.map(visible).join(", ")}
+      aria-label={t.pregunta(datos.por_interpretar.length)}
+      pie={
+        ia && (
+          <>
+            <Boton variante="principal" aria-disabled={acciones.ocupado} onClick={() => void acciones.interpretar(ia)}>
+              {t.si}
+            </Boton>
+            <Boton aria-disabled={acciones.ocupado} onClick={() => void acciones.noInterpretar(true)}>
+              {t.no}
+            </Boton>
+            <Menu etiqueta={t.conCual} valor={ia} opciones={ias.map((id) => ({ id, nombre: textos.ias[id], ia: id }))} alElegir={(id) => setElegida(id as Ia)} />
+          </>
+        )
+      }
+    >
       <p>{t.promesa}</p>
-      <p className="archivos-ia-cuales">
-        {faltan.map((ruta) => (
-          <code key={ruta}>{visible(ruta)}</code>
-        ))}
-      </p>
-      {ia ? (
-        <div className="archivos-ia-botones">
-          <Boton variante="principal" aria-disabled={ocupado} onClick={() => void interpretar(ia)}>
-            {t.si}
-          </Boton>
-          <Boton aria-disabled={ocupado} onClick={() => void pedir(() => puente.noInterpretar(proyecto.id, true))}>
-            {t.no}
-          </Boton>
-          <Menu etiqueta={t.conCual} valor={ia} opciones={ias.map((id) => ({ id, nombre: textos.ias[id], ia: id }))} alElegir={(id) => setElegida(id as Ia)} />
-        </div>
-      ) : (
-        <p>{t.sinIa}</p>
-      )}
-    </section>
+      <p className="apoyo">{ia ? t.gasto(datos.tokens) : t.sinIa}</p>
+      {acciones.error && <p role="alert">{acciones.error}</p>}
+    </Tarjeta>
   );
+}
 
-  const juntar = (nombres: string[]) => new Intl.ListFormat("es", { type: "conjunction" }).format(nombres);
+/** Una regla, un permiso o un agente que dice un archivo. Se usa con `key` de cuál. */
+export function DetalleRegla({ proyecto, leido, acciones, propuesta: p }: DeArchivos & { propuesta: Propuesta }) {
+  const titulo = tituloDe(p);
+  const texto = p.que.tipo === "Instruccion" || p.que.tipo === "Bloqueo";
+  // Quiénes leen el archivo por su cuenta: para ellas, apagarla aquí no cambia nada.
+  const lectores = leido.datos?.archivos.find((a) => a.repositorio === p.repositorio && a.ruta === p.archivo)?.lectores ?? [];
+  const igual = texto && !p.encendida ? lectores.filter((l) => l.carga !== "No").map((l) => textos.ias[l.ia]) : [];
+  return (
+    <Tarjeta vidrio="denso" className="recorre" titulo={t.grupos[p.que.tipo].titulo} nota={t.dondeLoDice(donde(proyecto, p.repositorio, p.archivo))}>
+      {p.que.tipo === "Permiso" ? <code className="comando">{titulo}</code> : <p className="contexto-texto">{titulo}</p>}
+      <Renglon nombre={t.encendida} detalle={t.grupos[p.que.tipo].detalle}>
+        <Interruptor etiqueta={titulo} encendido={p.encendida} disabled={acciones.ocupado} alCambiar={() => void acciones.encender([p], !p.encendida)} />
+      </Renglon>
+      {p.que.tipo === "Bloqueo" && <p className="apoyo">{p.que.dato.freno ? t.conFreno(visible(p.que.dato.freno)) : t.soloTexto}</p>}
+      {p.que.tipo === "Agente" && <p className="apoyo">{t.hasta(textos.modos[p.que.dato.modo].nombre)}</p>}
+      {igual.length > 0 && <p className="apoyo">{(igual.length === 1 ? t.igualLaLee : t.igualLaLeen)(juntar(igual), donde(proyecto, p.repositorio, p.archivo))}</p>}
+      {p.vieja && <p role="alert">{t.vieja}</p>}
+      {(p.cita || p.que.tipo === "Agente") && (
+        <details>
+          <summary>{t.talCual}</summary>
+          <pre className="comando">{visible(p.que.tipo === "Agente" ? p.que.dato.instrucciones : p.cita)}</pre>
+        </details>
+      )}
+      {acciones.error && <p role="alert">{acciones.error}</p>}
+    </Tarjeta>
+  );
+}
+
+/** Si vale el archivo entero o solo lo encendido. */
+export function QuienManda({ proyecto, leido: { datos }, acciones, alCerrar }: DeArchivos & { alCerrar: () => void }) {
+  if (!datos) return null;
   /** Las que cargan sus archivos diga lo que diga Malacate. */
   const sinRemedio = proyecto.reglas.ias.filter((x) => x === "Copilot" || x === "Antigravity").map((x) => textos.ias[x]);
-  const enciendeAlgo = propuestas.some((p) => p.encendida && (p.que.tipo === "Instruccion" || p.que.tipo === "Bloqueo"));
-  const mando = conLectores.length > 0 && (
-    <fieldset className="archivos-ia-mando">
-      <legend>{t.manda}</legend>
-      {(["Archivos", "Encendido"] as const).map((uno) => (
-        <label key={uno}>
-          <input type="radio" name="manda" checked={datos.manda === uno} disabled={ocupado} onChange={() => void pedir(() => puente.mandarArchivos(proyecto.id, uno))} />
-          <span>
-            <strong>{t.mandan[uno].titulo}</strong>
-            <small>{t.mandan[uno].detalle}</small>
-          </span>
-        </label>
-      ))}
+  const enciendeAlgo = datos.propuestas.some((p) => p.encendida && (p.que.tipo === "Instruccion" || p.que.tipo === "Bloqueo"));
+  return (
+    <Tarjeta vidrio="denso" className="recorre" titulo={t.manda} pie={<Boton onClick={alCerrar}>{t.cerrar}</Boton>}>
+      <Radios etiqueta={t.manda} nombre="manda" valor={datos.manda} opciones={MANDAN} disabled={acciones.ocupado} alElegir={(cual) => void acciones.mandar(cual)} />
       {datos.manda === "Encendido" && !enciendeAlgo && <p role="status">{t.nadaEncendido}</p>}
-      {datos.manda === "Encendido" && sinRemedio.length > 0 && <p>{t.menos(juntar(sinRemedio), sinRemedio.length)}</p>}
+      {datos.manda === "Encendido" && sinRemedio.length > 0 && <p className="apoyo">{t.menos(juntar(sinRemedio), sinRemedio.length)}</p>}
       <details>
         <summary>{t.chocan}</summary>
-        <dl>
+        <dl className="archivos-ia-ganan">
           {t.ganan.map(([que, quien]) => (
             <div key={que}>
               <dt>{que}</dt>
-              <dd>{quien}</dd>
+              <dd className="apoyo">{quien}</dd>
             </div>
           ))}
         </dl>
       </details>
-    </fieldset>
+      {acciones.error && <p role="alert">{acciones.error}</p>}
+    </Tarjeta>
   );
+}
 
-  /** Quiénes leen el archivo por su cuenta: para ellas, apagarla aquí no cambia nada. */
-  const igual = (p: Propuesta) => {
-    if (p.encendida || (p.que.tipo !== "Instruccion" && p.que.tipo !== "Bloqueo")) return null;
-    const lectores = archivos.find((a) => a.repositorio === p.repositorio && a.ruta === p.archivo)?.lectores ?? [];
-    const ias = lectores.filter((l) => l.carga !== "No").map((l) => textos.ias[l.ia]);
-    if (!ias.length) return null;
-    return (ias.length === 1 ? t.igualLaLee : t.igualLaLeen)(juntar(ias), donde(p.repositorio, p.archivo));
-  };
-
-  const fila = (p: Propuesta) => (
-    <li key={p.id}>
-      <div>
-        {p.que.tipo === "Permiso" ? <code>{titulo(p)}</code> : <strong>{titulo(p)}</strong>}
-        {p.que.tipo === "Bloqueo" && <small>{p.que.dato.freno ? t.conFreno(visible(p.que.dato.freno)) : t.soloTexto}</small>}
-        {p.que.tipo === "Agente" && <small>{t.hasta(textos.modos[p.que.dato.modo].nombre)}</small>}
-        {igual(p) && <small className="archivos-ia-igual">{igual(p)}</small>}
-        {p.vieja && <small className="archivos-ia-vieja">{t.vieja}</small>}
-        <details>
-          <summary>{t.dondeLoDice(donde(p.repositorio, p.archivo))}</summary>
-          <pre>{visible(p.que.tipo === "Agente" ? p.que.dato.instrucciones : p.cita)}</pre>
-        </details>
-      </div>
-      <Interruptor etiqueta={titulo(p)} encendido={p.encendida} disabled={ocupado} alCambiar={() => void encender([p], !p.encendida)} />
-    </li>
-  );
-
+/** Qué archivos hay, cuántas veces los lee cada IA y lo demás que trae el proyecto. */
+export function Lecturas({ proyecto, leido: { datos }, ahora, alCerrar }: Omit<DeArchivos, "acciones"> & { ahora: number; alCerrar: () => void }) {
+  if (!datos) return null;
+  const conLectores = datos.archivos.filter((a) => a.lectores.length);
+  const demas = datos.archivos.filter((a) => !a.lectores.length);
   return (
-    <section className="archivos-ia" aria-label={t.titulo}>
-      <header>
-        <h1>{t.titulo}</h1>
-        <p>{t.detalle}</p>
-      </header>
-      {(error || leido.error) && <p role="alert">{error ?? leido.error}</p>}
-      {!archivos.length && <p>{t.ninguno}</p>}
-      {pregunta}
-      {mando}
-      {GRUPOS.map((grupo) => {
-        const suyas = propuestas.filter((p) => p.que.tipo === grupo);
-        const apagadas = suyas.filter((p) => !p.encendida && !p.vieja);
-        if (!suyas.length) return null;
-        return (
-          <section key={grupo} aria-label={t.grupos[grupo].titulo}>
-            <header className="archivos-ia-grupo">
-              <h2>{t.grupos[grupo].titulo}</h2>
-              {/* Los permisos se miran uno por uno. */}
-              {grupo !== "Permiso" && apagadas.length > 1 && (
-                <Boton aria-disabled={ocupado} onClick={() => void encender(apagadas, true)}>
-                  {t.todas(apagadas.length)}
-                </Boton>
-              )}
-            </header>
-            <p>{t.grupos[grupo].detalle}</p>
-            <ul>{suyas.map(fila)}</ul>
-          </section>
-        );
-      })}
+    <Tarjeta vidrio="denso" className="recorre" titulo={t.titulo} nota={t.detalle} pie={<Boton onClick={alCerrar}>{t.cerrar}</Boton>}>
+      {!datos.archivos.length && <p>{t.ninguno}</p>}
+      {conLectores.map((a) => (
+        <Leido key={`${a.repositorio} ${a.ruta}`} archivo={a} nombre={donde(proyecto, a.repositorio, a.ruta)} ahora={ahora} />
+      ))}
       {conLectores.length > 0 && (
-        <section aria-label={t.lecturas}>
-          <h2>{t.lecturas}</h2>
-          <p>{t.lecturasDetalle}</p>
-          <div className="archivos-ia-tabla">
-            <table>
-              <thead>
-                <tr>
-                  <th scope="col">{t.archivo}</th>
-                  {conLectores[0]!.lectores.map((l) => (
-                    <th key={l.ia} scope="col" className={`ia-${l.ia}`}>
-                      <span className="punto" aria-hidden="true" /> {textos.ias[l.ia]}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {conLectores.map((a) => (
-                  <Fila key={`${a.repositorio} ${a.ruta}`} archivo={a} nombre={donde(a.repositorio, a.ruta)} ahora={ahora} />
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p>{t.noSeCuenta}</p>
-        </section>
+        <p className="apoyo">
+          {t.lecturasDetalle} {t.noSeCuenta}
+        </p>
       )}
       {demas.length > 0 && (
         <section aria-label={t.demas}>
-          <h2>{t.demas}</h2>
-          <ul className="archivos-ia-demas">
+          <h3>{t.demas}</h3>
+          <ul className="lista">
             {demas.map((a) => (
               <li key={`${a.repositorio} ${a.ruta}`}>
-                <code>{donde(a.repositorio, a.ruta)}</code>
-                <small>{t.clases[a.clase]}</small>
+                <Renglon nombre={<code>{donde(proyecto, a.repositorio, a.ruta)}</code>} detalle={t.clases[a.clase]} />
               </li>
             ))}
           </ul>
         </section>
       )}
-    </section>
+    </Tarjeta>
   );
 }
 
-function Fila({ archivo, nombre, ahora }: { archivo: ArchivoDeIa; nombre: string; ahora: number }) {
+function Leido({ archivo, nombre, ahora }: { archivo: ArchivoDeIa; nombre: string; ahora: number }) {
   const estado = t.estados[archivo.estado];
   return (
-    <tr>
-      <th scope="row">
+    <section aria-label={nombre} className="archivos-ia-leido">
+      <h3>
         <code>{nombre}</code>
-        {estado && <small>{estado}</small>}
-        {archivo.lectores.every((l) => l.carga === "No") && <small>{t.nadie}</small>}
-      </th>
-      {archivo.lectores.map((l) => (
-        <td key={l.ia}>
-          <span>{t.carga[l.carga]}</span>
-          {cuentas(l).map((c) => (
-            <small key={c}>{c}</small>
-          ))}
-          {l.ultima !== null && <small>{t.ultima(hace(l.ultima, ahora))}</small>}
-        </td>
-      ))}
-    </tr>
+      </h3>
+      {estado && <p className="apoyo">{estado}</p>}
+      <ul className="lista">
+        {archivo.lectores.map((l) => (
+          <li key={l.ia} className={`ia-${l.ia}`}>
+            <Renglon
+              nombre={
+                <>
+                  <span className="punto" aria-hidden="true" /> {textos.ias[l.ia]}
+                </>
+              }
+              detalle={t.carga[l.carga]}
+            >
+              <small className="archivos-ia-cuentas">{[...cuentas(l), l.ultima !== null && t.ultima(hace(l.ultima, ahora))].filter(Boolean).join(". ")}</small>
+            </Renglon>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

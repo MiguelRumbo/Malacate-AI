@@ -1,13 +1,19 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Fondo, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva, Encadenado, Tras } from "./contratos";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { Abierto, Ajustes as DatosAjustes, Comparacion, Corrida, CuotaDeIa, Ensayo, Estado, EstadoExtension, Extension, Hilo, Ia, Proteccion, Proyecto, Revisor, Solicitud, VersionNueva, Encadenado, Tras } from "./contratos";
+import { Barra } from "./Barra";
+import { Contexto } from "./Contexto";
+import { Entregar } from "./Entregar";
+import { PermisosDelProyecto } from "./PermisosDelProyecto";
+import { TusIas } from "./TusIas";
+import { PARTES_HILO, VistaHilo, type ParteHilo } from "./VistaHilo";
 import { useVigias } from "./modulos/agenda/useVigias";
 import { Vigilar } from "./modulos/agenda/Vigilar";
 import { Agenda, type Suyo } from "./modulos/agenda/Agenda";
+import { Proxima } from "./modulos/agenda/Proxima";
 import { Actualizacion } from "./modulos/ajustes/Actualizacion";
-import { Aislamiento, Escudo } from "./modulos/aislamiento/Aislamiento";
-import { Ajustes } from "./modulos/ajustes/Ajustes";
-import { AjustesProyecto, type ParteDelProyecto } from "./modulos/ajustes/AjustesProyecto";
-import { Aprendizaje } from "./modulos/aprendizaje/Aprendizaje";
+import { AvisoNube, useNube } from "./modulos/ajustes/AvisoNube";
+import { Ajustes, type ParteDeAjustes } from "./modulos/ajustes/Ajustes";
+import { Aprendizaje, LoAprendido } from "./modulos/aprendizaje/Aprendizaje";
 import { useAprendido } from "./modulos/aprendizaje/useAprendido";
 import { Consumo } from "./modulos/consumo/Consumo";
 import { Credenciales } from "./modulos/credenciales/Credenciales";
@@ -16,40 +22,35 @@ import { Comparar } from "./modulos/comparaciones/Comparar";
 import { Ensayar } from "./modulos/comparaciones/Ensayar";
 import { Bases } from "./modulos/bases/Bases";
 import { Docker } from "./modulos/docker/Docker";
-import { Extensiones, ICONOS } from "./modulos/extensiones/Extensiones";
-import { Contexto } from "./modulos/contexto/Contexto";
 import { useRecuerdos } from "./modulos/contexto/useRecuerdos";
 import { Integraciones } from "./modulos/capacidades/Integraciones";
 import { Oficios } from "./modulos/agentes/Oficios";
 import { useAgentes } from "./modulos/agentes/useAgentes";
 import { Agentes } from "./modulos/delegacion/Agentes";
-import { GitHub, type Elegido, type Encargo } from "./modulos/github/GitHub";
-import { Publicar } from "./modulos/github/Publicar";
-import { Nube } from "./modulos/nube/Nube";
-import { esPrincipal, nombreCopia, nombreHilo, Trabajo } from "./modulos/git/Trabajo";
+import { Escudo } from "./modulos/aislamiento/Aislamiento";
+import { EnGitHub, type Elegido } from "./modulos/github/EnGitHub";
+import { EnDetalle, type Encargo } from "./modulos/github/PullRequest";
+import { esPrincipal, nombreHilo, Trabajo } from "./modulos/git/Trabajo";
 import { AbrirHilo } from "./modulos/hilos/AbrirHilo";
 import { Acciones } from "./modulos/hilos/Acciones";
-import { Conversacion } from "./modulos/hilos/Conversacion";
 import { otroCamino } from "./modulos/hilos/otroCamino";
-import { EnMarcha } from "./modulos/hilos/EnMarcha";
-import { Encadenados, useEncadenados } from "./modulos/hilos/Encadenados";
-import { enMarcha, marcaDe, ordenar } from "./ui/estados";
-import { Entregar } from "./modulos/hilos/Entregar";
-import { Librerias } from "./modulos/hilos/Librerias";
-import { RamaDelHilo } from "./modulos/hilos/RamaDelHilo";
-import { detenido, Necesita } from "./modulos/hilos/Necesita";
+import { EmpiezanDespues, Encadenados, useEncadenados } from "./modulos/hilos/Encadenados";
+import { Escribir } from "./modulos/hilos/Escribir";
+import { enMarcha, marcaDe, ordenar, type Marca } from "./ui/estados";
+import { detenido, partes } from "./modulos/hilos/Interrumpido";
 import { Buscar } from "./modulos/hilos/Buscar";
 import { AvisoListo } from "./modulos/hilos/AvisoListo";
-import { PanelHilo, PESTANAS_PANEL, type PestanaPanel } from "./PanelHilo";
 import { Traer } from "./modulos/hilos/Traer";
 import { Resguardo } from "./modulos/hilos/Resguardo";
 import { Trato } from "./modulos/hilos/trato";
+import { Inicio, type Pide, type PorVer, type Solo } from "./modulos/inicio/Inicio";
 import { Controles } from "./modulos/motores/Controles";
 import { GuiaCli } from "./modulos/motores/GuiaCli";
-import { ListaMotores } from "./modulos/motores/ListaMotores";
-import { sinCuota } from "./modulos/motores/cuotas";
+import { MiniIas } from "./modulos/motores/MiniIas";
+import { lleva, sinCuota } from "./modulos/motores/cuotas";
+import { hora } from "./ui/hora";
 import { useGastos } from "./modulos/motores/gasto";
-import { Motores } from "./modulos/motores/Motores";
+import { TopeDelMes } from "./modulos/motores/TopeDelMes";
 import { eleccionValida, nombreModelo, puede, usable, type Eleccion } from "./modulos/motores/eleccion";
 import { Relevo } from "./modulos/motores/Relevo";
 import { Suelta } from "./modulos/motores/Suelta";
@@ -57,45 +58,46 @@ import { comoVa, pide, sigue } from "./modulos/pipelines/palabras";
 import { ElegirVentana } from "./modulos/escritorio/ElegirVentana";
 import { EscritorioIa } from "./modulos/escritorio/EscritorioIa";
 import { PaginaIa } from "./modulos/navegador/PaginaIa";
+import { FranjaPasos } from "./modulos/pipelines/FranjaPasos";
 import { VerCorrida } from "./modulos/pipelines/VerCorrida";
+import { ResumenPipelines } from "./modulos/pipelines/ResumenPipelines";
 import { Pipelines } from "./modulos/pipelines/Pipelines";
 import { useCorridas } from "./modulos/pipelines/useCorridas";
+import { usePipelines } from "./modulos/pipelines/usePipelines";
 import { LineaPermiso, Permisos } from "./modulos/permisos/Permisos";
-import { Reglas } from "./modulos/permisos/Reglas";
-import { AgregarProyecto, SinProyectos } from "./modulos/proyectos/AgregarProyecto";
-import { ArchivosDeIa } from "./modulos/instrucciones/ArchivosDeIa";
+import { AgregarProyecto } from "./modulos/proyectos/AgregarProyecto";
 import { useArchivosDeIa } from "./modulos/instrucciones/useArchivosDeIa";
 import { Corregir } from "./modulos/reparto/Corregir";
 import { Reparto } from "./modulos/reparto/Reparto";
-import { Respuesta } from "./modulos/reparto/Respuesta";
+import { Preparar } from "./modulos/reparto/Preparar";
 import { sugerirNivel, sugerirTarea } from "./modulos/reparto/sugerir";
 import { Repositorios } from "./modulos/proyectos/Repositorios";
 import { BarraProyectos } from "./modulos/proyectos/BarraProyectos";
 import type { Motor, Puente } from "./puente";
-import { Activity, ArrowLeft, Blocks, Calendar, ChartColumn, CloudUpload, Download, GitBranchPlus, GitPullRequestArrow, Inbox, PanelRight, Plug, Search, Settings } from "lucide-react";
+import { ChevronRight, GitBranchPlus, SlidersHorizontal, Split, Users } from "lucide-react";
 import { explicar, textos } from "./textos/es";
-import { visible } from "./ui/BloqueGrana";
+import { QuienPide, visible } from "./ui/BloqueGrana";
 import { Boton } from "./ui/Boton";
+import { FiguraAgente, FiguraIa } from "./ui/FiguraAgente";
+import { Fondo, type Apariencia } from "./ui/Fondo";
 import { Menu } from "./ui/Menu";
+import { Pantalla, type Marco } from "./ui/Pantalla";
 import { Pestanas } from "./ui/Pestanas";
-import { recordado, recordar } from "./ui/recordar";
-import { Simbolo } from "./ui/Simbolo";
+import { Tarjeta } from "./ui/Tarjeta";
 import { useAhora } from "./ui/useAhora";
 import "./ui/Campo.css";
 import "./App.css";
 
-const ANCHO_CON_PANEL = 1280;
-
 type Datos = { proyectos: Proyecto[]; hilos: Hilo[] };
 type Cuotas = Partial<Record<Ia, CuotaDeIa>>;
-export const VISTAS = ["hilo", "trabajo", "contexto", "github", "publicar", "nube", "reparto", "agentes", "integraciones", "instrucciones", "aprendizaje", "pipelines", "nuevo", "comparar", "ensayar", "necesita", "marcha", "agenda", "extensiones", "docker", "bases", "motores", "consumo", "proyecto", "ajustes"] as const;
+export const VISTAS = ["inicio", "agenda", "hilo", "trabajo", "pull", "contexto", "equipo", "ayudantes", "reparto", "aprendido", "pipelines", "nuevo", "comparar", "ensayar", "entregar", "traer", "docker", "bases", "ias", "instalar", "consumo", "proyecto", "conectores", "ajustes"] as const;
 export type Vista = (typeof VISTAS)[number];
-/** Las partes del proyecto elegido. */
-const PESTANAS = (["hilo", "trabajo", "contexto", "github", "equipo", "pipelines", "proyecto"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
-
+/** Las partes del proyecto elegido. Las demás pantallas suyas salen de una de estas. */
+const PARTES = (["hilo", "trabajo", "contexto", "equipo"] as const).map((id) => ({ id, nombre: textos.pestanas[id] }));
 const VISTA_DE: Record<Extension, Vista> = { Docker: "docker", Bases: "bases" };
+/** Las que no son de un proyecto: la barra no marca ninguno. */
+const SUELTAS: readonly Vista[] = ["inicio", "agenda", "docker", "bases", "ias", "instalar", "consumo", "ajustes"];
 
-const PARTES_EQUIPO = (["reparto", "agentes", "integraciones", "instrucciones", "aprendizaje"] as const).map((id) => ({ id, nombre: textos.equipo[id] }));
 const MODOS = ["Plan", "Preguntar", "Auto", "SinFreno"] as const;
 
 const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) => [c.ia, c]));
@@ -103,14 +105,17 @@ const porIa = (lista: CuotaDeIa[]): Cuotas => Object.fromEntries(lista.map((c) =
 const agregarA = <T extends { id: number }>(lista: T[], uno: T) =>
   lista.some((x) => x.id === uno.id) ? lista.map((x) => (x.id === uno.id ? uno : x)) : [...lista, uno];
 
-/** El aviso de una pregunta sin responder, también para quien no ve el punto. */
-const ConPregunta = ({ nombre, que }: { nombre: string; que: string }) => (
-  <>
-    {nombre}
-    <span className="app-pregunta" aria-hidden="true" />
-    <span className="solo-lectores">{que}</span>
-  </>
-);
+/** El punto de algo que espera respuesta, también para quien no lo ve. */
+const conPunto = (nombre: string, que: string | false) =>
+  que ? (
+    <>
+      {nombre}
+      <span className="app-pregunta" aria-hidden="true" />
+      <span className="solo-lectores">{que}</span>
+    </>
+  ) : (
+    nombre
+  );
 
 /** Los que trae hechos cada CLI. */
 const REVISORES: Record<Ia, Revisor[]> = { Claude: ["Codigo", "Seguridad"], Codex: ["Codigo"], Antigravity: [], OpenCode: [], Copilot: [] };
@@ -134,27 +139,20 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [elecciones, setElecciones] = useState<Record<number, Partial<Eleccion>>>({});
   const [vista, setVista] = useState<Vista>(inicial);
   const [proteccion, setProteccion] = useState<{ proyecto: number; es: Proteccion } | null>(null);
-  const [parteDelProyecto, setParteDelProyecto] = useState<ParteDelProyecto>("permisos");
-  /** Los ajustes generales abren en la guía para instalar las IAs. */
-  const [aGuia, setAGuia] = useState(false);
   const [cuotas, setCuotas] = useState<Cuotas>({});
   const { gastos, ponerTope } = useGastos(puente);
-  // En una ventana angosta taparía la conversación.
-  const [panel, setPanel] = useState(() => window.innerWidth >= ANCHO_CON_PANEL);
-  const [ampliado, setAmpliado] = useState(false);
-  // La última pestaña del panel de cada proyecto.
-  const [pestanas, setPestanas] = useState<Record<number, PestanaPanel>>({});
-  const [fondo, setFondo] = useState<Fondo>("Liso");
+  const [parte, setParte] = useState<ParteHilo>("conversacion");
+  const [parteDeAjustes, setParteDeAjustes] = useState<ParteDeAjustes>("general");
+  const nube = useNube(puente);
+  const [apariencia, setApariencia] = useState<Apariencia>({ fondo: "Sierra", hora: null, vidrio: "Translucido", vidrio_solo: true });
   const [conGitHub, setConGitHub] = useState(true);
   const [conVista, setConVista] = useState(true);
   const [conComparar, setConComparar] = useState(true);
   const [conPipelines, setConPipelines] = useState(true);
   const [conCapacidades, setConCapacidades] = useState(true);
   const [conTerminal, setConTerminal] = useState(true);
-  const [conNube, setConNube] = useState(false);
   const [conAgenda, setConAgenda] = useState(true);
   const [extensiones, setExtensiones] = useState<EstadoExtension[]>([]);
-  const [corridaAbierta, setCorridaAbierta] = useState<number | null>(null);
   // Las que faltan por elegir, de todos los proyectos.
   const [comparaciones, setComparaciones] = useState<Comparacion[]>([]);
   // La que se ve. Recién elegida ya no está en la lista y trae quién era quién.
@@ -163,8 +161,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [repaso, setRepaso] = useState(false);
   const [ensayo, setEnsayo] = useState<Ensayo | null>(null);
   const lecturas = useRef(new Map<number, number>());
-  // Por proyecto, el pull request o issue abierto.
-  const [enGitHub, setEnGitHub] = useState<Record<number, Elegido>>({});
+  // El pull request o issue que se ve.
+  const [enGitHub, setEnGitHub] = useState<{ proyecto: number; cual: Elegido } | null>(null);
   const [repoGitHub, setRepoGitHub] = useState<Record<number, string | null>>({});
   const [encargo, setEncargo] = useState<Encargo | null>(null);
   const [conAgente, setConAgente] = useState<number | null>(null);
@@ -175,10 +173,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const vigias = useVigias(puente);
   // Hilos cuya copia nació sin sus archivos grandes.
   const [conLfs, setConLfs] = useState<number[]>([]);
-  /** El hilo que se está por terminar o juntar con el proyecto. */
-  const [entregando, setEntregando] = useState<number | null>(null);
-  // El hilo con el que se abre Consumo; sin él, el proyecto elegido entero.
-  const [consumoHilo, setConsumoHilo] = useState<number | null>(null);
+  // Con qué se abre el detalle del consumo. Sin nada, todos los proyectos.
+  const [consumoDe, setConsumoDe] = useState<{ proyecto: number | null; hilo: number | null }>({ proyecto: null, hilo: null });
+  const [porInstalar, setPorInstalar] = useState<Ia | null>(null);
+  /** A dónde vuelve la guía, si no es a «Tus IAs». */
+  const [antesDeGuia, setAntesDeGuia] = useState<Vista | null>(null);
   const borradores = useRef(new Map<number, string>());
   const [buscaSola, setBuscaSola] = useState(false);
   const [versionNueva, setVersionNueva] = useState<VersionNueva | null>(null);
@@ -199,14 +198,13 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   );
 
   const alAjustar = useCallback((a: DatosAjustes) => {
-    setFondo(a.fondo);
+    setApariencia({ fondo: a.fondo, hora: a.hora, vidrio: a.vidrio, vidrio_solo: a.vidrio_solo });
     setConGitHub(a.github);
     setConVista(a.vista);
     setConComparar(a.comparar);
     setConPipelines(a.pipelines);
     setConCapacidades(a.capacidades);
     setConTerminal(a.terminal);
-    setConNube(a.nube);
     setConAgenda(a.agenda);
     setBuscaSola(a.buscar_versiones && a.github);
   }, []);
@@ -337,7 +335,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const modeloDe = useCallback((ia: Ia, id: string | null) => nombreModelo(motores ?? [], ia, id), [motores]);
 
   const avisoFallo = fallo && (
-    <div className="app-fallo" role="alert">
+    <div className="vidrio denso aviso-suelto" role="alert">
       <p>
         {textos.fallo.cargar} {fallo}
       </p>
@@ -371,11 +369,6 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       entrar={(s, dato, alNegar) => <Entrar puente={puente} solicitud={s} {...dato} alNegar={alNegar} releer={releerPendientes} />}
     />
   );
-  const esperan = (datos?.proyectos ?? []).flatMap((p) =>
-    hilosDe(p)
-      .filter((h) => deHilo(h.id).length > 0 || (detenido(h) && (esPrincipal(h) || h.situacion === "Abierto")))
-      .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, permisos: pedir(deHilo(h.id)) })),
-  );
   const enLista = comparaciones.map((c) => {
     const piden = pendientes.filter((s) => c.piden.some((p) => p.id === s.id));
     return {
@@ -393,6 +386,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     };
   });
   const corridas = useCorridas(puente, (datos?.proyectos ?? []).map((p) => p.id));
+  const agentes = useAgentes(puente, datos?.proyectos.map((p) => p.id) ?? []);
   /** Lo que una corrida espera y con qué se resuelve, donde se vea. */
   const verCorrida = (c: Corrida) => (
     <VerCorrida
@@ -401,73 +395,59 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       corrida={c}
       hilo={datos?.hilos.find((h) => h.id === c.hilo)}
       permisos={(id) => pedir(deHilo(id))}
-      alVerCambios={(id) => {
-        verHiloDe(id);
-        verPestana(c.proyecto, "cambios");
-        setAmpliado(true);
-      }}
+      alVerHilo={verHiloDe}
+      alVerCambios={(id) => verHiloDe(id, "cambios")}
       alPublicar={(id) => {
         verHiloDe(id);
-        setVista("publicar");
+        setVista("entregar");
       }}
       alCambiar={() => corridas.releer(c.proyecto)}
     />
   );
-  const corridasQuePiden = corridas.lista.filter(pide).map((c) => {
-    const suyo = datos?.proyectos.find((p) => p.id === c.proyecto)?.nombre ?? "";
-    return {
-      clave: `corrida-${c.id}`,
-      nombre: visible(c.titulo),
-      proyecto: suyo,
-      donde: textos.pipelines.donde(suyo),
-      permisos: verCorrida(c),
-      alAbrir: () => {
-        setElegido(c.proyecto);
-        setFormulario(false);
-        setCorridaAbierta(c.id);
-        setVista("pipelines");
-      },
-    };
-  });
-  const vigiasQuePiden = vigias.flatMap((v) => {
-    const suyo = datos?.hilos.find((h) => h.id === v.hilo);
-    if (v.estado === "Mirando" || !suyo) return [];
-    return {
-      clave: `vigia-${v.hilo}`,
-      nombre: nombreHilo(suyo),
-      proyecto: datos?.proyectos.find((p) => p.id === v.proyecto)?.nombre ?? "",
-      donde: textos.vigia.numero(v.numero),
-      texto: textos.vigia.estado[v.estado](v.veces),
-      permisos: <Boton onClick={() => void puente.soltarPull(v.hilo).catch((e) => setFallo(explicar(e)))}>{textos.vigia.dejar}</Boton>,
-      alAbrir: () => verHilo(suyo),
-    };
-  });
-  const cuantos = vigiasQuePiden.length + corridasQuePiden.length + enLista.reduce((n, c) => n + c.piden, 0) + esperan.reduce((n, { hilo }) => n + Math.max(1, deHilo(hilo.id).length), 0);
-  const marchando = ordenar(
-    (datos?.proyectos ?? []).flatMap((p) =>
-      hilosDe(p)
-        .filter(enMarcha)
-        .map((h) => ({ hilo: h, nombre: nombreDe(h), proyecto: p.nombre, ...marcaDe(h, deHilo(h.id)[0]) })),
-    ),
+  /** La cara de quien trabaja en un hilo: su agente, si lo tiene, o su IA. */
+  const figuraDe = (h: Hilo, marca: Marca) => {
+    const suyo = h.agente !== null && agentes.de(h.proyecto).find((a) => a.id === h.agente);
+    if (suyo) return <span className={`figura-ia ${h.ia ? `ia-${h.ia}` : ""}`}><FiguraAgente figura={suyo.ficha.figura} marca={marca} /></span>;
+    return h.ia ? <FiguraIa ia={h.ia} marca={marca} /> : <FiguraAgente figura="circulo" marca={marca} />;
+  };
+  const proyectoDe = (id: number) => datos?.proyectos.find((p) => p.id === id)?.nombre ?? "";
+  const quienEs = (h: Hilo) => (
+    <span className={h.ia ? `ia-${h.ia}` : undefined}>
+      {h.ia && (
+        <>
+          <span className="punto" aria-hidden="true" /> <strong>{textos.ias[h.ia]}</strong>{" "}
+        </>
+      )}
+      {textos.inicio.en(esPrincipal(h) ? visible(proyectoDe(h.proyecto)) : nombreDe(h))}
+    </span>
   );
-  const marchanDos = enLista.filter((c) => c.marca !== "sinVer");
-  const delHilo = pendientes.filter((s) => s.hilo === hilo?.id);
-  const enEquipo = vista === "reparto" || vista === "agentes" || vista === "integraciones" || vista === "instrucciones" || vista === "aprendizaje";
-  const aprendizaje = useAprendido(puente, proyecto?.id, vista === "aprendizaje" || vista === "nuevo");
+  const todos = (datos?.proyectos ?? []).flatMap(hilosDe);
+  const abiertosYa = todos.filter((h) => esPrincipal(h) || h.situacion === "Abierto" || h.situacion === "Terminado");
+  const enCorrida = (h: Hilo) => corridas.lista.find((c) => c.hilo === h.id && sigue(c));
+  const conPermisos = todos.filter((h) => deHilo(h.id).length > 0);
+  const detenidos = abiertosYa.filter((h) => detenido(h) && deHilo(h.id).length === 0);
+  // Una corrida avisa por sí misma; los que dirige el chat principal entregan solos.
+  const sinVerTodavia = abiertosYa.filter((h) => h.sin_ver && h.padre === null && !h.dirigido && !enCorrida(h) && !enMarcha(h) && !detenido(h));
+  const comparacionesListas = enLista.filter((c) => c.marca === "sinVer");
+  const corridasQuePiden = corridas.lista.filter(pide);
+  const vigiasQuePiden = vigias.flatMap((v) => {
+    const suyo = todos.find((h) => h.id === v.hilo);
+    return v.estado === "Mirando" || !suyo ? [] : [{ v, suyo }];
+  });
+  const cuantos =
+    conPermisos.reduce((n, h) => n + deHilo(h.id).length, 0) + detenidos.length + sinVerTodavia.length + enLista.reduce((n, c) => n + c.piden, 0) + comparacionesListas.length + corridasQuePiden.length + vigiasQuePiden.length;
+
+  const aprendizaje = useAprendido(puente, proyecto?.id, ["reparto", "aprendido", "nuevo", "equipo"].includes(vista));
   const { datos: aprendido, error: sinAprendido } = aprendizaje;
+  const suyosPipelines = usePipelines(puente, proyecto?.id, vista === "nuevo" || vista === "equipo");
   const memoria = useRecuerdos(puente, proyecto?.id);
-  const agentes = useAgentes(puente, proyecto?.id);
-  const archivosDeIa = useArchivosDeIa(puente, proyecto?.id, vista === "instrucciones");
+  const archivosDeIa = useArchivosDeIa(puente, proyecto?.id, vista === "contexto");
   const porInterpretar = !!archivosDeIa.datos?.por_interpretar.length && !archivosDeIa.datos.dijo_no;
-  const hayPregunta = !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta");
-  /** Lo que espera respuesta en cada parte. «Equipo» las reúne. */
-  const espera: Record<string, string | false> = { aprendizaje: hayPregunta && textos.aprendizaje.hayPregunta, instrucciones: porInterpretar && textos.instrucciones.hay };
-  espera.equipo = espera.aprendizaje || espera.instrucciones!;
-  const marcada = <T extends string>(opciones: readonly { id: T; nombre: string }[]) =>
-    opciones.map((o) => {
-      const que = espera[o.id];
-      return que ? { id: o.id, nombre: <ConPregunta nombre={o.nombre} que={que} /> } : o;
-    });
+  /** Lo que espera respuesta en cada parte del proyecto. */
+  const espera: Partial<Record<Vista, string | false>> = {
+    equipo: !!aprendido?.ajustes.some((a) => a.situacion === "Pregunta") && textos.aprendizaje.hayPregunta,
+    contexto: memoria.recuerdos.length ? textos.memoria.hay : porInterpretar && textos.instrucciones.hay,
+  };
   // Lo que la persona siempre elige, para el formulario de un hilo nuevo.
   const preferida =
     !aprendido || aprendido.pausa || sinAprendido
@@ -500,11 +480,16 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     const suelta = deEstas && es?.nivel === "Abierto" && es.sin_ellas.some(([cual]) => cual === ia);
     const controles = motor && eleccion && (
       <>
+        {es && <Escudo proteccion={es} alAbrir={() => setVista("proyecto")} />}
         {suelta && <Suelta key={`${proyecto.id}.${ia}`} proyecto={proyecto.id} ia={ia} />}
         <Controles
           motores={ofrecidos}
           ias={ias}
           motor={motor}
+          uso={(cual) => {
+            const { usado, hasta } = lleva(cuotas[cual], ahora);
+            return hasta !== null ? textos.motores.vuelve(hora(hasta)) : usado !== null ? textos.menus.vaEn(Math.floor(usado)) : undefined;
+          }}
           eleccion={eleccion}
           alElegir={(cambio) => elegir(hilo.id, "ia" in cambio ? { ...elegida, ...cambio } : cambio)}
         />
@@ -556,9 +541,11 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   const [buscando, setBuscando] = useState(false);
   const [salto, setSalto] = useState<{ hilo: number; turno: number } | null>(null);
   const alHilo = () => setVista("hilo");
-  const verGuia = () => {
-    setAGuia(true);
-    setVista("ajustes");
+  const verGuia = (ia: Ia | null = null) => {
+    setPorInstalar(ia);
+    setAntesDeGuia(vista === "conectores" ? vista : null);
+    setFormulario(false);
+    setVista("instalar");
   };
 
   /** Lo que ya avisó el motor es más nuevo que la respuesta: no se pisa. */
@@ -568,10 +555,12 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setDatos((d) => d && { ...d, hilos: siFalta(d.hilos, nuevo) });
     setAbiertos((a) => ({ ...a, [nuevo.proyecto]: nuevo.id }));
     if (estrena) borradores.current.set(nuevo.id, textos.trabajo.borrador);
+    setParte("conversacion");
     alHilo();
   }
 
   const nuevoHilo = (agente: number | null = null) => {
+    setFormulario(false);
     setEncargo(null);
     setConAgente(agente);
     setVista("nuevo");
@@ -588,8 +577,8 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
 
   const alPrincipal = (id: number) => setAbiertos(({ [id]: _, ...resto }) => resto);
 
-  function verHilo(h: Hilo) {
-    setAmpliado(false);
+  function verHilo(h: Hilo, cual: ParteHilo = "conversacion") {
+    setParte(cual);
     setElegido(h.proyecto);
     setFormulario(false);
     setAbiertos(({ [h.proyecto]: _, ...resto }) => (esPrincipal(h) ? resto : { ...resto, [h.proyecto]: h.id }));
@@ -608,14 +597,6 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     setConLfs((l) => [...l, ...nuevos.filter((a) => a.con_lfs).map((a) => a.hilo.id)]);
   }
 
-  const pestanaDe = (id: number) => pestanas[id] ?? PESTANAS_PANEL.find((x) => x === recordado(`pestana.${id}`)) ?? "detalles";
-
-  function verPestana(id: number, cual: PestanaPanel) {
-    setPanel(true);
-    setPestanas((p) => ({ ...p, [id]: cual }));
-    recordar(`pestana.${id}`, cual);
-  }
-
   const deRama = (rama: string | null) => hilos.find((h) => h.padre === null && h.situacion === "Abierto" && h.copia && rama === `hilo/${h.copia.split(/[\\/]/).at(-1)}`);
 
   /** Lo que se pidió en GitHub llega a la caja del hilo que ya trabaja en esa rama, o al formulario de uno nuevo. */
@@ -632,18 +613,17 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     verHilo(suyo);
   }
 
-  const nombreDelProyecto = (h: Hilo) => datos?.proyectos.find((p) => p.id === h.proyecto)?.nombre ?? "";
-
   function irAProyecto(id: number) {
     setElegido(id);
     setFormulario(false);
     alPrincipal(id);
+    setParte("conversacion");
     alHilo();
   }
 
-  const verHiloDe = (id: number) => {
+  const verHiloDe = (id: number, cual?: ParteHilo) => {
     const suyo = datos?.hilos.find((h) => h.id === id);
-    if (suyo) verHilo(suyo);
+    if (suyo) verHilo(suyo, cual);
   };
 
   /** Lo que la agenda dice de un hilo que abrió, esté en el proyecto que esté. */
@@ -664,110 +644,214 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
 
   const alGuardado = (p: Proyecto) => setDatos((d) => d && { ...d, proyectos: agregarA(d.proyectos, p) });
 
+  /** Dónde vive cada pantalla del proyecto: su nombre arriba y sus cuatro partes. */
+  const marco = (valor: (typeof PARTES)[number]["id"] | null): Marco => ({
+    sobre: visible(proyecto!.nombre),
+    pestanas: (
+      <div className="app-partes">
+        <Pestanas
+          etiqueta={textos.pestanas.etiqueta}
+          opciones={PARTES.map((p) => ({ id: p.id, nombre: conPunto(p.nombre, espera[p.id] ?? false) }))}
+          valor={valor}
+          alElegir={(v) => {
+            // «Conversación» es la del proyecto, aunque hubiera un hilo abierto.
+            if (v === "hilo") irAProyecto(proyecto!.id);
+            else setVista(v);
+          }}
+        />
+        <Boton className="boton-icono" aria-label={textos.ajustes.delProyecto} title={textos.ajustes.delProyecto} aria-current={vista === "proyecto" || vista === "conectores" ? "page" : undefined} onClick={() => setVista("proyecto")}>
+          <SlidersHorizontal size={16} aria-hidden="true" />
+        </Boton>
+      </div>
+    ),
+  });
+  const abrirOtro = (
+    <Boton variante="principal" onClick={() => nuevoHilo()}>
+      <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
+    </Boton>
+  );
+
+  function inicio() {
+    const quien = (h: Hilo, marca: Marca, que: ReactNode) => <QuienPide.Provider value={{ figura: figuraDe(h, marca), quien: quienEs(h) }}>{que}</QuienPide.Provider>;
+    const piden: Pide[] = [
+      ...conPermisos.map((h) => ({ clave: `hilo-${h.id}`, nombre: `${proyectoDe(h.proyecto)}: ${nombreDe(h)}`, tarjetas: quien(h, "teNecesita", pedir(deHilo(h.id))) })),
+      ...enLista.filter((c) => c.piden > 0).map((c) => ({ clave: c.clave, nombre: `${c.proyecto}: ${c.nombre}`, tarjetas: <QuienPide.Provider value={{ quien: c.donde }}>{c.permisos}</QuienPide.Provider> })),
+      ...corridasQuePiden.map((c) => {
+        const suyo = todos.find((h) => h.id === c.hilo);
+        return { clave: `corrida-${c.id}`, nombre: `${proyectoDe(c.proyecto)}: ${visible(c.titulo)}`, tarjetas: suyo ? quien(suyo, "teNecesita", verCorrida(c)) : verCorrida(c) };
+      }),
+    ];
+    const porVer: PorVer[] = [
+      ...detenidos.map((h) => ({
+        clave: `hilo-${h.id}`,
+        nombre: nombreDe(h),
+        texto: h.estado.tipo === "Interrumpido" ? partes(h.estado.dato, h.ia ?? "Claude").titulo : "",
+        figura: figuraDe(h, "detenido"),
+        boton: textos.inicio.abrir,
+        alVer: () => verHilo(h),
+      })),
+      ...vigiasQuePiden.map(({ v, suyo }) => ({
+        clave: `vigia-${v.hilo}`,
+        nombre: nombreHilo(suyo),
+        texto: `${textos.vigia.numero(v.numero)}. ${textos.vigia.estado[v.estado](v.veces)}`,
+        figura: figuraDe(suyo, "detenido"),
+        boton: textos.inicio.abrir,
+        otra: <Boton onClick={() => void puente.soltarPull(v.hilo).catch((e) => setFallo(explicar(e)))}>{textos.vigia.dejar}</Boton>,
+        alVer: () => verHilo(suyo),
+      })),
+      ...comparacionesListas.map((c) => ({ clave: c.clave, nombre: c.nombre, texto: c.texto, figura: <FiguraAgente figura="circulo" marca="sinVer" />, boton: textos.inicio.comparar, alVer: c.alAbrir })),
+      ...sinVerTodavia.map((h) => ({ clave: `hilo-${h.id}`, nombre: nombreDe(h), texto: textos.estados.listo, hilo: h, figura: figuraDe(h, "sinVer"), boton: textos.inicio.revisar, alVer: () => verHilo(h) })),
+    ];
+    const solos: Solo[] = [
+      ...ordenar(todos.filter((h) => enMarcha(h) && !deHilo(h.id).length).map((h) => ({ hilo: h, ...marcaDe(h) }))).map(({ hilo: h, marca, texto }) => {
+        const c = enCorrida(h);
+        return {
+          clave: `hilo-${h.id}`,
+          nombre: esPrincipal(h) ? visible(proyectoDe(h.proyecto)) : nombreDe(h),
+          ia: h.ia,
+          texto: c ? comoVa(c, h).texto : (datos?.proyectos.length ?? 0) > 1 && !esPrincipal(h) ? `${texto}, ${textos.inicio.en(visible(proyectoDe(h.proyecto)))}` : texto,
+          figura: figuraDe(h, marca),
+          ...(c && { avance: { van: c.va, de: c.pasos.length } }),
+          alVer: () => verHilo(h),
+        };
+      }),
+      ...enLista.filter((c) => c.marca === "trabajando").map((c) => ({ clave: c.clave, nombre: c.nombre, ia: null, texto: textos.comparar.entreDos, figura: <FiguraAgente figura="circulo" marca="trabajando" />, alVer: c.alAbrir })),
+    ];
+    const chat = proyecto && hilosDe(proyecto).find(esPrincipal);
+    const puesta = proyecto && chat ? caja(proyecto, chat, chat.ia) : null;
+    return (
+      <Inicio
+        puente={puente}
+        cuantas={cuantos}
+        piden={piden}
+        porVer={porVer}
+        solos={solos}
+        despues={enEspera(encadenados)}
+        agenda={<Proxima puente={puente} proyectos={datos?.proyectos ?? []} ahora={ahora} alVer={() => setVista("agenda")} />}
+        aviso={
+          (fallo || nube.dato) && (
+            <>
+              {avisoFallo}
+              {nube.dato && <AvisoNube puente={puente} dato={nube.dato} alLeer={nube.olvidar} />}
+            </>
+          )
+        }
+        acciones={abrirOtro}
+        caja={
+          proyecto &&
+          chat &&
+          puesta?.eleccion && (
+            <Escribir
+              key={chat.id}
+              puente={puente}
+              hilo={chat}
+              eleccion={puesta.eleccion}
+              controles={puesta.controles}
+              marcador={textos.caja.pedirEn(visible(proyecto.nombre))}
+              // Desde aquí se empieza algo; lo que ya corre se detiene en su conversación.
+              trabajando={false}
+              borrador={borradores.current.get(chat.id) ?? ""}
+              alEscribir={(texto) => borradores.current.set(chat.id, texto)}
+              alDetener={() => {}}
+              alEnviado={() => irAProyecto(proyecto.id)}
+            />
+          )
+        }
+      />
+    );
+  }
+
   function principal() {
     if (vista === "ajustes")
       return (
         <Ajustes
           puente={puente}
-          alVolver={alHilo}
+          parte={parteDeAjustes}
+          alElegir={setParteDeAjustes}
           alCambiar={alAjustar}
+          extensiones={extensiones}
+          alCambiarExtensiones={setExtensiones}
+          alAbrirExtension={(cual) => setVista(VISTA_DE[cual])}
+          contrasenas={(suyo) => <Credenciales puente={puente} marco={suyo} />}
+          tope={<TopeDelMes gastos={gastos} alPoner={ponerTope} />}
+          version={versionNueva}
           alEncontrar={setVersionNueva}
           alVerVersion={() => setViendoVersion(true)}
-          key={String(aGuia)}
-          empieza={aGuia ? "ias" : "hilos"}
-          proyecto={proyecto && visible(proyecto.nombre)}
-          alVerProyecto={() => {
-            setFormulario(false);
-            setVista("proyecto");
-          }}
-          contrasenas={<Credenciales puente={puente} />}
-          ias={<GuiaCli motores={motores} alRevisar={revisarIas} />}
         />
       );
-    if (vista === "extensiones") return <Extensiones puente={puente} lista={extensiones} alCambiar={setExtensiones} alAjustar={alAjustar} alAbrir={(cual) => setVista(VISTA_DE[cual])} />;
     if (vista === "docker") return <Docker puente={puente} />;
     if (vista === "bases") return <Bases puente={puente} />;
-    if (vista === "motores")
+    if (vista === "instalar") return <GuiaCli key={porInstalar} motores={motores} empieza={porInstalar} alRevisar={revisarIas} alVolver={() => setVista(antesDeGuia ?? (datos?.proyectos.length ? "ias" : "inicio"))} />;
+    if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
+    if (formulario || !proyecto || !hilo)
       return (
-        <Motores
+        avisoFallo || (
+          <AgregarProyecto
+            puente={puente}
+            motores={motores}
+            ias={motores?.filter(usable).map((m) => m.ia) ?? []}
+            alRevisar={revisarIas}
+            alVerGuia={() => verGuia()}
+            alCancelar={datos.proyectos.length ? () => setFormulario(false) : null}
+            alAgregado={(nuevo) =>
+              void conHilo(nuevo).then(
+                () => {
+                  setFormulario(false);
+                  irAProyecto(nuevo.id);
+                },
+                (e) => {
+                  setFormulario(false);
+                  setFallo(explicar(e));
+                },
+              )
+            }
+          />
+        )
+      );
+    if (vista === "inicio") return inicio();
+    if (vista === "agenda")
+      return <Agenda marco={{ sobre: textos.inicio.titulo, pestanas: <Pestanas etiqueta={textos.inicio.titulo} opciones={[{ id: "inicio", nombre: textos.agenda.ahoraPestana }, { id: "agenda", nombre: textos.agenda.titulo }]} valor="agenda" alElegir={(v) => setVista(v as Vista)} /> }} puente={puente} proyectos={datos.proyectos} proyecto={proyecto.id} modosDe={(p) => paraPropuesta(p).modos(null)} hiloDe={deAgenda} conPipelines={conPipelines} encendida={conAgenda} ahora={ahora} />;
+    if (vista === "ias") {
+      return (
+        <TusIas
+          puente={puente}
           motores={motores}
           cuotas={cuotas}
           gastos={gastos}
-          alPonerTope={ponerTope}
-          actualizar={actualizarCuotas}
-          alVolver={alHilo}
-          alVerGuia={verGuia}
-          panel={
-            proyecto && (
-              <Relevo
-                key={proyecto.id}
-                puente={puente}
-                proyecto={proyecto}
-                motores={motores}
-                alGuardado={alGuardado}
-              />
-            )
-          }
-        />
-      );
-    if (datos && vista === "necesita") return <Necesita hilos={esperan} alAbrir={verHilo} aparte={[...enLista.filter((c) => c.piden > 0).map((c) => ({ ...c, texto: undefined })), ...corridasQuePiden, ...vigiasQuePiden]} />;
-    if (datos && vista === "marcha") return <EnMarcha hilos={marchando} alAbrir={verHilo} aparte={marchanDos} despues={enEspera(encadenados)} />;
-    if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
-    if (formulario)
-      return (
-        <AgregarProyecto
-          puente={puente}
-          ias={motores && motores.filter(usable).map((m) => m.ia)}
-          alRevisar={revisarIas}
-          alVerGuia={verGuia}
-          alCancelar={() => setFormulario(false)}
-          alAgregado={(nuevo) =>
-            void conHilo(nuevo).then(
-              () => {
-                setElegido(nuevo.id);
-                setFormulario(false);
-                // Si trae archivos para las IAs, es lo primero que se le enseña.
-                void puente.archivosDeIa(nuevo.id).then((d) => setVista(d.archivos.length ? "instrucciones" : "hilo"), alHilo);
-              },
-              (e) => {
-                setFormulario(false);
-                setFallo(explicar(e));
-              },
-            )
-          }
-        />
-      );
-    if (vista === "agenda")
-      return (
-        <Agenda
-          puente={puente}
-          proyectos={datos.proyectos}
-          proyecto={proyecto?.id ?? null}
-          modosDe={(p) => paraPropuesta(p).modos(null)}
-          hiloDe={deAgenda}
-          conPipelines={conPipelines}
-          encendida={conAgenda}
-          ahora={ahora}
-        />
-      );
-    if (vista === "consumo")
-      return (
-        <Consumo
-          key={`${proyecto?.id} ${consumoHilo}`}
-          puente={puente}
-          proyectos={datos.proyectos}
-          hilos={datos.hilos}
-          proyecto={proyecto?.id ?? null}
-          hilo={consumoHilo}
-          nombreDe={nombreDe}
-          nombreModelo={(id) => (motores ?? []).flatMap((m) => m.modelos).find((m) => m.id === id)?.nombre ?? id}
-          alIr={(id) => {
-            setElegido(id);
-            setVista("hilo");
+          sigue={(ia) => relevos(proyecto).find((otra) => otra.ia !== ia && otra.conCuota)?.ia ?? null}
+          actualizar={async () => {
+            revisarIas();
+            await actualizarCuotas();
+          }}
+          alInstalar={(ia) => verGuia(ia)}
+          nombreHilo={(id) => {
+            const suyo = datos.hilos.find((h) => h.id === id);
+            return suyo ? (esPrincipal(suyo) ? visible(proyectoDe(suyo.proyecto)) : nombreDe(suyo)) : id === 0 ? textos.instrucciones.enConsumo : textos.consumo.numerado(textos.consumo.hilo, String(id));
+          }}
+          alVerTodo={() => {
+            setConsumoDe({ proyecto: null, hilo: null });
+            setVista("consumo");
           }}
         />
       );
-    if (!proyecto || !hilo) return avisoFallo || <SinProyectos alAgregar={() => setFormulario(true)} />;
+    }
+    if (vista === "consumo")
+      return (
+        <Consumo
+          key={`${consumoDe.proyecto} ${consumoDe.hilo}`}
+          puente={puente}
+          proyectos={datos.proyectos}
+          hilos={datos.hilos}
+          {...consumoDe}
+          nombreDe={nombreDe}
+          nombreModelo={(id) => (motores ?? []).flatMap((m) => m.modelos).find((m) => m.id === id)?.nombre ?? id}
+          iaDe={(modelo) => motores?.find((m) => m.modelos.some((x) => x.id === modelo))?.ia ?? null}
+          alVerHilo={verHilo}
+          alVolver={() => (consumoDe.hilo === null ? setVista("ias") : alHilo())}
+          alIr={irAProyecto}
+        />
+      );
+    const agentesSuyos = agentes.enProyecto(proyecto.id);
     if (vista === "nuevo") {
       const principal = hilos.find(esPrincipal) ?? hilo;
       // Todavía no existe: sus elecciones se guardan aparte.
@@ -775,7 +859,7 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       return (
         <AbrirHilo
           key={`${proyecto.id} ${encargo?.titulo} ${conAgente}`}
-          agentes={agentes.lista.filter((a) => a.encendido)}
+          agentes={agentesSuyos.lista.filter((a) => a.encendido)}
           conAgente={conAgente}
           puente={puente}
           proyecto={proyecto}
@@ -785,17 +869,23 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
           controles={controles}
           proponer={sugerirTarea}
           pesar={sugerirNivel}
-          quienLoHaria={(suya) => <Respuesta eleccion={suya} nombreModelo={modeloDe} />}
+          nombreModelo={modeloDe}
+          pipelines={conPipelines ? suyosPipelines.map((p) => ({ id: p.id, nombre: visible(p.receta.nombre), detalle: textos.agenda.hasta(p.sin_parar) })) : []}
+          alIniciado={(c) => {
+            void corridas.releer(c.proyecto);
+            if (c.hilo === null) return setVista("pipelines");
+            setAbiertos((a) => ({ ...a, [c.proyecto]: c.hilo! }));
+            setParte("conversacion");
+            alHilo();
+          }}
+          preparar={<Preparar key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
           puesto={puesto}
           rivales={conComparar && eleccion ? paraPropuesta(proyecto).ias.filter((ia) => puede(motores?.find((m) => m.ia === ia), eleccion.modo)) : []}
           anteriores={[
             ...hilos.filter((h) => h.copia && h.padre === null && h.situacion === "Abierto").map((h) => ({ tras: { tipo: "Hilo" as const, dato: h.id }, nombre: nombreDe(h) })),
             ...encadenados.filter((e) => e.proyecto === proyecto.id).map((e) => ({ tras: { tipo: "Encadenado" as const, dato: e.id }, nombre: visible(e.titulo) })),
           ]}
-          alEncadenado={() => {
-            verHilo(principal);
-            verPestana(proyecto.id, "detalles");
-          }}
+          alEncadenado={() => setVista("trabajo")}
           alComparar={(c) => {
             setEncargo(null);
             setComparaciones((todas) => agregarA(todas, c));
@@ -829,19 +919,13 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     }
     if (vista === "comparar") {
       const cual = resuelta ?? comparaciones.find((c) => c.id === comparada);
-      if (!cual)
-        return (
-          <div className="proyectos-centro">
-            <p>{textos.comparar.noEsta}</p>
-            <Boton onClick={alHilo}>{textos.comparar.volver}</Boton>
-          </div>
-        );
+      if (!cual) return <Pantalla sobre={visible(proyecto.nombre)} dato={textos.comparar.noEsta} acciones={<Boton onClick={alHilo}>{textos.comparar.volver}</Boton>} />;
       return (
         <Comparar
           key={cual.id}
           puente={puente}
           comparacion={cual}
-          proyecto={datos.proyectos.find((p) => p.id === cual.proyecto)?.nombre ?? ""}
+          proyecto={proyectoDe(cual.proyecto)}
           permisos={enLista.find((c) => c.id === cual.id)?.permisos}
           repaso={repaso}
           alElegido={(c) => {
@@ -853,388 +937,358 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
         />
       );
     }
-    if (vista === "publicar" && hilo.copia)
+    if (vista === "entregar" && hilo.copia)
       return (
-        <Publicar
+        <Entregar
           key={hilo.id}
           puente={puente}
-          hilo={hilo.id}
+          hilo={hilo}
           nombre={nombreHilo(hilo)}
+          conGitHub={conGitHub}
+          conAgenda={conAgenda}
           alVolver={alHilo}
           alPublicado={(numero, repositorio) => {
             void acabarCorrida(proyecto.id, hilo.id).catch(() => {});
             setRepoGitHub((r) => ({ ...r, [proyecto.id]: repositorio }));
-            if (numero) setEnGitHub((g) => ({ ...g, [proyecto.id]: { tipo: "pull", numero } }));
-            setVista("github");
+            if (numero) setEnGitHub({ proyecto: proyecto.id, cual: { tipo: "pull", numero } });
+            setVista(numero ? "pull" : "trabajo");
           }}
         />
       );
-    if (vista === "nube" && conNube && hilo.copia)
-      return (
-        <Nube
-          key={hilo.id}
+    if (vista === "proyecto" || vista === "conectores") {
+      const suyo = { ...marco(null), sobre: textos.ajustes.partesProyecto.sobre(visible(proyecto.nombre)) };
+      const aparte = (
+        <Pestanas
+          etiqueta={textos.ajustes.partesProyecto.etiqueta}
+          opciones={[
+            { id: "proyecto", nombre: textos.ajustes.partesProyecto.permisos },
+            { id: "conectores", nombre: textos.ajustes.partesProyecto.conectores },
+          ]}
+          valor={vista}
+          alElegir={setVista}
+        />
+      );
+      return vista === "proyecto" ? (
+        <PermisosDelProyecto key={proyecto.id} puente={puente} marco={suyo} aparte={aparte} proyecto={proyecto} alGuardado={alGuardado} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />
+      ) : (
+        <Integraciones
+          key={proyecto.id}
+          marco={suyo}
+          aparte={aparte}
           puente={puente}
           proyecto={proyecto.id}
-          hilo={hilo.id}
-          nombre={nombreHilo(hilo)}
-          alVolver={alHilo}
-          alMandado={() => {
-            alHilo();
-            verPestana(proyecto.id, "terminal");
-          }}
+          ias={proyecto.reglas.ias}
+          instaladas={motores?.filter((m) => m.version).map((m) => m.ia) ?? []}
+          apagadas={!conCapacidades}
+          alVerGuia={verGuia}
         />
-      );
-    const cabecera = (
-      <header className="app-cabecera">
-        <h1 title={visible(proyecto.nombre)}>{proyecto.nombre}</h1>
-        <Pestanas
-          etiqueta={textos.pestanas.etiqueta}
-          opciones={marcada(PESTANAS.filter((p) => (conGitHub || p.id !== "github") && (p.id !== "pipelines" || conPipelines || corridas.lista.some((c) => c.proyecto === proyecto.id && sigue(c))))).map((p) => (p.id === "contexto" && memoria.recuerdos.length ? { id: p.id, nombre: <ConPregunta nombre={textos.pestanas.contexto} que={textos.memoria.hay} /> } : p))}
-          valor={enEquipo ? "equipo" : (vista as (typeof PESTANAS)[number]["id"])}
-          alElegir={(v) => {
-            // «Conversación» es la del proyecto, aunque hubiera un hilo abierto.
-            if (v === "hilo") alPrincipal(proyecto.id);
-            setVista(v === "equipo" ? "reparto" : v);
-          }}
-        />
-        {proteccion?.proyecto === proyecto.id && (
-          <Escudo
-            proteccion={proteccion.es}
-            alAbrir={() => {
-              setParteDelProyecto("aislamiento");
-              setVista("proyecto");
-            }}
-          />
-        )}
-        <Boton className="app-nuevo" onClick={() => nuevoHilo()}>
-          <GitBranchPlus size={16} aria-hidden="true" /> {textos.abrirHilo.abrir}
-        </Boton>
-        {vista === "hilo" && !panel && !traido && (
-          <Boton className="app-entorno" aria-label={textos.panel.ver} title={textos.panel.ver} onClick={() => setPanel(true)}>
-            <PanelRight size={16} aria-hidden="true" />
-          </Boton>
-        )}
-      </header>
-    );
-    if (vista === "proyecto")
-      return (
-        <>
-          {cabecera}
-          <AjustesProyecto
-            nombre={visible(proyecto.nombre)}
-            parte={parteDelProyecto}
-            alElegir={setParteDelProyecto}
-            permisos={<Reglas key={proyecto.id} puente={puente} proyecto={proyecto} abierto={proteccion?.proyecto === proyecto.id && proteccion.es.nivel === "Abierto"} alGuardado={alGuardado} />}
-            aislamiento={<Aislamiento key={proyecto.id} puente={puente} proyecto={proyecto} alCambiar={(es) => setProteccion({ proyecto: proyecto.id, es })} />}
-          />
-        </>
-      );
-    if (vista === "contexto")
-      return (
-        <>
-          {cabecera}
-          <Contexto
-            key={proyecto.id}
-            puente={puente}
-            proyecto={proyecto}
-            {...memoria}
-            nombreDe={(id) => {
-              const suyo = datos.hilos.find((h) => h.id === id);
-              return suyo ? nombreDe(suyo) : null;
-            }}
-            alEnsayar={
-              conComparar
-                ? (cual) => {
-                    setEnsayo(cual);
-                    setVista("ensayar");
-                  }
-                : null
-            }
-            alVerComparacion={(id) => void puente.unaComparacion(id).then((c) => {
-              setRepaso(true);
-              setComparada(id);
-              setResuelta(c);
-              setVista("comparar");
-            }, (e) => setFallo(explicar(e)))}
-          />
-        </>
-      );
-    if (vista === "github" && conGitHub) {
-      const cual = repoGitHub[proyecto.id] ?? null;
-      const repositorio = cual && proyecto.otros.includes(cual) ? cual : null;
-      return (
-        <>
-          {cabecera}
-          <GitHub
-            key={`${proyecto.id} ${repositorio}`}
-            puente={puente}
-            proyecto={proyecto.id}
-            repositorio={repositorio}
-            otros={
-              proyecto.otros.length > 0 && (
-                <Menu
-                  etiqueta={textos.repositorios.cual}
-                  valor={repositorio ?? ""}
-                  opciones={[proyecto.carpeta, ...proyecto.otros].map((c, i) => ({ id: i ? c : "", nombre: c.split(/[\\/]/).at(-1)! }))}
-                  alElegir={(c) => {
-                    setRepoGitHub((r) => ({ ...r, [proyecto.id]: c || null }));
-                    setEnGitHub(({ [proyecto.id]: _, ...resto }) => resto);
-                  }}
-                />
-              )
-            }
-            elegido={enGitHub[proyecto.id] ?? null}
-            alElegir={(cual) => setEnGitHub((g) => ({ ...g, [proyecto.id]: cual }))}
-            alPasar={pasar}
-            vigilar={(pull) => {
-              const suyo = conAgenda && deRama(pull.rama);
-              return suyo && <Vigilar puente={puente} hilo={suyo} nombre={nombreHilo(suyo)} numero={pull.numero} vigia={vigias.find((v) => v.hilo === suyo.id)} />;
-            }}
-          />
-        </>
       );
     }
+    if (vista === "contexto")
+      return (
+        <Contexto
+          key={proyecto.id}
+          marco={marco("contexto")}
+          puente={puente}
+          proyecto={proyecto}
+          alGuardado={alGuardado}
+          {...memoria}
+          nombreDe={(id) => {
+            const suyo = datos.hilos.find((h) => h.id === id);
+            return suyo ? nombreDe(suyo) : null;
+          }}
+          alEnsayar={
+            conComparar
+              ? (cual) => {
+                  setEnsayo(cual);
+                  setVista("ensayar");
+                }
+              : null
+          }
+          alVerComparacion={(id) =>
+            void puente.unaComparacion(id).then(
+              (c) => {
+                setRepaso(true);
+                setComparada(id);
+                setResuelta(c);
+                setVista("comparar");
+              },
+              (e) => setFallo(explicar(e)),
+            )
+          }
+          leido={archivosDeIa}
+          ias={paraLeer(proyecto)}
+          ahora={ahora}
+          alCambiarAgentes={() => void agentesSuyos.releer()}
+        />
+      );
+    const enEquipo = { ...marco("equipo"), sobre: textos.equipo.deProyecto(visible(proyecto.nombre)) };
     if (vista === "pipelines")
       return (
-        <>
-          {cabecera}
-          <Pipelines
-            key={`${proyecto.id} ${corridaAbierta}`}
+        <Pipelines
+          marco={enEquipo}
+          alVolver={() => setVista("equipo")}
+          key={proyecto.id}
+          puente={puente}
+          proyecto={proyecto}
+          corridas={corridas.lista.filter((c) => c.proyecto === proyecto.id)}
+          releer={corridas.releer}
+          hilos={hilos}
+          modos={paraPropuesta(proyecto).modos(null)}
+          ahora={ahora}
+          encendido={conPipelines}
+          permisos={(id) => pedir(deHilo(id))}
+          alVerHilo={verHiloDe}
+          alVerCambios={(id) => verHiloDe(id, "cambios")}
+          alPublicar={(id) => {
+            verHiloDe(id);
+            setVista("entregar");
+          }}
+        />
+      );
+    if (vista === "reparto")
+      return (
+        <Reparto
+          key={proyecto.id}
+          marco={enEquipo}
+          puente={puente}
+          proyecto={proyecto}
+          motores={motores}
+          nombreModelo={modeloDe}
+          alGuardado={alGuardado}
+          alVolver={() => setVista("equipo")}
+          alVerAprendido={() => setVista("aprendido")}
+        >
+          <Relevo key={`r${proyecto.id}`} puente={puente} proyecto={proyecto} motores={motores} alGuardado={alGuardado} />
+          <LoAprendido puente={puente} leido={aprendizaje} nombreModelo={modeloDe} alVerTodo={() => setVista("aprendido")} />
+        </Reparto>
+      );
+    if (vista === "aprendido")
+      return <Aprendizaje key={proyecto.id} marco={enEquipo} alVolver={() => setVista("reparto")} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />;
+    if (vista === "ayudantes")
+      return <Agentes key={proyecto.id} marco={enEquipo} alVolver={() => setVista("equipo")} puente={puente} usables={paraPropuesta(proyecto).ias} hilos={hilos} nombreDe={nombreDe} nombreModelo={modeloDe} alVer={verHilo} />;
+    if (vista === "equipo") {
+      const solo = proyecto.reglas.hilos === "Solo";
+      const ayudantes = hilos.filter((h) => h.padre !== null && h.situacion === "Abierto" && enMarcha(h)).length;
+      return (
+        <Oficios
+          key={proyecto.id}
+          marco={marco("equipo")}
+          puente={puente}
+          proyecto={proyecto.id}
+          ias={proyecto.reglas.ias}
+          agentes={agentesSuyos}
+          hilos={hilos}
+          nombreDe={nombreDe}
+          pideDe={(id) => deHilo(id)[0]}
+          alPedir={(a) => nuevoHilo(a.id)}
+          alVer={verHilo}
+          solo={{
+            encendido: solo,
+            alCambiar: () => void puente.cambiarReglas(proyecto.id, { ...proyecto.reglas, hilos: solo ? "ConPermiso" : "Solo" }).then(alGuardado, (e) => setFallo(explicar(e))),
+          }}
+          mas={[
+            { id: "reparto", nombre: textos.equipo.reparto, icono: Split, alElegir: () => setVista("reparto") },
+            { id: "ayudantes", nombre: textos.equipo.menu(ayudantes), icono: Users, alElegir: () => setVista("ayudantes") },
+          ]}
+        >
+          <Tarjeta
+            titulo={textos.equipo.siSeAgota}
+            pie={
+              <button type="button" className="enlace" onClick={() => setVista("reparto")}>
+                {textos.equipo.cambiarOrden}
+              </button>
+            }
+          >
+            <ol className="agentes-orden">
+              {proyecto.reglas.ias.map((ia, i) => (
+                <li key={ia} className={`ia-${ia}`}>
+                  {i > 0 && <ChevronRight size={16} aria-hidden="true" />}
+                  <span>
+                    <span className="punto" aria-hidden="true" /> {textos.ias[ia]}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Tarjeta>
+          <ResumenPipelines lista={suyosPipelines} alVer={() => setVista("pipelines")} />
+        </Oficios>
+      );
+    }
+    if (vista === "traer") return <Traer key={proyecto.id} marco={marco("trabajo")} puente={puente} proyecto={proyecto} ahora={ahora} alVolver={() => setVista("trabajo")} />;
+    if (vista === "trabajo" || vista === "pull") {
+      const cual = repoGitHub[proyecto.id] ?? null;
+      const repositorio = cual && proyecto.otros.includes(cual) ? cual : null;
+      if (vista === "pull" && conGitHub && enGitHub?.proyecto === proyecto.id)
+        return (
+          <EnDetalle
+            key={`${proyecto.id} ${repositorio} ${enGitHub.cual.tipo} ${enGitHub.cual.numero}`}
             puente={puente}
-            proyecto={proyecto}
-            corridas={corridas.lista.filter((c) => c.proyecto === proyecto.id)}
-            releer={corridas.releer}
-            hilos={hilos}
-            modos={paraPropuesta(proyecto).modos(null)}
-            ahora={ahora}
-            encendido={conPipelines}
-            abierta={corridaAbierta}
-            permisos={(id) => pedir(deHilo(id))}
-            alVerHilo={verHiloDe}
-            alVerCambios={(id) => {
-              verHiloDe(id);
-              verPestana(proyecto.id, "cambios");
-              setAmpliado(true);
-            }}
-            alPublicar={(id) => {
-              verHiloDe(id);
-              setVista("publicar");
+            marco={marco("trabajo")}
+            proyecto={proyecto.id}
+            repositorio={repositorio}
+            elegido={enGitHub.cual}
+            alPasar={pasar}
+            alVolver={() => setVista("trabajo")}
+            vigilar={(pull) => {
+              const suyo = conAgenda && deRama(pull.rama);
+              return suyo && <Vigilar puente={puente} hilo={suyo} numero={pull.numero} vigia={vigias.find((v) => v.hilo === suyo.id)} />;
             }}
           />
-        </>
-      );
-    if (enEquipo)
+        );
       return (
-        <>
-          {cabecera}
-          <Pestanas juntas etiqueta={textos.equipo.etiqueta} opciones={marcada(PARTES_EQUIPO)} valor={vista} alElegir={setVista} />
-          {vista === "reparto" ? (
-            <Reparto key={proyecto.id} puente={puente} proyecto={proyecto} motores={motores} nombreModelo={modeloDe} alGuardado={alGuardado} />
-          ) : vista === "integraciones" ? (
-            <Integraciones key={proyecto.id} puente={puente} proyecto={proyecto.id} ias={proyecto.reglas.ias} instaladas={motores?.filter((m) => m.version).map((m) => m.ia) ?? []} apagadas={!conCapacidades} alVerGuia={verGuia} />
-          ) : vista === "instrucciones" ? (
-            <ArchivosDeIa
-              key={proyecto.id}
+        <Trabajo
+          key={proyecto.id}
+          marco={marco("trabajo")}
+          puente={puente}
+          proyecto={proyecto}
+          hilos={hilos}
+          alAbrir={abrirHilo}
+          abrir={abrirOtro}
+          nombreDe={nombreDe}
+          alVer={verHilo}
+          alVerCambios={(h) => verHilo(h, "cambios")}
+          pideDe={(id) => deHilo(id)[0]}
+          ahora={ahora}
+          alTraer={() => setVista("traer")}
+          repositorios={<Repositorios puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
+          acciones={(h, nombre, alHecho) => <Acciones puente={puente} hilo={h} nombre={nombre} alHecho={alHecho} />}
+        >
+          {conGitHub && (
+            <EnGitHub
+              key={`${proyecto.id} ${repositorio}`}
               puente={puente}
-              proyecto={proyecto}
-              leido={archivosDeIa}
-              ias={paraLeer(proyecto)}
-              ahora={ahora}
-              alCambiarAgentes={() => void agentes.releer()}
+              proyecto={proyecto.id}
+              repositorio={repositorio}
+              otros={
+                proyecto.otros.length > 0 && (
+                  <Menu
+                    etiqueta={textos.repositorios.cual}
+                    valor={repositorio ?? ""}
+                    opciones={[proyecto.carpeta, ...proyecto.otros].map((c, i) => ({ id: i ? c : "", nombre: c.split(/[\\/]/).at(-1)! }))}
+                    alElegir={(c) => setRepoGitHub((r) => ({ ...r, [proyecto.id]: c || null }))}
+                  />
+                )
+              }
+              alElegir={(cual) => {
+                setEnGitHub({ proyecto: proyecto.id, cual });
+                setVista("pull");
+              }}
             />
-          ) : vista === "aprendizaje" ? (
-            <Aprendizaje key={proyecto.id} puente={puente} proyecto={proyecto} leido={aprendizaje} nombreModelo={modeloDe} />
-          ) : (
-            <Fragment key={proyecto.id}>
-              <Oficios
-                puente={puente}
-                proyecto={proyecto.id}
-                ias={proyecto.reglas.ias}
-                agentes={agentes}
-                hilos={hilos}
-                nombreDe={nombreDe}
-                pideDe={(id) => deHilo(id)[0]}
-                alPedir={(a) => nuevoHilo(a.id)}
-                alVer={verHilo}
-              />
-              <Agentes puente={puente} usables={paraPropuesta(proyecto).ias} hilos={hilos} nombreDe={nombreDe} nombreModelo={modeloDe} alVer={verHilo} />
-            </Fragment>
           )}
-        </>
+          <EmpiezanDespues puente={puente} lista={encadenados.filter((e) => e.proyecto === proyecto.id)} nombreDe={nombreTras} alAbierto={(a) => alAbiertos([a])} />
+        </Trabajo>
       );
-    if (vista === "trabajo")
-      return (
-        <>
-          {cabecera}
-          <Trabajo
-            key={proyecto.id}
+    }
+    return elHilo(proyecto, hilo);
+  }
+
+  /** El hilo elegido, o el chat del proyecto. */
+  function elHilo(proyecto: Proyecto, hilo: Hilo) {
+    const delHilo = deHilo(hilo.id);
+    const trabaja = hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso";
+    const corre = hilo.padre === null && corridas.lista.find((c) => c.hilo === hilo.id && sigue(c));
+    const sin = hilo.antes ? sinCuota(cuotas[hilo.antes], ahora) : null;
+    const padre = hilo.padre === null ? null : (hilos.find((h) => h.id === hilo.padre) ?? hilos.find(esPrincipal)!);
+    return (
+      <Resguardo key={hilo.id}>
+        <Trato.Provider
+          value={{
+            puente,
+            hilo: hilo.id,
+            ...paraPropuesta(proyecto),
+            alAbiertos,
+            alVer: verHiloDe,
+            delPlan,
+            esperan: encadenados.filter((e) => e.proyecto === proyecto.id),
+            nombreTras,
+            abriendo: proyecto.reglas.hilos === "Solo" && hilo.estado.tipo === "Trabajando",
+          }}
+        >
+          <VistaHilo
             puente={puente}
             proyecto={proyecto}
-            hilos={hilos}
-            alAbrir={abrirHilo}
-            alCrear={() => nuevoHilo()}
-            nombreDe={nombreDe}
-            alVer={verHilo}
-            alVerCambios={(h) => {
-              verHilo(h);
-              verPestana(h.proyecto, "cambios");
-              setAmpliado(true);
+            alGuardado={alGuardado}
+            hilo={hilo}
+            nombre={nombreDe(hilo)}
+            marco={marco("hilo")}
+            parte={parte}
+            alElegir={setParte}
+            conVista={conVista}
+            conTerminal={conTerminal}
+            conLfs={conLfs.includes(hilo.id)}
+            pide={delHilo[0]}
+            envio={caja(proyecto, hilo, hilo.ia).eleccion}
+            relevos={relevos(proyecto)}
+            agotada={hilo.antes && sin ? { ia: hilo.antes, hasta: sin.hasta } : null}
+            revisores={revisores(proyecto)}
+            avanzan={hilos.filter((h) => !esPrincipal(h) && enMarcha(h)).length}
+            pasos={corre && <FranjaPasos corrida={corre} />}
+            alVerConsumo={() => {
+              setConsumoDe({ proyecto: proyecto.id, hilo: hilo.id });
+              setVista("consumo");
             }}
-            pideDe={(id) => deHilo(id)[0]}
-            ahora={ahora}
-            traer={<Traer key={proyecto.id} puente={puente} proyecto={proyecto} ahora={ahora} />}
-            repositorios={<Repositorios key={proyecto.id} puente={puente} proyecto={proyecto} alGuardado={alGuardado} />}
-            acciones={(h, nombre, alHecho) => <Acciones puente={puente} hilo={h} nombre={nombre} alHecho={alHecho} />}
-          />
-        </>
-      );
-    return (
-      <>
-        {cabecera}
-        {!esPrincipal(hilo) && (
-          <div className="app-copia">
-            <Boton
-              aria-label={hilo.padre === null ? textos.trabajo.volver : textos.equipo.volver}
-              title={hilo.padre === null ? textos.trabajo.volver : textos.equipo.volver}
-              onClick={() => verHilo(hilos.find((h) => h.id === hilo.padre) ?? hilos.find(esPrincipal)!)}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-            </Boton>
-            <div>
-              <strong>{hilo.padre !== null ? nombreDe(hilo) : hilo.titulo ? nombreHilo(hilo) : nombreCopia({ carpeta: hilo.copia! })}</strong>
-              <small>
-                {traido ? textos.traer.cabecera : <>{textos.trabajo.hilo(proyecto.nombre)} <RamaDelHilo key={hilo.id} puente={puente} hilo={hilo} /></>}
-              </small>
-              {(hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && (
-                <small>{hilo.situacion === "Terminado" ? textos.abrirHilo.entregado : textos.abrirHilo.archivado}</small>
-              )}
-              {conLfs.includes(hilo.id) && <small>{textos.abrirHilo.conLfs}</small>}
-            </div>
-            <span className="app-entregar">
-              {traido && (
-                <Boton title={textos.traer.quitarDetalle} onClick={() => void puente.borrarHilo(hilo.id).then(() => verHilo(hilos.find(esPrincipal)!), (e) => setFallo(explicar(e)))}>
-                  {textos.traer.quitar}
-                </Boton>
-              )}
-              {conGitHub && hilo.padre === null && !traido && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
-                <Boton title={textos.publicar.botonDetalle} onClick={() => setVista("publicar")}>
-                  <GitPullRequestArrow size={16} aria-hidden="true" /> {textos.publicar.boton}
-                </Boton>
-              )}
-              {conNube && conGitHub && conTerminal && hilo.padre === null && !traido && hilo.situacion !== "Archivado" && hilo.estado.tipo === "Listo" && (
-                <Boton title={textos.nube.botonDetalle} onClick={() => setVista("nube")}>
-                  <CloudUpload size={16} aria-hidden="true" /> {textos.nube.boton}
-                </Boton>
-              )}
-              {hilo.padre === null && hilo.situacion === "Abierto" && hilo.ia && hilo.estado.tipo === "Listo" && (
-                <Boton title={textos.abrirHilo.entregarDetalle} onClick={() => setEntregando(hilo.id)}>
-                  {textos.abrirHilo.entregar}
-                </Boton>
-              )}
-              {hilo.padre === null && (hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && hilo.estado.tipo === "Listo" && (
-                <Boton title={textos.juntar.botonDetalle} onClick={() => setEntregando(hilo.id)}>
-                  {textos.juntar.boton}
-                </Boton>
-              )}
-            </span>
-          </div>
-        )}
-        {entregando === hilo.id && <Entregar key={hilo.id} puente={puente} hilo={hilo} alCerrar={() => setEntregando(null)} />}
-        {hilo.copia && !traido && <Librerias key={`librerias-${hilo.id}`} puente={puente} hilo={hilo} conTerminal={conTerminal} alVerTerminal={() => verPestana(proyecto.id, "terminal")} />}
-        {avisoFallo}
-        <div className="app-hilo">
-          <Resguardo key={hilo.id}>
-            <Trato.Provider value={{ puente, hilo: hilo.id, ...paraPropuesta(proyecto), alAbiertos, alVer: verHiloDe, delPlan, esperan: encadenados.filter((e) => e.proyecto === proyecto.id), nombreTras, abriendo: proyecto.reglas.hilos === "Solo" && hilo.estado.tipo === "Trabajando" }}>
-            <Conversacion
-              puente={puente}
-              hilo={hilo}
-              caja={(ultima) => caja(proyecto, hilo, ultima)}
-              relevos={relevos(proyecto)}
-              permisos={
-                <>
-                  <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
-                  <EscritorioIa key={`e${hilo.id}`} puente={puente} hilo={hilo.id} trabaja={hilo.estado.tipo === "Trabajando" || hilo.estado.tipo === "EsperaPermiso"} />
+            alEntregar={hilo.copia !== null && hilo.padre === null && !traido ? () => setVista("entregar") : null}
+            alBifurcar={async (turno) => {
+              const nombres = hilos.filter((h) => h.proyecto === hilo.proyecto).map((h) => h.titulo ?? "");
+              alAbierto(await puente.bifurcar(hilo.id, turno, otroCamino(hilo.titulo ?? textos.bifurcar.principal, nombres)));
+            }}
+            alIrse={() => irAProyecto(proyecto.id)}
+            alVolver={padre && (() => verHilo(padre))}
+            conversacion={{
+              caja: (ultima) => caja(proyecto, hilo, ultima),
+              relevos: relevos(proyecto),
+              permisos: (
+                <QuienPide.Provider value={{ franja: true, figura: figuraDe(hilo, "teNecesita") }}>
+                  {avisoFallo}
+                  <PaginaIa key={hilo.id} puente={puente} hilo={hilo.id} trabaja={trabaja} />
+                  <EscritorioIa key={`e${hilo.id}`} puente={puente} hilo={hilo.id} trabaja={trabaja} />
                   {pedir(delHilo)}
                   {corridas.lista.filter((c) => c.hilo === hilo.id && pide(c)).map(verCorrida)}
-                </>
-              }
-              hayPermiso={delHilo.length > 0}
-              nombreModelo={modeloDe}
-              LineaPermiso={LineaPermiso}
-              alRevisarIas={revisarIas}
-              corregir={({ turno, ...hecho }) => (
+                </QuienPide.Provider>
+              ),
+              hayPermiso: delHilo.length > 0,
+              nombreModelo: modeloDe,
+              LineaPermiso,
+              alRevisarIas: revisarIas,
+              corregir: ({ turno, ...hecho }) => (
                 <Corregir
                   key={turno}
                   puente={puente}
                   proyecto={proyecto}
                   {...hecho}
-                  otras={relevos(proyecto).map((r) => r.ia).filter((ia) => ia !== hecho.ia)}
+                  otras={relevos(proyecto)
+                    .map((r) => r.ia)
+                    .filter((ia) => ia !== hecho.ia)}
                   nombreModelo={modeloDe}
                   alElegir={(cambio) => elegir(hilo.id, cambio)}
                   alGuardado={alGuardado}
                 />
-              )}
-              alBifurcar={async (turno) => {
-                const nombres = hilos.filter((h) => h.proyecto === hilo.proyecto).map((h) => h.titulo ?? "");
-                alAbierto(await puente.bifurcar(hilo.id, turno, otroCamino(hilo.titulo ?? textos.bifurcar.principal, nombres)));
-              }}
-              donde={{ proyecto: visible(proyecto.nombre), hilo: esPrincipal(hilo) ? null : nombreDe(hilo) }}
-              borrador={borradores.current.get(hilo.id) ?? ""}
-              alEscribir={(texto) => borradores.current.set(hilo.id, texto)}
-              salto={salto?.hilo === hilo.id ? salto.turno : null}
-              alLlegar={() => setSalto(null)}
-            />
-            </Trato.Provider>
-          </Resguardo>
-          {panel && !traido && (
-            <PanelHilo
-              key={`panel-${hilo.id}`}
-              puente={puente}
-              proyecto={proyecto}
-              hilo={hilo}
-              pestana={pestanaDe(proyecto.id)}
-              esperan={enEspera(encadenados.filter((e) => e.proyecto === proyecto.id))}
-              cuantosEsperan={encadenados.filter((e) => e.proyecto === proyecto.id).length}
-              conVista={conVista}
-              conTerminal={conTerminal}
-              alElegir={(cual) => verPestana(proyecto.id, cual)}
-              ampliado={ampliado}
-              alAmpliar={() => setAmpliado(!ampliado)}
-              alCerrar={() => {
-                setPanel(false);
-                setAmpliado(false);
-              }}
-              envio={caja(proyecto, hilo, hilo.ia).eleccion}
-              relevos={relevos(proyecto)}
-              revisores={revisores(proyecto)}
-              hilos={enPanel()}
-              alVerHilo={verHilo}
-              alVerConsumo={() => {
-                setConsumoHilo(hilo.id);
-                setVista("consumo");
-              }}
-            />
-          )}
-        </div>
-      </>
+              ),
+              borrador: borradores.current.get(hilo.id) ?? "",
+              alEscribir: (texto) => borradores.current.set(hilo.id, texto),
+              salto: salto?.hilo === hilo.id ? salto.turno : null,
+              alLlegar: () => setSalto(null),
+            }}
+          />
+        </Trato.Provider>
+      </Resguardo>
     );
   }
 
-  // Alt+1 a Alt+5: las pestañas del panel. `code`, porque en Mac esas teclas escriben otra cosa.
-  const alPanel = vista === "hilo" && !formulario && proyecto ? proyecto.id : null;
-  const elegirPestana = useRef(verPestana);
-  elegirPestana.current = verPestana;
+  // Alt+1 a Alt+4: las partes del hilo. `code`, porque en Mac esas teclas escriben otra cosa.
+  const enHilo = vista === "hilo" && !formulario && !!proyecto;
   useEffect(() => {
-    if (alPanel === null) return;
+    if (!enHilo) return;
     const tecla = (e: KeyboardEvent) => {
-      const cual = e.altKey && !e.ctrlKey && !e.metaKey && PESTANAS_PANEL[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1];
-      if (!cual || (cual === "navegador" && !conVista)) return;
+      const cual = e.altKey && !e.ctrlKey && !e.metaKey && PARTES_HILO[Number(/^Digit([1-9])$/.exec(e.code)?.[1]) - 1];
+      if (!cual || (cual === "vista" && !conVista)) return;
       e.preventDefault();
-      elegirPestana.current(alPanel, cual);
+      setParte(cual);
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [alPanel, conVista]);
+  }, [enHilo, conVista]);
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
@@ -1248,132 +1302,80 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
   }, []);
 
   const abribles = (datos?.hilos ?? []).filter((h) => h.situacion !== "EnPapelera" && h.situacion !== "Vaciado");
+  const ir = (cual: Vista) => () => {
+    setFormulario(false);
+    setVista(cual);
+  };
+  const extensionVista = (Object.keys(VISTA_DE) as Extension[]).find((e) => VISTA_DE[e] === vista);
 
   // El de una corrida acaba en cada paso: de eso avisa la corrida.
-  const hiloListo = datos?.hilos.find((h) => h.id === listo && !corridas.lista.some((c) => c.hilo === h.id && sigue(c)));
+  const hiloListo = vista === "inicio" ? undefined : datos?.hilos.find((h) => h.id === listo && !enCorrida(h));
   return (
-    <div className="app" data-fondo={fondo}>
-      <aside className="app-barra">
-        <div className="app-marca">
-          <Simbolo />
-          {textos.app}
-        </div>
-        <nav className="app-accesos" aria-label={textos.barra.accesos}>
-          <button type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K" onClick={() => setBuscando(true)}>
-            <Search size={16} aria-hidden="true" />
-            {textos.buscar.boton}
-            <kbd>{textos.buscar.tecla}</kbd>
-          </button>
-          <button type="button" className={cuantos > 0 ? "urge" : undefined} aria-current={vista === "necesita" ? "page" : undefined} onClick={() => setVista("necesita")}>
-            <Inbox size={16} aria-hidden="true" />
-            {textos.necesita.titulo}
-            {cuantos > 0 && <span aria-label={textos.necesita.cuantos(cuantos)}>{cuantos}</span>}
-          </button>
-          <button type="button" aria-current={vista === "marcha" ? "page" : undefined} onClick={() => setVista("marcha")}>
-            <Activity size={16} aria-hidden="true" />
-            {textos.enMarcha.titulo}
-            {marchando.length + marchanDos.length > 0 && <span aria-label={textos.enMarcha.cuantos(marchando.length + marchanDos.length)}>{marchando.length + marchanDos.length}</span>}
-          </button>
-          <button
-            type="button"
-            aria-current={vista === "agenda" ? "page" : undefined}
-            onClick={() => {
-              setFormulario(false);
-              setVista("agenda");
-            }}
-          >
-            <Calendar size={16} aria-hidden="true" />
-            {textos.agenda.titulo}
-          </button>
-          <button
-            type="button"
-            aria-current={vista === "integraciones" ? "page" : undefined}
-            onClick={() => {
-              setFormulario(false);
-              setVista("integraciones");
-            }}
-          >
-            <Plug size={16} aria-hidden="true" />
-            {textos.equipo.integraciones}
-          </button>
-          <button type="button" aria-current={vista === "extensiones" ? "page" : undefined} onClick={() => setVista("extensiones")}>
-            <Blocks size={16} aria-hidden="true" />
-            {textos.extensiones.titulo}
-          </button>
-          {extensiones
-            .filter((e) => e.encendida)
-            .map(({ cual }) => {
-              const Icono = ICONOS[cual];
-              return (
-                <button key={cual} type="button" className="app-extension" aria-current={vista === VISTA_DE[cual] ? "page" : undefined} onClick={() => setVista(VISTA_DE[cual])}>
-                  <Icono size={16} aria-hidden="true" />
-                  {textos.extensiones.nombres[cual]}
-                </button>
-              );
+    <div className="app">
+      <Fondo {...apariencia} />
+      <Barra
+        cuantos={cuantos}
+        aqui={formulario ? null : vista === "inicio" || vista === "agenda" ? "inicio" : vista === "ajustes" ? "ajustes" : vista === "ias" || vista === "consumo" || vista === "instalar" ? "ias" : (extensionVista ?? null)}
+        alBuscar={() => setBuscando(true)}
+        alInicio={ir("inicio")}
+        alAjustes={() => {
+          setParteDeAjustes("general");
+          ir("ajustes")();
+        }}
+        alIas={ir("ias")}
+        extensiones={extensiones.filter((e) => e.encendida).map((e) => e.cual)}
+        alAbrirExtension={(cual) => ir(VISTA_DE[cual])()}
+        version={versionNueva?.version ?? null}
+        alVersion={() => setViendoVersion(true)}
+        ias={<MiniIas motores={motores} cuotas={cuotas} gastos={gastos} ahora={ahora} aqui={!formulario && (vista === "ias" || vista === "consumo" || vista === "instalar")} alAbrir={ir("ias")} />}
+        proyectos={
+          <BarraProyectos
+            proyectos={(datos?.proyectos ?? []).map((p) => {
+              const suyos = hilosDe(p).map((h) => ({ hilo: h, nombre: esPrincipal(h) ? "" : nombreHilo(h), pide: deHilo(h.id)[0] }));
+              return {
+                proyecto: p,
+                propios: suyos.filter(({ hilo: h }) => esPrincipal(h) || (h.padre !== null && h.situacion === "Abierto")),
+                hilos: suyos.filter(({ hilo: h }) => enBarra(h)),
+                comparaciones: enLista.filter((c) => c.deProyecto === p.id),
+              };
             })}
-        </nav>
-        <BarraProyectos
-          proyectos={(datos?.proyectos ?? []).map((p) => {
-            const suyos = hilosDe(p).map((h) => ({ hilo: h, nombre: esPrincipal(h) ? "" : nombreHilo(h), pide: deHilo(h.id)[0] }));
-            return {
-              proyecto: p,
-              propios: suyos.filter(({ hilo: h }) => esPrincipal(h) || (h.padre !== null && h.situacion === "Abierto")),
-              hilos: suyos.filter(({ hilo: h }) => enBarra(h)),
-              comparaciones: enLista.filter((c) => c.deProyecto === p.id),
-            };
-          })}
-          ahora={ahora}
-          elegido={formulario ? null : (proyecto?.id ?? null)}
-          hiloElegido={vista === "hilo" && hilo?.copia && hilo.padre === null ? hilo.id : null}
-          alElegirHilo={verHilo}
-          comparacionElegida={vista === "comparar" && !resuelta ? comparada : null}
-          alElegirComparacion={verComparacion}
-          alElegir={irAProyecto}
-          alAgregar={() => {
-            setFormulario(true);
-            setVista("hilo");
-          }}
-        />
-        <ListaMotores motores={motores} cuotas={cuotas} gastos={gastos} alAbrir={() => setVista("motores")} />
-        {versionNueva && (
-          <button type="button" className="app-ajustes app-version" aria-haspopup="dialog" onClick={() => setViendoVersion(true)}>
-            <Download size={16} aria-hidden="true" />
-            {textos.actualizaciones.aviso} <small>{versionNueva.version}</small>
-          </button>
-        )}
-        <button
-          type="button"
-          className="app-ajustes app-consumo"
-          aria-current={vista === "consumo" ? "page" : undefined}
-          onClick={() => {
-            setConsumoHilo(null);
-            setFormulario(false);
-            setVista("consumo");
-          }}
-        >
-          <ChartColumn size={16} aria-hidden="true" />
-          {textos.consumo.titulo}
-        </button>
-        <button type="button" className="app-ajustes" aria-current={vista === "ajustes" ? "page" : undefined} onClick={() => {
-            setAGuia(false);
-            setVista("ajustes");
-          }}>
-          <Settings size={16} aria-hidden="true" />
-          {textos.ajustes.titulo}
-        </button>
-      </aside>
+            enProyecto={!SUELTAS.includes(vista)}
+            elegido={formulario ? null : (proyecto?.id ?? null)}
+            hiloElegido={(vista === "hilo" || vista === "entregar") && hilo?.copia && hilo.padre === null ? hilo.id : null}
+            alElegirHilo={verHilo}
+            comparacionElegida={vista === "comparar" && !resuelta ? comparada : null}
+            alElegirComparacion={verComparacion}
+            alElegir={irAProyecto}
+            alAgregar={() => {
+              setFormulario(true);
+              setVista("hilo");
+            }}
+          />
+        }
+      />
       <main className="app-hoja">{principal()}</main>
       {buscando && datos && (
         <Buscar
           puente={puente}
           ahora={ahora}
           lugares={[
-            ...datos.proyectos.map((p) => ({ clave: `p${p.id}`, nombre: p.nombre, detalle: p.carpeta, alVer: () => irAProyecto(p.id) })),
-            ...abribles.filter((h) => !esPrincipal(h)).map((h) => ({ clave: `h${h.id}`, nombre: nombreDe(h), detalle: nombreDelProyecto(h), alVer: () => verHilo(h) })),
+            ...datos.proyectos.map((p) => ({ clave: `p${p.id}`, que: "proyecto" as const, nombre: p.nombre, detalle: p.carpeta, alVer: () => irAProyecto(p.id) })),
+            ...abribles.filter((h) => !esPrincipal(h)).map((h) => ({ clave: `h${h.id}`, que: "hilo" as const, nombre: nombreDe(h), detalle: proyectoDe(h.proyecto), alVer: () => verHilo(h) })),
+            ...datos.proyectos.map((p) => ({
+              clave: `a${p.id}`,
+              que: "pantalla" as const,
+              nombre: textos.ajustes.partesProyecto.sobre(p.nombre),
+              detalle: `${textos.ajustes.partesProyecto.permisos}, ${textos.ajustes.partesProyecto.conectores.toLowerCase()}`,
+              alVer: () => {
+                irAProyecto(p.id);
+                setVista("proyecto");
+              },
+            })),
+            { clave: "ajustes", que: "pantalla" as const, nombre: textos.ajustes.corto, detalle: Object.values(textos.ajustes.partes).join(", "), alVer: () => ir("ajustes")() },
           ]}
           nombreDe={(id) => {
             const suyo = abribles.find((h) => h.id === id);
-            return !suyo ? null : esPrincipal(suyo) ? nombreDelProyecto(suyo) : `${nombreDe(suyo)} · ${nombreDelProyecto(suyo)}`;
+            return !suyo ? null : esPrincipal(suyo) ? proyectoDe(suyo.proyecto) : `${nombreDe(suyo)} · ${proyectoDe(suyo.proyecto)}`;
           }}
           alVer={(id, turno) => {
             verHiloDe(id);
@@ -1396,8 +1398,9 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
       {hiloListo && !(vista === "hilo" && hilo?.id === listo) && (
         <AvisoListo
           key={hiloListo.id}
+          figura={figuraDe(hiloListo, "sinVer")}
           hilo={hiloListo}
-          nombre={esPrincipal(hiloListo) ? (datos!.proyectos.find((p) => p.id === hiloListo.proyecto)?.nombre ?? "") : nombreHilo(hiloListo)}
+          nombre={esPrincipal(hiloListo) ? proyectoDe(hiloListo.proyecto) : nombreHilo(hiloListo)}
           alAbrir={() => {
             setListo(null);
             verHilo(hiloListo);

@@ -1,4 +1,4 @@
-//! Contrato de `github`, versión 0.5.0. Usa el programa oficial `gh` con la sesión de la persona.
+//! Contrato de `github`, versión 0.6.0. Usa el programa oficial `gh` con la sesión de la persona.
 
 use crate::git::Cambios;
 use serde::{Deserialize, Serialize};
@@ -217,8 +217,6 @@ pub trait GitHub: Send + Sync {
     fn guardar(&self, copia: &Path, titulo: &str) -> Result<(), ErrorGitHub>;
     /// Sube la rama y, si trae `nuevo`, abre su pull request. `commit` es el que vio la persona.
     fn publicar(&self, copia: &Path, commit: &str, nuevo: Option<NuevoPull>) -> Result<Option<u64>, ErrorGitHub>;
-    /// En qué commit está esa rama en GitHub. `None`: no está.
-    fn en_el_servidor(&self, carpeta: &Path, rama: &str) -> Result<Option<String>, ErrorGitHub>;
     /// Baja lo de ese pull request para trabajar sobre él, y dice en qué commit quedó. No toca ninguna rama.
     fn traer(&self, carpeta: &Path, numero: u64) -> Result<String, ErrorGitHub>;
     fn comentar(&self, carpeta: &Path, numero: u64, texto: &str) -> Result<(), ErrorGitHub>;

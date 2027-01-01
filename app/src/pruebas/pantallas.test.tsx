@@ -13,7 +13,7 @@ const cuerpo = () => document.body.textContent ?? "";
 
 test("enviar manda lo escrito con lo elegido y se ve la respuesta", async () => {
   const usuario = userEvent.setup();
-  render(<App puente={crearPuenteSimulado()} />);
+  render(<App puente={crearPuenteSimulado()} vista="hilo" />);
   await usuario.type(await caja(), "hola{Enter}");
   expect(await screen.findByText(textos.simulado.contesta("hola"), {}, { timeout: 3000 })).toBeTruthy();
 });
@@ -21,13 +21,13 @@ test("enviar manda lo escrito con lo elegido y se ve la respuesta", async () => 
 test("Enter en la caja nunca aprueba, y el permiso no toma el foco", async () => {
   const usuario = userEvent.setup();
   const { puente, avisar } = doble({ estado: { tipo: "EsperaPermiso" } });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const campo = await caja();
   campo.focus();
   act(() => avisar({ tipo: "Permiso", dato: solicitud("git push") }));
   await screen.findByRole("button", { name: textos.permiso.permitir });
   expect(document.activeElement).toBe(campo);
-  expect(campo.placeholder).toBe(textos.caja.marcadorPausa);
+  expect(campo.placeholder).toBe(textos.caja.marcadorTrabajando);
   await usuario.keyboard("{Enter}otra cosa{Enter}");
   expect(puente.resolverPermiso).not.toHaveBeenCalled();
   expect(puente.enviar).toHaveBeenCalledOnce();
@@ -35,7 +35,7 @@ test("Enter en la caja nunca aprueba, y el permiso no toma el foco", async () =>
 
 test("el permiso enseña el comando exacto con sus caracteres invisibles", async () => {
   const { puente } = doble({ pendientes: [solicitud("git push \u202Eorigin\u3164")] });
-  const { container } = render(<App puente={puente} />);
+  const { container } = render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("button", { name: textos.permiso.permitir });
   expect(container.querySelector("pre")?.textContent).toBe("git push \\u{202E}origin\\u{3164}");
   expect(cuerpo()).toContain("Publicar siempre pregunta");
@@ -48,7 +48,7 @@ test("aprobar uno vencido lo dice, relee y no deja botones", async () => {
     puente.permisosPendientes.mockResolvedValue([]);
     throw { tipo: "Vencida" };
   });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: textos.permiso.permitir }));
   expect(await screen.findByText(textos.permiso.yaNo)).toBeTruthy();
   expect(screen.queryByRole("button", { name: textos.permiso.permitir })).toBeNull();
@@ -59,7 +59,7 @@ test("mientras se resuelve, los dos botones se apagan; en la historia queda una 
   const s = solicitud("git push");
   const { puente, avisar } = doble({ pendientes: [s], eventos: [ev(1, { tipo: "Permiso", dato: s })] });
   puente.resolverPermiso.mockImplementation(() => new Promise(() => {}));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: textos.permiso.negar }));
   expect(boton(textos.permiso.permitir).disabled).toBe(true);
   expect(boton(textos.permiso.negar).disabled).toBe(true);
@@ -74,7 +74,7 @@ test("mientras se resuelve, los dos botones se apagan; en la historia queda una 
 
 test("un permiso de otro proyecto se ve como «Te necesita»", async () => {
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")], pendientes: [solicitud("ls", 2)] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await caja();
   expect(within(boton(/^Dos/)).getByText(textos.estados.pide(textos.estados.que.Ejecutar))).toBeTruthy();
   expect(screen.queryByRole("button", { name: textos.permiso.permitir })).toBeNull();
@@ -89,7 +89,7 @@ test("un mensaje en cola se puede retirar; si ya salió, no alarma", async () =>
     puente.cola.mockResolvedValue([]);
     throw { tipo: "YaEnviado" };
   });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: textos.cola.noEnviar }));
   expect(puente.retirar).toHaveBeenCalledWith(5);
   await waitFor(() => expect(screen.queryByText("luego esto")).toBeNull());
@@ -99,7 +99,7 @@ test("un mensaje en cola se puede retirar; si ya salió, no alarma", async () =>
 test("mientras trabaja: Detener siempre, y Enviar solo con texto", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Trabajando" } });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const campo = await caja();
   expect(screen.queryByRole("button", { name: textos.caja.enviar })).toBeNull();
   await usuario.type(campo, "además");
@@ -122,7 +122,7 @@ test.each(interrupciones)("interrumpido, %s: dice qué pasó y deja continuar", 
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Interrumpido", dato: motivo } });
   puente.cola.mockResolvedValue([{ id: 5, autor: "Persona", envio: { texto: "pendiente", ia: null, modelo: null, esfuerzo: null, modo: "Auto" } }]);
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("button", { name: textos.interrumpido.continuar });
   await screen.findByText("pendiente");
   for (const parte of [...esperado, textos.interrumpido.colaGuardada]) expect(cuerpo()).toContain(parte);
@@ -134,7 +134,7 @@ test("eventos repetidos o desordenados no se duplican ni se descolocan", async (
   const { puente, avisar } = doble();
   let soltar!: (e: Evento[]) => void;
   puente.historia.mockReturnValue(new Promise((r) => (soltar = r)));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await waitFor(() => expect(puente.historia).toHaveBeenCalled());
   const manda = (e: Evento) => act(() => avisar({ tipo: "HiloEvento", dato: { hilo: 1, evento: e } }));
   manda(texto(3, "tres "));
@@ -147,7 +147,7 @@ test("eventos repetidos o desordenados no se duplican ni se descolocan", async (
 
 test("escucha antes de pedir la historia", async () => {
   const { puente } = doble();
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await waitFor(() => expect(puente.historia).toHaveBeenCalled());
   const antes = (f: { mock: { invocationCallOrder: number[] } }) => f.mock.invocationCallOrder.at(-1)!;
   expect(antes(puente.escuchar)).toBeLessThan(antes(puente.historia));
@@ -158,7 +158,7 @@ test("cambiar de proyecto mientras carga ignora la respuesta vieja", async () =>
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
   let soltar!: (e: Evento[]) => void;
   puente.historia.mockImplementation((hilo) => (hilo === 1 ? new Promise((r) => (soltar = r)) : Promise.resolve([texto(2, "soy dos")])));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await waitFor(() => expect(puente.historia).toHaveBeenCalled());
   await usuario.click(boton(/^Dos/));
   await act(async () => soltar([texto(1, "soy uno")]));
@@ -177,7 +177,7 @@ test("las acciones se juntan por turno e id, y los textos seguidos en una respue
       ev(6, { tipo: "AccionInicia", dato: { id: "a", que: "Leyó" } }, 2),
     ],
   });
-  const { container } = render(<App puente={puente} />);
+  const { container } = render(<App puente={puente} vista="hilo" />);
   await caja();
   await screen.findByText("Hola");
   expect(container.querySelectorAll(".accion")).toHaveLength(2);
@@ -187,23 +187,22 @@ test("las acciones se juntan por turno e id, y los textos seguidos en una respue
 test("sin confirmar la confianza no se registra, y cambiar de carpeta la pide otra vez", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ proyectos: [], motores: [motor(), motor({ ia: "Codex", modos: [] }), motor({ ia: "Antigravity", version: null })] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("heading", { name: textos.proyectos.vacio.titulo });
-  await usuario.click(within(screen.getByRole("main")).getByRole("button", { name: textos.proyectos.agregar }));
-  await usuario.click(boton(textos.proyectos.elegirCarpeta));
   const form = screen.getByRole("form", { name: textos.proyectos.agregar });
-  const registrar = within(form).getByRole<HTMLButtonElement>("button", { name: textos.proyectos.agregar });
-  expect(within(form).getByRole<HTMLInputElement>("textbox", { name: textos.proyectos.nombre }).value).toBe("tienda");
-  expect(within(form).getAllByRole("radio")).toHaveLength(1);
-  expect(registrar.disabled).toBe(true);
+  // Sin carpeta elegida no hay nada que confiar.
   fireEvent.submit(form);
   expect(puente.registrarProyecto).not.toHaveBeenCalled();
-
-  const confianza = within(form).getByRole<HTMLInputElement>("checkbox");
-  await usuario.click(confianza);
+  expect(screen.queryByRole("button", { name: textos.proyectos.confio })).toBeNull();
+  await usuario.click(boton(textos.proyectos.elegirCarpeta));
+  const registrar = boton(textos.proyectos.confio);
+  expect(within(form).getByRole<HTMLInputElement>("textbox", { name: textos.proyectos.nombre }).value).toBe("tienda");
+  // Lo que se confía está a la vista, con su advertencia, y elegir otra no registra nada.
+  expect(screen.getByRole("heading", { name: textos.proyectos.confias })).toBeTruthy();
+  expect(within(form).getByText(textos.proyectos.confianza)).toBeTruthy();
+  expect(screen.getAllByRole<HTMLInputElement>("radio").filter((r) => !r.disabled && r.getAttribute("aria-disabled") !== "true")).toHaveLength(1);
   await usuario.click(boton(textos.proyectos.otraCarpeta));
-  expect(confianza.checked).toBe(false);
-  await usuario.click(confianza);
+  expect(puente.registrarProyecto).not.toHaveBeenCalled();
   puente.registrarProyecto.mockRejectedValueOnce({ tipo: "CarpetaEnUso", dato: { proyecto: "Otro" } });
   await usuario.click(registrar);
   expect((await screen.findByRole("alert")).textContent).toContain("«Otro»");
@@ -214,36 +213,44 @@ test("sin confirmar la confianza no se registra, y cambiar de carpeta la pide ot
 
 test("la barra dice el estado de cada proyecto y de cada IA", async () => {
   const { puente, avisar } = doble({ motores: [motor(), motor({ ia: "Codex", version: null, problema: "Sin instalar" }), motor({ ia: "Antigravity", problema: "Falta bwrap" })] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await caja();
   const barra = within(screen.getByRole("complementary"));
-  for (const t of [textos.motores.noDisponible, "Sin instalar", "Falta bwrap"]) expect(await barra.findByText(t)).toBeTruthy();
   const estado = (e: Estado) => act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 1, estado: e } }));
   estado({ tipo: "Trabajando" });
   expect(barra.getByText(textos.estados.trabajando)).toBeTruthy();
   estado({ tipo: "Interrumpido", dato: { tipo: "Detenido" } });
   expect(barra.getByText(textos.estados.detenido.Detenido)).toBeTruthy();
+  await userEvent.click(barra.getByRole("button", { name: new RegExp(`^${textos.motores.tusIas}`) }));
+  for (const t of ["Sin instalar", "Falta bwrap"]) expect(await screen.findByText(t)).toBeTruthy();
 });
 
 test("solo se ofrecen los modos del motor, los esfuerzos en español y la elección se conserva", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await caja();
   const opciones = () => screen.getAllByRole("menuitemradio").map((o) => o.textContent);
-  await usuario.click(boton(/^Modo: Auto/));
+  const modo = new RegExp(`^${textos.menus.modo}`);
+  const quien = new RegExp(`^${textos.menus.quien}`);
+  await usuario.click(boton(modo));
   expect(opciones()).toEqual([expect.stringContaining("Plan"), expect.stringContaining("Auto")]);
   await usuario.keyboard("{Escape}");
-  expect(screen.queryByRole("button", { name: /^Esfuerzo/ })).toBeNull();
-  await usuario.click(boton(/^Modelo/));
+  const afinar = async () => {
+    await usuario.click(boton(quien));
+    await usuario.click(screen.getByRole("menuitem", { name: textos.menus.modeloYEsfuerzo }));
+  };
+  await afinar();
+  // Sin un modelo elegido no hay esfuerzos que ofrecer.
+  expect(opciones()).not.toContain("Bajo");
   await usuario.click(screen.getByRole("menuitemradio", { name: /Opus/ }));
-  await usuario.click(boton(/^Esfuerzo/));
-  expect(opciones()).toEqual([textos.esfuerzos.deSiempre, "Bajo", "Muy alto", "raro"]);
+  await afinar();
+  expect(opciones().slice(-4)).toEqual([textos.esfuerzos.deSiempre, "Bajo", "Muy alto", "raro"]);
   await usuario.click(screen.getByRole("menuitemradio", { name: "Muy alto" }));
 
   await usuario.click(boton(/^Dos/));
   await caja();
-  expect(boton(/^Modelo/).textContent).toContain("el de siempre");
+  expect(boton(quien).textContent).toBe("Claude");
   await usuario.click(boton(/^Uno/));
   await usuario.type(await caja(), "va{Enter}");
   expect(puente.enviar).toHaveBeenLastCalledWith(1, { texto: "va", ia: "Claude", modelo: "opus", esfuerzo: "xhigh", modo: "Auto" });
@@ -253,7 +260,7 @@ test("carga 200 y pide los anteriores al acercarse arriba, sin mover lo que se l
   const { puente } = doble();
   const ultimos = Array.from({ length: 200 }, (_, i) => texto(101 + i, `${101 + i} `, 2));
   puente.historia.mockImplementation(async (_h, antes) => (antes === null ? ultimos : [texto(100, "lo más viejo")]));
-  const { container } = render(<App puente={puente} />);
+  const { container } = render(<App puente={puente} vista="hilo" />);
   await waitFor(() => expect(cuerpo()).toContain("300"));
   expect(puente.historia).toHaveBeenCalledWith(1, null, 200);
 
@@ -274,7 +281,7 @@ test.each(["proyectos", "historia"] as const)("si falla %s, se dice y se puede r
   const usuario = userEvent.setup();
   const { puente } = doble({ eventos: [texto(1, "ya volvió")] });
   puente[metodo].mockRejectedValueOnce({ tipo: "Base", dato: "disco" });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: textos.fallo.reintentar }));
   expect(await screen.findByText("ya volvió")).toBeTruthy();
 });
@@ -283,16 +290,16 @@ test("se puede leer y escribir mientras se revisan las IAs", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ eventos: [texto(1, "ya estaba")] });
   puente.motores.mockReturnValue(new Promise(() => {}));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   expect(await screen.findByText("ya estaba")).toBeTruthy();
-  expect(screen.getByText(textos.motores.revisando)).toBeTruthy();
+  expect(screen.getByText(textos.motores.revisandoCorto)).toBeTruthy();
   await usuario.type(await caja(), "hola{Enter}");
   expect(puente.enviar).toHaveBeenCalledWith(1, { texto: "hola", ia: null, modelo: null, esfuerzo: null, modo: "Auto" });
 });
 
 test("si la IA del proyecto no está disponible, se dice y no hay caja", async () => {
   const { puente } = doble({ motores: [motor({ version: null, problema: "No está instalado.", modos: [] })] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   expect(await screen.findByRole("heading", { name: textos.hilo.sinIa("Claude") })).toBeTruthy();
   expect(screen.queryByRole("textbox")).toBeNull();
 });
@@ -300,7 +307,7 @@ test("si la IA del proyecto no está disponible, se dice y no hay caja", async (
 test("Detener sigue a la mano aunque la IA deje de estar disponible", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ estado: { tipo: "Trabajando" }, motores: [motor({ version: null, problema: "no respondió" })] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByText(textos.hilo.sinIa("Claude"));
   await usuario.click(boton(textos.caja.detener));
   expect(puente.detener).toHaveBeenCalledWith(1);
@@ -311,7 +318,7 @@ test("lo que se escribe mientras sale un envío queda como borrador", async () =
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
   let salio = () => {};
   puente.enviar.mockImplementation((_h, envio) => new Promise((r) => (salio = () => r({ id: 1, envio, autor: "Persona" }))));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.type(await caja(), "uno{Enter} y algo más");
   await act(async () => salio());
   await usuario.click(screen.getByRole("button", { name: /^Dos/ }));
@@ -322,7 +329,7 @@ test("lo que se escribe mientras sale un envío queda como borrador", async () =
 test("lo escrito no se pierde al cambiar de proyecto ni pasa al otro", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ proyectos: [proyecto(1, "Uno"), proyecto(2, "Dos")] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.type(await caja(), "a medias");
   await usuario.click(boton(/^Dos/));
   expect((await caja()).value).toBe("");

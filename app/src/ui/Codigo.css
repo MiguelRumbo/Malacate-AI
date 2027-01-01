@@ -10,7 +10,7 @@
 .codigo-tramo {
   width: max-content;
   min-width: 100%;
-  padding: 6px 0;
+  padding: 8px 0;
 }
 
 .codigo-tramo + .codigo-tramo {
@@ -19,7 +19,7 @@
 
 .codigo-linea {
   display: flex;
-  font: 400 12.5px/22px var(--letra-mono);
+  font: var(--codigo);
 }
 
 .codigo-linea.Mas {
@@ -37,8 +37,8 @@
 .codigo-linea > :first-child {
   flex: none;
   align-self: flex-start;
-  width: 48px;
-  padding: 0 8px 0 0;
+  width: 64px;
+  padding: 0 16px 0 0;
   border: 0;
   background: transparent;
   color: var(--tinta3);
@@ -74,7 +74,7 @@
 }
 
 .codigo-linea code {
-  padding-right: 12px;
+  padding-right: 16px;
   white-space: pre;
 }
 

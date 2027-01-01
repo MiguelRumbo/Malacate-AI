@@ -1,46 +1,77 @@
 .menu {
   position: relative;
+  flex: none;
 }
 
 .menu-boton {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 0;
+  gap: 8px;
+  min-height: 40px;
+  max-width: 280px;
+  padding: 0 8px;
+  border: 1px solid transparent;
   border-radius: var(--radio-boton);
   background: transparent;
-  font-size: 13px;
   cursor: pointer;
+}
+
+.menu-boton svg,
+.menu-lista svg {
+  flex: none;
+}
+
+.menu-boton > span:not(.punto) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-boton:hover,
 .menu-boton[aria-expanded="true"] {
-  background: var(--hundido);
+  background: var(--campo);
 }
 
 .menu-lista {
   position: absolute;
-  top: calc(100% + 6px);
+  top: calc(100% + 8px);
   left: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   width: max-content;
-  min-width: 200px;
-  max-width: 320px;
-  max-height: 50vh;
+  min-width: 240px;
+  max-width: 360px;
+  max-height: 60vh;
   padding: 7px;
   border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  background: var(--alzado);
+  border-radius: var(--radio-tarjeta);
+  background: var(--superficie);
+  box-shadow: 0 16px 48px var(--tono-sombra);
+  color: var(--tinta);
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.menu-lista > [role="menu"] {
+.menu-lista:focus {
+  outline: 0;
+}
+
+.menu-lista.a-la-derecha {
+  right: 0;
+  left: auto;
+}
+
+.menu-lista > [role="menu"],
+.menu-tramo {
   display: flex;
   flex-direction: column;
+}
+
+.menu-tramo + .menu-tramo {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--linea);
 }
 
 .menu-lista input {
@@ -48,53 +79,76 @@
   top: 0;
   z-index: 1;
   flex: none;
-  min-height: 34px;
-  margin-bottom: 4px;
-  padding: 0 8px;
+  min-height: 40px;
+  margin-bottom: 8px;
+  padding: 0 16px;
   border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--alzado);
-  font-size: 13px;
+  border-radius: var(--radio-bloque);
+  background: var(--superficie);
 }
 
 .menu-lista p {
   margin: 0;
-  padding: 8px;
-  color: var(--tinta3);
-  font-size: 13px;
+  padding: 8px 16px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .menu-lista.arriba {
   top: auto;
-  bottom: calc(100% + 6px);
+  bottom: calc(100% + 8px);
 }
 
 .menu-lista button {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 9px;
-  min-height: 34px;
-  padding: 6px 8px;
+  gap: 16px;
+  min-height: 40px;
+  padding: 8px 16px;
   border: 0;
-  border-radius: var(--radio-boton);
+  border-radius: var(--radio-bloque);
   background: transparent;
-  font-size: 13px;
-  line-height: 16px;
   text-align: left;
   cursor: pointer;
 }
 
+/* Va a la otra lista, o vuelve de ella: una línea lo separa de lo que se elige. */
+.menu-lista .menu-aparte {
+  position: relative;
+  margin-top: 16px;
+}
+
+.menu-lista .menu-aparte:first-child {
+  margin: 0 0 16px;
+}
+
+.menu-aparte::before {
+  position: absolute;
+  inset: -8px 0 auto;
+  border-top: 1px solid var(--linea);
+  content: "";
+}
+
+.menu-aparte:first-child::before {
+  inset: auto 0 -8px;
+}
+
 .menu-grupo {
-  padding: 8px 8px 2px;
-  color: var(--tinta3);
-  font-size: 12px;
+  padding: 8px 16px;
+  color: var(--tinta2);
+  font: var(--t13);
+  font-weight: 700;
 }
 
 .menu-lista button:hover:enabled,
 .menu-lista button:focus-visible,
 .menu-lista button[aria-checked="true"] {
-  background: var(--hundido);
+  background: var(--campo);
+}
+
+.menu-lista button[aria-checked="true"] .menu-texto {
+  font-weight: 700;
 }
 
 .menu-lista button:focus-visible {
@@ -102,7 +156,7 @@
 }
 
 .menu-lista button:disabled {
-  color: var(--tinta3);
+  color: var(--tinta2);
   cursor: default;
 }
 
@@ -110,12 +164,13 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .menu-texto small {
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 @media (prefers-reduced-motion: no-preference) {

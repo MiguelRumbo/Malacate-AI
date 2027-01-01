@@ -1,16 +1,15 @@
 import { ArrowDown, GitFork } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { Envio, Evento, Hilo, Ia, Tarea } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
-import { Anillo } from "../../ui/Anillo";
 import { AvisoEstado } from "../../ui/AvisoEstado";
 import { Boton } from "../../ui/Boton";
-import { CajaEscribir } from "../../ui/CajaEscribir";
 import { MensajePersona } from "../../ui/MensajePersona";
 import { Riel } from "../../ui/Riel";
 import { RielMiniatura } from "../../ui/RielMiniatura";
-import { Imagenes, useImagenes } from "./Imagenes";
+import { Escribir } from "./Escribir";
+import { Imagenes } from "./Imagenes";
 import { Ocupado } from "./Ocupado";
 import { EsperaCuota, EsperaLugar, Interrumpido } from "./Interrumpido";
 import { Abiertas } from "./trato";
@@ -19,6 +18,8 @@ import { useHilo } from "./useHilo";
 import "./hilos.css";
 
 const t = textos.hilo;
+/** Desde aquí se ofrece liberar espacio, sin que la persona lo busque. */
+const CASI_LLENA = 90;
 
 type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   puente: Puente;
@@ -31,17 +32,29 @@ type Props = Pick<PropsTurno, "nombreModelo" | "LineaPermiso"> & {
   hayPermiso: boolean;
   alRevisarIas: () => void;
   /** Para corregir lo que decidió el reparto en el último turno. */
-  corregir: (hecho: { turno: number; ia: Ia; tarea: Tarea }) => ReactNode;
   /** Abre otro hilo desde ese turno. */
-  alBifurcar: (turno: number) => Promise<void>;
-  /** A quién le llega lo que se escribe. Sin `hilo`, al chat del proyecto. */
-  donde: { proyecto: string; hilo: string | null };
+  alBifurcar: (turno: number) => void;
+  corregir: (hecho: { turno: number; ia: Ia; tarea: Tarea }) => ReactNode;
+  /** Lo que ofrece el menú «Más» depende de lo que hay en la conversación. */
+  alSaber: (sabe: Sabe) => void;
+  /** La persona se puso a leer lo de arriba: necesita más lugar. */
+  alSubir: () => void;
+  /** Se pidió ver qué ocupa la conversación. */
+  viendoEspacio: boolean;
+  alVerEspacio: (si: boolean) => void;
+  /** Lo que dice la caja vacía. */
+  marcador: string;
+  /** Lo que va entre la conversación y los permisos: faltan librerías, deshacer. */
+  avisos?: ReactNode;
   /** El turno que la persona buscó: la vista va ahí, aunque haya que cargar lo de antes. */
   salto?: number | null;
   alLlegar?: () => void;
   borrador: string;
   alEscribir: (texto: string) => void;
 };
+
+/** El último turno, del que puede salir otro camino, y cuánto ocupa la conversación. */
+export type Sabe = { turno: number | null; ocupa: number | null; vacio: boolean };
 
 function porTurnos(eventos: Evento[]) {
   const turnos = new Map<number, Evento[]>();
@@ -69,12 +82,11 @@ function turnoEn(vista: HTMLElement) {
   return todos.length ? Number(todos[desde]!.dataset.turno) : null;
 }
 
-export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, salto = null, alLlegar, ...props }: Props) {
+export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso, salto = null, alLlegar, alSaber, alSubir, viendoEspacio, alVerEspacio, avisos, ...props }: Props) {
   const { eventos, cola, cargado, error, reintentar, quedan, falloAnteriores, cargarAnteriores, releerCola } = useHilo(puente, hilo.id);
   const turnos = useMemo(() => porTurnos(eventos), [eventos]);
   const rayas = useMemo(() => turnos.map(([turno, suyos]) => ({ turno, ia: iaDe(suyos) })), [turnos]);
   const abiertas = eventos.flatMap(({ contenido: c }) => (c.tipo === "PropuestaAbierta" ? [c.dato.propuesta] : [])).join(",");
-  const imagenes = useImagenes(puente, hilo.proyecto);
   const [fallo, setFallo] = useState<string | null>(null);
   const [lejos, setLejos] = useState(false);
   const [aLaVista, setALaVista] = useState<number | null>(null);
@@ -90,10 +102,11 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     .filter(([, delTurno]) => iaDe(delTurno) === ia)
     .flatMap(([, delTurno]) => delTurno.flatMap(({ contenido: c }) => (c.tipo === "Contexto" ? [c.dato] : c.tipo === "EspacioLiberado" ? [null] : [])))
     .at(-1);
-  const [viendoEspacio, setViendoEspacio] = useState(false);
-
+  const ocupa = contexto?.ventana ? Math.min(100, Math.round((contexto.usados / contexto.ventana) * 100)) : null;
   const vacio = cargado && !eventos.length && !cola.length && !hayPermiso && estado === "Listo";
   const primero = eventos[0]?.numero;
+  const turno = turnos.at(-1)?.[0] ?? null;
+  useEffect(() => alSaber({ turno, ocupa, vacio }), [turno, ocupa, vacio]);
 
   // Al final, la vista sigue lo nuevo; si la persona subió, no se mueve lo que está leyendo.
   useLayoutEffect(() => {
@@ -120,6 +133,7 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
     alFinal.current = v.scrollHeight - v.scrollTop - v.clientHeight < 40;
     antes.current.alto = v.scrollHeight;
     setLejos(!alFinal.current);
+    if (!alFinal.current) alSubir();
     if (quedan && !falloAnteriores && v.scrollTop < 200) void cargarAnteriores();
     if (turnos.length > 8) setALaVista(turnoEn(v));
   }
@@ -160,174 +174,160 @@ export function Conversacion({ puente, hilo, caja, relevos, permisos, hayPermiso
   const hecho = turnos.at(-1)?.[1].find((e) => e.contenido.tipo === "Inicio")?.contenido;
   const corrige = hecho?.tipo === "Inicio" && hecho.dato.tarea && hilo.copia !== null && hilo.padre === null && !enMarcha ? { ia: hecho.dato.ia, tarea: hecho.dato.tarea } : null;
 
-  const [bifurcando, setBifurcando] = useState(false);
-  async function bifurcar(turno: number) {
-    setBifurcando(true);
-    await pedir(() => props.alBifurcar(turno));
-    setBifurcando(false);
-  }
-
   const detener = () => void pedir(() => puente.detener(hilo.id), "SinTurno");
 
   return (
-    <section className={`hilo ${vacio ? "vacio" : ""}`} aria-label={t.conversacion}>
-      <p className="solo-lectores" role="status">
-        {t.estado[estado]}
-      </p>
-      <RielMiniatura turnos={rayas} aLaVista={aLaVista ?? rayas.at(-1)?.turno ?? null} alIr={irA} />
-      <div className="hilo-vista" ref={vista} onScroll={alDesplazar}>
-        <div className="hilo-columna">
-          {error ? (
-            <div className="hilo-fallo" role="alert">
-              <p>
-                {textos.fallo.cargar} {error}
+    <div className={`hilo ${vacio ? "vacio" : ""}`}>
+      <section className="vidrio denso hilo-hoja" aria-label={t.conversacion}>
+        <p className="solo-lectores" role="status">
+          {t.estado[estado]}
+        </p>
+        <RielMiniatura turnos={rayas} aLaVista={aLaVista ?? rayas.at(-1)?.turno ?? null} alIr={irA} />
+        <div className="hilo-vista" ref={vista} onScroll={alDesplazar}>
+          <div className="hilo-columna">
+            {error ? (
+              <div className="hilo-fallo" role="alert">
+                <p>
+                  {textos.fallo.cargar} {error}
+                </p>
+                <Boton onClick={reintentar}>{textos.fallo.reintentar}</Boton>
+              </div>
+            ) : (
+              !cargado && <p className="hilo-nota">{t.cargando}</p>
+            )}
+            {vacio && <p className="hilo-nota">{t.nuevo.detalle}</p>}
+            {falloAnteriores && (
+              <p className="hilo-alerta" role="alert">
+                {textos.fallo.anteriores}
               </p>
-              <Boton onClick={reintentar}>{textos.fallo.reintentar}</Boton>
-            </div>
-          ) : (
-            !cargado && <p className="hilo-nota">{t.cargando}</p>
-          )}
-          {vacio && (
-            <div className="hilo-nuevo">
-              <h2>{t.nuevo.titulo}</h2>
-              <p>{t.nuevo.detalle}</p>
-            </div>
-          )}
-          {falloAnteriores && (
-            <p className="hilo-alerta" role="alert">
-              {textos.fallo.anteriores}
-            </p>
-          )}
-          {quedan && <Boton onClick={() => void cargarAnteriores()}>{t.anteriores}</Boton>}
-          <Abiertas.Provider value={abiertas}>
-          {turnos.map(([turno, delTurno], i) => (
-            <div key={turno} data-turno={turno}>
-            <Turno
-              eventos={delTurno}
-              plegado={i < turnos.length - 1}
-              puente={puente}
-              deOtraIa={i === 0 && !quedan && hilo.padre !== null}
-              seguido={
-                i < turnos.length - 1 ? siguio(turnos[i + 1]![1]) : estado === "EsperaCuota"
-              }
-              nombreModelo={props.nombreModelo}
-              LineaPermiso={props.LineaPermiso}
-            />
-            {corrige && i === turnos.length - 1 && (
-              <Riel ia={corrige.ia} trabajando={false}>
-                {props.corregir({ turno, ...corrige })}
+            )}
+            {quedan && <Boton onClick={() => void cargarAnteriores()}>{t.anteriores}</Boton>}
+            <Abiertas.Provider value={abiertas}>
+              {turnos.map(([turno, delTurno], i) => (
+                <div key={turno} data-turno={turno}>
+                  {/* Desde el último se hace en «Más». */}
+                  {i < turnos.length - 1 && hilo.padre === null && hilo.situacion !== "Traido" && !siguio(turnos[i + 1]![1]) && (
+                    <button type="button" className="turno-camino" aria-label={textos.bifurcar.accion} title={textos.bifurcar.detalle} onClick={() => props.alBifurcar(turno)}>
+                      <GitFork size={16} aria-hidden="true" />
+                    </button>
+                  )}
+                  <Turno
+                    eventos={delTurno}
+                    plegado={i < turnos.length - 1 || !enMarcha}
+                    puente={puente}
+                    deOtraIa={i === 0 && !quedan && hilo.padre !== null}
+                    seguido={i < turnos.length - 1 ? siguio(turnos[i + 1]![1]) : estado === "EsperaCuota"}
+                    nombreModelo={props.nombreModelo}
+                    LineaPermiso={props.LineaPermiso}
+                  />
+                  {corrige && i === turnos.length - 1 && (
+                    <Riel ia={corrige.ia} trabajando={false}>
+                      {props.corregir({ turno, ...corrige })}
+                    </Riel>
+                  )}
+                </div>
+              ))}
+            </Abiertas.Provider>
+            {(cola.length > 0 || estado === "Trabajando") && (
+              <Riel ia={iaDe(turnos.at(-1)?.[1] ?? [])} trabajando={estado === "Trabajando"}>
+                {cola.map((m) => (
+                  <MensajePersona
+                    key={m.id}
+                    texto={m.envio.texto}
+                    imagenes={m.envio.imagenes && <Imagenes puente={puente} ids={m.envio.imagenes} />}
+                    pie={
+                      <>
+                        {m.autor !== "Persona" && <small>{m.autor === "Principal" ? textos.hilosSolos.delPrincipal : textos.hilosSolos.retoma}</small>}
+                        {m.autor === "Persona" && estado === "Trabajando" && <small>{textos.seguido.enCola}</small>}
+                        <Boton
+                          onClick={() =>
+                            void pedir(async () => {
+                              try {
+                                await puente.retirar(m.id);
+                              } finally {
+                                await releerCola();
+                              }
+                            }, "YaEnviado")
+                          }
+                        >
+                          {textos.cola.noEnviar}
+                        </Boton>
+                      </>
+                    }
+                  />
+                ))}
               </Riel>
             )}
-            {hilo.padre === null && hilo.situacion !== "Traido" && (i < turnos.length - 1 ? !siguio(turnos[i + 1]![1]) : !enMarcha) && (
-              <button type="button" className="hilo-bifurcar" disabled={bifurcando} title={textos.bifurcar.detalle} onClick={() => void bifurcar(turno)}>
-                <GitFork size={13} aria-hidden="true" />
-                {textos.bifurcar.accion}
-              </button>
-            )}
-            </div>
-          ))}
-          </Abiertas.Provider>
-          {/* Siempre montado: el aviso de un permiso no se pierde aunque no quede nada que enseñar. */}
-          <Riel ia={iaDe(turnos.at(-1)?.[1] ?? [])} trabajando={estado === "Trabajando"}>
-            {permisos}
-            {hilo.estado.tipo === "Interrumpido" && (
-              <Interrumpido
-                motivo={hilo.estado.dato}
-                ia={ultima ?? ia}
-                hayCola={cola.length > 0}
-                otras={relevos.filter((r) => r.ia !== (ultima ?? ia))}
-                alContinuar={(otra) => void pedir(() => puente.continuar(hilo.id, otra))}
-              />
-            )}
-            {hilo.estado.tipo === "EsperaCuota" && <EsperaCuota {...hilo.estado.dato} hayCola={cola.length > 0} alCancelar={detener} />}
-            {estado === "EsperaLugar" && <EsperaLugar ia={ultima ?? ia} alCancelar={detener} />}
-            {cola.map((m) => (
-              <MensajePersona
-                key={m.id}
-                texto={m.envio.texto}
-                imagenes={m.envio.imagenes && <Imagenes puente={puente} ids={m.envio.imagenes} />}
-                pie={
-                  <>
-                  {m.autor !== "Persona" && <small>{m.autor === "Principal" ? textos.hilosSolos.delPrincipal : textos.hilosSolos.retoma}</small>}
-                  {m.autor === "Persona" && estado === "Trabajando" && <small>{textos.seguido.enCola}</small>}
-                  <Boton
-                    onClick={() =>
-                      void pedir(async () => {
-                        try {
-                          await puente.retirar(m.id);
-                        } finally {
-                          await releerCola();
-                        }
-                      }, "YaEnviado")
-                    }
-                  >
-                    {textos.cola.noEnviar}
-                  </Boton>
-                  </>
-                }
-              />
-            ))}
-          </Riel>
+          </div>
         </div>
-      </div>
-
-      <div className="hilo-pie">
-        {viendoEspacio && <Ocupado key={ia} puente={puente} hilo={hilo.id} ia={ia} enMarcha={enMarcha} alCerrar={() => setViendoEspacio(false)} />}
         {lejos && (
           <Boton className="hilo-al-final" onClick={irAlFinal}>
-            <ArrowDown size={14} aria-hidden="true" />
+            <ArrowDown size={16} aria-hidden="true" />
             {t.irAlFinal}
           </Boton>
         )}
+      </section>
+
+      {/* Siempre montado: el aviso de un permiso no se pierde aunque no quede nada que enseñar. */}
+      <div className="hilo-franjas">
+        {avisos}
+        {permisos}
+        {hilo.estado.tipo === "Interrumpido" && (
+          <Interrumpido
+            motivo={hilo.estado.dato}
+            ia={ultima ?? ia}
+            hayCola={cola.length > 0}
+            otras={relevos.filter((r) => r.ia !== (ultima ?? ia))}
+            alContinuar={(otra) => void pedir(() => puente.continuar(hilo.id, otra))}
+          />
+        )}
+        {hilo.estado.tipo === "EsperaCuota" && <EsperaCuota {...hilo.estado.dato} hayCola={cola.length > 0} alCancelar={detener} />}
+        {estado === "EsperaLugar" && <EsperaLugar ia={ultima ?? ia} alCancelar={detener} />}
+        {viendoEspacio && <Ocupado key={ia} puente={puente} hilo={hilo.id} ia={ia} enMarcha={enMarcha} alCerrar={() => alVerEspacio(false)} />}
+        {!viendoEspacio && ocupa !== null && ocupa >= CASI_LLENA && !enMarcha && (
+          <section className="vidrio medio hilo-casi" aria-label={textos.contexto.casiLlena}>
+            <div className="renglon-texto">
+              <strong>{textos.contexto.casiLlena}</strong>
+              <small>{textos.contexto.casiLlenaDetalle}</small>
+            </div>
+            <Boton onClick={() => alVerEspacio(true)}>{textos.contexto.liberar}</Boton>
+          </section>
+        )}
         {fallo && (
-          <p className="hilo-alerta" role="alert">
+          <p className="hilo-alerta vidrio denso" role="alert">
             {fallo}
           </p>
         )}
-        {eleccion ? (
-          <CajaEscribir
-            alEnviar={async (texto) => {
-              if (imagenes.cargando) throw { tipo: "ImagenInvalida", dato: textos.imagenes.cargando };
-              const van = imagenes.puestas;
-              await puente.enviar(hilo.id, { texto: texto.trim() ? texto : textos.imagenes.sola(van.length), ...eleccion, ...(van.length && { imagenes: van }) });
-              imagenes.quitar(van);
-              irAlFinal();
-            }}
-            trabajando={enMarcha}
-            alDetener={detener}
-            adjuntos={imagenes.bandeja}
-            sinTexto={imagenes.puestas.length > 0}
-            alPegarArchivos={(archivos) => void (archivos.length ? imagenes.poner(archivos) : imagenes.ponerCopiada())}
-            controles={
-              <>
-                {imagenes.boton}
-                {controles}
-                <button type="button" className="ocupado-boton" aria-expanded={viendoEspacio} title={textos.contexto.abrir} onClick={() => setViendoEspacio(!viendoEspacio)}>
-                  <Anillo usados={contexto?.usados ?? null} ventana={contexto?.ventana ?? null} />
-                </button>
-              </>
-            }
-            estado={estado === "EsperaPermiso" ? t.pausa : estado === "Trabajando" || estado === "EsperaCuota" || estado === "EsperaLugar" ? t.estado[estado] : undefined}
-            marcador={estado === "EsperaPermiso" ? textos.caja.marcadorPausa : (enMarcha ? textos.caja.agregarEn : textos.caja.pedirEn)(props.donde.proyecto, props.donde.hilo)}
-            explicar={(e) => `${textos.caja.noSeEnvio} ${explicar(e)}`}
-            textoInicial={props.borrador}
-            alEscribir={props.alEscribir}
-          />
-        ) : (
-          <AvisoEstado
-            titulo={t.sinIa(textos.ias[ia])}
-            conservado={t.sinIaConservado}
-            sigue={aquiNo ? t.aquiNo(textos.ias[ia], aquiNo) : t.sinIaSigue}
-            ia={ia}
-            acciones={
-              <>
-                {enMarcha && <Boton onClick={detener}>{textos.caja.detener}</Boton>}
-                <Boton onClick={props.alRevisarIas}>{textos.proyectos.revisar}</Boton>
-              </>
-            }
-          />
-        )}
       </div>
-    </section>
+
+      {eleccion ? (
+        <Escribir
+          puente={puente}
+          hilo={hilo}
+          eleccion={eleccion}
+          controles={controles}
+          trabajando={enMarcha}
+          alDetener={detener}
+          estado={estado === "EsperaPermiso" ? t.pausa : estado === "EsperaLugar" ? t.estado[estado] : undefined}
+          marcador={props.marcador}
+          borrador={props.borrador}
+          alEscribir={props.alEscribir}
+          alEnviado={irAlFinal}
+        />
+      ) : (
+        <AvisoEstado
+          titulo={t.sinIa(textos.ias[ia])}
+          conservado={t.sinIaConservado}
+          sigue={aquiNo ? t.aquiNo(textos.ias[ia], aquiNo) : t.sinIaSigue}
+          ia={ia}
+          acciones={
+            <>
+              {enMarcha && <Boton onClick={detener}>{textos.caja.detener}</Boton>}
+              <Boton onClick={props.alRevisarIas}>{textos.proyectos.revisar}</Boton>
+            </>
+          }
+        />
+      )}
+    </div>
   );
 }

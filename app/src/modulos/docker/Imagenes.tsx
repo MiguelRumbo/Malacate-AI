@@ -3,6 +3,7 @@ import type { ImagenDocker } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { explicarDocker } from "./explicar";
 
 const t = textos.docker;
@@ -27,38 +28,36 @@ export function Imagenes({ puente }: { puente: Puente }) {
   }
 
   return (
-    <ul className="docker-imagenes">
-      {error && <li role="alert">{error}</li>}
-      {!lista && !error && <li>{t.buscando}</li>}
-      {lista?.length === 0 && <li>{t.sinImagenes}</li>}
-      {lista?.map((i) => {
-        const nombre = i.nombre ?? t.sinNombre;
-        const clave = `${i.id} ${i.nombre}`;
-        return (
-          <li key={clave}>
-            <div>
-              <span>{quitando === clave ? t.seguroImagen(nombre) : nombre}</span>
-              <small>
-                {i.tamano} · {i.creada}
-              </small>
-            </div>
-            {quitando === clave ? (
-              <>
-                <Boton disabled={ocupado} onClick={() => void quitar(i)}>
-                  {t.siQuitar}
-                </Boton>
-                <Boton disabled={ocupado} onClick={() => setQuitando(null)}>
-                  {t.conservar}
-                </Boton>
-              </>
-            ) : (
-              <Boton disabled={ocupado} aria-label={`${t.ordenes.Quitar} ${nombre}`} onClick={() => setQuitando(clave)}>
-                {t.ordenes.Quitar}
-              </Boton>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <Tarjeta vidrio="denso" className="recorre docker-imagenes">
+      {error && <p role="alert">{error}</p>}
+      {!lista && !error && <p role="status">{t.buscando}</p>}
+      {lista?.length === 0 && <p>{t.sinImagenes}</p>}
+      <ul className="lista">
+        {lista?.map((i) => {
+          const nombre = i.nombre ?? t.sinNombre;
+          const clave = `${i.id} ${i.nombre}`;
+          return (
+            <li key={clave}>
+              <Renglon nombre={quitando === clave ? t.seguroImagen(nombre) : nombre} detalle={`${i.tamano}, ${i.creada}`}>
+                {quitando === clave ? (
+                  <div className="campo-acciones">
+                    <Boton variante="grana" disabled={ocupado} onClick={() => void quitar(i)}>
+                      {t.siQuitar}
+                    </Boton>
+                    <Boton disabled={ocupado} onClick={() => setQuitando(null)}>
+                      {t.conservar}
+                    </Boton>
+                  </div>
+                ) : (
+                  <Boton disabled={ocupado} aria-label={`${t.ordenes.Quitar} ${nombre}`} onClick={() => setQuitando(clave)}>
+                    {t.ordenes.Quitar}
+                  </Boton>
+                )}
+              </Renglon>
+            </li>
+          );
+        })}
+      </ul>
+    </Tarjeta>
   );
 }

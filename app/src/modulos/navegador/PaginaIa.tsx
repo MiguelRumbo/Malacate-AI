@@ -40,8 +40,8 @@ export function PaginaIa({ puente, hilo, trabaja }: Props) {
   };
   const sitio = visible(sitioDe(pagina.direccion));
   return (
-    <section className="pagina-ia" aria-label={pagina.tomada ? t.tuya(sitio) : t.usa(sitio)}>
-      <Globe size={17} aria-hidden="true" />
+    <section className="pagina-ia vidrio denso" aria-label={pagina.tomada ? t.tuya(sitio) : t.usa(sitio)}>
+      <Globe size={16} aria-hidden="true" />
       <div>
         <strong>{pagina.tomada ? t.tuya(sitio) : t.usa(sitio)}</strong>
         {(pagina.tomada || pagina.ultimo) && <span>{pagina.tomada ? t.espera : visible(pagina.ultimo ?? "")}</span>}

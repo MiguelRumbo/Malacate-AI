@@ -2,9 +2,9 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
+  gap: 8px;
   width: 100%;
-  max-width: 420px;
+  max-width: 424px;
 }
 
 .banco-forma p {
@@ -15,34 +15,20 @@
   width: 100%;
 }
 
-.banco ul {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.banco {
+  --columnas: minmax(0, 7fr) minmax(0, 5fr);
 }
 
-.banco li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 0;
-  border-top: 1px solid var(--linea);
+.banco .tarjeta {
+  gap: 16px;
 }
 
-.banco li > div:first-child {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 200px;
-  overflow-wrap: anywhere;
+.banco .tarjeta-titulo {
+  padding-bottom: 0;
 }
 
-.banco li > div:first-child span {
-  color: var(--tinta2);
+.banco-nota {
+  margin-top: auto;
 }
 
 .banco-botones {
@@ -51,20 +37,10 @@
   gap: 8px;
 }
 
-.banco-seguro {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  padding: 12px 16px;
-  border-radius: var(--radio-bloque);
-  background: var(--grana-velo);
-}
-
 .banco-elegir {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;

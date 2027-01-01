@@ -1,97 +1,76 @@
-.traer-inicio {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
 .traer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--linea);
-  border-radius: 12px;
-  background: var(--superficie);
+  --columnas: minmax(0, 2fr) minmax(0, 1fr);
 }
 
-.traer h2,
-.traer h3 {
+.traer-lista {
+  gap: 16px;
+}
+
+.traer-lista > .recorre {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.traer-busca {
+  position: relative;
+  flex: none;
+}
+
+.traer-busca > svg {
+  position: absolute;
+  top: 12px;
+  left: 16px;
+}
+
+.traer-busca .entrada {
+  padding-left: 40px;
+}
+
+.traer-una {
+  padding: 0;
+}
+
+.traer-una input {
+  flex: none;
+  width: 24px;
+  height: 24px;
   margin: 0;
+  accent-color: var(--tinta);
 }
 
-.traer h3 {
-  font-size: 14px;
-}
-
-.traer [role="alert"],
-.traer-inicio [role="alert"] {
-  color: var(--grana-texto);
-}
-
-.traer input[type="search"] {
-  padding: 8px 12px;
-  border: 1px solid var(--linea);
-  border-radius: 8px;
-  background: var(--fondo);
-  color: inherit;
-  font: inherit;
-}
-
-.traer section ul {
-  margin-top: 6px;
-}
-
-.traer li {
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  padding: 10px 0;
-}
-
-.traer li > label {
+.traer-una > button {
   display: flex;
-  flex: 1 1 320px;
-  align-items: baseline;
-  gap: 10px;
+  flex: 1;
+  align-items: center;
+  gap: 16px;
   min-width: 0;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.traer-una > button[aria-current] {
+  font-weight: 700;
+}
+
+.traer-una .hebra {
+  flex: none;
+  width: 4px;
+  height: 32px;
+  border-radius: 2px;
+  background: var(--ia);
+}
+
+.traer-dicho {
+  margin: 8px 0 24px;
   overflow-wrap: anywhere;
-}
-
-.traer li > label > span {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.traer-datos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 12px;
-}
-
-.traer-todas {
-  display: block;
-  margin-top: 6px;
-  color: var(--tinta2);
-  font-weight: 400;
-}
-
-.traer dl {
-  flex: 1 0 100%;
-  margin: 0 0 0 26px;
-  padding-left: 12px;
-  border-left: 2px solid var(--linea);
-  font-weight: 400;
-}
-
-.traer dt {
-  color: var(--tinta3);
-  font-size: 13px;
-}
-
-.traer dd {
-  margin: 0 0 6px;
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }

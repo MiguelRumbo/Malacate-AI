@@ -1,3 +1,4 @@
+import { BookOpen, GitPullRequestArrow, Hand, SquareTerminal, UserCheck, Wrench, type LucideIcon } from "lucide-react";
 import type { Corrida, Hilo, PasoDePipeline } from "../../contratos";
 import { explicar, textos } from "../../textos/es";
 import type { Marca } from "../../ui/estados";
@@ -28,3 +29,7 @@ export function explicarPipeline(error: unknown): string {
   const errores: Record<string, string> = t.errores;
   return errores[(error as { tipo?: string } | null)?.tipo ?? ""] ?? explicar(error);
 }
+
+type ClaseDePaso = "lee" | "hace" | "revisa" | "Aprobar" | "Comprobar" | "Publicar";
+export const ICONO_DE_PASO: Record<ClaseDePaso, LucideIcon> = { lee: BookOpen, hace: Wrench, revisa: UserCheck, Aprobar: Hand, Comprobar: SquareTerminal, Publicar: GitPullRequestArrow };
+export const iconoDe = (p: PasoDePipeline): ClaseDePaso => (p.tipo !== "Ia" ? p.tipo : p.dato.tarea === "Revisar" ? "revisa" : p.dato.solo_lectura ? "lee" : "hace");

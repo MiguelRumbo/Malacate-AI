@@ -11,7 +11,7 @@ const espera: Contenido = { tipo: "EsperaTurno", dato: { comando: "npm run build
 async function abrir(...mas: Contenido[]) {
   const eventos = [{ tipo: "Mensaje" as const, dato: "compila" }, espera, ...mas].map((c, i) => ev(i + 1, c));
   const { puente } = doble({ eventos, hilos: [hiloAparte({ id: 30, titulo: "Pago", copia: "/casa/pago" })] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   return (await screen.findByText("npm run build")).closest("p")!.textContent!;
 }
 

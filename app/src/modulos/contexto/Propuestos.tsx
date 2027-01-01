@@ -4,7 +4,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
-import { hace } from "../../ui/hora";
+import { Tarjeta } from "../../ui/Tarjeta";
 
 const t = textos.memoria;
 
@@ -18,12 +18,13 @@ type Props = {
   alResponder: (guardada: Decision | null) => Promise<void>;
 };
 
-/** Lo que propone una IA: ninguna lo recibe hasta que la persona lo acepta. */
+/** Lo que propone una IA, de una en una: ninguna lo recibe hasta que la persona lo acepta. */
 export function Propuestos({ puente, recuerdos, nombreDe, alEnsayar, alResponder }: Props) {
   const [corrige, setCorrige] = useState<{ id: number; texto: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  if (!recuerdos.length) return null;
+  const r = recuerdos[0];
+  if (!r) return null;
 
   async function responder(id: number, texto: string | null) {
     if (ocupado) return;
@@ -41,49 +42,48 @@ export function Propuestos({ puente, recuerdos, nombreDe, alEnsayar, alResponder
     setOcupado(false);
   }
 
+  const hilo = nombreDe(r.hilo);
+  const texto = visible(r.texto);
+  const abierto = corrige?.id === r.id ? corrige : null;
   return (
-    <section className="propuestos" aria-label={t.propuestos(recuerdos.length)}>
-      <h2>{t.propuestos(recuerdos.length)}</h2>
-      <p>{t.propuestosDetalle}</p>
-      {error && <p role="alert">{error}</p>}
-      <ul>
-        {recuerdos.map((r) => {
-          const hilo = nombreDe(r.hilo);
-          const texto = visible(r.texto);
-          const abierto = corrige?.id === r.id ? corrige : null;
-          return (
-            <li key={r.id} className={`ia-${r.propuso}`}>
-              <div>
-                {abierto ? <textarea autoFocus rows={2} aria-label={t.campo} value={abierto.texto} onChange={(e) => setCorrige({ id: r.id, texto: e.target.value })} /> : <span>{texto}</span>}
-                <small>
-                  <span className="punto" aria-hidden="true" /> {textos.ias[r.propuso]}
-                  {hilo && ` ${t.en(hilo)}`}, {hace(r.creado, Date.now())}
-                </small>
-              </div>
-              <Boton variante="grana" disabled={ocupado} aria-label={`${t.aceptar}: ${texto}`} onClick={() => void responder(r.id, abierto?.texto ?? r.texto)}>
-                {t.aceptar}
+    <Tarjeta
+      vidrio="denso"
+      className={`ia-${r.propuso}`}
+      titulo={t.guardo}
+      nota={
+        <>
+          <span className="punto" aria-hidden="true" /> <strong>{textos.ias[r.propuso]}</strong> {hilo && t.en(hilo)}
+          {recuerdos.length > 1 && `. ${t.yMas(recuerdos.length - 1)}`}
+        </>
+      }
+      aria-label={t.propuestos(recuerdos.length)}
+      pie={
+        <>
+          <Boton variante="principal" disabled={ocupado} aria-label={`${t.aceptar}: ${texto}`} onClick={() => void responder(r.id, abierto?.texto ?? r.texto)}>
+            {t.aceptar}
+          </Boton>
+          {abierto ? (
+            <Boton onClick={() => setCorrige(null)}>{t.cancelar}</Boton>
+          ) : (
+            <>
+              <Boton aria-label={`${t.corregir}: ${texto}`} onClick={() => setCorrige({ id: r.id, texto: r.texto })}>
+                {t.corregir}
               </Boton>
-              {abierto ? (
-                <Boton onClick={() => setCorrige(null)}>{t.cancelar}</Boton>
-              ) : (
-                <>
-                  <Boton aria-label={`${t.corregir}: ${texto}`} onClick={() => setCorrige({ id: r.id, texto: r.texto })}>
-                    {t.corregir}
-                  </Boton>
-                  {alEnsayar && (
-                    <Boton aria-label={`${textos.ensayo.ensayar}: ${texto}`} title={textos.ensayo.detalle} onClick={() => alEnsayar({ regla: r.texto, propuesta: r.id })}>
-                      {textos.ensayo.ensayar}
-                    </Boton>
-                  )}
-                  <Boton disabled={ocupado} aria-label={`${t.descartar}: ${texto}`} onClick={() => void responder(r.id, null)}>
-                    {t.descartar}
-                  </Boton>
-                </>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+              <Boton disabled={ocupado} aria-label={`${t.descartar}: ${texto}`} onClick={() => void responder(r.id, null)}>
+                {t.descartar}
+              </Boton>
+            </>
+          )}
+        </>
+      }
+    >
+      {abierto ? <textarea autoFocus className="entrada" rows={4} aria-label={t.campo} value={abierto.texto} onChange={(e) => setCorrige({ id: r.id, texto: e.target.value })} /> : <p className="contexto-texto">{texto}</p>}
+      {error && <p role="alert">{error}</p>}
+      {alEnsayar && !abierto && (
+        <button type="button" className="enlace" title={textos.ensayo.detalle} onClick={() => alEnsayar({ regla: r.texto, propuesta: r.id })}>
+          {textos.ensayo.ensayar}
+        </button>
+      )}
+    </Tarjeta>
   );
 }

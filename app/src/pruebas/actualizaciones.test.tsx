@@ -8,22 +8,22 @@ import { doble } from "./doble";
 
 const t = textos.actualizaciones;
 const nueva = { version: "0.1.2", notas: "Arreglos **varios** <img src=x onerror=alert(1)>" };
-const aviso = () => screen.findByRole("button", { name: new RegExp(`^${t.aviso} 0\\.1\\.2`) });
+const aviso = () => screen.findByRole("button", { name: textos.barra.version("0.1.2") });
 const caja = () => screen.findByRole("textbox", { name: textos.caja.etiqueta });
 
 async function abrir(preparar?: (puente: ReturnType<typeof doble>["puente"]) => void) {
   const usuario = userEvent.setup();
   const { puente } = doble();
   preparar?.(puente);
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await caja();
   return { usuario, puente };
 }
 
 async function aVersion(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.click(screen.getByRole("button", { name: textos.ajustes.titulo }));
-  await usuario.click(screen.getByRole("button", { name: textos.ajustes.partes.version }));
-  await screen.findByText(t.instalada("0.1.1"));
+  await usuario.click(screen.getByRole("button", { name: textos.ajustes.corto }));
+  await usuario.click(screen.getByRole("button", { name: textos.ajustes.partes.datos }));
+  await screen.findByText(textos.barra.version("0.1.1"));
 }
 
 test("RF-85: el aviso sale, se abre con el teclado, y las notas son solo texto", async () => {
@@ -79,7 +79,7 @@ test("RF-85: al abrir, un error no molesta", async () => {
   const { puente } = await abrir((p) => p.buscarVersion.mockRejectedValue({ tipo: "GitHub", dato: { tipo: "SinSesion" } }));
   await vi.waitFor(() => expect(puente.buscarVersion).toHaveBeenCalled());
   expect(screen.queryByRole("alert")).toBeNull();
-  expect(screen.queryByText(t.aviso)).toBeNull();
+  expect(screen.queryByText(textos.barra.version("0.1.2"))).toBeNull();
 });
 
 test.each(["buscar_versiones", "github"] as const)("RF-85: con %s apagado no se busca solo", async (cual) => {
@@ -102,7 +102,7 @@ test("RF-85: «Buscar ahora» dice lo que encontró, y el interruptor se guarda"
   expect((await screen.findByRole("alert")).textContent).toBe(t.errores.SinSesion);
   puente.buscarVersion.mockResolvedValueOnce(nueva);
   await buscar();
-  expect(await screen.findByText(t.nueva("0.1.2"))).toBeTruthy();
+  expect(await screen.findByText(t.lista("0.1.2"))).toBeTruthy();
   expect(await aviso()).toBeTruthy();
   await usuario.click(screen.getByRole("button", { name: t.ver }));
   expect(screen.getByRole("dialog", { name: t.titulo("0.1.2") })).toBeTruthy();

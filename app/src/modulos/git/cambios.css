@@ -1,78 +1,158 @@
 .cambios {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  --columnas: minmax(280px, 1fr) minmax(0, 2fr);
 }
 
-.cambios-cabecera {
+.cambios-indice {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0 -16px;
+  padding: 0 16px;
+}
+
+.cambios-indice h3 {
+  font-weight: 700;
+}
+
+.cambios-indice section > ul:not(.lista) {
+  margin: 0;
+  padding-left: 24px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .cambios-lista,
 .cambios-lista ul,
-.notas ul {
-  margin: 0;
+.cambios-pasos {
+  margin: 0 -16px;
   padding: 0;
   list-style: none;
 }
 
-.cambios-lista button {
+.cambios-lista ul {
+  margin: 0;
+}
+
+.cambios-lista button,
+.cambios-pasos button {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  min-height: 30px;
-  padding: 4px 8px;
+  min-height: 40px;
+  padding: 8px 16px;
   border: 0;
-  border-radius: var(--radio-boton);
+  border-radius: var(--radio-bloque);
   background: transparent;
   text-align: left;
   cursor: pointer;
 }
 
 .cambios-lista button:hover,
-.cambios-lista button[aria-current] {
-  background: var(--hundido);
+.cambios-pasos button:hover {
+  background: var(--campo);
+}
+
+.cambios-lista button[aria-current],
+.cambios-pasos button[aria-current] {
+  background: var(--elegido);
 }
 
 .cambios-lista svg {
   flex: none;
-  color: var(--tinta3);
+  color: var(--tinta2);
 }
 
+/* De una ruta larga se ve el final, que es el nombre. */
 .cambios-lista code {
   overflow: hidden;
-  font-size: 12.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.arbol-hueco {
-  flex: none;
-  width: 13px;
-}
-
-.cambios-archivo {
-  min-width: 0;
-  border: 1px solid var(--linea-suave);
-  border-radius: var(--radio-bloque);
-  overflow: hidden;
-}
-
-.cambios-archivo h3 {
-  margin: 0;
-  padding: 8px 12px;
-  background: var(--hundido);
-  font-size: 13px;
+.cambios-pasos button {
+  gap: 16px;
+  min-height: 56px;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
+.cambios-pasos button > span {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--campo);
+  font: var(--t13);
+  font-weight: 700;
+}
+
+.cambios-pasos button[aria-current] > span {
+  background: var(--tinta);
+  color: var(--inverso);
+}
+
+.cambios-viejo .enlace {
+  min-height: 0;
+  font: var(--t13);
+  text-decoration: underline;
+}
+
+.cambios-hoja {
+  padding: 0;
+}
+
+.cambios-hoja > .recorre {
+  flex: 1;
+  border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta);
+}
+
+.cambios-hoja > .recorre:only-child {
+  border-radius: var(--radio-tarjeta);
+}
+
+.cambios-cual {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  min-height: 56px;
+  padding: 7px 15px 7px 23px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.tarjeta .cambios-cual h2 {
+  min-width: 0;
+  overflow: hidden;
+  font: var(--t16);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cambios-cual svg {
+  flex: none;
+}
+
+.cambios-porque {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 23px 23px 24px;
+}
+
+.cambios-porque p {
+  margin: 0;
+}
+
 .cambios-archivo > p {
-  padding: 10px 12px;
+  margin: 0;
+  padding: 16px 24px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .comentario {
@@ -81,34 +161,16 @@
   left: 0;
   flex-direction: column;
   gap: 8px;
-  width: calc(100cqw - 12px);
-  margin: 6px;
-  padding: 12px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  background: var(--alzado);
+  width: calc(100cqw - 16px);
+  margin: 8px;
+  padding: 16px;
 }
 
 .comentario > div:first-child {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 12px;
-}
-
-.comentario strong {
-  font-size: 13px;
-}
-
-.comentario textarea,
-.notas textarea {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--superficie);
-  font-weight: 400;
-  resize: vertical;
+  gap: 8px 16px;
 }
 
 .comentario-botones {
@@ -121,42 +183,48 @@
 .notas {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.notas h3 {
-  margin: 0;
-  font-size: 14px;
+  align-items: stretch;
+  gap: 8px;
 }
 
 .notas ul {
-  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 .notas li {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 10px 0;
-  border-top: 1px solid var(--linea-suave);
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radio-bloque);
+  background: var(--elegido);
   overflow-wrap: anywhere;
 }
 
 .notas li p {
-  color: var(--tinta);
+  margin: 0;
   white-space: pre-wrap;
+}
+
+.arbol-hueco {
+  flex: none;
+  width: 16px;
 }
 
 .buscar {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   min-height: var(--alto-boton);
-  padding: 0 10px;
-  border: 1px solid var(--linea);
+  padding: 0 16px;
   border-radius: var(--radio-boton);
-  background: var(--alzado);
+  background: var(--campo);
 }
 
 .buscar input {
@@ -165,8 +233,6 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: inherit;
-  font: inherit;
   font-weight: 400;
 }
 
@@ -175,48 +241,39 @@
   outline-offset: 2px;
 }
 
-/* Cada archivo se abre debajo de su nombre, que se queda a la vista mientras se lee. */
-.por-archivo > li + li {
-  margin-top: 4px;
-}
-
-.por-archivo > li > button {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  background: var(--hoja);
-}
-
-.por-archivo > li > button[aria-expanded="true"] {
-  background: var(--hundido);
-}
-
-.por-archivo > li > button[aria-expanded="true"] .cambios-flecha {
-  transform: rotate(90deg);
-}
-
-.cambios-deshacer {
+.deshacer {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 8px;
+  max-height: 50vh;
+  padding: 23px;
+  overflow-y: auto;
 }
 
-.cambios-deshacer p {
+.deshacer h2,
+.deshacer p {
   margin: 0;
 }
 
-.cambios-deshacer ul {
+.deshacer h2 {
+  font: var(--t16);
+  font-weight: 700;
+}
+
+.deshacer ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.cambios-deshacer li {
+.deshacer li {
   overflow-wrap: anywhere;
 }
 
-.cambios-deshacer-botones {
+.deshacer-botones {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 8px;
 }

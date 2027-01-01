@@ -128,7 +128,7 @@ fn ahora_va_en_milisegundos() {
 
 #[test]
 fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
-    use contratos::ajustes::{Ajustes, Apariencia, Fondo};
+    use contratos::ajustes::{Ajustes, Apariencia, Fondo, Hora, Vidrio};
     let carpeta = tempfile::tempdir().unwrap();
     let archivo = carpeta.path().join("a.db");
     let base = Base::abrir(&archivo).unwrap();
@@ -136,7 +136,10 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
         nucleo::leer_ajustes(&base).unwrap(),
         Ajustes {
             apariencia: Apariencia::Sistema,
-            fondo: Fondo::Tejido,
+            fondo: Fondo::Sierra,
+            hora: None,
+            vidrio: Vidrio::Translucido,
+            vidrio_solo: true,
             hilos_a_la_vez: 3,
             ayudantes: true,
             github: true,
@@ -148,7 +151,6 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             agenda: true,
             navegador: true,
             escritorio: false,
-            nube: false,
             buscar_versiones: true,
             avisar: true,
             segundo_plano: true,
@@ -160,7 +162,10 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
         &base,
         &Ajustes {
             apariencia: Apariencia::Clara,
-            fondo: Fondo::Tejido,
+            fondo: Fondo::Sierra,
+            hora: None,
+            vidrio: Vidrio::Translucido,
+            vidrio_solo: true,
             hilos_a_la_vez: 5,
             ayudantes: true,
             github: true,
@@ -172,7 +177,6 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             agenda: true,
             navegador: true,
             escritorio: false,
-            nube: false,
             buscar_versiones: true,
             avisar: true,
             segundo_plano: true,
@@ -185,7 +189,10 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
         &base,
         &Ajustes {
             apariencia: Apariencia::Oscura,
-            fondo: Fondo::Liso,
+            fondo: Fondo::Ninguno,
+            hora: Some(Hora::Noche),
+            vidrio: Vidrio::Denso,
+            vidrio_solo: false,
             hilos_a_la_vez: 200,
             ayudantes: false,
             github: false,
@@ -197,7 +204,6 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             agenda: false,
             navegador: false,
             escritorio: true,
-            nube: true,
             buscar_versiones: false,
             avisar: false,
             segundo_plano: false,
@@ -212,7 +218,10 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
         nucleo::leer_ajustes(&base).unwrap(),
         Ajustes {
             apariencia: Apariencia::Oscura,
-            fondo: Fondo::Liso,
+            fondo: Fondo::Ninguno,
+            hora: Some(Hora::Noche),
+            vidrio: Vidrio::Denso,
+            vidrio_solo: false,
             hilos_a_la_vez: 8,
             ayudantes: false,
             github: false,
@@ -224,7 +233,6 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
             agenda: false,
             navegador: false,
             escritorio: true,
-            nube: true,
             buscar_versiones: false,
             avisar: false,
             segundo_plano: false,
@@ -234,4 +242,64 @@ fn rf_29_un_ajuste_sigue_ahi_al_abrir_otra_vez() {
     );
     base.con(|c| c.execute("UPDATE ajustes SET valor = 'morada'", [])).unwrap();
     assert_eq!(nucleo::leer_ajustes(&base).unwrap(), Ajustes::default());
+}
+
+/// Los datos de la 0.4.0 llegan con lo que la persona tenía: nada se enciende solo.
+#[test]
+fn rf_137_los_ajustes_de_la_0_4_0_llegan_igual() {
+    use contratos::ajustes::{Ajustes, Fondo};
+    let carpeta = tempfile::tempdir().unwrap();
+    let base = Base::abrir(&carpeta.path().join("a.db")).unwrap();
+    nucleo::leer_ajustes(&base).unwrap();
+    let poner = |clave: &str, valor: &str| {
+        base.con(|c| c.execute("INSERT OR REPLACE INTO ajustes VALUES (?1, ?2)", [clave, valor]).map(drop)).unwrap()
+    };
+    for (clave, valor) in [("fondo", "liso"), ("hilos_a_la_vez", "5"), ("pesados_a_la_vez", "0"), ("nube", "true")] {
+        poner(clave, valor);
+    }
+    for clave in ["ayudantes", "github", "navegador", "capacidades", "avisar", "segundo_plano", "contar_cada_hilo"] {
+        poner(clave, "false");
+    }
+    let espera = Ajustes {
+        fondo: Fondo::Ninguno,
+        hilos_a_la_vez: 5,
+        pesados_a_la_vez: 0,
+        ayudantes: false,
+        github: false,
+        navegador: false,
+        capacidades: false,
+        avisar: false,
+        segundo_plano: false,
+        contar_cada_hilo: false,
+        ..Ajustes::default()
+    };
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), espera);
+    nucleo::guardar_ajustes(&base, &espera).unwrap();
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap(), espera);
+    poner("fondo", "tejido");
+    assert_eq!(nucleo::leer_ajustes(&base).unwrap().fondo, Fondo::Sierra, "el tejido ya no existe");
+}
+
+#[test]
+fn rf_71_lo_que_quedo_en_la_nube_se_cuenta_una_vez() {
+    let carpeta = tempfile::tempdir().unwrap();
+    let base = Base::abrir(&carpeta.path().join("a.db")).unwrap();
+    assert_eq!(nucleo::de_la_nube(&base).unwrap(), None, "sin datos de antes no hay nada que decir");
+    base.con(|c| {
+        c.execute_batch(
+            "CREATE TABLE nube_mandados (id INTEGER PRIMARY KEY, proyecto INTEGER, hilo INTEGER, ia TEXT, encargo TEXT,
+                rama TEXT, enlace TEXT, cuando INTEGER);
+             INSERT INTO nube_mandados VALUES (1, 1, 1, '\"Codex\"', 'Traducir', 'hilo/a', NULL, 10);
+             INSERT INTO nube_mandados VALUES (2, 1, 2, '\"Claude\"', 'Probar', 'hilo/b', 'https://malo.test/x', 20);",
+        )
+    })
+    .unwrap();
+    let dicho = nucleo::de_la_nube(&base).unwrap().unwrap();
+    assert!(!dicho.encendida);
+    assert_eq!(dicho.mandados.iter().map(|m| (m.id, m.con_enlace)).collect::<Vec<_>>(), [(2, true), (1, false)]);
+    assert!(nucleo::ver_en_la_nube(&base, 1).is_err() && nucleo::ver_en_la_nube(&base, 2).is_err(), "solo sus sitios");
+    nucleo::nube_leida(&base).unwrap();
+    assert_eq!(nucleo::de_la_nube(&base).unwrap(), None);
+    let siguen: i64 = base.con(|c| c.query_row("SELECT count(*) FROM nube_mandados", [], |f| f.get(0))).unwrap();
+    assert_eq!(siguen, 2, "no se borran");
 }

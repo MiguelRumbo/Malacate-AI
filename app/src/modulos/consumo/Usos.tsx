@@ -4,7 +4,7 @@ import type { ClaseDeUso, FilaDeUso, InformeDeUsos, ParteDeUso, SumaDeUso } from
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { NombreIa } from "../../ui/NombreIa";
-import { conPrecio, dato, dinero, fecha, informo, numero, tokens } from "../../ui/formato";
+import { conPrecio, dato, dinero, informo, numero, tokens } from "../../ui/formato";
 
 const t = textos.consumo;
 const u = t.usos;
@@ -108,27 +108,22 @@ export function Usos({ informe, varios, proyecto, hilo, agente }: Props) {
     );
   };
 
+  const notas = [
+    u.noSuman,
+    informe.sin_anotar > 0 && u.sinAnotar(informe.sin_anotar),
+    informe.filas.some((f) => f.suma.sin_tokens > 0) && u.sinTokens,
+  ].filter(Boolean);
   return (
     <>
-      <section>
-        <p>{u.noSuman}</p>
-        <p>
-          <strong>{u.noPagaste}</strong>
-        </p>
-        {informe.precios && <small>{t.precios(fecha(informe.precios))}</small>}
-        {informe.sin_anotar > 0 && <small>{u.sinAnotar(informe.sin_anotar)}</small>}
-        {informe.filas.some((f) => f.suma.sin_tokens > 0) && <small>{u.sinTokens}</small>}
-        {informe.filas.some((f) => f.suma.estimado) && <small>{t.porQueEstimado}</small>}
-      </section>
       {CLASES.map((clase) => {
         const filas = informe.filas.filter((f) => f.clase === clase);
         const c = u.clases[clase];
         return (
           <section key={clase} aria-label={c.titulo}>
-            <h2>{filas[0] ? c.lider(llamado(filas[0]), informo(filas[0].suma)) : c.titulo}</h2>
+            <h3>{filas[0] ? c.lider(llamado(filas[0]), informo(filas[0].suma)) : c.titulo}</h3>
             <small>{c.detalle}</small>
             {filas.length === 0 ? (
-              <p>{c.vacio}</p>
+              <p className="apoyo">{c.vacio}</p>
             ) : (
               <div className="consumo-tabla">
                 <table className="consumo-usos">
@@ -141,6 +136,7 @@ export function Usos({ informe, varios, proyecto, hilo, agente }: Props) {
           </section>
         );
       })}
+      <small>{notas.join(" ")}</small>
       <details>
         <summary>{u.queDice}</summary>
         <div className="consumo-tabla">

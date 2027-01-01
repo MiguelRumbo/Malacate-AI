@@ -1,7 +1,9 @@
 import { createContext } from "react";
-import type { HiloConMarca } from "./HilosDelProyecto";
-import type { Abierto, Encadenado, Envio, Ia, Modo, Tras } from "../../contratos";
+import type { Abierto, Encadenado, Envio, Hilo, Ia, Modo, Tras } from "../../contratos";
 import type { Puente } from "../../puente";
+import type { Marca } from "../../ui/estados";
+
+export type HiloConMarca = { hilo: Hilo; nombre: string; marca: Marca; texto: string };
 
 /** Lo que una pieza de la conversación necesita para actuar; va por contexto para no redibujar los turnos. */
 export type Trato = {

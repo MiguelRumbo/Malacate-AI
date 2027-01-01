@@ -14,8 +14,8 @@ test("RF-107: enseña qué va a regresar antes de deshacer y ofrece volver a pon
   puente.deshacible.mockResolvedValueOnce({ deshacer: 7, cambios: uno, rehacer: null }).mockResolvedValue({ deshacer: null, cambios: nada, rehacer: 7 });
   puente.deshacer.mockResolvedValue(["video.mp4"]);
   let cambio = 0;
-  render(<Deshacer puente={puente} hilo={1} ocupado={false} version={1} alCambiar={() => void cambio++} />);
-  await userEvent.click(await screen.findByRole("button", { name: t.accion }));
+  render(<Deshacer puente={puente} hilo={1} ocupado={false} version={1} alCambiar={() => void cambio++} alCerrar={() => {}} />);
+  expect(await screen.findByText(t.pregunta(1))).toBeTruthy();
   expect(puente.deshacer).not.toHaveBeenCalled();
   expect(screen.getByText("pagar.ts")).toBeTruthy();
   expect(screen.getByText(t.volvera.Nuevo)).toBeTruthy();
@@ -27,13 +27,12 @@ test("RF-107: enseña qué va a regresar antes de deshacer y ofrece volver a pon
   await waitFor(() => expect(puente.rehacer).toHaveBeenCalledWith(1, 7));
 });
 
-test("RF-107: con una IA trabajando no se puede, y sin nada que deshacer no estorba", async () => {
+test("RF-107: con una IA trabajando no se puede, y sin nada que deshacer lo dice", async () => {
   const { puente } = doble({});
-  const { container, unmount } = render(<Deshacer puente={puente} hilo={1} ocupado={false} version={1} alCambiar={() => {}} />);
-  await waitFor(() => expect(puente.deshacible).toHaveBeenCalled());
-  expect(container.textContent).toBe("");
+  const { unmount } = render(<Deshacer puente={puente} hilo={1} ocupado={false} version={1} alCambiar={() => {}} alCerrar={() => {}} />);
+  expect(await screen.findByText(t.nada)).toBeTruthy();
   unmount();
   puente.deshacible.mockResolvedValue({ deshacer: 7, cambios: uno, rehacer: null });
-  render(<Deshacer puente={puente} hilo={1} ocupado version={1} alCambiar={() => {}} />);
-  expect((await screen.findByRole<HTMLButtonElement>("button", { name: t.accion })).disabled).toBe(true);
+  render(<Deshacer puente={puente} hilo={1} ocupado version={1} alCambiar={() => {}} alCerrar={() => {}} />);
+  expect((await screen.findByRole<HTMLButtonElement>("button", { name: t.si })).disabled).toBe(true);
 });

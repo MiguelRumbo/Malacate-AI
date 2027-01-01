@@ -1,9 +1,8 @@
 .permiso-linea {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  color: var(--tinta3);
-  font-size: 13px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .permiso-linea code {
@@ -14,115 +13,15 @@
 .permiso-aviso {
   margin: 0;
   color: var(--grana-texto);
-  font-size: 13px;
+  font: var(--t13);
 }
 
-.reglas {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.reglas section {
-  width: 100%;
-  padding-top: 16px;
-  border-top: 1px solid var(--linea-suave);
-}
-
-.reglas p svg {
-  vertical-align: -2px;
-}
-
-.reglas .reglas-modo {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.reglas ul {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.reglas li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 6px 0;
-}
-
-.reglas li > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
-.reglas small {
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.reglas .reglas-fijas {
+.permisos-fijas {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  font-weight: 400;
-}
-
-.reglas form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  width: 100%;
-}
-
-.reglas input {
-  flex: 1 1 240px;
-  min-height: var(--alto-boton);
-  padding: 0 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--alzado);
-  color: inherit;
-  font: inherit;
-}
-
-.reglas .reglas-libre {
-  flex-direction: row;
-  align-items: flex-start;
-  padding: 16px;
-  border: 0;
-  border-radius: var(--radio-bloque);
-  background: var(--hundido);
-}
-
-.reglas .reglas-libre.encendido {
-  background: var(--grana-velo);
-}
-
-.reglas-libre > svg {
-  flex: none;
-  margin-top: 2px;
-}
-
-.reglas-libre > div {
-  flex: 1;
-}
-
-.reglas-seguro {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.reglas-seguro strong,
-.reglas-seguro p {
-  flex-basis: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px 24px;
+  margin: 0 0 16px;
+  padding-left: 24px;
 }
 
 .permiso-linea p {
@@ -135,7 +34,7 @@
   flex-direction: column;
   gap: 8px;
   min-width: 0;
-  margin: 14px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   border: 0;
 }
@@ -143,14 +42,13 @@
 .pregunta legend {
   padding: 0;
   color: var(--tinta);
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
 .pregunta small {
   color: var(--tinta2);
-  font-size: 13px;
-  font-weight: 400;
+  font: var(--t13);
 }
 
 .pregunta-opciones {
@@ -164,34 +62,34 @@
   flex: 1 1 200px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 2px;
-  padding: 8px 12px;
+  min-height: var(--alto-boton);
+  padding: 7px 15px;
   border: 1px solid var(--linea);
   border-radius: var(--radio-boton);
-  background: var(--superficie);
+  background: var(--elegido);
   color: var(--tinta);
-  font: inherit;
+  font: var(--t16);
   text-align: left;
   overflow-wrap: anywhere;
   cursor: pointer;
 }
 
 .pregunta-opciones button:hover {
-  background: var(--alzado);
+  border-color: var(--tinta2);
 }
 
 .pregunta-opciones button[aria-checked="true"] {
-  border-color: var(--grana-texto);
-  box-shadow: inset 0 0 0 1px var(--grana-texto);
+  border-color: var(--tinta);
+  box-shadow: inset 0 0 0 1px var(--tinta);
 }
 
 .pregunta input {
   min-height: var(--alto-boton);
-  padding: 0 10px;
+  padding: 0 15px;
   border: 1px solid var(--linea);
   border-radius: var(--radio-boton);
-  background: var(--superficie);
+  background: var(--campo);
   color: inherit;
-  font: inherit;
+  font: var(--t16);
   font-weight: 400;
 }

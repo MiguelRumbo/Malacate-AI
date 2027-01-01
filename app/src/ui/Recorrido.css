@@ -1,28 +1,8 @@
-.recorrido-caja {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.recorrido-cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.recorrido-cabecera small,
-.recorrido-viejo {
-  margin: 0;
-  color: var(--tinta2);
-  font-size: 12.5px;
-}
-
 .recorrido {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  padding: 14px 16px;
+  padding: 16px 16px;
   border: 1px solid var(--linea);
   border-radius: var(--radio-bloque);
   overflow-wrap: anywhere;
@@ -34,17 +14,17 @@
 }
 
 .recorrido h3 {
-  font-size: 14px;
+  font: var(--t16);
 }
 
 .recorrido-resumen {
-  font-size: 15px;
+  font: var(--t16);
 }
 
 .recorrido ol,
 .recorrido ul {
   margin: 0;
-  padding-left: 20px;
+  padding-left: 24px;
 }
 
 .recorrido ol > li {
@@ -58,14 +38,14 @@
 .recorrido li p,
 .recorrido ul li {
   color: var(--tinta2);
-  font-size: 13.5px;
+  font: var(--t13);
 }
 
 .recorrido-fotos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 10px;
-  margin-top: 10px;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .recorrido-fotos figure {
@@ -90,27 +70,27 @@
 }
 
 .recorrido-fotos figcaption {
-  margin-top: 4px;
+  margin-top: 8px;
   color: var(--tinta2);
-  font-size: 12px;
+  font: var(--t13);
 }
 
 .recorrido-archivos {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin-top: 8px;
 }
 
 .recorrido-archivos > * {
   max-width: 100%;
-  padding: 2px 8px;
+  padding: 0 8px;
   overflow: hidden;
   border: 1px solid var(--linea-suave);
   border-radius: var(--radio-boton);
   background: transparent;
   color: var(--tinta2);
-  font-size: 12px;
+  font: var(--t13);
   text-overflow: ellipsis;
   white-space: nowrap;
 }

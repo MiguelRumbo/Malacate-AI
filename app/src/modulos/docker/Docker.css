@@ -1,83 +1,72 @@
+.docker {
+  --columnas: minmax(0, 2fr) minmax(0, 3fr);
+}
+
+.docker-grupo {
+  padding: 16px 0 8px;
+}
+
+.docker-lista {
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+
+.docker-lista button {
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.docker-lista button:hover {
+  background: var(--campo);
+}
+
+.docker-lista button[aria-current] {
+  background: var(--elegido);
+  font-weight: 700;
+}
+
+.docker-partes {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.docker-salida {
+  flex: 0 1 auto;
+  min-height: 96px;
+}
+
 .docker-orden {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 8px;
+  min-height: 0;
 }
 
 .docker-orden > div {
   display: flex;
-  align-items: flex-end;
   gap: 8px;
 }
 
-.docker-orden .campo {
-  flex: 1;
-}
-
 .docker-orden input {
-  font-family: var(--letra-mono);
-  font-size: 13px;
+  font: var(--codigo);
 }
 
 .docker-imagenes {
-  max-width: 880px;
-  margin: 0;
-  padding: 24px 32px 40px;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.docker-imagenes li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  padding: 10px 0;
-  border-bottom: 1px solid var(--linea-suave);
-  overflow-wrap: anywhere;
-}
-
-.docker-imagenes li > div:first-child {
-  display: flex;
   flex: 1;
-  flex-direction: column;
 }
 
-.docker-imagenes small {
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.docker-imagenes [role="alert"] {
-  color: var(--grana-texto);
-}
-
-.docker-aviso {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  max-width: 520px;
-  margin: 48px auto;
-  padding: 0 24px;
-}
-
-.docker-aviso p,
-.docker-remoto {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-
-.docker-remoto {
-  padding: 8px 24px;
-  border-bottom: 1px solid var(--linea-suave);
-  background: var(--hundido);
-}
-
-.docker-entorno {
-  flex: 1;
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
+.docker .tarjeta-titulo .campo-acciones {
+  flex: none;
+  flex-wrap: nowrap;
 }

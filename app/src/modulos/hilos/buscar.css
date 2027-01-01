@@ -5,56 +5,62 @@
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 12vh 16px 16px;
-  background: color-mix(in srgb, var(--lienzo) 70%, transparent);
+  padding: 120px 16px 16px;
+  background: var(--velo);
 }
 
 .buscador {
   display: flex;
   flex-direction: column;
-  width: min(640px, 100%);
-  max-height: 70vh;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-caja);
-  background: var(--alzado);
+  width: min(720px, 100%);
+  max-height: min(576px, 100%);
+  overflow: hidden;
+  border-radius: var(--radio-tarjeta);
 }
 
 .buscador-campo {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10px;
-  padding: 0 14px;
-  color: var(--tinta3);
+  gap: 16px;
+  padding: 8px 32px;
+  border-bottom: 1px solid var(--linea);
 }
 
 .buscador-campo input {
   flex: 1;
   min-width: 0;
-  min-height: 48px;
+  min-height: 56px;
+  padding: 0;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--tinta);
-  font: inherit;
+  font: var(--t24);
+}
+
+.buscador small {
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .buscador-lista {
+  flex: 1;
   min-height: 0;
+  padding: 0 16px;
   overflow-y: auto;
 }
 
 .buscador section {
-  padding: 8px 7px;
-  border-top: 1px solid var(--linea-suave);
+  padding: 8px 0;
 }
 
 .buscador h2 {
   margin: 0;
-  padding: 4px 8px;
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 500;
+  padding: 8px 16px;
+  color: var(--tinta2);
+  font: var(--t13);
+  font-weight: 700;
 }
 
 .buscador ul {
@@ -64,49 +70,42 @@
 }
 
 .buscador li button {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   width: 100%;
-  padding: 7px 8px;
+  padding: 8px 16px;
   border: 0;
   border-radius: var(--radio-boton);
   background: transparent;
   color: var(--tinta);
-  font: inherit;
-  font-size: 13px;
   text-align: left;
-  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.buscador li button:hover,
-.buscador li button:focus-visible {
-  background: var(--hundido);
+.buscador li button:is(:hover, :focus-visible) {
+  background: var(--campo);
 }
 
-.buscador li strong {
-  font-weight: 500;
-}
-
-.buscador small {
-  color: var(--tinta3);
-  font-size: 12px;
+.buscador li button .punto {
+  margin: 0 4px;
 }
 
 .buscador mark {
-  background: var(--grana-velo);
-  color: var(--grana-texto);
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
 }
 
 .buscador > p {
   margin: 0;
-  padding: 10px 15px;
-  border-top: 1px solid var(--linea-suave);
+  padding: 16px 32px;
   color: var(--tinta2);
-  font-size: 13px;
+  font: var(--t13);
 }
 
-.buscador > p:empty {
-  display: none;
+.buscador > [role="alert"] {
+  color: var(--grana-texto);
+}
+
+/* Enter abre la primera mientras se escribe. */
+.buscador-campo:focus-within ~ .buscador-lista section:first-child li:first-child button {
+  background: var(--campo);
 }

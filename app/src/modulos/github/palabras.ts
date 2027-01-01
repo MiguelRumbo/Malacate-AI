@@ -16,13 +16,13 @@ function motivo(m: MotivoPull): { titulo: string; corto: string; detalle: string
 
 /** Lo primero que dice un pull request: si se puede unir y, si no, qué falta. */
 export function veredicto(pull: Pull) {
-  if (pull.estado !== "Abierto") return { ...t.cerrados[pull.estado], urge: false };
+  if (pull.estado !== "Abierto") return { ...t.cerrados[pull.estado], urge: false, listo: false };
   const { listo, motivos } = pull.veredicto;
   const [primero, ...resto] = listo ? [] : motivos.filter((m) => !noDetiene(m)).map(motivo);
   const aparte = motivos.filter(noDetiene).map((m) => motivo(m).detalle);
   const frases = primero ? [primero.detalle, ...resto.map((m) => m.detalle)] : [t.listo.detalle];
   const urge = !listo && motivos.some((m) => ["Fallo", "NoArrancaron", "Choca", "PidenCambios"].includes(m.tipo));
-  return { titulo: primero?.titulo ?? t.listo.titulo, corto: primero?.corto ?? t.listo.corto, detalle: [...frases, ...aparte].join(" "), urge };
+  return { titulo: primero?.titulo ?? t.listo.titulo, corto: primero?.corto ?? t.listo.corto, detalle: [...frases, ...aparte].join(" "), urge, listo };
 }
 
 export const comoVa = (estado: EstadoComprobacion) => t.comprobacion[estado];

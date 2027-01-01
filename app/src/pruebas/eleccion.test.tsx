@@ -1,19 +1,19 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, test } from "vitest";
-import { App } from "../App";
+import { App, type Vista } from "../App";
 import type { ReglaDeReparto } from "../contratos";
 import { conSiempre } from "../modulos/reparto/Corregir";
 import { sugerirTarea } from "../modulos/reparto/sugerir";
 import { textos } from "../textos/es";
 import { doble, ev, hiloAparte, motor, proyecto, texto } from "./doble";
+import { cambiarQuien, llenarHilo } from "./manos";
 
 const n = textos.abrirHilo;
 const c = textos.corregir;
-const q = textos.quien;
 const boton = (nombre: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name: nombre });
 const opcion = (nombre: string | RegExp) => screen.getByRole("menuitemradio", { name: nombre });
-const tipo = () => boton(new RegExp(`^${q.tarea}`));
+const tipo = () => boton(new RegExp(`^${n.tarea}`));
 
 const regla = (id: number, mas: Partial<ReglaDeReparto> = {}): ReglaDeReparto => ({
   id,
@@ -26,13 +26,13 @@ const regla = (id: number, mas: Partial<ReglaDeReparto> = {}): ReglaDeReparto =>
   ...mas,
 });
 
-async function abrir(datos: Parameters<typeof doble>[0] = {}) {
+async function abrir(datos: Parameters<typeof doble>[0] = {}, vista: Vista = "hilo") {
   const usuario = userEvent.setup();
   const uno = { ...proyecto(1, "Uno"), reglas: { ...proyecto(1, "").reglas, ias: ["Claude" as const, "Codex" as const], reparto: [regla(1)] } };
   const git = { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null };
   const todo = doble({ proyectos: [uno], motores: [motor(), motor({ ia: "Codex", modelos: [{ id: "astra", nombre: "Astra", esfuerzos: [], local: false }] })], entorno: git, ...datos });
-  render(<App puente={todo.puente} />);
-  await screen.findByRole("textbox", { name: textos.caja.etiqueta });
+  render(<App puente={todo.puente} vista={vista} />);
+  await screen.findByRole("button", { name: textos.ajustes.corto });
   return { usuario, ...todo };
 }
 
@@ -52,31 +52,31 @@ test("RF-125: rf_125_propone_solo_lo_que_esta_claro", () => {
 });
 
 test("RF-125: rf_125_al_abrir_se_propone_el_trabajo_y_se_dice_quien_lo_haria", async () => {
-  const { usuario, puente } = await abrir();
+  const { usuario, puente } = await abrir({}, "nuevo");
   puente.ensayarReparto.mockResolvedValue({ tipo: "Trabaja", dato: { ia: "Claude", modelo: "opus", esfuerzo: null, regla: "Regla 1", releva: null } });
-  await usuario.click(boton(n.abrir));
-  await usuario.type(await screen.findByLabelText(n.titulo), "Total malo");
+  await llenarHilo(" ", "Total malo");
+  await cambiarQuien();
   expect(tipo().textContent).toContain(n.sinTarea);
-  await usuario.type(screen.getByLabelText(n.objetivo), "Arregla el total");
+  await usuario.type(screen.getByRole("textbox", { name: n.objetivo }), "Arregla el total");
   expect(tipo().textContent).toContain(textos.tareas.Depurar);
-  expect(screen.getByText(n.sugerida)).toBeTruthy();
-  expect(await screen.findByText(q.hace("Claude", "Opus"))).toBeTruthy();
+  expect(await screen.findByText(n.loHace("Claude", "Opus"))).toBeTruthy();
+  expect(screen.getByText(new RegExp(n.parece(textos.tareas.Depurar, null)))).toBeTruthy();
   expect(puente.ensayarReparto).toHaveBeenLastCalledWith(1, "Depurar", null);
   await usuario.click(boton(n.empezar));
   expect(puente.abrirHilo.mock.calls[0]![1].envio).toMatchObject({ ia: null, tarea: "Depurar" });
 });
 
 test("RF-125: rf_125_lo_que_elige_la_persona_manda", async () => {
-  const { usuario, puente } = await abrir();
-  await usuario.click(boton(n.abrir));
-  await usuario.type(await screen.findByLabelText(n.titulo), "Total");
-  await usuario.type(screen.getByLabelText(n.objetivo), "Arregla el total");
+  const { usuario, puente } = await abrir({}, "nuevo");
+  await llenarHilo(" ", "Total");
+  await cambiarQuien();
+  await usuario.type(screen.getByRole("textbox", { name: n.objetivo }), "Arregla el total");
   await usuario.click(tipo());
   await usuario.click(opcion(new RegExp(`^${n.sinTarea}`)));
   // Seguir escribiendo no lo cambia.
-  await usuario.type(screen.getByLabelText(n.objetivo), " y corrige el error");
+  await usuario.type(screen.getByRole("textbox", { name: n.objetivo }), " y corrige el error");
   expect(tipo().textContent).toContain(n.sinTarea);
-  expect(screen.queryByText(n.sugerida)).toBeNull();
+  expect(screen.queryByText(/^Parece/)).toBeNull();
   await usuario.click(boton(n.empezar));
   expect(puente.abrirHilo.mock.calls[0]![1].envio.tarea).toBeUndefined();
 });
@@ -139,13 +139,13 @@ test("RF-126: rf_126_en_el_chat_principal_no_hay_nada_que_corregir", async () =>
 });
 
 test("RF-129: rf_129_al_abrir_se_propone_cuanto_pide_y_viaja_con_el_mensaje", async () => {
-  const { usuario, puente } = await abrir();
+  const { usuario, puente } = await abrir({}, "nuevo");
   const cuanto = () => boton(new RegExp(`^${textos.balance.cuanto}`));
-  await usuario.click(boton(n.abrir));
-  await usuario.type(await screen.findByLabelText(n.titulo), "Total");
-  await usuario.type(screen.getByLabelText(n.objetivo), "Arregla el total");
+  await llenarHilo(" ", "Total");
+  await cambiarQuien();
+  await usuario.type(screen.getByRole("textbox", { name: n.objetivo }), "Arregla el total");
   expect(cuanto().textContent).toContain(textos.balance.normal);
-  await usuario.type(screen.getByLabelText(n.objetivo), " de los pagos");
+  await usuario.type(screen.getByRole("textbox", { name: n.objetivo }), " de los pagos");
   expect(cuanto().textContent).toContain(textos.balance.niveles.Alto.nombre);
   await waitFor(() => expect(puente.ensayarReparto).toHaveBeenLastCalledWith(1, "Depurar", "Alto"));
   // Lo que elige la persona gana a lo que se propuso.

@@ -4,7 +4,7 @@ use crate::taller::Taller;
 use contratos::agenda::{Cita, ErrorAgenda, Programa, Vigia};
 use contratos::agentes::{Agente, ErrorAgentes, Ficha};
 use contratos::aislamiento::{Comprobado, ErrorAislamiento, Proteccion, Restricciones};
-use contratos::ajustes::{Ajustes, Apariencia};
+use contratos::ajustes::{Ajustes, Apariencia, DeLaNube};
 use contratos::aprendizaje::{Aprendido, ErrorAprendizaje};
 use contratos::balanceador::{Afinado, ErrorBalanceador, EstadoDelBalanceador, Nivel, PlanDeAfinar, PorNivel};
 use contratos::bases::{Columna, Conexion, ErrorBases, FichaBase, Filas, Tabla};
@@ -25,7 +25,6 @@ use contratos::github::*;
 use contratos::hilos::*;
 use contratos::instrucciones::{DelProyecto, ErrorInstrucciones, Manda};
 use contratos::motores::{ErrorMotor, Ia, Modelo, Motor};
-use contratos::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use contratos::permisos::{ErrorPermisos, Modo, Regla, Solicitud};
 use contratos::pipelines::{Corrida, Encargo, ErrorPipelines, Pipeline, Receta};
 use contratos::proyectos::{ErrorProyectos, Proyecto, Reglas};
@@ -291,6 +290,11 @@ pub fn terminar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<(), ErrorHi
 #[tauri::command(async)]
 pub fn juntar_hilo(taller: State<'_, Taller>, hilo: i64) -> Result<Juntada, ErrorHilos> {
     taller.hilos.juntar(hilo)
+}
+
+#[tauri::command(async)]
+pub fn nombrar_hilo(taller: State<'_, Taller>, hilo: i64, nombre: String) -> Result<(), ErrorHilos> {
+    taller.hilos.nombrar(hilo, &nombre)
 }
 
 #[tauri::command(async)]
@@ -1444,40 +1448,20 @@ pub fn dejar_corrida(taller: State<'_, Taller>, id: i64) -> Result<Corrida, Erro
 }
 
 /// Pregunta a GitHub: puede tardar.
+/// Lo que se mandó a la nube antes de que Malacate lo quitara. Se cuenta una vez.
 #[tauri::command(async)]
-pub fn nube_revisar(taller: State<'_, Taller>, proyecto: i64, hilo: i64) -> Result<PorMandar, ErrorNube> {
-    taller.nube.revisar(proyecto, hilo)
+pub fn de_la_nube(taller: State<'_, Taller>) -> Result<Option<DeLaNube>, String> {
+    nucleo::de_la_nube(&taller.base).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-pub fn nube_permitir(taller: State<'_, Taller>, proyecto: i64, ia: Ia, si: bool) -> Result<(), ErrorNube> {
-    taller.nube.permitir(proyecto, ia, si)
+pub fn ver_en_la_nube(taller: State<'_, Taller>, id: i64) -> Result<(), String> {
+    nucleo::ver_en_la_nube(&taller.base, id).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]
-pub fn nube_mandar(
-    taller: State<'_, Taller>,
-    proyecto: i64,
-    hilo: i64,
-    que: PorEncargar,
-    tamano: Tamano,
-) -> Result<Mandado, ErrorNube> {
-    taller.nube.mandar(proyecto, hilo, &que, tamano)
-}
-
-#[tauri::command(async)]
-pub fn nube_mandados(taller: State<'_, Taller>, proyecto: i64) -> Result<Vec<Mandado>, ErrorNube> {
-    taller.nube.mandados(proyecto)
-}
-
-#[tauri::command(async)]
-pub fn nube_olvidar(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
-    taller.nube.olvidar(id)
-}
-
-#[tauri::command(async)]
-pub fn nube_ver(taller: State<'_, Taller>, id: i64) -> Result<(), ErrorNube> {
-    taller.nube.ver(id)
+pub fn nube_leida(taller: State<'_, Taller>) -> Result<(), String> {
+    nucleo::nube_leida(&taller.base).map_err(|e| e.to_string())
 }
 
 #[tauri::command(async)]

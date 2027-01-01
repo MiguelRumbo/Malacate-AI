@@ -1,34 +1,34 @@
 .grana {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--radio-bloque);
-  background: var(--grana-velo);
-}
-
-.grana h2 {
-  margin: 0;
-  color: var(--grana-texto);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 22px;
-}
-
-.grana-detalle {
-  color: var(--tinta2);
-  font-size: 13px;
-  font-weight: 400;
+  gap: 16px;
 }
 
 .grana pre {
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.grana-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.grana-cabeza > svg {
+  flex: none;
+}
+
+.grana-cabeza > div {
+  min-width: 0;
+}
+
+.grana-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.grana-detalle p {
   margin: 0;
-  padding: 8px 10px;
-  border-radius: var(--radio-boton);
-  background: var(--superficie);
-  font-size: 13px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 .grana-acciones {
@@ -38,11 +38,51 @@
   gap: 8px;
 }
 
-.grana-nota {
-  margin-left: auto;
-  color: var(--tinta2);
-  font-size: 13px;
-  font-weight: 400;
+/* En su hilo cabe en un renglón: quién y qué, el comando entero y los dos botones. */
+.grana.franja {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  max-height: 50vh;
+  padding: 15px 23px;
+  overflow-y: auto;
+}
+
+/* El menú de «Permitir más» sale de la franja. */
+.grana.franja:has([aria-expanded="true"]) {
+  overflow: visible;
+}
+
+.grana.franja h2 {
+  font: var(--t16);
+  font-weight: 700;
+}
+
+.grana.franja > .grana-cabeza {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.grana.franja > .grana-acciones {
+  grid-row: 1;
+  grid-column: 2;
+}
+
+.grana.franja > :not(.grana-cabeza, .grana-acciones) {
+  grid-column: 1 / -1;
+}
+
+.grana.franja > pre {
+  max-height: 120px;
+}
+
+@media (max-width: 1104px) {
+  .grana.franja > .grana-acciones {
+    grid-row: auto;
+    grid-column: 1 / -1;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -53,7 +93,6 @@
   @keyframes entra-grana {
     from {
       opacity: 0;
-      transform: translateY(6px);
     }
   }
 }

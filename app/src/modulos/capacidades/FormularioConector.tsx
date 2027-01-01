@@ -39,9 +39,9 @@ export function FormularioConector({ inicial = NUEVA, ocupado, error, alGuardar,
   }
 
   return (
-    <form onSubmit={enviar}>
+    <form className="formulario" onSubmit={enviar}>
       {inicial === NUEVA && (
-        <div className="integraciones-botones">
+        <div className="campo-acciones">
           <Boton onClick={() => llenar(BLENDER)}>{t.deBlender}</Boton>
         </div>
       )}
@@ -70,7 +70,7 @@ export function FormularioConector({ inicial = NUEVA, ocupado, error, alGuardar,
         <small>{t.variablesDetalle}</small>
       </label>
       {error && <p role="alert">{error}</p>}
-      <div className="integraciones-botones">
+      <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo}>
           {t.guardar}
         </Boton>

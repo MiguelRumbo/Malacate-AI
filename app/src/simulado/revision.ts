@@ -55,7 +55,7 @@ export function revisionSimulada(copias: Copia[], hilos: Map<number, Hilo>, envi
           copia: c.estado,
           desde,
           hasta,
-          tramos: i === 1 ? [{ ia: "Claude", desde }, { ia: "Codex", desde: desde + 0.6 * (hasta - desde) }] : [{ ia: i ? "Codex" : "Claude", desde }],
+          tramos: hilo?.ia ? [{ ia: hilo.antes ?? hilo.ia, desde }, ...(hilo.antes ? [{ ia: hilo.ia, desde: desde + 0.5 * (hasta - desde) }] : [])] : i === 1 ? [{ ia: "Claude", desde }, { ia: "Codex", desde: desde + 0.6 * (hasta - desde) }] : [{ ia: i ? "Codex" : "Claude", desde }],
           union: sana ? { adelante: i + 1, unida: false, choca: i === 1 ? [t.pagar] : [] } : null,
         };
       });

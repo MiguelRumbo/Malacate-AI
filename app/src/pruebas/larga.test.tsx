@@ -20,7 +20,7 @@ test("RNF-09: un evento nuevo cuesta lo mismo sin importar lo larga que sea la c
     eventos.push(texto(10 + i * 2, `respuesta ${i}`), ev(11 + i * 2, { tipo: "AccionInicia", dato: { id: `${i}`, que: `paso ${i}` } }));
   }
   const { puente, avisar } = doble({ eventos });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   await screen.findByText("respuesta 99");
   leidas.n = 0;

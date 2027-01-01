@@ -901,9 +901,6 @@ impl Git for GitRoto {
             choca: vec![copia.display().to_string()],
         })
     }
-    fn aparte(&self, _: &Path, _: &Path, _: &str) -> Result<(), ErrorGit> {
-        Err(ErrorGit("no contesta".into()))
-    }
     fn traer(&self, _: &Path, _: &Traida) -> Result<(), ErrorGit> {
         Err(ErrorGit("no contesta".into()))
     }

@@ -3,7 +3,7 @@ import type { ErrorAgenda, Hilo, Vigia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Interruptor } from "../../ui/Interruptor";
-import "./vigilar.css";
+import { Renglon } from "../../ui/Tarjeta";
 
 const t = textos.vigia;
 
@@ -11,14 +11,13 @@ type Props = {
   puente: Puente;
   /** El que trabaja en la rama de ese pull request. */
   hilo: Hilo;
-  nombre: string;
   numero: number;
   /** Lo que ese hilo tiene encargado ahora. */
   vigia: Vigia | undefined;
 };
 
 /** Encarga un pull request al hilo que lo hizo. */
-export function Vigilar({ puente, hilo, nombre, numero, vigia }: Props) {
+export function Vigilar({ puente, hilo, numero, vigia }: Props) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const encendido = vigia?.numero === numero;
@@ -37,13 +36,11 @@ export function Vigilar({ puente, hilo, nombre, numero, vigia }: Props) {
   }
 
   return (
-    <section className="vigilar" aria-label={t.titulo}>
-      <div>
-        <span>{t.titulo}</span>
-        <small>{encendido ? (vigia.problema ? t.sinMirar : t.estado[vigia.estado](vigia.veces)) : t.detalle(nombre)}</small>
-        {error && <p role="alert">{error}</p>}
-      </div>
-      <Interruptor etiqueta={t.titulo} encendido={encendido} disabled={ocupado} alCambiar={() => void cambiar()} />
-    </section>
+    <>
+      <Renglon nombre={t.titulo} detalle={<span title={t.explica}>{encendido ? (vigia.problema ? t.sinMirar : t.estado[vigia.estado](vigia.veces)) : t.detalle}</span>}>
+        <Interruptor etiqueta={t.titulo} encendido={encendido} disabled={ocupado} alCambiar={() => void cambiar()} />
+      </Renglon>
+      {error && <p role="alert">{error}</p>}
+    </>
   );
 }

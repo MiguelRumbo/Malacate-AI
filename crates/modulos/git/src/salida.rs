@@ -162,41 +162,6 @@ pub fn es_commit(texto: &str) -> bool {
     matches!(texto.len(), 40 | 64) && texto.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
-pub fn aparte(copia: &Path, lugar: &Path, url: &str) -> Result<(), ErrorGit> {
-    if fs::symlink_metadata(lugar).is_ok() {
-        return Err(error("Ya hay algo en ese lugar."));
-    }
-    let PorSalir { rama, commit, .. } = por_salir(copia)?;
-    let filtros = repo_de(copia, LIMITE)?.filtros()?;
-    let armar = || {
-        fs::create_dir_all(lugar).map_err(|_| error(NO_PUDO))?;
-        let hasta = Instant::now() + LIMITE_COPIAS;
-        let interno = Repo { programa: programa()?, carpeta: lugar.join(".git"), hasta };
-        let correr = |orden: &[&str]| {
-            let mut git = hacia_afuera(&interno, "", "file");
-            git.args(orden);
-            match ejecutar(git, &[], hasta)? {
-                (_, Some(0)) => Ok(()),
-                _ => Err(error("Git no pudo preparar la copia que se manda.")),
-            }
-        };
-        let de = copia.to_str().ok_or_else(|| error("La ruta de la copia tiene letras que no puedo usar."))?;
-        let (suya, alla) = (format!("refs/heads/{rama}"), format!("refs/remotes/origin/{rama}"));
-        correr(&["init", "--quiet", "--template=", &format!("--initial-branch={rama}")])?;
-        correr(&["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--", de, &format!("{suya}:{alla}")])?;
-        correr(&["config", "remote.origin.url", url])?;
-        correr(&["config", "remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"])?;
-        correr(&["config", &format!("branch.{rama}.remote"), "origin"])?;
-        correr(&["config", &format!("branch.{rama}.merge"), &suya])?;
-        correr(&["update-ref", &suya, &commit])?;
-        let nuevo = Repo { programa: programa()?, carpeta: lugar.into(), hasta };
-        nuevo.correr(&["reset", "--quiet", "--hard"], &[], &filtros).map(drop)
-    };
-    armar().inspect_err(|_| {
-        let _ = fs::remove_dir_all(lugar);
-    })
-}
-
 pub fn traer(carpeta: &Path, que: &Traida) -> Result<(), ErrorGit> {
     if !que.url.starts_with("https://") {
         return Err(error("Solo se trae por una dirección https."));
@@ -324,41 +289,6 @@ mod pruebas {
         git(&r, &["commit", "-q", "--amend", "-m", "reescrito"]);
         let fallo = sacar(&r, &envio(&por_salir(&r).unwrap().commit), "file").unwrap_err();
         assert!(fallo.0.contains("no aceptó"), "{fallo:?}");
-    }
-
-    #[test]
-    fn rf_71_la_copia_que_se_manda_solo_tiene_esa_rama() {
-        let t = tempfile::tempdir().unwrap();
-        let base = nucleo::ruta_real(t.path()).unwrap();
-        let (r, lugar) = (base.join("tienda"), base.join("nube/1"));
-        fs::create_dir(&r).unwrap();
-        git(&r, &["init", "-q", "-b", "main"]);
-        fs::write(r.join("a.txt"), "uno\n").unwrap();
-        git(&r, &["add", "-A"]);
-        git(&r, &["commit", "-qm", "uno"]);
-        git(&r, &["switch", "-qc", "secreta"]);
-        git(&r, &["commit", "-q", "--allow-empty", "-m", "lo que nadie ha visto"]);
-        let secreta = git(&r, &["rev-parse", "HEAD"]);
-        git(&r, &["switch", "-q", "main"]);
-        let copia = copias::crear(&r, &base.join("copias"), "pago", None).unwrap().carpeta;
-        fs::write(copia.join("b.txt"), "dos\n").unwrap();
-        git(&copia, &["add", "-A"]);
-        git(&copia, &["commit", "-qm", "dos"]);
-        // Esto sigue solo en este equipo.
-        fs::write(copia.join("a.txt"), "clave\n").unwrap();
-        fs::write(copia.join(".env"), "CLAVE=1\n").unwrap();
-        git(&r, &["config", "core.fsmonitor", "touch corrio"]);
-
-        aparte(&copia, &lugar, "https://github.com/ana/tienda.git").unwrap();
-        assert_eq!(git(&lugar, &["rev-parse", "HEAD"]), git(&copia, &["rev-parse", "HEAD"]));
-        assert_eq!(git(&lugar, &["status", "--porcelain", "--branch"]), "## hilo/pago...origin/hilo/pago");
-        assert_eq!(git(&lugar, &["remote", "get-url", "origin"]), "https://github.com/ana/tienda.git");
-        assert_eq!(fs::read_to_string(lugar.join("a.txt")).unwrap(), "uno\n");
-        assert!(lugar.join("b.txt").exists() && !lugar.join(".env").exists());
-        let ajena = Command::new("git").current_dir(&lugar).args(["cat-file", "-e", &secreta]).output().unwrap();
-        assert!(!ajena.status.success(), "lo de otras ramas no viaja");
-        assert!(!git(&lugar, &["config", "--list", "--local"]).contains("fsmonitor"));
-        assert!(aparte(&copia, &lugar, "x").is_err(), "no pisa");
     }
 
     #[test]

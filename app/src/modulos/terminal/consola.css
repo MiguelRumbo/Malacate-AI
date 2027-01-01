@@ -1,69 +1,56 @@
 .consola {
-  display: flex;
   flex: 1;
+  gap: 16px;
+  padding: 7px 7px 23px;
+}
+
+.consola-cabeza {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 16px;
+  margin: 0 -8px;
+  padding: 0 16px 8px 24px;
+  border-bottom: 1px solid var(--linea);
+}
+
+.consola-cabeza > .boton {
+  margin-left: auto;
+}
+
+.consola-cerrada {
+  display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 10px;
-  min-height: 0;
+  gap: 16px;
+  padding: 8px 16px;
 }
 
-.consola p {
+.consola-cerrada p {
+  max-width: var(--columna);
   margin: 0;
-}
-
-.consola p[role="alert"] {
-  color: var(--grana-texto);
 }
 
 .consola-hoja {
   position: relative;
   flex: 1;
-  width: 100%;
   min-height: 240px;
   overflow: hidden;
-  border-radius: var(--radio-boton);
-  background: var(--hundido);
   font-family: var(--letra-mono);
 }
 
-/* Fuera del acomodo: si no, sus columnas ensancharían el panel que las decide. */
+/* Fuera del acomodo: si no, sus columnas ensancharían la tarjeta que las decide. */
 .consola-hoja > .xterm {
   position: absolute;
-  inset: 8px 4px 8px 10px;
+  inset: 0 8px 0 16px;
 }
 
-.consola-hoja > .xterm .xterm-viewport {
+/* Se ve la tarjeta: el color de la consola es solo para medir el contraste. */
+.consola-hoja > .xterm .xterm-viewport,
+.consola-hoja > .xterm .xterm-scrollable-element {
   background-color: transparent;
 }
 
-.consola > footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  width: 100%;
-}
-
-.consola > footer .boton {
-  flex: none;
-  white-space: nowrap;
-}
-
-.consola small {
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
-}
-
-.panel-hoja > .terminales {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 12px;
-  height: 100%;
-}
-
-.terminales > .consola,
-.terminales > .terminal {
-  width: 100%;
+.consola > [role="alert"] {
+  margin: 0 16px;
 }
