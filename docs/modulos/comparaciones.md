@@ -27,7 +27,7 @@ Avisa con `Comparacion { proyecto }`. La pantalla relee.
 
 ## Cómo apagarlo
 
-En Ajustes, «Hilos». Apagado no se pueden abrir nuevas; las que quedaron sin elegir se siguen viendo.
+En Ajustes, Herramientas. Apagado no se pueden abrir nuevas; las que quedaron sin elegir se siguen viendo.
 
 ## Si algo se corta
 

@@ -1,7 +1,7 @@
 # Módulo `hilos`
 
 - Estado: construido hasta el corte 2A; del 2B, ayudantes, propuestas y reparto con datos reales (con dobles, sin pantalla ni IAs reales)
-- Contrato: `crates/contratos/src/hilos.rs` · versión 0.32.0 (`Envio`, `Parte` e `Inicio` llevan el nivel del trabajo, [ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md); `Inicio` guarda el tipo de trabajo y un hilo propio lo recuerda, [ADR 0068](../adr/0068-el-tipo-de-trabajo-elige-la-ia.md); `Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
+- Contrato: `crates/contratos/src/hilos.rs` · versión 0.33.0 (`nombrar`, RF-138; `Envio`, `Parte` e `Inicio` llevan el nivel del trabajo, [ADR 0069](../adr/0069-balanceador-con-datos-publicados-y-uso-propio.md); `Inicio` guarda el tipo de trabajo y un hilo propio lo recuerda, [ADR 0068](../adr/0068-el-tipo-de-trabajo-elige-la-ia.md); `Uso` se guarda en la conversación y no se pinta ni viaja en el relevo, [ADR 0041](../adr/0041-desglosar-el-consumo-por-lo-que-se-uso.md); además cumple `delegacion::Ayudantes`, 0.5.0)
 - Código: `crates/modulos/hilos/` · pantalla: `app/src/modulos/hilos/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; aprobado con el plan de la etapa 1
 
@@ -131,7 +131,7 @@ Decisiones en el [ADR 0019](../adr/0019-revisar-lo-que-hizo-cada-hilo.md).
 
 ## Ayudantes (`ayudantes.rs`)
 
-Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes.md)). En cada turno de un hilo que no es ayudante, y con Ajustes › ayudantes encendido, se abre una llave (`delegacion.abrir`; solo el principal puede además proponer) que se cierra al salir del turno por cualquier vía.
+Un ayudante es un hilo con `padre` ([ADR 0016](../adr/0016-servidor-de-ayudantes.md)). En cada turno de un hilo que no es ayudante, y con Ajustes, Herramientas, «Ayudantes» encendido, se abre una llave (`delegacion.abrir`; solo el principal puede además proponer) que se cierra al salir del turno por cualquier vía.
 
 - **Delegar** exige que el padre tenga un turno en marcha. Se cuenta y se crea con el candado `mudanza`: nunca pasan de tres trabajando o esperando por padre, ni de nueve por turno. El objetivo se tapa antes de guardarlo. Guarda el hilo, su mensaje y el evento `Ayudante` del padre, y contesta sin esperar.
 - **Modo:** en cada turno suyo, el más estricto entre el de su envío, el del proyecto hoy y el del último turno del padre.

@@ -1,7 +1,7 @@
 # Módulo `github`
 
 - Estado: en curso (corte 3B). Publicar, abrir y actualizar un pull request, comprobado con GitHub de verdad en Windows 11 el 2026-12-29
-- Contrato: `crates/contratos/src/github.rs` · versión 0.5.0
+- Contrato: `crates/contratos/src/github.rs` · versión 0.6.0
 - Código: `crates/modulos/github/` · pantalla: `app/src/modulos/github/`
 
 ## Propósito
@@ -34,7 +34,7 @@ No emite eventos y no guarda nada. Usa el contrato de `git`.
 
 ## Cómo apagarlo
 
-En Ajustes, GitHub. Apagado no abre `gh` para nada y desaparece de la pantalla.
+En Ajustes, Herramientas. Apagado no abre `gh` para nada y desaparece de la pantalla.
 
 ## Decisiones de diseño
 

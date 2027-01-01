@@ -1,6 +1,6 @@
 # Instalar las IAs e iniciar sesión
 
-Malacate usa los programas oficiales de cada IA, con tu cuenta. Con una basta. Lo mismo está dentro de la app, en **Ajustes generales › Instalar las IAs**, con un botón para copiar cada comando. Malacate no corre ninguno ni ve tu contraseña.
+Malacate usa los programas oficiales de cada IA, con tu cuenta. Con una basta. Lo mismo está dentro de la app, en **Tus IAs**, pulsando la que dice «Sin instalar», con un botón para copiar cada comando. Malacate no corre ninguno ni ve tu contraseña.
 
 **En Windows** abre PowerShell desde el menú Inicio, sin permisos de administrador. **En Linux**, una terminal.
 
@@ -101,8 +101,8 @@ copilot login
 ## Al terminar
 
 1. Si instalaste una, cierra Malacate con **Salir**, en su icono junto al reloj, y ábrelo otra vez. Así la encuentra.
-2. En **Motores**, enciéndela para tu proyecto.
-3. En **Conectores y skills** sale lo que ya trae tu cuenta. Si dice que falta iniciar sesión, corre su comando y pulsa **Volver a revisar**.
+2. En **Equipo, Quién hace qué**, en «Si una se agota», agrégala a tu proyecto.
+3. En los ajustes del proyecto, **Conectores y skills**, sale lo que ya trae tu cuenta. Si dice que falta iniciar sesión, corre su comando y pulsa **Volver a revisar**.
 
 ## De dónde salen los comandos
 

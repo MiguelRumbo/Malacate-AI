@@ -52,7 +52,7 @@
 | RF-32 | Trabajar en varios hilos a la vez | hilos | Hay un tope configurable; lo que excede espera su turno |
 | RF-33 | Compartir el contexto principal con cada hilo | contexto | El hilo recibe objetivo, decisiones y memoria, no toda la charla |
 | RF-34 | Entregar un resumen al terminar | hilos | Aparece en el chat principal con enlace a sus cambios |
-| RF-35 | Reunir lo que necesita a la persona | permisos | Una sola lista junta permisos y preguntas de todos los hilos |
+| RF-35 | Reunir en Inicio lo que necesita a la persona | permisos | Una sola lista junta permisos y preguntas de todos los hilos, aparte de lo que trabaja solo |
 | RF-36 | Cerrar un hilo sin perder trabajo | git | No se borra un worktree con cambios sin guardar |
 | RF-37 | Que la IA principal pida ayudantes de otras IAs y se vea por qué se eligió cada una | delegacion | Cada ayudante muestra IA, modelo y motivo; no puede delegar ni tener más permisos que quien lo pidió |
 | RF-38 | Editar, ordenar y apagar las reglas de reparto | reparto | Cambiar una regla cambia la siguiente elección, y se ve cuál se aplicó |
@@ -73,7 +73,7 @@ Salen de lo que [MiguelRumbo] pidió el 2026-12-24 al ver otra app: estados en l
 |---|---|---|---|
 | RF-66 | Ver qué tan ocupada está la computadora | nucleo | CPU, tarjeta de video, memoria y disco se leen solo con el panel a la vista; lo que el sistema no informa dice «No disponible» |
 | RF-67 | Ver en la lista cómo va cada hilo | hilos | Cada uno lleva marca y palabras; lo que urge va primero, nada se mueve bajo el cursor y «sin ver» sobrevive a reiniciar |
-| RF-68 | Panel junto a la conversación con detalles, cambios, archivos y lo que se ejecutó | app/src/ui | Se maneja con teclado, se ensancha, se amplía y recuerda cómo quedó en cada proyecto |
+| RF-68 | Ver en cada hilo su conversación, sus cambios, la vista previa y la terminal | app | Se maneja con teclado, y cada hilo abre en su conversación |
 
 ## Etapas 3 a 6: en grandes rasgos
 
@@ -112,7 +112,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-90 | Encerrar a las IAs, sus conectores y sus comandos con un bloqueo del sistema | aislamiento, motores, capacidades, pipelines | Con claves de mentira, ninguna forma conocida de leerlas o sacarlas pasa en Linux ni en Windows; donde no hay bloqueo, la pantalla lo dice |
 | RF-91 | Elegir por proyecto hasta dónde alcanzan | aislamiento | Hay cuatro modos, cada uno hace lo que dice, y la persona abre solo la carpeta, el sitio, el puerto o la variable que nombra |
 | RF-70 | Dejar que una IA use un navegador dentro de la app. Se cumple cuando abre, lee, pulsa y escribe en una ventana vacía a la vista, fuera de este equipo pregunta cada paso y la persona puede tomar el control | navegador | 6 |
-| RF-71 | Mandar un trabajo a la nube de una IA y seguirlo aquí. Se cumple cuando antes se ve qué sale y a quién, cada proyecto dice quién puede recibirlo, solo va lo que ya está en GitHub y lo que vuelve se pasa a un hilo | nube | 6 |
+| RF-71 | ~~Mandar un trabajo a la nube de una IA~~. Retirado por [MiguelRumbo] el 2027-01-01 ([ADR 0072](adr/0072-rediseno-simple-con-imagen-y-vidrio.md)); lo que ya se mandó se dice una vez, con su enlace | nucleo | 6 |
 | RF-72 | Dejar que una IA use la ventana de otra app. Se cumple cuando la persona elige cuál, la IA solo ve esa, pregunta otra vez antes de borrar, enviar, comprar o cerrar, no actúa sobre algo que cambió y mover el ratón la detiene | escritorio | 6 |
 
 ## Extensiones
@@ -131,7 +131,7 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-101 | Que el chat principal planee y abra los hilos solo | delegacion, hilos, proyectos, app | Hasta 5 por turno, cada uno en su copia; dos partes no cambian el mismo archivo; en Plan, con un modelo de este equipo o si la persona lo prefiere, solo propone |
 | RF-102 | Que los hilos entreguen solos y el chat principal siga | hilos, app | Una vez por tanda y hasta 5 veces por mensaje de la persona; luego se detiene y lo dice; cerrar la app no repite nada |
 | RF-103 | Que el chat principal vea, corrija y detenga hilos | delegacion, hilos, app | Solo los de su proyecto; se ve quién escribió; nunca con más libertad que él; lo que detuvo la persona no lo reanuda |
-| RF-104 | Plegar los medidores, uno por uno o todos | app | Plegada, cada IA enseña la ventana más cerca de acabarse; con todo plegado se dice cuántas están sin cuota; se recuerda al volver a abrir |
+| RF-104 | Ver en la barra cómo van tus IAs, en un solo lugar | app | Enseña la que va más llena; si alguna se quedó sin cuota, lo dice |
 | RF-105 | Ver lo que lleva en el mes una IA sin límite propio, con un tope que pone la persona | app, consumo | Es lo que contó Malacate y lo dice; sin dato no hay medidor; el tope avisa y no detiene |
 | RF-106 | Un aviso del sistema si un hilo termina, se detiene o falta la persona, con Malacate detrás | app | Al frente no avisa; lo que llega junto sale en uno; no lleva lo que dijo la IA; se apaga |
 | RF-107 | Deshacer los cambios de archivos del último turno, y rehacerlos | git, hilos | Antes enseña cuáles; no toca commits ni lo ignorado; si falla, todo queda como estaba; la IA se entera |
@@ -158,9 +158,11 @@ El detalle está en los planes de la [etapa 3](planes/2026-12-24-etapa-3-git-y-g
 | RF-131 | El uso propio corrige lo publicado | aprendizaje, balanceador, hilos | Cuenta lo juntado, lo deshecho y lo que dijo la revisión; no los errores del programa ni la cuota; con menos de 3 casos no cambia nada; se pausa y se borra con el aprendizaje |
 | RF-132 | Probar las combinaciones con las IAs de la persona | balanceador, app | Enseña qué mandaría y cuántos mensajes antes de mandar; nunca pasa del tope ni sale sola; las mismas preguntas para todas; descarta pronto; se detiene; lo aprendido se puede olvidar |
 | RF-133 | Ver los complementos, conectores y skills que cada IA ya trae de su cuenta, sin pedirlo | capacidades, motores, app | Salen al entrar a la pantalla, de todas las IAs instaladas; no gasta mensajes; si no se sabe, dice qué falta: instalarla, iniciar sesión o volver a revisar |
-| RF-134 | Ajustes generales para toda la app y otros para cada proyecto | app | Permisos y aislamiento viven en la pestaña Ajustes del proyecto; lo demás, en Ajustes generales; ninguna parte sale en los dos |
+| RF-134 | Ajustes para toda la app y otros para cada proyecto | app | Permisos, conectores y skills viven en los ajustes del proyecto; lo demás, en Ajustes; ninguna opción sale en dos lados |
 | RF-135 | Pulsar un proyecto en la barra lo abre | app | Desde cualquier pantalla, también desde Ajustes y Consumo, y también el que ya estaba elegido |
 | RF-136 | Una guía para instalar cada IA e iniciar sesión | app | Comando oficial de instalación y de sesión para Windows y Linux, y su página; OpenCode, también sin cuenta; se copian y Malacate no corre ninguno |
+| RF-137 | Elegir la imagen de fondo, su hora y qué tan denso es el vidrio | ajustes, app | Cinco imágenes o ninguna; sigue la hora del equipo o la que se fije; lo que ya estaba elegido se conserva; con «Menos transparencia» no hay vidrio |
+| RF-138 | Cambiar el nombre de un hilo | hilos, app | Su carpeta, su rama y su conversación siguen igual; el chat principal no lo tiene |
 
 ## Cómo debe comportarse
 

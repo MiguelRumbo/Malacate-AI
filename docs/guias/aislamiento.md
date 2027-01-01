@@ -1,6 +1,6 @@
 # Aislar a las IAs en un proyecto
 
-Hasta dónde alcanzan las IAs se elige en la pestaña **Ajustes** de cada proyecto, en **Aislamiento**. El escudo junto al nombre del proyecto dice cómo está.
+Hasta dónde alcanzan las IAs se elige en los ajustes de cada proyecto, en **Permisos**. Si una IA trabaja sin bloqueo, un escudo lo dice junto a la caja de escribir.
 
 ## Qué necesita tu equipo
 
@@ -23,7 +23,7 @@ Cierra Malacate y ábrelo otra vez.
 
 ## Comprobarlo sin gastar mensajes
 
-1. Abre la pestaña **Ajustes** del proyecto, en **Aislamiento**, y pulsa **Comprobar ahora**.
+1. Abre los ajustes del proyecto, en **Permisos**, y pulsa **Comprobar ahora**.
 2. Malacate se encierra a sí misma e intenta once formas de saltárselo con una clave de mentira.
 3. Todo debe decir «Bloqueado», menos escribir en el proyecto. En Abierto, casi todo dice «No se bloqueó».
 
@@ -47,7 +47,7 @@ Necesita Docker.
    AWS_SECRET_ACCESS_KEY=…
    ```
 
-3. En la pestaña **Ajustes** del proyecto, en **Aislamiento**, elige esa carpeta y la región, y crea el conector.
+3. En los ajustes del proyecto, en **Permisos**, abre «Más» y elige esa carpeta y la región, y crea el conector.
 4. Enciéndelo en Conectores y skills. La IA le pregunta al conector y nunca ve las claves.
 
 AWS avisa que dejará de desarrollar este conector y recomienda otro que corre en sus servidores y usa tus claves desde tu equipo. Este sigue funcionando; se comprobó el 25 de diciembre de 2026.

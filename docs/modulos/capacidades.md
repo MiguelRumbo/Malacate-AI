@@ -45,7 +45,7 @@ Conectores y skills que se configuran una vez y usa la IA que la persona elija. 
 
 ## Cómo apagarlo
 
-Ajustes generales, Hilos, «Usar conectores y skills». Apagado, ninguna IA los recibe ni ve sus nombres y no se abre ningún programa. Lo configurado se conserva. Lo que cada CLI carga sola sigue llegando.
+En Ajustes, Herramientas, «Conectores y skills». Apagado, ninguna IA los recibe ni ve sus nombres y no se abre ningún programa. Lo configurado se conserva. Lo que cada CLI carga sola sigue llegando.
 
 ## Lo que falta
 

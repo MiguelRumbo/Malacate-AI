@@ -1,8 +1,8 @@
 # `app`: la ventana
 
-- Estado: en construcción; etapa 2 completa, probada con IAs simuladas
+- Estado: en construcción; probada con IAs simuladas
 - Contrato: no ofrece ninguno; consume los de los demás módulos
-- Decisiones: [ADR 0002](../adr/0002-rust-tauri-react.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md)
+- Decisiones: [ADR 0002](../adr/0002-rust-tauri-react.md), [ADR 0011](../adr/0011-dependencias-de-la-ventana.md), [ADR 0072](../adr/0072-rediseno-simple-con-imagen-y-vidrio.md)
 
 ## Propósito
 
@@ -19,7 +19,7 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 | Seguir sin la ventana, y el icono junto al reloj | `app/src-tauri/src/bandeja.rs` ([ADR 0058](../adr/0058-seguir-con-la-ventana-cerrada.md)) |
 | IAs simuladas | `app/src-tauri/src/demo.rs` |
 | Hablar con el motor desde la pantalla | `app/src/puente.ts`, el único que importa Tauri |
-| Piezas, pantallas y textos | `app/src/ui/`, `app/src/modulos/`, `app/src/textos/es.ts` |
+| Piezas, pantallas y textos | `app/src/ui/`, `app/src/modulos/` y los archivos sueltos de `app/src/`, `app/src/textos/es.ts` |
 
 ## Cómo funciona
 
@@ -30,46 +30,69 @@ Junta los módulos, abre la ventana y dibuja lo que pasa. No decide nada: cada c
 
 ## Pantallas
 
-| Pantalla o pieza | Qué enseña | Archivos |
+Cada una abre con una frase, el dato que manda, y tiene una sola acción principal. Lo demás está en «Más». El porqué está en el [ADR 0072](../adr/0072-rediseno-simple-con-imagen-y-vidrio.md) y las láminas en [`diseno/pantallas/`](../../diseno/pantallas/), de la 37 en adelante.
+
+| Pantalla | Qué enseña | Archivos |
 |---|---|---|
-| Barra lateral | Cada IA se abre y se pliega, y la lista entera también; se recuerda en este equipo. Plegada, la ventana más cerca de acabarse. Abierta, hasta dos de un solo grupo de cuota: el que la detiene, el general o el más usado. OpenCode, lo que lleva en el mes o «Tu tope». Sin dato: «No disponible»; con el reinicio ya pasado: «falta leerlo» | `modulos/motores/ListaMotores.tsx`, `Medidor.tsx`, `cuotas.ts`, `gasto.ts` |
-| Motores | Todas las ventanas, antigüedad del dato, «Actualizar», el tope de OpenCode (`Tope.tsx`), y el panel «Relevo» del proyecto | `modulos/motores/Motores.tsx`, `Relevo.tsx` |
-| Conversación | Los turnos que quedaron atrás pliegan sus acciones («Trabajó 13 min, cambió 4 archivos…»); con más de ocho, un riel en miniatura para saltar. Nudo de relevo con el paquete (se pide al abrirlo), espera de cuota, «Seguir con otra IA», anillo de contexto; al pulsarlo, qué ocupa y «Liberar espacio» | `modulos/hilos/`, `ui/Anillo.tsx` |
-| Agenda | Hoy y los seis días que siguen, un día, o la lista con su interruptor, cómo le fue la última vez y cuánto puede gastar | `modulos/agenda/` |
-| Panel del hilo | A la derecha, con cuatro pestañas (Alt+1 a Alt+4). El borde se arrastra, doble clic vuelve a 432, y recuerda ancho y pestaña por proyecto en `localStorage`. Con menos de 1100 px cubre la conversación; con menos de 1280 empieza cerrado | `PanelHilo.tsx`, `ui/Panel.tsx`, `ui/recordar.ts` |
-| Panel: Detalles | Carpeta, rama, contexto, conectores, quién sigue si la IA se agota, archivos que hizo cada una y «Este equipo» | `modulos/hilos/Entorno.tsx`, `EsteEquipo.tsx` |
-| Panel: Cambios | Último turno, todo el hilo o sin guardar; un archivo a la vez, con comentario por línea y las notas sin enviar. «Deshacer el último turno» enseña antes qué regresa (`Deshacer.tsx`). Ampliado es la pantalla 07 del diseño | `modulos/git/Cambios.tsx`, `Codigo.tsx`, `Notas.tsx` |
-| Panel: Archivos | Los de la copia, por carpeta o buscando, solo para leer | `modulos/git/ArchivosHilo.tsx` |
-| Panel: Terminal | «La tuya», para escribir en la carpeta del hilo, y «Lo de las IAs», lo que ejecutaron ellas | `modulos/terminal/`, `modulos/hilos/Terminal.tsx`, `comandos.ts` |
-| Aviso de hilo listo | 6 segundos, cuando termina uno que no se está viendo | `modulos/hilos/AvisoListo.tsx` |
-| Aviso del sistema | Con Malacate detrás: qué hilo terminó, se detuvo o te necesita. Al tocarlo trae la ventana ([ADR 0052](../adr/0052-avisos-del-sistema.md)) | `app/src-tauri/src/notificar.rs` |
-| Buscar | Con Ctrl+K o desde la barra. Los nombres salen al instante; lo que se dijo, al dejar de escribir. En una terminal, Ctrl+K es de la terminal | `modulos/hilos/Buscar.tsx` |
-| Caja | Modelos de todas las IAs del proyecto. «Que elija Malacate» envía `ia: null`. Un relevo automático olvida la elección, no el modo. El modo nunca sube a uno con más libertad, y Acceso completo solo aparece si el proyecto lo encendió | `modulos/motores/eleccion.ts`, `Controles.tsx` |
-| Extensiones, Docker, Bases de datos | Los interruptores; contenedores e imágenes; conexiones, tablas y consultas. Las dos últimas salen en la barra solo prendidas. La lista de contenedores se relee cada 4 segundos, solo a la vista | `modulos/extensiones/`, `modulos/docker/`, `modulos/bases/` |
-| Accesos | «Te necesita» y «En marcha», de todos los proyectos, con su número | `App.tsx`, `modulos/hilos/EnMarcha.tsx` |
-| Hilos en la barra | Bajo cada proyecto, que se pliega: marca, estado en palabras, tiempo y color de la IA (dos si hubo relevo). Primero lo que urge; el orden solo cambia con el cursor fuera. Los terminados se pliegan | `modulos/proyectos/BarraProyectos.tsx`, `ui/estados.ts` |
-| Abrir hilo | Nombre, qué debe lograr, IA y modo (si la persona siempre elige lo mismo, ya viene puesto y lo dice). Avisa cuántos archivos sin guardar no viajan; sin Git, explica por qué no se puede | `modulos/hilos/AbrirHilo.tsx` |
-| Te necesita | De todos los proyectos: los permisos, que se responden ahí mismo, y los hilos que se detuvieron sin que la persona lo pidiera. En la barra, cuántos son; con cero, no aparece | `modulos/hilos/Necesita.tsx` |
-| Trabajo | Un mapa de los trabajos frente a lo publicado (los 12 más recientes) y, debajo, la misma información como lista: las copias del código, primero las que quedaron a medias, y «Retomar», que abre su hilo con un pedido ya escrito sin enviarlo. En cada hilo, Pausar, Archivar, Borrar y Restaurar con su efecto al lado (`modulos/hilos/Acciones.tsx`), y la papelera | `modulos/git/Trabajo.tsx`, `Mapa.tsx` |
-| Contexto: Archivos | Agregar archivos, vincular una carpeta o pegar un enlace; tamaño antes de fijar, aviso de contraseñas y qué IA recibe cada cosa | `modulos/contexto/Archivos.tsx` |
-| Contexto: Memoria | Las decisiones del proyecto: agregar, editar y quitar con confirmación | `modulos/contexto/Memoria.tsx` |
-| Proyecto, Ajustes: Aislamiento | Solo de ese proyecto: modo de uso, comprobarlo en este equipo, lo que se abre de más, lo que quiso salir y el conector de AWS. El escudo junto al nombre del proyecto lleva aquí | `modulos/aislamiento/Aislamiento.tsx` |
-| Proyecto, Ajustes: Permisos | Solo de ese proyecto: modo inicial, lista fija, frenos propios, comandos permitidos y Acceso completo, que pide confirmación | `modulos/permisos/Reglas.tsx` |
-| Ajustes generales: Instalar las IAs | Los comandos oficiales para instalar cada IA e iniciar sesión, en Windows y Linux. Se copian; Malacate no corre ninguno. También se llega desde Motores, Agregar proyecto y Conectores y skills | `modulos/motores/GuiaCli.tsx` |
-| Ajustes generales: Hilos | Cuántos trabajan a la vez en toda la app, si se sigue junto al reloj al cerrar la ventana, cuántas compilaciones caben a la vez, y si las IAs pueden pedir ayudantes | `modulos/ajustes/Ajustes.tsx` |
-| Propuesta en el chat | Cada parte se cambia (nombre, objetivo, IA, modo) o se quita; «Abrir N hilos» la abre una sola vez y dice por título lo que falló. Acceso completo solo si el proyecto lo encendió | `modulos/hilos/Propuesta.tsx` |
-| Ayudante en el chat | Una línea con nombre, tipo de trabajo y motivo, que lleva a verlo. La regla que eligió la IA se ve bajo su nombre | `modulos/hilos/LineaAyudante.tsx`, `Turno.tsx` |
-| Equipo: Agentes | Por quien los pidió, cada ayudante con IA, modelo, motivo, estado, Detener, Cambiar de IA (detiene y continúa con otra del proyecto) y Abrir. Si están apagados, ofrece encenderlos | `modulos/delegacion/Agentes.tsx` |
-| Consumo | Desde la barra, o desde el Entorno de un hilo. Alcance (todo, proyecto, hilo) y periodo (hoy, 7 días, 30 días, todo), en cuatro vistas; abajo, pausar por proyecto, qué se guarda y borrar | `modulos/consumo/` |
-| Equipo: Reparto | El [balanceador](balanceador.md): qué toca en cada nivel, de dónde sale, buscar datos nuevos y la prueba con tope (`Balance.tsx`). Reglas en orden (botones o arrastrar), encender, editar, agregar y quitar con confirmación; los consejos aparte; «Probar con un ejemplo». El comando que prepara la copia de cada hilo, con una sugerencia (`Preparar.tsx`) | `modulos/reparto/Reparto.tsx` |
-| Equipo: Integraciones | Una fila por conector o skill y una hebra por IA; el nudo dice que ya está lista. Debajo, lo que ya trae cada IA. A la derecha, qué abre, aprobarlo, qué ofrece y la ficha; o, de una IA, los conectores de su cuenta y sus skills y agentes por plugin (`LoQueTrae.tsx`) | `modulos/capacidades/` |
-| Otra app | Elegir qué ventana se presta y, en el hilo, lo que ve la IA con «Tomar el control» y «Quitar permiso». Al preguntar, Malacate se pone adelante | `modulos/escritorio/` |
-| Equipo: Aprendizaje | Preguntas, ajustes con su porqué y «Deshacer», lo que falta por saber, turnos por IA, pausa y borrado. Detalle en [aprendizaje](aprendizaje.md) | `modulos/aprendizaje/` |
-| Ajustes generales: Apariencia | Fondo tejido o liso, y colores del equipo, claros u oscuros. Cambia el tema de la ventana, no los estilos | `modulos/ajustes/Ajustes.tsx` |
+| Barra lateral | Buscar, Inicio con cuántas cosas esperan, los proyectos con sus hilos, «Tus IAs» con la que va más llena, y Ajustes. Docker y Bases de datos, solo si están prendidas. En una ventana angosta quedan los iconos | `Barra.tsx`, `modulos/proyectos/BarraProyectos.tsx`, `modulos/motores/MiniIas.tsx` |
+| Inicio | Lo que espera a la persona, de todos los proyectos: permisos, que se responden ahí, hilos detenidos y los listos sin ver. Al lado, lo que trabaja solo y lo que sigue en la Agenda. Abajo, la caja de escribir | `modulos/inicio/Inicio.tsx`, `App.tsx` |
+| Inicio: Agenda | La semana y cada programado con su interruptor, cómo le fue y cuánto puede gastar | `modulos/agenda/` |
+| Proyecto: Conversación | Los turnos que quedaron atrás pliegan sus acciones; con más de ocho, un riel en miniatura para saltar. Nudo de relevo con el paquete, espera de cuota con «No esperar», propuestas y ayudantes. Lo que ocupa la conversación está junto a la caja | `modulos/hilos/`, `ui/Riel.tsx` |
+| Proyecto: Trabajo | El mapa de los trabajos frente a lo publicado, los pull requests e issues, y lo que empieza después. En «Más», las copias a medias, la papelera y los repositorios. GitHub se consulta al entrar | `modulos/git/Trabajo.tsx`, `Mapa.tsx`, `Copias.tsx`, `modulos/github/EnGitHub.tsx` |
+| Pull request | Si se puede juntar o qué le falta, sus comprobaciones, comentarios y la vigilancia | `modulos/github/PullRequest.tsx`, `Falta.tsx`, `modulos/agenda/Vigilar.tsx` |
+| Proyecto: Contexto | Una sola lista con las decisiones, los archivos y las reglas de los archivos de IA; a la derecha, la elegida y lo que una IA propone guardar. Quién manda está en «Más» | `Contexto.tsx`, `modulos/contexto/`, `modulos/instrucciones/` |
+| Proyecto: Equipo | Los oficios, qué IA hace cada uno, quién sigue si una se agota y los pipelines | `modulos/agentes/` |
+| Equipo: Quién hace qué | Qué toca en cada nivel y de dónde sale, las reglas de la persona, el orden si una se agota y la pregunta de lo aprendido | `modulos/reparto/`, `modulos/motores/Relevo.tsx`, `modulos/aprendizaje/` |
+| Equipo: Pipelines | Los guardados, sus pasos y los que corren | `modulos/pipelines/` |
+| Ajustes del proyecto: Permisos | Hasta dónde alcanzan, cuándo preguntan, lo que siempre pregunta y las Excepciones. «Comprobar ahora» prueba el bloqueo en este equipo | `PermisosDelProyecto.tsx`, `Excepciones.tsx`, `modulos/permisos/`, `modulos/aislamiento/` |
+| Ajustes del proyecto: Conectores y skills | Una fila por herramienta y una hebra por IA; el nudo dice que ya está lista. Lo que ya trae cada cuenta sale en la misma lista | `modulos/capacidades/` |
+| Hilo | Conversación, Cambios, Vista previa y Terminal (Alt+1 a Alt+4); Alt+5 abre los detalles. En «Más», cambiar nombre, pausar, archivar, deshacer el último turno y lo demás. El escudo solo aparece si una IA trabaja sin bloqueo | `VistaHilo.tsx` |
+| Hilo: Cambios | Los archivos y el que se lee, con notas por línea; o los pasos que contó la IA, con el antes y el después | `modulos/git/Cambios.tsx`, `ArchivosHilo.tsx` |
+| Entregar | A dónde va: junto al proyecto, un pull request o solo guardarlo; antes enseña qué se publica | `Entregar.tsx` |
+| Abrir hilo | Qué se quiere lograr y quién lo hace. Nombre, modo, dos IAs, una copia o un pipeline están en «Más opciones» | `modulos/hilos/AbrirHilo.tsx` |
+| Comparar | Dos resultados sin decir de quién son. Ensayar una regla usa la misma pantalla | `modulos/comparaciones/` |
+| Tus IAs | Cuánto lleva cada una y cuándo vuelve; a la derecha, los tokens del periodo. Pulsar una abre su detalle | `TusIas.tsx`, `modulos/motores/` |
+| Tus IAs: En qué se fue | El detalle del consumo por hilo, modelo, día, skill o conector, con sus filtros | `modulos/consumo/` |
+| Tus IAs: Instalar una IA | Los comandos oficiales, para copiar. Malacate no corre ninguno | `modulos/motores/GuiaCli.tsx` |
+| Ajustes: General | El fondo, los colores, los avisos y seguir con la ventana cerrada. En «Avanzado», cuánto trabajo a la vez, el vidrio, que el chat cuente cada hilo y el tope del mes | `modulos/ajustes/General.tsx` |
+| Ajustes: Herramientas | Todo lo que se prende y se apaga, cada cosa una sola vez | `modulos/ajustes/Herramientas.tsx` |
+| Ajustes: Contraseñas | El banco | `modulos/credenciales/` |
+| Ajustes: Datos y versión | Actualizar, los respaldos, qué se guarda del consumo y los créditos | `modulos/ajustes/Datos.tsx` |
+| Buscar | Con Ctrl+K. Los nombres salen al instante; lo que se dijo, al dejar de escribir. En una terminal, Ctrl+K es de la terminal | `modulos/hilos/Buscar.tsx` |
+| Docker, Bases de datos | Contenedores e imágenes; conexiones, tablas y consultas. La lista de contenedores se relee cada 4 segundos, solo a la vista | `modulos/docker/`, `modulos/bases/` |
+| Avisos | Un hilo listo, 6 segundos, cuando no se está viendo. Con Malacate detrás, un aviso del sistema que al tocarlo trae la ventana ([ADR 0052](../adr/0052-avisos-del-sistema.md)) | `modulos/hilos/AvisoListo.tsx`, `app/src-tauri/src/notificar.rs` |
+
+Una pantalla que junta varios módulos vive en `app/src/`, fuera de `modulos/`: un módulo no usa a otro.
+
+### Dónde quedó lo de antes
+
+Las guías y los ADR anteriores al 2027-01-01 nombran las pantallas de la 0.4.0.
+
+| Antes | Ahora |
+|---|---|
+| Te necesita, En marcha, Agenda | Inicio |
+| Motores | Tus IAs. Qué IAs usa un proyecto y en qué orden siguen: Equipo, Quién hace qué |
+| Consumo | Tus IAs, En qué se fue |
+| GitHub | Trabajo |
+| Contexto: Archivos, Memoria. Equipo: Archivos de IA | Contexto |
+| Equipo: Agentes, Reparto, Aprendizaje | Equipo, y Quién hace qué |
+| Equipo: Integraciones; Conectores y skills en la barra | Ajustes del proyecto, Conectores y skills |
+| Ajustes del proyecto: Aislamiento y Permisos | Ajustes del proyecto, Permisos |
+| Extensiones, y los interruptores de Ajustes generales | Ajustes, Herramientas |
+| Panel de la derecha: Cambios, Navegador, Terminal | Partes del hilo |
+| Panel de la derecha: Detalles | «Más» del hilo |
+| Nube | Se retiró |
+
+## La imagen y el vidrio
+
+- `ui/fondos.ts` elige la imagen según el fondo, la hora y si los colores son claros u oscuros. `ui/hora.ts` dice qué hora toca; se revisa cada minuto.
+- Cada imagen viaja dos veces: nítida, y chica ya desenfocada. Las tarjetas enseñan la segunda con `background-attachment: fixed`. Por eso ningún antepasado de una tarjeta puede llevar `transform`, `filter` ni `will-change`.
+- `ui/useLento.ts` mide los cuadros y apaga el vidrio si el equipo no alcanza.
+- Para agregar un fondo: sus cuatro horas en `ui/fondos/`, un valor en `Fondo` (`contratos/src/ajustes.rs`) y su nombre en los textos.
 
 ## Ayudantes
 
-Un hilo con `padre` no sale en la barra ni como copia retomable en Trabajo (se ve como «Ayudante de …» con su botón para abrirlo). Sí cuenta en «Te necesita» y en el estado del proyecto. El chat principal es el que no tiene copia **ni** padre (`esPrincipal`): un ayudante en Plan puede no tener copia propia.
+Un hilo con `padre` no sale en la barra ni como copia retomable en Trabajo (se ve como «Ayudante de …» con su botón para abrirlo). Sí cuenta en Inicio y en el estado del proyecto. El chat principal es el que no tiene copia **ni** padre (`esPrincipal`): un ayudante en Plan puede no tener copia propia.
 
 La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por contexto (`modulos/hilos/trato.ts`), para no volver a dibujar los turnos. El puente usa `abrir_propuesta` y `ensayar_reparto`. La pantalla espera un aviso `Hilo` por cada ayudante nuevo y un evento `PropuestaAbierta` al abrir una propuesta.
 
@@ -79,8 +102,8 @@ La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por con
 - «Equivalente por API» va siempre con «No es lo que pagaste». Sin turnos con precio dice «Sin precio»; sin turnos que informen tokens, «Sin dato».
 - Los periodos empiezan a medianoche de este equipo. Cada respuesta se guarda con su filtro: una vieja no se enseña.
 - El orden de las IAs es fijo. El detalle se puede ordenar por columna; lo que no se sabe queda al final.
-- «Skills y MCP» (RF-88) pide `usos` solo al abrirse. Cada clase es una sección de la lista `CLASES` de `Usos.tsx`; ahí cabe la cuenta de lecturas de los archivos de IA cuando exista.
-- No hay, porque el contrato no los da: número de tareas, barras por día e IA, línea de tiempo con relevos, mapa de días por horas, medianas, sesiones ni trabajo corregido. Tampoco el panel de consumo dentro del hilo.
+- «Conectores y skills» (RF-88) pide `usos` solo al abrirse. Cada clase es una sección de la lista `CLASES` de `Usos.tsx`; ahí cabe la cuenta de lecturas de los archivos de IA cuando exista.
+- No hay, porque el contrato no los da: número de tareas, barras por día e IA, línea de tiempo con relevos, mapa de días por horas, medianas, sesiones ni trabajo corregido. Tampoco el consumo dentro del hilo.
 - El contrato no separa «la IA no informa este dato» de cero: la caché escrita que una IA no da se ve como 0.
 
 ## Límites de la pantalla
@@ -91,7 +114,7 @@ La tarjeta de propuesta y la línea de ayudante reciben lo que necesitan por con
 
 ## Cómo probarlo
 
-`npm --prefix app test` y `npm --prefix app run tipos`. Sin Tauri, `npm --prefix app run dev` abre la pantalla con datos inventados; `?escena=vacio|permiso|agregar|relevo|espera|motores|contexto|trabajo|reparto|agentes|aprendizaje|nuevo|necesita|ajustes|consumo|consumo-sin-datos` elige qué enseña.
+`npm --prefix app test` y `npm --prefix app run tipos`. Sin Tauri, `npm --prefix app run dev` abre la pantalla con datos inventados; `?escena=` y el nombre de una escena de `puente.ts` (`inicio`, `hilo`, `permiso`, `relevo`, `espera`, `vacio`…) elige qué enseña.
 
 La ventana real:
 
@@ -102,7 +125,7 @@ MALACATE_SIMULADO=1 cargo run -p malacate
 
 Con `MALACATE_DATOS=<ruta completa>` guarda y lee sus datos ahí, en cualquier sistema; si la ruta no está completa, no abre. Las copias de los hilos siguen en `~/Malacate`.
 
-Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «cambia», dentro de un hilo aparte, escribe `malacate-demo.md` en su copia para probar Cambios (en tu carpeta nunca escribe); con «publica», pide permiso; con «comando», uno que se puede permitir siempre; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error. GitHub también es inventado: se puede publicar, comentar y unir sin que nada salga del equipo; lo que se guarda en Git sí queda en la copia del hilo.
+Con `MALACATE_SIMULADO=1` las IAs son de mentira, no gastan cuota y los datos van aparte. Un mensaje con «cambia», dentro de un hilo aparte, escribe `malacate-demo.md` en su copia para probar Cambios (en tu carpeta nunca escribe); con «publica», pide permiso; con «comando», uno que se puede permitir siempre; con «largo», «cuota», «espera» o «falla» se prueban Detener, un límite de una hora, uno de 12 segundos y el error. GitHub también es inventado: se puede publicar, comentar y juntar sin que nada salga del equipo; lo que se guarda en Git sí queda en la copia del hilo.
 
 ### Manejar la ventana real sin manos
 
@@ -117,7 +140,6 @@ Para comprobar un corte sin gastar cuota, en Linux:
 
 - Comprobada solo en Linux.
 - «Lo de las IAs» reconoce los comandos de Claude y Codex por cómo los nombran. Con Antigravity no se ha visto ninguno real.
-- Arrastrar reglas en la ventana real no se ha probado; en Windows, Tauri puede interceptarlo (`dragDropEnabled`). Los botones de subir y bajar no dependen de eso.
 - Lo que se cambia en una propuesta sin abrirla se pierde al salir de la conversación.
 - Agentes busca el motivo en los últimos 500 eventos de quien pidió el ayudante.
 - El instalador `.deb` está configurado, pero no se ha probado.

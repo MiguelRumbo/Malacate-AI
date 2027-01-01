@@ -98,8 +98,6 @@ Sale información hacia: la empresa de cada IA permitida en el proyecto. **Un re
 | Agenda | Gasta la cuota o publica sin nadie delante | Una vez al día por cita, ninguna si la anterior sigue; no hay Acceso completo y lo delicado espera a la persona | RF-76 |
 | Imagen de un mensaje | Enseña algo privado, trae el lugar donde se tomó o no es una imagen | Se avisa que sale del equipo; se vuelve a dibujar sin sus datos ocultos, y el motor solo acepta PNG, JPEG o WebP por su contenido | RF-79 |
 | Foto de una página, antes y después | Enseña algo privado | La IA no la recibe; se queda en este equipo; no se toma si Malacate escribió ahí una contraseña ni de un sitio sin permiso | RF-117 |
-| Nube de una IA | Se va código del trabajo, otras ramas o lo que no está guardado | Viene apagada y cada proyecto dice quién lo recibe; se ve antes; la CLI corre en una copia que solo tiene la rama ya publicada | RF-71 |
-| Nube de una IA | El encargo se vuelve una opción de la CLI, o su salida enseña un enlace falso | Es un solo argumento, y solo se guardan enlaces del sitio de esa IA | RF-71 |
 | Terminal | Una IA o una página escribe en ella, o lee lo que sale | Solo la abre y la usa la ventana principal; lo que pasa ahí no va a ninguna IA ni se guarda. Se puede apagar | RF-75 |
 | Leer un repo ajeno | Su configuración de Git ejecuta un programa | Ganchos, monitores, filtros y firmas anulados; se probó con repos hostiles | RF-23 |
 | Leer un repo ajeno | Una carpeta `.git` fabricada muestra el historial de otro repo | Se rechazan las que apuntan fuera, las que tienen enlaces por dentro y las que toman objetos de otro repo | RF-23 |

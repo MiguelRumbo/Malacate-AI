@@ -2,7 +2,7 @@
 
 - Estado: construido, probado con IAs simuladas
 - Contrato: `crates/contratos/src/extensiones.rs` · versión 0.1.0
-- Código: `crates/modulos/extensiones/` · pantalla: `app/src/modulos/extensiones/`
+- Código: `crates/modulos/extensiones/` · pantalla: `app/src/modulos/ajustes/Herramientas.tsx`
 
 ## Propósito
 
@@ -25,7 +25,7 @@ Prender y apagar los módulos que la persona suma a Malacate, y ofrecer a las IA
 1. Un nombre en `Extension` y en `TODAS`.
 2. Su módulo en `crates/modulos/`, que recibe `Encendida` y contesta `Apagada` si no lo está.
 3. Si las IAs la pueden usar, su `Suplemento`. Los nombres de sus herramientas empiezan con `extension_`.
-4. Armarla en `app/src-tauri/src/taller.rs`, su pantalla, su icono en `Extensiones.tsx` y sus textos.
+4. Armarla en `app/src-tauri/src/taller.rs`, su pantalla, su renglón en `Herramientas.tsx` y sus textos.
 
 ## Dependencias
 
@@ -33,7 +33,7 @@ Ninguna de otros módulos. `hilos` la usa a través del contrato.
 
 ## Cómo apagarlo
 
-Con todas apagadas no hace nada. La parte «Ya vienen con Malacate» mueve los mismos interruptores de Ajustes.
+Con todas apagadas no hace nada.
 
 ## Cómo probarlo
 

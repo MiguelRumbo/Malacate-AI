@@ -29,7 +29,7 @@ docker run -d --name prueba-malacate -e POSTGRES_PASSWORD=prueba -p 127.0.0.1:55
 
 ## Qué revisar
 
-1. **Extensiones**, en la barra: las dos vienen apagadas. Prende Docker y Bases de datos; aparecen debajo.
+1. **Ajustes, Herramientas**: las dos vienen apagadas. Prende Docker y Bases de datos; aparecen en la barra.
 2. **Docker:** abre `prueba-malacate`. Mira lo que escribe, ejecuta `ls /`, reinícialo.
 3. **Quitar pregunta:** detenlo y pulsa «Quitar». Responde «Conservar» y enciéndelo.
 4. **Bases de datos › Nueva conexión:** PostgreSQL, servidor `localhost`, puerto `55432`, usuario `postgres`. Al conectar, la contraseña es `prueba`.

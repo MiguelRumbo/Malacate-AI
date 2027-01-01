@@ -1,7 +1,7 @@
 # Módulo `git`
 
 - Estado: en curso (corte 3B: cambios, marcas, mapa y publicar)
-- Contrato: `crates/contratos/src/git.rs` · versión 0.10.0
+- Contrato: `crates/contratos/src/git.rs` · versión 0.11.0
 - Código: `crates/modulos/git/` · pantalla: `app/src/modulos/git/`
 
 ## Propósito
@@ -64,7 +64,6 @@ Para publicar ([ADR 0020](../adr/0020-github-con-el-programa-oficial.md)):
 | `guardar(copia, titulo)` | Todo lo de la copia en un commit, a nombre de la persona y sin ganchos ni firma | Sin nombre o correo en Git, sin cambios, o con Git LFS o filtros |
 | `por_salir(copia)` | La rama, su commit, los títulos que el servidor no tiene y cuántos archivos faltan por guardar | |
 | `traer(carpeta, que)` | Baja una rama por https, con el mismo repositorio prestado: no crea ramas, no cambia archivos y no usa su configuración | La rama ya no está en el commit que se vio, o no existe |
-| `aparte(copia, lugar, url)` | Una carpeta nueva solo con lo guardado en esa rama, sin las demás ni lo que esté sin guardar. Es lo que ve la CLI de una nube | |
 | `publicar(copia, envio)` | Sube ese commit a esa rama por https, desde un repositorio prestado | Hay algo sin guardar, el commit o la rama ya no son esos, o el servidor tiene algo que aquí no está |
 
 No emite eventos. Usa el programa `git` de la máquina; no depende de otros módulos.

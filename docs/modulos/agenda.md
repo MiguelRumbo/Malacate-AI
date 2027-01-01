@@ -32,9 +32,9 @@ Mira cada 15 segundos. De cada cita guarda hasta cuándo ya atendió, no la hora
 
 ## Cómo apagarlo
 
-En Ajustes, «Hilos», «Empezar solo lo programado». Lo que ya va, sigue. Tampoco vigila pull requests.
+En Ajustes, Herramientas, «Agenda». Lo que ya va, sigue. Tampoco vigila pull requests.
 
-Si GitHub no empezó las comprobaciones, la vigilancia no le escribe al hilo: sale en «Te necesita» ([ADR 0056](../adr/0056-lo-que-github-no-empezo.md)).
+Si GitHub no empezó las comprobaciones, la vigilancia no le escribe al hilo: sale en Inicio ([ADR 0056](../adr/0056-lo-que-github-no-empezo.md)).
 
 ## Decisiones de diseño
 

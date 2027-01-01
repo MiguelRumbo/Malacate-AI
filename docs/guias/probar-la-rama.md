@@ -1,5 +1,7 @@
 # Probar la rama `feat/etapas-3-en-adelante`
 
+> Nombra las pantallas de la 0.4.0. [Dónde quedó cada una](../modulos/app.md#dónde-quedó-lo-de-antes).
+
 Para verla en tu computadora con **IAs, GitHub y consumo inventados**. No gasta mensajes, no toca GitHub y guarda sus datos aparte de los tuyos.
 
 ## Abrirla
@@ -69,7 +71,7 @@ Si Git dice que tienes cambios sin guardar, no sigas: guárdalos antes o pídele
 13. **Agenda:** Programar, elige «Una sola vez», hoy, dos minutos después de la hora que sea. Deja la app abierta y mira cómo empieza. Si escribes «publica la rama» en modo Auto, espera en «Te necesita».
 14. **Contraseñas:** Ajustes generales, Contraseñas. Crea el banco y agrega una **de mentira** para una página tuya de este equipo que pida entrar, como `localhost:3000`. Escribe «navega localhost:3000/entrar entra», con tu dirección: eliges con cuál, Malacate la escribe y a la IA le llega tapada.
 15. **Pull request a un hilo:** GitHub, abre uno y pulsa «Pasarlo a un hilo». Deja marcado que empiece con lo que ya trae.
-16. **Nube:** enciéndela en Ajustes generales, GitHub y vista previa. En un hilo pulsa «Nube», permítelo y manda un encargo. Es un programa de mentira: solo repite lo que recibió. **Con las IAs reales sí sube tu rama a esa empresa.**
+16. **Nube:** se retiró.
 17. **Consumo por skill y MCP:** en la conversación escribe «usa una skill», con Claude y luego con Antigravity. Ve a Consumo, «Skills y MCP», y toca el nombre de una: dice en qué proyecto y quién la usó. Con Antigravity los tokens dicen «No disponible», porque esa IA no los informa.
 
 ## Qué mirar

@@ -2,7 +2,7 @@
 
 - Estado: relevo (corte 1B) y reglas de reparto (corte 2B) construidos; falta que `hilos` y la pantalla los usen y probarlo con IAs reales
 - Contrato: `crates/contratos/src/reparto.rs` · versión 0.5.0
-- Código: `crates/modulos/reparto/` · pantalla: el menú de IAs, en `app/src/modulos/motores/`
+- Código: `crates/modulos/reparto/` · pantalla: `app/src/modulos/reparto/`
 - Propuesto por: [Claude→MiguelRumbo], 2026-12-23; falta aprobación ([ADR 0007](../adr/0007-reparto-y-delegacion.md))
 
 ## Propósito

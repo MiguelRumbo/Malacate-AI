@@ -45,7 +45,7 @@ En Linux la nota lleva también una foto de lo señalado, que la persona ve y pu
 
 ## Cómo apagarlo
 
-En Ajustes, «GitHub y vista previa». Apagada la vista previa no hay pestaña ni se busca ningún puerto. Apagado el navegador de las IAs, ninguna recibe las herramientas.
+En Ajustes, Herramientas, «Vista previa» y «Navegador para las IAs». Apagada la vista previa no sale en el hilo ni se busca ningún puerto. Apagado el navegador de las IAs, ninguna recibe las herramientas.
 
 ## Decisiones de diseño
 

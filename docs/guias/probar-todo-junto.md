@@ -1,5 +1,7 @@
 # Probar todo junto
 
+> Nombra las pantallas de la 0.4.0. [Dónde quedó cada una](../modulos/app.md#dónde-quedó-lo-de-antes).
+
 Lo que trajeron los pull requests 16 a 20, que ya están en `main`: usar otras apps, consumo por skill y MCP, archivos de IA, extensiones y aislamiento. Con IAs simuladas no gasta mensajes, y los datos de prueba quedan aparte de los tuyos.
 
 ## Abrirla
