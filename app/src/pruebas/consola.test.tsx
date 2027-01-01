@@ -45,9 +45,9 @@ test("RF-75: rf_75_no_se_abre_sola_y_dice_de_quien_es", async () => {
   render(<Consola puente={puente} hilo={3} />);
   const abre = await screen.findByRole("button", { name: t.abrir });
   expect(screen.getByText(t.detalle) && puente.abrirTerminal.mock.calls).toEqual([]);
-  puente.leerTerminal.mockImplementation(() => new Promise(() => {}));
+  puente.leerTerminal.mockImplementation((_, desde) => (desde === 0 ? Promise.resolve({ texto: "$ ", hasta: 2, fin: false }) : new Promise(() => {})));
   await userEvent.click(abre);
-  expect(await screen.findByText(t.tuya)).toBeTruthy();
+  expect(await screen.findByRole("button", { name: t.cerrar })).toBeTruthy();
   expect(puente.abrirTerminal).toHaveBeenCalledWith(3, { columnas: 80, filas: 24 });
 });
 

@@ -25,9 +25,7 @@ import type {
   Apertura,
   Aprendido,
   Aviso,
-  Mandado,
-  PorEncargar,
-  PorMandar,
+  DeLaNube,
   Cambios,
   Candidato,
   Capacidad,
@@ -131,7 +129,6 @@ import { capacidadesSimuladas } from "./simulado/capacidades";
 import { simularAislamiento } from "./simulado/aislamiento";
 import { agendaSimulada } from "./simulado/agenda";
 import { extensionesSimuladas } from "./simulado/extensiones";
-import { nubeSimulada } from "./simulado/nube";
 import { terminalSimulada } from "./simulado/terminal";
 import { githubSimulado } from "./simulado/github";
 import { pipelinesSimulados } from "./simulado/pipelines";
@@ -222,6 +219,8 @@ export interface Puente {
   terminarHilo(hilo: number): Promise<void>;
   /** Lleva lo de su copia a la carpeta del proyecto. Si choca, no cambia nada. */
   juntarHilo(hilo: number): Promise<Juntada>;
+  /** Cambia su nombre; su carpeta y su rama siguen igual. */
+  nombrarHilo(hilo: number, nombre: string): Promise<void>;
   archivarHilo(hilo: number): Promise<void>;
   /** Su carpeta va a la papelera. */
   borrarHilo(hilo: number): Promise<void>;
@@ -272,13 +271,12 @@ export interface Puente {
   ajustarTerminal(hilo: number, tamano: Tamano): Promise<void>;
   cerrarTerminal(hilo: number): Promise<void>;
 
-  // La nube de cada IA. Falla con `ErrorNube`.
-  nubeRevisar(proyecto: number, hilo: number): Promise<PorMandar>;
-  nubePermitir(proyecto: number, ia: Ia, si: boolean): Promise<void>;
-  nubeMandar(proyecto: number, hilo: number, que: PorEncargar, tamano: Tamano): Promise<Mandado>;
-  nubeMandados(proyecto: number): Promise<Mandado[]>;
-  nubeOlvidar(id: number): Promise<void>;
-  nubeVer(id: number): Promise<void>;
+  /** Lo que quedó de «Mandar a la nube», que ya no está. `null`: nada que contar. */
+  deLaNube(): Promise<DeLaNube | null>;
+  /** Abre ese trabajo en la página de su IA. */
+  verEnLaNube(id: number): Promise<void>;
+  /** No se vuelve a contar. */
+  nubeLeida(): Promise<void>;
   /** La persona tiene el hilo a la vista. */
   visto(hilo: number): Promise<void>;
   cambios(hilo: number, periodo: Periodo): Promise<Cambios>;
@@ -545,6 +543,7 @@ export const puenteTauri: Puente = {
   borrarAfinaciones: () => pedir("borrar_afinaciones"),
   juntarHilo: (hilo) => pedir("juntar_hilo", { hilo }),
   terminarHilo: (hilo) => pedir("terminar_hilo", { hilo }),
+  nombrarHilo: (hilo, nombre) => pedir("nombrar_hilo", { hilo, nombre }),
   archivarHilo: (hilo) => pedir("archivar_hilo", { hilo }),
   borrarHilo: (hilo) => pedir("borrar_hilo", { hilo }),
   restaurarHilo: (hilo) => pedir("restaurar_hilo", { hilo }),
@@ -603,12 +602,9 @@ export const puenteTauri: Puente = {
   basesDetener: (id) => pedir("bases_detener", { id }),
   basesPerfiles: () => pedir("bases_perfiles"),
   basesElegirArchivo: () => pedir("bases_elegir_archivo"),
-  nubeRevisar: (proyecto, hilo) => pedir("nube_revisar", { proyecto, hilo }),
-  nubePermitir: (proyecto, ia, si) => pedir("nube_permitir", { proyecto, ia, si }),
-  nubeMandar: (proyecto, hilo, que, tamano) => pedir("nube_mandar", { proyecto, hilo, que, tamano }),
-  nubeMandados: (proyecto) => pedir("nube_mandados", { proyecto }),
-  nubeOlvidar: (id) => pedir("nube_olvidar", { id }),
-  nubeVer: (id) => pedir("nube_ver", { id }),
+  deLaNube: () => pedir("de_la_nube"),
+  verEnLaNube: (id) => pedir("ver_en_la_nube", { id }),
+  nubeLeida: () => pedir("nube_leida"),
   visto: (hilo) => pedir("visto", { hilo }),
   cambios: (hilo, periodo) => pedir("cambios", { hilo, periodo }),
   detalle: (hilo, periodo, ruta, antes) => pedir("detalle", { hilo, periodo, ruta, antes }),
@@ -762,8 +758,8 @@ export const puenteTauri: Puente = {
 };
 
 /** Dentro de la ventana, Tauri; en un navegador, datos inventados. `escena` solo cambia estos. */
-export function puenteDelEntorno(escena: string | null): Puente {
-  return isTauri() ? puenteTauri : crearPuenteSimulado(escena);
+export function puenteDelEntorno(escena: string | null, conHilos = false): Puente {
+  return isTauri() ? puenteTauri : crearPuenteSimulado(escena, conHilos);
 }
 
 /** Con la forma de lo publicado el 31 de diciembre de 2026, para ver la pantalla en un navegador. */
@@ -804,8 +800,8 @@ function afinacionSimulada(ias: Ia[], tope: number): PlanDeAfinar {
   return { mensajes: combinaciones.length < 2 ? 0 : tope, combinaciones, aviso: textos.simulado.avisoDeAfinar };
 }
 
-/** Datos inventados en memoria, para ver la app en un navegador sin Tauri. */
-export function crearPuenteSimulado(escena: string | null = null): Puente {
+/** Datos inventados en memoria, para ver la app en un navegador sin Tauri. `conHilos`: el primer proyecto ya va a medias. */
+export function crearPuenteSimulado(escena: string | null = null, conHilos = false): Puente {
   const t = textos.simulado;
   const oyentes = new Set<(aviso: Aviso) => void>();
   const avisar = (aviso: Aviso) => oyentes.forEach((cb) => cb(aviso));
@@ -907,7 +903,7 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
   let banco: EstadoBanco = "SinCrear";
   let credenciales: Credencial[] = [];
   let respaldos: Respaldo[] = [1, 25].map((h) => ({ nombre: `${h}-diario.sqlite`, cuando: Date.now() - h * 3_600_000, clase: "Diario", tamano: 4_200_000 }));
-  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
+  let ajustes: Ajustes = { apariencia: "Sistema", fondo: "Sierra", hora: null, vidrio: "Translucido", vidrio_solo: true, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 };
   const resolver = (id: number, permitir: boolean) => {
     if (!pendientes.some((s) => s.id === id)) throw { tipo: "YaResuelta" };
     pendientes = pendientes.filter((s) => s.id !== id);
@@ -992,6 +988,23 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       anotar(id, { tipo: "Mensaje", dato: titulo });
       anotar(id, inicio(ia));
     });
+  }
+  if (conHilos) {
+    copias.length = 0;
+    t.hilos.forEach(({ titulo, ia, antes, dias, falta }, i) => {
+      const id = 10 + i;
+      const rama = `hilo/${id}`;
+      const trabaja = i === 1 || i === 3;
+      copias.push(copia(rama, dias, { tipo: "Sana", dato: { cambios: i ? 0 : 6, adelante: 2 } }));
+      hilos.set(id, { id, proyecto: 1, copia: copias[i]!.carpeta, padre: null, titulo, ia: ia as Ia, situacion: "Abierto", estado: trabaja ? { tipo: "Trabajando" } : i ? { tipo: "Listo" } : { tipo: "EsperaPermiso" }, sin_ver: i === 2, movido: Date.now() - dias * 86_400_000, antes: antes as Ia | null, agente: i === 1 ? 4 : null, propuesta: null, dirigido: false });
+      anotar(id, { tipo: "Mensaje", dato: falta });
+      anotar(id, inicio(ia as Ia));
+      if (!trabaja) anotar(id, { tipo: "Texto", dato: t.respuesta });
+      if (i === 2) anotar(id, { tipo: "Fin" });
+    });
+    pendientes = [{ id: 1, hilo: 10, accion: { tipo: "Ejecutar", dato: { comando: t.comando, carpeta: null } }, motivo: t.motivoPermiso, creada: Date.now(), recordable: false, programas: [] }];
+    const envio = { texto: t.despues, ia: null, modelo: null, esfuerzo: null, modo: "Auto" as const };
+    enEspera.push({ uno: { id: 99, proyecto: 1, titulo: t.despues, objetivo: t.despues, tras: [{ tipo: "Hilo", dato: 10 }, { tipo: "Hilo", dato: 13 }], propuesta: null, dirigido: false, parado: null }, nuevo: { titulo: t.despues, envio } as Nuevo });
   }
   if (escena === "ventana") {
     const accion = { tipo: "Manejar" as const, dato: { paso: "Pedir" as const, ventana: "", delicado: false, que: t.pideVentana } };
@@ -1136,8 +1149,12 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     },
     recorrido: async () => null,
     capturas: async () => [],
-    deFuera: async () => ({ conversaciones: [], ajenas: 0, sin_leer: [] }),
-    asomarse: async () => ({ mensajes: 0, primero: "", ultimo: "" }),
+    deFuera: async () => ({
+      conversaciones: t.deFuera.map(([ia, titulo, carpeta, aqui], i) => ({ ia, id: `f${i}`, titulo, carpeta, movida: Date.now() - (i + 1) * 20 * 3_600_000, de: aqui ? { tipo: "Este" as const } : { tipo: "Nadie" as const }, traida: i === 2 })),
+      ajenas: 4,
+      sin_leer: [["Antigravity", null]],
+    }),
+    asomarse: async () => t.asomo,
     traer: async () => ({ hilos: [], fallas: [] }),
     async sugerirPreparar() {
       return "npm ci --ignore-scripts";
@@ -1187,6 +1204,10 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
       if (!ia) throw { tipo: "NadaQueEntregar" };
       anotar(proyecto, { tipo: "Entrega", dato: { hilo: id, titulo: titulo ?? "", ia, resumen: t.respuesta, archivos: ["pago.ts"], total: 1, rama: `hilo/${id}` } });
       situar(id, "Terminado");
+    },
+    nombrarHilo: async (id, nombre) => {
+      hiloDe(id).titulo = nombre;
+      avisar({ tipo: "Hilo", dato: { ...hiloDe(id) } });
     },
     archivarHilo: async (id) => situar(id, "Archivado"),
     borrarHilo: async (id) => situar(id, "EnPapelera"),
@@ -1330,7 +1351,9 @@ export function crearPuenteSimulado(escena: string | null = null): Puente {
     ...instruccionesSimuladas(agentes),
     ...capacidadesSimuladas(),
     ...terminalSimulada(),
-    ...nubeSimulada(),
+    deLaNube: async () => null,
+    verEnLaNube: async () => {},
+    nubeLeida: async () => {},
     ...extensionesSimuladas(escena === "docker" || escena === "bases"),
     ...agendaSimulada(avisar),
     ...pipelinesSimulados(avisar),

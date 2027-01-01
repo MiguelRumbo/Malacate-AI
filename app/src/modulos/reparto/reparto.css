@@ -1,73 +1,23 @@
-.equipo ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
+.reparto-arriba.lado-a-lado {
+  --columnas: minmax(0, 2fr) minmax(0, 1fr);
 }
 
-.equipo li {
-  padding: 10px 0;
-  border-top: 1px solid var(--linea-suave);
+/* Caben los cuatro niveles sin recorrerlos por dentro. */
+@media (min-width: 1101px) {
+  .reparto-arriba.lado-a-lado {
+    min-height: 416px;
+  }
 }
 
-.regla {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  cursor: grab;
+.reparto .apagada .renglon-texto > span {
+  color: var(--tinta2);
 }
 
-.regla-texto {
-  display: flex;
-  flex: 1 1 260px;
-  flex-direction: column;
-  min-width: 0;
+.reparto-seguro {
+  margin: 16px 0;
 }
 
-.regla-texto small {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 10px;
-}
-
-.regla-texto.apagada > span {
-  color: var(--tinta3);
-}
-
-.editor {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px;
-  border-radius: var(--radio-bloque);
-  background: var(--hundido);
-}
-
-.editor fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.editor legend {
-  margin-bottom: 4px;
-}
-
-.editor label:not(.campo) {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.editor input[type="checkbox"] {
-  margin: 0;
-}
-
-.editor-ia {
+.reparto-ia {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -75,112 +25,90 @@
   width: 100%;
 }
 
-.editor-ia > span {
-  min-width: 140px;
+.reparto-ia > span {
+  min-width: 144px;
 }
 
-.formulario .editor-ia input[type="text"] {
+.reparto-ia .entrada {
+  flex: 1;
   width: auto;
 }
 
-.hilos-manual {
+.reparto fieldset > .fichas .punto {
   margin: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  color: var(--tinta2);
+}
+
+.balance-nivel {
+  width: 100%;
+  min-height: 64px;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
-  font-size: 13px;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  text-align: left;
+  cursor: pointer;
+}
+
+.balance-nivel .barra {
+  flex: 0 1 160px;
+}
+
+.balance-nivel .barra > span {
+  background: var(--tinta);
+}
+
+.balance-detalle {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.balance-toca {
+  margin-bottom: 8px;
+}
+
+.balance-toca p {
+  margin: 0;
+  color: var(--tinta2);
+  font: var(--t13);
+}
+
+.balance-probadas {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.balance-prueba {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 0;
 }
 
 .corregir {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 10px;
-  color: var(--tinta3);
-  font-size: 12px;
+  gap: 8px;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .corregir [role="status"]:empty {
   display: none;
 }
 
-.equipo ul.balance {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.balance > li {
-  display: grid;
-  grid-template-columns: minmax(110px, 170px) 1fr;
-  gap: 4px 16px;
-}
-
-.balance > li > div {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.balance > li > div > small {
+.preparar {
   display: flex;
   flex-wrap: wrap;
-  column-gap: 10px;
-}
-
-.balance summary {
-  width: fit-content;
-  color: var(--tinta3);
-  font-size: 12px;
-}
-
-.balance details li,
-.balance-probadas li {
-  padding: 4px 0;
-  border: 0;
-}
-
-.equipo ol.balance-probadas {
-  padding-left: 20px;
-  list-style: decimal;
-}
-
-.editor h3 {
-  margin: 0;
-  font-size: 14px;
-}
-
-.balance-pie {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--linea-suave);
-}
-
-.balance-pie > .opcion {
-  display: flex;
-  align-items: flex-start;
   gap: 8px;
+  width: 100%;
 }
 
-.balance-pie > .opcion input {
-  margin: 3px 0 0;
-}
-
-.balance-pie > .opcion small {
-  display: block;
-}
-
-.balance-pie > details ul {
-  padding-left: 20px;
-}
-
-.balance-pie > details li {
-  padding: 4px 0;
-  border: 0;
+.campo .preparar input[type="text"] {
+  flex: 1 1 160px;
+  width: auto;
 }

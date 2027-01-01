@@ -1,6 +1,6 @@
 # Agregar un conector
 
-Un conector da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en **Conectores y skills**, en la barra de la izquierda, y eliges qué IAs lo usan en cada proyecto.
+Un conector da acceso a otro servicio: tus issues, tu base de datos, tus documentos. Se configura una vez en los ajustes de un proyecto, **Conectores y skills**, y eliges qué IAs lo usan en cada proyecto.
 
 ## Los pasos
 

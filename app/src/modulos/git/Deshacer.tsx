@@ -4,6 +4,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import "./cambios.css";
 
 const t = textos.deshacer;
 const NOMBRADOS = 8;
@@ -16,12 +17,13 @@ type Props = {
   /** Otra lectura de los cambios. */
   version: number;
   alCambiar: () => void;
+  alCerrar: () => void;
 };
 
-/** Regresar los archivos a como estaban antes del último turno, viendo antes cuáles. */
-export function Deshacer({ puente, hilo, ocupado, version, alCambiar }: Props) {
-  const [hay, setHay] = useState<Deshacible | null>(null);
-  const [viendo, setViendo] = useState(false);
+/** Regresar los archivos a como estaban antes del último turno, viendo antes cuáles. Se abre desde «Más». */
+export function Deshacer({ puente, hilo, ocupado, version, alCambiar, alCerrar }: Props) {
+  // `undefined`: todavía no se sabe.
+  const [hay, setHay] = useState<Deshacible | null | undefined>();
   const [haciendo, setHaciendo] = useState(false);
   const [nota, setNota] = useState<string | null>(null);
 
@@ -33,10 +35,10 @@ export function Deshacer({ puente, hilo, ocupado, version, alCambiar }: Props) {
     setNota(null);
     try {
       const quedan = await que();
-      if (quedan.length) setNota(t.quedan(quedan.slice(0, NOMBRADOS).map(visible), quedan.length));
-      setViendo(false);
       alCambiar();
       await leer();
+      if (quedan.length) setNota(t.quedan(quedan.slice(0, NOMBRADOS).map(visible), quedan.length));
+      else alCerrar();
     } catch (e) {
       setNota(explicar(e));
     } finally {
@@ -44,47 +46,40 @@ export function Deshacer({ puente, hilo, ocupado, version, alCambiar }: Props) {
     }
   }
 
-  if (!hay || (hay.deshacer === null && hay.rehacer === null && !nota)) return null;
-  const { deshacer, rehacer, cambios } = hay;
   const frenado = ocupado || haciendo;
+  const { deshacer = null, rehacer = null, cambios } = hay ?? {};
   return (
-    <section className="cambios-deshacer" aria-label={t.titulo}>
-      {viendo && deshacer !== null ? (
+    <section className="vidrio denso deshacer" role="dialog" aria-label={t.titulo}>
+      <h2>{hay === undefined ? t.mirando : deshacer !== null && cambios ? t.pregunta(cambios.total) : rehacer !== null ? t.rehacerPregunta : t.nada}</h2>
+      {deshacer !== null && cambios && (
         <>
-          <p>{t.pregunta(cambios.total)}</p>
           <ul>
             {cambios.archivos.slice(0, NOMBRADOS).map((a) => (
               <li key={a.ruta}>
-                <code>{visible(a.ruta)}</code> <small>{t.volvera[a.clase]}</small>
+                <code>{visible(a.ruta)}</code> <small className="apoyo">{t.volvera[a.clase]}</small>
               </li>
             ))}
           </ul>
           {cambios.total > NOMBRADOS && <p>{t.masArchivos(cambios.total - NOMBRADOS)}</p>}
-          <small>{t.detalle}</small>
-          <div className="cambios-deshacer-botones">
-            <Boton disabled={frenado} onClick={() => void hacer(() => puente.deshacer(hilo, deshacer))}>
-              {t.si}
-            </Boton>
-            <Boton disabled={haciendo} onClick={() => setViendo(false)}>
-              {t.no}
-            </Boton>
-          </div>
+          <p className="apoyo">{t.detalle}</p>
         </>
-      ) : (
-        <div className="cambios-deshacer-botones">
-          {deshacer !== null && (
-            <Boton disabled={frenado} onClick={() => setViendo(true)}>
-              {t.accion}
-            </Boton>
-          )}
-          {rehacer !== null && (
-            <Boton disabled={frenado} onClick={() => void hacer(() => puente.rehacer(hilo, rehacer))}>
-              {t.rehacer}
-            </Boton>
-          )}
-        </div>
       )}
       {nota && <p role="alert">{nota}</p>}
+      <div className="deshacer-botones">
+        {deshacer !== null && (
+          <Boton variante="principal" disabled={frenado} onClick={() => void hacer(() => puente.deshacer(hilo, deshacer))}>
+            {t.si}
+          </Boton>
+        )}
+        {rehacer !== null && (
+          <Boton disabled={frenado} onClick={() => void hacer(() => puente.rehacer(hilo, rehacer))}>
+            {t.rehacer}
+          </Boton>
+        )}
+        <Boton autoFocus disabled={haciendo} onClick={alCerrar}>
+          {deshacer !== null ? t.no : t.cerrar}
+        </Boton>
+      </div>
     </section>
   );
 }

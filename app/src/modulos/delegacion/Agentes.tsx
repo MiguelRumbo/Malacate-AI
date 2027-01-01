@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Ajustes, Evento, Hilo, Ia } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -5,7 +6,8 @@ import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Menu } from "../../ui/Menu";
-import { NombreIa } from "../../ui/NombreIa";
+import { Pantalla, type Marco } from "../../ui/Pantalla";
+import { Tarjeta } from "../../ui/Tarjeta";
 import "./delegacion.css";
 
 const t = textos.equipo;
@@ -15,6 +17,8 @@ const esfuerzos: Record<string, string> = textos.esfuerzos.nombres;
 const CUANTOS = 500;
 
 type Props = {
+  marco: Marco;
+  alVolver: () => void;
   puente: Puente;
   /** Las IAs del proyecto que se pueden usar ahora. */
   usables: Ia[];
@@ -35,7 +39,7 @@ function enQueVa({ estado }: Hilo) {
 }
 
 /** Se usa con `key` del proyecto. */
-export function Agentes({ puente, usables, hilos, nombreDe, nombreModelo, alVer }: Props) {
+export function Agentes({ marco, alVolver, puente, usables, hilos, nombreDe, nombreModelo, alVer }: Props) {
   const ayudantes = hilos.filter((h) => h.padre !== null && h.situacion !== "EnPapelera");
   const padres = [...new Set(ayudantes.map((h) => h.padre!))];
   // Cambia cuando hay algo nuevo que leer.
@@ -56,41 +60,57 @@ export function Agentes({ puente, usables, hilos, nombreDe, nombreModelo, alVer 
   }, [puente, clave, intento]);
 
   return (
-    <div className="equipo">
-      <h2>{t.titulo}</h2>
-      <p>{t.detalle}</p>
+    <Pantalla
+      {...marco}
+      dato={ayudantes.length ? t.titulo : t.ninguno}
+      detalle={t.detalle}
+      acciones={
+        <Boton onClick={alVolver}>
+          <ArrowLeft size={16} aria-hidden="true" /> {t.volverAEquipo}
+        </Boton>
+      }
+    >
       <Apagados puente={puente} />
-      {!ayudantes.length && <p>{t.vacio}</p>}
       {error && (
-        <div className="equipo-error" role="alert">
+        <div className="vidrio denso aviso-suelto" role="alert">
           {error} <Boton onClick={() => setIntento(intento + 1)}>{textos.fallo.reintentar}</Boton>
         </div>
       )}
-      {ayudantes.length > 0 && !leidos && !error && <p>{t.cargando}</p>}
+      {!ayudantes.length && (
+        <Tarjeta>
+          <p>{t.vacio}</p>
+        </Tarjeta>
+      )}
+      {ayudantes.length > 0 && !leidos && !error && (
+        <Tarjeta>
+          <p className="apoyo">{t.cargando}</p>
+        </Tarjeta>
+      )}
       {padres.map((id) => {
         const padre = hilos.find((h) => h.id === id);
         const nombre = padre ? nombreDe(padre) : textos.necesita.chat;
         return (
-          <section key={id} aria-label={t.de(nombre)}>
-            <h3>{nombre}</h3>
-            {ayudantes
-              .filter((h) => h.padre === id)
-              .map((h) => (
-                <Ayudante
-                  key={h.id}
-                  puente={puente}
-                  hilo={h}
-                  del={leidos?.get(id) ?? []}
-                  suyos={leidos?.get(h.id) ?? []}
-                  otras={usables.filter((ia) => ia !== h.ia)}
-                  nombreModelo={nombreModelo}
-                  alVer={alVer}
-                />
-              ))}
-          </section>
+          <Tarjeta key={id} titulo={nombre} aria-label={t.de(nombre)}>
+            <div className="lista">
+              {ayudantes
+                .filter((h) => h.padre === id)
+                .map((h) => (
+                  <Ayudante
+                    key={h.id}
+                    puente={puente}
+                    hilo={h}
+                    del={leidos?.get(id) ?? []}
+                    suyos={leidos?.get(h.id) ?? []}
+                    otras={usables.filter((ia) => ia !== h.ia)}
+                    nombreModelo={nombreModelo}
+                    alVer={alVer}
+                  />
+                ))}
+            </div>
+          </Tarjeta>
         );
       })}
-    </div>
+    </Pantalla>
   );
 }
 
@@ -132,44 +152,50 @@ function Ayudante({ puente, hilo, del, suyos, otras, nombreModelo, alVer }: Prop
     });
 
   return (
-    <article className={hilo.ia ? `ayudante ia-${hilo.ia}` : "ayudante"} aria-label={titulo}>
-      <h4>{titulo}</h4>
-      {hilo.ia && <NombreIa ia={hilo.ia} detalle={arranque && nombreModelo(hilo.ia, arranque.modelo)} />}
-      {arranque?.esfuerzo && <small>{t.esfuerzo(esfuerzos[arranque.esfuerzo] ?? arranque.esfuerzo)}</small>}
-      {pedido?.tipo === "Ayudante" && (
-        <>
-          <small>{t.trabajo(textos.tareas[pedido.dato.tarea])}</small>
-          <p>{visible(pedido.dato.por_que)}</p>
-        </>
-      )}
-      {arranque?.regla && <p>{t.regla(visible(arranque.regla))}</p>}
-      <strong>{enQueVa(hilo)}</strong>
-      <div className="equipo-botones">
-        {enMarcha(hilo) && (
-          <Boton aria-label={`${t.detener}: ${titulo}`} aria-disabled={ocupado} onClick={() => void hacer(detener)}>
-            {t.detener}
-          </Boton>
-        )}
-        {/* Lo que ya terminó no tiene nada que continuar. */}
-        {hilo.estado.tipo !== "Listo" && otras.length > 0 && (
-          <Menu
-            etiqueta={`${t.cambiar}: ${titulo}`}
-            rotulo={t.cambiar}
-            valor=""
-            opciones={otras.map((ia) => ({ id: ia, nombre: textos.ias[ia], ia }))}
-            alElegir={(ia) =>
-              void hacer(async () => {
-                if (enMarcha(hilo)) await detener();
-                await puente.continuar(hilo.id, ia as Ia);
-              })
-            }
-          />
-        )}
-        <Boton aria-label={`${t.abrir}: ${titulo}`} onClick={() => alVer(hilo)}>
-          {t.abrir}
-        </Boton>
+    <article className={`ayudante ${hilo.ia ? `ia-${hilo.ia}` : ""} ${hilo.estado.tipo === "Trabajando" ? "obra" : ""}`} aria-label={titulo}>
+      <div className="renglon-texto">
+        <h3>{titulo}</h3>
+        <small>
+          {hilo.ia && (
+            <span className="ayudante-ia">
+              <span className="punto" aria-hidden="true" /> {[textos.ias[hilo.ia], arranque && nombreModelo(hilo.ia, arranque.modelo)].filter(Boolean).join(", ")}
+            </span>
+          )}{" "}
+          {[
+            enQueVa(hilo),
+            arranque?.esfuerzo && t.esfuerzo(esfuerzos[arranque.esfuerzo] ?? arranque.esfuerzo),
+            pedido?.tipo === "Ayudante" && t.trabajo(textos.tareas[pedido.dato.tarea]),
+            pedido?.tipo === "Ayudante" && visible(pedido.dato.por_que),
+            arranque?.regla && t.regla(visible(arranque.regla)),
+          ]
+            .filter(Boolean)
+            .join(". ")}
+        </small>
+        {error && <p role="alert">{error}</p>}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {enMarcha(hilo) && (
+        <Boton aria-label={`${t.detener}: ${titulo}`} aria-disabled={ocupado} onClick={() => void hacer(detener)}>
+          {t.detener}
+        </Boton>
+      )}
+      {/* Lo que ya terminó no tiene nada que continuar. */}
+      {hilo.estado.tipo !== "Listo" && otras.length > 0 && (
+        <Menu
+          etiqueta={`${t.cambiar}: ${titulo}`}
+          rotulo={t.cambiar}
+          valor=""
+          opciones={otras.map((ia) => ({ id: ia, nombre: textos.ias[ia], ia }))}
+          alElegir={(ia) =>
+            void hacer(async () => {
+              if (enMarcha(hilo)) await detener();
+              await puente.continuar(hilo.id, ia as Ia);
+            })
+          }
+        />
+      )}
+      <Boton aria-label={`${t.abrir}: ${titulo}`} onClick={() => alVer(hilo)}>
+        {t.abrir}
+      </Boton>
     </article>
   );
 }
@@ -202,12 +228,16 @@ function Apagados({ puente }: { puente: Puente }) {
   return (
     <>
       {ajustes?.ayudantes === false && (
-        <div className="equipo-aviso">
+        <div className="vidrio medio aviso-suelto">
           <p>{t.apagados}</p>
           <Boton onClick={() => void encender()}>{t.encender}</Boton>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="vidrio denso aviso-suelto" role="alert">
+          {error}
+        </p>
+      )}
     </>
   );
 }

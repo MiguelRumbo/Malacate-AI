@@ -1,8 +1,8 @@
 .respuesta {
   min-width: 0;
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 400;
-  line-height: 23px;
+  line-height: 24px;
   overflow-wrap: anywhere;
 }
 
@@ -19,17 +19,18 @@
 .respuesta h3,
 .respuesta h4 {
   font-size: 16px;
-  line-height: 22px;
+  line-height: 24px;
 }
 
 .respuesta code {
   font-size: 13px;
+  line-height: 16px;
 }
 
 .respuesta pre {
-  padding: 10px 12px;
+  padding: 8px 16px;
   border-radius: var(--radio-boton);
-  background: var(--hundido);
+  background: var(--campo);
   overflow-x: auto;
   overflow-wrap: normal;
 }
@@ -42,18 +43,18 @@
 
 .respuesta th,
 .respuesta td {
-  padding: 4px 10px;
-  border: 1px solid var(--linea-suave);
+  padding: 8px 8px;
+  border: 1px solid var(--linea);
   text-align: left;
 }
 
 .respuesta blockquote {
   margin-inline: 0;
-  padding-left: 12px;
+  padding-left: 16px;
   border-left: 1px solid var(--linea);
   color: var(--tinta2);
 }
 
 .respuesta .direccion {
-  color: var(--tinta3);
+  color: var(--tinta2);
 }

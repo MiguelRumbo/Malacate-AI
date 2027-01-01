@@ -1,11 +1,11 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, test, vi } from "vitest";
+import { App } from "../App";
 import type { Modelo } from "../contratos";
 import { Controles } from "../modulos/motores/Controles";
-import { Motores } from "../modulos/motores/Motores";
 import { textos } from "../textos/es";
-import { motor } from "./doble";
+import { doble, motor } from "./doble";
 
 afterEach(cleanup);
 
@@ -14,11 +14,14 @@ const lejano = (n: number): Modelo => ({ id: `openrouter/m${n}`, nombre: `Modelo
 
 function controles(modelos: Modelo[], alElegir = vi.fn()) {
   const opencode = motor({ ia: "OpenCode", modelos });
-  render(<Controles motores={[motor(), opencode]} ias={["Claude", "OpenCode"]} motor={opencode} eleccion={{ ia: "OpenCode", modelo: null, esfuerzo: null, modo: "Auto" }} alElegir={alElegir} />);
+  render(<Controles motores={[motor(), opencode]} ias={["Claude", "OpenCode"]} motor={opencode} uso={() => undefined} eleccion={{ ia: "OpenCode", modelo: null, esfuerzo: null, modo: "Auto" }} alElegir={alElegir} />);
   return alElegir;
 }
 
-const abrir = (usuario: ReturnType<typeof userEvent.setup>) => usuario.click(screen.getByRole("button", { name: /^Modelo/ }));
+const abrir = async (usuario: ReturnType<typeof userEvent.setup>) => {
+  await usuario.click(screen.getByRole("button", { name: new RegExp(`^${textos.menus.quien}`) }));
+  await usuario.click(screen.getByRole("menuitem", { name: textos.menus.modeloYEsfuerzo }));
+};
 
 test("RF-96: cada modelo de OpenCode dice si trabaja en este equipo o sale a internet", async () => {
   const usuario = userEvent.setup();
@@ -49,19 +52,11 @@ test("RF-96: con muchos modelos se busca, y con pocos no estorba", async () => {
   expect(screen.queryByRole("searchbox")).toBeNull();
 });
 
-test("RF-98: la que no tiene límite propio explica por qué, sin mostrarlo como una falla", () => {
-  render(
-    <Motores
-      motores={[motor({ ia: "OpenCode" })]}
-      cuotas={{ OpenCode: { ia: "OpenCode", ventanas: [], leida: null, limite: null, problema: "no informa cuotas" } }}
-      gastos={{}}
-      alPonerTope={vi.fn()}
-      actualizar={vi.fn()}
-      alVolver={vi.fn()} alVerGuia={vi.fn()}
-      panel={null}
-    />,
-  );
-  const suya = screen.getByRole("region", { name: textos.ias.OpenCode });
-  expect(suya.textContent).toContain(textos.motores.noInforma.OpenCode);
-  expect(suya.textContent).not.toContain(textos.motores.problema);
+test("RF-98: la que no tiene límite propio explica por qué, sin mostrarlo como una falla", async () => {
+  const { puente } = doble({ motores: [motor({ ia: "OpenCode" })], cuotas: [{ ia: "OpenCode", ventanas: [], leida: null, limite: null, problema: "no informa cuotas" }] });
+  render(<App puente={puente} vista="ias" />);
+  const hoja = screen.getByRole("main");
+  await userEvent.click(await within(hoja).findByRole("button", { name: /^OpenCode/ }));
+  expect(hoja.textContent).toContain(textos.motores.noInforma.OpenCode);
+  expect(hoja.textContent).not.toContain(textos.motores.problema);
 });

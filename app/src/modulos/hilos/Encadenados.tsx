@@ -4,7 +4,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
-import { MarcaEstado } from "../../ui/MarcaEstado";
+import { Tarjeta } from "../../ui/Tarjeta";
 
 const t = textos.encadenados;
 
@@ -47,6 +47,7 @@ type Props = {
   alAbierto: (abierto: Abierto) => void;
 };
 
+/** Los que esperan a otros, uno tras otro. */
 export function Encadenados({ puente, lista, nombreDe, alAbierto }: Props) {
   const [ocupado, setOcupado] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -66,23 +67,31 @@ export function Encadenados({ puente, lista, nombreDe, alAbierto }: Props) {
   if (!lista.length) return null;
   return (
     <>
-      <ul className="encadenados" aria-label={t.titulo}>
+      <ul className="lista encadenados" aria-label={t.titulo}>
         {lista.map((e) => {
           const nombre = visible(e.titulo);
           return (
             <li key={e.id}>
-              <div>
-                <strong title={visible(e.objetivo)}>{nombre}</strong>
-                <span className={`proyectos-estado ${e.parado ? "detenido" : "pausa"}`}>
-                  <MarcaEstado marca={e.parado ? "detenido" : "pausa"} />
-                  <span>{dichoDe(e, nombreDe)}</span>
-                </span>
-              </div>
-              <div>
+              <strong title={visible(e.objetivo)}>{nombre}</strong>
+              {e.parado ? (
+                <p role="alert">{dichoDe(e, nombreDe)}</p>
+              ) : (
+                <>
+                  <p>{t.saleSolo(e.tras.length)}</p>
+                  <ul className="fichas">
+                    {e.tras.map((tras, i) => (
+                      <li key={i} className="ficha">
+                        {nombreDe(tras).replace(/^«|»$/g, "")}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              <div className="campo-acciones">
                 <Boton aria-label={t.abrirYa(nombre)} title={t.abrirYaDetalle} disabled={ocupado !== null} onClick={() => void hacer(e.id, () => puente.abrirEncadenado(e.id))}>
                   {ocupado === e.id ? textos.abrirHilo.abriendo : t.abrir}
                 </Boton>
-                <Boton aria-label={t.quitarlo(nombre)} disabled={ocupado !== null} onClick={() => void hacer(e.id, () => puente.quitarEncadenado(e.id))}>
+                <Boton className="boton-liso" aria-label={t.quitarlo(nombre)} disabled={ocupado !== null} onClick={() => void hacer(e.id, () => puente.quitarEncadenado(e.id))}>
                   {t.quitar}
                 </Boton>
               </div>
@@ -94,3 +103,11 @@ export function Encadenados({ puente, lista, nombreDe, alAbierto }: Props) {
     </>
   );
 }
+
+/** Los mismos, en su tarjeta. */
+export const EmpiezanDespues = (p: Props) =>
+  p.lista.length > 0 && (
+    <Tarjeta titulo={t.titulo}>
+      <Encadenados {...p} />
+    </Tarjeta>
+  );

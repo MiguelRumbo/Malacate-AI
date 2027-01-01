@@ -1,6 +1,6 @@
 # 0035: Mandar un trabajo a la nube de una IA
 
-- Estado: aceptado; falta probarlo con cuentas reales
+- Estado: reemplazado por el [0072](0072-rediseno-simple-con-imagen-y-vidrio.md), que la retiró
 - Fecha: 2026-12-24
 - Decisores: [MiguelRumbo] que exista, y que un proyecto del trabajo nunca salga; [Claude→MiguelRumbo] las reglas de abajo
 - Afecta a: nube 0.1.0 (nuevo), terminal 0.2.0, git, github, ajustes 0.12.0, avisos 0.9.0, app

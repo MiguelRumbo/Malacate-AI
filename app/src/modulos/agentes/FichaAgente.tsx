@@ -5,6 +5,7 @@ import { Boton } from "../../ui/Boton";
 import { figuras } from "../../ui/figuras";
 import { FiguraAgente } from "../../ui/FiguraAgente";
 import { Menu } from "../../ui/Menu";
+import { Renglon } from "../../ui/Tarjeta";
 
 const t = textos.agentes;
 const FIGURAS = Object.keys(figuras) as Figura[];
@@ -42,7 +43,7 @@ export function FichaAgente({ inicial = NUEVA, ias, ocupado, error, alGuardar, a
         {FIGURAS.map((figura) => (
           <label key={figura} title={t.figuras[figura]}>
             <input type="radio" name="figura" aria-label={t.figuras[figura]} checked={ficha.figura === figura} onChange={() => cambiar({ figura })} />
-            <FiguraAgente figura={figura} lado={26} />
+            <FiguraAgente figura={figura} lado={32} />
           </label>
         ))}
       </fieldset>
@@ -50,26 +51,24 @@ export function FichaAgente({ inicial = NUEVA, ias, ocupado, error, alGuardar, a
         <span>{t.instrucciones}</span>
         <textarea rows={7} maxLength={16000} placeholder={t.ejemploInstrucciones} value={ficha.instrucciones} onChange={(e) => cambiar({ instrucciones: e.target.value })} />
       </label>
-      <div className="campo">
-        <span>{t.tarea}</span>
-        <Menu etiqueta={t.tarea} valor={ficha.tarea} opciones={TAREAS.map((id) => ({ id, nombre: textos.tareas[id] }))} alElegir={(id) => cambiar({ tarea: id as Tarea })} />
-      </div>
-      <div className="campo">
-        <span>{t.quien}</span>
-        <Menu
-          etiqueta={t.quien}
-          valor={ficha.ia ?? ""}
-          opciones={[{ id: "", nombre: t.cualquiera, detalle: t.cualquieraDetalle }, ...ias.map((ia) => ({ id: ia, nombre: textos.ias[ia], ia }))]}
-          alElegir={(id) => cambiar({ ia: (id || null) as Ia | null })}
-        />
-      </div>
-      <div className="campo">
-        <span>{t.hasta}</span>
-        <Menu etiqueta={t.hasta} haciaArriba valor={ficha.modo} opciones={MODOS.map((id) => ({ id, ...textos.modos[id] }))} alElegir={(id) => cambiar({ modo: id as Modo })} />
-        <small>{t.nuncaMas}</small>
+      <div className="lista">
+        <Renglon nombre={t.tarea}>
+          <Menu etiqueta={t.tarea} valor={ficha.tarea} opciones={TAREAS.map((id) => ({ id, nombre: textos.tareas[id] }))} alElegir={(id) => cambiar({ tarea: id as Tarea })} />
+        </Renglon>
+        <Renglon nombre={t.queIa}>
+          <Menu
+            etiqueta={t.queIa}
+            valor={ficha.ia ?? ""}
+            opciones={[{ id: "", nombre: t.cualquiera, detalle: t.cualquieraDetalle }, ...ias.map((ia) => ({ id: ia, nombre: textos.ias[ia], ia }))]}
+            alElegir={(id) => cambiar({ ia: (id || null) as Ia | null })}
+          />
+        </Renglon>
+        <Renglon nombre={t.hasta} detalle={t.nuncaMas}>
+          <Menu etiqueta={t.hasta} haciaArriba valor={ficha.modo} opciones={MODOS.map((id) => ({ id, ...textos.modos[id] }))} alElegir={(id) => cambiar({ modo: id as Modo })} />
+        </Renglon>
       </div>
       {error && <p role="alert">{error}</p>}
-      <div className="equipo-botones">
+      <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo}>
           {t.guardar}
         </Boton>

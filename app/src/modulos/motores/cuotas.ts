@@ -25,3 +25,12 @@ export function sinCuota(cuota: CuotaDeIa | undefined, ahora: number): { hasta: 
   const horas = llenas.map((v) => v.reinicio);
   return { hasta: horas.includes(null) ? null : Math.max(...(horas as number[])) };
 }
+
+/** Lo que lleva una IA de su límite más apretado. `null`: no lo informa. Las ventanas de un solo modelo no cuentan si hay una general. */
+export function lleva(cuota: CuotaDeIa | undefined, ahora: number): { usado: number | null; hasta: number | null; agotada: boolean } {
+  const sin = sinCuota(cuota, ahora);
+  const vigentes = (cuota?.ventanas ?? []).filter((v) => !vencida(v, ahora));
+  const generales = vigentes.filter((v) => v.grupo === null);
+  const cuentan = generales.length ? generales : vigentes;
+  return { usado: cuentan.length ? Math.min(100, Math.max(...cuentan.map((v) => v.usado))) : null, hasta: sin?.hasta ?? null, agotada: sin !== null };
+}

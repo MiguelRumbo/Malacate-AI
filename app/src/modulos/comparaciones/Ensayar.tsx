@@ -1,3 +1,4 @@
+import { Play } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Comparacion, Ensayo, Ia, Modo } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -5,6 +6,8 @@ import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Menu } from "../../ui/Menu";
+import { Pantalla } from "../../ui/Pantalla";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 
 const t = textos.ensayo;
 
@@ -43,30 +46,39 @@ export function Ensayar({ puente, proyecto, ensayo, ias, modo, alComparar, alCan
   }
 
   return (
-    <form className="proyectos-nuevo" aria-labelledby="ensayar-titulo" onSubmit={(e) => void empezar(e)}>
-      <h1 id="ensayar-titulo">{t.titulo}</h1>
-      <p>{t.detalle}</p>
-      <blockquote className="ensayo-regla">{visible(ensayo.regla)}</blockquote>
-      <label className="campo">
-        <span>{t.objetivo}</span>
-        <textarea autoFocus rows={4} value={objetivo} placeholder={t.ejemplo} onChange={(e) => setObjetivo(e.target.value)} />
-      </label>
-      {ia ? (
-        <div className="campo">
-          <span>{t.quien}</span>
-          <Menu etiqueta={t.quien} valor={ia} opciones={ias.map((una) => ({ id: una, nombre: textos.ias[una], ia: una }))} alElegir={(una) => setElegida(una as Ia)} />
-        </div>
-      ) : (
-        <p>{textos.proyectos.sinIa}</p>
-      )}
-      <p>{t.cuesta}</p>
-      {error && <p role="alert">{error}</p>}
-      <div className="campo-acciones">
-        <Boton type="submit" variante="principal" disabled={!ia || !objetivo.trim() || ocupado}>
-          {ocupado ? textos.abrirHilo.abriendo : t.empezar}
-        </Boton>
-        <Boton onClick={alCancelar}>{textos.proyectos.cancelar}</Boton>
-      </div>
+    <form onSubmit={(e) => void empezar(e)}>
+      <Pantalla
+        sobre={t.titulo}
+        dato={t.objetivo}
+        detalle={t.detalle}
+      >
+        <Tarjeta
+          vidrio="denso"
+          pie={
+            <>
+              <Boton type="submit" variante="principal" disabled={!ia || !objetivo.trim() || ocupado}>
+                <Play size={16} aria-hidden="true" /> {ocupado ? textos.abrirHilo.abriendo : t.empezar}
+              </Boton>
+              <Boton onClick={alCancelar}>{textos.proyectos.cancelar}</Boton>
+            </>
+          }
+        >
+          <div className="formulario">
+            <p>
+              {t.regla} <q>{visible(ensayo.regla)}</q>
+            </p>
+            <textarea className="entrada" autoFocus rows={5} aria-label={t.objetivo} value={objetivo} placeholder={t.ejemplo} onChange={(e) => setObjetivo(e.target.value)} />
+            {ia ? (
+              <Renglon nombre={t.quien} detalle={t.cuesta}>
+                <Menu etiqueta={t.quien} valor={ia} opciones={ias.map((una) => ({ id: una, nombre: textos.ias[una], ia: una }))} alElegir={(una) => setElegida(una as Ia)} />
+              </Renglon>
+            ) : (
+              <p className="apoyo">{textos.proyectos.sinIa}</p>
+            )}
+            {error && <p role="alert">{error}</p>}
+          </div>
+        </Tarjeta>
+      </Pantalla>
     </form>
   );
 }

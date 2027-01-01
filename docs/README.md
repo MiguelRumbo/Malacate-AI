@@ -19,10 +19,10 @@
 
 | Módulo | Estado | Contrato | Doc |
 |---|---|---|---|
-| app | en construcción, corte 3A | no ofrece | [modulos/app.md](modulos/app.md) |
+| app | rediseñada, probada con IAs simuladas | no ofrece | [modulos/app.md](modulos/app.md) |
 | nucleo | en construcción, corte 1A | sin contrato | [modulos/nucleo.md](modulos/nucleo.md) |
 | proyectos | construido, corte 3C | 0.5.0 | [modulos/proyectos.md](modulos/proyectos.md) |
-| hilos | construido con IAs simuladas, corte 5B | 0.32.0 | [modulos/hilos.md](modulos/hilos.md) |
+| hilos | construido con IAs simuladas, corte 5B | 0.33.0 | [modulos/hilos.md](modulos/hilos.md) |
 | aislamiento | construido, Linux y Windows 11 | 0.3.0 | [modulos/aislamiento.md](modulos/aislamiento.md) |
 | motores | en construcción, etapa 0–1 | 0.15.0 | [modulos/motores.md](modulos/motores.md) |
 | credenciales | construido, probado con claves de mentira | 0.1.0 | [modulos/credenciales.md](modulos/credenciales.md) |
@@ -34,17 +34,16 @@
 | capacidades | construido con IAs simuladas, corte 4B | 0.7.0 | [modulos/capacidades.md](modulos/capacidades.md) |
 | instrucciones | construido con IAs simuladas, en Linux | 0.1.0 | [modulos/instrucciones.md](modulos/instrucciones.md) |
 | agenda | construido con IAs simuladas | 0.1.0 | [modulos/agenda.md](modulos/agenda.md) |
-| terminal | construido, en Linux | 0.2.0 | [modulos/terminal.md](modulos/terminal.md) |
+| terminal | construido, en Linux | 0.3.0 | [modulos/terminal.md](modulos/terminal.md) |
 | consumo | construido, corte 3E | 0.5.0 | [modulos/consumo.md](modulos/consumo.md) |
 | aprendizaje | construido, corte 2C | 0.2.0 | [modulos/aprendizaje.md](modulos/aprendizaje.md) |
 | contexto | construido, corte 4A | 0.5.0 | [modulos/contexto.md](modulos/contexto.md) |
 | permisos | en construcción, corte 4B | 0.14.0 | [modulos/permisos.md](modulos/permisos.md) |
-| git | en construcción, corte 3B | 0.8.0 | [modulos/git.md](modulos/git.md) |
-| github | en construcción, corte 3B | 0.4.0 | [modulos/github.md](modulos/github.md) |
+| git | en construcción, corte 3B | 0.11.0 | [modulos/git.md](modulos/git.md) |
+| github | en construcción, corte 3B | 0.6.0 | [modulos/github.md](modulos/github.md) |
 | comparaciones | construido con IAs simuladas, corte 5B | 0.2.0 | [modulos/comparaciones.md](modulos/comparaciones.md) |
 | pipelines | construido con IAs simuladas, corte 5A | 0.2.0 | [modulos/pipelines.md](modulos/pipelines.md) |
 | navegador | en construcción, cortes 3D y 6A | 0.5.0 | [modulos/navegador.md](modulos/navegador.md) |
-| nube | construido con una nube simulada, corte 6B; viene apagado | 0.1.0 | [modulos/nube.md](modulos/nube.md) |
 | escritorio | construido, corte 6C; viene apagado | 0.1.0 | [modulos/escritorio.md](modulos/escritorio.md) |
 | extensiones | construido con IAs simuladas | 0.1.0 | [modulos/extensiones.md](modulos/extensiones.md) |
 | docker | construido, Linux y Windows; viene apagado | 0.1.0 | [modulos/docker.md](modulos/docker.md) |
@@ -66,5 +65,5 @@ Estados: `planeado` · `activo` · `apagado` · `deprecado`
 - [Aislar a las IAs](guias/aislamiento.md): qué necesita el equipo, cómo comprobarlo y AWS sin entregar las claves
 - [Agregar un conector](guias/conectores.md): qué escribir y dónde va la clave
 - [Entorno de trabajo con IA](guias/entorno-ia.md): plugins, skills y qué usar en cada fase
-- [Propuesta visual del 24 de diciembre](../diseno/notas-visuales.md): láminas 29 a 36, ya dentro de `diseno/malacate.fig`; MiguelRumbo aprobó las figuras
+- [Láminas](../diseno/pantallas/): las del rediseño van de la 37 a la 82, también en `diseno/malacate.fig`. Las anteriores y sus [notas](../diseno/notas-visuales.md) quedan como historia
 - [Sistema visual](../.interface-design/system.md): colores, tipografía y componentes

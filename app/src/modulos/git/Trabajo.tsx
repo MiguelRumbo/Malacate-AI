@@ -1,39 +1,32 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FolderGit2, Import, Layers } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { Copia, EnMapa, Hilo, Mapa as DatosDelMapa, Proyecto, Solicitud } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
-import { hora } from "../../ui/hora";
-import { marcaDe } from "../../ui/estados";
-import { Mapa, queUne } from "./Mapa";
+import { Mas } from "../../ui/Mas";
+import { Pantalla, type Marco } from "../../ui/Pantalla";
+import { Tarjeta } from "../../ui/Tarjeta";
+import { enMarcha, marcaDe } from "../../ui/estados";
+import { Copias } from "./Copias";
+import { Mapa } from "./Mapa";
+import { nombreCopia } from "./nombres";
 import "./git.css";
+
+export { aMedias, esPrincipal, nombreCopia, nombreHilo } from "./nombres";
 
 const t = textos.trabajo;
 
-export const esPrincipal = (h: Hilo) => h.copia === null && h.padre === null;
-
-export const nombreHilo = (h: Hilo) => visible(h.titulo ?? nombreCopia({ carpeta: h.copia ?? "" }));
-
-/** Trabajo que se perdería o se olvidaría: archivos sin guardar o commits que el proyecto no tiene. */
-export const aMedias = ({ estado }: Copia) => estado.tipo === "Sana" && (estado.dato.cambios > 0 || !!estado.dato.adelante);
-
-export const nombreCopia = ({ carpeta, rama }: { carpeta: string; rama?: string | null }) => rama ?? carpeta.split(/[\\/]/).at(-1)!;
-
-function situacion({ estado }: Copia): string {
-  if (estado.tipo !== "Sana") return estado.tipo === "Ilegible" ? `${t.Ilegible} ${visible(estado.dato)}` : t[estado.tipo];
-  const { cambios, adelante } = estado.dato;
-  const partes = [cambios > 0 && t.cambios(cambios), !!adelante && t.adelante(adelante), adelante === null && t.sinComparar];
-  return partes.filter(Boolean).join(". ") || t.limpia;
-}
-
 type Props = {
   puente: Puente;
+  marco: Marco;
   proyecto: Proyecto;
   /** Los del proyecto, con su estado de ahora. */
   hilos: Hilo[];
   alAbrir: (hilo: Hilo, nuevo: boolean) => void;
-  alCrear: () => void;
+  /** El botón de abrir un hilo. */
+  abrir: ReactNode;
   /** El de un ayudante dice de quién es. */
   nombreDe: (hilo: Hilo) => string;
   alVer: (hilo: Hilo) => void;
@@ -44,144 +37,113 @@ type Props = {
   /** Las carpetas del proyecto. */
   repositorios: ReactNode;
   /** Las conversaciones de fuera de Malacate. */
-  traer: ReactNode;
+  alTraer: () => void;
   /** Lo que se puede hacer con un hilo. `alHecho`: algo cambió. */
   acciones: (hilo: Hilo, nombre: string, alHecho: () => void) => ReactNode;
+  /** Lo que hay en GitHub y los que empiezan después. */
+  children: ReactNode;
 };
 
-/** Se usa con `key` del proyecto. */
-export function Trabajo({ puente, proyecto, hilos, alAbrir, alCrear, nombreDe, alVer, alVerCambios, pideDe, ahora, repositorios, traer, acciones }: Props) {
+/** Los hilos frente a lo publicado. Se usa con `key` del proyecto. */
+export function Trabajo({ puente, marco, proyecto, hilos, alAbrir, abrir, nombreDe, alVer, alVerCambios, pideDe, ahora, repositorios, alTraer, acciones, children }: Props) {
   const [copias, setCopias] = useState<Copia[] | null>(null);
   const [mapa, setMapa] = useState<DatosDelMapa[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const lista = useRef<HTMLUListElement>(null);
-  const [ocupado, setOcupado] = useState(false);
+  const [viendo, setViendo] = useState<"mapa" | "copias" | "repositorios">("mapa");
 
   const leer = useCallback(() => {
     setError(null);
     puente.copias(proyecto.id).then(setCopias, (e) => setError(typeof e === "string" ? visible(e) : explicar(e)));
     // Comparar tarda más que listar: la lista no lo espera, y sin mapa sigue sirviendo.
-    puente.mapa(proyecto.id).then(setMapa, () => setMapa(null));
+    puente.mapa(proyecto.id).then(setMapa, () => setMapa([]));
   }, [puente, proyecto.id]);
   useEffect(leer, [leer, proyecto.otros.length]);
 
-  async function retomar(copia: Copia) {
-    if (ocupado) return;
-    setOcupado(true);
-    setError(null);
-    try {
-      const hilo = await puente.retomarCopia(proyecto.id, copia.carpeta);
-      alAbrir(hilo, !hilos.some((h) => h.id === hilo.id));
-    } catch (e) {
-      leer();
-      setError(explicar(e));
-    }
-    setOcupado(false);
-  }
-
   const enMapa = useMemo(() => new Map(mapa?.flatMap((m) => m.trabajos).map((m) => [m.carpeta, m])), [mapa]);
-  const dibujar = (trabajos: EnMapa[]) => trabajos.map((m) => {
-    const hilo = hilos.find((h) => h.id === m.hilo);
-    const estado = hilo ? marcaDe(hilo, pideDe(hilo.id)) : { marca: "quieto" as const, texto: m.copia.tipo === "Sana" ? textos.estados.nuevo : t[m.copia.tipo] };
-    return { ...m, ...estado, nombre: hilo ? nombreDe(hilo) : visible(nombreCopia(m)) };
-  });
+  const dibujar = (trabajos: EnMapa[]) =>
+    trabajos.map((m) => {
+      const hilo = hilos.find((h) => h.id === m.hilo);
+      const estado = hilo ? marcaDe(hilo, pideDe(hilo.id)) : { marca: "quieto" as const, texto: m.copia.tipo === "Sana" ? textos.estados.nuevo : t.sinCarpeta };
+      return { ...m, ...estado, nombre: hilo ? nombreDe(hilo) : visible(nombreCopia(m)) };
+    });
 
-  function irA(carpeta: string) {
-    const suya = [...(lista.current?.children ?? [])].find((li) => (li as HTMLElement).dataset.carpeta === carpeta);
-    suya?.scrollIntoView?.({ block: "center" });
-    suya?.querySelector<HTMLElement>("details")?.setAttribute("open", "");
-    suya?.querySelector("button")?.focus();
-  }
-
-  const papelera = hilos.filter((h) => h.situacion === "EnPapelera");
-  const orden = copias && [...copias].sort((a, b) => Number(aMedias(b)) - Number(aMedias(a)));
-  return (
-    <div className="trabajo">
-      <h1>{t.titulo}</h1>
-      <p>{t.detalle}</p>
-      <div>
-        <Boton onClick={alCrear}>{textos.abrirHilo.abrir}</Boton>
-      </div>
-      {traer}
-      {repositorios}
-      {error && (
-        <div className="trabajo-error" role="alert">
-          {error} <Boton onClick={leer}>{textos.fallo.reintentar}</Boton>
-        </div>
-      )}
-      {mapa?.map((m) => (
-        <Fragment key={m.repositorio}>
-          {mapa.length > 1 && m.trabajos.length > 0 && <h2>{visible(m.repositorio.split(/[\\/]/).at(-1)!)}</h2>}
-          <Mapa datos={m} trabajos={dibujar(m.trabajos)} ahora={ahora} alElegir={irA} />
-        </Fragment>
-      ))}
-      {!copias && !error && <p>{t.buscando}</p>}
-      {orden?.length === 0 && <p>{t.vacio}</p>}
-      <ul ref={lista}>
-        {orden?.map((copia) => {
-          // Un ayudante en Plan comparte la carpeta de quien lo pidió: esa copia es de él.
-          const suyos = hilos.filter((h) => h.copia === copia.carpeta);
-          const hilo = suyos.find((h) => h.padre === null);
-          const ayudante = hilo ? undefined : suyos[0];
-          const nombre = ayudante ? nombreDe(ayudante) : hilo ? nombreHilo({ ...hilo, titulo: hilo.titulo ?? nombreCopia(copia) }) : visible(nombreCopia(copia));
-          return (
-            <li key={copia.carpeta} data-carpeta={copia.carpeta}>
-              <div>
-                <strong>{nombre}</strong>
-                {hilo && (hilo.situacion === "Terminado" || hilo.situacion === "Archivado") && <span>{t.situacion[hilo.situacion]}</span>}
-                <span className={aMedias(copia) || copia.estado.tipo !== "Sana" ? "a-medias" : undefined}>{situacion(copia)}</span>
-                {copia.estado.tipo === "Sana" && enMapa.has(copia.carpeta) && <span>{queUne(enMapa.get(copia.carpeta)!)}</span>}
-                <small>
-                  {copia.movida !== null && `${t.movida(hora(copia.movida / 1000))} · `}
-                  {hilo && <code title={`${t.enSuCopia}: ${visible(copia.carpeta)}`}>{visible(copia.rama ?? textos.entorno.sinRama)}</code>}
-                </small>
-                {hilo && (
-                  <details>
-                    <summary>{textos.acciones.ver}</summary>
-                    {copia.estado.tipo === "Sana" && (
-                      <Boton aria-label={`${textos.mapa.cambios}: ${nombre}`} onClick={() => alVerCambios(hilo)}>
-                        {textos.mapa.cambios}
-                      </Boton>
-                    )}
-                    {acciones(hilo, nombre, leer)}
-                  </details>
-                )}
-              </div>
-              {ayudante ? (
-                <Boton aria-label={`${t.abrir}: ${nombre}`} onClick={() => alVer(ayudante)}>
-                  {t.abrir}
-                </Boton>
-              ) : copia.estado.tipo === "Sana" && (
-                <Boton
-                  variante={aMedias(copia) ? "principal" : "secundario"}
-                  aria-label={`${hilo ? t.abrir : t.retomar}: ${nombre}`}
-                  aria-disabled={ocupado}
-                  onClick={() => void retomar(copia)}
-                >
-                  {hilo ? t.abrir : t.retomar}
-                </Boton>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      {!!orden?.length && <p className="trabajo-nota">{t.aviso}</p>}
-      {papelera.length > 0 && (
-        <section aria-label={t.papelera}>
-          <h2>{t.papelera}</h2>
-          <p>{t.papeleraDetalle}</p>
-          <ul>
-            {papelera.map((h) => (
-              <li key={h.id}>
-                <div>
-                  <strong>{nombreDe(h)}</strong>
-                  {acciones(h, nombreDe(h), leer)}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+  const avanzan = hilos.filter((h) => h.copia !== null && h.padre === null && enMarcha(h)).length;
+  const abiertos = hilos.filter((h) => h.copia !== null && h.padre === null && h.situacion === "Abierto").length;
+  const dato = avanzan ? t.avanzan(avanzan) : abiertos ? t.abiertos(abiertos) : t.nadie;
+  const todos = mapa?.flatMap((m) => dibujar(m.trabajos)) ?? [];
+  const chocan = todos.filter((m) => m.union?.choca?.length);
+  const detalle = !mapa ? t.buscando : chocan.length ? t.choca(chocan[0]!.nombre, chocan.length) : todos.some((m) => m.union?.choca) ? t.nadaChoca : t.detalle;
+  const fallo = error && (
+    <div className="vidrio denso aviso-suelto" role="alert">
+      <p>{error}</p>
+      <Boton onClick={leer}>{textos.fallo.reintentar}</Boton>
     </div>
+  );
+
+  if (viendo !== "mapa")
+    return (
+      <Pantalla
+        {...marco}
+        dato={viendo === "copias" ? (copias ? t.copias(copias.length) : t.buscando) : textos.repositorios.titulo(proyecto.otros.length + 1)}
+        detalle={viendo === "copias" ? t.copiasDetalle : textos.repositorios.detalle}
+        acciones={<Boton onClick={() => setViendo("mapa")}>{t.volverMapa}</Boton>}
+      >
+        {fallo}
+        {viendo === "repositorios" ? (
+          repositorios
+        ) : (
+          <Copias
+            {...{ puente, proyecto, hilos, copias, nombreDe, alVer, alVerCambios, acciones }}
+            enMapa={enMapa}
+            releer={leer}
+            alRetomado={(hilo) => alAbrir(hilo, !hilos.some((h) => h.id === hilo.id))}
+            alFallar={setError}
+          />
+        )}
+      </Pantalla>
+    );
+
+  const dibujados = mapa?.filter((m) => m.publicado && m.trabajos.length) ?? [];
+  return (
+    <Pantalla
+      {...marco}
+      dato={dato}
+      detalle={detalle}
+      acciones={
+        <>
+          <Mas
+            grupos={[
+              [
+                { id: "copias", nombre: t.verCopias, detalle: t.verCopiasDetalle, icono: Layers, alElegir: () => setViendo("copias") },
+                { id: "repositorios", nombre: t.repositorios, icono: FolderGit2, alElegir: () => setViendo("repositorios") },
+                { id: "traer", nombre: textos.traer.boton, icono: Import, alElegir: alTraer },
+              ],
+            ]}
+          />
+          {abrir}
+        </>
+      }
+    >
+      {fallo}
+      <Tarjeta vidrio="denso" className="trabajo-mapa" aria-label={textos.mapa.titulo}>
+        {dibujados.map((m) => (
+          <section key={m.repositorio} aria-label={visible(m.repositorio.split(/[\\/]/).at(-1)!)}>
+            {dibujados.length > 1 && <h3>{visible(m.repositorio.split(/[\\/]/).at(-1)!)}</h3>}
+            <Mapa
+              datos={m}
+              trabajos={dibujar(m.trabajos)}
+              ahora={ahora}
+              alElegir={(cual) => {
+                const suyo = hilos.find((h) => h.id === cual.hilo);
+                if (suyo) alVer(suyo);
+                else setViendo("copias");
+              }}
+            />
+          </section>
+        ))}
+        {!dibujados.length && <p className="trabajo-vacio">{!mapa || !copias ? t.buscando : copias.length ? t.sinMapa : t.vacio}</p>}
+      </Tarjeta>
+      <div className="trabajo-abajo">{children}</div>
+    </Pantalla>
   );
 }

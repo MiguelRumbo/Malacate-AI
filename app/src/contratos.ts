@@ -12,37 +12,11 @@ notas: string, };
 
 export type ErrorActualizar = { "tipo": "GitHub", "dato": ErrorGitHub } | { "tipo": "SinInstalador" } | { "tipo": "Falsa" } | { "tipo": "AlDia" } | { "tipo": "Fallo", "dato": string };
 
-export type ErrorNube = { "tipo": "Apagada" } | { "tipo": "SinPermiso", "dato": Ia } | { "tipo": "NoRecibe", "dato": Ia } | { "tipo": "NoInstalada", "dato": Ia } | { "tipo": "SinPublicar" } | { "tipo": "TextoVacio" } | { "tipo": "MuyLargo" } | { "tipo": "Cambio" } | { "tipo": "Ocupada" } | { "tipo": "NoExiste" } | { "tipo": "Fallo", "dato": string };
-
-export type Mandado = { id: number, hilo: number, ia: Ia, encargo: string, rama: string, 
+export type Mandado = { id: number, ia: Ia, encargo: string, 
 /**
- * Dónde verlo, si la CLI lo dijo.
+ * Se supo dónde verlo.
  */
-enlace: string | null, 
-/**
- * Milisegundos Unix.
- */
-cuando: number, };
-
-export type PorEncargar = { ia: Ia, 
-/**
- * El que vio la persona.
- */
-commit: string, encargo: string, };
-
-export type PorMandar = { repositorio: string, publico: boolean, rama: string, commit: string, 
-/**
- * Archivos cambiados que esa nube no verá, porque no están guardados en Git.
- */
-sin_guardar: number, 
-/**
- * Las que pueden recibir un encargo. Las demás se usan desde su propia terminal.
- */
-ias: Array<Ia>, 
-/**
- * De esas, a cuáles dejó la persona recibir el código de este proyecto.
- */
-permitidas: Array<Ia>, };
+con_enlace: boolean, cuando: number, };
 
 export type Ia = "Claude" | "Codex" | "Antigravity" | "OpenCode" | "Copilot";
 
@@ -147,9 +121,27 @@ export type ErrorPermisos = { "tipo": "YaResuelta" } | { "tipo": "Vencida" } | {
 
 export type Apariencia = "Sistema" | "Clara" | "Oscura";
 
-export type Fondo = "Tejido" | "Liso";
+export type Fondo = "Sierra" | "Tierra" | "Pradera" | "Ciudad" | "Costa" | "Ninguno";
+
+export type Hora = "Amanecer" | "Dia" | "Atardecer" | "Noche";
+
+export type Vidrio = "Translucido" | "Denso" | "Apagado";
+
+export type DeLaNube = { encendida: boolean, 
+/**
+ * Siguen en la cuenta de cada IA: Malacate no los detiene ni los borra. Primero el más nuevo, hasta 50.
+ */
+mandados: Array<Mandado>, };
 
 export type Ajustes = { apariencia: Apariencia, fondo: Fondo, 
+/**
+ * La hora de la imagen. `None`: la del equipo.
+ */
+hora: Hora | null, vidrio: Vidrio, 
+/**
+ * Apagar el vidrio y la imagen si el equipo va lento.
+ */
+vidrio_solo: boolean, 
 /**
  * Cuántos trabajan al mismo tiempo en toda la app, de 1 a 8. Los chats principales no cuentan.
  */
@@ -194,10 +186,6 @@ navegador: boolean,
  * Que una IA use la ventana de otra app que la persona elija. Viene apagado: lo que se ve ahí va a la IA.
  */
 escritorio: boolean, 
-/**
- * Mandar trabajo a la nube de una IA. Viene apagado: saca el proyecto de este equipo.
- */
-nube: boolean, 
 /**
  * Preguntar a GitHub si hay una versión nueva de Malacate. Instalarla siempre lo decide la persona.
  */
@@ -1553,7 +1541,7 @@ export type ErrorComparaciones = { "tipo": "NoExiste" } | { "tipo": "Iguales" } 
 
 export type ErrorAprendizaje = { "tipo": "NoExiste" } | { "tipo": "YaResuelto" } | { "tipo": "Fallo", "dato": string };
 
-export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Encadenados", "dato": { proyecto: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Nube", "dato": { proyecto: number, } } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Afinando", "dato": { van: number, de: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
+export type Aviso = { "tipo": "Proyecto", "dato": Proyecto } | { "tipo": "Cuota", "dato": CuotaDeIa } | { "tipo": "Hilo", "dato": Hilo } | { "tipo": "HiloEstado", "dato": { hilo: number, estado: Estado, } } | { "tipo": "HiloEvento", "dato": { hilo: number, evento: Evento, } } | { "tipo": "HiloCola", "dato": { hilo: number, } } | { "tipo": "Encadenados", "dato": { proyecto: number, } } | { "tipo": "Comparacion", "dato": { proyecto: number, } } | { "tipo": "Corrida", "dato": { proyecto: number, } } | { "tipo": "Agenda" } | { "tipo": "Recuerdo", "dato": { proyecto: number, } } | { "tipo": "Aprendido", "dato": { proyecto: number, } } | { "tipo": "Afinando", "dato": { van: number, de: number, } } | { "tipo": "Permiso", "dato": Solicitud } | { "tipo": "PermisoResuelto", "dato": { id: number, respuesta: Respuesta, } };
 
 export type Repositorio = { 
 /**
@@ -1839,7 +1827,7 @@ hasta: number,
  */
 fin: boolean, };
 
-export type ErrorTerminal = { "tipo": "Apagada" } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "MuyLargo" } | { "tipo": "Ocupada" };
+export type ErrorTerminal = { "tipo": "Apagada" } | { "tipo": "NoAbrio", "dato": string } | { "tipo": "NoExiste" } | { "tipo": "MuyLargo" };
 
 export type Quien = { "tipo": "Reparto" } | { "tipo": "Agente", "dato": number } | { "tipo": "Pipeline", "dato": number };
 

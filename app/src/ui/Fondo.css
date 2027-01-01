@@ -1,0 +1,49 @@
+.fondo {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--imagen) center / cover var(--lienzo);
+}
+
+/* En claro, una imagen oscura lleva un velo arriba, donde va el título. */
+[data-oscura] .fondo {
+  background-image: linear-gradient(var(--noche), transparent 42%), var(--imagen);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --detras: var(--detras-oscuro);
+  }
+
+  /* Solo se guardan las de tema claro. Multiplicada por sí misma y con un velo, queda como la dibujada para el oscuro. */
+  .fondo,
+  [data-oscura] .fondo {
+    background: linear-gradient(var(--noche), transparent 70%), linear-gradient(var(--velo), var(--velo)), var(--imagen), var(--otra-vez);
+    background-position: center;
+    background-size: cover;
+    background-blend-mode: normal, normal, multiply, normal;
+    background-color: var(--sobre-grana);
+  }
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --detras: var(--detras-claro);
+  }
+}
+
+/* Lo que cruza al pasar de claro a oscuro. */
+.telon {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background: var(--telon-claro);
+}
+
+.telon.Oscura {
+  background: var(--telon-oscuro);
+}
+
+[data-vidrio="Apagado"] .fondo {
+  display: none;
+}

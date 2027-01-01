@@ -57,6 +57,8 @@ for (const [ruta, p] of Object.entries(npm)) {
 
 // Va dentro de `webview2-com-sys`, con licencia propia.
 piezas.set("WebView2Loader", { nombre: "WebView2Loader", version: "(Windows)", licencia: "BSD-3-Clause", origen: "https://www.nuget.org/packages/Microsoft.Web.WebView2", textos: [readFileSync(join(raiz, ".github/licencias/webview2-loader.txt"), "utf8").trim()] });
+// Solo sus mapas de la Tierra, que son de la NASA: con ellos se calculó el fondo «Tierra».
+piezas.set("three-globe", { nombre: "three-globe", version: "2.45.7 (mapas de la Tierra, de la NASA)", licencia: "MIT", origen: "https://www.npmjs.com/package/three-globe/v/2.45.7", textos: [readFileSync(join(raiz, ".github/licencias/three-globe.txt"), "utf8").trim()] });
 
 const lista = [...piezas.values()].sort((a, b) => (`${a.nombre} ${a.version}` < `${b.nombre} ${b.version}` ? -1 : 1));
 const malas = lista.filter((p) => !sirve(p.licencia) || !p.textos.length);
@@ -79,6 +81,7 @@ y la de Malacate no la cambia. El código de cada una, sin modificar, está en s
 Este archivo lo escribe .github/licencias.mjs: no se edita a mano.
 
 SQLite también viene incluido y es de dominio público (https://sqlite.org/copyright.html).
+Las imágenes de la Tierra son de la NASA (Blue Marble y Black Marble). La NASA no respalda a Malacate.
 
 ${lista.map((p) => `- ${p.nombre} ${p.version}: ${p.licencia}\n  ${p.origen}`).join("\n")}
 

@@ -15,7 +15,7 @@ async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   URL.revokeObjectURL = () => {};
   const usuario = userEvent.setup();
   const todo = doble({ hilos: [trabajando], ...datos });
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: /^Pago con tarjeta/ }));
   return { usuario, ...todo };
 }
@@ -28,16 +28,16 @@ test("rf_72_la_persona_elige_que_ventana_presta", async () => {
   ]);
   await usuario.click(await boton(t.elegir.buscar));
   // Nada viene elegido: prestar pide mirar la lista.
-  const prestar = (await boton(t.elegir.prestar)) as HTMLButtonElement;
+  const prestar = (await boton(t.elegir.prestar(""))) as HTMLButtonElement;
   expect(prestar.disabled).toBe(true);
   await usuario.click(await screen.findByRole("radio", { name: /Firefox/ }));
   expect(screen.getByText(t.elegir.conSesiones)).toBeTruthy();
-  await usuario.click(screen.getByRole("radio", { name: "Blender casa\\u{202E}.blend" }));
+  await usuario.click(screen.getByRole("radio", { name: "Blendercasa\\u{202E}.blend" }));
   expect(screen.queryByText(t.elegir.conSesiones)).toBeNull();
   puente.prestarVentana.mockRejectedValueOnce({ tipo: "NoEsta" });
-  await usuario.click(prestar);
+  await usuario.click(await boton(t.elegir.prestar("Blender")));
   expect(await screen.findByText(t.errores.NoEsta)).toBeTruthy();
-  await usuario.click(await boton(t.elegir.prestar));
+  await usuario.click(await boton(t.elegir.prestar("Blender")));
   expect(puente.prestarVentana).toHaveBeenLastCalledWith(5, 7);
 });
 
@@ -63,9 +63,9 @@ test("rf_72_se_ve_que_hace_y_se_le_quita", async () => {
 test("rf_72_viene_apagado_y_dice_si_este_equipo_no_puede", async () => {
   const { usuario, puente } = await abrir();
   puente.ventanasAbiertas.mockRejectedValue({ tipo: "Wayland" });
-  await usuario.click(await boton(textos.ajustes.titulo));
-  await usuario.click(await boton(textos.ajustes.partes.github));
-  const suyo = await screen.findByRole("switch", { name: textos.ajustes.escritorio });
+  await usuario.click(await boton(textos.ajustes.corto));
+  await usuario.click(await boton(textos.ajustes.partes.herramientas));
+  const suyo = await screen.findByRole("switch", { name: textos.ajustes.herramientas.nombres.escritorio });
   expect(suyo.getAttribute("aria-checked")).toBe("false");
   expect(puente.ventanasAbiertas).not.toHaveBeenCalled();
   await usuario.click(suyo);

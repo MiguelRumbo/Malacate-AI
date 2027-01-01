@@ -1,0 +1,270 @@
+/* De cada rejilla: una que va dentro de otra no la hereda. */
+@property --columnas {
+  syntax: "*";
+  inherits: false;
+}
+
+.pantalla {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 100%;
+}
+
+.pantalla.fija {
+  height: 100%;
+  min-height: 0;
+}
+
+.cabeza {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  color: var(--sobre-imagen);
+}
+
+.cabeza-texto {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  max-width: 736px;
+  padding: 32px 0 0 24px;
+}
+
+.cabeza p {
+  margin: 0;
+}
+
+.cabeza-sobre {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cabeza h1 {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: var(--t48);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.cabeza-acciones {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  max-width: 50%;
+  padding-top: 32px;
+  color: var(--tinta);
+}
+
+/* Un botón suelto sobre la imagen lleva su propio vidrio. */
+.cabeza-acciones .boton:not(.boton-principal, .boton-grana),
+.cabeza-acciones .menu-boton {
+  border-color: var(--borde);
+  background: var(--vidrio-suelto);
+  color: var(--letra-suelta);
+}
+
+.cabeza-acciones .boton-principal {
+  border-color: var(--boton-imagen);
+  background: var(--boton-imagen);
+  color: var(--letra-boton-imagen);
+}
+
+/* Un solo protagonista: si algo espera un sí, o la tarjeta ya tiene su acción, lo demás cede. */
+.pantalla:has(.pantalla-cuerpo :is(.boton-grana, .boton-principal:not(.caja-boton)):enabled) > .cabeza .boton-principal,
+.pantalla:has(.boton-grana:enabled) .pantalla-cuerpo .boton-principal {
+  border-color: var(--linea);
+  background: var(--elegido);
+  color: var(--tinta);
+}
+
+.pantalla:has(.pantalla-cuerpo :is(.boton-grana, .boton-principal:not(.caja-boton)):enabled) > .cabeza .boton-principal {
+  border-color: var(--borde);
+  background: var(--vidrio-suelto);
+  color: var(--letra-suelta);
+}
+
+.pantalla-partes {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.pantalla-cuerpo {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.pantalla-medio {
+  display: flex;
+  flex: 1;
+  gap: 16px;
+  min-height: 0;
+}
+
+.pantalla-partes + .pantalla-cuerpo,
+.pantalla-partes + .pantalla-medio {
+  margin-top: -8px;
+}
+
+.pantalla.abajo > .pantalla-cuerpo {
+  flex: none;
+  margin-top: auto;
+}
+
+/* Dos o tres tarjetas lado a lado. `--columnas` cambia la proporción. */
+.lado-a-lado {
+  display: grid;
+  grid-template-columns: var(--columnas, minmax(0, 1fr) minmax(0, 1fr));
+  gap: 16px;
+  min-height: 0;
+}
+
+/* Llena lo que sobra de la ventana y se recorre por dentro; en una ventana baja, la pantalla crece. */
+.lado-a-lado.crece {
+  flex: 1 1 0;
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 296px;
+}
+
+.fija .lado-a-lado {
+  flex: 1;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+/* Encabezado en un renglón. */
+.pantalla.corta {
+  gap: 16px;
+}
+
+.corta .cabeza {
+  align-items: center;
+  gap: 16px;
+  padding: 7px 7px 7px 23px;
+  color: var(--tinta);
+}
+
+.corta .cabeza-texto {
+  flex: 1 1 0;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 16px;
+  max-width: none;
+  padding: 0;
+}
+
+.corta .cabeza h1 {
+  flex: 0 1 auto;
+  font: var(--t24);
+  -webkit-line-clamp: 1;
+}
+
+.corta .cabeza-sobre {
+  flex: 1 1 0;
+  min-width: 0;
+  color: var(--tinta2);
+  font-weight: 500;
+}
+
+.corta .cabeza-detalle {
+  display: none;
+}
+
+.corta .cabeza-acciones {
+  flex-wrap: nowrap;
+  max-width: none;
+  padding: 0;
+}
+
+/* Ya no van sobre la imagen. Y a 8 de una esquina de 24, la suya es de 16. */
+.corta .cabeza-acciones {
+  --boton-imagen: var(--tinta);
+  --letra-boton-imagen: var(--inverso);
+  --vidrio-suelto: var(--elegido);
+  --letra-suelta: var(--tinta);
+  --borde: var(--linea);
+}
+
+.corta .cabeza-acciones .boton {
+  border-radius: var(--radio-bloque);
+}
+
+/* Baja o angosta: la frase no se lleva la pantalla. */
+@media (max-height: 720px) {
+  .pantalla {
+    gap: 16px;
+  }
+
+  .cabeza-texto,
+  .cabeza-acciones {
+    padding-top: 8px;
+  }
+
+  .pantalla:not(.corta) > .cabeza h1 {
+    font: var(--t24);
+  }
+
+  .pantalla-partes + .pantalla-cuerpo,
+  .pantalla-partes + .pantalla-medio {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 1100px) {
+  .lado-a-lado:not(.siempre) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lado-a-lado.crece:not(.siempre) {
+    flex: none;
+    grid-template-rows: none;
+    min-height: 0;
+  }
+
+  .fija .lado-a-lado:not(.siempre) {
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    overflow-y: auto;
+  }
+}
+
+/* Un aviso de un renglón, suelto sobre la imagen. */
+.aviso-suelto {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 16px 24px;
+  border-radius: var(--radio-bloque);
+}
+
+.aviso-suelto p {
+  margin: 0;
+}
+
+.aviso-suelto[role="alert"] {
+  color: var(--grana-texto);
+}

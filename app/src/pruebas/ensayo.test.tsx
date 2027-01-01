@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, test } from "vitest";
-import { App } from "../App";
+import { App, type Vista } from "../App";
 import type { Recuerdo } from "../contratos";
 import { textos } from "../textos/es";
 import { comparacion, doble, motor, proyecto } from "./doble";
@@ -16,21 +16,20 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-async function abrir(datos: Parameters<typeof doble>[0] = {}) {
+async function abrir(datos: Parameters<typeof doble>[0] = {}, vista: Vista = "hilo") {
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: dos, motores: [motor(), motor({ ia: "Codex" })], entorno: { repositorio: null, carpeta: "/p/Uno", git: { rama: "main", cambios: 0 }, instalar: null }, ...datos });
-  render(<App puente={todo.puente} />);
-  await screen.findByRole("textbox", { name: textos.caja.etiqueta });
+  render(<App puente={todo.puente} vista={vista} />);
+  await screen.findByRole("button", { name: textos.ajustes.corto });
   return { usuario, ...todo };
 }
 
 test("RF-74: rf_74_una_propuesta_se_ensaya_con_la_misma_ia_y_dice_lo_que_cuesta", async () => {
-  const { usuario, puente } = await abrir({ recuerdos: [recuerdo] });
-  await usuario.click(boton(new RegExp(`^${textos.pestanas.contexto}($|Hay)`)));
-  await usuario.click(await screen.findByRole("button", { name: `${t.ensayar}: Botones verdes` }));
-  expect(screen.getByText(t.cuesta) && screen.getByText("Botones verdes")).toBeTruthy();
+  const { usuario, puente } = await abrir({ recuerdos: [recuerdo] }, "contexto");
+  await usuario.click(await screen.findByRole("button", { name: t.ensayar }));
+  expect(screen.getByText(t.cuesta) && screen.getByText(/Botones verdes/)).toBeTruthy();
   expect(boton(t.empezar).disabled).toBe(true);
-  await usuario.type(screen.getByLabelText(t.objetivo), "Agrega un botón");
+  await usuario.type(screen.getByRole("textbox", { name: t.objetivo }), "Agrega un botón");
   await usuario.click(boton(t.empezar));
   const [, que] = puente.comparar.mock.calls[0]!;
   expect([que.ias.map((i) => i.ia), que.ensaya, que.titulo]).toEqual([["Claude", "Claude"], { regla: "Botones verdes", propuesta: 5 }, t.nombre("Agrega un botón")]);
@@ -80,9 +79,8 @@ test("RF-73: rf_73_una_leccion_lleva_lo_que_se_vio", async () => {
 test("RF-73: rf_73_la_memoria_ensena_la_prueba_y_lleva_a_ella", async () => {
   const { usuario, puente } = await abrir({ decisiones: [{ id: 1, proyecto: 1, texto: "Usar botones", propuso: null, hilo: null, guardada: 0, prueba: { visto: "Se entendió mejor", comparacion: 7 } }] });
   await usuario.click(boton(new RegExp(`^${textos.pestanas.contexto}($|Hay)`)));
-  await usuario.click(boton(textos.partesContexto.memoria));
   expect(await screen.findByText(/Se entendió mejor/)).toBeTruthy();
   await usuario.click(boton(textos.leccion.verla));
   expect(puente.unaComparacion).toHaveBeenCalledWith(7);
-  expect(await screen.findByRole("blockquote")).toBeTruthy();
+  expect(await screen.findByRole("region", { name: textos.comparar.opcion("A") })).toBeTruthy();
 });

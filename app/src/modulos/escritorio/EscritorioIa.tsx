@@ -34,7 +34,7 @@ export function EscritorioIa({ puente, hilo, trabaja }: Props) {
   const app = visible(suyo.app);
   const nombre = suyo.tomada ? t.tuya(app) : trabaja ? t.usa(app) : t.puede(app);
   return (
-    <section className="escritorio-ia" aria-label={nombre}>
+    <section className="escritorio-ia vidrio denso" aria-label={nombre}>
       {suyo.recorte !== null && <Imagen entera leer={recorte} id={suyo.recorte} nombre={t.loQueVe} />}
       <div>
         <strong>{nombre}</strong>

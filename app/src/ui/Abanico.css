@@ -1,0 +1,52 @@
+.abanico {
+  position: relative;
+  width: calc(40px + (var(--cuantos) - 1) * 24px);
+  height: 40px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* La primera queda a la derecha y arriba de las demás; abiertas, se tocan sin encimarse. */
+.abanico li {
+  position: absolute;
+  right: 0;
+  z-index: calc(var(--cuantos) - var(--i));
+  transform: translateX(calc(var(--i) * -24px));
+}
+
+.abanico:is(:hover, :focus-within) li {
+  transform: translateX(calc(var(--i) * -40px));
+}
+
+.abanico button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid var(--linea);
+  border-radius: 50%;
+  background: var(--superficie);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .abanico li {
+    transition: transform var(--t-cambio) var(--curva);
+    animation: abanico-abre var(--t-cambio) var(--curva);
+  }
+
+  @keyframes abanico-abre {
+    from {
+      transform: none;
+    }
+  }
+}
+
+/* En un renglón angosto, lo que cabe primero es el dato. */
+@media (max-width: 1104px) {
+  .corta .abanico {
+    display: none;
+  }
+}

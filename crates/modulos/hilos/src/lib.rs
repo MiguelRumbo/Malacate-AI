@@ -816,6 +816,10 @@ impl Hilos for ModuloHilos {
         self.0.traer(proyecto, cuales)
     }
 
+    fn nombrar(&self, hilo: i64, nombre: &str) -> Result<(), ErrorHilos> {
+        self.0.renombrar(hilo, nombre)
+    }
+
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         self.0.archivar(hilo)
     }

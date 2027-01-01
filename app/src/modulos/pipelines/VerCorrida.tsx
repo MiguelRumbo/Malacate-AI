@@ -6,7 +6,9 @@ import { AvisoEstado } from "../../ui/AvisoEstado";
 import { BloqueGrana, visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Cuenta } from "../../ui/Cuenta";
+import { Mas, type Accion } from "../../ui/Mas";
 import { Respuesta } from "../../ui/Respuesta";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { explicarPipeline, nombrePaso, sigue } from "./palabras";
 import { Pasos } from "./Pasos";
 
@@ -23,17 +25,16 @@ export type DeCorrida = {
   alPublicar: (hilo: number) => void;
 };
 
-type Props = DeCorrida & { corrida: Corrida; hilo?: Hilo; alCambiar: () => Promise<void> };
+type Props = DeCorrida & { corrida: Corrida; hilo?: Hilo; /** Con lo que se le pidió y sus pasos. En Inicio y en el hilo basta lo que espera. */ entera?: boolean; alCambiar: () => Promise<void> };
 
-/** Se usa con `key` de la corrida. */
-export function VerCorrida({ puente, corrida: c, hilo, permisos, alVerHilo, alVerCambios, alPublicar, alCambiar }: Props) {
+/** Se usa con `key` de la corrida. Cada parte es su propia tarjeta: quien la usa no la mete en otra. */
+export function VerCorrida({ puente, corrida: c, hilo, entera, permisos, alVerHilo, alVerCambios, alPublicar, alCambiar }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [nota, setNota] = useState<string | null>(null);
   const [dejando, setDejando] = useState(false);
   const e = c.estado;
   const paso = c.pasos[c.va];
-  const abrir = alVerHilo && c.hilo !== null && hilo && <Boton onClick={() => alVerHilo(c.hilo!)}>{t.abrirHilo}</Boton>;
 
   async function hacer(accion: () => Promise<unknown>) {
     if (ocupado) return;
@@ -53,51 +54,75 @@ export function VerCorrida({ puente, corrida: c, hilo, permisos, alVerHilo, alVe
       {rotulo}
     </Boton>
   );
-  const saltar = boton(t.saltar, () => puente.saltarPaso(c.id));
-  const repetir = boton(t.repetir, () => puente.repetirCorrida(c.id));
 
   function corregir(evento: FormEvent) {
     evento.preventDefault();
     if (nota?.trim()) void hacer(() => puente.corregirCorrida(c.id, nota));
   }
 
+  const abrir: Accion | false = !!alVerHilo && c.hilo !== null && !!hilo && { id: "hilo", nombre: t.abrirHilo, alElegir: () => alVerHilo(c.hilo!) };
+  const dejar: Accion = { id: "dejar", nombre: t.dejar, alElegir: () => setDejando(true) };
+  const conCambios = e.tipo === "Espera" && !!e.dato.cambios?.total && c.hilo !== null;
+  const seguro = dejando && (
+    <div className="casilla pregunta-seguro" role="group" aria-label={t.dejarSeguro}>
+      <p>{t.dejarSeguro}</p>
+      <div>
+        <Boton autoFocus onClick={() => setDejando(false)}>
+          {t.no}
+        </Boton>
+        {boton(t.si, () => puente.dejarCorrida(c.id))}
+      </div>
+    </div>
+  );
+  const falla = error && <p role="alert">{error}</p>;
+
   return (
-    <div className="corrida">
-      <blockquote>{visible(c.objetivo)}</blockquote>
-      <Pasos pasos={c.pasos} corrida={c} />
-      {e.tipo === "EnMarcha" && c.sin_guardar > 0 && <p>{textos.abrirHilo.sinGuardar(c.sin_guardar)}</p>}
-      {e.tipo === "EnMarcha" && (
-        <>
-          <p role="status">{paso && t.enPaso(nombrePaso(paso))}</p>
-          {paso?.tipo === "Comprobar" && <code>{visible(paso.dato.orden)}</code>}
-          {c.hilo !== null && permisos(c.hilo)}
-          <div className="equipo-botones">
-            {abrir}
-            {boton(t.detener, () => puente.detenerCorrida(c.id))}
-          </div>
-        </>
+    <>
+      {entera && (
+        <Tarjeta
+          titulo={visible(c.titulo)}
+          nota={e.tipo === "EnMarcha" && paso ? <span role="status">{t.enPaso(nombrePaso(paso))}</span> : undefined}
+          aparte={
+            e.tipo === "EnMarcha" || !sigue(c) ? (
+              <div className="corrida-botones">
+                {e.tipo === "EnMarcha" && boton(t.detener, () => puente.detenerCorrida(c.id))}
+                <Mas etiqueta={`${textos.menus.mas}: ${visible(c.titulo)}`} grupos={[[abrir, sigue(c) && dejar]]} />
+              </div>
+            ) : undefined
+          }
+        >
+          <p className="corrida-objetivo">{visible(c.objetivo)}</p>
+          <Pasos corrida={c} />
+          {e.tipo === "EnMarcha" && c.sin_guardar > 0 && <p className="apoyo">{textos.abrirHilo.sinGuardar(c.sin_guardar)}</p>}
+          {e.tipo === "EnMarcha" && seguro}
+          {e.tipo === "EnMarcha" && falla}
+        </Tarjeta>
       )}
+      {entera && e.tipo === "EnMarcha" && c.hilo !== null && permisos(c.hilo)}
       {e.tipo === "Espera" && (
         <BloqueGrana
           titulo={t.espera[e.dato.que](visible(c.titulo))}
+          nota={e.dato.que === "VistoBueno" ? t.vuelvoAPreguntar : undefined}
           acciones={
-            <>
-              {e.dato.que === "Publicar" ? (
-                <>
-                  {c.hilo !== null && (
-                    <Boton variante="grana" onClick={() => alPublicar(c.hilo!)}>
-                      {t.irAPublicar}
-                    </Boton>
-                  )}
-                  {boton(t.sinPublicar, () => puente.saltarPaso(c.id))}
-                </>
-              ) : (
-                boton(e.dato.que === "VistoBueno" ? t.aprobar : t.aprobarAsi, () => puente.aprobarCorrida(c.id, e.dato.huella), "grana")
-              )}
-              {nota === null && <Boton onClick={() => setNota("")}>{t.pedirCambio}</Boton>}
-              {e.dato.cambios && e.dato.cambios.total > 0 && c.hilo !== null && <Boton onClick={() => alVerCambios(c.hilo!)}>{t.verCambios}</Boton>}
-              {abrir}
-            </>
+            nota === null &&
+            !dejando && (
+              <>
+                {e.dato.que === "Publicar" ? (
+                  <>
+                    {c.hilo !== null && (
+                      <Boton variante="grana" onClick={() => alPublicar(c.hilo!)}>
+                        {t.irAPublicar}
+                      </Boton>
+                    )}
+                    {boton(t.sinPublicar, () => puente.saltarPaso(c.id))}
+                  </>
+                ) : (
+                  boton(e.dato.que === "VistoBueno" ? t.aprobar : t.aprobarAsi, () => puente.aprobarCorrida(c.id, e.dato.huella), "grana")
+                )}
+                <Boton onClick={() => setNota("")}>{t.pedirCambio}</Boton>
+                <Mas etiqueta={`${textos.menus.mas}: ${visible(c.titulo)}`} grupos={[[conCambios && { id: "cambios", nombre: t.verCambios, alElegir: () => alVerCambios(c.hilo!) }, abrir, dejar]]} />
+              </>
+            )
           }
         >
           {e.dato.resumen ? (
@@ -121,6 +146,19 @@ export function VerCorrida({ puente, corrida: c, hilo, permisos, alVerHilo, alVe
           ) : (
             <p>{textos.comparar.sinLeer}</p>
           )}
+          {nota !== null && (
+            <form className="corrida-nota" onSubmit={corregir}>
+              <textarea className="entrada" aria-label={t.queCambiar} placeholder={t.queCambiar} autoFocus rows={3} maxLength={4000} value={nota} onChange={(x) => setNota(x.target.value)} />
+              <div className="corrida-botones">
+                <Boton type="submit" variante="principal" disabled={!nota.trim() || ocupado}>
+                  {t.enviarCambio}
+                </Boton>
+                <Boton onClick={() => setNota(null)}>{t.cancelar}</Boton>
+              </div>
+            </form>
+          )}
+          {seguro}
+          {falla}
         </BloqueGrana>
       )}
       {e.tipo === "Detenida" && (
@@ -132,45 +170,16 @@ export function VerCorrida({ puente, corrida: c, hilo, permisos, alVerHilo, alVe
           acciones={
             <>
               {(e.dato.tipo === "Comando" || e.dato.tipo === "Tarde") && boton(t.queLoCorrija, () => puente.corregirCorrida(c.id, ""), "principal")}
-              {repetir}
-              {c.hilo !== null && saltar}
-              {abrir}
+              {boton(t.repetir, () => puente.repetirCorrida(c.id))}
+              <Mas etiqueta={`${textos.menus.mas}: ${visible(c.titulo)}`} grupos={[[c.hilo !== null && { id: "saltar", nombre: t.saltar, alElegir: () => void hacer(() => puente.saltarPaso(c.id)) }, abrir, dejar]]} />
             </>
           }
         >
-          {e.dato.tipo === "Comando" && e.dato.dato.salida && <pre>{visible(e.dato.dato.salida)}</pre>}
+          {e.dato.tipo === "Comando" && e.dato.dato.salida && <pre className="comando corrida-salida">{visible(e.dato.dato.salida)}</pre>}
+          {seguro}
+          {falla}
         </AvisoEstado>
       )}
-      {!sigue(c) && abrir && <div className="equipo-botones">{abrir}</div>}
-      {nota !== null && e.tipo === "Espera" && (
-        <form className="formulario" onSubmit={corregir}>
-          <label className="campo">
-            <span>{t.queCambiar}</span>
-            <textarea autoFocus rows={3} maxLength={4000} value={nota} onChange={(x) => setNota(x.target.value)} />
-          </label>
-          <div className="equipo-botones">
-            <Boton type="submit" variante="principal" disabled={!nota.trim() || ocupado}>
-              {t.enviarCambio}
-            </Boton>
-            <Boton onClick={() => setNota(null)}>{t.cancelar}</Boton>
-          </div>
-        </form>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {sigue(c) &&
-        (dejando ? (
-          <div key="seguro" className="equipo-botones" role="group" aria-label={t.dejarSeguro}>
-            <span>{t.dejarSeguro}</span>
-            <Boton autoFocus onClick={() => setDejando(false)}>
-              {t.no}
-            </Boton>
-            {boton(t.si, () => puente.dejarCorrida(c.id))}
-          </div>
-        ) : (
-          <div key="dejar" className="equipo-botones corrida-dejar">
-            <Boton onClick={() => setDejando(true)}>{t.dejar}</Boton>
-          </div>
-        ))}
-    </div>
+    </>
   );
 }

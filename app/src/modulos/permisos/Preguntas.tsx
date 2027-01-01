@@ -32,22 +32,23 @@ export function Preguntas({ preguntas, ocupado, alContestar }: Props) {
 
   return (
     <BloqueGrana
-      titulo={t.titulo(preguntas.length)}
+      titulo={preguntas.length === 1 ? visible(preguntas[0]!.texto) : t.titulo(preguntas.length)}
       acciones={
         <>
-          <Boton variante="grana" disabled={ocupado || respuestas.some((r) => !r.length)} onClick={() => alContestar(respuestas)}>
-            {t.enviar}
-          </Boton>
+          {(!directa || respuestas[0]!.length > 0) && (
+            <Boton variante="grana" disabled={ocupado || respuestas.some((r) => !r.length)} onClick={() => alContestar(respuestas)}>
+              {t.enviar}
+            </Boton>
+          )}
           <Boton disabled={ocupado} onClick={() => alContestar(null)}>
             {t.queDecida}
           </Boton>
         </>
       }
     >
-      {t.detalle}
       {preguntas.map((p, i) => (
         <fieldset key={i} className="pregunta" disabled={ocupado}>
-          <legend>{visible(p.texto)}</legend>
+          <legend className={preguntas.length === 1 ? "solo-lectores" : undefined}>{visible(p.texto)}</legend>
           {p.varias && <small>{t.varias}</small>}
           <div className="pregunta-opciones" {...(!directa && !p.varias && { role: "radiogroup", "aria-label": visible(p.titulo || p.texto) })}>
             {p.opciones.map((o) => (

@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Folder, GitBranch, MessageSquare, Search, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Encontrado } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -12,7 +12,9 @@ const PAUSA = 250;
 const NOMBRES = 8;
 
 /** Un proyecto o un hilo, por su nombre. */
-export type Lugar = { clave: string; nombre: string; detalle: string; alVer: () => void };
+export type Lugar = { clave: string; que: "proyecto" | "hilo" | "pantalla"; nombre: string; detalle: string; alVer: () => void };
+
+const ICONOS: Record<Lugar["que"], LucideIcon> = { proyecto: Folder, hilo: GitBranch, pantalla: SlidersHorizontal };
 
 type Props = {
   puente: Puente;
@@ -59,7 +61,29 @@ export function Buscar({ puente, lugares, nombreDe, ahora, alVer, alCerrar }: Pr
   }, [puente, pedido, sirve]);
 
   const palabras = plano(pedido).split(/\s+/);
-  const nombres = lugares.filter((l) => palabras.every((p) => plano(`${l.nombre} ${l.detalle}`).includes(p))).slice(0, NOMBRES);
+  const ir = (accion: () => void) => () => {
+    antes.current = null;
+    alCerrar();
+    accion();
+  };
+  const suyos = lugares.filter((l) => palabras.every((p) => plano(`${l.nombre} ${l.detalle}`).includes(p)));
+  const hilos = suyos.filter((l) => l.que === "hilo").slice(0, NOMBRES);
+  const sitios = suyos.filter((l) => l.que !== "hilo").slice(0, NOMBRES);
+  const nombres = [...hilos, ...sitios];
+  const lugar = (l: Lugar) => {
+    const Icono = ICONOS[l.que];
+    return (
+      <li key={l.clave}>
+        <button type="button" className="renglon" onClick={ir(l.alVer)}>
+          <Icono size={16} aria-hidden="true" />
+          <span className="renglon-texto">
+            <span>{visible(l.nombre)}</span>
+            <small>{visible(l.detalle)}</small>
+          </span>
+        </button>
+      </li>
+    );
+  };
   const abribles = (dichos ?? []).flatMap((d) => {
     const nombre = nombreDe(d.hilo);
     return nombre === null ? [] : [{ ...d, nombre }];
@@ -84,11 +108,6 @@ export function Buscar({ puente, lugares, nombreDe, ahora, alVer, alCerrar }: Pr
     todos[(en + paso + todos.length) % todos.length]?.focus();
   }
 
-  const ir = (accion: () => void) => () => {
-    antes.current = null;
-    alCerrar();
-    accion();
-  };
   const grupo = (titulo: string, hijos: ReactNode) => (
     <section aria-label={titulo}>
       <h2>{titulo}</h2>
@@ -98,44 +117,36 @@ export function Buscar({ puente, lugares, nombreDe, ahora, alVer, alCerrar }: Pr
 
   return (
     <div className="buscador-fondo" onMouseDown={(e) => e.target === e.currentTarget && alCerrar()}>
-      <div ref={caja} className="buscador" role="dialog" aria-modal="true" aria-label={t.titulo} onKeyDown={tecla}>
+      <div ref={caja} className="buscador encima" role="dialog" aria-modal="true" aria-label={t.titulo} onKeyDown={tecla}>
         <label className="buscador-campo">
           <Search size={16} aria-hidden="true" />
           <input type="text" aria-label={t.titulo} placeholder={t.pista} value={que} onChange={(e) => setQue(e.target.value)} spellCheck={false} />
+          <small aria-hidden="true">Esc</small>
         </label>
         <div className="buscador-lista">
-          {nombres.length > 0 &&
-            grupo(
-              t.lugares,
-              nombres.map((l) => (
-                <li key={l.clave}>
-                  <button type="button" onClick={ir(l.alVer)}>
-                    <strong>{visible(l.nombre)}</strong>
-                    <small>{visible(l.detalle)}</small>
-                  </button>
-                </li>
-              )),
-            )}
+          {hilos.length > 0 && grupo(t.hilos, hilos.map(lugar))}
           {abribles.length > 0 &&
             grupo(
               t.dichos,
               abribles.map((d, i) => (
                 <li key={i}>
-                  <button type="button" onClick={ir(() => alVer(d.hilo, d.turno))}>
-                    <span>
-                      {visible(d.antes)}
-                      <mark>{visible(d.hallado)}</mark>
-                      {visible(d.despues)}
+                  <button type="button" className="renglon" onClick={ir(() => alVer(d.hilo, d.turno))}>
+                    <MessageSquare size={16} aria-hidden="true" />
+                    <span className="renglon-texto">
+                      <span>
+                        «{visible(d.antes)}
+                        <mark>{visible(d.hallado)}</mark>
+                        {visible(d.despues)}»
+                      </span>
+                      <small>{t.quien(d.quien ? textos.ias[d.quien] : t.tu, visible(d.nombre), hace(d.cuando, ahora))}</small>
                     </span>
-                    <small>
-                      {d.quien ? textos.ias[d.quien] : t.tu} · {visible(d.nombre)} · {hace(d.cuando, ahora)}
-                    </small>
                   </button>
                 </li>
               )),
             )}
+          {sitios.length > 0 && grupo(t.ira, sitios.map(lugar))}
         </div>
-        {error ? <p role="alert">{error}</p> : sirve && <p role="status">{!dichos ? t.buscando : !nombres.length && !abribles.length ? t.nada : ""}</p>}
+        {error ? <p role="alert">{error}</p> : sirve && <p role="status">{!dichos ? t.buscando : !nombres.length && !abribles.length ? t.nada : t.enter}</p>}
       </div>
     </div>
   );

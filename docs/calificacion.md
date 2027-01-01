@@ -37,12 +37,11 @@
 | GitHub | 5 | Completo con respuestas guardadas; un pull request se pasa a un hilo con lo que ya trae | Un repositorio de prueba |
 | Conectores y skills | 5 | De punta a punta con conectores de mentira, de este equipo y de internet | Uno real; los de internet que piden entrar con una cuenta no se pueden usar todavía |
 | Aprendizaje | 5 | Solo cuenta hechos y todo se deshace; sus umbrales se [midieron con personas inventadas](investigacion/2026-12-24-umbrales-del-aprendizaje.md) y se corrigieron dos lecciones falsas | Unas semanas de uso real |
-| Mandar a la nube de una IA | 4 | Enseña qué sale, pide permiso y solo va lo publicado; probado con un programa de mentira | Mandar uno real con cada cuenta |
 | Facilidad de uso | 5 | Se intentó tronar en 19 vistas con clics y datos al azar, y se corrigió lo que salió ([pruebas](investigacion/2026-12-24-pruebas-para-tronarla.md)) | Que la use una persona varios días; un lector de pantalla |
 | Rapidez | 6 | Con 93 hilos casi todo contesta en 40 ms; el mapa, en 1.4 s ([medidas](investigacion/2026-12-24-rendimiento.md)) | Medirla en su PC con sus proyectos |
 | Windows y macOS | 2 | El código encaja en Windows; nadie la ha abierto | Abrirla ahí |
 
-Promedio: 5.4, con 26 funciones. La primera vuelta dio 5.4 con 20 y la segunda, 5.4 con 23: lo nuevo entra abajo, porque tampoco se ha visto con lo real. Casi todo se queda en 5 por la misma razón: falta usarlo con IAs reales.
+Promedio: 5.4, con 26 funciones; «Mandar a la nube» se retiró después ([ADR 0072](adr/0072-rediseno-simple-con-imagen-y-vidrio.md)). La primera vuelta dio 5.4 con 20 y la segunda, 5.4 con 23: lo nuevo entra abajo, porque tampoco se ha visto con lo real. Casi todo se queda en 5 por la misma razón: falta usarlo con IAs reales.
 
 ## Lo que no existe
 

@@ -1,20 +1,21 @@
 .boton {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 8px;
   min-height: var(--alto-boton);
-  padding: 0 14px;
+  padding: 7px 15px;
   border: 1px solid var(--linea);
   border-radius: var(--radio-boton);
-  background: var(--alzado);
-  font: 500 14px/20px var(--letra);
+  background: var(--elegido);
+  color: var(--tinta);
+  font: var(--t16);
   cursor: pointer;
 }
 
 .boton:hover {
-  border-color: var(--tinta3);
-  background: var(--hundido);
+  border-color: var(--tinta2);
 }
 
 .boton-principal {
@@ -35,11 +36,28 @@
   color: var(--sobre-grana);
 }
 
-.boton:disabled {
+.boton:disabled,
+.boton[aria-disabled="true"] {
   border-color: var(--linea);
-  background: var(--hundido);
-  color: var(--tinta3);
+  background: var(--campo);
+  color: var(--tinta2);
   cursor: default;
+}
+
+/* Solo un dibujo: cuadrado. */
+.boton-icono {
+  width: var(--alto-boton);
+  padding: 0;
+}
+
+/* Sin caja, hasta que se señala. */
+.boton-liso {
+  border-color: transparent;
+  background: transparent;
+}
+
+.boton-liso:hover {
+  background: var(--campo);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -50,4 +68,8 @@
   .boton:active:enabled {
     transform: translateY(1px);
   }
+}
+
+.boton-ancho {
+  width: 100%;
 }

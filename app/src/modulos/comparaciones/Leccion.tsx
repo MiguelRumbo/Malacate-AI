@@ -4,6 +4,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Tarjeta } from "../../ui/Tarjeta";
 
 const t = textos.leccion;
 
@@ -56,13 +57,11 @@ export function Leccion({ puente, comparacion: c }: { puente: Puente; comparacio
   );
 
   return (
-    <section className="leccion" aria-labelledby="leccion-titulo">
-      <h2 id="leccion-titulo">{!ensaya ? t.titulo : gano === null ? t.sinGanar : gano ? t.gano : t.perdio}</h2>
-      <p>{ensaya ? t.orienta : t.detalle}</p>
+    <Tarjeta vidrio="denso" titulo={!ensaya ? t.titulo : gano === null ? t.sinGanar : gano ? t.gano : t.perdio} nota={ensaya ? t.orienta : t.detalle}>
       {fin ? (
         <p role="status">{fin}</p>
       ) : abierta ? (
-        <form onSubmit={guardar}>
+        <form className="formulario" onSubmit={guardar}>
           {!ensaya && campo("cuando", t.ejemploCuando)}
           {campo("hacer", t.ejemploHacer)}
           {campo("visto", t.ejemploVisto)}
@@ -84,6 +83,6 @@ export function Leccion({ puente, comparacion: c }: { puente: Puente; comparacio
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-    </section>
+    </Tarjeta>
   );
 }

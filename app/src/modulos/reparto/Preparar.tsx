@@ -35,20 +35,21 @@ export function Preparar({ puente, proyecto, alGuardado }: Props) {
   }
 
   return (
-    <section aria-label={t.titulo}>
-      <h2>{t.titulo}</h2>
-      <p>{t.detalle}</p>
-      <label className="campo">
-        <span>{t.comando}</span>
-        <input type="text" maxLength={500} value={orden} placeholder={t.vacio} spellCheck={false} onChange={(e) => setOrden(e.target.value)} />
+    <div className="campo">
+      <label className="campo" htmlFor="preparar-orden">
+        {t.titulo}
       </label>
-      <div className="equipo-botones">
-        <Boton disabled={ocupado || orden.trim() === puesto} onClick={() => void guardar()}>
-          {t.guardar}
-        </Boton>
+      <div className="preparar">
+        <input id="preparar-orden" type="text" className="mono" maxLength={500} value={orden} placeholder={t.vacio} spellCheck={false} onChange={(e) => setOrden(e.target.value)} />
+        {orden.trim() !== puesto && (
+          <Boton disabled={ocupado} onClick={() => void guardar()}>
+            {t.guardar}
+          </Boton>
+        )}
         {sugerida && orden.trim() !== sugerida && <Boton onClick={() => setOrden(sugerida)}>{t.usar(visible(sugerida))}</Boton>}
       </div>
+      <small>{t.detalle}</small>
       {error && <p role="alert">{error}</p>}
-    </section>
+    </div>
   );
 }

@@ -36,7 +36,7 @@ Avisa con `Corrida { proyecto }`. La pantalla relee.
 
 ## Cómo apagarlo
 
-En Ajustes, «Hilos». Apagado no se inicia ninguna; las que ya van se siguen viendo y terminan.
+En Ajustes, Herramientas. Apagado no se inicia ninguna; las que ya van se siguen viendo y terminan.
 
 ## Decisiones de diseño
 

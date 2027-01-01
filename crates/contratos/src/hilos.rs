@@ -1,4 +1,4 @@
-//! Contrato de `hilos`, versión 0.32.0.
+//! Contrato de `hilos`, versión 0.33.0.
 
 use crate::balanceador::{Nivel, PorNivel};
 use crate::git::{Cambios, ClaseLinea, Detalle, EstadoCopia, Juntada, Publicado, Union};
@@ -825,6 +825,8 @@ pub trait Hilos: Send + Sync {
     fn terminar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Lleva lo de su copia a la carpeta del proyecto, en este equipo. No lo termina.
     fn juntar(&self, hilo: i64) -> Result<Juntada, ErrorHilos>;
+    /// Le cambia el nombre. Su carpeta y su rama siguen como estaban. El chat principal no tiene nombre propio.
+    fn nombrar(&self, hilo: i64, nombre: &str) -> Result<(), ErrorHilos>;
     /// Lo saca de la vista. No toca su carpeta.
     fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos>;
     /// Mueve su carpeta a la papelera, con todo. Si no se puede, el hilo queda como estaba.

@@ -349,3 +349,30 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** Un cambio en las funciones de Tauri se prueba también con `tauri build --bundles`, y lo que pida va en `release.yml`.
 - **Cómo detectarlo:** El trabajo «Instalador» corre en cada pull request.
 - **Origen:** docs/BITACORA.md (2026-12-31) · [Claude]
+
+## L-0039 · Simplificar una pantalla también quita funciones sin querer
+- **Estado:** activa
+- **Fecha:** 2027-01-01 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** Al juntar pantallas se perdieron cuatro funciones que nadie pidió quitar: seguir por otro camino desde un turno anterior, entregar un hilo sin cambios, el aviso de «sin bloqueo» y el problema de una IA que sí funciona.
+- **Causa:** Las láminas enseñan lo principal, no todo lo que la pantalla ya hacía.
+- **Regla:** Al rehacer una pantalla, adapta cada prueba que tenía en lugar de borrarla. Si una función no cabe, va a «Más» o se anota como decisión.
+- **Cómo detectarlo:** Una prueba que se quita en un rediseño lleva su porqué en el ADR.
+- **Origen:** docs/BITACORA.md (2027-01-01) · [Claude]
+
+## L-0040 · Una ventana quieta siempre parece rápida
+- **Estado:** activa
+- **Fecha:** 2027-01-01 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** La medida que apaga el vidrio en equipos lentos nunca se habría disparado.
+- **Causa:** Contaba cuadros sin que nada se dibujara.
+- **Regla:** El rendimiento se mide mientras pasa lo que cuesta: aquí, al desplazarse.
+- **Cómo detectarlo:** `rf_137_si_desplazarse_va_lento_el_vidrio_se_apaga_solo`.
+- **Origen:** docs/BITACORA.md (2027-01-01) · [Claude]
+
+## L-0041 · `startViewTransition` cierra la ventana en Linux
+- **Estado:** activa
+- **Fecha:** 2027-01-01 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** Al cambiar de claro a oscuro, la ventana se quedaba en blanco en Linux. Las pruebas de la pantalla no lo ven: su navegador no trae esa función.
+- **Causa:** `document.startViewTransition` existe en WebKitGTK 2.52, pero ahí detiene el proceso que dibuja.
+- **Regla:** Lo que dibuja el motor web se prueba en la ventana de Linux antes de usarlo, aunque exista. La cortina la hace `barrer`, en `ui/movimiento.ts`.
+- **Cómo detectarlo:** `reglas.test.ts` no deja usar `startViewTransition`.
+- **Origen:** docs/BITACORA.md (2027-01-01) · [Claude]

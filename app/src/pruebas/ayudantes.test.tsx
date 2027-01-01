@@ -5,6 +5,7 @@ import { App } from "../App";
 import type { Evento, Hilo, Parte } from "../contratos";
 import { textos } from "../textos/es";
 import { doble, ev, hiloAparte, motor, proyecto, solicitud } from "./doble";
+import { delMenu } from "./manos";
 
 const p = textos.propuesta;
 const e = textos.equipo;
@@ -27,7 +28,7 @@ async function abrir(datos: Parameters<typeof doble>[0] = {}, porHilo?: Record<n
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: dos(), motores: motores(), ...datos });
   if (porHilo) todo.puente.historia.mockImplementation(async (hilo) => porHilo[hilo] ?? []);
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   return { usuario, ...todo };
 }
@@ -89,16 +90,22 @@ test("RF-37: rf_37_un_ayudante_no_es_un_hilo_mas_y_te_necesita_con_su_padre", as
   expect(within(lista).queryByText("Mirar fotos")).toBeNull();
 
   await usuario.click(boton(textos.pestanas.trabajo));
+  await delMenu(textos.trabajo.verCopias);
   const nombre = e.ayudanteDe("Pago con tarjeta", "Revisar cobro");
   expect(await screen.findByText(nombre)).toBeTruthy();
   expect(screen.queryByRole("button", { name: `${textos.trabajo.retomar}: Revisar cobro` })).toBeNull();
   expect(screen.queryByText(textos.acciones.ver)).toBeNull();
 
-  await usuario.click(boton(/^Te necesita/));
-  expect(screen.getByRole("region", { name: `Uno: ${nombre}` })).toBeTruthy();
-  await usuario.click(boton(`${textos.trabajo.abrir}: ${nombre}`));
+  await usuario.click(boton(new RegExp(`^${textos.inicio.titulo}`)));
+  expect(await screen.findByRole("group", { name: `Uno: ${nombre}` })).toBeTruthy();
+
+  await usuario.click(boton(/^Uno/));
+  await usuario.click(boton(textos.pestanas.trabajo));
+  await delMenu(textos.trabajo.verCopias);
+  await usuario.click(await screen.findByRole("button", { name: `${textos.trabajo.abrir}: ${nombre}` }));
   expect(await screen.findByText(nombre)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: textos.abrirHilo.entregar })).toBeNull();
+  await usuario.click(boton(textos.menus.mas));
+  expect(screen.queryByRole("menuitem", { name: new RegExp(textos.entregar.boton) })).toBeNull();
 });
 
 test("RF-37: rf_37_el_chat_dice_a_quien_se_pidio_ayuda_y_por_que_se_eligio", async () => {
@@ -126,20 +133,20 @@ test("RF-30: rf_30_lo_escondido_en_una_propuesta_se_ve", async () => {
 async function agentes(datos: Parameters<typeof doble>[0] = {}) {
   const todo = await abrir({ hilos: [ayudante()], ...datos }, eventosDe);
   await todo.usuario.click(boton(textos.pestanas.equipo));
-  await todo.usuario.click(boton(e.agentes));
+  await delMenu(/^Ayudantes/);
   return todo;
 }
 
 test("RF-39: rf_39_cada_ayudante_dice_quien_es_y_se_detiene", async () => {
   const { usuario, puente, avisar } = await agentes();
   const tarjeta = await screen.findByRole("article", { name: "Revisar cobro" });
-  expect(await within(tarjeta).findByText("gpt")).toBeTruthy();
-  expect(within(tarjeta).getByText("Revisa otra empresa")).toBeTruthy();
-  expect(within(tarjeta).getByText(textos.hilo.estado.Trabajando)).toBeTruthy();
+  expect(await within(tarjeta).findByText(/gpt/)).toBeTruthy();
+  expect(within(tarjeta).getByText(/Revisa otra empresa/)).toBeTruthy();
+  expect(tarjeta.textContent).toContain(textos.hilo.estado.Trabajando);
   await usuario.click(boton(`${e.detener}: Revisar cobro`));
   expect(puente.detener).toHaveBeenCalledWith(50);
   act(() => avisar({ tipo: "HiloEstado", dato: { hilo: 50, estado: { tipo: "Listo" } } }));
-  expect(await within(tarjeta).findByText(e.estado.Listo)).toBeTruthy();
+  await waitFor(() => expect(tarjeta.textContent).toContain(e.estado.Listo));
   expect(screen.queryByRole("button", { name: `${e.detener}: Revisar cobro` })).toBeNull();
   await usuario.click(boton(`${e.abrir}: Revisar cobro`));
   expect(await screen.findByRole("textbox", { name: textos.caja.etiqueta })).toBeTruthy();
@@ -158,10 +165,10 @@ test("RF-39: rf_39_cambiar_de_ia_detiene_y_sigue_con_otra_del_proyecto", async (
 });
 
 test("RF-39: rf_39_sin_ayudantes_lo_dice_y_apagados_se_encienden", async () => {
-  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
+  const { usuario, puente } = await agentes({ hilos: [], ajustes: { apariencia: "Sistema", fondo: "Sierra", hora: null, vidrio: "Translucido", vidrio_solo: true, hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 } });
   expect(await screen.findByText(e.vacio)).toBeTruthy();
   await usuario.click(await screen.findByRole("button", { name: e.encender }));
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Sierra", hora: null, vidrio: "Translucido", vidrio_solo: true, hilos_a_la_vez: 3, ayudantes: true, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
   await waitFor(() => expect(screen.queryByText(e.apagados)).toBeNull());
 });
 
@@ -169,22 +176,22 @@ test("RF-39: rf_39_si_no_se_pueden_leer_lo_dice_y_reintenta", async () => {
   const todo = await abrir({ hilos: [ayudante()] });
   todo.puente.historia.mockRejectedValue({ tipo: "Base", dato: "x" });
   await todo.usuario.click(boton(textos.pestanas.equipo));
-  await todo.usuario.click(boton(e.agentes));
+  await delMenu(/^Ayudantes/);
   expect((await screen.findByRole("alert")).textContent).toContain(textos.errores.Base);
   todo.puente.historia.mockImplementation(async (hilo) => eventosDe[hilo] ?? []);
   await todo.usuario.click(boton(textos.fallo.reintentar));
-  expect(await screen.findByText("Revisa otra empresa")).toBeTruthy();
+  expect(await screen.findByText(/Revisa otra empresa/)).toBeTruthy();
 });
 
 test("RF-37: rf_37_los_ayudantes_se_apagan_en_ajustes", async () => {
   const { usuario, puente } = await abrir();
-  await usuario.click(boton(textos.ajustes.titulo));
-  await usuario.click(boton(textos.ajustes.partes.hilos));
-  const interruptor = await screen.findByRole("switch", { name: textos.ajustes.ayudantes });
+  await usuario.click(boton(textos.ajustes.corto));
+  await usuario.click(boton(textos.ajustes.partes.herramientas));
+  const interruptor = await screen.findByRole("switch", { name: textos.ajustes.herramientas.nombres.ayudantes });
   expect(interruptor.getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByText(textos.ajustes.ayudantesDetalle)).toBeTruthy();
+  expect(screen.getByText(textos.ajustes.herramientas.para.ayudantes)).toBeTruthy();
   await usuario.click(interruptor);
-  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Tejido", hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, nube: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
+  expect(puente.cambiarAjustes).toHaveBeenCalledWith({ apariencia: "Sistema", fondo: "Sierra", hora: null, vidrio: "Translucido", vidrio_solo: true, hilos_a_la_vez: 3, ayudantes: false, github: true, vista: true, comparar: true, pipelines: true, capacidades: true, terminal: true, agenda: true, navegador: true, escritorio: false, buscar_versiones: true, avisar: true, segundo_plano: true, contar_cada_hilo: true, pesados_a_la_vez: 1 });
 });
 
 test("RF-101: rf_101_el_plan_abierto_dice_como_va_cada_hilo", async () => {
@@ -199,14 +206,14 @@ test("RF-101: rf_101_el_plan_abierto_dice_como_va_cada_hilo", async () => {
   expect(screen.getByText(textos.hilosSolos.delPrincipal)).toBeTruthy();
 });
 
-test("RF-103: rf_103_el_panel_agrupa_los_hilos_del_proyecto", async () => {
+test("RF-103: rf_103_inicio_separa_los_que_te_esperan_de_los_que_trabajan_solos", async () => {
+  const i = textos.inicio;
   const { usuario } = await abrir({ hilos: [hiloAparte({ estado: { tipo: "Trabajando" } }), hiloAparte({ id: 31, titulo: "Correo", copia: "/c", sin_ver: true })] });
-  if (!screen.queryByRole("complementary", { name: textos.panel.titulo })) await usuario.click(boton(textos.panel.ver));
-  const panel = await screen.findByRole("region", { name: textos.hilosSolos.panel });
-  expect(within(panel).getAllByRole("heading").map((h) => h.textContent)).toEqual([`${textos.hilosSolos.teEsperan} 1`, `${textos.hilosSolos.trabajando} 1`]);
-  await usuario.click(within(panel).getByRole("button", { name: /: Correo/ }));
-  // En un hilo no se repite: ya está en la barra.
-  expect(screen.queryByRole("region", { name: textos.hilosSolos.panel })).toBeNull();
+  await usuario.click(boton(new RegExp(`^${i.titulo}`)));
+  expect(await screen.findByRole("heading", { level: 1, name: i.esperan(1) })).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: i.solos })).getByText("Pago con tarjeta")).toBeTruthy();
+  await usuario.click(within(screen.getByRole("region", { name: /Correo/ })).getByRole("button"));
+  expect(await screen.findByRole("navigation", { name: textos.vistaHilo.partes })).toBeTruthy();
 });
 
 test("RF-102: rf_102_se_ve_que_siguio_solo_y_cuando_paro", async () => {
@@ -219,12 +226,16 @@ test("RF-100: rf_100_el_ajuste_y_lo_que_se_explica", async () => {
   const { usuario, puente } = await abrir();
   const h = textos.hilosSolos;
   await usuario.click(boton(textos.pestanas.equipo));
-  await usuario.click(await screen.findByRole("switch", { name: h.solo }));
+  await usuario.click(boton(textos.menus.mas));
+  await usuario.click(await screen.findByRole("menuitem", { name: new RegExp(h.solo) }));
   expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, expect.objectContaining({ hilos: "Solo" }));
-  await usuario.type(screen.getByLabelText(h.suyo), " En español ");
-  await usuario.click(boton(h.guardar));
+  const c = textos.consejos;
+  await usuario.click(boton(textos.pestanas.contexto));
+  await delMenu(c.paraCada);
+  await usuario.type(await screen.findByRole("textbox", { name: c.paraCada }), " En español ");
+  await usuario.click(boton(c.guardar));
   expect(puente.cambiarReglas).toHaveBeenLastCalledWith(1, expect.objectContaining({ manual: "En español" }));
-  await usuario.click(boton(h.ver));
+  await usuario.click(boton(c.ver));
   expect(await screen.findByText("Trabajas dentro de Malacate")).toBeTruthy();
 });
 

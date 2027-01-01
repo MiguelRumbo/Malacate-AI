@@ -22,7 +22,7 @@ export function Copiable({ texto, que }: { texto: string; que: string }) {
     <div className="copiable">
       <code ref={caja}>{texto}</code>
       <Boton aria-label={`${textos.copiar.copiar}: ${que}`} onClick={() => void copiar()}>
-        {copiado ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+        {copiado ? <Check className="palomita" size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
         <span role="status">{copiado ? textos.copiar.copiado : textos.copiar.copiar}</span>
       </Boton>
     </div>

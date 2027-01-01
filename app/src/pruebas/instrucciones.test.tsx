@@ -5,6 +5,7 @@ import { App } from "../App";
 import type { ArchivoDeIa, DelProyecto, Lector, Propuesta, QueDice } from "../contratos";
 import { textos } from "../textos/es";
 import { doble, motor, proyecto } from "./doble";
+import { delMenu } from "./manos";
 
 const t = textos.instrucciones;
 const lector = (mas: Partial<Lector> = {}): Lector => ({ ia: "Claude", carga: "Sola", solas: 0, abiertas: 0, entregadas: 0, ultima: null, ...mas });
@@ -15,8 +16,8 @@ const trae = (mas: Partial<DelProyecto> = {}): DelProyecto => ({ manda: "Archivo
 async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: [proyecto(1, "Uno")], motores: [motor()], archivosDeIa: trae(), ...datos });
-  render(<App puente={todo.puente} vista="instrucciones" />);
-  await screen.findByRole("heading", { name: t.titulo });
+  render(<App puente={todo.puente} vista="contexto" />);
+  await screen.findByRole("heading", { name: textos.contextoDelProyecto.dato });
   return { usuario, ...todo };
 }
 
@@ -25,15 +26,15 @@ test("RF-86: rf_86_avisa_del_gasto_y_no_gasta_sin_un_si", async () => {
   expect(await screen.findByText(t.gasto(1200))).toBeTruthy();
   expect(screen.getByText(t.promesa)).toBeTruthy();
   // Se nota desde cualquier parte del proyecto.
-  expect(screen.getByRole("button", { name: new RegExp(`^${textos.pestanas.equipo}.*${t.hay}`) })).toBeTruthy();
+  expect(screen.getByRole("button", { name: new RegExp(`^${textos.pestanas.contexto}.*${t.hay}`) })).toBeTruthy();
   expect(puente.interpretarArchivos).not.toHaveBeenCalled();
   puente.archivosDeIa.mockResolvedValue(trae({ dijo_no: true }));
   await usuario.click(screen.getByRole("button", { name: t.no }));
   expect(puente.noInterpretar).toHaveBeenCalledWith(1, true);
-  expect(await screen.findByText(t.dijoNo)).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText(t.promesa)).toBeNull());
   expect(puente.interpretarArchivos).not.toHaveBeenCalled();
   puente.archivosDeIa.mockResolvedValue(trae());
-  await usuario.click(screen.getByRole("button", { name: t.siempreSi }));
+  await delMenu(t.siempreSi);
   await usuario.click(await screen.findByRole("button", { name: t.si }));
   expect(puente.interpretarArchivos).toHaveBeenCalledWith(1, "Claude");
 });
@@ -65,39 +66,46 @@ test("RF-86: rf_86_cada_cosa_se_enciende_aparte_y_dice_si_detiene_de_verdad", as
     propuesta(7, { tipo: "Agente", dato: { nombre: "Traduce", figura: "gota", instrucciones: "Al inglés", tarea: "Implementar", modo: "Auto", ia: null } }),
   ];
   const { usuario, puente } = await abrir({ archivosDeIa: trae({ propuestas, por_interpretar: [] }) });
-  const interruptor = (nombre: string) => screen.getByRole("switch", { name: nombre });
-  await screen.findByRole("switch", { name: "En español" });
+  const ver = async (nombre: string) => usuario.click(await screen.findByRole("button", { name: new RegExp(`^${nombre}`) }));
+  /** Cada una se abre y se enciende en su detalle. */
+  const interruptor = async (nombre: string) => {
+    await ver(nombre);
+    return screen.findByRole("switch", { name: nombre });
+  };
+  await interruptor("En español");
   expect(screen.queryByRole("button", { name: t.si })).toBeNull();
+  await ver("No publiques");
   expect(screen.getByText(t.conFreno("npm publish"))).toBeTruthy();
+  await ver("Cuida los precios");
   expect(screen.getByText(t.soloTexto)).toBeTruthy();
+  await ver("Frases cortas");
   expect(screen.getByText(t.vieja)).toBeTruthy();
-  // Los permisos no se encienden en montón.
-  expect(within(screen.getByRole("region", { name: t.grupos.Permiso.titulo })).queryByRole("button")).toBeNull();
-  await usuario.click(interruptor("npm run a"));
+  await usuario.click(await interruptor("npm run a"));
   expect(puente.encenderPropuesta).toHaveBeenLastCalledWith(5, true);
-  await usuario.click(interruptor("Frases cortas"));
+  await usuario.click(await interruptor("Frases cortas"));
   expect(puente.encenderPropuesta).toHaveBeenLastCalledWith(2, false);
   const leidos = puente.agentes.mock.calls.length;
-  await usuario.click(interruptor("Traduce"));
+  await usuario.click(await interruptor("Traduce"));
   await waitFor(() => expect(puente.agentes.mock.calls.length).toBeGreaterThan(leidos));
-  // Una que falla no deja a la otra sin encender.
+  // Los permisos y los agentes no se encienden en montón. Una que falla no deja a la otra sin encender.
   puente.encenderPropuesta.mockClear();
   puente.encenderPropuesta.mockRejectedValueOnce({ tipo: "MuyLargo" });
-  await usuario.click(within(screen.getByRole("region", { name: t.grupos.Bloqueo.titulo })).getByRole("button", { name: t.todas(2) }));
-  expect(puente.encenderPropuesta.mock.calls).toEqual([[3, true], [4, true]]);
+  await usuario.click(screen.getByRole("button", { name: textos.contextoDelProyecto.grupos.reglas(7) }));
+  await usuario.click(screen.getByRole("button", { name: t.todas(3) }));
+  expect(puente.encenderPropuesta.mock.calls).toEqual([[1, true], [3, true], [4, true]]);
   expect((await screen.findByRole("alert")).textContent).toBe(t.errores.MuyLargo);
 });
 
 test("RF-87: rf_87_lo_que_no_se_sabe_no_es_cero", async () => {
   const lectores = [lector({ solas: 3, abiertas: 1, ultima: 5 }), lector({ ia: "Codex", carga: "No", entregadas: 2, ultima: 5 }), lector({ ia: "Antigravity", solas: null })];
   await abrir({ archivosDeIa: trae({ archivos: [archivo({ lectores }), archivo({ ruta: "codex.md", lectores: [lector({ carga: "No" }), lector({ ia: "Codex", carga: "No" }), lector({ ia: "Antigravity", carga: "No", solas: null })] })] }) });
-  const filas = within(await screen.findByRole("table")).getAllByRole("row");
-  const [claude, codex, antigravity] = within(filas[1]!).getAllByRole("cell").map((c) => c.textContent);
-  expect(claude).toContain(t.solas(3) + t.abiertas(1));
+  await delMenu(t.titulo);
+  const de = (archivo: string) => within(screen.getByRole("region", { name: archivo })).getAllByRole("listitem").map((c) => c.textContent);
+  const [claude, codex, antigravity] = de("CLAUDE.md");
+  expect(claude).toContain(`${t.solas(3)}. ${t.abiertas(1)}`);
   expect(codex).toContain(t.carga.No + t.entregadas(2));
-  expect(antigravity).toBe(t.carga.Sola + t.noInforma);
-  expect(filas[2]!.textContent).toContain(t.nadie);
-  expect(filas[2]!.textContent).toContain(t.nunca);
+  expect(antigravity).toContain(t.carga.Sola + t.noInforma);
+  for (const fila of de("codex.md")) expect(fila).toContain(t.carga.No + t.nunca);
 });
 
 test("RF-86: rf_86_al_agregar_un_proyecto_con_archivos_se_ensenan", async () => {
@@ -106,8 +114,9 @@ test("RF-86: rf_86_al_agregar_un_proyecto_con_archivos_se_ensenan", async () => 
   puente.elegirCarpeta.mockResolvedValue("/p/Uno");
   render(<App puente={puente} agregando />);
   await usuario.click(await screen.findByRole("button", { name: textos.proyectos.elegirCarpeta }));
-  await usuario.click(screen.getByRole("checkbox"));
-  await usuario.click(within(screen.getByRole("form", { name: textos.proyectos.agregar })).getByRole("button", { name: textos.proyectos.agregar }));
+  await usuario.click(screen.getByRole("button", { name: textos.proyectos.confio }));
+  // Se nota en Contexto; ahí se pregunta.
+  await usuario.click(await screen.findByRole("button", { name: new RegExp(`^${textos.pestanas.contexto}.*${t.hay}`) }));
   expect(await screen.findByRole("button", { name: t.si })).toBeTruthy();
   expect(puente.interpretarArchivos).not.toHaveBeenCalled();
 });
@@ -120,7 +129,8 @@ test("RF-121: rf_121_se_ve_quien_la_lee_aunque_este_apagada_y_se_puede_cambiar",
   const { usuario, puente } = await abrir({ archivosDeIa: trae(suyo) });
   expect(await screen.findByText(t.igualLaLee("Claude", "CLAUDE.md"))).toBeTruthy();
   expect(screen.getAllByText(/^Apagada, pero/)).toHaveLength(1);
-  const mando = within(screen.getByRole("group", { name: t.manda }));
+  await delMenu(t.manda);
+  const mando = within(await screen.findByRole("region", { name: t.manda }));
   expect(mando.getByRole<HTMLInputElement>("radio", { name: new RegExp(t.mandan.Archivos.titulo) }).checked).toBe(true);
 
   // Ya nadie carga el archivo: apagada es apagada.
@@ -129,5 +139,6 @@ test("RF-121: rf_121_se_ve_quien_la_lee_aunque_este_apagada_y_se_puede_cambiar",
   await usuario.click(mando.getByRole("radio", { name: new RegExp(t.mandan.Encendido.titulo) }));
   expect(puente.mandarArchivos).toHaveBeenCalledWith(1, "Encendido");
   expect(await screen.findByText(t.nadaEncendido)).toBeTruthy();
+  await usuario.click(screen.getByRole("button", { name: /^Responde en inglés/ }));
   expect(screen.queryByText(/^Apagada, pero/)).toBeNull();
 });

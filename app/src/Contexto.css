@@ -1,0 +1,92 @@
+.contexto {
+  --columnas: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.contexto-lista {
+  gap: 16px;
+}
+
+.contexto-filtros {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.contexto-filas {
+  flex: 1;
+  min-height: 0;
+  margin: 0 -8px;
+}
+
+.contexto-filas .renglon {
+  width: 100%;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  color: var(--tinta);
+  text-align: left;
+  cursor: pointer;
+}
+
+.contexto-filas .renglon:hover {
+  background: var(--campo);
+}
+
+.contexto-filas .renglon[aria-current] {
+  background: var(--elegido);
+  font-weight: 700;
+}
+
+.contexto-filas .apagada .renglon-texto {
+  color: var(--tinta2);
+}
+
+.contexto-filas .renglon-texto > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.contexto-filas small {
+  font-weight: 400;
+}
+
+.contexto-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+}
+
+.contexto-lado > .recorre {
+  flex: 0 1 auto;
+}
+
+.contexto-lado > .tarjeta:not(.recorre) {
+  flex: none;
+}
+
+.contexto-texto {
+  overflow-wrap: anywhere;
+}
+
+.contexto-lado .tarjeta > * + p {
+  margin-top: 8px;
+}
+
+.contexto-ia {
+  min-height: 48px;
+  padding: 0;
+}
+
+.contexto-nuevo {
+  padding-bottom: 8px;
+}
+
+.contexto-secreto .renglon-texto > span {
+  color: var(--grana-texto);
+  font-weight: 700;
+}

@@ -15,7 +15,6 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Hasta dónde alcanza una IA y cómo se cumple | [`aislamiento`](modulos/aislamiento.md) |
 | Cómo se habla con Claude, Codex o Antigravity | [`motores`](modulos/motores.md) |
 | Quién trabaja, con qué modelo y por qué; las reglas de reparto | [`reparto`](modulos/reparto.md) |
-| Qué se manda a la nube de una IA y a cuál | [`nube`](modulos/nube.md) |
 | Contraseñas guardadas, su cifrado o quién las usa | [`credenciales`](modulos/credenciales.md) |
 | Cuánta cuota queda y cuándo vuelve | [`cuotas`](modulos/cuotas.md) |
 | Cuántos tokens y cuánto tiempo se usaron, y su equivalente por API | [`consumo`](modulos/consumo.md) |
@@ -37,7 +36,7 @@ Una sola app de escritorio dividida en módulos. Cada módulo publica un **contr
 | Qué extensiones hay y cómo agregar una | [`extensiones`](modulos/extensiones.md) |
 | Contenedores | [`docker`](modulos/docker.md) |
 | Conexiones y consultas a bases de datos | [`bases`](modulos/bases.md) |
-| Nube o escritorio | `nube`, `escritorio` (etapa 6) |
+| La ventana de otra app | [`escritorio`](modulos/escritorio.md) (etapa 6) |
 | Colores, tipografía o componentes | `app/src/ui` y [`.interface-design/system.md`](../.interface-design/system.md) |
 | Arranque, base de datos, configuración o eventos | `nucleo` |
 
@@ -93,7 +92,6 @@ malacate-ai/
 │       ├── git/
 │       ├── github/
 │       ├── navegador/
-│       ├── nube/
 │       ├── extensiones/
 │       ├── docker/
 │       ├── bases/
@@ -147,9 +145,6 @@ flowchart LR
   aprendizaje --> cuotas
   aprendizaje --> proyectos
   github --> git
-  nube --> git
-  nube --> github
-  nube --> terminal
   pipelines --> hilos
   agenda --> hilos
   agenda --> pipelines
@@ -200,7 +195,6 @@ Las líneas punteadas son etapas posteriores.
 | `navegador` | vista previa con señalado; control por una IA | por definir | sí | 3 y 6 |
 | `agenda` | trabajo programado, por día y hora | `hilos`, `pipelines` | sí | 5 |
 | `terminal` | una terminal para la persona en cada hilo | nada | sí | 3 |
-| `nube` | mandar un encargo a la nube de una IA | `git`, `github`, `terminal` | sí, viene apagado | 6 |
 | `extensiones` | prender y apagar módulos, y prestarlos a las IAs | nada; cada una se le entrega al armar la app | vienen apagadas | 6 |
 | `docker` | contenedores e imágenes | nada | sí, viene apagado | 6 |
 | `bases` | conexiones y consultas | nada | sí, viene apagado | 6 |

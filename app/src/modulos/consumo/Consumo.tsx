@@ -1,36 +1,32 @@
-import { Lock } from "lucide-react";
+import { ArrowLeft, Database, Download, History } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { Agente, Filtro, Hilo, Informe, InformeDeUsos, Por, Proyecto } from "../../contratos";
+import type { Agente, Filtro, Hilo, Ia, Por, Proyecto } from "../../contratos";
 import type { Puente } from "../../puente";
-import { explicar, textos } from "../../textos/es";
+import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
+import { Mas } from "../../ui/Mas";
 import { Menu } from "../../ui/Menu";
+import { Pantalla } from "../../ui/Pantalla";
 import { Pestanas } from "../../ui/Pestanas";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
+import { conPrecio, dato, fecha, informo, tokens } from "../../ui/formato";
 import { Anterior } from "./Anterior";
+import { Barras } from "./Barras";
 import { Detalle, type Grupo } from "./Detalle";
-import { Resumen } from "./Resumen";
+import { deCache, desde, motivo, PERIODOS, porDia, useLeido, type Periodo } from "./leer";
 import { Tiempo } from "./Tiempo";
+import { Tipos } from "./Tipos";
 import { Usos } from "./Usos";
 import "./consumo.css";
 
 const t = textos.consumo;
-const VISTAS = (["resumen", "tiempo", "detalle", "usos"] as const).map((id) => ({ id, nombre: t.vistas[id] }));
-/** Cuántos días antes de hoy empieza cada periodo. */
-const DIAS = { hoy: 0, semana: 6, mes: 29, todo: null };
-const PERIODOS = (["hoy", "semana", "mes", "todo"] as const).map((id) => ({ id, nombre: t.periodos[id] }));
-const GRUPOS: Grupo[] = ["Modelo", "Esfuerzo", "Tarea", "Hilo"];
-
-/** A medianoche de este equipo; `Date` se encarga de los cambios de horario. */
-function desde(dias: number | null) {
-  if (dias === null) return null;
-  const hoy = new Date();
-  return new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - dias).getTime();
-}
-
-/** El contrato entrega sus errores como texto. */
-const motivo = (e: unknown) => (typeof e === "string" ? visible(e) : explicar(e));
+const VISTAS = (["hilos", "modelos", "dias", "usos"] as const).map((id) => ({ id, nombre: t.vistas[id] }));
+type Parte = (typeof VISTAS)[number]["id"];
+/** Cómo se junta lo de cada parte. La primera es la que se ve al entrar. */
+const GRUPOS = { hilos: ["Hilo", "Proyecto"], modelos: ["Modelo", "Ia", "Esfuerzo", "Tarea"] } as const;
+const nombreGrupo = (por: Por) => (por === "Ia" ? t.porTipoCorto : t.por[por as Grupo]);
 
 type Props = {
   puente: Puente;
@@ -41,33 +37,36 @@ type Props = {
   hilo: number | null;
   nombreDe: (hilo: Hilo) => string;
   nombreModelo: (id: string) => string;
+  /** De qué IA es ese modelo. */
+  iaDe: (modelo: string) => Ia | null;
   alIr: (proyecto: number) => void;
+  alVerHilo: (hilo: Hilo) => void;
+  alVolver: () => void;
 };
 
-export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, nombreModelo, alIr }: Props) {
+/** Lo que se usó, hilo por hilo. Se mide y se guarda en este equipo. */
+export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, nombreModelo, iaDe, alIr, alVerHilo, alVolver }: Props) {
   const [alcance, setAlcance] = useState({ proyecto, hilo });
-  const [periodo, setPeriodo] = useState<keyof typeof DIAS>("mes");
-  const [vista, setVista] = useState<(typeof VISTAS)[number]["id"]>("resumen");
-  const [grupo, setGrupo] = useState<Grupo>("Modelo");
+  const [periodo, setPeriodo] = useState<Periodo>("mes");
+  const [vista, setVista] = useState<Parte>("hilos");
+  const [grupos, setGrupos] = useState<{ hilos: Por; modelos: Por }>({ hilos: "Hilo", modelos: "Modelo" });
+  const [hoja, setHoja] = useState<"anterior" | "datos" | null>(null);
   // Sube para volver a leer: al reintentar y al borrar.
   const [version, setVersion] = useState(0);
   const [exportado, setExportado] = useState<{ clave: string; texto: string; fallo: boolean } | null>(null);
   const releer = () => setVersion((v) => v + 1);
 
-  const por = grupo === "Proyecto" && alcance.proyecto !== null ? "Modelo" : grupo;
-  const filtro: Filtro = { ...alcance, desde: desde(DIAS[periodo]), hasta: null };
-  const pedidos: Por[] = vista === "resumen" ? ["Ia", "Dia"] : vista === "tiempo" ? ["Ia", "Hora"] : [por];
-  const clave = JSON.stringify([filtro, pedidos, vista === "usos", version]);
-  const [leido, setLeido] = useState<{ clave: string; informes?: Informe[]; usos?: InformeDeUsos | null; error?: string } | null>(null);
-
-  useEffect(() => {
-    let vivo = true;
-    Promise.all([Promise.all(pedidos.map((p) => puente.consumo(filtro, p))), vista === "usos" ? puente.usos(filtro) : null]).then(
-      ([informes, usos]) => vivo && setLeido({ clave, informes, usos }),
-      (e) => vivo && setLeido({ clave, error: motivo(e) }),
-    );
-    return () => void (vivo = false);
-  }, [puente, clave]);
+  const conGrupo = vista === "hilos" || vista === "modelos" ? vista : null;
+  const por: Por = !conGrupo ? "Ia" : conGrupo === "hilos" && alcance.proyecto !== null ? "Hilo" : grupos[conGrupo];
+  const filtro: Filtro = { ...alcance, desde: desde(periodo), hasta: null };
+  const clave = JSON.stringify([filtro, vista, por, version]);
+  const leido = useLeido(clave, async () => {
+    const pedidos: Por[] = vista === "dias" ? ["Ia", "Dia", "Hora"] : [por];
+    const [informes, usos] = await Promise.all([Promise.all(pedidos.map((p) => puente.consumo(filtro, p))), vista === "usos" ? puente.usos(filtro) : null]);
+    return { informes, usos };
+  });
+  const informes = leido?.dato?.informes;
+  const total = informes?.[0]!.total;
 
   const conAgente = [...new Set(hilos.filter((h) => h.agente !== null).map((h) => h.proyecto))];
   const [agentes, setAgentes] = useState<Agente[]>([]);
@@ -79,19 +78,16 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
     return () => void (vivo = false);
   }, [puente, vista, conAgente.join()]);
 
-  // Lo leído con otro filtro no se enseña.
-  const actual = leido?.clave === clave ? leido : null;
-  const informes = actual?.informes;
-
   const elegido = proyectos.find((p) => p.id === alcance.proyecto);
   const suyos = hilos.filter((h) => h.proyecto === alcance.proyecto && h.situacion !== "Vaciado");
-
   const nombreProyecto = (id: number) => proyectos.find((p) => p.id === id)?.nombre ?? t.numerado(t.proyecto, String(id));
   function nombreHilo(id: number) {
     // Ningún hilo de verdad es el cero.
     if (id === 0) return textos.instrucciones.enConsumo;
     const uno = hilos.find((h) => h.id === id);
-    return uno ? visible(nombreDe(uno)) : t.numerado(t.hilo, String(id));
+    if (!uno) return t.numerado(t.hilo, String(id));
+    // Cada proyecto tiene su chat: juntos en una tabla, hace falta decir de cuál.
+    return uno.copia === null && uno.padre === null && alcance.proyecto === null ? t.chatDe(visible(nombreProyecto(uno.proyecto))) : visible(nombreDe(uno));
   }
 
   function nombre(clave: string) {
@@ -99,6 +95,18 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
     if (por === "Esfuerzo") return (textos.esfuerzos.nombres as Record<string, string>)[clave] ?? visible(clave);
     if (por === "Tarea") return (textos.tareas as Record<string, string>)[clave] ?? visible(clave);
     return por === "Proyecto" ? nombreProyecto(Number(clave)) : nombreHilo(Number(clave));
+  }
+
+  function iasDe(clave: string): Ia[] {
+    if (por === "Modelo") return [iaDe(clave)].filter((ia) => ia !== null);
+    const suyo = por === "Hilo" && hilos.find((h) => h.id === Number(clave));
+    return suyo ? [suyo.antes, suyo.ia].filter((ia) => ia !== null) : [];
+  }
+
+  function verDe(clave: string) {
+    if (por === "Proyecto") return () => setAlcance({ proyecto: Number(clave), hilo: null });
+    const suyo = por === "Hilo" && hilos.find((h) => h.id === Number(clave) && h.situacion !== "Vaciado" && h.situacion !== "EnPapelera");
+    return suyo ? () => alVerHilo(suyo) : null;
   }
 
   async function exportar() {
@@ -111,70 +119,109 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
   }
 
   function contenido() {
-    if (actual?.error)
+    if (leido?.error)
       return (
-        <div role="alert" className="consumo-fila">
-          {t.fallo} {actual.error} <Boton onClick={releer}>{textos.fallo.reintentar}</Boton>
+        <div role="alert" className="linea">
+          {t.fallo} {leido.error} <Boton onClick={releer}>{textos.fallo.reintentar}</Boton>
         </div>
       );
-    if (!informes) return <p>{t.cargando}</p>;
-    if (informes[0]!.total.turnos === 0) {
+    if (!informes) return <p className="apoyo">{t.cargando}</p>;
+    if (total!.turnos === 0) {
       const irA = elegido ?? proyectos[0];
       return (
         <>
-          <section className="consumo-vacio">
-            <h2>{periodo === "todo" ? t.vacio : t.vacioPeriodo}</h2>
-            <p>{periodo === "todo" ? t.vacioDetalle : t.vacioPeriodoDetalle}</p>
-            {irA && (
-              <Boton variante="principal" onClick={() => alIr(irA.id)}>
-                {t.irA(irA.nombre)}
-              </Boton>
-            )}
-          </section>
-          <section>
-            <h2>{t.significa}</h2>
-            <dl>
-              {t.glosario.map(([que, es]) => (
-                <div key={que}>
-                  <dt>{que}</dt>
-                  <dd>{es}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
+          <p className="apoyo">{periodo === "todo" ? t.vacioDetalle : t.vacioPeriodoDetalle}</p>
+          <dl className="consumo-glosario">
+            {t.glosario.map(([que, es]) => (
+              <div key={que}>
+                <dt>{que}</dt>
+                <dd>{es}</dd>
+              </div>
+            ))}
+          </dl>
+          {irA && (
+            <div>
+              <Boton onClick={() => alIr(irA.id)}>{t.irA(irA.nombre)}</Boton>
+            </div>
+          )}
         </>
       );
     }
-    if (vista === "resumen") return <Resumen ia={informes[0]!} dia={informes[1]!} />;
-    if (vista === "tiempo") return <Tiempo ia={informes[0]!} hora={informes[1]!} />;
-    if (actual.usos)
+    if (vista === "dias") {
+      const puntos = porDia(informes[1]!.filas);
+      const pico = puntos.reduce((m, p) => (p.valor > m.valor ? p : m), puntos[0] ?? { clave: "", rotulo: "", valor: 0, texto: "" });
+      return (
+        <>
+          {pico.valor > 0 && (
+            <>
+              <h3>{t.diaPico(pico.rotulo, pico.texto)}</h3>
+              <Barras titulo={t.porDia} columna={t.dia} puntos={puntos} />
+              <small>{t.diasVacios}</small>
+            </>
+          )}
+          <Tiempo ia={informes[0]!} hora={informes[2]!} />
+        </>
+      );
+    }
+    if (leido!.dato!.usos)
       return (
         <Usos
-          informe={actual.usos}
+          informe={leido!.dato!.usos}
           varios={alcance.proyecto === null}
           proyecto={nombreProyecto}
           hilo={nombreHilo}
           agente={(id) => agentes.find((a) => a.id === hilos.find((h) => h.id === id)?.agente)?.ficha.nombre ?? null}
         />
       );
-    return (
-      <Detalle
-        informe={informes[0]!}
-        por={por}
-        grupos={alcance.proyecto === null ? [...GRUPOS, "Proyecto"] : GRUPOS}
-        alAgrupar={setGrupo}
-        nombre={nombre}
-        alExportar={() => void exportar()}
-      />
-    );
+    if (por === "Ia") return <Tipos informe={informes[0]!} />;
+    return <Detalle key={por} informe={informes[0]!} por={por as Grupo} nombre={nombre} ias={iasDe} alVer={verDe} />;
   }
 
+  const precios = leido?.dato?.usos?.precios ?? informes?.[0]!.precios ?? null;
+  const notas = total && total.turnos > 0
+    ? [
+        precios && (total.estimado ? t.estimadoCon : t.conPrecios)(fecha(precios, { day: "numeric", month: "long" })),
+        conPrecio(total) && `${t.conTusPlanes}.`,
+        por === "Modelo" && t.noSuman,
+        total.sin_precio > 0 && t.sinPrecioTurnos(total.sin_precio),
+        total.anteriores > 0 && t.anterior.enInforme(total.anteriores),
+        total.sin_tokens > 0 && t.sinTokens(total.sin_tokens),
+        t.noCompara,
+      ].filter(Boolean)
+    : [];
+  const cache = total && informo(total) ? deCache(total) : null;
+  const donde = alcance.hilo !== null ? nombreHilo(alcance.hilo) : elegido ? visible(elegido.nombre) : textos.motores.tusIas;
   return (
-    <div className="consumo">
-      <header>
-        <h1>{t.titulo}</h1>
-        <Pestanas juntas etiqueta={t.vistas.etiqueta} opciones={VISTAS} valor={vista} alElegir={setVista} />
+    <Pantalla
+      fija
+      className="consumo"
+      sobre={`${donde}, ${t.periodos[periodo].toLowerCase()}`}
+      dato={!leido ? t.cargando : !total ? textos.fallo.titulo : total.turnos === 0 ? (periodo === "todo" ? t.vacio : t.vacioPeriodo) : informo(total) ? t.deTokens(dato(total, tokens(total))) : t.sinDato}
+      detalle={cache !== null ? t.cache(Math.round(cache * 10)) : undefined}
+      acciones={
+        <>
+          <Mas
+            grupos={[
+              [
+                !!elegido && alcance.hilo === null && { id: "anterior", nombre: t.anterior.abrir, icono: History, alElegir: () => setHoja("anterior") },
+                { id: "datos", nombre: t.datos, icono: Database, alElegir: () => setHoja("datos") },
+              ],
+            ]}
+          />
+          <Boton onClick={alVolver}>
+            <ArrowLeft size={16} aria-hidden="true" /> {textos.ajustes.volver}
+          </Boton>
+          <Boton title={t.exportarDetalle} onClick={() => void exportar()}>
+            <Download size={16} aria-hidden="true" /> {t.exportar}
+          </Boton>
+        </>
+      }
+      pestanas={<Pestanas etiqueta={t.vistas.etiqueta} opciones={VISTAS} valor={vista} alElegir={setVista} />}
+      aparte={
         <div className="consumo-filtros">
+          {conGrupo && (conGrupo === "modelos" || alcance.proyecto === null) && (
+            <Menu etiqueta={t.agrupar} valor={por} opciones={GRUPOS[conGrupo].map((id) => ({ id, nombre: nombreGrupo(id) }))} alElegir={(id) => setGrupos({ ...grupos, [conGrupo]: id as Por })} />
+          )}
           <Menu
             etiqueta={t.proyecto}
             valor={String(alcance.proyecto ?? "")}
@@ -189,22 +236,31 @@ export function Consumo({ puente, proyectos, hilos, proyecto, hilo, nombreDe, no
               alElegir={(id) => setAlcance({ ...alcance, hilo: id ? Number(id) : null })}
             />
           )}
-          <Pestanas juntas etiqueta={t.periodo} opciones={PERIODOS} valor={periodo} alElegir={setPeriodo} />
+          <Menu etiqueta={t.periodo} valor={periodo} opciones={PERIODOS} alElegir={(p) => setPeriodo(p as Periodo)} />
         </div>
-      </header>
-      {exportado?.clave === clave && <p role={exportado.fallo ? "alert" : "status"}>{exportado.texto}</p>}
-      {contenido()}
-      {elegido && alcance.hilo === null && <Anterior key={`anterior-${elegido.id}`} puente={puente} proyecto={elegido} alCambiar={releer} />}
+      }
+    >
+      {exportado?.clave === clave && (
+        <p className="vidrio denso aviso-suelto" role={exportado.fallo ? "alert" : "status"}>
+          {exportado.texto}
+        </p>
+      )}
+      {hoja === "anterior" && elegido && <Anterior key={`anterior-${elegido.id}`} puente={puente} proyecto={elegido} alCambiar={releer} alCerrar={() => setHoja(null)} />}
       {/* Con `key`: una confirmación abierta nunca cambia de proyecto por debajo. */}
-      <Datos key={alcance.proyecto ?? "todos"} puente={puente} proyectos={elegido ? [elegido] : proyectos} unico={elegido ?? null} alBorrar={releer} />
-    </div>
+      {hoja === "datos" && (
+        <Datos key={alcance.proyecto ?? "todos"} puente={puente} proyectos={elegido ? [elegido] : proyectos} unico={elegido ?? null} alBorrar={releer} alCerrar={() => setHoja(null)} />
+      )}
+      <Tarjeta vidrio="denso" className="consumo-hoja" pie={notas.length > 0 && <small>{notas.join(" ")}</small>}>
+        <div className="recorre">{contenido()}</div>
+      </Tarjeta>
+    </Pantalla>
   );
 }
 
-type PropsDatos = { puente: Puente; proyectos: Proyecto[]; unico: Proyecto | null; alBorrar: () => void };
+type PropsDatos = { puente: Puente; proyectos: Proyecto[]; unico: Proyecto | null; alBorrar: () => void; alCerrar: () => void };
 
 /** Qué se guarda, la pausa de cada proyecto y el borrado. */
-function Datos({ puente, proyectos, unico, alBorrar }: PropsDatos) {
+function Datos({ puente, proyectos, unico, alBorrar, alCerrar }: PropsDatos) {
   const [pausas, setPausas] = useState<Record<number, boolean>>({});
   const [error, setError] = useState<string | null>(null);
   const [preguntando, setPreguntando] = useState(false);
@@ -237,10 +293,10 @@ function Datos({ puente, proyectos, unico, alBorrar }: PropsDatos) {
   }
 
   return (
-    <footer>
-      {proyectos.map((p) => (
-        <div key={p.id} className="consumo-pausa">
-          <div className="consumo-fila">
+    <Tarjeta vidrio="denso" titulo={t.datos} nota={t.queSeGuardaDetalle} aparte={<Boton onClick={alCerrar}>{t.cerrar}</Boton>}>
+      <div className="lista">
+        {proyectos.map((p) => (
+          <Renglon key={p.id} nombre={t.medir(p.nombre)} detalle={pausas[p.id] && t.enPausa(p.nombre)}>
             <Interruptor
               etiqueta={t.medir(p.nombre)}
               encendido={pausas[p.id] === false}
@@ -253,35 +309,22 @@ function Datos({ puente, proyectos, unico, alBorrar }: PropsDatos) {
                 })
               }
             />
-            <span aria-hidden="true">{t.medir(p.nombre)}</span>
-          </div>
-          {pausas[p.id] && <p role="status">{t.enPausa(p.nombre)}</p>}
-        </div>
-      ))}
+          </Renglon>
+        ))}
+      </div>
       {error && (
-        <div role="alert" className="consumo-fila">
+        <div role="alert" className="linea">
           {t.fallo} {error}
           {proyectos.some((p) => pausas[p.id] === undefined) && <Boton onClick={() => setIntento(intento + 1)}>{textos.fallo.reintentar}</Boton>}
         </div>
       )}
-      <div className="consumo-fila">
-        <Lock size={14} aria-hidden="true" />
-        <span>{t.local}</span>
-        <details>
-          <summary>{t.queSeGuarda}</summary>
-          <p>{t.queSeGuardaDetalle}</p>
-        </details>
-        <Boton className="consumo-borrar" onClick={() => setPreguntando(true)}>
-          {t.borrar}
-        </Boton>
-      </div>
-      {preguntando && (
-        <div role="alertdialog" aria-label={t.borrarPregunta} className="consumo-seguro">
+      {preguntando ? (
+        <div role="alertdialog" aria-label={t.borrarPregunta} className="pregunta-seguro">
           <strong>{t.borrarPregunta}</strong>
           <p>
             {t.borrarQue(unico?.nombre ?? null)} {t.borrarAviso}
           </p>
-          <div className="consumo-fila">
+          <div>
             <Boton
               variante="grana"
               aria-disabled={ocupado}
@@ -301,8 +344,12 @@ function Datos({ puente, proyectos, unico, alBorrar }: PropsDatos) {
             </Boton>
           </div>
         </div>
+      ) : (
+        <div className="linea">
+          <Boton onClick={() => setPreguntando(true)}>{t.borrar}</Boton>
+          {borrado && <span role="status">{t.borrado}</span>}
+        </div>
       )}
-      {borrado && <p role="status">{t.borrado}</p>}
-    </footer>
+    </Tarjeta>
   );
 }

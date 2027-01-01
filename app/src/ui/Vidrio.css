@@ -1,0 +1,49 @@
+/* Tarjetas sobre la imagen. Lo de atrás ya viene desenfocado de `fondos/`: la tarjeta solo lo alinea con la ventana, sin
+   desenfocar nada al dibujar. Por eso ningún antepasado puede moverse con `transform`. El vidrio nunca se apila. */
+.vidrio {
+  --tono: var(--vidrio-medio);
+  --l: var(--luz-medio);
+  border: 1px solid transparent;
+  border-radius: var(--radio-tarjeta);
+  background:
+    linear-gradient(var(--luz-va), color-mix(in srgb, var(--luz) var(--l), transparent), transparent 64%) padding-box,
+    linear-gradient(var(--tono), var(--tono)) padding-box,
+    var(--detras, none) center / cover fixed padding-box,
+    linear-gradient(var(--luz-va), var(--luz), var(--borde) 50%) border-box;
+  box-shadow: var(--sombra) var(--tono-sombra);
+}
+
+.vidrio.fino {
+  --tono: var(--vidrio-fino);
+  --l: var(--luz-fino);
+}
+
+.vidrio.denso {
+  --tono: var(--vidrio-denso);
+  --l: var(--luz-denso);
+}
+
+.vidrio.urge {
+  background:
+    linear-gradient(var(--vidrio-denso), var(--vidrio-denso)) padding-box,
+    var(--detras, none) center / cover fixed padding-box,
+    linear-gradient(var(--grana), var(--grana)) border-box;
+}
+
+[data-vidrio="Apagado"] .vidrio {
+  border-color: var(--linea);
+  background: var(--superficie);
+  box-shadow: none;
+}
+
+[data-vidrio="Apagado"] .vidrio.urge {
+  border-color: var(--grana);
+}
+
+/* Lo que flota encima de otra tarjeta es liso. */
+.encima {
+  border: 1px solid var(--linea);
+  border-radius: var(--radio-tarjeta);
+  background: var(--superficie);
+  box-shadow: 0 16px 48px var(--tono-sombra);
+}

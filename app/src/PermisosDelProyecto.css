@@ -1,0 +1,13 @@
+.permisos-rejilla .tarjeta h2 > svg {
+  vertical-align: -1px;
+}
+
+.permisos-rejilla .renglon {
+  min-height: 48px;
+  padding: 8px 0;
+}
+
+.excepciones-campo {
+  display: flex;
+  gap: 8px;
+}

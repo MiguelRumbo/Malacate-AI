@@ -19,8 +19,8 @@ test("RF-108: Ctrl+K busca por nombre y en lo que se dijo, y lleva hasta ese tur
   puente.historia.mockImplementation(async (_, antes) =>
     antes === null ? Array.from({ length: 200 }, (_, i) => ev(300 + i, { tipo: "Texto", dato: "x" }, 9)) : [ev(3, { tipo: "Mensaje", dato: "Arregla la Función de pago" }, 3)],
   );
-  render(<App puente={puente} />);
-  await screen.findAllByRole("button", { name: /tienda/ });
+  render(<App puente={puente} vista="hilo" />);
+  await screen.findAllByRole("button", { name: /tienda/i });
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
   const ventana = within(await screen.findByRole("dialog", { name: t.titulo }));
   const campo = ventana.getByRole("textbox");
@@ -37,10 +37,10 @@ test("RF-108: Ctrl+K busca por nombre y en lo que se dijo, y lleva hasta ese tur
 test("RF-108: se maneja con el teclado y por nombre no hace falta esperar", async () => {
   const { puente } = doble({ proyectos: [proyecto(1, "banco"), proyecto(2, "Cajón")] });
   puente.buscar.mockImplementation(() => new Promise(vi.fn()));
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await userEvent.click(await screen.findByRole("button", { name: new RegExp(t.boton) }));
   await userEvent.keyboard("cajon");
-  const uno = within(screen.getByRole("dialog", { name: t.titulo })).getByRole("button", { name: /Cajón/ });
+  const uno = within(screen.getByRole("dialog", { name: t.titulo })).getAllByRole("button", { name: /Cajón/ })[0];
   await userEvent.keyboard("{ArrowDown}");
   expect(document.activeElement).toBe(uno);
   await userEvent.keyboard("{Escape}");

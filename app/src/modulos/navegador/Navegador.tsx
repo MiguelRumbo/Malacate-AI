@@ -1,4 +1,4 @@
-import { MousePointerClick, X } from "lucide-react";
+import { Globe, MousePointerClick, RefreshCw, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { Senalado, Vista } from "../../contratos";
 import type { Puente } from "../../puente";
@@ -8,6 +8,7 @@ import { Boton } from "../../ui/Boton";
 import { Imagen } from "../../ui/Imagen";
 import { Interruptor } from "../../ui/Interruptor";
 import { recordado, recordar } from "../../ui/recordar";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import "./navegador.css";
 
 const t = textos.navegador;
@@ -28,7 +29,7 @@ type Props = {
   puente: Puente;
   proyecto: number;
   hilo: number;
-  /** Guardó una nota: la lista de abajo se vuelve a leer. */
+  /** Guardó una nota: su lista se vuelve a leer. */
   alAnotar: () => void;
   /** Manda ya las notas al hilo. `null`: ninguna IA se puede usar ahora. */
   pedir: (() => Promise<void>) | null;
@@ -36,11 +37,12 @@ type Props = {
   trabaja: boolean;
   /** El hilo cambia los archivos de su copia, no los del proyecto. */
   enCopia: boolean;
-  children: ReactNode;
+  /** Las notas sin enviar. */
+  notas: ReactNode;
 };
 
 /** Maneja la ventana aparte donde se ve la página. Se usa con `key` del hilo. */
-export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, enCopia, children }: Props) {
+export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, enCopia, notas }: Props) {
   const clave = `vista.${proyecto}`;
   const [direccion, setDireccion] = useState(() => String(recordado(clave) ?? ""));
   const [servidores, setServidores] = useState<number[] | null>(null);
@@ -134,80 +136,92 @@ export function Navegador({ puente, proyecto, hilo, alAnotar, pedir, trabaja, en
   };
 
   return (
-    <div className="navegador">
-      <p>{t.detalle}</p>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (direccion.trim()) void abrir(direccion);
-        }}
-      >
-        <label className="campo">
-          <span>{t.direccion}</span>
-          <input type="text" value={direccion} spellCheck={false} placeholder={t.ejemplo} onChange={(e) => setDireccion(e.target.value)} />
-        </label>
-        <div className="navegador-botones">
+    <div className="lado-a-lado siempre navegador">
+      <Tarjeta vidrio="denso">
+        <form
+          className="navegador-ir"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (direccion.trim()) void abrir(direccion);
+          }}
+        >
+          <label>
+            <Globe size={16} aria-hidden="true" />
+            <input type="text" aria-label={t.direccion} value={direccion} spellCheck={false} placeholder={t.ejemplo} onChange={(e) => setDireccion(e.target.value)} />
+          </label>
           <Boton type="submit" variante={abierta ? "secundario" : "principal"} disabled={!direccion.trim()}>
             {abierta ? t.ir : t.abrir}
           </Boton>
-          {abierta && <Boton onClick={() => void hacer(() => puente.vistaCerrar().then(() => (setVista(cerrada), setDetenida(null))))}>{t.cerrar}</Boton>}
-        </div>
-      </form>
-      {!abierta && servidores && (
-        <div className="navegador-servidores">
-          {servidores.length > 0 ? (
-            servidores.map((puerto) => (
-              <Boton key={puerto} onClick={() => void abrir(String(puerto))}>
-                localhost:{puerto}
-              </Boton>
-            ))
-          ) : (
-            <p>{t.sinServidores}</p>
-          )}
-          <Boton onClick={buscar}>{t.buscar}</Boton>
-        </div>
-      )}
-      {error && <p role="alert">{error}</p>}
-      {detenida && <p role="status">{t.detenida(visible(detenida))}</p>}
-      {abierta && (
-        <Boton variante={vista.senalando ? "secundario" : "principal"} onClick={() => void senalar(!vista.senalando)}>
-          {vista.senalando ? <X size={16} aria-hidden="true" /> : <MousePointerClick size={16} aria-hidden="true" />}
-          {vista.senalando ? t.dejar : t.senalar}
-        </Boton>
-      )}
-      {vista.senalando && <p role="status">{t.senalando}</p>}
-      {abierta && (
-        <div className="navegador-recarga">
-          <Interruptor etiqueta={t.recarga} encendido={recarga} alCambiar={() => (setRecarga(!recarga), recordar(`${clave}.recarga`, !recarga))} />
-          <span>{t.recarga}</span>
-        </div>
-      )}
-      {abierta && enCopia && <p>{t.enCopia}</p>}
-      {senalado && (
-        <form className="navegador-nota" onSubmit={anotar}>
-          <strong>{visible(senalado.nombre)}</strong>
-          <code>{visible(senalado.selector)}</code>
-          {foto !== null && (
-            <div className="navegador-foto">
-              <Imagen entera leer={puente.imagen} id={foto} nombre={t.foto} />
-              <Boton onClick={() => setFoto(null)}>{t.sinFoto}</Boton>
-            </div>
-          )}
-          <textarea aria-label={t.nota} placeholder={t.nota} rows={3} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} />
-          <div className="navegador-botones">
-            <Boton type="submit" variante="principal" disabled={!texto.trim()}>
-              {t.agregar}
+          {abierta && (
+            <Boton variante={vista.senalando ? "secundario" : "principal"} onClick={() => void senalar(!vista.senalando)}>
+              {vista.senalando ? <X size={16} aria-hidden="true" /> : <MousePointerClick size={16} aria-hidden="true" />}
+              {vista.senalando ? t.dejar : t.senalar}
             </Boton>
-            {pedir && (
-              <Boton disabled={!texto.trim()} onClick={(e) => anotar(e, pedir)}>
-                {t.pedirYa}
-              </Boton>
-            )}
-            <Boton onClick={() => setSenalado(null)}>{t.descartar}</Boton>
-          </div>
+          )}
         </form>
-      )}
-      {children}
+        <div className="recorre navegador-cuerpo">
+          {error && <p role="alert">{error}</p>}
+          {detenida && <p role="status">{t.detenida(visible(detenida))}</p>}
+          {vista.senalando && <p role="status">{t.senalando}</p>}
+          {!abierta && servidores && (
+            <>
+              <h2>{servidores.length ? t.corriendo : t.nadaCorriendo}</h2>
+              {servidores.length === 0 && <p className="apoyo">{t.sinServidores}</p>}
+              <div className="navegador-servidores">
+                {servidores.map((puerto) => (
+                  <Boton key={puerto} onClick={() => void abrir(String(puerto))}>
+                    localhost:{puerto}
+                  </Boton>
+                ))}
+                <Boton className="boton-liso" onClick={buscar}>
+                  <RefreshCw size={16} aria-hidden="true" /> {t.buscar}
+                </Boton>
+              </div>
+            </>
+          )}
+          {abierta && !senalado && (
+            <>
+              <h2>{t.aparte}</h2>
+              <p className="apoyo">{enCopia ? t.enCopia : t.detalle}</p>
+              <Renglon nombre={t.recarga}>
+                <Interruptor etiqueta={t.recarga} encendido={recarga} alCambiar={() => (setRecarga(!recarga), recordar(`${clave}.recarga`, !recarga))} />
+              </Renglon>
+              <div>
+                <Boton onClick={() => void hacer(() => puente.vistaCerrar().then(() => (setVista(cerrada), setDetenida(null))))}>{t.cerrar}</Boton>
+              </div>
+            </>
+          )}
+          {senalado && (
+            <form className="navegador-nota" onSubmit={anotar}>
+              <h2>{visible(senalado.nombre)}</h2>
+              <code>{visible(senalado.selector)}</code>
+              {foto !== null && (
+                <div className="navegador-foto">
+                  <Imagen entera leer={puente.imagen} id={foto} nombre={t.foto} />
+                  <Boton onClick={() => setFoto(null)}>{t.sinFoto}</Boton>
+                </div>
+              )}
+              <textarea className="entrada" aria-label={t.nota} placeholder={t.nota} rows={3} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} />
+              <div className="navegador-servidores">
+                <Boton type="submit" variante="principal" disabled={!texto.trim()}>
+                  {t.agregar}
+                </Boton>
+                {pedir && (
+                  <Boton disabled={!texto.trim()} onClick={(e) => anotar(e, pedir)}>
+                    {t.pedirYa}
+                  </Boton>
+                )}
+                <Boton className="boton-liso" onClick={() => setSenalado(null)}>
+                  {t.descartar}
+                </Boton>
+              </div>
+            </form>
+          )}
+        </div>
+      </Tarjeta>
+      <Tarjeta titulo={t.notas}>
+        <div className="recorre">{notas || <p className="apoyo">{t.sinNotas}</p>}</div>
+      </Tarjeta>
     </div>
   );
 }

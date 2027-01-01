@@ -53,7 +53,7 @@ export function Ocupado({ puente, hilo, ia, enMarcha, alCerrar }: Props) {
 
   return (
     <section
-      className="ocupado"
+      className="ocupado vidrio denso"
       role="dialog"
       aria-label={t.titulo(nombre)}
       onKeyDown={(e) => {
@@ -61,9 +61,9 @@ export function Ocupado({ puente, hilo, ia, enMarcha, alCerrar }: Props) {
       }}
     >
       <header>
-        <strong>{t.titulo(nombre)}</strong>
-        <Boton ref={cerrar} aria-label={t.cerrar} title={t.cerrar} onClick={alCerrar}>
-          <X size={15} aria-hidden="true" />
+        <h2>{t.titulo(nombre)}</h2>
+        <Boton ref={cerrar} className="boton-icono boton-liso" aria-label={t.cerrar} title={t.cerrar} onClick={alCerrar}>
+          <X size={16} aria-hidden="true" />
         </Boton>
       </header>
       <p>{t.noEsCuota}</p>

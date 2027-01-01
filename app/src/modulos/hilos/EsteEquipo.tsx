@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { Equipo, Uso } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
+import { Tarjeta } from "../../ui/Tarjeta";
 
 const t = textos.equipoLocal;
 const CADA = 5000;
@@ -58,16 +59,13 @@ export function EsteEquipo({ puente }: { puente: Puente }) {
   if (!equipo) return null;
   const parte = (uso: Uso | null) => uso && (uso.usado * 100) / uso.total;
   return (
-    <section className="equipo-local" aria-label={t.titulo}>
-      <h2>
-        {t.titulo} <small>{equipo.sistema}</small>
-      </h2>
-      <div>
+    <Tarjeta className="equipo-local" aria-label={t.titulo} titulo={t.titulo} aparte={<small>{equipo.sistema}</small>}>
+      <div className="equipo-arcos">
         <Arco nombre={t.cpu} valor={equipo.cpu} pie={t.nucleos(equipo.nucleos)} />
         <Arco nombre={t.gpu} valor={equipo.gpu && equipo.gpu.uso} pie={equipo.gpu?.memoria ? deTotal(equipo.gpu.memoria) : undefined} seLlena={false} />
         <Arco nombre={t.memoria} valor={parte(equipo.memoria)} pie={equipo.memoria ? deTotal(equipo.memoria) : undefined} />
         <Arco nombre={t.disco} valor={parte(equipo.disco)} pie={equipo.disco ? deTotal(equipo.disco) : undefined} />
       </div>
-    </section>
+    </Tarjeta>
   );
 }

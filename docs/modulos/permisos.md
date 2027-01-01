@@ -95,7 +95,7 @@ En Plan proceden las lecturas y los comandos que solo leen; un comando que cambi
 
 ## Reglas del proyecto
 
-La persona las ve y las quita en la pestaña Ajustes del proyecto, en Permisos. Valen igual para cualquier IA.
+La persona las ve y las quita en los ajustes del proyecto, Permisos, en «Excepciones», junto a lo que el [aislamiento](aislamiento.md) deja alcanzar. Cada renglón dice de qué clase es; se guardan por separado, como antes. Valen igual para cualquier IA.
 
 | Clase | Cómo nace | Qué hace |
 |---|---|---|

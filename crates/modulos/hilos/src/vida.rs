@@ -230,6 +230,23 @@ impl Interno {
         Ok(juntada)
     }
 
+    pub(crate) fn renombrar(&self, hilo: i64, nombre: &str) -> Result<(), ErrorHilos> {
+        let nombre = titulo(nombre);
+        if nombre.is_empty() {
+            return Err(ErrorHilos::TextoVacio);
+        }
+        let datos = self.repo.hilo(hilo)?;
+        if datos.copia.is_none() {
+            return Err(ErrorHilos::EsPrincipal);
+        }
+        if datos.padre.is_some() {
+            return Err(ErrorHilos::EsAyudante);
+        }
+        let nombrado = self.repo.renombrar(hilo, &nombre)?;
+        self.anunciar(Aviso::Hilo(nombrado));
+        Ok(())
+    }
+
     pub(crate) fn archivar(&self, hilo: i64) -> Result<(), ErrorHilos> {
         let (activos, datos) = self.quieto(hilo)?;
         if sin_carpeta(datos.situacion) {

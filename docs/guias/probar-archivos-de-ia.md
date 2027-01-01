@@ -28,11 +28,11 @@ La ventana debe llamarse «Malacate (simulado)». **No quites `MALACATE_DATOS`**
 
 ## Recorrido
 
-1. **Agrega un proyecto** que tenga `CLAUDE.md` o `AGENTS.md`. Se abre Equipo, «Archivos de IA», con la pregunta.
+1. **Agrega un proyecto** que tenga `CLAUDE.md` o `AGENTS.md`. Se abre Contexto, con la pregunta.
 2. **Pulsa «No»** y después «Interpretarlos», para ver que puedes cambiar de opinión.
 3. **Pulsa «Sí, interpretarlos».** La IA simulada solo separa los renglones que empiezan con `- `: «nunca» es un bloqueo, y «sin preguntar» con un comando entre comillas invertidas es un permiso. La de verdad entiende el texto.
-4. **Enciende** una instrucción, un bloqueo con freno y un permiso. Mira el freno y el comando en la pestaña Ajustes del proyecto, Permisos.
-5. **Conversa:** escribe «hola» con Claude y «abre AGENTS.md» con Codex. Vuelve a «Archivos de IA» y mira las cuentas.
+4. **Enciende** una instrucción, un bloqueo con freno y un permiso. Mira el freno y el comando en los ajustes del proyecto, Permisos.
+5. **Conversa:** escribe «hola» con Claude y «abre AGENTS.md» con Codex. Vuelve a Contexto y mira las cuentas.
 6. **Cambia el archivo** en tu editor y vuelve: dice qué cambió y vuelve a preguntar.
 7. **Comprueba que no los tocó:** `git status` en tu proyecto no debe enseñar nada nuevo, aparte de lo que cambiaste tú.
 

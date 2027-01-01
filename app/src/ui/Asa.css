@@ -1,0 +1,50 @@
+.asa {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  min-height: 40px;
+  color: var(--tinta2);
+  -webkit-user-select: none;
+  user-select: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.levantado {
+  position: relative;
+  z-index: 2;
+  border-color: transparent !important;
+  border-radius: var(--radio-bloque);
+  background: var(--superficie);
+  box-shadow:
+    0 0 0 8px var(--superficie),
+    0 16px 32px var(--tono-sombra);
+}
+
+.levantado .asa {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .levantado {
+    scale: 1.02;
+    transition:
+      scale var(--t-control) var(--curva),
+      box-shadow var(--t-control) var(--curva);
+  }
+
+  .levantado.baja {
+    scale: 1;
+    box-shadow: none;
+    transition:
+      transform var(--t-menu) var(--curva),
+      scale var(--t-menu) var(--curva),
+      box-shadow var(--t-menu) var(--curva);
+  }
+
+  .hace-lugar {
+    transition: transform var(--t-menu) var(--curva);
+  }
+}

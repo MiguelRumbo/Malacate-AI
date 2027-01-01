@@ -47,7 +47,7 @@ Límites: 5,000 letras y 30 teclas por paso, imágenes de hasta 1,568 puntos de 
 
 ## Cómo apagarlo
 
-En Ajustes, «Otras apps». Apagado, ninguna IA recibe las herramientas.
+En Ajustes, Herramientas, «Otras apps». Apagado, ninguna IA recibe las herramientas.
 
 ## Decisiones de diseño
 

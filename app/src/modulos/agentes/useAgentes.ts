@@ -4,19 +4,22 @@ import type { Puente } from "../../puente";
 import { explicar } from "../../textos/es";
 
 export type Agentes = { lista: Agente[]; error: string | null; releer: () => Promise<void> };
+type Leidos = Record<number, { lista: Agente[]; error: string | null }>;
 
-/** Los del proyecto que se ve. */
-export function useAgentes(puente: Puente, proyecto: number | undefined): Agentes {
-  const [leidos, setLeidos] = useState<{ proyecto: number; lista: Agente[]; error: string | null } | null>(null);
-  const releer = useCallback(async () => {
-    if (proyecto === undefined) return;
-    try {
-      setLeidos({ proyecto, lista: await puente.agentes(proyecto), error: null });
-    } catch (e) {
-      setLeidos({ proyecto, lista: [], error: explicar(e) });
-    }
-  }, [puente, proyecto]);
-  useEffect(() => void releer(), [releer]);
-  const suyos = leidos?.proyecto === proyecto ? leidos : null;
-  return { lista: suyos?.lista ?? [], error: suyos?.error ?? null, releer };
+/** Los de cada proyecto: su figura sale en Inicio y en la barra, aunque no sea el elegido. */
+export function useAgentes(puente: Puente, proyectos: number[]) {
+  const [leidos, setLeidos] = useState<Leidos>({});
+  const leer = useCallback(
+    async (proyecto: number) => {
+      const poner = (suyos: Leidos[number]) => setLeidos((l) => ({ ...l, [proyecto]: suyos }));
+      await puente.agentes(proyecto).then((lista) => poner({ lista, error: null }), (e) => poner({ lista: [], error: explicar(e) }));
+    },
+    [puente],
+  );
+  const cuales = proyectos.join(",");
+  useEffect(() => {
+    for (const id of cuales.split(",").filter(Boolean)) void leer(Number(id));
+  }, [leer, cuales]);
+  const de = (proyecto: number) => leidos[proyecto]?.lista ?? [];
+  return { de, enProyecto: (proyecto: number): Agentes => ({ lista: de(proyecto), error: leidos[proyecto]?.error ?? null, releer: () => leer(proyecto) }) };
 }

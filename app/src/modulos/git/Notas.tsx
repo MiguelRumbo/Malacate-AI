@@ -44,7 +44,7 @@ export function Notas({ puente, hilo, notas, releer, envio }: Props) {
             {n.sobre.tipo === "Elemento" && n.sobre.dato.imagen !== null && <Imagen entera leer={puente.imagen} id={n.sobre.dato.imagen} nombre={textos.navegador.foto} />}
             {editando?.id === n.id ? (
               <>
-                <textarea aria-label={t.campo} rows={3} autoFocus value={editando.texto} onChange={(e) => setEditando({ id: n.id, texto: e.target.value })} />
+                <textarea className="entrada" aria-label={t.campo} rows={3} autoFocus value={editando.texto} onChange={(e) => setEditando({ id: n.id, texto: e.target.value })} />
                 <div className="comentario-botones">
                   <Boton onClick={() => setEditando(null)}>{t.cancelar}</Boton>
                   <Boton variante="principal" disabled={!editando.texto.trim()} onClick={() => void hacer(() => puente.cambiarNota(n.id, editando.texto))}>
@@ -72,7 +72,7 @@ export function Notas({ puente, hilo, notas, releer, envio }: Props) {
       <Boton variante="principal" disabled={!envio || ocupado} onClick={() => envio && void hacer(() => puente.enviarNotas(hilo, { ...envio, texto: "" }))}>
         {t.enviar(notas.length)}
       </Boton>
-      {!envio && <p>{t.sinIa}</p>}
+      {!envio && <p className="apoyo">{t.sinIa}</p>}
     </section>
   );
 }

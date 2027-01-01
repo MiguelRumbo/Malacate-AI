@@ -1,11 +1,10 @@
 .caja {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 8px;
-  padding: 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-caja);
-  background: var(--alzado);
+  padding: 15px 15px 7px;
+  border-radius: var(--radio-tarjeta);
 }
 
 .caja:has(textarea:focus-visible) {
@@ -16,50 +15,50 @@
 .caja-texto {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: 16px;
 }
 
 .caja textarea {
   flex: 1;
   min-width: 0;
-  max-height: 200px;
-  padding: 4px 6px;
+  min-height: 32px;
+  max-height: 192px;
+  padding: 0;
   border: 0;
   background: transparent;
-  font-size: 15px;
   font-weight: 400;
-  line-height: 23px;
   resize: none;
   outline: none;
   field-sizing: content;
 }
 
-.caja textarea::placeholder {
-  color: var(--tinta3);
-}
-
 .caja-estado {
-  padding-top: 4px;
-  color: var(--tinta3);
-  font-size: 13px;
-  font-weight: 400;
+  padding: 8px 0;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .caja p {
-  margin: 0 6px;
+  margin: 0;
   color: var(--grana-texto);
-  font-size: 13px;
+  font: var(--t13);
 }
 
 .caja-controles {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  margin-left: -8px;
+}
+
+/* A 8 de una esquina de 24. */
+.caja-controles :is(.boton, .menu-boton) {
+  border-radius: var(--radio-bloque);
 }
 
 .caja-boton {
-  width: var(--alto-boton);
+  width: 40px;
   margin-left: auto;
   padding: 0;
 }

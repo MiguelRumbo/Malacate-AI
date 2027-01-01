@@ -1,100 +1,130 @@
+import { KeyRound, Lock, Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { visible } from "../../ui/BloqueGrana";
+import { Mas } from "../../ui/Mas";
+import { Pantalla, type Marco } from "../../ui/Pantalla";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { Abrir, Clave, Ficha, useBanco } from "./Banco";
 
 const t = textos.banco;
 type Abierta = { que: "nueva" | "maestra" | "olvidada" } | { que: "editar" | "borrar"; id: string } | null;
 
 /** La parte de Ajustes donde la persona guarda sus contraseñas. */
-export function Credenciales({ puente }: { puente: Puente }) {
+export function Credenciales({ puente, marco }: { puente: Puente; marco: Marco }) {
   const { estado, lista, error, hacer } = useBanco(puente);
   const [abierta, setAbierta] = useState<Abierta>(null);
   const cerrar = () => setAbierta(null);
+  const editada = abierta?.que === "editar" ? lista.find((c) => c.id === abierta.id) : undefined;
+  const aLado = estado === "Abierto" && (abierta?.que === "nueva" || abierta?.que === "maestra" || !!editada);
   return (
-    <section className="banco">
-      <h2>{t.titulo}</h2>
-      <p>{t.detalle}</p>
-      {error && <p role="alert">{error}</p>}
-      {estado === "SinCrear" && <Maestra boton={t.crear} alGuardar={(_, nueva) => hacer(() => puente.crearBanco(nueva))} />}
-      {estado === "Cerrado" && (
-        <>
-          <Abrir puente={puente} hacer={hacer} />
-          {abierta?.que === "olvidada" ? (
-            <Seguro pregunta={t.olvidadaPregunta} detalle={t.olvidadaDetalle} si={t.olvidadaSi} alNo={cerrar} alSi={() => void hacer(() => puente.borrarBanco()).then(cerrar)} />
-          ) : (
-            <Boton onClick={() => setAbierta({ que: "olvidada" })}>{t.olvidada}</Boton>
+    <Pantalla
+      {...marco}
+      dato={estado === "Abierto" ? t.cuantas(lista.length) : estado === "Cerrado" ? t.estaCerrado : estado === "SinCrear" ? t.sinBanco : t.titulo}
+      detalle={t.detalle}
+      acciones={
+        estado === "Abierto" && (
+          <>
+            <Mas grupos={[[{ id: "maestra", nombre: t.cambiarMaestra, icono: KeyRound, alElegir: () => setAbierta({ que: "maestra" }) }]]} />
+            <Boton variante="principal" onClick={() => setAbierta({ que: "nueva" })}>
+              <Plus size={16} aria-hidden="true" /> {t.agregarCorto}
+            </Boton>
+          </>
+        )
+      }
+    >
+      <div className={aLado ? "lado-a-lado banco" : "banco"}>
+        <Tarjeta
+          vidrio={estado === "Abierto" ? "medio" : "denso"}
+          titulo={estado === "Abierto" ? t.guardadas : estado === "Cerrado" ? t.abrelo : estado === "SinCrear" ? t.elige : undefined}
+          aparte={
+            estado === "Abierto" && (
+              <Boton onClick={() => void hacer(() => puente.cerrarBanco()).then(cerrar)}>
+                <Lock size={16} aria-hidden="true" /> {t.cerrar}
+              </Boton>
+            )
+          }
+        >
+          {error && <p role="alert">{error}</p>}
+          {estado === "SinCrear" && <Maestra boton={t.crear} alGuardar={(_, nueva) => hacer(() => puente.crearBanco(nueva))} />}
+          {estado === "Cerrado" && (
+            <>
+              <Abrir puente={puente} hacer={hacer} />
+              {abierta?.que === "olvidada" ? (
+                <Seguro pregunta={t.olvidadaPregunta} detalle={t.olvidadaDetalle} si={t.olvidadaSi} alNo={cerrar} alSi={() => void hacer(() => puente.borrarBanco()).then(cerrar)} />
+              ) : (
+                <button type="button" className="enlace" onClick={() => setAbierta({ que: "olvidada" })}>
+                  {t.olvidada}
+                </button>
+              )}
+            </>
           )}
-        </>
-      )}
-      {estado === "Abierto" && (
-        <>
-          <div className="banco-botones">
-            <Boton onClick={() => setAbierta({ que: "nueva" })}>{t.agregar}</Boton>
-            <Boton onClick={() => setAbierta({ que: "maestra" })}>{t.cambiarMaestra}</Boton>
-            <Boton onClick={() => void hacer(() => puente.cerrarBanco()).then(cerrar)}>{t.cerrar}</Boton>
-          </div>
-          {abierta?.que === "nueva" && <Ficha puente={puente} hacer={hacer} alAcabar={cerrar} />}
-          {abierta?.que === "maestra" && (
-            <Maestra
-              cambia
-              boton={t.cambiarMaestra}
-              alCancelar={cerrar}
-              alGuardar={async (vieja, nueva) => {
-                const bien = await hacer(() => puente.cambiarMaestra(vieja, nueva));
-                if (bien) cerrar();
-                return bien;
-              }}
-            />
-          )}
-          {lista.length === 0 ? (
-            <p>{t.vacio}</p>
-          ) : (
-            <ul>
-              {lista.map((c) => (
-                <li key={c.id}>
-                  <div>
-                    <strong>{visible(c.sitio)}</strong>
-                    <span>{visible(c.usuario) || t.sinUsuario}</span>
-                    {c.nota && <span>{visible(c.nota)}</span>}
-                  </div>
-                  <span className="banco-botones">
-                    <Boton aria-label={t.de(t.editar, c.sitio, c.usuario)} onClick={() => setAbierta({ que: "editar", id: c.id })}>
-                      {t.editar}
-                    </Boton>
-                    <Boton aria-label={t.de(t.borrar, c.sitio, c.usuario)} onClick={() => setAbierta({ que: "borrar", id: c.id })}>
-                      {t.borrar}
-                    </Boton>
-                  </span>
-                  {abierta?.que === "editar" && abierta.id === c.id && <Ficha key={c.id} puente={puente} hacer={hacer} una={c} alAcabar={cerrar} />}
-                  {abierta?.que === "borrar" && abierta.id === c.id && (
-                    <Seguro
-                      pregunta={t.borrarPregunta(c.sitio)}
-                      detalle={t.borrarDetalle}
-                      si={t.borrarSi}
-                      alNo={cerrar}
-                      alSi={() => void hacer(() => puente.borrarCredencial(c.id)).then(cerrar)}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </>
-      )}
-      <p>{t.limites}</p>
-    </section>
+          {estado === "Abierto" &&
+            (lista.length === 0 ? (
+              <p className="apoyo">{t.vacio}</p>
+            ) : (
+              <ul className="lista">
+                {lista.map((c) => (
+                  <li key={c.id}>
+                    <Renglon
+                      icono={
+                        <span className="icono">
+                          <KeyRound size={16} aria-hidden="true" />
+                        </span>
+                      }
+                      nombre={visible(c.sitio)}
+                      detalle={[visible(c.usuario) || t.sinUsuario, visible(c.nota)].filter(Boolean).join(". ")}
+                    >
+                      <Mas
+                        etiqueta={t.de(textos.menus.mas, c.sitio, c.usuario)}
+                        grupos={[
+                          [
+                            { id: "editar", nombre: t.editar, alElegir: () => setAbierta({ que: "editar", id: c.id }) },
+                            { id: "borrar", nombre: t.borrar, alElegir: () => setAbierta({ que: "borrar", id: c.id }) },
+                          ],
+                        ]}
+                      />
+                    </Renglon>
+                    {abierta?.que === "borrar" && abierta.id === c.id && (
+                      <Seguro pregunta={t.borrarPregunta(c.sitio)} detalle={t.borrarDetalle} si={t.borrarSi} alNo={cerrar} alSi={() => void hacer(() => puente.borrarCredencial(c.id)).then(cerrar)} />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ))}
+          <p className="apoyo banco-nota">{t.limites}</p>
+        </Tarjeta>
+        {aLado && (
+          <Tarjeta vidrio="denso" titulo={abierta?.que === "nueva" ? t.agregar : abierta?.que === "maestra" ? t.cambiarMaestra : t.editar}>
+            {abierta?.que === "nueva" && <Ficha puente={puente} hacer={hacer} alAcabar={cerrar} />}
+            {editada && <Ficha key={editada.id} puente={puente} hacer={hacer} una={editada} alAcabar={cerrar} />}
+            {abierta?.que === "maestra" && (
+              <Maestra
+                cambia
+                boton={t.cambiarMaestra}
+                alCancelar={cerrar}
+                alGuardar={async (vieja, nueva) => {
+                  const bien = await hacer(() => puente.cambiarMaestra(vieja, nueva));
+                  if (bien) cerrar();
+                  return bien;
+                }}
+              />
+            )}
+          </Tarjeta>
+        )}
+      </div>
+    </Pantalla>
   );
 }
 
 function Seguro({ pregunta, detalle, si, alSi, alNo }: { pregunta: string; detalle: string; si: string; alSi: () => void; alNo: () => void }) {
   return (
-    <div role="alertdialog" className="banco-seguro" aria-label={pregunta}>
+    <div role="alertdialog" className="casilla pregunta-seguro" aria-label={pregunta}>
       <strong>{pregunta}</strong>
       <p>{detalle}</p>
-      <div className="banco-botones">
+      <div>
         <Boton variante="grana" onClick={alSi}>
           {si}
         </Boton>
@@ -122,7 +152,7 @@ function Maestra({ cambia, boton, alGuardar, alCancelar }: { cambia?: boolean; b
   }
   return (
     <form className="banco-forma" onSubmit={(e) => void guardar(e)}>
-      <p>{t.maestraConsejo}</p>
+      <p className="apoyo">{t.maestraConsejo}</p>
       {cambia && <Clave etiqueta={t.maestraVieja} valor={vieja} alCambiar={setVieja} />}
       <Clave etiqueta={cambia ? t.maestraNueva : t.maestra} valor={una} alCambiar={setUna} />
       <Clave etiqueta={t.maestraOtra} valor={otra} alCambiar={setOtra} />

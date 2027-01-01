@@ -50,7 +50,7 @@ Dices qué quieres y la IA del chat principal hace el plan, abre los hilos que h
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/dirige-oscuro.webp">
-  <img src="docs/imagenes/dirige-claro.webp" alt="El chat principal repartió un pedido en tres hilos, con Codex, Claude y OpenCode" width="900">
+  <img src="docs/imagenes/dirige-claro.webp" alt="El chat principal propone repartir un pedido en dos hilos, cada uno con su objetivo" width="900">
 </picture>
 
 </div>
@@ -75,7 +75,7 @@ Cada hilo tiene su objetivo, su IA y su propia copia del código, que puede nace
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/consumo-oscuro.webp">
-  <img src="docs/imagenes/consumo-claro.webp" alt="Pantalla de consumo, con tokens por IA y por día">
+  <img src="docs/imagenes/consumo-claro.webp" alt="Pantalla de consumo, con tokens por hilo y su equivalente por API">
 </picture>
 
 Cuánta cuota queda, cuándo vuelve y en qué se fueron los tokens: por IA, hilo, día, skill o conector.
@@ -101,7 +101,7 @@ Cada IA trabaja con su propio criterio. Encima, Malacate espera tu decisión en 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/aislamiento-oscuro.webp">
-  <img src="docs/imagenes/aislamiento-claro.webp" alt="Ajustes de aislamiento, con cuatro modos de uso">
+  <img src="docs/imagenes/aislamiento-claro.webp" alt="Los permisos de un proyecto: hasta dónde alcanzan las IAs y cuándo preguntan">
 </picture>
 
 El sistema operativo limita qué carpetas y qué sitios alcanza cada IA. Hay cuatro modos por proyecto y un botón para comprobarlo en tu equipo.
@@ -127,10 +127,10 @@ Si no te gustó lo que hizo una IA, regresa los archivos a como estaban. Antes v
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/vigilar-oscuro.webp">
-  <img src="docs/imagenes/vigilar-claro.webp" alt="Un pull request con la vigilancia encendida">
+  <img src="docs/imagenes/vigilar-claro.webp" alt="Un pull request que la IA vigila y corrige si falla una prueba">
 </picture>
 
-Si falla una comprobación, choca o piden cambios, Malacate le escribe al hilo para que lo corrija, hasta 3 veces. No lo une ni lo publica.
+Si falla una comprobación, choca o piden cambios, Malacate le escribe al hilo para que lo corrija, hasta 3 veces. No lo junta ni lo publica.
 
 </td>
 </tr>
@@ -153,7 +153,7 @@ Con <kbd>Ctrl</kbd> <kbd>K</kbd> encuentras proyectos, hilos y lo que se dijo en
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/motores-oscuro.webp">
-  <img src="docs/imagenes/motores-claro.webp" alt="La cuota de las cinco IAs y el orden en que se relevan">
+  <img src="docs/imagenes/motores-claro.webp" alt="Cuánto lleva cada IA y cuándo vuelve">
 </picture>
 
 Ordenas quién sigue a quién. Con OpenCode también usas modelos que corren en tu computadora con Ollama o LM Studio, y otros modelos abiertos. [Cómo empezar](docs/guias/opencode-y-copilot.md).
@@ -174,7 +174,7 @@ Ordenas quién sigue a quién. Con OpenCode también usas modelos que corren en 
 - **Para revisar:** cambios línea por línea, terminal y vista previa con notas.
 - **Para las IAs:** memoria del proyecto, conectores (MCP), skills, un navegador propio y [la ventana de otra app que les prestes](docs/guias/usar-otras-apps.md), como Blender.
 - **Para tu día:** avisos del sistema cuando un hilo termina o te necesita, agenda, y medidores de CPU, GPU, memoria y disco.
-- **Aparte:** banco de contraseñas, y extensiones para Docker y bases de datos.
+- **Aparte:** banco de contraseñas, herramientas para Docker y bases de datos, y una imagen de fondo que sigue la hora del día.
 
 ## Empezar
 
@@ -202,8 +202,8 @@ En Ubuntu 24.04 el aislamiento pide [un permiso más](docs/guias/aislamiento.md#
 ### 3. Tu primer proyecto
 
 1. Pulsa **+** junto a «Proyectos» y elige una carpeta con Git.
-2. En **Motores**, revisa qué IAs puede usar y quién sigue si una se agota.
-3. Escribe qué quieres lograr. Lo que necesite tu decisión aparece en **Te necesita**.
+2. En **Equipo, Quién hace qué**, revisa qué IAs puede usar y quién sigue si una se agota.
+3. Escribe qué quieres lograr. Lo que necesite tu decisión aparece en **Inicio**.
 
 ## Estado
 

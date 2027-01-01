@@ -5,12 +5,12 @@ export function colores(en: Element): ITheme {
   const estilo = getComputedStyle(en);
   const de = (nombre: string) => estilo.getPropertyValue(`--${nombre}`).trim();
   const pares = {
-    background: "hundido",
+    background: "superficie",
     foreground: "tinta",
     cursor: "tinta",
-    cursorAccent: "hundido",
-    selectionBackground: "linea",
-    black: "tinta3",
+    cursorAccent: "superficie",
+    selectionBackground: "seleccion",
+    black: "tinta2",
     red: "grana-texto",
     green: "mas",
     yellow: "claude",
@@ -18,7 +18,7 @@ export function colores(en: Element): ITheme {
     magenta: "grana",
     cyan: "antigravity",
     white: "tinta2",
-    brightBlack: "tinta3",
+    brightBlack: "tinta2",
     brightRed: "grana-texto",
     brightGreen: "mas",
     brightYellow: "claude",

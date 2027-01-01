@@ -1,82 +1,42 @@
-.agentes {
+.agentes-cuerpo.lado-a-lado {
+  --columnas: minmax(0, 25fr) minmax(0, 12fr);
+}
+
+.agentes-izquierda {
+  min-height: 0;
   display: flex;
-  gap: 32px;
-  width: 100%;
-  max-width: calc(var(--columna) + 128px + var(--panel));
-  margin: 0 auto;
-  padding: 24px 24px 0;
-  overflow-wrap: anywhere;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
 }
 
 .agentes-lista {
   flex: 1;
-  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-.agentes + .equipo {
-  max-width: calc(var(--columna) + 128px + var(--panel));
-}
-
-.agentes h1,
-.agentes h2 {
-  margin: 0;
-  font-size: 22px;
-  line-height: 28px;
-}
-
-.agentes h3 {
-  margin: 12px 0 0;
-  font-size: 14px;
-}
-
-.agentes p {
-  margin: 0;
-  color: var(--tinta2);
-  font-weight: 400;
-}
-
-.agentes small {
-  color: var(--tinta3);
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.agentes [role="alert"] {
-  color: var(--grana-texto);
-}
-
-.agentes header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-bottom: 8px;
-}
-
-.agentes ul {
+.agentes-lista ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.agentes-lista ul {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
-  margin-top: 16px;
-}
-
 .agente {
-  position: relative;
   display: flex;
+  position: relative;
   flex-direction: column;
   align-items: center;
   width: 100%;
-  height: 138px;
-  padding: 18px 8px 0;
-  border: 1px solid var(--linea-suave);
+  min-height: 184px;
+  padding: 22px 14px 14px;
+  border: 2px solid transparent;
   border-radius: var(--radio-bloque);
-  background: var(--superficie);
+  background: var(--campo);
+  background-clip: padding-box;
   color: inherit;
   font: inherit;
   text-align: center;
@@ -84,94 +44,65 @@
 }
 
 .agente:hover {
-  border-color: var(--linea);
-  background: var(--alzado);
-}
-
-.agente strong {
-  max-width: 100%;
-  margin-top: 10px;
-  overflow: hidden;
-  font-size: 14px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.agente.agente-teNecesita {
-  border-color: var(--grana);
-  background: var(--grana-velo);
-}
-
-.agente-teNecesita small {
-  color: var(--grana-texto);
-  font-weight: 600;
+  background-color: var(--elegido);
 }
 
 .agente[aria-pressed="true"] {
   border-color: var(--tinta);
-  background: var(--hundido);
-  box-shadow: 0 0 0 0.5px var(--tinta);
+  background-color: var(--elegido);
 }
 
-.agente.apagado {
-  border-style: dashed;
+.agente strong {
+  max-width: 100%;
+  margin-top: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.agente.apagado svg,
-.agente-pausa .agente-figura > svg {
+.agente-ia {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px !important;
+}
+
+.agente .agente-ia {
+  color: var(--tinta);
+}
+
+.agentes .agente-teNecesita small:not(.agente-ia, .agente-cuenta),
+.agentes small.agente-teNecesita {
+  color: var(--grana-texto);
+  font-weight: 700;
+}
+
+.agente.apagado > svg {
   opacity: 0.5;
-}
-
-.agente-figura {
-  position: relative;
-  line-height: 0;
-}
-
-.agente-figura .marca {
-  position: absolute;
-  right: -6px;
-  bottom: -2px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--superficie);
 }
 
 .agentes .agente-cuenta {
   position: absolute;
   top: 8px;
-  right: 10px;
+  right: 16px;
 }
 
-.agente-detalle {
+.agente-cabeza {
   display: flex;
-  flex: 0 0 var(--panel);
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-  padding-left: 24px;
-  border-left: 1px solid var(--linea-suave);
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
 }
 
-.agente-detalle > header {
-  justify-content: flex-start;
-}
-
-.agente-detalle > .equipo-botones {
-  margin-top: 16px;
-}
-
-.agente-instrucciones {
-  white-space: pre-wrap;
-}
-
-.agente-detalle li button {
+.agente-cabeza small {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+.agente-instrucciones,
+.agente-hilo {
   width: 100%;
-  min-height: 36px;
-  padding: 0;
   border: 0;
   background: none;
   color: inherit;
@@ -180,40 +111,42 @@
   cursor: pointer;
 }
 
-.agente-detalle li button > span:nth-child(2),
-.agente-detalle li button > span:only-of-type {
-  flex: 1;
+.agente-instrucciones small {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
-.agente-detalle li button:hover {
-  text-decoration: underline;
-}
-
-.agentes form {
+.agente-hilo small {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  align-items: center;
+  gap: 8px;
 }
 
 .agente-figuras {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
 .agente-figuras legend {
-  margin-bottom: 6px;
+  margin-bottom: 8px;
   padding: 0;
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
 .agente-figuras label {
   position: relative;
-  padding: 7px;
-  border: 1px solid var(--linea-suave);
-  border-radius: var(--radio-boton);
+  padding: 6px;
+  border: 2px solid transparent;
+  border-radius: var(--radio-bloque);
+  background: var(--campo);
+  background-clip: padding-box;
   line-height: 0;
   cursor: pointer;
 }
@@ -228,7 +161,7 @@
 
 .agente-figuras label:has(:checked) {
   border-color: var(--tinta);
-  background: var(--hundido);
+  background-color: var(--elegido);
 }
 
 .agente-figuras label:has(:focus-visible) {
@@ -236,21 +169,24 @@
   outline-offset: 2px;
 }
 
-@media (max-width: 1240px) {
-  .agentes-lista ul {
-    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
-  }
+/* El orden del relevo, en chico. */
+.agentes-orden {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-@media (max-width: 1080px) {
-  .agentes {
-    flex-direction: column;
-  }
+.agentes-orden li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 
-  .agente-detalle {
-    flex-basis: auto;
-    padding: 16px 0 0;
-    border-top: 1px solid var(--linea-suave);
-    border-left: 0;
-  }
+.agentes-abajo .tarjeta-pie {
+  justify-content: flex-end;
+  padding-top: 8px;
 }

@@ -2,39 +2,64 @@
 .vistas {
   display: flex;
   flex: none;
-  gap: 4px;
+  max-width: 100%;
+  border-radius: var(--radio-boton);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.pestanas.vidrio {
+  border-radius: 20px;
+}
+
+.vistas {
+  width: fit-content;
+  background: var(--campo);
 }
 
 .pestanas button,
 .vistas button {
-  min-height: var(--alto-boton-cabecera);
-  padding: 0 9px;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 16px;
   border: 0;
   border-radius: var(--radio-boton);
   background: transparent;
-  color: var(--tinta2);
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.pestanas button[aria-current="page"] {
-  color: var(--tinta);
+/* El borde del vidrio cuenta en los 40. */
+.pestanas.vidrio button {
+  min-height: 38px;
+  border-radius: 20px;
+}
+
+.pestanas button:hover:not([aria-current]),
+.vistas button:hover:not([aria-current]) {
+  background: var(--campo);
+}
+
+.pestanas button[aria-current],
+.vistas button[aria-current] {
+  background: var(--tinta);
+  color: var(--inverso);
   font-weight: 700;
 }
 
-.vistas {
-  gap: 0;
-  padding: 3px;
-  border-radius: var(--radio-bloque);
-  background: var(--hundido);
+.pestanas button:focus-visible,
+.vistas button:focus-visible {
+  outline-offset: -4px;
 }
 
-.vistas button {
-  min-height: 28px;
-  padding: 0 12px;
+.pestanas button[aria-current]:focus-visible,
+.vistas button[aria-current]:focus-visible {
+  outline-color: var(--inverso);
 }
 
-.vistas button[aria-current="page"] {
-  background: var(--alzado);
-  color: var(--tinta);
-  font-weight: 700;
+.vistas button:disabled {
+  cursor: default;
 }

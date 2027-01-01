@@ -2,32 +2,50 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.campo input:is([type="text"], [type="password"]) {
-  width: 100%;
-  min-height: var(--alto-boton);
-  padding: 0 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--alzado);
-  color: inherit;
-  font: inherit;
+.campo > span:first-child,
+.campo > legend,
+.campo > label:first-child {
+  color: var(--tinta2);
+  font: var(--t13);
 }
 
-.campo textarea {
+.campo input:is([type="text"], [type="password"], [type="search"], [type="number"], [type="time"], [type="date"]),
+.campo textarea,
+.campo select,
+.entrada {
   width: 100%;
-  padding: 8px 10px;
+  min-height: var(--alto-boton);
+  padding: 7px 15px;
   border: 1px solid var(--linea);
   border-radius: var(--radio-boton);
-  background: var(--alzado);
-  color: inherit;
-  font: inherit;
+  background: var(--campo);
+  font: var(--t16);
   font-weight: 400;
+}
+
+.campo textarea,
+textarea.entrada {
   resize: vertical;
+}
+
+/* Campos uno tras otro. */
+.formulario {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.campo-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }

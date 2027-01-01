@@ -84,7 +84,7 @@ Riesgo que queda: otro programa de la misma persona puede leer la llave mientras
 
 ## Cómo apagarlo
 
-En Ajustes › ayudantes. Lo revisa `hilos`: apagado, no pide llave, la IA no recibe las herramientas y cada hilo trabaja solo (RNF-06). El servidor queda escuchando, sin ninguna llave que abra.
+En Ajustes, Herramientas, «Ayudantes». Lo revisa `hilos`: apagado, no pide llave, la IA no recibe las herramientas y cada hilo trabaja solo (RNF-06). El servidor queda escuchando, sin ninguna llave que abra.
 
 ## Flujo principal
 

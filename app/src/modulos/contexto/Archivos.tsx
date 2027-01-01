@@ -1,234 +1,207 @@
-import { File, Folder, Link, Pin, X } from "lucide-react";
+import { Pin, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import type { Adjunto, Candidato, Ia, Proyecto } from "../../contratos";
+import type { Adjunto, Candidato, Ia } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
-import "./archivos.css";
+import { Mas } from "../../ui/Mas";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
+import { usePedir } from "./pedir";
 
 const t = textos.archivos;
-const IAS = Object.keys(textos.ias) as Ia[];
-const ICONOS = { Archivo: File, Carpeta: Folder, Enlace: Link };
 const cifra = (n: number) => n.toLocaleString("es-MX");
 const cambiar = (apagadas: Ia[], ia: Ia) => (apagadas.includes(ia) ? apagadas.filter((x) => x !== ia) : [...apagadas, ia]);
 
 type PorAgregar = Candidato & { cual: number; tapar: boolean };
 const listo = (c: PorAgregar) => !c.problema && (c.secretos.length === 0 || c.tapar);
 
-/** Se usa con `key` del proyecto. */
-export function Archivos({ puente, proyecto }: { puente: Puente; proyecto: Proyecto }) {
+const decirlo = (e: unknown) => {
+  const { tipo, dato } = (e ?? {}) as { tipo?: string; dato?: unknown };
+  return tipo === "NoSePuede" ? visible(String(dato)) : ((t.errores as Record<string, string>)[tipo ?? ""] ?? explicar(e));
+};
+
+/** Los archivos, carpetas y enlaces del proyecto. */
+export function useArchivos(puente: Puente, proyecto: number) {
   const [lista, setLista] = useState<Adjunto[] | null>(null);
-  const [porAgregar, setPorAgregar] = useState<PorAgregar[]>([]);
-  const [enlace, setEnlace] = useState<string | null>(null);
-  const [apagadas, setApagadas] = useState<Ia[]>([]);
-  const [quitando, setQuitando] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ocupado, setOcupado] = useState(false);
-
-  const decir = useCallback((e: unknown) => {
-    const { tipo, dato } = (e ?? {}) as { tipo?: string; dato?: unknown };
-    const errores: Record<string, string> = t.errores;
-    setError(tipo === "NoSePuede" ? visible(String(dato)) : (errores[tipo ?? ""] ?? explicar(e)));
-  }, []);
-  const leer = useCallback(() => puente.adjuntos(proyecto.id).then(setLista, decir), [puente, proyecto.id, decir]);
-  useEffect(() => void leer(), [leer]);
-
-  async function pedir(accion: () => Promise<void>) {
-    if (ocupado) return;
-    setOcupado(true);
+  const leer = useCallback(() => {
     setError(null);
-    try {
-      await accion();
-    } catch (e) {
-      await leer();
-      decir(e);
-    }
-    setOcupado(false);
-  }
+    return puente.adjuntos(proyecto).then(setLista, (e) => setError(decirlo(e)));
+  }, [puente, proyecto]);
+  useEffect(() => void leer(), [leer]);
+  const poner = (a: Adjunto) => setLista((l) => (l?.some((x) => x.id === a.id) ? l.map((x) => (x.id === a.id ? a : x)) : [...(l ?? []), a]));
+  return { lista, error, leer, poner, sacar: (id: number) => setLista((l) => l && l.filter((a) => a.id !== id)) };
+}
 
-  const cancelar = () => {
-    setPorAgregar([]);
-    setEnlace(null);
-    setApagadas([]);
-  };
-  const elegir = (carpeta: boolean) =>
-    void pedir(async () => {
-      const elegidos = await puente.elegirParaAdjuntar(carpeta);
-      if (!elegidos.length) return;
-      cancelar();
-      setPorAgregar(elegidos.map((c, cual) => ({ ...c, cual, tapar: false })));
-    });
+type Adjuntos = ReturnType<typeof useArchivos>;
+
+export const queEs = (a: Adjunto) => (a.falta ? t.falta : a.fijado ? t.fijado : t.clase[a.origen.tipo]);
+
+/** Quiénes lo reciben, una por una. */
+const Reciben = ({ ias, apagadas, nombre, alCambiar }: { ias: Ia[]; apagadas: Ia[]; nombre: string; alCambiar: (ia: Ia) => void }) => (
+  <div role="group" aria-label={t.reciben}>
+    <p className="apoyo">{t.reciben}</p>
+    {ias.map((ia) => (
+      <div key={ia} className={`renglon contexto-ia ia-${ia}`}>
+        <span className="renglon-texto">
+          <span>
+            <span className="punto" aria-hidden="true" /> {textos.ias[ia]}
+          </span>
+        </span>
+        <Interruptor etiqueta={t.recibe(textos.ias[ia], nombre)} encendido={!apagadas.includes(ia)} alCambiar={() => alCambiar(ia)} />
+      </div>
+    ))}
+  </div>
+);
+
+type PropsNuevos = { puente: Puente; proyecto: number; ias: Ia[]; que: "Archivo" | "Carpeta" | "Enlace"; adjuntos: Adjuntos; alCerrar: (nuevo: Adjunto | null) => void };
+
+/** Elegir, revisar qué llevan y quién los recibe. Se usa con `key` de cada vez que se abre. */
+export function NuevosArchivos({ puente, proyecto, ias, que, adjuntos, alCerrar }: PropsNuevos) {
+  const [porAgregar, setPorAgregar] = useState<PorAgregar[] | null>(null);
+  const [enlace, setEnlace] = useState("");
+  const [apagadas, setApagadas] = useState<Ia[]>([]);
+  const { ocupado, error, decir, pedir } = usePedir(decirlo);
+
+  useEffect(() => {
+    if (que === "Enlace") return;
+    let vivo = true;
+    puente.elegirParaAdjuntar(que === "Carpeta").then(
+      (elegidos) => {
+        if (!vivo) return;
+        if (elegidos.length) setPorAgregar(elegidos.map((c, cual) => ({ ...c, cual, tapar: false })));
+        else alCerrar(null);
+      },
+      (e) => vivo && decir(e),
+    );
+    return () => void (vivo = false);
+    // Una vez por cada vez que se abre: preguntar otra vez abriría otra ventana del sistema.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const agregar = () =>
     void pedir(async () => {
+      let nuevo: Adjunto | null = null;
       // Los que ya entraron salen de la lista: si uno falla, el resto se puede intentar otra vez.
-      for (const c of porAgregar.filter(listo)) {
-        const nuevo = await puente.adjuntar(proyecto.id, c.cual, c.tapar, apagadas);
-        setLista((l) => [...(l ?? []), nuevo]);
-        setPorAgregar((p) => p.filter((x) => x.cual !== c.cual));
+      for (const c of (porAgregar ?? []).filter(listo)) {
+        nuevo = await puente.adjuntar(proyecto, c.cual, c.tapar, apagadas);
+        adjuntos.poner(nuevo);
+        setPorAgregar((p) => p && p.filter((x) => x.cual !== c.cual));
       }
-      cancelar();
+      alCerrar(nuevo);
     });
   const enlazar = (e: FormEvent) => {
     e.preventDefault();
     void pedir(async () => {
-      const nuevo = await puente.adjuntarEnlace(proyecto.id, enlace ?? "", apagadas);
-      setLista((l) => [...(l ?? []), nuevo]);
-      cancelar();
+      const nuevo = await puente.adjuntarEnlace(proyecto, enlace, apagadas);
+      adjuntos.poner(nuevo);
+      alCerrar(nuevo);
     });
   };
-  const guardar = (a: Adjunto, fijado: boolean, sin: Ia[]) =>
-    void pedir(async () => {
-      const cambiado = await puente.cambiarAdjunto(a.id, fijado, sin);
-      setLista((l) => l && l.map((x) => (x.id === a.id ? cambiado : x)));
-    });
-  const quitar = (id: number) =>
-    void pedir(async () => {
-      setQuitando(null);
-      await puente.quitarAdjunto(id);
-      setLista((l) => l && l.filter((a) => a.id !== id));
-    });
-
-  const buenos = porAgregar.filter(listo).length;
-  const fijados = lista?.filter((a) => a.fijado) ?? [];
-  const quienes = (
-    <div className="archivos-reciben" role="group" aria-label={t.reciben}>
-      <strong>{t.reciben}</strong>
-      {IAS.map((ia) => (
-        <span key={ia} className={`ia-${ia}`}>
-          <span className="punto" aria-hidden="true" />
-          {textos.ias[ia]}
-          <Interruptor etiqueta={textos.ias[ia]} encendido={!apagadas.includes(ia)} alCambiar={() => setApagadas(cambiar(apagadas, ia))} />
-        </span>
-      ))}
-    </div>
-  );
-
-  return (
-    <div className="archivos">
-      <h1>{t.titulo}</h1>
-      <p>{t.detalle(proyecto.nombre)}</p>
-      <div className="archivos-acciones">
-        <Boton variante="principal" aria-disabled={ocupado} onClick={() => elegir(false)}>
-          {t.agregar}
-        </Boton>
-        <Boton aria-disabled={ocupado} onClick={() => elegir(true)}>
-          {t.vincular}
-        </Boton>
-        <Boton onClick={() => (cancelar(), setEnlace(""))}>{t.enlazar}</Boton>
-      </div>
-      {error && (
-        <div className="archivos-error" role="alert">
-          {error} {!lista && <Boton onClick={() => (setError(null), void leer())}>{textos.fallo.reintentar}</Boton>}
-        </div>
-      )}
-
-      {enlace !== null && (
-        <form className="archivos-nuevos" onSubmit={enlazar}>
-          <input autoFocus aria-label={t.campoEnlace} placeholder={t.marcador} value={enlace} onChange={(e) => setEnlace(e.target.value)} />
+  const buenos = porAgregar?.filter(listo).length ?? 0;
+  const quienes = <Reciben ias={ias} apagadas={apagadas} nombre={t.porAgregar} alCambiar={(ia) => setApagadas(cambiar(apagadas, ia))} />;
+  if (que === "Enlace")
+    return (
+      <Tarjeta vidrio="denso" titulo={t.enlazar} nota={t.detalle}>
+        <form className="formulario" onSubmit={enlazar}>
+          <input autoFocus className="entrada" type="text" aria-label={t.campoEnlace} placeholder={t.marcador} value={enlace} onChange={(e) => setEnlace(e.target.value)} />
           {quienes}
-          <div className="archivos-acciones">
+          {error && <p role="alert">{error}</p>}
+          <div className="campo-acciones">
             <Boton type="submit" variante="principal" aria-disabled={ocupado}>
               {t.guardarEnlace}
             </Boton>
-            <Boton onClick={cancelar}>{t.cancelar}</Boton>
+            <Boton onClick={() => alCerrar(null)}>{t.cancelar}</Boton>
           </div>
         </form>
-      )}
-
-      {porAgregar.length > 0 && (
-        <section className="archivos-nuevos" aria-label={t.porAgregar}>
-          <strong>{t.porAgregar}</strong>
-          <ul>
-            {porAgregar.map((c) => {
-              const nombre = visible(c.nombre);
-              const fuera = () => setPorAgregar((p) => p.filter((x) => x.cual !== c.cual));
-              return (
-                <li key={c.cual} className={listo(c) ? undefined : "archivos-grana"}>
-                  <div>
-                    <strong>{c.secretos.length ? t.secreto(nombre) : nombre}</strong>
-                    <small>
-                      {c.problema ??
-                        (c.secretos.length ? `${t.lineas(c.secretos)} ${c.tapar ? t.tapado : t.fuera}` : c.carpeta ? t.Carpeta : c.tokens === null ? t.sinTokens : t.tokens(cifra(c.tokens)))}
-                    </small>
-                  </div>
-                  {!c.problema && c.secretos.length > 0 && !c.tapar && (
-                    <Boton onClick={() => setPorAgregar((p) => p.map((x) => (x.cual === c.cual ? { ...x, tapar: true } : x)))}>{t.tapar}</Boton>
-                  )}
-                  <Boton aria-label={`${t.dejar}: ${nombre}`} title={t.dejar} onClick={fuera}>
-                    <X size={15} aria-hidden="true" />
-                  </Boton>
-                </li>
-              );
-            })}
-          </ul>
-          {quienes}
-          <div className="archivos-acciones">
+      </Tarjeta>
+    );
+  return (
+    <Tarjeta
+      vidrio="denso"
+      className="recorre"
+      titulo={t.porAgregar}
+      nota={t.detalle}
+      aria-label={t.porAgregar}
+      pie={
+        <>
+          {porAgregar && (
             <Boton variante="principal" disabled={!buenos} aria-disabled={ocupado} onClick={agregar}>
               {ocupado ? t.agregando : t.agregarN(buenos)}
             </Boton>
-            <Boton onClick={cancelar}>{t.cancelar}</Boton>
-          </div>
-        </section>
-      )}
-
-      {!lista && !error && <p>{t.cargando}</p>}
-      {lista?.length === 0 && <p>{t.vacio}</p>}
-      {fijados.length > 0 && (
-        <p>
-          <Pin size={14} aria-hidden="true" /> {t.fijados(String(fijados.length), cifra(fijados.reduce((n, a) => n + (a.tokens ?? 0), 0)))}
-        </p>
-      )}
-      <ul>
-        {lista?.map((a) => {
-          const Icono = ICONOS[a.origen.tipo];
-          const nombre = visible(a.nombre);
+          )}
+          <Boton onClick={() => alCerrar(null)}>{t.cancelar}</Boton>
+        </>
+      }
+    >
+      <ul className="lista">
+        {porAgregar?.map((c) => {
+          const nombre = visible(c.nombre);
           return (
-            <li key={a.id}>
-              <Icono size={16} aria-hidden="true" />
-              <div>
-                <strong>{nombre}</strong>
-                <small className={a.falta ? "archivos-falta" : undefined}>
-                  {a.falta ? t.falta : t[a.origen.tipo]}
-                  {a.tokens !== null && ` · ${t.tokens(cifra(a.tokens))}`}
-                  {a.fijado && ` · ${t.fijado}`}
-                </small>
-                {a.origen.tipo === "Carpeta" && <code>{visible(a.origen.dato.ruta)}</code>}
-              </div>
-              <div className="archivos-ias">
-                {IAS.map((ia) => (
-                  <span key={ia} className={`ia-${ia}`}>
-                    <span className="punto" aria-hidden="true" />
-                    <small aria-hidden="true">{textos.ias[ia]}</small>
-                    <Interruptor etiqueta={t.recibe(textos.ias[ia], nombre)} encendido={!a.apagadas.includes(ia)} alCambiar={() => guardar(a, a.fijado, cambiar(a.apagadas, ia))} />
-                  </span>
-                ))}
-              </div>
-              {a.tokens !== null && (
-                <Boton aria-label={`${a.fijado ? t.soltar : t.fijar}: ${nombre}`} title={t.ayudaFijar(cifra(a.tokens))} onClick={() => guardar(a, !a.fijado, a.apagadas)}>
-                  {a.fijado ? t.soltar : t.fijar}
+            <li key={c.cual} className={`contexto-nuevo ${listo(c) ? "" : "contexto-secreto"}`}>
+              <div className="renglon">
+                <span className="renglon-texto">
+                  <span>{c.secretos.length ? t.secreto(nombre) : nombre}</span>
+                  <small>{c.problema ?? (c.secretos.length ? `${t.lineas(c.secretos)} ${c.tapar ? t.tapado : t.fuera}` : c.carpeta ? t.Carpeta : c.tokens === null ? t.sinTokens : t.tokens(cifra(c.tokens)))}</small>
+                </span>
+                <Boton className="boton-icono" aria-label={`${t.dejar}: ${nombre}`} title={t.dejar} onClick={() => setPorAgregar((p) => p && p.filter((x) => x.cual !== c.cual))}>
+                  <X size={16} aria-hidden="true" />
                 </Boton>
-              )}
-              <Boton aria-label={`${t.quitar}: ${nombre}`} title={t.quitar} onClick={() => setQuitando(a.id)}>
-                <X size={15} aria-hidden="true" />
-              </Boton>
-              {quitando === a.id && (
-                <div className="archivos-seguro">
-                  {t.seguro}
-                  <Boton variante="grana" onClick={() => quitar(a.id)}>
-                    {t.si}
-                  </Boton>
-                  <Boton autoFocus onClick={() => setQuitando(null)}>
-                    {t.no}
-                  </Boton>
-                </div>
-              )}
+              </div>
+              {!c.problema && c.secretos.length > 0 && !c.tapar && <Boton onClick={() => setPorAgregar((p) => p && p.map((x) => (x.cual === c.cual ? { ...x, tapar: true } : x)))}>{t.tapar}</Boton>}
             </li>
           );
         })}
       </ul>
-      {!!lista?.length && <p className="archivos-nota">{t.nota}</p>}
-    </div>
+      {porAgregar && quienes}
+      {error && <p role="alert">{error}</p>}
+    </Tarjeta>
+  );
+}
+
+/** Se usa con `key` del archivo. */
+export function DetalleArchivo({ puente, adjunto: a, ias, adjuntos }: { puente: Puente; adjunto: Adjunto; ias: Ia[]; adjuntos: Adjuntos }) {
+  const [quitando, setQuitando] = useState(false);
+  const { ocupado, error, pedir } = usePedir(decirlo);
+  const nombre = visible(a.nombre);
+  const releer = () => void adjuntos.leer();
+  const guardar = (fijado: boolean, sin: Ia[]) => void pedir(async () => adjuntos.poner(await puente.cambiarAdjunto(a.id, fijado, sin)), releer);
+  return (
+    <Tarjeta
+      vidrio="denso"
+      className="recorre"
+      titulo={nombre}
+      nota={`${a.falta ? t.falta : t[a.origen.tipo]}${a.tokens !== null ? `, ${t.tokens(cifra(a.tokens))}` : ""}`}
+      aparte={<Mas grupos={[[{ id: "quitar", nombre: t.quitar, icono: Trash2, alElegir: () => setQuitando(true) }]]} />}
+    >
+      {quitando && (
+        <div className="casilla pregunta-seguro">
+          <p>{t.seguro}</p>
+          <div>
+            <Boton variante="grana" disabled={ocupado} onClick={() => void pedir(async () => (await puente.quitarAdjunto(a.id), adjuntos.sacar(a.id)), releer)}>
+              {t.si}
+            </Boton>
+            <Boton autoFocus onClick={() => setQuitando(false)}>
+              {t.no}
+            </Boton>
+          </div>
+        </div>
+      )}
+      {a.origen.tipo === "Carpeta" && <code className="comando">{visible(a.origen.dato.ruta)}</code>}
+      <div title={t.nota}>
+        <Reciben ias={ias} apagadas={a.apagadas} nombre={nombre} alCambiar={(ia) => guardar(a.fijado, cambiar(a.apagadas, ia))} />
+      </div>
+      {a.tokens !== null && (
+        <>
+          <hr className="linea" />
+          <Renglon icono={<Pin size={16} aria-hidden="true" />} nombre={t.fijar} detalle={t.ayudaFijar(cifra(a.tokens))}>
+            <Interruptor etiqueta={`${t.fijar}: ${nombre}`} encendido={a.fijado} disabled={ocupado} alCambiar={() => guardar(!a.fijado, a.apagadas)} />
+          </Renglon>
+        </>
+      )}
+      {error && <p role="alert">{error}</p>}
+    </Tarjeta>
   );
 }

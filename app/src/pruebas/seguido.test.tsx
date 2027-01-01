@@ -16,7 +16,7 @@ test("RF-116: rf_116_lo_agregado_se_ve_dentro_de_la_respuesta", async () => {
       ev(5, { tipo: "Fin" }),
     ],
   });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const suyo = await screen.findByText("que lleve la fecha");
   expect(screen.getByText(t.agregado)).toBeTruthy();
   const texto = document.body.textContent!;
@@ -28,6 +28,6 @@ test("RF-116: rf_116_lo_agregado_se_ve_dentro_de_la_respuesta", async () => {
 test("RF-116: rf_116_lo_escrito_mientras_trabaja_dice_que_le_llega", async () => {
   const { puente } = doble({ estado: { tipo: "Trabajando" }, eventos: [ev(1, { tipo: "Mensaje", dato: "haz el recibo" })] });
   puente.cola.mockResolvedValue([{ id: 9, autor: "Persona", envio: { texto: "que lleve la fecha", ia: null, modelo: null, esfuerzo: null, modo: "Auto" } }]);
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   expect(await screen.findByText(t.enCola)).toBeTruthy();
 });

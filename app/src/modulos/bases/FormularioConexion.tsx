@@ -5,6 +5,7 @@ import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
 import { Pestanas } from "../../ui/Pestanas";
+import { Renglon } from "../../ui/Tarjeta";
 import "../../ui/Campo.css";
 import { explicarBases } from "./explicar";
 import { cifradoUsual, claseDe, PUERTOS, type Clase } from "./palabras";
@@ -76,8 +77,7 @@ export function FormularioConexion({ puente, conexion, alGuardar, alCancelar }: 
   );
 
   return (
-    <form className="bases-form" onSubmit={(e) => void guardar(e)}>
-      <h2>{conexion?.ficha.nombre ?? t.nueva}</h2>
+    <form className="formulario bases-form" onSubmit={(e) => void guardar(e)}>
       <Pestanas juntas etiqueta={t.clase} opciones={CLASES} valor={clase} alElegir={setClase} />
       {texto(t.nombre, nombre, setNombre, t.nombreEjemplo, { autoFocus: true, maxLength: 60 })}
       {enServidor && (
@@ -103,7 +103,7 @@ export function FormularioConexion({ puente, conexion, alGuardar, alCancelar }: 
       )}
       {clase === "Dynamo" && (
         <>
-          <p>{t.dynamoDetalle}</p>
+          <p className="apoyo">{t.dynamoDetalle}</p>
           {texto(t.perfil, dynamo.perfil, (perfil) => setDynamo({ ...dynamo, perfil }), t.perfilVacio, { list: "bases-perfiles" })}
           <datalist id="bases-perfiles">
             {perfiles.map((p) => (
@@ -114,13 +114,11 @@ export function FormularioConexion({ puente, conexion, alGuardar, alCancelar }: 
           {texto(t.local, dynamo.local, (local) => setDynamo({ ...dynamo, local }), t.localEjemplo)}
         </>
       )}
-      <div className="bases-interruptor">
+      <Renglon nombre={t.soloLectura} detalle={!soloLectura ? t.conCambiosDetalle : clase === "Dynamo" ? t.soloLecturaDynamo : t.soloLecturaDetalle}>
         <Interruptor etiqueta={t.soloLectura} encendido={soloLectura} alCambiar={() => setSoloLectura(!soloLectura)} />
-        <span>{t.soloLectura}</span>
-      </div>
-      <p>{!soloLectura ? t.conCambiosDetalle : clase === "Dynamo" ? t.soloLecturaDynamo : t.soloLecturaDetalle}</p>
+      </Renglon>
       {error && <p role="alert">{error}</p>}
-      <div className="partida-botones">
+      <div className="campo-acciones">
         <Boton type="submit" variante="principal" disabled={!listo || ocupado}>
           {t.guardar}
         </Boton>

@@ -22,7 +22,7 @@ test("RF-109: la sugerencia se ofrece y no se guarda sola", async () => {
 
 test("RF-109: la conversación dice qué corrió y por qué falló", async () => {
   const { puente } = doble({ eventos: [ev(1, { tipo: "Mensaje", dato: "hola" }), ev(2, { tipo: "Prepara", dato: "npm ci" }), ev(3, { tipo: "Preparada", dato: { falla: "sin red" } })] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   expect(await screen.findByText("npm ci")).toBeTruthy();
   expect(screen.getByText(t.fallo)).toBeTruthy();
   expect(screen.getByText("sin red")).toBeTruthy();

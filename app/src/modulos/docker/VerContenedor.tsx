@@ -1,11 +1,14 @@
+import { Pause } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { Contenedor, MedidaDocker, OrdenDocker, SalidaDocker } from "../../contratos";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
 import { visible } from "../../ui/BloqueGrana";
+import { Mas } from "../../ui/Mas";
 import { Pestanas } from "../../ui/Pestanas";
 import { Prestar } from "../../ui/Prestar";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { useRepetir } from "../../ui/useRepetir";
 import "../../ui/Campo.css";
 import { explicarDocker } from "./explicar";
@@ -42,52 +45,45 @@ export function VerContenedor({ puente, contenedor: c, medida, alCambiar }: Prop
     void hacer(() => puente.dockerMover(c.id, orden));
   }
 
+  const mas = ORDENES[c.marcha].slice(2);
   return (
-    <>
-      <h2>{c.nombre}</h2>
-      <dl className="partida-datos">
-        <dt>{t.estado}</dt>
-        <dd>
-          {t.marcha[c.marcha]} <small>{c.detalle}</small>
-        </dd>
-        <dt>{t.imagen}</dt>
-        <dd>{c.imagen}</dd>
-        {c.puertos && (
-          <>
-            <dt>{t.puertos}</dt>
-            <dd>{c.puertos}</dd>
-          </>
-        )}
-        {corre && medida && (
-          <>
-            <dt>{t.uso}</dt>
-            <dd>{t.usoDe(medida.cpu, medida.memoria)}</dd>
-          </>
-        )}
-      </dl>
-      {quitando ? (
-        <div className="partida-seguro">
-          <strong>{t.seguroQuitar(c.nombre)}</strong>
-          <div className="partida-botones">
-            <Boton onClick={() => mover("Quitar")}>{t.siQuitar}</Boton>
-            <Boton onClick={() => setQuitando(false)}>{t.conservar}</Boton>
-          </div>
-        </div>
-      ) : (
-        <div className="partida-botones">
-          {ORDENES[c.marcha].map((orden) => (
+    <Tarjeta
+      vidrio="denso"
+      aria-label={c.nombre}
+      titulo={c.nombre}
+      nota={[c.puertos && t.puertos(c.puertos), corre && medida ? t.usoDe(medida.cpu, medida.memoria) : c.detalle].filter(Boolean).join(". ")}
+      aparte={
+        <div className="campo-acciones">
+          {ORDENES[c.marcha].slice(0, 2).map((orden) => (
             <Boton key={orden} variante={orden === "Encender" || orden === "Seguir" ? "principal" : "secundario"} disabled={ocupado} onClick={() => mover(orden)}>
               {t.ordenes[orden]}
             </Boton>
           ))}
-          {ocupado && <small role="status">{t.haciendo}</small>}
+          <Mas grupos={[mas.map((orden) => ({ id: orden, nombre: t.ordenes[orden], icono: Pause, apagada: ocupado, alElegir: () => mover(orden) }))]} />
+        </div>
+      }
+      pie={<Prestar valor={c.ia} alElegir={(acceso) => void hacer(() => puente.dockerPrestar(c.id, acceso))} />}
+    >
+      {quitando && (
+        <div className="casilla pregunta-seguro">
+          <p>{t.seguroQuitar(c.nombre)}</p>
+          <div>
+            <Boton variante="grana" onClick={() => mover("Quitar")}>
+              {t.siQuitar}
+            </Boton>
+            <Boton autoFocus onClick={() => setQuitando(false)}>
+              {t.conservar}
+            </Boton>
+          </div>
         </div>
       )}
       {error && <p role="alert">{error}</p>}
-      <Pestanas etiqueta={c.nombre} opciones={VISTAS} valor={vista} alElegir={setVista} />
+      <div className="docker-partes">
+        <Pestanas juntas etiqueta={c.nombre} opciones={VISTAS} valor={vista} alElegir={setVista} />
+        {ocupado && <small role="status">{t.haciendo}</small>}
+      </div>
       {vista === "registros" ? <Registros puente={puente} contenedor={c.id} corre={corre} /> : <Ejecutar puente={puente} contenedor={c.id} corre={corre} />}
-      <Prestar valor={c.ia} alElegir={(acceso) => void hacer(() => puente.dockerPrestar(c.id, acceso))} />
-    </>
+    </Tarjeta>
   );
 }
 
@@ -118,6 +114,7 @@ function Registros({ puente, contenedor, corre }: { puente: Puente; contenedor: 
   return (
     <pre
       ref={caja}
+      className="comando recorre docker-salida"
       tabIndex={0}
       aria-label={t.vistas.registros}
       onScroll={({ currentTarget: e }) => {
@@ -149,10 +146,7 @@ function Ejecutar({ puente, contenedor, corre }: { puente: Puente; contenedor: s
   return (
     <form className="docker-orden" onSubmit={(e) => void correr(e)}>
       <div>
-        <label className="campo">
-          <span>{t.orden}</span>
-          <input type="text" spellCheck={false} autoComplete="off" placeholder={t.ordenEjemplo} value={orden} onChange={(e) => setOrden(e.target.value)} />
-        </label>
+        <input className="entrada" type="text" spellCheck={false} autoComplete="off" aria-label={t.orden} placeholder={t.ordenEjemplo} value={orden} onChange={(e) => setOrden(e.target.value)} />
         <Boton type="submit" variante="principal" disabled={corriendo || orden.trim() === ""}>
           {corriendo ? t.ejecutando : t.ejecutar}
         </Boton>
@@ -162,7 +156,7 @@ function Ejecutar({ puente, contenedor, corre }: { puente: Puente; contenedor: s
       {salida && (
         <>
           <small role="status">{t.acabo(salida.codigo)}</small>
-          {salida.texto.trim() === "" ? <p>{t.sinSalida}</p> : <pre tabIndex={0}>{visible(salida.texto)}</pre>}
+          {salida.texto.trim() === "" ? <p>{t.sinSalida}</p> : <pre tabIndex={0} className="comando recorre docker-salida">{visible(salida.texto)}</pre>}
         </>
       )}
     </form>

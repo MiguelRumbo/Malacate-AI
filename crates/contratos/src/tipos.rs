@@ -4,7 +4,7 @@ use crate::actualizaciones::{ErrorActualizar, VersionNueva};
 use crate::agenda::*;
 use crate::agentes::*;
 use crate::aislamiento::{Comprobado, ErrorAislamiento, Intento, Nivel, Proteccion, Restricciones, Soporte, Truco};
-use crate::ajustes::{Ajustes, Apariencia, Fondo};
+use crate::ajustes::{Ajustes, Apariencia, DeLaNube, Fondo, Hora, Mandado, Vidrio};
 use crate::aprendizaje::{
     Ajuste, Aprendido, Conteo, ErrorAprendizaje, Preferida, Que as QueAprendio, Situacion as SituacionDeAjuste,
 };
@@ -37,7 +37,6 @@ use crate::instrucciones::{
     QueDice,
 };
 use crate::navegador::*;
-use crate::nube::{ErrorNube, Mandado, PorEncargar, PorMandar};
 use crate::pipelines::{
     Causa as CausaDeCorrida, Como as ComoAcabo, Corrida, Encargo as EncargoDePipeline, ErrorPipelines, EstadoCorrida,
     Falta as FaltaEnCorrida, Hecho as PasoHecho, Parada, Paso as PasoDePipeline, Pipeline, Receta,
@@ -61,10 +60,7 @@ fn tipos_de_pantalla_al_dia() {
     let tipos = declarar![
         VersionNueva,
         ErrorActualizar,
-        ErrorNube,
         Mandado,
-        PorEncargar,
-        PorMandar,
         Ia,
         Modelo,
         Consumo,
@@ -77,6 +73,9 @@ fn tipos_de_pantalla_al_dia() {
         ErrorPermisos,
         Apariencia,
         Fondo,
+        Hora,
+        Vidrio,
+        DeLaNube,
         Ajustes,
         ClaseRegla,
         PasoWeb,

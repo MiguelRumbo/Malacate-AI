@@ -307,7 +307,7 @@ function piezas({ eventos, puente, seguido, plegado, deOtraIa, nombreModelo, Lin
       <details key="hecho" className="turno-plegado">
         <summary>
           {resumen(eventos, hechas.map((h) => h.que))}
-          <ChevronRight size={14} aria-hidden="true" />
+          <ChevronRight size={16} aria-hidden="true" />
         </summary>
         <div>{hechas.map((h) => h.linea)}</div>
       </details>

@@ -5,6 +5,7 @@ import { App } from "../App";
 import type { DeFuera, Hilo } from "../contratos";
 import { textos } from "../textos/es";
 import { doble, ev, hiloAparte } from "./doble";
+import { delMenu } from "./manos";
 
 const t = textos.traer;
 
@@ -31,7 +32,7 @@ async function abrir(datos: Parameters<typeof doble>[0] = {}) {
   const usuario = userEvent.setup();
   const todo = doble(datos);
   todo.puente.deFuera.mockResolvedValue(FUERA);
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: textos.pestanas.trabajo }));
   return { usuario, ...todo };
 }
@@ -40,15 +41,14 @@ const casilla = (nombre: RegExp) => screen.getByRole<HTMLInputElement>("checkbox
 
 test("rf_118_solo_se_leen_al_pedirlo_y_se_ve_de_quien_es_cada_una", async () => {
   const { usuario, puente } = await abrir();
-  expect(await screen.findByRole("button", { name: t.boton })).toBeTruthy();
   expect(puente.deFuera).not.toHaveBeenCalled();
-  await usuario.click(screen.getByRole("button", { name: t.boton }));
+  await delMenu(t.boton);
   const sinDuenio = within(await screen.findByRole("region", { name: t.sinDuenio }));
   expect(sinDuenio.getAllByRole("checkbox")).toHaveLength(2);
-  expect(sinDuenio.getByText("/tmp/borrador")).toBeTruthy();
-  expect(sinDuenio.getByText(t.tambien("Blog"))).toBeTruthy();
+  expect(sinDuenio.getByText(/\/tmp\/borrador/)).toBeTruthy();
+  expect(sinDuenio.getByText(new RegExp(t.tambien("Blog")))).toBeTruthy();
   expect(screen.getByText(t.ajenas(4))).toBeTruthy();
-  expect(screen.getByText(t.noDeja("Antigravity"))).toBeTruthy();
+  expect(screen.getByText(new RegExp(t.noDeja("Antigravity")))).toBeTruthy();
   expect(screen.getByText(/No pude leer la base/)).toBeTruthy();
   expect(casilla(/^Ya traída/).disabled).toBe(true);
   // Un nombre con caracteres invisibles se ve como es.
@@ -61,7 +61,7 @@ test("rf_118_solo_se_leen_al_pedirlo_y_se_ve_de_quien_es_cada_una", async () => 
 
 test("rf_118_se_ve_antes_de_traerla_y_lo_que_no_entro_dice_por_que", async () => {
   const { usuario, puente } = await abrir();
-  await usuario.click(await screen.findByRole("button", { name: t.boton }));
+  await delMenu(t.boton);
   puente.asomarse.mockResolvedValue({ mensajes: 3, primero: "Arregla el cobro", ultimo: "Ya cobra" });
   await usuario.click(await screen.findByRole("button", { name: `${t.ver}: El cobro` }));
   expect(puente.asomarse).toHaveBeenCalledWith(1, { ia: "Claude", id: "b" });
@@ -71,7 +71,7 @@ test("rf_118_se_ve_antes_de_traerla_y_lo_que_no_entro_dice_por_que", async () =>
   puente.traer.mockResolvedValue({ hilos: [hiloAparte()], fallas: [[{ ia: "Codex", id: "d" }, { tipo: "NoSeLee", dato: "Ya no está" }]] });
   await usuario.click(screen.getByRole("button", { name: t.traer(2) }));
   expect(puente.traer).toHaveBeenCalledWith(1, [{ ia: "Claude", id: "b" }, { ia: "Codex", id: "d" }]);
-  expect((await screen.findByRole("status", { name: "" })).textContent).toContain(t.hechas(1));
+  expect(await screen.findByText(t.hechas(1))).toBeTruthy();
   expect(screen.getByText("Suelta: Ya no está")).toBeTruthy();
 });
 
@@ -81,9 +81,8 @@ test("rf_118_la_traida_se_lee_como_un_hilo_y_solo_ofrece_lo_que_puede", async ()
   puente.historia.mockImplementation(async (hilo: number) => (hilo === 30 ? [ev(1, { tipo: "Mensaje", dato: "Arregla el cobro" }), ev(2, { tipo: "Texto", dato: "Ya cobra" }), ev(3, { tipo: "Traida", dato: { ia: "Codex", carpeta: "/casa/tienda", recortados: 2 } })] : []));
   await usuario.click(await screen.findByRole("button", { name: /^Pago con tarjeta/ }));
   expect(await screen.findByText(t.nota("Codex", "/casa/tienda", 2))).toBeTruthy();
-  expect(screen.getByText(t.cabecera)).toBeTruthy();
-  expect(screen.queryByRole("button", { name: textos.panel.ver })).toBeNull();
-  expect(screen.queryByRole("button", { name: textos.abrirHilo.entregar })).toBeNull();
-  await act(async () => usuario.click(screen.getByRole("button", { name: t.quitar })));
+  expect(screen.queryByRole("button", { name: textos.entregar.boton })).toBeNull();
+  expect(screen.queryByRole("button", { name: textos.panel.partes.cambios })).toBeNull();
+  await act(async () => delMenu(t.quitar));
   expect(puente.borrarHilo).toHaveBeenCalledWith(30);
 });

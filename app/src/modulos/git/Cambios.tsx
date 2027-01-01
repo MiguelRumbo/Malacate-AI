@@ -1,20 +1,21 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, FileText, ListOrdered, WrapText } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import type { Cambio, Cambios as Lista, Detalle, Envio, Ia, Linea, Nota, Periodo, Revisor } from "../../contratos";
+import type { Cambio, Cambios as Lista, Detalle, Envio, Linea, Nota, Periodo, Recorrida } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Codigo, numeroDe, useAjuste } from "../../ui/Codigo";
 import { Cuenta } from "../../ui/Cuenta";
 import { Menu } from "../../ui/Menu";
-import { Pestanas } from "../../ui/Pestanas";
-import { Codigo, numeroDe, useAjuste } from "../../ui/Codigo";
-import { Deshacer } from "./Deshacer";
+import { Comparadas, useCapturas } from "../../ui/Recorrido";
+import { Tarjeta } from "../../ui/Tarjeta";
+import { ArchivosHilo } from "./ArchivosHilo";
 import { Notas } from "./Notas";
-import { ElRecorrido } from "./ElRecorrido";
 import "./cambios.css";
 
 const t = textos.cambios;
+const r = textos.recorrido;
 const POR_PAGINA = 200;
 
 type Props = {
@@ -29,104 +30,196 @@ type Props = {
   error: string | null;
   /** Con qué IA y modo salen las notas. `null`: ninguna sirve ahora. */
   envio: Omit<Envio, "texto"> | null;
-  /** Los que traen las CLI de este proyecto. Vacío: no se ofrecen. */
-  revisores: { ia: Ia; cual: Revisor }[];
   /** Otra lectura de `cambios` cambia esto: el archivo abierto se vuelve a leer. */
   version: number;
   /** Una IA trabaja en él. */
   ocupado: boolean;
-  releer: () => void;
 };
 
-/** Se usa con `key` del hilo. */
-export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, revisores, version, ocupado, releer }: Props) {
-  // `null`: la persona no ha tocado ninguno y se ve el primero.
-  const [abiertos, setAbiertos] = useState<string[] | null>(null);
-  const { ajustar, boton } = useAjuste();
+/** Qué se ve a la izquierda: los pasos contados, los archivos que cambiaron o la copia entera. */
+type Modo = "pasos" | "archivos" | "copia";
+
+/** Lo que cambió, a la izquierda; cómo cambió, a la derecha. Se usa con `key` del hilo. */
+export function Cambios({ puente, hilo, principal, periodo, alPeriodo, cambios, error, envio, version, ocupado }: Props) {
+  const [pedido, setPedido] = useState<Modo | null>(null);
+  const [paso, setPaso] = useState(0);
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const { ajustar, cambiar } = useAjuste();
   const [fallo, setFallo] = useState<string | null>(null);
   const [notas, setNotas] = useState<Nota[]>([]);
   const [cuantos, setCuantos] = useState(POR_PAGINA);
+  const [hecho, setHecho] = useState<Recorrida | null>(null);
+  const [pidiendo, setPidiendo] = useState(false);
+  const capturas = useCapturas(puente.capturas, hilo, version);
 
   const archivos = cambios?.archivos ?? [];
-  const vistos = abiertos ?? archivos.slice(0, 1).map((a) => a.ruta);
+  const pasos = hecho?.recorrido.pasos ?? [];
+  const modo = pedido ?? (pasos.length && periodo !== "SinGuardar" ? "pasos" : "archivos");
+  const ruta = abierto !== null && archivos.some((a) => a.ruta === abierto) ? abierto : (archivos[0]?.ruta ?? null);
 
   const leerNotas = useCallback(() => puente.notas(hilo).then(setNotas), [puente, hilo]);
   useEffect(() => void leerNotas().catch((e) => setFallo(explicar(e))), [leerNotas]);
+  useEffect(() => void puente.recorrido(hilo).then(setHecho, () => {}), [puente, hilo, version, ocupado]);
 
-  function revisar(id: string) {
-    const { ia, cual } = revisores.find((r) => `${r.ia} ${r.cual}` === id)!;
+  async function contar() {
+    setPidiendo(true);
     setFallo(null);
-    // Solo mira, en Plan. El texto es para la IA que releve si esa se queda sin cuota.
-    puente.enviar(hilo, { texto: t.revisar.pedido[cual], ia, modelo: null, esfuerzo: null, modo: "Plan", tarea: "Revisar", revisor: cual }).catch((e) => setFallo(explicar(e)));
+    try {
+      await puente.pedirRecorrido(hilo);
+    } catch (e) {
+      setFallo(explicar(e));
+    }
+    setPidiendo(false);
   }
 
-  const opciones = (principal ? (["UltimoTurno", "SinGuardar"] as const) : (["UltimoTurno", "TodoElHilo", "SinGuardar"] as const)).map((id) => ({ id, nombre: t.periodos[id] }));
-  const suma = (cual: "mas" | "menos") => archivos.reduce((n, a) => n + (a[cual] ?? 0), 0);
+  const verArchivo = (suya: Cambio) => <Archivo key={`${periodo} ${suya.ruta}`} puente={puente} hilo={hilo} periodo={periodo} cambio={suya} version={version} ajustar={ajustar} envio={envio} alAnotar={leerNotas} />;
+  const ajuste = (
+    <Boton className="boton-icono boton-liso" aria-pressed={ajustar} aria-label={t.ajustar} title={t.ajustarDetalle} onClick={cambiar}>
+      <WrapText size={16} aria-hidden="true" />
+    </Boton>
+  );
+  const titulo = (suya: Cambio) => (
+    <header className="cambios-cual">
+      <FileText size={16} aria-hidden="true" />
+      <h2>
+        <code title={visible(suya.ruta)}>{visible(suya.ruta)}</code>
+      </h2>
+      {suya.clase !== "Cambiado" && <small>{t.clases[suya.clase]}</small>}
+      <Cuenta {...suya} />
+      {ajuste}
+    </header>
+  );
+
+  if (modo === "copia") return <ArchivosHilo puente={puente} hilo={hilo} cambios={archivos} version={version} alVolver={() => setPedido(null)} />;
+
+  const opciones = (principal ? (["UltimoTurno", "SinGuardar"] as const) : (["TodoElHilo", "UltimoTurno", "SinGuardar"] as const)).map((id) => ({ id, nombre: t.periodos[id] }));
+  const elPaso = pasos[Math.min(paso, pasos.length - 1)];
+  const suyos = elPaso ? elPaso.archivos.map((d) => archivos.find((a) => a.ruta === d.ruta)).filter((a): a is Cambio => !!a) : [];
+  const abiertoAhora = archivos.find((a) => a.ruta === ruta);
   return (
-    <div className="cambios">
-      <div className="cambios-cabecera">
-        <Pestanas<Periodo> juntas etiqueta={t.desde} opciones={opciones} valor={periodo} alElegir={alPeriodo} />
-        {archivos.length > 0 && boton}
-        <Cuenta mas={suma("mas")} menos={suma("menos")} />
-      </div>
-      <Deshacer puente={puente} hilo={hilo} ocupado={ocupado} version={version} alCambiar={releer} />
-      {error ? <p role="alert">{error}</p> : !cambios ? <p>{t.leyendo}</p> : !archivos.length && <p>{t.vacio}</p>}
-      {archivos.length > 0 && (
-        <ElRecorrido
-          puente={puente}
-          hilo={hilo}
-          version={version}
-          ocupado={ocupado}
-          alAbrir={({ ruta }) => {
-            const suya = archivos.findIndex((a) => a.ruta === ruta);
-            if (suya < 0) return setFallo(t.noEsta(visible(ruta)));
-            setCuantos((n) => Math.max(n, suya + 1));
-            setAbiertos([...new Set([...vistos, ruta])]);
-            requestAnimationFrame(() => document.getElementById(`cambio-${suya}`)?.scrollIntoView({ block: "start" }));
-          }}
-        />
-      )}
-      {archivos.length > 0 && revisores.length > 0 && (
-        <Menu
-          etiqueta={t.revisar.etiqueta}
-          rotulo={t.revisar.etiqueta}
-          valor=""
-          opciones={revisores.map(({ ia, cual }) => ({ id: `${ia} ${cual}`, ia, nombre: t.revisar.nombre(textos.ias[ia], cual), detalle: t.revisar.detalle }))}
-          alElegir={revisar}
-        />
-      )}
-      {archivos.length > 0 && (
-        <ul className="cambios-lista por-archivo" aria-label={t.archivos}>
-          {archivos.slice(0, cuantos).map((a, i) => (
-            <li key={a.ruta} id={`cambio-${i}`}>
-              <button
-                type="button"
-                aria-expanded={vistos.includes(a.ruta)}
-                onClick={() => setAbiertos(vistos.includes(a.ruta) ? vistos.filter((v) => v !== a.ruta) : [...vistos, a.ruta])}
-              >
-                <ChevronRight className="cambios-flecha" size={14} aria-hidden="true" />
-                <code title={visible(a.ruta)}>{visible(a.ruta)}</code>
-                {a.clase !== "Cambiado" && <small>{t.clases[a.clase]}</small>}
-                <Cuenta {...a} />
+    <div className="lado-a-lado siempre cambios">
+      <Tarjeta
+        titulo={modo === "pasos" ? r.cuantos(pasos.length) : cambios ? t.cuantos(cambios.total) : t.leyendo}
+        aparte={<Menu etiqueta={t.desde} valor={periodo} opciones={opciones} alElegir={(id) => alPeriodo(id as Periodo)} />}
+        pie={
+          <>
+            {modo === "pasos" ? (
+              <button type="button" className="enlace" onClick={() => setPedido("archivos")}>
+                {t.verTodos} <ChevronRight size={16} aria-hidden="true" />
               </button>
-              {vistos.includes(a.ruta) && (
-                <Archivo key={periodo} puente={puente} hilo={hilo} periodo={periodo} cambio={a} version={version} ajustar={ajustar} envio={envio} alAnotar={leerNotas} />
+            ) : (
+              <>
+                {pasos.length > 0 ? (
+                  <button type="button" className="enlace" onClick={() => setPedido("pasos")}>
+                    <ListOrdered size={16} aria-hidden="true" /> {r.ver}
+                  </button>
+                ) : (
+                  archivos.length > 0 && (
+                    <Boton disabled={ocupado || pidiendo} title={r.gasta} onClick={() => void contar()}>
+                      {r.pedir}
+                    </Boton>
+                  )
+                )}
+                <button type="button" className="enlace" onClick={() => setPedido("copia")}>
+                  {t.verCopia} <ChevronRight size={16} aria-hidden="true" />
+                </button>
+              </>
+            )}
+          </>
+        }
+      >
+        <div className="recorre cambios-indice">
+          {error && <p role="alert">{error}</p>}
+          {cambios && !archivos.length && <p className="apoyo">{t.vacio}</p>}
+          {modo === "pasos" ? (
+            <>
+              {hecho?.viejo && (
+                <p className="apoyo cambios-viejo">
+                  {r.viejo}{" "}
+                  <button type="button" className="enlace" disabled={ocupado || pidiendo} title={r.gasta} onClick={() => void contar()}>
+                    {r.otraVez}
+                  </button>
+                </p>
               )}
-            </li>
-          ))}
-        </ul>
-      )}
-      {archivos.length > cuantos && <Boton onClick={() => setCuantos(cuantos + POR_PAGINA)}>{t.verMas}</Boton>}
-      {cambios && cambios.total > archivos.length && <p>{t.primeros(archivos.length, cambios.total)}</p>}
-      {fallo && <p role="alert">{fallo}</p>}
-      <Notas puente={puente} hilo={hilo} notas={notas} releer={leerNotas} envio={envio} />
+              <ol className="cambios-pasos">
+                {pasos.map((p, i) => (
+                  <li key={i}>
+                    <button type="button" aria-current={p === elPaso ? "true" : undefined} onClick={() => setPaso(i)}>
+                      <span aria-hidden="true">{i + 1}</span>
+                      {visible(p.titulo)}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+              {(["probar", "cuidado"] as const).map(
+                (cual) =>
+                  !!hecho?.recorrido[cual].length && (
+                    <section key={cual}>
+                      <h3>{r[cual]}</h3>
+                      <ul>
+                        {hecho.recorrido[cual].map((l, i) => (
+                          <li key={i}>{visible(l)}</li>
+                        ))}
+                      </ul>
+                    </section>
+                  ),
+              )}
+            </>
+          ) : (
+            <>
+              <ul className="cambios-lista" aria-label={t.archivos}>
+                {archivos.slice(0, cuantos).map((a) => (
+                  <li key={a.ruta}>
+                    <button type="button" aria-current={a.ruta === ruta ? "true" : undefined} onClick={() => setAbierto(a.ruta)}>
+                      <code title={visible(a.ruta)}>{visible(a.ruta)}</code>
+                      {a.clase !== "Cambiado" && <small>{t.clases[a.clase]}</small>}
+                      <Cuenta {...a} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {archivos.length > cuantos && <Boton onClick={() => setCuantos(cuantos + POR_PAGINA)}>{t.verMas}</Boton>}
+              {cambios && cambios.total > archivos.length && <p className="apoyo">{t.primeros(archivos.length, cambios.total)}</p>}
+            </>
+          )}
+          {fallo && <p role="alert">{fallo}</p>}
+          <Notas puente={puente} hilo={hilo} notas={notas} releer={leerNotas} envio={envio} />
+        </div>
+      </Tarjeta>
+      <Tarjeta vidrio="denso" className="cambios-hoja">
+        {modo === "pasos" && elPaso ? (
+          <div className="recorre" tabIndex={0} key={paso}>
+            <div className="cambios-porque">
+              <h2>{visible(elPaso.titulo)}</h2>
+              <p>{visible(elPaso.porque)}</p>
+              {elPaso.captura && <Comparadas leer={puente.imagen} nombre={elPaso.captura} capturas={capturas} />}
+            </div>
+            {suyos.map((a) => (
+              <section key={a.ruta} aria-label={visible(a.ruta)}>
+                {titulo(a)}
+                {verArchivo(a)}
+              </section>
+            ))}
+            {elPaso.archivos.length > suyos.length && <p className="apoyo cambios-porque">{t.otroPeriodo}</p>}
+          </div>
+        ) : (
+          abiertoAhora && (
+            <>
+              {titulo(abiertoAhora)}
+              <div className="recorre" tabIndex={0} key={ruta}>
+                {verArchivo(abiertoAhora)}
+              </div>
+            </>
+          )
+        )}
+      </Tarjeta>
     </div>
   );
 }
 
 type DeArchivo = Pick<Props, "puente" | "hilo" | "periodo" | "version" | "envio"> & { cambio: Cambio; ajustar: boolean; alAnotar: () => Promise<void> };
 
-/** Lo que cambió en uno, debajo de su nombre. */
+/** Las líneas de uno. Al pulsar un número se comenta esa línea. */
 function Archivo({ puente, hilo, periodo, version, envio, cambio: { ruta, antes }, ajustar, alAnotar }: DeArchivo) {
   const [detalle, setDetalle] = useState<Detalle | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -147,7 +240,7 @@ function Archivo({ puente, hilo, periodo, version, envio, cambio: { ruta, antes 
   }, [puente, hilo, periodo, ruta, antes, version]);
 
   return (
-    <section className="cambios-archivo" aria-label={visible(ruta)}>
+    <div className="cambios-archivo">
       {antes && <p>{t.antes(visible(antes))}</p>}
       {fallo ? <p role="alert">{fallo}</p> : !detalle && <p>{t.leyendo}</p>}
       {detalle && (
@@ -167,7 +260,7 @@ function Archivo({ puente, hilo, periodo, version, envio, cambio: { ruta, antes 
           )}
         </Codigo>
       )}
-    </section>
+    </div>
   );
 }
 
@@ -191,12 +284,12 @@ function Comentario({ linea, puedeEnviar, alCerrar, alGuardar }: { linea: Linea;
   }
 
   return (
-    <div className="comentario">
+    <div className="comentario encima">
       <div>
         <strong>{titulo}</strong>
         <small>{t.noGithub}</small>
       </div>
-      <textarea aria-label={titulo} placeholder={t.marcador} rows={3} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} />
+      <textarea className="entrada" aria-label={titulo} placeholder={t.marcador} rows={3} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} />
       {error && <p role="alert">{error}</p>}
       <div className="comentario-botones">
         <Boton onClick={alCerrar}>{t.descartar}</Boton>

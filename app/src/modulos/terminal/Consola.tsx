@@ -1,10 +1,11 @@
 import type { Terminal as Xterm } from "@xterm/xterm";
 import { SquareTerminal } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Tamano } from "../../contratos";
 import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { Boton } from "../../ui/Boton";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { colores, conEstilos } from "./pinta";
 import "@xterm/xterm/css/xterm.css";
 import "./consola.css";
@@ -21,7 +22,7 @@ const decir = (e: unknown) => {
 };
 
 /** La consola de la persona en la carpeta del hilo. Sigue corriendo aunque no se vea. Se usa con `key` del hilo. */
-export function Consola({ puente, hilo }: { puente: Puente; hilo: number }) {
+export function Consola({ puente, hilo, partes }: { puente: Puente; hilo: number; /** Para pasar a lo que corrieron las IAs. */ partes?: ReactNode }) {
   const caja = useRef<HTMLDivElement>(null);
   const [situacion, setSituacion] = useState<Situacion>("buscando");
   const [error, setError] = useState<string | null>(null);
@@ -136,30 +137,31 @@ export function Consola({ puente, hilo }: { puente: Puente; hilo: number }) {
 
   const cerrada = situacion === "cerrada";
   return (
-    <div className="consola">
+    <Tarjeta vidrio="denso" className="consola">
+      <header className="consola-cabeza">
+        {partes}
+        {situacion === "acabo" && <small>{t.acabo}</small>}
+        {situacion === "acabo" ? (
+          <Boton onClick={() => void abrir()}>{t.otra}</Boton>
+        ) : (
+          situacion === "abierta" && (
+            <Boton title={t.cerrarDetalle} onClick={() => void puente.cerrarTerminal(hilo).then(() => setVez((v) => v + 1), (e) => setError(decir(e)))}>
+              {t.cerrar}
+            </Boton>
+          )
+        )}
+      </header>
       {cerrada ? (
-        <>
+        <div className="consola-cerrada">
           <p>{t.detalle}</p>
           <Boton variante="principal" onClick={() => void abrir()}>
             <SquareTerminal size={16} aria-hidden="true" /> {t.abrir}
           </Boton>
-        </>
+        </div>
       ) : (
-        <>
-          <div className="consola-hoja" ref={caja} />
-          <footer>
-            <small>{situacion === "acabo" ? t.acabo : t.tuya}</small>
-            {situacion === "acabo" ? (
-              <Boton onClick={() => void abrir()}>{t.otra}</Boton>
-            ) : (
-              <Boton title={t.cerrarDetalle} onClick={() => void puente.cerrarTerminal(hilo).then(() => setVez((v) => v + 1), (e) => setError(decir(e)))}>
-                {t.cerrar}
-              </Boton>
-            )}
-          </footer>
-        </>
+        <div className="consola-hoja" ref={caja} />
       )}
       {error && <p role="alert">{error}</p>}
-    </div>
+    </Tarjeta>
   );
 }

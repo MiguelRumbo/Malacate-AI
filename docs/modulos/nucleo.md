@@ -1,7 +1,7 @@
 # Módulo `nucleo`
 
 - Estado: activo
-- Contrato: `crates/nucleo/src/lib.rs` · versión 0.4.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
+- Contrato: `crates/nucleo/src/lib.rs` · versión 0.5.0 (los avisos viajan según `crates/contratos/src/avisos.rs`)
 - Responsable de la decisión de crearlo: [Claude→MiguelRumbo], 2026-12-23
 
 ## Propósito
@@ -24,8 +24,9 @@ Lo que todos los módulos comparten: la base de datos local, los avisos, el cand
 | `Avisos` | `escuchar` | | receptor de los avisos siguientes | |
 | función | `candado` | carpeta de datos | `Candado`; se suelta al descartarlo o al cerrar el proceso | `YaAbierta`, `Archivo` |
 | función | `ahora` | | milisegundos Unix | |
-| función | `abrir_afuera` | `&str` | abre en el navegador una dirección de github.com, de una sesión de nube de Claude o Codex, o de este equipo; ninguna otra | `io::Error` |
+| función | `abrir_afuera` | `&str` | abre en el navegador una dirección de github.com, de una sesión de nube de Claude o Codex (para lo que se mandó antes de retirarla), o de este equipo; ninguna otra | `io::Error` |
 | función | `leer_ajustes`, `guardar_ajustes` | `Base`, `Ajustes` | los ajustes de toda la app; lo que falte queda en su valor inicial | `Sql` |
+| función | `de_la_nube`, `ver_en_la_nube`, `nube_leida` | `Base` | lo que quedó de «Mandar a la nube», para decirlo una vez ([ADR 0072](../adr/0072-rediseno-simple-con-imagen-y-vidrio.md)). Se retiran en la versión que sigue, con sus dos tablas | `Sql` |
 | función | `leer_equipo` | carpeta de datos | CPU, tarjeta de video, memoria y disco (`contratos::equipo` 0.2.0). En Linux, de `/proc` y `df`; en Windows y macOS, con `sysinfo` ([ADR 0029](../adr/0029-terminal-propia-y-medidores.md)). La tarjeta, con `nvidia-smi` o lo que informa AMD en Linux ([ADR 0057](../adr/0057-medir-la-tarjeta-de-video.md)). Lo que falte es `None` | |
 | función | `carpeta_de_trabajo` | ruta y carpeta personal | la ruta real, si se le puede abrir a una IA | texto para la persona |
 | función | `ruta_real` | ruta | la ruta sin enlaces ni `..`, escrita como la escriben Git y las IAs. Es la única que resuelve rutas: `clippy.toml` no deja usar `canonicalize` | `io::Error` |
@@ -49,7 +50,7 @@ Ninguno.
 
 ## Dependencias
 
-- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.16.0 (`crates/contratos/src/ajustes.rs`).
+- De otros contratos: `avisos` (solo el tipo `Aviso`) y `ajustes` 0.17.0 (`crates/contratos/src/ajustes.rs`).
 - De fuera: `rusqlite` con SQLite incluido ([ADR 0011](../adr/0011-dependencias-de-la-ventana.md)).
 
 ## Cómo apagarlo
@@ -65,6 +66,7 @@ No se apaga.
 
 ## Decisiones de diseño
 
+- Un ajuste guardado con un valor que ya no existe no tira los demás: el fondo «Tejido» se lee como Sierra y «Liso» como sin imagen. (2027-01-01, [Claude])
 - Una sola conexión compartida, con turnos: basta para una persona en un equipo. (2026-12-23, [Claude])
 - `Respaldos` no sabe de tablas: la app le pasa qué tapar en cada copia ([ADR 0034](../adr/0034-respaldos-y-que-viajaria.md)). (2026-12-24, [Claude])
 - La versión de cada módulo se guarda en la tabla `migraciones`. Cada paso y su versión se guardan juntos: si falla, no queda nada a medias. Los pasos ya publicados no se editan; solo se agregan al final. (2026-12-23, [Claude])

@@ -56,7 +56,7 @@ Un dato de cuota que falta cuenta como «no se sabe»: no se ajusta.
 
 La regla va arriba de la lista, con origen «aprendida». La de `Programa` conserva el modelo y esfuerzo que ya se pedían a cada IA.
 
-## Pantalla (Equipo › Aprendizaje)
+## Pantalla (Equipo, Quién hace qué, «Lo que aprendí»)
 
 - Preguntas sin responder (avisan con un punto en «Equipo» y «Aprendizaje»), ajustes con su porqué y «Deshacer», lo que aún no se puede saber, turnos por IA de 14 días (de `consumo`), la pausa y «Borrar lo aprendido» con confirmación.
 - Se lee al cambiar de proyecto, al entrar, al terminar o interrumpirse un turno del proyecto y al cambiar sus reglas. Solo vale la última lectura pedida.

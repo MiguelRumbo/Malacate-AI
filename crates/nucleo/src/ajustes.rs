@@ -1,11 +1,13 @@
 use crate::{Base, ErrorBase};
-use contratos::ajustes::{Ajustes, Apariencia, Fondo};
+use contratos::ajustes::{Ajustes, Apariencia, Fondo, Hora, Vidrio};
 use rusqlite::OptionalExtension;
 
-const PASOS: &[&str] = &["CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)"];
+pub(crate) const PASOS: &[&str] = &["CREATE TABLE ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)"];
 const APARIENCIA: &str = "apariencia";
 const FONDO: &str = "fondo";
-const LISO: &str = "liso";
+const HORA: &str = "hora";
+const VIDRIO: &str = "vidrio";
+const VIDRIO_SOLO: &str = "vidrio_solo";
 const HILOS: &str = "hilos_a_la_vez";
 const AYUDANTES: &str = "ayudantes";
 const GITHUB: &str = "github";
@@ -16,7 +18,6 @@ const TERMINAL: &str = "terminal";
 const AGENDA: &str = "agenda";
 const NAVEGADOR: &str = "navegador";
 const ESCRITORIO: &str = "escritorio";
-const NUBE: &str = "nube";
 const BUSCAR_VERSIONES: &str = "buscar_versiones";
 const AVISAR: &str = "avisar";
 const SEGUNDO_PLANO: &str = "segundo_plano";
@@ -34,6 +35,27 @@ fn nombre(apariencia: Apariencia) -> &'static str {
     }
 }
 
+const FONDOS: [(Fondo, &str); 6] = [
+    (Fondo::Sierra, "sierra"),
+    (Fondo::Tierra, "tierra"),
+    (Fondo::Pradera, "pradera"),
+    (Fondo::Ciudad, "ciudad"),
+    (Fondo::Costa, "costa"),
+    (Fondo::Ninguno, "ninguno"),
+];
+const HORAS: [(Hora, &str); 4] =
+    [(Hora::Amanecer, "amanecer"), (Hora::Dia, "dia"), (Hora::Atardecer, "atardecer"), (Hora::Noche, "noche")];
+const VIDRIOS: [(Vidrio, &str); 3] =
+    [(Vidrio::Translucido, "translucido"), (Vidrio::Denso, "denso"), (Vidrio::Apagado, "apagado")];
+
+fn escrito<T: Copy + PartialEq>(todos: &[(T, &'static str)], cual: T) -> &'static str {
+    todos.iter().find(|(t, _)| *t == cual).map_or("", |(_, n)| n)
+}
+
+fn leido<T: Copy>(todos: &[(T, &'static str)], guardado: Option<&str>) -> Option<T> {
+    todos.iter().find(|(_, n)| Some(*n) == guardado).map(|(t, _)| *t)
+}
+
 /// Lo que falte o no se reconozca queda en su valor inicial.
 pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
     base.migrar("ajustes", PASOS)?;
@@ -47,7 +69,14 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
     let inicial = Ajustes::default();
     Ok(Ajustes {
         apariencia,
-        fondo: if leer(FONDO)?.as_deref() == Some(LISO) { Fondo::Liso } else { Fondo::Tejido },
+        fondo: match leer(FONDO)?.as_deref() {
+            // Hasta la 0.4.0 eran dos: el tejido, que se retiró, y este.
+            Some("liso") => Fondo::Ninguno,
+            guardado => leido(&FONDOS, guardado).unwrap_or_default(),
+        },
+        hora: leido(&HORAS, leer(HORA)?.as_deref()),
+        vidrio: leido(&VIDRIOS, leer(VIDRIO)?.as_deref()).unwrap_or_default(),
+        vidrio_solo: leer(VIDRIO_SOLO)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.vidrio_solo),
         hilos_a_la_vez: hilos.unwrap_or(inicial.hilos_a_la_vez),
         ayudantes: leer(AYUDANTES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.ayudantes),
         github: leer(GITHUB)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.github),
@@ -59,7 +88,6 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
         agenda: leer(AGENDA)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.agenda),
         navegador: leer(NAVEGADOR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.navegador),
         escritorio: leer(ESCRITORIO)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.escritorio),
-        nube: leer(NUBE)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.nube),
         buscar_versiones: leer(BUSCAR_VERSIONES)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.buscar_versiones),
         avisar: leer(AVISAR)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.avisar),
         segundo_plano: leer(SEGUNDO_PLANO)?.and_then(|a| a.parse().ok()).unwrap_or(inicial.segundo_plano),
@@ -74,10 +102,12 @@ pub fn leer_ajustes(base: &Base) -> Result<Ajustes, ErrorBase> {
 pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> {
     base.migrar("ajustes", PASOS)?;
     let hilos = ajustes.hilos_a_la_vez.clamp(1, HILOS_MAXIMOS).to_string();
-    let fondo = if ajustes.fondo == Fondo::Liso { LISO } else { "tejido" };
     let filas = [
         (APARIENCIA, nombre(ajustes.apariencia).to_string()),
-        (FONDO, fondo.to_string()),
+        (FONDO, escrito(&FONDOS, ajustes.fondo).to_string()),
+        (HORA, ajustes.hora.map_or("equipo", |h| escrito(&HORAS, h)).to_string()),
+        (VIDRIO, escrito(&VIDRIOS, ajustes.vidrio).to_string()),
+        (VIDRIO_SOLO, ajustes.vidrio_solo.to_string()),
         (HILOS, hilos),
         (AYUDANTES, ajustes.ayudantes.to_string()),
         (GITHUB, ajustes.github.to_string()),
@@ -89,7 +119,6 @@ pub fn guardar_ajustes(base: &Base, ajustes: &Ajustes) -> Result<(), ErrorBase> 
         (AGENDA, ajustes.agenda.to_string()),
         (NAVEGADOR, ajustes.navegador.to_string()),
         (ESCRITORIO, ajustes.escritorio.to_string()),
-        (NUBE, ajustes.nube.to_string()),
         (BUSCAR_VERSIONES, ajustes.buscar_versiones.to_string()),
         (AVISAR, ajustes.avisar.to_string()),
         (SEGUNDO_PLANO, ajustes.segundo_plano.to_string()),

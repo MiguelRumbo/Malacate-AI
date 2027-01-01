@@ -1,43 +1,38 @@
+import { ChevronRight, Folder } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import type { Ia, Proyecto } from "../../contratos";
-import type { Puente } from "../../puente";
+import type { Motor, Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
+import { visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { FiguraIa } from "../../ui/FiguraAgente";
+import { Pantalla } from "../../ui/Pantalla";
+import { Tarjeta } from "../../ui/Tarjeta";
 import "./proyectos.css";
 
 const t = textos.proyectos;
 
-export function SinProyectos({ alAgregar }: { alAgregar: () => void }) {
-  return (
-    <div className="proyectos-centro">
-      <h1>{t.vacio.titulo}</h1>
-      <p>{t.vacio.detalle}</p>
-      <Boton variante="principal" onClick={alAgregar}>
-        {t.agregar}
-      </Boton>
-    </div>
-  );
-}
-
 type Props = {
   puente: Puente;
-  /** Solo las que se pueden usar; `null` mientras se revisan. */
-  ias: Ia[] | null;
+  /** `null` mientras se revisan. */
+  motores: Motor[] | null;
+  /** Las que se pueden usar. */
+  ias: Ia[];
   alRevisar: () => void;
   alVerGuia: () => void;
   alAgregado: (proyecto: Proyecto) => void;
-  alCancelar: () => void;
+  /** `null`: es el primero, no hay a dónde volver. */
+  alCancelar: (() => void) | null;
 };
 
-export function AgregarProyecto({ puente, ias, alRevisar, alVerGuia, alAgregado, alCancelar }: Props) {
+/** Elegir la carpeta y confiar en ella. Sirve igual para el primero que para los demás. */
+export function AgregarProyecto({ puente, motores, ias, alRevisar, alVerGuia, alAgregado, alCancelar }: Props) {
   const [carpeta, setCarpeta] = useState<string | null>(null);
   const [nombre, setNombre] = useState("");
   const [elegida, setElegida] = useState<Ia | null>(null);
-  const [confia, setConfia] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const ia = elegida && ias?.includes(elegida) ? elegida : (ias?.[0] ?? null);
-  const listo = carpeta !== null && nombre.trim() !== "" && ia !== null && confia && !ocupado;
+  const ia = elegida && ias.includes(elegida) ? elegida : (ias[0] ?? null);
 
   async function elegir() {
     setError(null);
@@ -46,8 +41,6 @@ export function AgregarProyecto({ puente, ias, alRevisar, alVerGuia, alAgregado,
       if (nueva === null) return;
       setCarpeta(nueva);
       setNombre(nueva.split(/[\\/]/).filter(Boolean).at(-1) ?? "");
-      // La confianza es sobre una carpeta concreta: con otra se vuelve a preguntar.
-      setConfia(false);
     } catch (e) {
       setError(explicar(e));
     }
@@ -55,7 +48,7 @@ export function AgregarProyecto({ puente, ias, alRevisar, alVerGuia, alAgregado,
 
   async function registrar(e: FormEvent) {
     e.preventDefault();
-    if (!listo) return;
+    if (ocupado || !carpeta || !nombre.trim() || !ia) return;
     setOcupado(true);
     setError(null);
     try {
@@ -67,56 +60,64 @@ export function AgregarProyecto({ puente, ias, alRevisar, alVerGuia, alAgregado,
   }
 
   return (
-    <form className="proyectos-nuevo" aria-labelledby="proyectos-titulo" onSubmit={(e) => void registrar(e)}>
-      <h1 id="proyectos-titulo">{t.agregar}</h1>
-
-      <div className="campo">
-        <span>{t.carpeta}</span>
-        {carpeta && <code>{carpeta}</code>}
-        <Boton variante={carpeta ? "secundario" : "principal"} onClick={() => void elegir()}>
-          {carpeta ? t.otraCarpeta : t.elegirCarpeta}
-        </Boton>
-      </div>
-
-      <label className="campo">
-        <span>{t.nombre}</span>
-        <input type="text" value={nombre} onChange={(e) => setNombre(e.target.value)} />
-      </label>
-
-      <fieldset className="campo">
-        <legend>{t.ia}</legend>
-        {!ias && <p>{textos.motores.revisando}</p>}
-        {ias?.map((opcion) => (
-          <label key={opcion} className={`opcion ia-${opcion}`}>
-            <input type="radio" name="ia" checked={opcion === ia} onChange={() => setElegida(opcion)} />
-            <span className="punto" aria-hidden="true" />
-            {textos.ias[opcion]}
-          </label>
-        ))}
-        {ias && !ia && (
-          <>
-            <p>{t.sinIa}</p>
-            <Boton onClick={alVerGuia}>{textos.guiaCli.abrir}</Boton>
-            <Boton onClick={alRevisar}>{t.revisar}</Boton>
-          </>
-        )}
-      </fieldset>
-
-      <fieldset className="campo confianza">
-        <legend>{t.confianzaTitulo}</legend>
-        <label className="opcion">
-          <input type="checkbox" checked={confia} disabled={!carpeta} onChange={(e) => setConfia(e.target.checked)} />
-          {t.confianza}
-        </label>
-      </fieldset>
-
-      {error && <p role="alert">{error}</p>}
-      <div className="campo-acciones">
-        <Boton type="submit" variante={carpeta ? "principal" : "secundario"} disabled={!listo}>
-          {t.agregar}
-        </Boton>
-        <Boton onClick={alCancelar}>{t.cancelar}</Boton>
-      </div>
-    </form>
+    <Pantalla sobre={alCancelar ? t.agregar : t.bienvenido} dato={carpeta ? t.confias : t.vacio.titulo} detalle={t.vacio.detalle} acciones={alCancelar && <Boton onClick={alCancelar}>{t.cancelar}</Boton>}>
+      <form className="primera" aria-label={t.agregar} onSubmit={(e) => void registrar(e)}>
+        <Tarjeta vidrio="denso">
+          {carpeta ? (
+            <>
+              <div className="renglon casilla">
+                <Folder size={24} aria-hidden="true" />
+                <div className="renglon-texto">
+                  <input className="entrada" type="text" aria-label={t.nombre} value={nombre} onChange={(e) => setNombre(e.target.value)} />
+                  <small>{visible(carpeta)}</small>
+                </div>
+                <Boton onClick={() => void elegir()}>{t.otraCarpeta}</Boton>
+              </div>
+              <p>{t.confianza}</p>
+              <div>
+                <Boton type="submit" variante="principal" disabled={ocupado || !nombre.trim() || !ia}>
+                  {t.confio}
+                </Boton>
+              </div>
+            </>
+          ) : (
+            <div>
+              <Boton variante="principal" onClick={() => void elegir()}>
+                <Folder size={16} aria-hidden="true" /> {t.elegirCarpeta}
+              </Boton>
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+        </Tarjeta>
+        <Tarjeta
+          titulo={!motores ? textos.motores.revisando : ias.length ? t.yaPuedes(ias.length) : t.sinIa}
+          nota={ia && t.empiezas(textos.ias[ia])}
+          aparte={
+            <button type="button" className="enlace" onClick={alVerGuia}>
+              {t.instalarOtra} <ChevronRight size={16} aria-hidden="true" />
+            </button>
+          }
+        >
+          <div className="primera-ias" role="radiogroup" aria-label={t.ia}>
+            {(motores ?? []).map((m) => {
+              const lista = ias.includes(m.ia);
+              return (
+                <label key={m.ia}>
+                  <input className="solo-lectores" type="radio" name="ia" disabled={!lista} checked={m.ia === ia} onChange={() => setElegida(m.ia)} />
+                  <FiguraIa ia={m.ia} marca={lista ? "sinVer" : "quieto"} />
+                  <strong>{textos.ias[m.ia]}</strong>
+                  <small>{lista ? t.lista : (m.problema ?? t.sinInstalar)}</small>
+                </label>
+              );
+            })}
+          </div>
+          {motores && !ias.length && (
+            <div>
+              <Boton onClick={alRevisar}>{t.revisar}</Boton>
+            </div>
+          )}
+        </Tarjeta>
+      </form>
+    </Pantalla>
   );
 }

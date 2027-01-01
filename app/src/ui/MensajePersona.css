@@ -1,10 +1,8 @@
 .mensaje {
-  padding: 12px 16px;
+  padding: 16px;
   border-radius: var(--radio-bloque);
-  background: var(--hundido);
-  font-size: 15px;
+  background: var(--campo);
   font-weight: 400;
-  line-height: 23px;
 }
 
 .mensaje p {
@@ -15,7 +13,9 @@
 
 .mensaje-pie {
   display: flex;
+  align-items: center;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 8px;
 }
 
@@ -25,8 +25,7 @@
   border: 0;
   background: none;
   color: var(--tinta2);
-  font: inherit;
-  font-size: 13px;
+  font: var(--t13);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;

@@ -1,0 +1,38 @@
+.rueda {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: top;
+}
+
+.rueda > span {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(-1lh * var(--pasos)));
+}
+
+.rueda > .baja {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rueda > span {
+    animation: rueda-sube var(--t-cambio) var(--curva);
+  }
+
+  .rueda > .baja {
+    animation-name: rueda-baja;
+  }
+
+  @keyframes rueda-sube {
+    from {
+      transform: none;
+    }
+  }
+
+  @keyframes rueda-baja {
+    from {
+      transform: translateY(calc(-1lh * var(--pasos)));
+    }
+  }
+}

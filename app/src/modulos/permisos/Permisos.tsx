@@ -4,6 +4,7 @@ import type { Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
 import { BloqueGrana, visible } from "../../ui/BloqueGrana";
 import { Boton } from "../../ui/Boton";
+import { Mas } from "../../ui/Mas";
 import { valorDe } from "./accion";
 import { Preguntas } from "./Preguntas";
 import "./permisos.css";
@@ -89,21 +90,24 @@ function Pendiente({ solicitud, resolver }: { solicitud: Solicitud; resolver: (i
           <Boton disabled={ocupado} onClick={() => void responder("no")}>
             {t.negar}
           </Boton>
-          {solicitud.programas.length > 0 && (
-            <Boton disabled={ocupado} title={t.enHilo.ayuda} onClick={() => void responder("enHilo")}>
-              {t.enHilo.nombre(solicitud.programas.map((p) => `«${visible(p)}»`).join(", "))}
-            </Boton>
-          )}
-          {solicitud.recordable && (
-            <Boton disabled={ocupado} title={siempre.ayuda} onClick={() => void responder("siempre")}>
-              {siempre.nombre}
-            </Boton>
-          )}
+          <Mas
+            etiqueta={t.siempreMas}
+            grupos={[
+              [
+                solicitud.programas.length > 0 && {
+                  id: "enHilo",
+                  nombre: t.enHilo.nombre(solicitud.programas.map((p) => `«${visible(p)}»`).join(", ")),
+                  detalle: t.enHilo.ayuda,
+                  apagada: ocupado,
+                  alElegir: () => void responder("enHilo"),
+                },
+                solicitud.recordable && { id: "siempre", ...siempre, detalle: siempre.ayuda, apagada: ocupado, alElegir: () => void responder("siempre") },
+              ],
+            ]}
+          />
         </>
       }
-    >
-      {t.detalle}
-    </BloqueGrana>
+    />
   );
 }
 

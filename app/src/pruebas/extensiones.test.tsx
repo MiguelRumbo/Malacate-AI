@@ -10,6 +10,11 @@ import { doble, proyecto } from "./doble";
 const { extensiones: t, docker: d, bases: b, prestar, permiso } = textos;
 const boton = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 
+async function verHerramientas(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.click(await screen.findByRole("button", { name: textos.ajustes.corto }));
+  await usuario.click(await screen.findByRole("button", { name: textos.ajustes.partes.herramientas }));
+}
+
 function preparar(...encendidas: EstadoExtension["cual"][]) {
   const usuario = userEvent.setup();
   const todo = doble({ proyectos: [proyecto(1, "Uno")] });
@@ -27,7 +32,7 @@ async function abrirDocker() {
   todo.puente.dockerContenedores.mockResolvedValue([suelto, web]);
   todo.puente.dockerMedidas.mockResolvedValue([{ id: web.id, cpu: "0.35%", memoria: "48MiB / 15.6GiB" }]);
   todo.puente.dockerRegistros.mockResolvedValue("listo\u{202E}");
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   await todo.usuario.click(await screen.findByRole("button", { name: t.nombres.Docker }));
   return todo;
 }
@@ -44,46 +49,47 @@ const filas = (con: Partial<Filas>): Filas => ({ columnas: [], filas: [], cortad
 async function abrirBases(...conexiones: Conexion[]) {
   const todo = preparar("Bases");
   todo.puente.basesConexiones.mockResolvedValue(conexiones);
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   await todo.usuario.click(await screen.findByRole("button", { name: t.nombres.Bases }));
-  if (conexiones[0]) await todo.usuario.click(await screen.findByRole("button", { name: new RegExp(`^${conexiones[0].ficha.nombre}`) }));
+  // Con una sola no hay lista: se ve esa.
+  if (conexiones[0]) await screen.findByRole("heading", { level: 1, name: conexiones[0].ficha.nombre });
   return todo;
 }
 
 test("rf_92_vienen_apagadas_y_al_prender_una_aparece_en_la_barra", async () => {
   const { usuario, puente } = preparar();
-  render(<App puente={puente} />);
-  await usuario.click(await screen.findByRole("button", { name: t.titulo }));
+  render(<App puente={puente} vista="hilo" />);
+  await verHerramientas(usuario);
   expect(screen.queryByRole("button", { name: t.nombres.Docker })).toBeNull();
-  const interruptor = await screen.findByRole("switch", { name: t.prender(t.nombres.Docker) });
+  const interruptor = await screen.findByRole("switch", { name: t.nombres.Docker });
   expect(interruptor.getAttribute("aria-checked")).toBe("false");
   await usuario.click(interruptor);
   expect(puente.ponerExtension).toHaveBeenCalledWith("Docker", true);
   await usuario.click(await screen.findByRole("button", { name: t.nombres.Docker }));
   expect(await screen.findByText(d.sinContenedores)).toBeTruthy();
   // Y al apagarla se va.
-  await usuario.click(boton(t.titulo));
-  await usuario.click(await screen.findByRole("switch", { name: t.prender(t.nombres.Docker) }));
-  await screen.findByRole("switch", { name: t.prender(t.nombres.Docker), checked: false });
+  await verHerramientas(usuario);
+  await usuario.click(await screen.findByRole("switch", { name: t.nombres.Docker }));
+  await screen.findByRole("switch", { name: t.nombres.Docker, checked: false });
   expect(screen.queryByRole("button", { name: t.nombres.Docker })).toBeNull();
 });
 
 test("rf_92_tambien_apaga_lo_que_ya_venia_con_malacate", async () => {
   const { usuario, puente } = preparar();
-  render(<App puente={puente} />);
-  await usuario.click(await screen.findByRole("button", { name: t.titulo }));
-  await usuario.click(await screen.findByRole("switch", { name: textos.ajustes.pipelines }));
+  render(<App puente={puente} vista="hilo" />);
+  await verHerramientas(usuario);
+  await usuario.click(await screen.findByRole("switch", { name: textos.ajustes.herramientas.nombres.pipelines }));
   expect(puente.cambiarAjustes).toHaveBeenCalledWith(expect.objectContaining({ pipelines: false, agenda: true }));
   // Viene apagado.
-  expect((await screen.findByRole("switch", { name: textos.ajustes.escritorio })).getAttribute("aria-checked")).toBe("false");
+  expect((await screen.findByRole("switch", { name: textos.ajustes.herramientas.nombres.escritorio })).getAttribute("aria-checked")).toBe("false");
 });
 
 test("rf_93_se_ven_por_grupo_y_se_detiene_uno", async () => {
   const { usuario, puente } = await abrirDocker();
   const nombres = (await screen.findAllByRole("button", { name: /^(viejo|tienda-web-1)/ })).map((x) => x.textContent);
-  expect(nombres).toEqual(["tienda-web-1Corriendo", "viejoDetenido"]);
+  expect(nombres).toEqual(["tienda-web-1nginx:1.29Corriendo", "viejonginx:1.29Detenido"]);
   await usuario.click(boton(/^tienda-web-1/));
-  expect(await screen.findByText(d.usoDe("0.35%", "48MiB / 15.6GiB"))).toBeTruthy();
+  expect(await screen.findByText(new RegExp(d.usoDe("0.35%", "48MiB / 15.6GiB")))).toBeTruthy();
   // Lo que voltea el texto se ve escrito.
   expect((await screen.findByLabelText(d.vistas.registros)).textContent).toBe("listo\\u{202E}");
   await usuario.click(boton(d.ordenes.Detener));
@@ -124,7 +130,7 @@ test("rf_93_prestarlo_a_una_ia_lo_decide_la_persona", async () => {
 test("rf_93_sin_docker_dice_que_falta_y_se_puede_volver_a_intentar", async () => {
   const { usuario, puente } = preparar("Docker");
   puente.dockerEstado.mockResolvedValueOnce({ tipo: "SinPrograma" });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await usuario.click(await screen.findByRole("button", { name: t.nombres.Docker }));
   expect(await screen.findByText(d.sinPrograma)).toBeTruthy();
   expect(puente.dockerContenedores).not.toHaveBeenCalled();
@@ -184,15 +190,14 @@ test("rf_94_lo_que_cambia_datos_espera_un_si_a_la_vista", async () => {
   puente.basesConsultar.mockResolvedValueOnce(filas({ cambiadas: 1 }));
   await usuario.click(await screen.findByRole("button", { name: b.siEjecutar }));
   expect(puente.basesConsultar).toHaveBeenLastCalledWith(7, "DELETE FROM pedidos WHERE id = 1", true);
-  expect(await screen.findByText(b.cambiadas(1, 3))).toBeTruthy();
+  expect(await screen.findByText(b.cambiadas(1))).toBeTruthy();
 });
 
 test("rf_94_ver_una_tabla_la_consulta_menos_en_dynamo", async () => {
   const { usuario, puente } = await abrirBases(conexion());
   puente.basesEstructura.mockResolvedValue([{ esquema: "public", nombre: "pedidos", vista: false, columnas: [{ nombre: "id", tipo: "bigint" }] }]);
   await usuario.click(boton(b.releer));
-  await usuario.click(await screen.findByText("pedidos"));
-  await usuario.click(boton(b.verFilas));
+  await usuario.click(await screen.findByTitle(b.verFilas));
   expect(puente.basesConsultar).toHaveBeenCalledWith(7, 'SELECT * FROM "public"."pedidos" LIMIT 100', false);
   const rara = { esquema: "s", nombre: 'a"`b', vista: false, columnas: [] };
   expect(mirar("MySql", rara)).toBe('SELECT * FROM `s`.`a"``b` LIMIT 100');
@@ -212,7 +217,7 @@ test("rf_94_el_permiso_dice_donde_y_que", async () => {
   todo.puente.permisosPendientes.mockResolvedValue([
     { id: 1, hilo: 1, ia: "Claude", accion: { tipo: "Extension", dato: { paso: "Cambiar", donde: "Tienda\nde prueba", que: "DELETE FROM pedidos" } }, motivo: "x", programas: [], recordable: false } as never,
   ]);
-  render(<App puente={todo.puente} />);
+  render(<App puente={todo.puente} vista="hilo" />);
   expect(await screen.findByText(permiso.extension.Cambiar)).toBeTruthy();
   expect(screen.getByText(/DELETE FROM pedidos/).textContent).not.toContain("Tienda\nde");
 });

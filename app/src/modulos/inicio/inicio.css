@@ -1,0 +1,92 @@
+.inicio-piden {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.inicio-piden > [role="group"] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* Si esperan varias, manda la primera. */
+.inicio-piden > [role="group"] ~ [role="group"] .boton-grana {
+  background: var(--elegido);
+  color: var(--grana-texto);
+}
+
+.inicio-piden .grana:only-child {
+  flex: 1;
+}
+
+.inicio-ver {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 15px 23px;
+}
+
+.inicio-solos button.renglon {
+  width: 100%;
+  border: 0;
+  border-radius: var(--radio-boton);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inicio-solos button.renglon:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.inicio-solos .barra {
+  flex: none;
+  width: 96px;
+}
+
+.inicio-ia {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px;
+  color: var(--tinta);
+  font-weight: 700;
+}
+
+.inicio-cifra {
+  min-width: 48px;
+  text-align: right;
+}
+
+.inicio-despues {
+  margin-top: 16px;
+}
+
+/* Con mucho en marcha, la caja de escribir sigue a la vista y lo demás se recorre arriba. */
+@media (min-width: 1101px) and (min-height: 640px) {
+  .pantalla.inicio {
+    height: 100%;
+  }
+
+  .pantalla.inicio > .pantalla-cuerpo {
+    flex: 0 1 auto;
+  }
+
+  .inicio .lado-a-lado {
+    flex: 0 1 auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+
+  .inicio-piden,
+  .inicio-solos {
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .inicio-piden > * {
+    flex-shrink: 0;
+  }
+}

@@ -11,7 +11,7 @@ Hay dos formas. Con Blender sirven las dos, también juntas.
 
 ## Con ratón y teclado
 
-1. En **Ajustes generales, GitHub y vista previa**, en Otras apps, enciende «Dejar que las IAs usen la ventana que les prestes».
+1. En **Ajustes, Herramientas**, enciende «Otras apps».
 2. Abre la app, por ejemplo Blender, y déjala sin minimizar.
 3. En un hilo pídelo: «usa mi Blender y ponle techo a la casa».
 4. Malacate pregunta qué ventana le prestas. Elige y pulsa **Prestar esta ventana**.
@@ -36,8 +36,8 @@ Usa [MCP for Blender](https://github.com/ahujasid/blender-mcp), un proyecto de l
 
 3. Abre Blender. En **Edit, Preferences, Add-ons**, enciende «Interface: MCP for Blender».
 4. En la vista 3D pulsa la tecla **N**, abre la pestaña **MCP for Blender** y pulsa **Connect to MCP server**. Se hace cada vez que abres Blender.
-5. En Malacate: **Conectores y skills, Agregar, Conector, Llenar con el de Blender**. Guarda, enciéndelo y elige qué IAs lo usan.
-6. **Solo en Windows:** en la pestaña **Ajustes** del proyecto, **Aislamiento**, deja el conector de Blender fuera del bloqueo. Adentro, Windows no le permite hablar con Blender. Afuera alcanza lo mismo que tú; las IAs siguen encerradas y cada uso se te pregunta.
+5. En los ajustes de tu proyecto: **Conectores y skills, Agregar, Conector, Llenar con el de Blender**. Guarda, enciéndelo y elige qué IAs lo usan.
+6. **Solo en Windows:** en los ajustes del proyecto, **Permisos, Excepciones**, agrega el conector de Blender como «Conector sin bloqueo». Adentro, Windows no le permite hablar con Blender. Afuera alcanza lo mismo que tú; las IAs siguen encerradas y cada uso se te pregunta.
 7. Pídelo: «hazme este diseño en Blender», con tu imagen.
 
 La IA manda a Blender código de Python, que corre **con tus permisos**, y Malacate te enseña cada uso hasta que lo permitas para ese proyecto. Guarda tu archivo antes. Mientras ese botón esté encendido, otro programa de tu equipo también podría mandarle órdenes a Blender: apágalo al terminar.

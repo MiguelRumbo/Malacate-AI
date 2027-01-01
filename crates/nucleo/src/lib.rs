@@ -12,6 +12,7 @@ mod comando;
 mod equipo;
 mod jsonc;
 mod nombres;
+mod nube;
 mod plugins;
 mod procesos;
 mod programas;
@@ -32,6 +33,7 @@ pub use comando::{FalloComando, correr_comando};
 pub use equipo::leer_equipo;
 pub use jsonc::sin_comentarios;
 pub use nombres::{es_credencial, es_protegida};
+pub use nube::{de_la_nube, nube_leida, ver_en_la_nube};
 pub use plugins::{
     Plugin, catalogos_de_claude, de_la_cuenta_de_claude, plugins_de_antigravity, plugins_de_claude, plugins_de_codex,
     plugins_de_copilot,

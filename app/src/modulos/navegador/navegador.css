@@ -1,68 +1,75 @@
-.navegador,
-.navegador form {
+.navegador {
+  --columnas: minmax(0, 2fr) minmax(280px, 1fr);
+}
+
+.navegador .tarjeta > .recorre {
+  flex: 1;
+}
+
+.navegador-ir {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.navegador-ir label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: var(--radio-boton);
+  background: var(--campo);
+}
+
+.navegador-ir label:focus-within {
+  outline: 2px solid var(--tinta);
+  outline-offset: 2px;
+}
+
+.navegador-ir input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.navegador-cuerpo {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  padding-top: 24px;
 }
 
-.navegador p {
+.navegador-cuerpo p {
   margin: 0;
-  color: var(--tinta2);
-  font-weight: 400;
 }
 
-.navegador p[role="alert"] {
-  color: var(--grana-texto);
-}
-
-.navegador-botones,
-.navegador-servidores {
+.navegador-servidores,
+.navegador-foto {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
 }
 
-.navegador-recarga {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .navegador-nota {
-  padding: 12px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  background: var(--alzado);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   overflow-wrap: anywhere;
-}
-
-.navegador-nota code {
-  color: var(--tinta3);
-  font-size: 12px;
-}
-
-.navegador-nota textarea {
-  width: 100%;
-  padding: 8px 10px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-boton);
-  background: var(--superficie);
-  color: inherit;
-  font: inherit;
-  font-weight: 400;
-  resize: vertical;
 }
 
 .pagina-ia {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--linea);
-  border-radius: var(--radio-bloque);
-  background: var(--alzado);
+  gap: 16px;
+  padding: 15px 23px;
 }
 
 .pagina-ia > div {
@@ -75,15 +82,11 @@
 .pagina-ia span {
   overflow: hidden;
   color: var(--tinta2);
-  font-size: 13px;
-  font-weight: 400;
+  font: var(--t13);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.navegador-foto {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
+.pagina-ia [role="alert"] {
+  color: var(--grana-texto);
 }

@@ -20,7 +20,7 @@ export function AccionLinea({ que, bien, salida }: { que: string; bien: boolean 
         <span className="accion-que">{que}</span>
         {bien !== true && <span className="accion-estado">{bien === null ? textos.accion.enMarcha : textos.accion.fallo}</span>}
         {razon && <span className="accion-razon">{visible(razon.slice(0, 300))}</span>}
-        <ChevronRight className="accion-flecha" size={14} aria-hidden="true" />
+        <ChevronRight className="accion-flecha" size={16} aria-hidden="true" />
       </summary>
       {bien === false && /forbidden path/i.test(salida) && <p>{textos.accion.sinCarpeta}</p>}
       {salida ? <pre>{todo ? salida : corta}</pre> : bien !== null && <p>{textos.accion.sinSalida}</p>}

@@ -21,11 +21,11 @@ MALACATE_DATOS="$HOME/malacate-prueba-cuenta" ./malacate
 
 ## Recorrido
 
-1. En **Ajustes generales › Instalar las IAs** están los comandos. Comprueba tus sesiones en una terminal: `claude auth status` y `codex login status`.
-2. Agrega un proyecto personal solo con Claude y entra a **Conectores y skills**. Sin pulsar nada deben salir Claude, Codex y las demás que tengas.
+1. En **Tus IAs**, al pulsar cada una, están los comandos. Comprueba tus sesiones en una terminal: `claude auth status` y `codex login status`.
+2. Agrega un proyecto personal solo con Claude y entra a sus ajustes, **Conectores y skills**. Sin pulsar nada deben salir Claude, Codex y las demás que tengas.
 3. En unos segundos, la fila de Claude debe decir cuántos conectores y skills hay **en tu cuenta**. Compáralos con los de claude.ai. Igual con Codex y los conectores y complementos de ChatGPT. Las skills que creaste tú en ChatGPT no salen: Codex no las lista. En Antigravity deben salir los complementos que instalaste en su app.
 4. Abre la fila y enciende un conector que solo lea, como tus notas. No enciendas uno del trabajo.
-5. En **Archivos de IA**, elige **Solo lo que enciendas aquí** y enciende una regla.
+5. En **Contexto**, «Más», elige **Solo lo que enciendas aquí** y enciende una regla.
 
 Lo siguiente gasta unos cuatro mensajes:
 

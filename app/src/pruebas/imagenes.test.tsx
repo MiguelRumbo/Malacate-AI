@@ -19,7 +19,7 @@ beforeEach(() => {
 test("rf_79_se_pega_una_imagen_y_sale_con_el_mensaje", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({});
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const caja = await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   fireEvent.paste(caja, { clipboardData: { types: ["Files"], files: [foto], getData: () => "" } });
   await screen.findByRole("button", { name: t.agrandar(t.nombre(1)) });
@@ -31,7 +31,7 @@ test("rf_79_se_pega_una_imagen_y_sale_con_el_mensaje", async () => {
 
 test("rf_79_si_la_ventana_no_entrega_la_imagen_se_le_pide_al_sistema", async () => {
   const { puente } = doble({});
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const caja = await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   fireEvent.paste(caja, { clipboardData: { types: ["text/plain"], files: [], getData: () => "hola" } });
   expect(puente.imagenCopiada).not.toHaveBeenCalled();
@@ -47,7 +47,7 @@ test("rf_79_si_la_ventana_no_entrega_la_imagen_se_le_pide_al_sistema", async () 
 test("rf_79_se_elige_se_quita_y_dice_por_que_no", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({});
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("textbox", { name: textos.caja.etiqueta });
   const elegir = screen.getByLabelText(t.poner, { selector: "input" });
   await usuario.upload(elegir, foto);
@@ -63,7 +63,7 @@ test("rf_79_la_conversacion_ensena_la_imagen_y_avisa_si_la_ia_no_la_vio", async 
   const { puente } = doble({
     eventos: [ev(1, { tipo: "Mensaje", dato: "mira esto" }), ev(2, { tipo: "Imagenes", dato: [8] }), ev(3, { tipo: "ImagenesSinVer" })],
   });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   const mensaje = (await screen.findByText("mira esto")).closest<HTMLElement>(".mensaje")!;
   await userEvent.click(await within(mensaje).findByRole("button", { name: t.agrandar(t.nombre(1)) }));
   within(mensaje).getByRole("button", { name: t.achicar(t.nombre(1)) });

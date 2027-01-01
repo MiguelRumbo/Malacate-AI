@@ -39,14 +39,14 @@ export function Actualizacion({ puente, version, alCerrar, alInstalar }: Props) 
 
   return (
     <section
-      className="actualizacion"
+      className="actualizacion encima"
       role="dialog"
       aria-label={t.titulo(version.version)}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !bajando) alCerrar();
       }}
     >
-      <strong>{t.titulo(version.version)}</strong>
+      <h2>{t.titulo(version.version)}</h2>
       {/* Las notas son dato: se dibujan como lo que escribe una IA, sin HTML. */}
       <div className="actualizacion-notas" tabIndex={0}>
         <Respuesta texto={version.notas} />

@@ -1,10 +1,11 @@
-import { ArrowDown, ArrowUp, ShieldCheck } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import type { Ia, Proyecto, Reglas } from "../../contratos";
 import type { Motor, Puente } from "../../puente";
 import { explicar, textos } from "../../textos/es";
-import { Boton } from "../../ui/Boton";
 import { Interruptor } from "../../ui/Interruptor";
+import { Menu } from "../../ui/Menu";
+import { Renglon, Tarjeta } from "../../ui/Tarjeta";
 import { usable } from "./eleccion";
 import "./motores.css";
 
@@ -42,75 +43,62 @@ export function Relevo({ puente, proyecto, motores, alGuardado }: Props) {
     void guardar({ ias });
   };
 
+  /** «Seguir solo» ya no es un ajuste: solo se enseña donde la persona lo apagó, para que pueda volver a encenderlo. */
+  const claves = (["solo", "volver", "esperar"] as const).filter((clave) => clave !== "esperar" || !proyecto.reglas.relevo.esperar);
+  const fuera = todas.filter((ia) => !reglas.ias.includes(ia));
+  const sirve = (ia: Ia) => {
+    const motor = motores?.find((m) => m.ia === ia);
+    return !!motor && usable(motor);
+  };
   return (
-    <section className="relevo" aria-labelledby="relevo-titulo">
-      <h2 id="relevo-titulo">{t.titulo(proyecto.nombre)}</h2>
-      <p>{t.detalle}</p>
-      <ol>
-        {todas.map((ia, i) => {
+    <Tarjeta titulo={t.titulo} className="relevo" pie={<small>{t.nunca}</small>}>
+      <ol className="fichas" aria-label={t.orden}>
+        {reglas.ias.map((ia, i) => {
           const nombre = textos.ias[ia];
-          const encendida = reglas.ias.includes(ia);
-          const motor = motores?.find((m) => m.ia === ia);
-          const sirve = !!motor && usable(motor);
-          const ultima = encendida && reglas.ias.length === 1;
           return (
             <li key={ia} className={`ia-${ia}`}>
-              <span className="relevo-orden">{encendida ? i + 1 : ""}</span>
-              <span className="punto" aria-hidden="true" />
-              <span className="relevo-nombre">{nombre}</span>
-              {encendida && reglas.ias.length > 1 && (
-                <>
-                  <Boton className="relevo-mover" aria-label={t.subir(nombre)} title={t.subir(nombre)} aria-disabled={i === 0} onClick={() => i > 0 && mover(i, -1)}>
-                    <ArrowUp size={14} aria-hidden="true" />
-                  </Boton>
-                  <Boton
-                    className="relevo-mover"
-                    aria-label={t.bajar(nombre)}
-                    title={t.bajar(nombre)}
-                    aria-disabled={i === reglas.ias.length - 1}
-                    onClick={() => i < reglas.ias.length - 1 && mover(i, 1)}
-                  >
-                    <ArrowDown size={14} aria-hidden="true" />
-                  </Boton>
-                </>
-              )}
-              <Interruptor
-                etiqueta={nombre}
-                encendido={encendida}
-                disabled={ultima || (!encendida && !sirve)}
-                alCambiar={() =>
-                  void guardar(
-                    { ias: encendida ? reglas.ias.filter((x) => x !== ia) : [...reglas.ias, ia] },
-                    encendida ? null : t.encendida(nombre),
-                  )
-                }
+              <Menu
+                etiqueta={t.lugar(nombre, i + 1)}
+                rotulo={nombre}
+                icono={<span className="punto" aria-hidden="true" />}
+                valor=""
+                opciones={[
+                  { id: "subir", nombre: t.antes, apagada: i === 0 },
+                  { id: "bajar", nombre: t.despues, apagada: i === reglas.ias.length - 1 },
+                  { id: "quitar", nombre: t.quitar, detalle: reglas.ias.length === 1 ? t.ultima : t.nunca, apagada: reglas.ias.length === 1 },
+                ]}
+                alElegir={(que) => (que === "quitar" ? void guardar({ ias: reglas.ias.filter((x) => x !== ia) }) : mover(i, que === "subir" ? -1 : 1))}
               />
-              {!sirve && <small>{motor ? (motor.problema ?? textos.motores.noDisponible) : textos.motores.revisando}</small>}
-              {ultima && <small>{t.ultima}</small>}
-              {!encendida && sirve && <small>{t.alEncender}</small>}
+              {!sirve(ia) && motores && <small>{motores.find((m) => m.ia === ia)?.problema ?? textos.motores.noDisponible}</small>}
             </li>
           );
         })}
+        {fuera.length > 0 && (
+          <li>
+            <Menu
+              etiqueta={t.agregar}
+              rotulo={t.agregar}
+              icono={<Plus size={16} aria-hidden="true" />}
+              valor=""
+              opciones={fuera.map((ia) => ({ id: ia, nombre: textos.ias[ia], ia, detalle: sirve(ia) ? t.alEncender : textos.motores.noDisponible, apagada: !sirve(ia) }))}
+              alElegir={(ia) => void guardar({ ias: [...reglas.ias, ia as Ia] }, t.encendida(textos.ias[ia as Ia]))}
+            />
+          </li>
+        )}
       </ol>
-      <p role="status">{aviso}</p>
-      {(["solo", "volver", "esperar"] as const).map((clave) => (
-        <div className="relevo-opcion" key={clave}>
-          <div>
-            {t.opciones[clave].nombre}
-            <small>{t.opciones[clave].detalle}</small>
-          </div>
-          <Interruptor
-            etiqueta={t.opciones[clave].nombre}
-            encendido={reglas.relevo[clave]}
-            alCambiar={() => void guardar({ relevo: { ...reglas.relevo, [clave]: !reglas.relevo[clave] } })}
-          />
-        </div>
-      ))}
+      {aviso && (
+        <small role="status" className="relevo-aviso">
+          {aviso}
+        </small>
+      )}
       {error && <p role="alert">{error}</p>}
-      <p className="relevo-nunca">
-        <ShieldCheck size={15} aria-hidden="true" />
-        {t.nunca}
-      </p>
-    </section>
+      <div className="lista">
+        {claves.map((clave) => (
+          <Renglon key={clave} nombre={t.opciones[clave].nombre} detalle={clave === "esperar" ? t.opciones[clave].detalle : undefined}>
+            <Interruptor etiqueta={t.opciones[clave].nombre} encendido={reglas.relevo[clave]} alCambiar={() => void guardar({ relevo: { ...reglas.relevo, [clave]: !reglas.relevo[clave] } })} />
+          </Renglon>
+        ))}
+      </div>
+    </Tarjeta>
   );
 }

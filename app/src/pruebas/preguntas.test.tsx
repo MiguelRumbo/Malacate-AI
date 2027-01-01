@@ -15,7 +15,7 @@ beforeEach(() => localStorage.clear());
 
 test("rf_77_una_sola_pregunta_se_contesta_con_un_boton", async () => {
   const { puente } = doble({ pendientes: [pide([pregunta("¿Qué color?")])] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   // Un carácter que voltea el texto se ve, y vuelve como llegó.
   await userEvent.click(await screen.findByRole("button", { name: "Azul\\u{202E}" }));
   expect(puente.contestarPregunta).toHaveBeenCalledWith(5, [["Azul\u202E"]]);
@@ -25,7 +25,7 @@ test("rf_77_una_sola_pregunta_se_contesta_con_un_boton", async () => {
 test("rf_77_varias_preguntas_se_contestan_completas_o_decide_la_ia", async () => {
   const usuario = userEvent.setup();
   const { puente } = doble({ pendientes: [pide([pregunta("¿Colores?", true), pregunta("¿Botón?")])] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await screen.findByRole("heading", { name: t.titulo(2) });
   const una = within(screen.getByRole("group", { name: "¿Colores?" }));
   await usuario.click(una.getAllByRole("checkbox", { name: /^Rojo/ })[0]!);
@@ -39,7 +39,7 @@ test("rf_77_varias_preguntas_se_contestan_completas_o_decide_la_ia", async () =>
 
 test("rf_77_puede_decidir_la_ia", async () => {
   const { puente } = doble({ pendientes: [pide([pregunta("¿Botón?")])] });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   await userEvent.click(await screen.findByRole("button", { name: t.queDecida }));
   expect(puente.resolverPermiso).toHaveBeenCalledWith(5, false);
 });
@@ -55,7 +55,7 @@ test("rf_77_lo_contestado_queda_en_la_conversacion", async () => {
       ev(5, { tipo: "Fin" }),
     ],
   });
-  render(<App puente={puente} />);
+  render(<App puente={puente} vista="hilo" />);
   expect(await screen.findByText(t.contestaste)).toBeTruthy();
   expect(screen.getByText("Rojo")).toBeTruthy();
 });

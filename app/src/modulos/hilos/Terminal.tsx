@@ -1,7 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { Puente } from "../../puente";
 import { textos } from "../../textos/es";
 import { visible } from "../../ui/BloqueGrana";
+import { Tarjeta } from "../../ui/Tarjeta";
 import { comandoDe } from "./comandos";
 import { useHilo } from "./useHilo";
 import "./Terminal.css";
@@ -9,7 +10,7 @@ import "./Terminal.css";
 const t = textos.terminal;
 
 /** Lo que ejecutaron las IAs. No es una consola: aquí la persona solo lee. Se usa con `key` del hilo. */
-export function Terminal({ puente, hilo }: { puente: Puente; hilo: number }) {
+export function Terminal({ puente, hilo, partes }: { puente: Puente; hilo: number; /** Para volver a la de la persona. */ partes?: ReactNode }) {
   const { eventos, cargado, error } = useHilo(puente, hilo);
   const comandos = useMemo(() => {
     const lista = new Map<string, { numero: number; que: string; bien: boolean | null; salida: string }>();
@@ -24,21 +25,21 @@ export function Terminal({ puente, hilo }: { puente: Puente; hilo: number }) {
     return [...lista.values()];
   }, [eventos]);
 
-  if (error) return <p role="alert">{error}</p>;
-  if (!cargado) return <p>{t.leyendo}</p>;
-  if (!comandos.length) return <p>{t.vacia}</p>;
   return (
-    <div className="terminal">
-      <p>{t.detalle}</p>
-      {comandos.map((c, i) => (
-        <details key={c.numero} open={i === comandos.length - 1 || c.bien === false}>
-          <summary>
-            <code>{visible(c.que)}</code>
-            <span className={c.bien === false ? "mal" : undefined}>{c.bien === null ? textos.accion.enMarcha : c.bien ? t.listo : textos.accion.fallo}</span>
-          </summary>
-          <pre>{visible(c.salida) || (c.bien === null ? "" : textos.accion.sinSalida)}</pre>
-        </details>
-      ))}
-    </div>
+    <Tarjeta vidrio="denso" className="terminal">
+      {partes && <header className="terminal-cabeza">{partes}</header>}
+      <div className="recorre" tabIndex={0}>
+        {error ? <p role="alert">{error}</p> : !cargado ? <p className="apoyo">{t.leyendo}</p> : !comandos.length && <p className="apoyo">{t.vacia}</p>}
+        {comandos.map((c, i) => (
+          <details key={c.numero} open={i === comandos.length - 1 || c.bien === false}>
+            <summary>
+              <code>{visible(c.que)}</code>
+              <span className={c.bien === false ? "mal" : undefined}>{c.bien === null ? textos.accion.enMarcha : c.bien ? t.listo : textos.accion.fallo}</span>
+            </summary>
+            <pre>{visible(c.salida) || (c.bien === null ? "" : textos.accion.sinSalida)}</pre>
+          </details>
+        ))}
+      </div>
+    </Tarjeta>
   );
 }
