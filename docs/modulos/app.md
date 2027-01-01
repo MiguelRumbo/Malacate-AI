@@ -87,7 +87,7 @@ Las guías y los ADR anteriores al 2027-01-01 nombran las pantallas de la 0.4.0.
 
 - `ui/fondos.ts` elige la imagen según el fondo, la hora y si los colores son claros u oscuros. `ui/hora.ts` dice qué hora toca; se revisa cada minuto.
 - Cada imagen viaja dos veces: nítida, y chica ya desenfocada. Las tarjetas enseñan la segunda con `background-attachment: fixed`. Por eso ningún antepasado de una tarjeta puede llevar `transform`, `filter` ni `will-change`.
-- `ui/useLento.ts` mide los cuadros y apaga el vidrio si el equipo no alcanza.
+- `ui/useLento.ts` mide los cuadros al desplazarse y apaga el vidrio si el equipo no alcanza 25 por segundo.
 - Para agregar un fondo: sus cuatro horas en `ui/fondos/`, un valor en `Fondo` (`contratos/src/ajustes.rs`) y su nombre en los textos.
 
 ## Ayudantes

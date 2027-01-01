@@ -50,7 +50,7 @@ Dices qué quieres y la IA del chat principal hace el plan, abre los hilos que h
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/dirige-oscuro.webp">
-  <img src="docs/imagenes/dirige-claro.webp" alt="El chat principal repartió un pedido en tres hilos, con Codex, Claude y OpenCode" width="900">
+  <img src="docs/imagenes/dirige-claro.webp" alt="El chat principal propone repartir un pedido en dos hilos, cada uno con su objetivo" width="900">
 </picture>
 
 </div>
@@ -127,7 +127,7 @@ Si no te gustó lo que hizo una IA, regresa los archivos a como estaban. Antes v
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/imagenes/vigilar-oscuro.webp">
-  <img src="docs/imagenes/vigilar-claro.webp" alt="Un pull request con la vigilancia encendida">
+  <img src="docs/imagenes/vigilar-claro.webp" alt="Un pull request que la IA vigila y corrige si falla una prueba">
 </picture>
 
 Si falla una comprobación, choca o piden cambios, Malacate le escribe al hilo para que lo corrija, hasta 3 veces. No lo junta ni lo publica.
