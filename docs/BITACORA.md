@@ -1366,3 +1366,25 @@ Gastó 8 de los 13 mensajes aprobados: Antigravity 4, Copilot 2, Claude 1 y Code
 
 **Comprobado en Linux, con IAs simuladas:** unos datos creados con la 0.4.0 se abren iguales (ajustes, frenos, aislamiento, decisiones, hilos y conversaciones) y el aviso de la nube sale una vez. En la ventana real: abrir un hilo, dar y negar un permiso, el relevo por cuota, juntar, abrir un pull request inventado, deshacer y cambiar el nombre. Unos 5,300 textos medidos contra la imagen que tienen detrás, en los cinco fondos. Sin tarjeta de video, una conversación larga se mueve a unos 30 cuadros por segundo con vidrio y a más de 60 sin él.
 **Sin comprobar:** IAs reales, el instalador en Windows y elegir una carpeta con el diálogo del sistema. La instalación crece unos 4 MB.
+
+## 2027-01-01: El rediseño, segunda vuelta
+
+**Contexto:** [MiguelRumbo] probó el rediseño: le gusta. Pidió mejores imágenes (las genera él), que lo de los tres puntos junto a «Entregar» fuera una pestaña que se pliega, cinco reglas de diseño y diez transiciones «solo las que apliquen», respetando «reducir movimiento».
+
+**Hecho:**
+- app: la pestaña del hilo; espacios de 8, esquinas anidadas, íconos de un solo trazo, un protagonista por pantalla y un solo acento; las diez transiciones. Pruebas nuevas para que se mantengan.
+- `diseno/fondos.py` prepara las imágenes nuevas sin perder nitidez. Las de hoy se quedan hasta que lleguen las suyas.
+- diseño: las láminas siguen las reglas y hay tres nuevas: la pestaña abierta, las cinco reglas y las transiciones. El concepto del celular no cambió.
+
+**Medido, en Linux sin tarjeta gráfica:** desplazar una conversación larga toma 28 ms por cuadro con la pestaña plegada y 22 ms con ella abierta; antes eran unos 33. Abrir la pestaña y mover el carrusel, 16.
+
+**Decisiones:**
+- [MiguelRumbo] Las cinco reglas, la pestaña y los nombres de las transiciones → [ADR 0072](adr/0072-rediseno-simple-con-imagen-y-vidrio.md)
+- [Claude] El color de una IA aparece solo mientras trabaja; deslizar, solo en los avisos; la cortina, solo cuando la persona elige Claro u Oscuro.
+
+**Imprevistos:**
+- La cortina cerraba la ventana en Linux → L-0041
+
+**Pendiente:**
+- [MiguelRumbo] Las 20 imágenes, y probar la app en Windows.
+- [Claude] Con las imágenes: medir el contraste otra vez y repetir las capturas del README.

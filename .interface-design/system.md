@@ -4,16 +4,16 @@
 
 ## Idea
 
-La conversación es un **hilo continuo**. Su color dice qué IA trabaja; un **nudo** marca cada relevo. Si se abre trabajo en paralelo, el hilo se bifurca.
+La conversación es un **hilo continuo**. Toma color mientras una IA trabaja; un **nudo** marca cada relevo. Si se abre trabajo en paralelo, el hilo se bifurca.
 
 Es para alguien que dirige varios trabajos a la vez y no programa: debe saber en segundos qué avanza y qué le toca decidir.
 
 ## Reglas
 
-1. **El color identifica a la IA** y siempre va con su nombre.
-2. **El grana significa «te necesita».** No se usa como adorno. También marca una cuota agotada, una conexión pendiente y las líneas eliminadas.
-3. **La acción principal es tinta**, no un color. Solo hay una por zona. Las opciones y casillas elegidas también son tinta.
-4. **Una pantalla, un foco.** En la conversación, el hilo; si algo espera respuesta, el bloque grana.
+1. **El color de una IA dice que está trabajando**, y va con su nombre. En reposo, su figura, su hilo y su medidor son neutros (`--callada`). En el código solo lo enciende la clase `obra`.
+2. **El grana es el único acento: «te necesita».** No se usa como adorno. También marca una cuota agotada, una conexión pendiente y las líneas eliminadas.
+3. **La acción principal es tinta**, no un color. Sobre una imagen oscura, en claro, es blanca. Las opciones y casillas elegidas también son tinta.
+4. **Una pantalla, un protagonista.** Un solo botón sólido. Si algo espera un permiso, ese manda y los demás pasan a segundo plano.
 5. La letra monoespaciada se reserva para código, ramas y comandos.
 6. La profundidad sale del vidrio y de la luz de la imagen, nunca de adornos.
 7. Todo aviso dice qué pasó, qué se conservó y qué sigue.
@@ -72,13 +72,19 @@ El código va en 13/24.
 - Cuadrícula de 8: separaciones de 8, 16 y 24. Entre tarjetas, 16. Dentro de una tarjeta, 24.
 - Barra lateral 240, a 16 del borde. Columna de conversación 800.
 - Radios: botones y campos 8, bloques dentro de una tarjeta 16, tarjetas 24.
+- **Esquinas anidadas:** radio de adentro = radio de afuera − espacio entre las dos. A 8 de la orilla de una tarjeta de 24, lo de adentro lleva 16. Si el espacio es igual o mayor que el radio, no se siguen y cada quien usa el suyo.
+- Quedan fuera de la cuadrícula los bordes de 1 y el hilo.
 - Botones, campos y pestañas: 40 de alto.
 - Hilo: 4 de grosor.
+
+## Íconos
+
+Solo `lucide-react`, a 16 o 24, con trazo de 1.5 en los dos tamaños. Sin emojis ni otra familia.
 
 ## Cada pantalla
 
 1. Arriba, dónde estás en pequeño, **un dato que responde a lo que viniste a ver** y, si hace falta, una línea.
-2. Una acción principal. Lo demás va en el menú «Más».
+2. Una acción principal. Lo demás va en «Más»: un menú en las pantallas y, en un hilo, una pestaña a la derecha que se pliega y recuerda cómo quedó.
 3. Lo que se cambia poco se abre al pedirlo; lo que protege se queda a la vista.
 
 ## Para que no vuelva a crecer
@@ -98,7 +104,7 @@ El código va en 13/24.
 | Bifurcación | el punto donde el chat abre hilos |
 | Te necesita | lista de permisos y revisiones pendientes |
 | Telar | tabla de integraciones: una columna por IA y un nudo donde está lista |
-| Mapa | lo publicado es una línea de tinta; cada trabajo sale de ella con el color de su IA y vuelve al publicarse |
+| Mapa | lo publicado es una línea de tinta; cada trabajo sale de ella, con el color de su IA si trabaja ahora, y vuelve al publicarse |
 | Caja de escribir | adjuntar, quién lo hace, cuánto puede hacer solo, lo que ocupa y Enviar; mientras trabaja, Detener |
 | Medidor de cuota | nombre de la ventana, barra, porcentaje usado y reinicio; sin dato dice «No disponible», nunca 0 %. Plegado: solo barra y porcentaje de la que está más cerca de acabarse |
 | Lo que ocupa | cuánto de la conversación cabe todavía, junto a la caja; es distinto de la cuota |
@@ -108,6 +114,8 @@ El código va en 13/24.
 | Mapa de actividad | días por horas en un solo tono de tinta |
 | Franja | un aviso o un permiso entre la conversación y la caja de escribir |
 | Más | lo que no es la acción principal, detrás de tres puntos |
+| Pestaña del hilo | lo mismo, a la derecha y del ancho de la barra; se abre y se pliega con un botón |
+| Abanico | las caras de quienes trabajan ahora en el proyecto; se abren al acercarse y cada una lleva a su hilo |
 
 Estados de un hilo: trabajando, te necesita, listo sin ver, en pausa, terminado y atascado.
 
@@ -135,8 +143,23 @@ Solo se mueve lo que explica algo. Los valores son decisiones de Malacate.
 | Hilo terminado que vuelve | 380 ms |
 | Latido de la punta que trabaja, lo único que se repite | 1600 ms |
 
-- Curva: `cubic-bezier(0.23, 1, 0.32, 1)`. Solo se animan posición y opacidad.
-- No se animan pestañas, atajos, anchos de panel ni cifras.
+Las transiciones con nombre, cada una donde explica algo:
+
+| Nombre | Dónde | Tiempo |
+|---|---|---|
+| darkmode wipe | al pasar de Claro a Oscuro en Ajustes | 320 ms |
+| number odometer | cifras del título, de la barra, de Cambios y de Tus IAs | 320 ms |
+| text decode | el título de un hilo cuando cambia de estado | 320 ms |
+| drag lift | reglas de Reparto y pasos de un pipeline. «Subir» y «Bajar» siguen para el teclado | 170 ms |
+| avatar fan-out | el abanico del chat del proyecto | 320 ms |
+| toast stack | avisos de varios hilos listos, hasta 3 a la vista | 170 ms |
+| swipe actions | deslizar un aviso para quitarlo. En las listas no: es un gesto de celular | sigue al ratón |
+| checkmark draw | entregar, copiar y cada paso hecho | 320 ms |
+| carousel depth | elegir la imagen en Ajustes. Las seis siempre a la vista | 320 ms |
+| delete collapse | quitar un hilo, una tarjeta de Inicio, una regla o un paso | 170 ms |
+
+- Curva: `cubic-bezier(0.23, 1, 0.32, 1)`. Se animan posición, escala, recorte y opacidad; el alto, solo al cerrar un hueco.
+- No se animan las pestañas, los atajos ni lo que la persona escribe. Seguir la hora o los colores del equipo cambia sin cortina.
 - Con «reducir movimiento» se muestra directo el cuadro final.
 
 ## Falta por diseñar

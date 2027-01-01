@@ -46,7 +46,7 @@ Cada una abre con una frase, el dato que manda, y tiene una sola acción princip
 | Equipo: Pipelines | Los guardados, sus pasos y los que corren | `modulos/pipelines/` |
 | Ajustes del proyecto: Permisos | Hasta dónde alcanzan, cuándo preguntan, lo que siempre pregunta y las Excepciones. «Comprobar ahora» prueba el bloqueo en este equipo | `PermisosDelProyecto.tsx`, `Excepciones.tsx`, `modulos/permisos/`, `modulos/aislamiento/` |
 | Ajustes del proyecto: Conectores y skills | Una fila por herramienta y una hebra por IA; el nudo dice que ya está lista. Lo que ya trae cada cuenta sale en la misma lista | `modulos/capacidades/` |
-| Hilo | Conversación, Cambios, Vista previa y Terminal (Alt+1 a Alt+4); Alt+5 abre los detalles. En «Más», cambiar nombre, pausar, archivar, deshacer el último turno y lo demás. El escudo solo aparece si una IA trabaja sin bloqueo | `VistaHilo.tsx` |
+| Hilo | Conversación, Cambios, Vista previa y Terminal (Alt+1 a Alt+4); Alt+5 abre los detalles. Lo demás (cambiar nombre, archivar, deshacer el último turno, los detalles) está en una pestaña a la derecha que se pliega. El chat del proyecto enseña las caras de quienes trabajan. El escudo solo aparece si una IA trabaja sin bloqueo | `VistaHilo.tsx`, `ui/Lateral.tsx`, `ui/Abanico.tsx` |
 | Hilo: Cambios | Los archivos y el que se lee, con notas por línea; o los pasos que contó la IA, con el antes y el después | `modulos/git/Cambios.tsx`, `ArchivosHilo.tsx` |
 | Entregar | A dónde va: junto al proyecto, un pull request o solo guardarlo; antes enseña qué se publica | `Entregar.tsx` |
 | Abrir hilo | Qué se quiere lograr y quién lo hace. Nombre, modo, dos IAs, una copia o un pipeline están en «Más opciones» | `modulos/hilos/AbrirHilo.tsx` |
@@ -60,7 +60,7 @@ Cada una abre con una frase, el dato que manda, y tiene una sola acción princip
 | Ajustes: Datos y versión | Actualizar, los respaldos, qué se guarda del consumo y los créditos | `modulos/ajustes/Datos.tsx` |
 | Buscar | Con Ctrl+K. Los nombres salen al instante; lo que se dijo, al dejar de escribir. En una terminal, Ctrl+K es de la terminal | `modulos/hilos/Buscar.tsx` |
 | Docker, Bases de datos | Contenedores e imágenes; conexiones, tablas y consultas. La lista de contenedores se relee cada 4 segundos, solo a la vista | `modulos/docker/`, `modulos/bases/` |
-| Avisos | Un hilo listo, 6 segundos, cuando no se está viendo. Con Malacate detrás, un aviso del sistema que al tocarlo trae la ventana ([ADR 0052](../adr/0052-avisos-del-sistema.md)) | `modulos/hilos/AvisoListo.tsx`, `app/src-tauri/src/notificar.rs` |
+| Avisos | Un hilo listo, 6 segundos, cuando no se está viendo. Si son varios se apilan, hasta 3 a la vista; se quitan deslizándolos o con la X. Con Malacate detrás, un aviso del sistema que al tocarlo trae la ventana ([ADR 0052](../adr/0052-avisos-del-sistema.md)) | `modulos/hilos/AvisoListo.tsx`, `app/src-tauri/src/notificar.rs` |
 
 Una pantalla que junta varios módulos vive en `app/src/`, fuera de `modulos/`: un módulo no usa a otro.
 
@@ -80,7 +80,7 @@ Las guías y los ADR anteriores al 2027-01-01 nombran las pantallas de la 0.4.0.
 | Ajustes del proyecto: Aislamiento y Permisos | Ajustes del proyecto, Permisos |
 | Extensiones, y los interruptores de Ajustes generales | Ajustes, Herramientas |
 | Panel de la derecha: Cambios, Navegador, Terminal | Partes del hilo |
-| Panel de la derecha: Detalles | «Más» del hilo |
+| Panel de la derecha: Detalles | La pestaña del hilo |
 | Nube | Se retiró |
 
 ## La imagen y el vidrio
@@ -88,7 +88,20 @@ Las guías y los ADR anteriores al 2027-01-01 nombran las pantallas de la 0.4.0.
 - `ui/fondos.ts` elige la imagen según el fondo, la hora y si los colores son claros u oscuros. `ui/hora.ts` dice qué hora toca; se revisa cada minuto.
 - Cada imagen viaja dos veces: nítida, y chica ya desenfocada. Las tarjetas enseñan la segunda con `background-attachment: fixed`. Por eso ningún antepasado de una tarjeta puede llevar `transform`, `filter` ni `will-change`.
 - `ui/useLento.ts` mide los cuadros al desplazarse y apaga el vidrio si el equipo no alcanza 25 por segundo.
-- Para agregar un fondo: sus cuatro horas en `ui/fondos/`, un valor en `Fondo` (`contratos/src/ajustes.rs`) y su nombre en los textos.
+- Para cambiar o agregar un fondo: pon sus cuatro horas en una carpeta, como `sierra-dia.png`, de 2560 de ancho o más, y corre `python3 diseno/fondos.py CARPETA`. Recorta a 16:10, guarda hasta 3840 de ancho, hace las versiones chicas y desenfocadas, e imprime los renglones de `ui/fondos.ts`. Uno nuevo pide además un valor en `Fondo` (`contratos/src/ajustes.rs`) y su nombre en los textos.
+
+## Movimiento
+
+Qué se mueve y cuánto tarda está en el [sistema visual](../../.interface-design/system.md#movimiento).
+
+| Archivo | Qué hace |
+|---|---|
+| `ui/movimiento.ts` | `seMueve` (respeta «reducir movimiento»), los tiempos y la cortina de claro a oscuro |
+| `ui/Cifras.tsx` | Las cifras que ruedan y el título que se aclara. Un lector de pantalla recibe solo el texto final |
+| `ui/Pliega.tsx` | Cierra el hueco de lo que se quita. Sus hijos directos son elementos con `key` |
+| `ui/levantar.ts`, `ui/Asa.tsx` | Arrastrar un renglón marcado con `data-mueve` |
+
+Toda animación va dentro de `@media (prefers-reduced-motion: no-preference)` o pregunta a `seMueve`; `reglas.test.ts` lo revisa.
 
 ## Ayudantes
 

@@ -65,5 +65,5 @@ Estados: `planeado` · `activo` · `apagado` · `deprecado`
 - [Aislar a las IAs](guias/aislamiento.md): qué necesita el equipo, cómo comprobarlo y AWS sin entregar las claves
 - [Agregar un conector](guias/conectores.md): qué escribir y dónde va la clave
 - [Entorno de trabajo con IA](guias/entorno-ia.md): plugins, skills y qué usar en cada fase
-- [Láminas](../diseno/pantallas/): las del rediseño van de la 37 a la 79, también en `diseno/malacate.fig`. Las anteriores y sus [notas](../diseno/notas-visuales.md) quedan como historia
+- [Láminas](../diseno/pantallas/): las del rediseño van de la 37 a la 82, también en `diseno/malacate.fig`. Las anteriores y sus [notas](../diseno/notas-visuales.md) quedan como historia
 - [Sistema visual](../.interface-design/system.md): colores, tipografía y componentes

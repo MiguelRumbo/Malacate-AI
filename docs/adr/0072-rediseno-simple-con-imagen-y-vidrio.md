@@ -54,10 +54,19 @@ Subía código a otro servidor, y [MiguelRumbo] decidió quitarla. Se van el mó
 - **El vidrio no se calcula al dibujar.** `backdrop-filter` obliga a desenfocar en cada cuadro. Como la imagen no se mueve, viaja ya desenfocada, muy chica, y cada tarjeta enseña su pedazo con `background-attachment: fixed`.
 - Con «Menos transparencia» en el sistema, las tarjetas son lisas. Si el equipo va lento, el vidrio se apaga solo, si la persona deja ese ajuste; también se puede apagar siempre.
 
+### Segunda vuelta: cinco reglas, una pestaña y las transiciones
+
+[MiguelRumbo] probó la primera versión el 2027-01-01 y pidió que lo de «Más» en un hilo fuera una pestaña que se pliega, cinco reglas de diseño y diez transiciones por nombre «solo las que apliquen». El detalle está en el [sistema visual](../../.interface-design/system.md).
+
+- **El color de cada IA ya no la identifica siempre: dice que está trabajando.** Él pidió un solo acento y los demás colores solo para estados. Había hasta cinco colores a la vez en una pantalla en reposo. El nombre de la IA está siempre escrito.
+- **Vuelve arrastrar las reglas de Reparto**, que este rediseño había quitado, y se suma en los pasos de un pipeline.
+- **La cortina de claro a oscuro no usa `document.startViewTransition`**: cierra la ventana en WebKitGTK ([L-0041](../LECCIONES.md)).
+- **El carrusel usa escala, no perspectiva**: sin tarjeta gráfica, WebKit no dibuja la tercera dimensión.
+
 ## Consecuencias
 
 - **Las imágenes suman unos 4 MB al instalador.**
 - Un antepasado de una tarjeta no puede llevar `transform` ni `filter`: el vidrio dejaría de coincidir con la imagen.
 - Los mapas de la Tierra son de la NASA. Se tomaron de three-globe (MIT), porque desde la nube no se pudo llegar a la NASA. Sus [condiciones](https://www.nasa.gov/nasa-brand-center/images-and-media/) piden nombrarla como fuente y no sugerir que respalda un producto. El crédito está en Ajustes, Datos y versión. **Para usarla en publicidad hay que revisarlo otra vez.**
-- Se fueron, porque casi nadie los necesitaba o porque hay otro camino: el panel lateral que se ensanchaba, la vista de un solo día en la Agenda, arrastrar las reglas (se mueven desde su menú) y el nombre que cada IA le da a sus modos.
+- Se fueron, porque casi nadie los necesitaba o porque hay otro camino: el panel lateral que se ensanchaba, la vista de un solo día en la Agenda y el nombre que cada IA le da a sus modos.
 - Una pantalla o un ajuste nuevo primero busca dónde cabe. Las reglas para que no vuelva a crecer están en el [sistema visual](../../.interface-design/system.md).

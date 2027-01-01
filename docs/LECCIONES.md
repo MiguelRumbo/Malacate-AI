@@ -367,3 +367,12 @@ Este archivo se edita (subir **Veces**, cambiar **Estado**); la historia queda e
 - **Regla:** El rendimiento se mide mientras pasa lo que cuesta: aquí, al desplazarse.
 - **Cómo detectarlo:** `rf_137_si_desplazarse_va_lento_el_vidrio_se_apaga_solo`.
 - **Origen:** docs/BITACORA.md (2027-01-01) · [Claude]
+
+## L-0041 · `startViewTransition` cierra la ventana en Linux
+- **Estado:** activa
+- **Fecha:** 2027-01-01 · **Veces:** 1 · **Alcance:** proyecto · **Módulo:** app
+- **Qué pasó:** Al cambiar de claro a oscuro, la ventana se quedaba en blanco en Linux. Las pruebas de la pantalla no lo ven: su navegador no trae esa función.
+- **Causa:** `document.startViewTransition` existe en WebKitGTK 2.52, pero ahí detiene el proceso que dibuja.
+- **Regla:** Lo que dibuja el motor web se prueba en la ventana de Linux antes de usarlo, aunque exista. La cortina la hace `barrer`, en `ui/movimiento.ts`.
+- **Cómo detectarlo:** `reglas.test.ts` no deja usar `startViewTransition`.
+- **Origen:** docs/BITACORA.md (2027-01-01) · [Claude]
