@@ -10,7 +10,7 @@
 .mapa path,
 .mapa line {
   fill: none;
-  stroke: var(--ia, var(--tinta3));
+  stroke: var(--ia, var(--tinta2));
   stroke-width: 3;
   stroke-linejoin: round;
 }

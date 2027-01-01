@@ -1,41 +1,36 @@
 import { useEffect, useState } from "react";
 
-const ESPERA = 4000;
-const CUADROS = 60;
-/** Menos de 20 cuadros por segundo, dos veces seguidas. */
-const LENTO = 50;
-
-/** Cuánto tardó el cuadro de en medio. `null`: la ventana no se veía y no dice nada. */
-function medir(): Promise<number | null> {
-  return new Promise((listo) => {
-    const tiempos: number[] = [];
-    let antes = performance.now();
-    const cuadro = (ahora: number) => {
-      if (document.visibilityState !== "visible") return listo(null);
-      tiempos.push(ahora - antes);
-      antes = ahora;
-      if (tiempos.length < CUADROS) requestAnimationFrame(cuadro);
-      else listo(tiempos.sort((a, b) => a - b)[CUADROS / 2]!);
-    };
-    requestAnimationFrame(cuadro);
-  });
-}
-
-/** Si este equipo no puede con la imagen y el vidrio. Se mide poco después de abrir, y vale hasta cerrar. */
+const CUADROS = 30;
+/** Menos de 25 cuadros por segundo, dos veces seguidas. */
+const LENTO = 40;
+/** Si este equipo no puede con la imagen y el vidrio. Se mide al desplazarse, que es cuando se dibuja todo otra vez: quieta, la
+ * ventana siempre parece rápida. Vale hasta cerrar. */
 export function useLento(mirar: boolean): boolean {
   const [lento, setLento] = useState(false);
   useEffect(() => {
     if (!mirar) return setLento(false);
-    let vivo = true;
-    const reloj = setTimeout(async () => {
-      const uno = await medir();
-      if (!vivo || uno === null || uno < LENTO) return;
-      const otro = await medir();
-      if (vivo && otro !== null && otro >= LENTO) setLento(true);
-    }, ESPERA);
+    let tiempos: number[] = [];
+    let malas = 0;
+    let pedido = 0;
+    const anotar = (tardo: number) => {
+      if (document.visibilityState !== "visible" || tiempos.push(tardo) < CUADROS) return;
+      const medio = tiempos.sort((a, b) => a - b)[CUADROS / 2]!;
+      tiempos = [];
+      malas = medio >= LENTO ? malas + 1 : 0;
+      if (malas > 1) setLento(true);
+    };
+    // De un cuadro al que sigue, no entre dos avisos: una rueda que gira despacio no es un equipo lento.
+    const mover = () =>
+      (pedido ||= requestAnimationFrame((uno) => {
+        pedido = requestAnimationFrame((otro) => {
+          pedido = 0;
+          anotar(otro - uno);
+        });
+      }));
+    document.addEventListener("scroll", mover, { capture: true, passive: true });
     return () => {
-      vivo = false;
-      clearTimeout(reloj);
+      document.removeEventListener("scroll", mover, { capture: true });
+      cancelAnimationFrame(pedido);
     };
   }, [mirar]);
   return lento;

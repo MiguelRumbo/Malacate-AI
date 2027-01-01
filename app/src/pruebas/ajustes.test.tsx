@@ -1,9 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { App } from "../App";
 import type { Regla } from "../contratos";
 import { textos } from "../textos/es";
+import { Fondo } from "../ui/Fondo";
 import { doble, proteccion, proyecto, solicitud } from "./doble";
 import { delMenu } from "./manos";
 
@@ -224,4 +225,33 @@ test("RF-135: rf_135_pulsar_un_proyecto_siempre_lo_abre", async () => {
       expect(await caja()).toBeTruthy();
     }
   }
+});
+
+test("RF-137: rf_137_si_desplazarse_va_lento_el_vidrio_se_apaga_solo", async () => {
+  let ahora = 0;
+  const cuadros: FrameRequestCallback[] = [];
+  vi.stubGlobal("requestAnimationFrame", (f: FrameRequestCallback) => cuadros.push(f));
+  const desplazar = (veces: number, tarda: number) => {
+    for (let i = 0; i < veces; i++) {
+      document.body.dispatchEvent(new Event("scroll"));
+      cuadros.shift()!(ahora);
+      ahora += tarda;
+      cuadros.shift()!(ahora);
+      ahora += 300;
+    }
+  };
+  const { rerender } = render(<Fondo fondo="Sierra" hora="Dia" vidrio="Translucido" vidrio_solo />);
+  const vidrio = () => document.documentElement.dataset.vidrio;
+  act(() => desplazar(70, 16));
+  expect(vidrio()).toBe("Translucido");
+  // Un tirón solo no cuenta: hace falta que se repita.
+  act(() => desplazar(30, 60));
+  act(() => desplazar(30, 16));
+  expect(vidrio()).toBe("Translucido");
+  act(() => desplazar(62, 60));
+  expect(vidrio()).toBe("Apagado");
+  // Quien pidió que no se apague solo lo conserva.
+  rerender(<Fondo fondo="Sierra" hora="Dia" vidrio="Translucido" vidrio_solo={false} />);
+  expect(vidrio()).toBe("Translucido");
+  vi.unstubAllGlobals();
 });

@@ -783,6 +783,46 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     if (vista === "bases") return <Bases puente={puente} />;
     if (vista === "instalar") return <GuiaCli key={porInstalar} motores={motores} empieza={porInstalar} alRevisar={revisarIas} alVolver={() => setVista(antesDeGuia ?? (datos?.proyectos.length ? "ias" : "inicio"))} />;
     if (!datos) return avisoFallo || <p className="app-cargando">{textos.hilo.cargando}</p>;
+    if (vista === "ias" && !formulario) {
+      return (
+        <TusIas
+          puente={puente}
+          motores={motores}
+          cuotas={cuotas}
+          gastos={gastos}
+          sigue={(ia) => (proyecto ? (relevos(proyecto).find((otra) => otra.ia !== ia && otra.conCuota)?.ia ?? null) : null)}
+          actualizar={async () => {
+            revisarIas();
+            await actualizarCuotas();
+          }}
+          alInstalar={(ia) => verGuia(ia)}
+          nombreHilo={(id) => {
+            const suyo = datos.hilos.find((h) => h.id === id);
+            return suyo ? (esPrincipal(suyo) ? visible(proyectoDe(suyo.proyecto)) : nombreDe(suyo)) : id === 0 ? textos.instrucciones.enConsumo : textos.consumo.numerado(textos.consumo.hilo, String(id));
+          }}
+          alVerTodo={() => {
+            setConsumoDe({ proyecto: null, hilo: null });
+            setVista("consumo");
+          }}
+        />
+      );
+    }
+    if (vista === "consumo" && !formulario)
+      return (
+        <Consumo
+          key={`${consumoDe.proyecto} ${consumoDe.hilo}`}
+          puente={puente}
+          proyectos={datos.proyectos}
+          hilos={datos.hilos}
+          {...consumoDe}
+          nombreDe={nombreDe}
+          nombreModelo={(id) => (motores ?? []).flatMap((m) => m.modelos).find((m) => m.id === id)?.nombre ?? id}
+          iaDe={(modelo) => motores?.find((m) => m.modelos.some((x) => x.id === modelo))?.ia ?? null}
+          alVerHilo={verHilo}
+          alVolver={() => (consumoDe.hilo === null ? setVista("ias") : alHilo())}
+          alIr={irAProyecto}
+        />
+      );
     if (formulario || !proyecto || !hilo)
       return (
         avisoFallo || (
@@ -811,46 +851,6 @@ export function App({ puente, agregando = false, vista: inicial = "hilo" }: { pu
     if (vista === "inicio") return inicio();
     if (vista === "agenda")
       return <Agenda marco={{ sobre: textos.inicio.titulo, pestanas: <Pestanas etiqueta={textos.inicio.titulo} opciones={[{ id: "inicio", nombre: textos.agenda.ahoraPestana }, { id: "agenda", nombre: textos.agenda.titulo }]} valor="agenda" alElegir={(v) => setVista(v as Vista)} /> }} puente={puente} proyectos={datos.proyectos} proyecto={proyecto.id} modosDe={(p) => paraPropuesta(p).modos(null)} hiloDe={deAgenda} conPipelines={conPipelines} encendida={conAgenda} ahora={ahora} />;
-    if (vista === "ias") {
-      return (
-        <TusIas
-          puente={puente}
-          motores={motores}
-          cuotas={cuotas}
-          gastos={gastos}
-          sigue={(ia) => relevos(proyecto).find((otra) => otra.ia !== ia && otra.conCuota)?.ia ?? null}
-          actualizar={async () => {
-            revisarIas();
-            await actualizarCuotas();
-          }}
-          alInstalar={(ia) => verGuia(ia)}
-          nombreHilo={(id) => {
-            const suyo = datos.hilos.find((h) => h.id === id);
-            return suyo ? (esPrincipal(suyo) ? visible(proyectoDe(suyo.proyecto)) : nombreDe(suyo)) : id === 0 ? textos.instrucciones.enConsumo : textos.consumo.numerado(textos.consumo.hilo, String(id));
-          }}
-          alVerTodo={() => {
-            setConsumoDe({ proyecto: null, hilo: null });
-            setVista("consumo");
-          }}
-        />
-      );
-    }
-    if (vista === "consumo")
-      return (
-        <Consumo
-          key={`${consumoDe.proyecto} ${consumoDe.hilo}`}
-          puente={puente}
-          proyectos={datos.proyectos}
-          hilos={datos.hilos}
-          {...consumoDe}
-          nombreDe={nombreDe}
-          nombreModelo={(id) => (motores ?? []).flatMap((m) => m.modelos).find((m) => m.id === id)?.nombre ?? id}
-          iaDe={(modelo) => motores?.find((m) => m.modelos.some((x) => x.id === modelo))?.ia ?? null}
-          alVerHilo={verHilo}
-          alVolver={() => (consumoDe.hilo === null ? setVista("ias") : alHilo())}
-          alIr={irAProyecto}
-        />
-      );
     const agentesSuyos = agentes.enProyecto(proyecto.id);
     if (vista === "nuevo") {
       const principal = hilos.find(esPrincipal) ?? hilo;

@@ -30,7 +30,7 @@
 .respuesta pre {
   padding: 8px 16px;
   border-radius: var(--radio-boton);
-  background: var(--hundido);
+  background: var(--campo);
   overflow-x: auto;
   overflow-wrap: normal;
 }
@@ -44,7 +44,7 @@
 .respuesta th,
 .respuesta td {
   padding: 8px 8px;
-  border: 1px solid var(--linea-suave);
+  border: 1px solid var(--linea);
   text-align: left;
 }
 
@@ -56,5 +56,5 @@
 }
 
 .respuesta .direccion {
-  color: var(--tinta3);
+  color: var(--tinta2);
 }

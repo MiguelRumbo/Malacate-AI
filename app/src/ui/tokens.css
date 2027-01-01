@@ -79,13 +79,6 @@
   --noche: rgb(5 6 12 / 0.38);
 }
 
-/* Antes eran colores aparte; quedan con su nombre para quien los usa. */
-:root {
-  --tinta3: var(--tinta2);
-  --hundido: var(--campo);
-  --linea-suave: var(--linea);
-}
-
 [data-hora="Amanecer"] {
   --luz: #FFC9B8;
   --luz-va: 130deg;
@@ -150,7 +143,7 @@
     --linea: rgb(255 255 255 / 0.14);
     --borde: rgb(255 255 255 / 0.12);
     --vidrio-fino: rgb(14 16 25 / 0.72);
-    --vidrio-medio: rgb(14 16 25 / 0.80);
+    --vidrio-medio: rgb(14 16 25 / 0.83);
     --vidrio-denso: rgb(14 16 25 / 0.92);
     --vidrio-suelto: rgb(14 16 25 / 0.8);
     --luz-fino: 22%;

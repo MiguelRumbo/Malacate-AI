@@ -26,7 +26,7 @@
 }
 
 .accion-estado {
-  color: var(--tinta3);
+  color: var(--tinta2);
   font-size: 13px;
   line-height: 16px;
 }
@@ -55,7 +55,7 @@
   margin: 8px 0 8px;
   padding: 8px 16px;
   border-radius: var(--radio-boton);
-  background: var(--hundido);
+  background: var(--campo);
   font-size: 13px;
   line-height: 16px;
   overflow: auto;

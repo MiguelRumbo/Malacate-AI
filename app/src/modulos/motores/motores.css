@@ -55,7 +55,7 @@
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: var(--ia, var(--tinta3));
+  background: var(--ia, var(--tinta2));
 }
 
 .figura-ia {
@@ -150,7 +150,7 @@
   display: block;
   height: 100%;
   border-radius: 4px;
-  background: var(--ia, var(--tinta3));
+  background: var(--ia, var(--tinta2));
 }
 
 .medidor-cifra {
@@ -195,14 +195,19 @@
   font-weight: 700;
 }
 
+.guia-cli h3 {
+  margin-top: 16px;
+}
+
 .guia-cli h3 + small {
-  margin-top: -8px;
+  margin-bottom: 8px;
 }
 
 .guia-pagina {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: 8px;
 }
 
 /* Si una se agota. */

@@ -5,7 +5,7 @@
   width: 100%;
   padding: 8px 8px 8px 16px;
   border-radius: var(--radio-boton);
-  background: var(--hundido);
+  background: var(--campo);
 }
 
 .copiable code {

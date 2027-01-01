@@ -89,7 +89,12 @@
   white-space: nowrap;
 }
 
-.proyectos small.teNecesita {
+.proyectos button[aria-current="page"] small {
+  color: var(--tinta);
+}
+
+.proyectos small.teNecesita,
+.proyectos button[aria-current="page"] small.teNecesita {
   color: var(--grana-texto);
   font-weight: 700;
 }

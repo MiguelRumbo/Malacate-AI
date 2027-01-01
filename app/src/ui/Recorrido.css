@@ -86,7 +86,7 @@
   max-width: 100%;
   padding: 0 8px;
   overflow: hidden;
-  border: 1px solid var(--linea-suave);
+  border: 1px solid var(--linea);
   border-radius: var(--radio-boton);
   background: transparent;
   color: var(--tinta2);
@@ -100,5 +100,5 @@
 }
 
 .recorrido-archivos button:hover {
-  background: var(--hundido);
+  background: var(--campo);
 }

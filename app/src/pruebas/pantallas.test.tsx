@@ -336,3 +336,12 @@ test("lo escrito no se pierde al cambiar de proyecto ni pasa al otro", async () 
   await usuario.click(boton(/^Uno/));
   expect((await caja()).value).toBe("a medias");
 });
+
+test("RF-27: sin ningún proyecto también se ve cuánto lleva cada IA", async () => {
+  const usuario = userEvent.setup();
+  const { puente } = doble({ proyectos: [], hilos: [] });
+  render(<App puente={puente} />);
+  expect(await screen.findByRole("heading", { level: 1, name: "Elige una carpeta" })).toBeTruthy();
+  await usuario.click(screen.getByRole("button", { name: new RegExp(`^${textos.motores.tusIas}`) }));
+  expect(await screen.findByText(textos.motores.cuantoLlevas)).toBeTruthy();
+});

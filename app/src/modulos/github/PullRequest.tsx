@@ -296,7 +296,7 @@ function Comentarios({ comentarios }: { comentarios: Comentario[] }) {
       {!comentarios.length && <p className="apoyo">{t.sinComentarios}</p>}
       {comentarios.map((c, i) => (
         <div key={i}>
-          <strong>{visible(c.autor)}</strong> <small>{hace(c.cuando, Date.now())}</small>
+          <strong>{visible(c.autor)}</strong> <small>{hace(c.cuando, Date.now())}</small>{" "}
           {c.clase.tipo === "EnLinea" ? (
             <small>
               <code>{visible(t.enLinea(c.clase.dato.ruta, c.clase.dato.linea))}</code>

@@ -45,7 +45,7 @@
 .consumo td,
 .barras :is(th, td) {
   padding: 8px 16px 8px 0;
-  border-bottom: 1px solid var(--linea-suave);
+  border-bottom: 1px solid var(--linea);
   font-weight: 400;
   text-align: left;
 }
@@ -161,7 +161,7 @@
 .consumo-quien > td {
   padding: 8px 16px 16px 24px;
   border-radius: var(--radio-bloque);
-  background: var(--hundido);
+  background: var(--campo);
   white-space: normal;
 }
 
@@ -203,7 +203,7 @@
 }
 
 .consumo .cache_leida {
-  background: var(--tinta3);
+  background: var(--tinta2);
 }
 
 .consumo .entrada_nueva {
@@ -216,7 +216,7 @@
 }
 
 .consumo .salida {
-  border: 2px solid var(--tinta3);
+  border: 2px solid var(--tinta2);
 }
 
 .barras {

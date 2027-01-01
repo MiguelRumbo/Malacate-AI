@@ -19,7 +19,7 @@ export function FiguraAgente({ figura, marca = "quieto", lado = 40 }: { figura: 
   const piezas: readonly Pieza[] = caras[CARA[marca]];
   return (
     <svg viewBox="0 0 52 52" width={lado} height={lado} aria-hidden="true">
-      <path d={forma} fill="var(--ia, var(--tinta3))" />
+      <path d={forma} fill="var(--ia, var(--tinta2))" />
       {lado < 20 ? (
         <path d={chica} fill="var(--ojo)" />
       ) : (

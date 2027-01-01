@@ -48,7 +48,8 @@
 /* Se ve la tarjeta: el color de la consola es solo para medir el contraste. */
 .consola-hoja > .xterm .xterm-viewport,
 .consola-hoja > .xterm .xterm-scrollable-element {
-  background-color: transparent;
+  /* La librería lo pone en el elemento mismo. */
+  background-color: transparent !important;
 }
 
 .consola > [role="alert"] {
